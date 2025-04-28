@@ -2,15 +2,12 @@ import 'dart:async';
 
 import 'package:cache_manager/cache_manager.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/helpers/change_notifiiers.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
-import '../../Widgets/drop_down.dart';
 import '../../Widgets/text-styles.dart';
 import '../../helpers/streams_providers.dart';
 import '../../providers/store_porvider.dart';
@@ -22,363 +19,201 @@ class NearMe extends StatefulWidget {
   _NearMeState createState() => _NearMeState();
 }
 
-final markers = <MarkerId, Marker>{};
-
 class _NearMeState extends State<NearMe> {
-  List<Marker> allMarkers = [];
   final Completer<GoogleMapController> _controller = Completer();
   final TextEditingController _searchController = TextEditingController();
+  final _markerNotifier =
+      ValueNotifier<BitmapDescriptor>(BitmapDescriptor.defaultMarker);
+  final _initialCameraPosition = const CameraPosition(
+    target: LatLng(29.9712422, 31.2740701),
+    zoom: 14.4746,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeMap();
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
-
+    _markerNotifier.dispose();
     super.dispose();
   }
 
-  clearSearch() {
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _searchController.clear());
-    setState(() {
-      //  _product = null;
-    });
+  Future<void> _initializeMap() async {
+    await _loadMarkerIcon();
+    await _moveToInitialLocation();
+    StoreProvider().getLocationPro();
   }
 
-  BitmapDescriptor markerIcon = BitmapDescriptor.defaultMarker;
-  void addMarker() {
-    BitmapDescriptor.fromAssetImage(
-            const ImageConfiguration(
-              devicePixelRatio: CropAspectRatios.original,
-              size: Size(50, 50),
-            ),
-            "assets/icon-192.png")
-        .then((icon) {
-      setState(() {
-        markerIcon = icon;
-      });
-    });
-  }
-
-  _storeLocation() async {
-    double lat = await ReadCache.getDouble(key: "lat");
-    double lng = await ReadCache.getDouble(key: "lng");
-    return CameraPosition(
-      target: LatLng(
-        lat,
-        lng,
+  Future<void> _loadMarkerIcon() async {
+    final icon = await BitmapDescriptor.fromAssetImage(
+      const ImageConfiguration(
+        devicePixelRatio: CropAspectRatios.original,
+        size: Size(50, 50),
       ),
-      //LatLng(liveLocaion.liveLtitude, liveLocaion.liveLongitude),
+      "assets/icon-192.png",
+    );
+    _markerNotifier.value = icon;
+  }
+
+  Future<void> _moveToInitialLocation() async {
+    if (!_controller.isCompleted) return;
+
+    final lat = await ReadCache.getDouble(key: "lat") ?? 29.9712422;
+    final lng = await ReadCache.getDouble(key: "lng") ?? 31.2740701;
+
+    final controller = await _controller.future;
+    final position = CameraPosition(
+      target: LatLng(lat, lng),
       tilt: 20,
       bearing: 20,
       zoom: 14.4746,
     );
+
+    await controller.moveCamera(CameraUpdate.newCameraPosition(position));
   }
 
-  Future<void> _insitStoreLocation() async {
-    final GoogleMapController controller = await _controller.future;
-    controller.moveCamera(CameraUpdate.newCameraPosition(_storeLocation()));
+  Widget _buildMap(QuerySnapshot snapshot, Set<Marker> markers) {
+    return GoogleMap(
+      mapType: MapType.normal,
+      initialCameraPosition: _initialCameraPosition,
+      zoomControlsEnabled: false,
+      compassEnabled: true,
+      myLocationEnabled: true,
+      markers: markers,
+      onMapCreated: (controller) => _controller.complete(controller),
+    );
   }
 
-  @override
-  void initState() {
-    addMarker();
-    _insitStoreLocation();
-    StoreProvider().getLocationPro();
+  Widget _buildStoresList(QuerySnapshot snapshot) {
+    return SizedBox(
+      height: 80,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        itemCount: snapshot.docs.length,
+        itemBuilder: (context, index) => _buildStoreCard(snapshot.docs[index]),
+      ),
+    );
+  }
 
-    super.initState();
+  Widget _buildStoreCard(DocumentSnapshot doc) {
+    return Padding(
+      padding: const EdgeInsets.all(8.0),
+      child: SizedBox(
+        width: 250,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: ListTile(
+            onTap: () => _moveToStore(doc),
+            title: Text(
+              doc["businessName"],
+              style: const TextStyle(fontSize: 17, color: appBarColor),
+            ),
+            leading: _buildStoreImage(doc["photoUrl"]),
+            subtitle: Text(
+              doc["categories"],
+              style: const TextStyle(fontSize: 16),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStoreImage(String url) {
+    return ExtendedImage.network(
+      url,
+      shape: BoxShape.rectangle,
+      fit: BoxFit.fitHeight,
+      borderRadius: BorderRadius.circular(10),
+      height: ResponsiveValue(
+        context,
+        defaultValue: 60.0,
+        conditionalValues: [
+          const Condition.smallerThan(
+            name: DESKTOP,
+            value: 30.0,
+          ),
+        ],
+      ).value,
+      width: ResponsiveValue(
+        context,
+        defaultValue: 60.0,
+        conditionalValues: [
+          const Condition.smallerThan(
+            name: DESKTOP,
+            value: 30.0,
+          ),
+        ],
+      ).value,
+    );
+  }
+
+  Future<void> _moveToStore(DocumentSnapshot doc) async {
+    final controller = await _controller.future;
+    final storeLocation = CameraPosition(
+      target: LatLng(
+        doc['latitude'],
+        doc['longitude'],
+      ),
+      tilt: 45,
+      bearing: 90,
+      zoom: 20,
+    );
+
+    await controller.moveCamera(
+      CameraUpdate.newCameraPosition(storeLocation),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
     return Scaffold(
-      appBar: AppBar(
-        // leading: kIsWeb ? SizedBox.shrink() : BackButton(color: appBarColor),
-        // automaticallyImplyLeading: false,
-        backgroundColor: Colors.white,
-        // // centerTitle: true,
-        // elevation: 0.5,
-        leadingWidth: size.width,
-        toolbarHeight: 50,
+      appBar: _buildSearchAppBar(),
+      body: Consumer(
+        builder: (context, ref, _) {
+          final storesMap = ref.watch(storeMap);
 
-        leading: TextField(
-          cursorColor: appBarColor,
-          controller: _searchController,
-          decoration: InputDecoration(
-            contentPadding: const EdgeInsets.symmetric(vertical: 0),
-            hintText: 'Search Products...',
-            hintStyle: const TextStyle(),
-            prefixIcon: (const Icon(
-              Icons.search_outlined,
-            )),
-            suffixIcon: IconButton(
-              icon: const Icon(
-                Icons.clear,
-              ),
-              onPressed: () {
-                clearSearch();
-              },
+          return storesMap.when(
+            data: (snapshot) => Column(
+              children: [
+                Expanded(child: _buildMap(snapshot, {})),
+                _buildStoresList(snapshot),
+              ],
             ),
-            filled: true,
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, __) => const Text("Error"),
+          );
+        },
+      ),
+    );
+  }
+
+  PreferredSizeWidget _buildSearchAppBar() {
+    return AppBar(
+      backgroundColor: Colors.white,
+      leadingWidth: MediaQuery.of(context).size.width,
+      toolbarHeight: 50,
+      leading: TextField(
+        controller: _searchController,
+        cursorColor: appBarColor,
+        decoration: InputDecoration(
+          contentPadding: const EdgeInsets.symmetric(vertical: 0),
+          hintText: 'Search Products...',
+          prefixIcon: const Icon(Icons.search_outlined),
+          suffixIcon: IconButton(
+            icon: const Icon(Icons.clear),
+            onPressed: () => _searchController.clear(),
           ),
-          onChanged: (input) {
-            if (input.isNotEmpty) {
-              setState(() {
-                //    _users = FirestoreService.searchUsers(input);
-                //  _product = CloudStreams.searchProduct(input);
-              });
-            }
-          },
+          filled: true,
         ),
       ),
-      body: mapConsumer(),
-    );
-  }
-
-  Consumer mapConsumer() {
-    final size = MediaQuery.of(context).size;
-    return Consumer(
-      builder: (context, ref, child) {
-        final storesMap = ref.watch(storeMap);
-        //  final storePro = ref(storeProvider);
-        final router = ref.read(cacheState);
-        final liveLocaion = ref.read(storeProvider);
-
-        return storesMap.when(
-          data: (QuerySnapshot value) {
-            Iterable markers =
-                Iterable.generate(value.docs.toList().length, (index) {
-              return Marker(
-                icon: markerIcon,
-                markerId: MarkerId(value.docs[index]['userId']),
-                position: LatLng(
-                  value.docs[index]['latitude'],
-                  value.docs[index]['longitude'],
-                ),
-                onTap: () {
-                  router.chanageRandomString(value.docs[index]['userId']);
-                  router.routeSates();
-                  context.push("/ProfileView");
-
-                  // showDialog(
-                  //   context: context,
-                  //   builder: (BuildContext context) => Dialog(
-                  //     // alignment: Alignment.topLeft,
-                  //     child: SizedBox(
-                  //       height: size.height / 1,
-                  //       width: size.width,
-                  //       child: const ProfileView(),
-                  //     ),
-                  //   ),
-                  // );
-                },
-                infoWindow: InfoWindow(
-                  title: value.docs[index]["businessName"],
-                ),
-              );
-            });
-
-            return Stack(
-              children: [
-                googelM(value, markers),
-                SizedBox(
-                  width: size.width,
-                  height: 60,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      //  SizedBox(width: 600, height: 40, child: MapListOption()),
-
-                      Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: SizedBox(
-                            width: size.width,
-                            height: 50,
-                            child: const MapListOption()),
-                      ),
-                    ],
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.bottomLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: SizedBox(
-                        height: 80,
-                        width: size.width,
-                        child: ListView.builder(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: value.docs.length,
-                            itemBuilder: (BuildContext context, int index) {
-                              return Padding(
-                                padding: const EdgeInsets.all(8.0),
-                                child: SizedBox(
-                                  height: 170,
-                                  width: 250,
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        borderRadius:
-                                            BorderRadius.circular(10)),
-                                    child: ListTile(
-                                      onTap: () async {
-                                        CameraPosition storeLocation =
-                                            CameraPosition(
-                                          target: LatLng(
-                                            value.docs[index]['latitude'],
-                                            //   lat,
-                                            value.docs[index]['longitude'],
-                                            //  lng,
-                                          ),
-                                          //LatLng(liveLocaion.liveLtitude, liveLocaion.liveLongitude),
-                                          tilt: 45,
-                                          bearing: 90,
-                                          zoom: 20,
-                                        );
-                                        final GoogleMapController controller =
-                                            await _controller.future;
-
-                                        controller.moveCamera(
-                                          CameraUpdate.newCameraPosition(
-                                              storeLocation),
-                                        );
-                                        // router.chanageRandomString(
-                                        //     value.docs[index]['userId']);
-                                        // router.routeSates();
-                                        // context.push("/ProfileView");
-
-                                        // showDialog(
-                                        //   context: context,
-                                        //   builder: (BuildContext context) =>
-                                        //       Dialog(
-                                        //     // alignment: Alignment.topRight,
-                                        //     child: SizedBox(
-                                        //       height: size.height / 1,
-                                        //       width: size.width,
-                                        //       child: const ProfileView(),
-                                        //     ),
-                                        //   ),
-                                        // );
-                                      },
-                                      title: Text(
-                                        value.docs[index]["businessName"],
-                                        style: const TextStyle(
-                                            fontSize: 17, color: appBarColor),
-                                      ),
-                                      leading: ExtendedImage.network(
-                                        value.docs[index]["photoUrl"],
-                                        shape: BoxShape.rectangle,
-                                        fit: BoxFit.fitHeight,
-                                        borderRadius: BorderRadius.circular(10),
-                                        height: ResponsiveValue(context,
-                                            defaultValue: 60.0,
-                                            conditionalValues: [
-                                              const Condition.smallerThan(
-                                                name: DESKTOP,
-                                                value: 30.0,
-                                              ),
-                                            ]).value,
-                                        width: ResponsiveValue(
-                                          context,
-                                          defaultValue: 60.0,
-                                          conditionalValues: [
-                                            const Condition.smallerThan(
-                                              name: DESKTOP,
-                                              value: 30.0,
-                                            ),
-                                          ],
-                                        ).value,
-                                      ),
-                                      subtitle: Text(
-                                        value.docs[index]["categories"],
-                                        style: const TextStyle(fontSize: 16),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            })),
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.bottomRight,
-                  child: Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: FloatingActionButton.extended(
-                      backgroundColor: Colors.white,
-
-                      onPressed: () async {
-                        liveLocaion.getLocationPro();
-                        CameraPosition userLocation = CameraPosition(
-                          target:
-                              // LatLng(29.9712422, 31.2740701),
-                              LatLng(liveLocaion.liveLtitude ?? 29.9712422,
-                                  liveLocaion.liveLongitude ?? 31.2740701),
-                          tilt: 20,
-                          bearing: 20,
-                          zoom: 14.4746,
-                        );
-
-                        final GoogleMapController controller =
-                            await _controller.future;
-                        controller.moveCamera(
-                            CameraUpdate.newCameraPosition(userLocation));
-                      },
-                      label: const Icon(Icons.location_on_outlined),
-                      //  icon: const Icon(Icons.location_on_outlined),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stackTrace) {
-            return const Text("Erorr");
-          },
-        );
-      },
-    );
-  }
-
-  googelM(QuerySnapshot val, Iterable markers) {
-    return Consumer(
-      builder: (context, ref, child) {
-        return GoogleMap(
-          mapType: MapType.normal,
-          initialCameraPosition: const CameraPosition(
-            target: LatLng(29.9712422, 31.2740701),
-            tilt: 20,
-            bearing: 20,
-            zoom: 16.4746,
-          ),
-          zoomControlsEnabled: false,
-          zoomGesturesEnabled: true,
-          scrollGesturesEnabled: true,
-          compassEnabled: true,
-          rotateGesturesEnabled: true,
-          mapToolbarEnabled: true,
-          tiltGesturesEnabled: true,
-          myLocationEnabled: true,
-          minMaxZoomPreference: MinMaxZoomPreference.unbounded,
-          onCameraMove: (position) {
-            position.zoom;
-            position.bearing;
-          },
-          // onCameraIdle: () {},
-          // onCameraMoveStarted: () {},
-          //  gestureRecognizers: <dynamic>{}
-          // ..add(Factory<PanGestureRecognizer>(() => PanGestureRecognizer()))
-          // ..add(
-          //     Factory<ScaleGestureRecognizer>(() => ScaleGestureRecognizer()))
-          // ..add(Factory<TapGestureRecognizer>(() => TapGestureRecognizer()))
-          // ..add(Factory<VerticalDragGestureRecognizer>(
-          //     () => VerticalDragGestureRecognizer())),
-          onMapCreated: (GoogleMapController controller) async {
-            _controller.complete(controller);
-          },
-          markers: Set.from(markers),
-        );
-      },
     );
   }
 }

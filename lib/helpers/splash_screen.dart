@@ -14,69 +14,72 @@ class MyCustomSplashScreen extends StatefulWidget {
 
 class _MyCustomSplashScreenState extends State<MyCustomSplashScreen>
     with TickerProviderStateMixin {
+  // Animation constants
+  static const _animationDuration = Duration(seconds: 3);
+  static const _containerAnimationDuration = Duration(milliseconds: 2000);
+  static const _textAnimationDuration = Duration(milliseconds: 1000);
+  static const _navigationDelay = Duration(seconds: 4);
+
+  // Initial values
   double _fontSize = 3;
   double _containerSize = 1.5;
   double _textOpacity = 0.0;
   double _containerOpacity = 0.0;
 
-  late AnimationController _controller;
-  late Animation<double> animation1;
+  late final AnimationController _controller;
+  late final Animation<double> _textAnimation;
 
   @override
   void initState() {
     super.initState();
-    //  initialization();
-
-    _controller =
-        AnimationController(vsync: this, duration: const Duration(seconds: 3));
-
-    animation1 = Tween<double>(begin: 40, end: 20).animate(CurvedAnimation(
-        parent: _controller, curve: Curves.fastLinearToSlowEaseIn))
-      ..addListener(() {
-        if (mounted) {
-          setState(() {
-            _textOpacity = 1.0;
-          });
-        }
-      });
-
-    _controller.forward();
-
-    Timer(const Duration(seconds: 2), () {
-      if (mounted) {
-        setState(() {
-          _fontSize = 1.06;
-        });
-      }
-    });
-
-    Timer(const Duration(seconds: 2), () {
-      if (mounted) {
-        setState(() {
-          _containerSize = 2;
-          _containerOpacity = 1;
-        });
-      }
-    });
-
-    Timer(const Duration(seconds: 4), () {
-      if (mounted) {
-        // check whether the state object is in tree
-        setState(() {
-          context.go('/NaviBar');
-          //Navigator.pushReplacement(context, PageTransition(UserState()));
-        });
-      }
-      // setState(() {
-      //   Navigator.pushReplacement(context, PageTransition(UserState()));
-      // });
-    });
-    //  _controller.stop();
+    _initializeAnimations();
+    _scheduleNavigationAndAnimations();
   }
 
-  // void initialization() async {
-  //   FlutterNativeSplash.remove();
-  // }
+  void _initializeAnimations() {
+    _controller = AnimationController(
+      vsync: this,
+      duration: _animationDuration,
+    );
+
+    _textAnimation = Tween<double>(begin: 40, end: 20).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: Curves.fastLinearToSlowEaseIn,
+      ),
+    )..addListener(_onTextAnimationChange);
+
+    _controller.forward();
+  }
+
+  void _onTextAnimationChange() {
+    if (mounted) {
+      setState(() => _textOpacity = 1.0);
+    }
+  }
+
+  void _scheduleNavigationAndAnimations() {
+    Timer(const Duration(seconds: 2), _updateFontSize);
+    Timer(const Duration(seconds: 2), _updateContainer);
+    Timer(_navigationDelay, _navigateToMain);
+  }
+
+  void _updateFontSize() {
+    if (mounted) setState(() => _fontSize = 1.06);
+  }
+
+  void _updateContainer() {
+    if (mounted) {
+      setState(() {
+        _containerSize = 2;
+        _containerOpacity = 1;
+      });
+    }
+  }
+
+  void _navigateToMain() {
+    if (mounted) context.go('/NaviBar');
+  }
 
   @override
   void dispose() {
@@ -86,80 +89,64 @@ class _MyCustomSplashScreenState extends State<MyCustomSplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    double width = MediaQuery.of(context).size.width;
-    double height = MediaQuery.of(context).size.height;
+    final size = MediaQuery.of(context).size;
 
     return Scaffold(
       backgroundColor: appBarColor,
       body: Stack(
         children: [
-          Column(
-            children: [
-              AnimatedContainer(
-                  duration: const Duration(milliseconds: 2000),
-                  curve: Curves.fastLinearToSlowEaseIn,
-                  height: height / _fontSize),
-              AnimatedOpacity(
-                duration: const Duration(milliseconds: 1000),
-                opacity: _textOpacity,
-                child: Text(
-                  "Cloud Storez",
-                  style: TextStyle(
-                    color: Colors.white,
-                    //  fontWeight: FontWeight,
-                    fontSize: animation1.value,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          Center(
-            child: AnimatedOpacity(
-              duration: const Duration(milliseconds: 2000),
-              curve: Curves.fastLinearToSlowEaseIn,
-              opacity: _containerOpacity,
-              child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 2000),
-                  curve: Curves.fastLinearToSlowEaseIn,
-                  height: width / _containerSize,
-                  width: width / _containerSize,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  child: Image.asset(
-                    'assets/clowdstores.png',
-                    height: 100,
-                    width: 100,
-                  )),
-            ),
-          ),
+          _buildAnimatedText(size),
+          _buildAnimatedLogo(size),
         ],
       ),
     );
   }
-}
 
-class PageTransition extends PageRouteBuilder {
-  final Widget page;
+  Widget _buildAnimatedText(Size size) {
+    return Column(
+      children: [
+        AnimatedContainer(
+          duration: _containerAnimationDuration,
+          curve: Curves.fastLinearToSlowEaseIn,
+          height: size.height / _fontSize,
+        ),
+        AnimatedOpacity(
+          duration: _textAnimationDuration,
+          opacity: _textOpacity,
+          child: Text(
+            "Cloud Storez",
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: _textAnimation.value,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 
-  PageTransition(this.page)
-      : super(
-          pageBuilder: (context, animation, anotherAnimation) => page,
-          transitionDuration: const Duration(milliseconds: 2000),
-          transitionsBuilder: (context, animation, anotherAnimation, child) {
-            animation = CurvedAnimation(
-              curve: Curves.fastLinearToSlowEaseIn,
-              parent: animation,
-            );
-            return Align(
-              alignment: Alignment.bottomCenter,
-              child: SizeTransition(
-                sizeFactor: animation,
-                axisAlignment: 0,
-                child: page,
-              ),
-            );
-          },
-        );
+  Widget _buildAnimatedLogo(Size size) {
+    return Center(
+      child: AnimatedOpacity(
+        duration: _containerAnimationDuration,
+        curve: Curves.fastLinearToSlowEaseIn,
+        opacity: _containerOpacity,
+        child: AnimatedContainer(
+          duration: _containerAnimationDuration,
+          curve: Curves.fastLinearToSlowEaseIn,
+          height: size.width / _containerSize,
+          width: size.width / _containerSize,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(30),
+          ),
+          child: Image.asset(
+            'assets/clowdstores.png',
+            height: 100,
+            width: 100,
+          ),
+        ),
+      ),
+    );
+  }
 }

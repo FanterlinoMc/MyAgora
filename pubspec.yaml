@@ -106,6 +106,7 @@ dependencies:
   google_maps_flutter: ^2.10.0
 
   google_maps_flutter_web: ^0.5.10
+  geoflutterfire_plus: ^0.0.32
   # geoflutterfire: ^3.0.3
   #geoflutterfire: ^3.0.3
   # geolocator: ^8.0.3

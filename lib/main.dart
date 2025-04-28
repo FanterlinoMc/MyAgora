@@ -2,9 +2,7 @@ import 'package:clowdstores/Widgets/text-styles.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:responsive_framework/responsive_framework.dart';
 
 import 'firebase_options.dart';

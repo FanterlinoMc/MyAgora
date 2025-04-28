@@ -1,43 +1,77 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 class SignInWithGoogle extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  //late String __userToken;
-  Stream get authLoggingUser => _auth.authStateChanges();
-  //String get userToken => __userToken;
-  final googleSignIn = GoogleSignIn();
-  // late GoogleSignInAccount _user = await  googleSignIn.signInSilently();
-  // GoogleSignInAccount get user => _user;
+  final GoogleSignIn _googleSignIn = GoogleSignIn();
 
-  //get current user
-  getCurrentUser() async {
-    return _auth.currentUser!.uid;
+  /// Stream of auth state changes
+  Stream<User?> get authStateChanges => _auth.authStateChanges();
+
+  /// Gets the current user ID
+  /// Throws if no user is signed in
+  Future<String> getCurrentUserId() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw Exception('No user signed in');
+    }
+    return user.uid;
   }
 
-  Future signInWithGoogle() async {
-    //   // Trigger the authentication flow
-    final GoogleSignInAccount? googleSignInAccount = await googleSignIn
-        .signIn()
-        .whenComplete(() => googleSignIn.signInSilently());
+  /// Sign in with Google
+  /// Returns UserCredential on success
+  /// Returns null if sign in was cancelled
+  /// Throws on error
+  Future<UserCredential?> signInWithGoogle() async {
+    try {
+      // Trigger the authentication flow
+      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
 
-// Return null to prevent further exceptions if googleSignInAccount is null
-    if (googleSignInAccount == null) return debugPrint("User is not signed in");
+      // Return null if sign in was cancelled
+      if (googleUser == null) {
+        debugPrint('Google Sign In cancelled by user');
+        return null;
+      }
 
-    final GoogleSignInAuthentication googleSignInAuthentication =
-        await googleSignInAccount.authentication;
-    // // // Create a new credential
-    final credential = GoogleAuthProvider.credential(
-      accessToken: googleSignInAuthentication.accessToken,
-      idToken: googleSignInAuthentication.idToken,
-    );
+      // Obtain the auth details
+      final GoogleSignInAuthentication googleAuth =
+          await googleUser.authentication;
 
-    return FirebaseAuth.instance.signInWithCredential(credential);
+      // Create credentials
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+
+      // Sign in with Firebase
+      final userCredential = await _auth.signInWithCredential(credential);
+
+      notifyListeners();
+      return userCredential;
+    } catch (e) {
+      debugPrint('Error during Google Sign In: $e');
+      rethrow;
+    }
   }
 
-
+  /// Sign out from both Firebase and Google
   Future<void> signOut() async {
-    _auth.signOut();
+    try {
+      await Future.wait([
+        _auth.signOut(),
+        _googleSignIn.signOut(),
+      ]);
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Error during sign out: $e');
+      rethrow;
+    }
   }
+
+  /// Check if user is signed in
+  bool get isSignedIn => _auth.currentUser != null;
+
+  /// Get current user
+  User? get currentUser => _auth.currentUser;
 }
