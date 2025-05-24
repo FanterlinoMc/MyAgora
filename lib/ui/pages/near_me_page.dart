@@ -327,6 +327,8 @@ class _NearMeState extends State<NearMe> with SingleTickerProviderStateMixin {
       return _storeMap();
     } else if (_selectedStore.value == null) {
       return _buildStoresList();
+    } else if (_selectedStore.value != null) {
+      return _buildStoresList();
     } else {
       return _buildEmptyState();
     }
