@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../Data/sign_In_google.dart';
 import '../../Widgets/button.dart';
 import '../../Widgets/text-styles.dart';
-import '../../helpers/upload_phtoto.dart';
+import '../../helpers/media_uploader.dart';
 
 class DashBrod extends StatelessWidget {
   final dynamic storeInfo;
@@ -68,8 +68,23 @@ class DashBrod extends StatelessWidget {
                   CloudButton(
                       name: "Post",
                       onPressed: () {
-                        const PostUplaodPage();
-                        //context.push('/AddPost');
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                        context.push('/AddPost');
                       }),
                 ],
               ),

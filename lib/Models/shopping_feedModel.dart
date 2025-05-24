@@ -12,7 +12,8 @@ class ShoppingFeedModel {
   final String storeName;
   final String postId;
   final String userpostId;
-    final Timestamp onCreated;
+  final int likeCount;
+  final Timestamp onCreated;
   ShoppingFeedModel({
     required this.stroreProfile,
     // required this.likePost,
@@ -23,6 +24,7 @@ class ShoppingFeedModel {
     required this.postCategory,
     required this.userpostId,
     required this.onCreated,
+    this.likeCount = 0,
   });
 
   Map<String, dynamic> toMap() {
@@ -36,6 +38,7 @@ class ShoppingFeedModel {
       'postId': postId,
       'userpostId': userpostId,
       'onCreated': onCreated,
+      'likeCount': likeCount,
     };
   }
 
@@ -51,6 +54,7 @@ class ShoppingFeedModel {
       postId: map['postId'] ?? '',
       userpostId: map['userpostId'] ?? '',
       onCreated: map['onCreated'] ?? '',
+      likeCount: map['likeCount'] ?? 0,
     );
   }
 

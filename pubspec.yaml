@@ -33,12 +33,14 @@ dependencies:
   #assets_audio_player: ^3.0.3+6
   #firebase  dependencies
   firebase_core: ^3.10.1
-  firebase_auth: ^5.4.1
+  firebase_auth: ^5.5.3
   firebase_storage: ^12.4.1
   firebase_dynamic_links: ^6.0.5
 
   cloud_firestore: ^5.6.2
   firebase_messaging: ^15.2.1
+
+  #flutter_local_notifications: ^16.1.0
   #///
   #firebase_core: ^2.27.1
   #firebase_auth: ^4.17.9
@@ -56,7 +58,7 @@ dependencies:
     #google signIn dependencies
   sign_in_button: ^3.2.0
   google_sign_in:
-    ^6.2.2
+    ^6.3.0
 
     #''''''''''''''''''''''''''''''''''''''''''
     #Qcustom_navigation_bar: ^0.8.1
@@ -70,7 +72,8 @@ dependencies:
   #image_compression_flutter: ^1.0.2
   flutter_image_compress: ^2.1.0
   image_picker: ^1.1.2
-  extended_image: ^9.1.0
+  extended_image: ^10.0.1
+  shimmer: ^3.0.0
   #video_player: ^2.7.0
   #video_compress: ^3.1.2
   #flutter_meedu_videoplayer: ^4.2.24

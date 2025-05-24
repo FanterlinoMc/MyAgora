@@ -50,7 +50,7 @@
            android:screenOrientation="portrait"
            android:theme="@style/Theme.AppCompat.Light.NoActionBar"/>
         <meta-data android:name="com.google.android.geo.API_KEY"
-               android:value="AIzaSyDTLiCeVsVbobxHyU7HIhSeZF-G_6vg_5M"/>
+               android:value="AIzaSyAgRcqW1bk8ooZK_EybkkxMWM3tkOLumBI"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
 

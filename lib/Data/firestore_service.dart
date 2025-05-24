@@ -1,6 +1,9 @@
+import 'package:cache_manager/cache_manager.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Models/like_model.dart';
 import 'package:clowdstores/Models/user.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 import '../Models/delivery_model.dart';
 import '../Models/messages_model.dart';
@@ -114,61 +117,94 @@ class FirestoreService {
   ///
   ///
 
-  Future chatList(
-      ChatRoomModel chatRoomModel, String? senderId, String? roomId) async {
-    var id = chatRoomModel.roomId;
-    return _db
+  Future chatList({ChatRoomModel? chatRoomModel}) async {
+    var senderId = chatRoomModel!.senderId;
+    final docRef = _db
         .collection("ChatList")
         .doc(senderId)
         .collection("Messages")
-        .doc(id)
-        .set(chatRoomModel.toMap());
+        .doc(senderId);
+    final docSnapshot = await docRef.get();
+    if (docSnapshot.exists) {
+      // Document exists, update it
+      return docRef.update(chatRoomModel.updateToMap());
+    } else {
+      // Document does not exist, handle the error or create a new
+      return docRef.set(chatRoomModel.toMap());
+    }
+
+    // return _db
+    // .collection("ChatList")
+    // .doc(senderId)
+    // .collection("Messages")
+    // .doc(id)
+    // .set(chatRoomModel.toMap());
   }
 
-  Future chatListUid(
-    ChatRoomModel chatRoomModel,
-    String? roomId,
-  ) async {
-    var id = chatRoomModel.roomId;
-    return _db
+  Future chatListUid({
+    ChatRoomModel? chatRoomModel,
+  }) async {
+    var senderId = chatRoomModel!.senderId;
+
+    final docRef = _db
         .collection("ChatList")
         .doc(uid)
         .collection("Messages")
-        .doc(id)
-        .set(chatRoomModel.toMap());
+        .doc(senderId);
+    final docSnapshot = await docRef.get();
+    if (docSnapshot.exists) {
+      // Document exists, update it
+      return docRef.update(chatRoomModel.updateToMap());
+    } else {
+      // Document does not exist, handle the error or create a new
+      return docRef.set(chatRoomModel.toMap());
+    }
+    // return _db
+    // .collection("ChatList")
+    // .doc(uid)
+    // .collection("Messages")
+    // .doc(id)
+    // .set(chatRoomModel.toMap());
   }
 
   ///? update Chat Room
-  Future updateRoom(UpdateMessagesModel? chatRoomModel, String? senderId,
-      String? roomId) async {
-    return _db
-        .collection("ChatList")
-        .doc(senderId)
-        .collection("Messages")
-        .doc(roomId)
-        .update(chatRoomModel!.toMapUpdate());
-  }
+  // Future updateRoom(
+  // UpdateMessagesModel? chatRoomModel, String? senderId) async {
+  // final docRef = _db
+  // .collection("ChatList")
+  // .doc(senderId)
+  // .collection("Messages")
+  // .doc(senderId);
+  // final docSnapshot = await docRef.get();
+  // if (docSnapshot.exists) {
+  //  Document exists, update it
+  // return docRef.update(chatRoomModel!.toMapUpdate());
+  // } else {
+  //  Document does not exist, handle the error or create a new document
+  // return docRef.set(chatRoomModel!.toMapUpdate());
+  // }
+  // }
 
-  Future updateRoomUid(
-      UpdateMessagesModel chatRoomModel, String? roomId, String? userId) async {
-    return _db
-        .collection("ChatList")
-        .doc(userId)
-        .collection("Messages")
-        .doc(roomId)
-        .update(chatRoomModel.toMapUpdate());
-  }
+  // Future updateRoomUid(
+  // UpdateMessagesModel chatRoomModel, String? senderId) async {
+  // return _db
+  // .collection("ChatList")
+  // .doc(uid)
+  // .collection("Messages")
+  // .doc(senderId)
+  // .update(chatRoomModel.toMapUpdate());
+  // }
 
   Future chatRoom(
-      {required MessagesModel messagesModel, String? roomId}) async {
+      {required MessagesModel messagesModel, String? senderId}) async {
     // var messages = messagesModel.messagesId;
     CollectionReference chatRoom = FirebaseFirestore.instance
         .collection("ChatRoom")
-        .doc(roomId)
+        .doc(senderId)
         .collection("Messages");
 
     return chatRoom
-        .doc(roomId)
+        .doc(senderId)
         .collection("Messages")
         .add(messagesModel.toMap());
   }
@@ -185,6 +221,16 @@ class FirestoreService {
     return _db.collection("ChangeUser").doc(id).set(userModel.toMap());
   }
 
+  Future updateChangeuser(
+      ChangeUseModel userModel, bool isUser, ) async {
+//    final id = userModel.userId;
+String? userId = await ReadCache.getString(key: "uid");
+    return _db
+        .collection("ChangeUser")
+        .doc(userId)
+        .update({'isStoreOwner': isUser});
+  }
+
   Future saveStore(StoreModel userStore) async {
     return _db.collection("Stores").doc(uid).set(userStore.toMap());
   }
@@ -193,6 +239,49 @@ class FirestoreService {
     final String orderId = deliveryModel.orderId;
     return _db.collection("Deliverys").doc(orderId).set(deliveryModel.toMap());
   }
+
+  Future<void> removeLike(String postId, String userId) async {
+    try {
+      _db
+          .collection('Likes')
+          .doc(userId)
+          .collection("Likes")
+          .doc(postId)
+          .delete();
+
+      // for (var doc in querySnapshot.docs) {
+      // await _db.collection("Likes").doc(doc.id).delete();
+      // }
+    } catch (e) {
+      debugPrint('Error removing like: $e');
+      rethrow;
+    }
+  }
+
+  Future addLike(String postId, String posterId, LikeModel likeModel) async {
+    return await _db
+        .collection('Likes')
+        .doc(posterId)
+        .collection("Likes")
+        .doc(postId)
+        .set(likeModel.toMap());
+  }
+
+  // Future<void> updateLikeCount(
+  // String postId, String posterId, int increment) async {
+  // try {
+  //  Update the like count in the Post collection - need to find the correct d//ocument first
+  // final postSnapshot = await _db
+  // .collection('Post')
+  // .doc(posterId)
+  // .collection("Post")
+  // .doc(postId)
+  // .update({'likeCount': increment - 1});
+  // } catch (e) {
+  // debugPrint('Error updating like count: $e');
+  // rethrow;
+  // }
+
   // Stream<QuerySnapshot> getUser(String userName, String cate) {
   //   return FirebaseFirestore.instance
   //       .collection("User")

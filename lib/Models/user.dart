@@ -42,16 +42,16 @@ class UserModel {
 }
 
 class ChangeUseModel {
-  final bool isUser;
+  bool? isUser;
   // final String userName;
   final String? userId;
   // final String email;
   // final String photoUrl;
 
   ChangeUseModel({
-    required this.isUser,
+    this.isUser,
     // required this.userName,
-    required this.userId,
+    this.userId,
     // required this.email,
     // required this.photoUrl,
   });

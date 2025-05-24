@@ -4,11 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:go_router/go_router.dart';
-import 'package:responsive_framework/responsive_framework.dart';
 
 import '../../../Widgets/coming_soon.dart' show ClowdSliverAppBar;
-import '../../../Widgets/sizeBox.dart';
-import '../../../Widgets/text-styles.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
 
@@ -19,7 +16,7 @@ class ProductView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Consumer(
-        builder: (context, ref, _) => _ProductConsumer(),
+        builder: (context, ref, _) => SizedBox(child: _ProductConsumer()),
       ),
     );
   }
@@ -49,13 +46,27 @@ class _ProductGrid extends StatelessWidget {
       return const Center(child: Text("No Products Added"));
     }
 
+    final size = MediaQuery.of(context).size;
+    final isTablet = size.width > 600;
+    final isDesktop = size.width > 1000;
+
     return AnimationLimiter(
       child: CustomScrollView(
         slivers: [
           ClowdSliverAppBar(
             title: const Text("Products"),
           ),
-          _buildProductGrid(context),
+          SliverPadding(
+            padding: EdgeInsets.symmetric(
+              horizontal: isDesktop
+                  ? 48
+                  : isTablet
+                      ? 24
+                      : 8,
+              vertical: 16,
+            ),
+            sliver: _buildProductGrid(context),
+          ),
         ],
       ),
     );
@@ -63,9 +74,30 @@ class _ProductGrid extends StatelessWidget {
 
   Widget _buildProductGrid(BuildContext context) {
     final size = MediaQuery.of(context).size;
+    int crossAxisCount;
+    double aspectRatio;
+
+    if (size.width > 1200) {
+      crossAxisCount = 10;
+      aspectRatio = 0.7;
+    } else if (size.width > 900) {
+      crossAxisCount = 6;
+      aspectRatio = 0.7;
+    } else if (size.width > 600) {
+      crossAxisCount = 3;
+      aspectRatio = 0.7;
+    } else {
+      crossAxisCount = 2;
+      aspectRatio = 0.7;
+    }
 
     return SliverGrid(
-      gridDelegate: _buildGridDelegate(context, size),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
+        childAspectRatio: aspectRatio,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 16,
+      ),
       delegate: SliverChildBuilderDelegate(
         (context, index) => _ProductCard(
           document: snapshot.docs[index],
@@ -74,32 +106,6 @@ class _ProductGrid extends StatelessWidget {
         ),
         childCount: snapshot.docs.length,
       ),
-    );
-  }
-
-  SliverGridDelegate _buildGridDelegate(BuildContext context, Size size) {
-    return ResponsiveGridDelegate(
-      crossAxisExtent: ResponsiveValue(
-        context,
-        defaultValue: size.width / 8,
-        conditionalValues: [
-          Condition.smallerThan(
-            name: TABLET,
-            value: size.width / 2,
-          ),
-        ],
-      ).value,
-      childAspectRatio: ResponsiveValue(
-        context,
-        defaultValue: size.aspectRatio / 3,
-        conditionalValues: [
-          Condition.smallerThan(
-            name: TABLET,
-            value: size.aspectRatio / 0.7,
-          ),
-        ],
-      ).value,
-      crossAxisSpacing: 0,
     );
   }
 }
@@ -117,6 +123,8 @@ class _ProductCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
     return AnimationConfiguration.staggeredGrid(
       position: index,
       columnCount: totalCount,
@@ -124,71 +132,71 @@ class _ProductCard extends ConsumerWidget {
         delay: const Duration(milliseconds: 200),
         child: FadeInAnimation(
           delay: const Duration(milliseconds: 100),
-          child: _buildCard(context, ref),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCard(BuildContext context, WidgetRef ref) {
-    return InkWell(
-      onLongPress: () => _handleLongPress(context),
-      onTap: () => _handleTap(context, ref),
-      child: Padding(
-        padding: const EdgeInsets.all(8.0),
-        child: Card(
-          shadowColor: Colors.blueGrey,
-          elevation: 2,
-          child: Column(
-            children: [
-              _buildImage(),
-              _buildProductInfo(),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildImage() {
-    return WebImageBox(
-      child: ExtendedImage.network(
-        document["photoUrl"] ?? "No Info",
-        shape: BoxShape.rectangle,
-        fit: BoxFit.cover,
-        borderRadius: BorderRadius.circular(10),
-        cache: true,
-        loadStateChanged: (state) {
-          if (state.extendedImageLoadState == LoadState.loading) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          return null;
-        },
-      ),
-    );
-  }
-
-  Widget _buildProductInfo() {
-    return Padding(
-      padding: const EdgeInsets.all(8.0),
-      child: Wrap(
-        alignment: WrapAlignment.center,
-        children: [
-          Text(
-            document["name"],
-            maxLines: 2,
-            style: textStyle,
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                '${document["price"]}EGP',
-                style: textStyle,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onLongPress: () => _handleLongPress(context),
+            onTap: () => _handleTap(context, ref),
+            child: Card(
+              elevation: 3,
+              shadowColor: Colors.blueGrey.withOpacity(0.15),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
               ),
-            ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AspectRatio(
+                    aspectRatio: 1.1,
+                    child: ClipRRect(
+                      borderRadius:
+                          const BorderRadius.vertical(top: Radius.circular(16)),
+                      child: ExtendedImage.network(
+                        document["photoUrl"] ?? "No Info",
+                        fit: BoxFit.cover,
+                        cache: true,
+                        loadStateChanged: (state) {
+                          if (state.extendedImageLoadState ==
+                              LoadState.loading) {
+                            return const Center(
+                                child: CircularProgressIndicator());
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12.0),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            document["name"],
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w100,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '${document["price"]} EGP',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.primaryColor,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ],
+        ),
       ),
     );
   }

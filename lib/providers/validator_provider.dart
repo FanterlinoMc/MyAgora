@@ -1,172 +1,139 @@
 import 'package:flutter/foundation.dart';
 
 class ValidatorProvider with ChangeNotifier {
-  late bool _isNameValid = true;
-  late bool _isAddressValid = true;
-  late bool _isCityValid = true;
-  late bool _isEmailValid = true;
-  late bool _isWebValid = true;
-  late bool _isNumberValid = true;
-  late bool _isHourValid = true;
-  late final bool _isValid = true;
-  late bool _productType0 = true;
-  late bool _productType1 = true;
-  late bool _productType2 = true;
-  late bool _productName = true;
-  late bool _desctiotion = true;
-  late bool _price = true;
-  late bool _qunantity = true;
-  late bool _done = true;
+  // Validation state
+  final Map<String, bool> _validationState = {
+    'name': true,
+    'address': true,
+    'city': true,
+    'email': true,
+    'web': true,
+    'phone': true,
+    'hours': true,
+    'productType0': true,
+    'productType1': true,
+    'productType2': true,
+    'productName': true,
+    'description': true,
+    'price': true,
+    'quantity': true,
+  };
 
-  bool get done => _done;
-  bool get isValid => _isValid;
-  bool get isNameValid => _isNameValid;
-  bool get isAddressValid => _isAddressValid;
-  bool get isCityValid => _isCityValid;
-  bool get isEmailValid => _isEmailValid;
-  bool get isWebValid => _isWebValid;
-  bool get isNumberValid => _isNumberValid;
-  bool get isHourValid => _isHourValid;
+  // Validation rules
+  static const _minLength = 5;
+  static const _maxPrice = 999999.99;
+  static const _maxQuantity = 9999;
+  static final _emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+  static final _phoneRegex = RegExp(r'^\+?[\d\s-]{10,}$');
+  static final _urlRegex = RegExp(
+    r'^https?:\/\/(www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)$',
+  );
 
-  ///?ProductType Validation
-  bool get productType0 => _productType0;
-  bool get productType1 => _productType1;
-  bool get productType2 => _productType2;
+  // Getters
+  bool get isValid => !_validationState.containsValue(true);
+  bool get isNameValid => !_validationState['name']!;
+  bool get isAddressValid => !_validationState['address']!;
+  bool get isCityValid => !_validationState['city']!;
+  bool get isEmailValid => !_validationState['email']!;
+  bool get isWebValid => !_validationState['web']!;
+  bool get isPhoneValid => !_validationState['phone']!;
+  bool get isHoursValid => !_validationState['hours']!;
+  bool get isProductType0Valid => !_validationState['productType0']!;
+  bool get isProductType1Valid => !_validationState['productType1']!;
+  bool get isProductType2Valid => !_validationState['productType2']!;
+  bool get isProductNameValid => !_validationState['productName']!;
+  bool get isDescriptionValid => !_validationState['description']!;
+  bool get isPriceValid => !_validationState['price']!;
+  bool get isQuantityValid => !_validationState['quantity']!;
 
-  ///?Product Validation
-  bool get productName => _productName;
-  bool get desctiotion => _desctiotion;
-  bool get price => _price;
-  bool get qunantiyy => _qunantity;
-
-  businessName(String value) {
-    if (value.length >= 5) {
-      _isNameValid = false;
-    } else {
-      _isNameValid = true;
-    }
-    return _isNameValid ? "it has to be more then five letters" : "✔";
+  // Validation methods
+  String validateBusinessName(String value) {
+    _validationState['name'] = value.length < _minLength;
+    return _getMessage(
+        'name', 'Business name must be at least $_minLength characters');
   }
 
-  businessAddress(String value) {
-    if (value.length >= 5) {
-      _isAddressValid = false;
-    } else {
-      _isAddressValid = true;
-    }
-    return _isAddressValid ? "it has to be more then five letters" : "✔";
+  String validateBusinessAddress(String value) {
+    _validationState['address'] = value.length < _minLength;
+    return _getMessage(
+        'address', 'Address must be at least $_minLength characters');
   }
 
-  businessCity(String value) {
-    if (value.length >= 5) {
-      _isCityValid = false;
-    } else {
-      _isCityValid = true;
-    }
-    return _isCityValid ? "it has to be more then five letters" : "✔";
+  String validateBusinessCity(String value) {
+    _validationState['city'] = value.length < _minLength;
+    return _getMessage('city', 'City must be at least $_minLength characters');
   }
 
-  businessWeb(String value) {
-    if (value.length >= 5) {
-      _isWebValid = false;
-    } else {
-      _isWebValid = true;
-    }
-    return _isWebValid ? "it has to be more then five letters" : "✔";
+  String validateBusinessWeb(String value) {
+    _validationState['web'] = !_urlRegex.hasMatch(value);
+    return _getMessage('web', 'Please enter a valid website URL');
   }
 
-  businessEmail(String value) {
-    if (value.length >= 5) {
-      _isEmailValid = false;
-    } else {
-      _isEmailValid = true;
-    }
-    return _isEmailValid ? "it has to be more then five letters" : "✔";
+  String validateBusinessEmail(String value) {
+    _validationState['email'] = !_emailRegex.hasMatch(value);
+    return _getMessage('email', 'Please enter a valid email address');
   }
 
-  businessPhone(String value) {
-    if (value.length >= 5) {
-      _isNumberValid = false;
-    } else {
-      _isNumberValid = true;
-    }
-    return _isNumberValid ? "the number it's not valid" : "✔";
+  String validateBusinessPhone(String value) {
+    _validationState['phone'] = !_phoneRegex.hasMatch(value);
+    return _getMessage('phone', 'Please enter a valid phone number');
   }
 
-  isValidHour(String value) {
-    if (value.length >= 5) {
-      _isHourValid = false;
-    } else {
-      _isHourValid = true;
-    }
-    return _isHourValid ? "Enter working Hours" : "✔";
+  String validateWorkingHours(String value) {
+    _validationState['hours'] = value.length < _minLength;
+    return _getMessage('hours', 'Please enter valid working hours');
   }
 
-  isValidproductType0(String value) {
-    if (value.length >= 5) {
-      _productType0 = false;
-    } else {
-      _productType0 = true;
-    }
-    return _productType0 ? "it has to be more then five letters" : "✔";
+  String validateProductType(String value, int index) {
+    final key = 'productType$index';
+    _validationState[key] = value.length < _minLength;
+    return _getMessage(
+        key, 'Product type must be at least $_minLength characters');
   }
 
-  isValidproductType1(String value) {
-    if (value.length >= 5) {
-      _productType1 = false;
-    } else {
-      _productType1 = true;
-    }
-    return _productType1 ? "it has to be more then five letters" : "✔";
+  String validateProductName(String value) {
+    _validationState['productName'] = value.length < _minLength;
+    return _getMessage(
+        'productName', 'Product name must be at least $_minLength characters');
   }
 
-  isValidproductType2(String value) {
-    if (value.length >= 5) {
-      _productType2 = false;
-    } else {
-      _productType2 = true;
+  String validatePrice(String value) {
+    try {
+      final price = double.parse(value);
+      _validationState['price'] = price <= 0 || price > _maxPrice;
+      return _getMessage('price', 'Price must be between 0 and $_maxPrice');
+    } catch (e) {
+      _validationState['price'] = true;
+      return 'Invalid price format';
     }
-    return _productType2 ? "it has to be more then five letters" : "✔";
   }
 
-  //? Product Validation
-  isProductNameValid(String value) {
-    if (value.length >= 5) {
-      _productName = false;
-    } else {
-      _productName = true;
-    }
-    return _productName ? "it has to be more then five letters" : "✔";
+  String validateDescription(String value) {
+    _validationState['description'] = value.length < _minLength;
+    return _getMessage(
+        'description', 'Description must be at least $_minLength characters');
   }
 
-  ispriceValid(String value) {
-    if (value.length >= 5) {
-      _price = false;
-    } else {
-      _price = true;
+  String validateQuantity(String value) {
+    try {
+      final quantity = int.parse(value);
+      _validationState['quantity'] = quantity <= 0 || quantity > _maxQuantity;
+      return _getMessage(
+          'quantity', 'Quantity must be between 0 and $_maxQuantity');
+    } catch (e) {
+      _validationState['quantity'] = true;
+      return 'Invalid quantity format';
     }
-    return _price ? "the number it's not valid" : "✔";
   }
 
-  isDescription(String value) {
-    if (value.length >= 5) {
-      _desctiotion = false;
-    } else {
-      _desctiotion = true;
-    }
-    return _desctiotion ? "it has to be more then five letters" : "✔";
+  // Helper method
+  String _getMessage(String key, String errorMessage) {
+    return _validationState[key]! ? errorMessage : '✔';
   }
 
-  isQuantity(String value) {
-    if (value.length <= 1) {
-      _qunantity = false;
-    } else {
-      _qunantity = true;
-    }
-    return _qunantity ? "the number it's not valid" : "✔";
-  }
-
-  vaildtionCheck(bool val) {
-    _done = val;
+  // Reset validation state
+  void reset() {
+    _validationState.updateAll((key, value) => true);
+    notifyListeners();
   }
 }

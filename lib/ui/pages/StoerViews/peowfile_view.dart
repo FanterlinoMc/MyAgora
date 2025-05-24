@@ -1,13 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/Widgets/sizeBox.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../Widgets/text-styles.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
 import 'product_Row_View.dart';
@@ -16,195 +13,277 @@ import 'product_TextView.dart';
 class ProfileView extends StatelessWidget {
   final String? storeIdProfile;
 
-  const ProfileView({
-    super.key,
-    this.storeIdProfile,
+  const ProfileView({super.key, this.storeIdProfile});
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer(builder: (context, ref, child) {
+      final store = ref.watch(getStoreView);
+      final clowdlink = ref.read(clowdLink);
+
+      return store.when(
+        data: (value) => _ProfileContent(
+          storeData: value,
+          clowdlink: clowdlink,
+        ),
+        loading: () => const _LoadingProfile(),
+        error: (_, __) => const _ErrorProfile(),
+      );
+    });
+  }
+}
+
+class _ProfileContent extends StatelessWidget {
+  final QuerySnapshot storeData;
+  final dynamic clowdlink;
+
+  const _ProfileContent({
+    required this.storeData,
+    required this.clowdlink,
   });
 
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
-    return LayoutBuilder(builder: (context, constraints) {
-      return Scaffold(
-        extendBodyBehindAppBar: true,
-        body: Consumer(
-          builder: (context, ref, child) {
-            // final storepro = ref(storeNotifer);
-            final store = ref.watch(getStoreView);
-            final clowdlink = ref.read(clowdLink);
+    final isSmallScreen = size.width <= 600;
+    final isDesktop = size.width > 1200;
 
-            return store.when(
-              data: (QuerySnapshot value) {
-                return AnimationLimiter(
-                  child: Center(
-                    child: WebSizeBox(
-                      child: CustomScrollView(
-                        physics: const NeverScrollableScrollPhysics(),
-                        slivers: [
-                          SliverAppBar(
-                            collapsedHeight: 200,
-                            pinned: true,
-                            expandedHeight: size.height,
-                            backgroundColor: Colors.white,
-                            flexibleSpace: ListView.builder(
-                                // physics: const NeverScrollableScrollPhysics(),
-                                itemCount: value.docs.length,
-                                itemBuilder: (context, index) {
-                                  return AnimationConfiguration.staggeredList(
-                                    position: index,
-                                    //columnCount: value.docs.length,
-                                    child: ScaleAnimation(
-                                      delay: const Duration(milliseconds: 200),
-                                      // verticalOffset: 50.0,
-                                      child: FadeInAnimation(
-                                        delay:
-                                            const Duration(milliseconds: 100),
-                                        //  delay: Duration(seconds: 1),
-                                        child: Column(
-                                          children: [
-                                            SizedBox(
-                                              height: kIsWeb
-                                                  ? size.height / 2.0
-                                                  : size.height / 2.3,
-                                              width: size.width,
-                                              child: ExtendedImage.network(
-                                                value.docs[index]["photoUrl"],
-                                                shape: BoxShape.rectangle,
-                                                fit: BoxFit.cover,
-                                                borderRadius: kIsWeb
-                                                    ? BorderRadius.circular(10)
-                                                    : BorderRadius.circular(0),
-                                              ),
-                                            ),
-                                            const SizedBox(
-                                              height: 10,
-                                            ),
-                                            TextProRowView(
-                                                searchInfo: value.docs[index]),
-                                            const SizedBox(height: 10),
-                                            const ProductRowView(),
-                                            const SizedBox(
-                                              height: 10,
-                                            ),
-                                            Padding(
-                                              padding:
-                                                  const EdgeInsets.all(8.0),
-                                              child: Row(
-                                                children: [
-                                                  Column(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .start,
-                                                    children: [
-                                                      const Text("About",
-                                                          style: TextStyle(
-                                                              fontSize: 20)),
-                                                      const SizedBox(height: 5),
-                                                      const SizedBox(height: 5),
-                                                      Text(
-                                                          value.docs[index]
-                                                              ["categories"],
-                                                          style: textStyle),
-                                                      const SizedBox(height: 5),
-                                                      Text(
-                                                          value.docs[index]
-                                                              ["city"],
-                                                          style: textStyle),
-                                                      const SizedBox(height: 5),
-                                                      InkWell(
-                                                        focusColor: Colors.blue,
-                                                        child: Text(
-                                                            value.docs[index]
-                                                                ["webAddress"],
-                                                            style: textStyle),
-                                                        onTap: () {
-                                                          launchUrl(Uri(
-                                                            scheme: "https",
-                                                            host: value
-                                                                    .docs[index]
-                                                                ["webAddress"],
-                                                          ));
-                                                        },
-                                                      ),
-                                                      const SizedBox(height: 5),
-                                                      kIsWeb
-                                                          ? const SizedBox
-                                                              .shrink()
-                                                          : Align(
-                                                              alignment: Alignment
-                                                                  .bottomRight,
-                                                              child: Padding(
-                                                                padding:
-                                                                    const EdgeInsets
-                                                                        .all(
-                                                                        8.0),
-                                                                child:
-                                                                    FloatingActionButton
-                                                                        .extended(
-                                                                  //   hoverColor: Colors.white,
-
-                                                                  onPressed:
-                                                                      () {
-                                                                    clowdlink.changeUserId(
-                                                                        value.docs[index]
-                                                                            [
-                                                                            "userId"]);
-                                                                    clowdlink.changeDescription(
-                                                                        value.docs[index]
-                                                                            [
-                                                                            "categories"]);
-                                                                    clowdlink.changeImage(
-                                                                        value.docs[index]
-                                                                            [
-                                                                            "photoUrl"]);
-                                                                    clowdlink.changeTitle(
-                                                                        value.docs[index]
-                                                                            [
-                                                                            "businessName"]);
-                                                                    clowdlink
-                                                                        .createStoreLink();
-                                                                  },
-                                                                  label:
-                                                                      const Icon(
-                                                                    Icons
-                                                                        .share_sharp,
-                                                                  ),
-                                                                  //  icon: const Icon(Icons.location_on_outlined),
-                                                                ),
-                                                              ),
-                                                            ),
-                                                      //const Post()
-                                                    ],
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }),
-                          ),
-                          // ClowdSliverAppBar(
-
-                          // SliverList(
-                          //     delegate: SliverChildListDelegate(
-                          //         <Widget>[const Post()]))
-                        ],
-                      ),
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      // appBar: AppBar(
+      // backgroundColor: Colors.transparent,
+      // elevation: 0,
+      // ),
+      body: Center(
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+              _buildHeroImage(size, isSmallScreen),
+              Container(
+                constraints: BoxConstraints(
+                  maxWidth: isDesktop ? 500 : 500,
+                ),
+                padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextProRowView(
+                      searchInfo:
+                          storeData.docs[0].data() as Map<String, dynamic>,
                     ),
-                  ),
-                );
-              },
-              loading: () {
-                return const Center(child: CircularProgressIndicator());
-              },
-              error: (val, stack) => const Center(child: Text("erorr")),
-            );
-          },
+                    SizedBox(height: isSmallScreen ? 16 : 24),
+                    const ProductRowView(),
+                    SizedBox(height: isSmallScreen ? 16 : 24),
+                    _buildAboutSection(context, isSmallScreen),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
+      ),
+      floatingActionButton:
+          !kIsWeb && !isDesktop ? _buildShareButton(context) : null,
+    );
+  }
+
+  Widget _buildHeroImage(Size size, bool isSmallScreen) {
+    return SizedBox(
+      height: isSmallScreen ? size.height * 0.1 : size.height * 0.5,
+      width: isSmallScreen ? size.height * 0.4 : size.height * 0.5,
+      child: Hero(
+        tag: 'store-${storeData.docs[0]["photoUrl"]}',
+        child: ExtendedImage.network(
+          storeData.docs[0]["photoUrl"],
+          fit: BoxFit.fitWidth,
+          cache: true,
+          shape: BoxShape.rectangle,
+          borderRadius: BorderRadius.vertical(
+            bottom: Radius.circular(isSmallScreen ? 0 : 32),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAboutSection(BuildContext context, bool isSmallScreen) {
+    final theme = Theme.of(context);
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.info_outline_rounded,
+                color: theme.primaryColor,
+                size: isSmallScreen ? 20 : 24,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                "About",
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  fontSize: isSmallScreen ? 18 : 22,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _buildInfoRow(
+            context: context,
+            icon: Icons.category_outlined,
+            label: storeData.docs[0]["categories"],
+            isSmallScreen: isSmallScreen,
+          ),
+          const SizedBox(height: 12),
+          _buildInfoRow(
+            context: context,
+            icon: Icons.location_city_outlined,
+            label: storeData.docs[0]["city"],
+            isSmallScreen: isSmallScreen,
+          ),
+          const SizedBox(height: 12),
+          _buildWebAddressRow(context, isSmallScreen),
+          // if (storeData.docs[0]["description"] != null) ...[
+          // const SizedBox(height: 16),
+          // Text(
+          // storeData.docs[0]["description"],
+          // style: theme.textTheme.bodyLarge?.copyWith(
+          // color: Colors.grey[600],
+          // fontSize: isSmallScreen ? 14 : 16,
+          // ),
+          // ),
+          // ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoRow({
+    required BuildContext context,
+    required IconData icon,
+    required String label,
+    required bool isSmallScreen,
+  }) {
+    final theme = Theme.of(context);
+
+    return Row(
+      children: [
+        Icon(
+          icon,
+          size: isSmallScreen ? 18 : 20,
+          color: theme.primaryColor,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            label,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              fontSize: isSmallScreen ? 14 : 16,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildWebAddressRow(BuildContext context, bool isSmallScreen) {
+    final theme = Theme.of(context);
+    final webAddress = storeData.docs[0]["webAddress"];
+
+    return InkWell(
+      onTap: () => _launchWebsite(webAddress),
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            Icon(
+              Icons.language_rounded,
+              size: isSmallScreen ? 18 : 20,
+              color: theme.primaryColor,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                webAddress,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.primaryColor,
+                  decoration: TextDecoration.underline,
+                  fontSize: isSmallScreen ? 14 : 16,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _launchWebsite(String webAddress) async {
+    try {
+      final url = Uri(
+        scheme: "https",
+        host: webAddress,
       );
-    });
+      if (await canLaunchUrl(url)) {
+        await launchUrl(url);
+      } else {
+        debugPrint('Could not launch $url');
+      }
+    } catch (e) {
+      debugPrint('Error launching website: $e');
+    }
+  }
+
+  Widget _buildShareButton(BuildContext context) {
+    return FloatingActionButton.extended(
+      onPressed: () => _handleShare(context),
+      icon: const Icon(Icons.share),
+      label: const Text('Share'),
+    );
+  }
+
+  void _handleShare(BuildContext context) {
+    final store = storeData.docs[0];
+    clowdlink
+      ..changeUserId(store["userId"])
+      ..changeDescription(store["categories"])
+      ..changeImage(store["photoUrl"])
+      ..changeTitle(store["businessName"])
+      ..createStoreLink();
+  }
+}
+
+class _LoadingProfile extends StatelessWidget {
+  const _LoadingProfile();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(child: CircularProgressIndicator());
+  }
+}
+
+class _ErrorProfile extends StatelessWidget {
+  const _ErrorProfile();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(child: Text("Error loading profile"));
   }
 }

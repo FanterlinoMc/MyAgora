@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
-import '../../Data/fire_store_streams.dart';
 import '../../Widgets/text-styles.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/responive.dart';
@@ -76,22 +75,23 @@ class OpeningView extends StatelessWidget {
                   child: MaterialButton(
                     onPressed: () async {
                       changeUserNotifer.chageUser(false);
-                      changeUserNotifer.saveChanageUser();
-                      changeUserNotifer.changeUserid(uid!);
-                      changeUserNotifer.saveChanageUser();
-                      saveUser.changeUserEmail(fUserE!);
-                      saveUser.changeUserId(uid!);
-                      saveUser.changeUserName(fUserN!);
-                      saveUser.changeUserPhotoUrl(fUserP!);
-                      print(
-                          "'''''''''''''''''''''''''uid'''''''''''''''''''''''''");
-                      print(uid);
-                      print(fUserN);
-                      print(fUserP);
-                      print(
-                          "''''''''''''''''''''''''fUserP''''''''''''''''''''''''");
+                      // changeUserNotifer.saveChanageUser();
+                      // changeUserNotifer.changeUserid(uid!);
+                      changeUserNotifer.updateChanageUser(false);
 
-                      saveUser.saveUser();
+                      // saveUser.changeUserEmail(fUserE!);
+                      // saveUser.changeUserId(uid!);
+                      // saveUser.changeUserName(fUserN!);
+                      // saveUser.changeUserPhotoUrl(fUserP!);
+                      // print(
+                      // // "'''''''''''''''''''''''''uid'''''''''''''''''''''''''");
+                      // print(uid);
+                      // print(fUserN);
+                      // print(fUserP);
+                      // print(
+                      // // "''''''''''''''''''''''''fUserP''''''''''''''''''''''''");
+
+                      //  saveUser.saveUser();
                       ref.invalidate(getchangeUser);
                       context.go('/');
                     },
@@ -118,13 +118,13 @@ class OpeningView extends StatelessWidget {
                   child: MaterialButton(
                     onPressed: () {
                       changeUserNotifer.chageUser(true);
-                      changeUserNotifer.changeUserid(uid!);
-                      changeUserNotifer.saveChanageUser();
-                      saveUser.changeUserEmail(fUserE!);
-                      saveUser.changeUserId(uid!);
-                      saveUser.changeUserName(fUserN!);
-                      saveUser.changeUserPhotoUrl(fUserP!);
-                      saveUser.saveUser();
+                      //changeUserNotifer.changeUserid(uid!);
+                      changeUserNotifer.updateChanageUser(true);
+                      // saveUser.changeUserEmail(fUserE!);
+                      // saveUser.changeUserId(uid!);
+                      // saveUser.changeUserName(fUserN!);
+                      // saveUser.changeUserPhotoUrl(fUserP!);
+                      //saveUser.saveUser();
                       ref.invalidate(getchangeUser);
 
                       context.go('/');

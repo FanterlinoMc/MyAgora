@@ -6,7 +6,7 @@ const appBarColor = //Colors.blueGrey;
 const size = MediaQuery;
 const subTextStyle = TextStyle(fontSize: 15, color: Colors.black);
 const textStyle = TextStyle(
-  fontSize: kIsWeb ? 20 : 17,
+  fontSize: kIsWeb ? 18 : 17,
   fontFamily: "Roboto",
 );
 const appBarTitle = TextStyle(

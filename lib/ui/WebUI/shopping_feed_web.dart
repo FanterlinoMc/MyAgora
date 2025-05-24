@@ -40,16 +40,10 @@ class ShoppingFeedWeb extends StatelessWidget {
                     children: [
                       ResponsiveRowColumnItem(
                         rowFlex: 1,
-                        child: SizedBox(
-                          width: size.width,
-                          height: ResponsiveValue(context,
-                              defaultValue: 360.0,
-                              conditionalValues: [
-                                const Condition.smallerThan(
-                                  name: TABLET,
-                                ),
-                              ]).value,
-                          child: const Center(child: ProductSuggestion()),
+                        child: ListView(
+                          children: const [
+                            ProductSuggestion(),
+                          ],
                         ),
                       ),
                       const ResponsiveRowColumnItem(
@@ -58,19 +52,10 @@ class ShoppingFeedWeb extends StatelessWidget {
 
                         child: ShoppingFeed(),
                       ),
-                      ResponsiveRowColumnItem(
+                      const ResponsiveRowColumnItem(
                         rowFlex: 1,
                         //rowFit: FlexFit,
-                        child: SizedBox(
-                          width: size.width,
-                          height: ResponsiveValue(context,
-                              defaultValue: 350.0,
-                              conditionalValues: [
-                                const Condition.smallerThan(
-                                    name: TABLET, value: 300.0),
-                              ]).value,
-                          child: const Stores(),
-                        ),
+                        child: Stores(),
                       ),
                     ]),
               );

@@ -2,12 +2,17 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../Models/user.dart';
+import '../helpers/change_notifiiers.dart';
+import '../providers/cacheProvider.dart';
+
 class SignInWithGoogle extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final GoogleSignIn _googleSignIn = GoogleSignIn();
 
   /// Stream of auth state changes
   Stream<User?> get authStateChanges => _auth.authStateChanges();
+  final CacheProvider route = CacheProvider();
 
   /// Gets the current user ID
   /// Throws if no user is signed in
@@ -26,7 +31,10 @@ class SignInWithGoogle extends ChangeNotifier {
   Future<UserCredential?> signInWithGoogle() async {
     try {
       // Trigger the authentication flow
-      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+      final GoogleSignInAccount? googleUser =
+          await _googleSignIn.signIn().whenComplete(
+                () => _googleSignIn.signInSilently(),
+              );
 
       // Return null if sign in was cancelled
       if (googleUser == null) {
@@ -46,11 +54,25 @@ class SignInWithGoogle extends ChangeNotifier {
 
       // Sign in with Firebase
       final userCredential = await _auth.signInWithCredential(credential);
+      var changenewUser = ChangeUseModel(
+        userId: userCredential.user!.uid,
+        //isUser: false,
+      );
+      firestoreService.changeUser(changenewUser);
+      var newUser = UserModel(
+          userName: userCredential.user!.displayName!,
+          userId: userCredential.user!.uid,
+          email: userCredential.user!.email!,
+          photoUrl: userCredential.user!.photoURL!);
+      firestoreService.saveUser(newUser);
+      route.chanageUid(userCredential.user!.uid);
+      route.routeSates();
 
       notifyListeners();
       return userCredential;
     } catch (e) {
-      debugPrint('Error during Google Sign In: $e');
+      debugPrint(
+          'Error during Google Sign In -------------------------------------: $e');
       rethrow;
     }
   }

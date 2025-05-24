@@ -1,20 +1,18 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Models/store.dart';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import 'package:clowdstores/Models/store.dart';
 import 'package:go_router/go_router.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
-import '../../Data/sign_In_google.dart';
-import '../../helpers/upload_phtoto.dart';
+import '../../helpers/change_notifiiers.dart';
+import '../../helpers/media_uploader.dart';
+import '../../providers/validator_provider.dart';
 import '../button.dart';
 import '../drop_down.dart';
 import '../text-styles.dart';
 import '../text_filed.dart';
-import '../../helpers/change_notifiiers.dart';
 
 class AddBusiness extends StatefulWidget {
   final StoreModel? storeModel;
@@ -97,9 +95,6 @@ class _AddBusinessState extends State<AddBusiness> {
   UploadTask? task;
   @override
   Widget build(BuildContext context) {
-    Size size = MediaQuery.of(context).size;
-    final googleUser = SignInWithGoogle();
-
     return LayoutBuilder(
       builder: (context, constraints) {
         return Scaffold(
@@ -107,101 +102,52 @@ class _AddBusinessState extends State<AddBusiness> {
           body: Consumer(
             builder: (context, ref, child) {
               final store = ref.watch(storeNotifer.notifier);
-              // final product = ref(productPro);
               final validators = ref.read(validatorProvider);
+
               return Center(
                 child: SizedBox(
-                  width: ResponsiveValue(context,
-                      defaultValue: 500.0,
-                      conditionalValues: [
-                        Condition.smallerThan(
-                          name: DESKTOP,
-                          value: size.width,
-                        ),
-                      ]).value,
+                  width: _getResponsiveWidth(context),
                   child: CustomScrollView(
                     slivers: <Widget>[
-                      SliverAppBar(
-                        centerTitle: true,
-                        // title: const Text(
-                        //   "Add Product",
-                        //   style: TextStyle(
-                        //     fontSize: 20,
-                        //     color: kIsWeb ? appBarColor : Colors.white,
-                        //   ),
-                        // ),
-                        leadingWidth: 130,
-                        leading: OutlinedButton(
-                          onPressed: () {
-                            googleUser.signOut();
-                            context.go('/OpeningView');
-                          },
-                          child: const Text(
-                            "Switch to Consumer",
-                            style: TextStyle(
-                              fontSize: 16,
-                              color: kIsWeb ? appBarColor : Colors.white,
-                            ),
-                          ),
-                        ),
-                        // leadingWidth: size.width / 4,
-                        // leading:
-                        backgroundColor: kIsWeb ? Colors.white : appBarColor,
-                      ),
+                      _buildAppBar(context),
                       SliverList(
                         delegate: SliverChildListDelegate(
                           <Widget>[
-                            const Center(
-                              child: Padding(
-                                padding: EdgeInsets.all(15.0),
-                                child: Text(
-                                  "Enter your Business Details",
-                                  style: TextStyle(
-                                    fontSize: 25,
-                                    color: appBarColor,
-                                  ),
-                                ),
-                              ),
-                            ),
+                            _buildHeader(),
                             MyTextfiled(
-                              // color: validators.isNameValid
-                              //     ? appBarColor
-                              //     : Colors.green,
                               validator: (value) =>
-                                  validators.businessName(value!),
+                                  validators.validateBusinessName(value!),
                               color: validators.isNameValid
-                                  ? appBarColor
-                                  : Colors.green,
-                              labelText: "Business Name ",
-                              hintText: "Business Name ",
-                              onChanged: (value) {
-                                store.changeBusinessName(value);
-                                validators.businessName(value);
-                              },
+                                  ? Colors.green
+                                  : appBarColor,
+                              labelText: "Business Name",
+                              hintText: "Enter business name",
+                              onChanged: (value) =>
+                                  store.changeBusinessName(value),
                               controller: _businessName,
                             ),
                             MyTextfiled(
                               maxLength: 11,
-                              color: validators.isNumberValid
-                                  ? appBarColor
-                                  : Colors.green,
+                              color: validators.isPhoneValid
+                                  ? Colors.green
+                                  : appBarColor,
                               validator: (value) =>
-                                  validators.businessPhone(value!),
+                                  validators.validateBusinessPhone(value!),
                               labelText: "Business Phone",
-                              hintText: "Business Phone",
-                              keyboardType: TextInputType.number,
+                              hintText: "Enter phone number",
+                              keyboardType: TextInputType.phone,
                               onChanged: (value) =>
                                   store.changeBusinessPhone(value),
                               controller: _businessPhone,
                             ),
                             MyTextfiled(
                               validator: (value) =>
-                                  validators.businessAddress(value!),
+                                  validators.validateBusinessAddress(value!),
                               color: validators.isAddressValid
-                                  ? appBarColor
-                                  : Colors.green,
+                                  ? Colors.green
+                                  : appBarColor,
                               labelText: "Business Address",
-                              hintText: "Business Address",
+                              hintText: "Enter business address",
                               onChanged: (value) =>
                                   store.cahangeBusinessAdress(value),
                               controller: _businessAdress,
@@ -213,60 +159,65 @@ class _AddBusinessState extends State<AddBusiness> {
                             ),
                             MyTextfiled(
                               color: validators.isCityValid
-                                  ? appBarColor
-                                  : Colors.green,
+                                  ? Colors.green
+                                  : appBarColor,
                               validator: (value) =>
-                                  validators.businessCity(value!),
+                                  validators.validateBusinessCity(value!),
                               labelText: "City",
-                              hintText: "City",
+                              hintText: "Enter city name",
                               onChanged: (value) => store.changeCity(value),
                               controller: _city,
                             ),
                             MyTextfiled(
-                              color: validators.isHourValid
-                                  ? appBarColor
-                                  : Colors.green,
+                              color: validators.isHoursValid
+                                  ? Colors.green
+                                  : appBarColor,
                               validator: (value) =>
-                                  validators.isValidHour(value!),
+                                  validators.validateWorkingHours(value!),
                               labelText: "Working Hours",
-                              hintText: "Working Hours",
-                              keyboardType: TextInputType.number,
+                              hintText: "Ex: 9:00 AM - 5:00 PM",
                               onChanged: (value) =>
                                   store.changeWorkingHours(value),
                               controller: _workingHours,
                             ),
                             MyTextfiled(
                               color: validators.isWebValid
-                                  ? appBarColor
-                                  : Colors.green,
+                                  ? Colors.green
+                                  : appBarColor,
                               validator: (value) =>
-                                  validators.businessWeb(value!),
+                                  validators.validateBusinessWeb(value!),
                               labelText: "Web Address",
-                              hintText: "Optional",
+                              hintText: "https://example.com (Optional)",
                               onChanged: (value) =>
                                   store.changeWebAddress(value),
                               controller: _webAdress,
                             ),
                             const SizedBox(height: 6),
-                            const StoreUplaodPage(),
+                            // Example usage in a widget
+                            MediaUploader(
+                              storageFolder: 'business',
+                              onUploadSuccess: (String url) {
+                                // Handle the download URL
+                                print('File uploaded: $url');
+                              },
+                              maxFileSizeMB: 10.0,
+                              allowedExtensions: const [
+                                'jpg',
+                                'jpeg',
+                                'png',
+                                'gif'
+                              ],
+                            ),
                             CloudButton(
-                                color: validators.isWebValid
-                                    ? Colors.blueGrey
-                                    : appBarColor,
-                                name: "Next",
-                                onPressed: validators.isWebValid
-                                    ? null
-                                    : () {
-                                        //  store.isStoreOwner();
-                                        // store.changeStoreToken();
-                                        //product.createProductCateory()
-                                        store.getLocationPro();
-                                        store.saveUserBusiness();
-                                        context.go('/ProductType');
-                                      }),
-                            const SizedBox(
-                              height: 40,
-                            )
+                              color: _isFormValid(validators)
+                                  ? Colors.green
+                                  : appBarColor,
+                              name: "Next",
+                              onPressed: _isFormValid(validators)
+                                  ? () => _handleSubmit(store, context)
+                                  : null,
+                            ),
+                            const SignOutButton(),
                           ],
                         ),
                       ),
@@ -278,6 +229,105 @@ class _AddBusinessState extends State<AddBusiness> {
           ),
         );
       },
+    );
+  }
+
+  bool _isFormValid(ValidatorProvider validators) {
+    return validators.isNameValid &&
+        validators.isPhoneValid &&
+        validators.isAddressValid &&
+        validators.isCityValid &&
+        validators.isHoursValid &&
+        (validators.isWebValid || _webAdress.text.isEmpty); // Web is optional
+  }
+
+  void _handleSubmit(dynamic store, BuildContext context) async {
+    try {
+      await store.getLocationPro();
+      await store.saveUserBusiness();
+      if (mounted) {
+        context.go('/ProductType');
+      }
+    } catch (e) {
+      debugPrint('Error saving business: $e');
+    }
+  }
+
+  Widget _buildHeader() {
+    return const Center(
+      child: Padding(
+        padding: EdgeInsets.all(15.0),
+        child: Text(
+          "Enter your Business Details",
+          style: TextStyle(
+            fontSize: 25,
+            color: appBarColor,
+          ),
+        ),
+      ),
+    );
+  }
+
+  double _getResponsiveWidth(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+    return ResponsiveValue(
+      context,
+      defaultValue: 500.0,
+      conditionalValues: [
+        Condition.smallerThan(
+          name: DESKTOP,
+          value: size.width,
+        ),
+      ],
+    ).value;
+  }
+
+  Widget _buildAppBar(BuildContext context) {
+    return const SliverAppBar(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      pinned: true,
+      expandedHeight: 50,
+    );
+  }
+}
+
+class SignOutButton extends ConsumerWidget {
+  const SignOutButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final signInProvider = ref.watch(signInWithGoogleProvider);
+
+    return ElevatedButton(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: Colors.red,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      ),
+      onPressed: () async {
+        try {
+          await signInProvider.signOut();
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Signed out successfully'),
+              backgroundColor: Colors.green,
+            ),
+          );
+          // Navigate to the login screen or home page
+          Navigator.of(context).pushReplacementNamed('/Login');
+        } catch (e) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Error signing out: $e'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      },
+      child: const Text(
+        'Sign Out',
+        style: TextStyle(color: Colors.white, fontSize: 16),
+      ),
     );
   }
 }

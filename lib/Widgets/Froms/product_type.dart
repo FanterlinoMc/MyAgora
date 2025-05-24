@@ -4,14 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../helpers/change_notifiiers.dart';
+
+import '../../providers/validator_provider.dart';
 import '../button.dart';
 import '../text-styles.dart';
 import '../text_filed.dart';
 
 class ProductType extends StatefulWidget {
-  const ProductType({
-    super.key,
-  });
+  const ProductType({super.key});
 
   @override
   State<ProductType> createState() => _ProductTypeState();
@@ -21,11 +21,21 @@ class _ProductTypeState extends State<ProductType> {
   final TextEditingController _productTypeController0 = TextEditingController();
   final TextEditingController _productTypeController1 = TextEditingController();
   final TextEditingController _productTypeController2 = TextEditingController();
+
+  @override
+  void dispose() {
+    _productTypeController0.dispose();
+    _productTypeController1.dispose();
+    _productTypeController2.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer(builder: (context, ref, child) {
       final product = ref.watch(productPro);
       final validators = ref.read(validatorProvider);
+
       return Scaffold(
         appBar: AppBar(
           centerTitle: true,
@@ -36,9 +46,6 @@ class _ProductTypeState extends State<ProductType> {
               color: Colors.white,
             ),
           ),
-
-          // leadingWidth: size.width / 4,
-          // leading:
           backgroundColor: kIsWeb ? Colors.white : appBarColor,
         ),
         body: Center(
@@ -58,41 +65,53 @@ class _ProductTypeState extends State<ProductType> {
               ),
               MyTextfiled(
                 width: 400,
-                color: validators.productType0 ? appBarColor : Colors.green,
-                validator: (value) => validators.isValidproductType0(value!),
+                color:
+                    validators.isProductType0Valid ? Colors.green : appBarColor,
+                validator: (value) => validators.validateProductType(value!, 0),
                 controller: _productTypeController0,
                 onChanged: (value) => product.changeProductType0(value),
-                labelText: "Frist Product category",
+                labelText: "First Product category",
                 hintText: "Ex: SmartPhones",
               ),
               MyTextfiled(
                 width: 400,
-                color: validators.productType1 ? appBarColor : Colors.green,
-                validator: (value) => validators.isValidproductType1(value!),
+                color:
+                    validators.isProductType1Valid ? Colors.green : appBarColor,
+                validator: (value) => validators.validateProductType(value!, 1),
                 controller: _productTypeController1,
                 onChanged: (value) => product.changeProductType1(value),
                 labelText: "Second Product category",
-                hintText: "Ex: accessories",
+                hintText: "Ex: Accessories",
               ),
               MyTextfiled(
                 width: 400,
-                color: validators.productType2 ? appBarColor : Colors.green,
-                validator: (value) => validators.isValidproductType2(value!),
+                color:
+                    validators.isProductType2Valid ? Colors.green : appBarColor,
+                validator: (value) => validators.validateProductType(value!, 2),
                 controller: _productTypeController2,
                 onChanged: (value) => product.changeProductType2(value),
                 labelText: "Third Product category",
                 hintText: "Ex: Laptops",
               ),
               CloudButton(
-                  name: "Done",
-                  onPressed: () {
+                name: "Done",
+                onPressed: () {
+                  if (_validateForm(validators)) {
                     product.createProductType();
                     context.go('/');
-                  })
+                  }
+                },
+              ),
             ],
           ),
         ),
       );
     });
+  }
+
+  bool _validateForm(ValidatorProvider validators) {
+    return validators.isProductType0Valid &&
+        validators.isProductType1Valid &&
+        validators.isProductType2Valid;
   }
 }

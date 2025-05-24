@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:responsive_framework/responsive_framework.dart';
-import 'package:sign_in_button/sign_in_button.dart';
 
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/responive.dart';
@@ -70,15 +69,17 @@ class _SgingInPageState extends State<SgingInPage> {
                   ],
                 ),
               ),
-              SignInButton(
-                Buttons.google,
-                text: "Sign up with Google",
-                shape: Border.all(color: appBarColor),
+              ElevatedButton(
+                child: const Text(
+                  "Sign in with Google",
+                ),
+                // text: "Sign up with Google",
+                // shape: Border.all(color: appBarColor),
                 onPressed: () async {
                   //  user.changeStoreToken();
-                   userSignIn.signInWithGoogle();
+                  userSignIn.signInWithGoogle();
 
-                await  context.push('/OpeningView');
+                  await context.push('/OpeningView');
                 },
               ),
               TextButton(

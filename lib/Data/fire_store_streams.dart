@@ -214,12 +214,30 @@ class CloudStreams {
         .snapshots();
   }
 
+  static Stream<QuerySnapshot<Map<String, dynamic>>> searchStores(
+      String productName) {
+    return FirebaseFirestore.instance
+        .collection("Stores")
+        //.where("name", isGreaterThanOrEqualTo: productName)
+        .where("businessName", isGreaterThanOrEqualTo: productName)
+        .snapshots();
+  }
+
   Stream<QuerySnapshot<Map<String, dynamic>>> reviewStream() async* {
     String? randomString = await ReadCache.getString(key: "randomString");
     yield* FirebaseFirestore.instance
         .collection('Reviews')
         .doc(randomString)
         .collection("Reviews")
+        .snapshots();
+  }
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> getLikes() async* {
+    String? randomMap = await ReadCache.getString(key: "randomMap");
+    yield* _firestore
+        .collection("Like")
+        .doc(randomMap)
+        .collection("Like")
         .snapshots();
   }
 }

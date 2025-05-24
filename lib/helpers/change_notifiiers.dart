@@ -6,6 +6,7 @@ import '../Data/sign_In_google.dart';
 import '../providers/deep_link.dart';
 import '../providers/delivery_provider.dart';
 import '../providers/fcm.dart';
+import '../providers/like_provider.dart';
 import '../providers/messages_pro.dart';
 import '../providers/order.dart';
 import '../providers/product_provider.dart';
@@ -16,6 +17,10 @@ import '../providers/store_porvider.dart';
 import '../providers/user_provider.dart';
 
 final firestoreService = FirestoreService();
+
+final signInWithGoogleProvider = ChangeNotifierProvider<SignInWithGoogle>((ref) {
+  return SignInWithGoogle();
+});
 
 final sendMessageNotifer =
     ChangeNotifierProvider<MessagesPro>((ref) => MessagesPro());
@@ -50,3 +55,8 @@ final signIn =
 final postNotifire = ChangeNotifierProvider<ShoppingFeedProvider>(
     (ref) => ShoppingFeedProvider());
 final getDellivery = ChangeNotifierProvider<Delivery>((ref) => Delivery());
+
+
+final likeProvider = ChangeNotifierProvider<LikeProvider>((ref) {
+  return LikeProvider();
+});

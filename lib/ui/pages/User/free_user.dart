@@ -5,11 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:responsive_framework/responsive_framework.dart';
 
 import '../../../Data/sign_In_google.dart';
-import '../../../Widgets/text-styles.dart';
-import '../../../helpers/responive.dart';
 import '../../../helpers/streams_providers.dart';
 import '../welcome_page.dart';
 
@@ -18,270 +15,264 @@ class UserProfile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final height = MediaQuery.of(context).size.height;
-    // final width = MediaQuery.of(context).size.width;
+    final theme = Theme.of(context);
     final googleUser = SignInWithGoogle();
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: theme.scaffoldBackgroundColor,
       extendBodyBehindAppBar: true,
       body: Consumer(builder: (context, ref, child) {
         final user = ref.watch(getUsers);
+
         return user.when(
           data: (DocumentSnapshot value) {
-            IconButton(
-                icon: const Icon(
-                  Icons.logout_outlined,
-                  color: appBarColor,
-                ),
-                onPressed: () {
-                  googleUser.signOut();
-                  context.go("/");
-                  return ref.refresh(authStateStraem);
-                });
-            if (value.exists) {
-              return CustomScrollView(slivers: [
-                SliverAppBar(
-                  leading: const SizedBox.shrink(),
-                  backgroundColor: kIsWeb ? Colors.white : appBarColor,
-                  floating: true,
-                  elevation: 2,
-                  stretch: true,
-                  actions: <Widget>[
-                    IconButton(
-                        icon: const Icon(
-                          Icons.logout_outlined,
-                          color: Colors.white,
-                        ),
-                        onPressed: () {
-                          googleUser.signOut();
-                          context.go("/");
-                          return ref.refresh(authStateStraem);
-                        }),
-                  ],
-                ),
-                SliverList(
-                  delegate: SliverChildListDelegate(
-                    <Widget>[
-                      SizedBox(
-                        width: ResponsiveValue(context,
-                            defaultValue: 700.0,
-                            conditionalValues: [
-                              const Condition.smallerThan(
-                                name: TABLET,
-                                value: tW,
-                              ),
-                              const Condition.smallerThan(
-                                name: DESKTOP,
-                                value: mW,
-                              ),
-                            ]).value,
-                        child: Column(
-                          children: [
-                            ResponsiveRowColumnItem(
-                              child: ExtendedImage.network(
-                                value["photoUrl"],
-                                // storeModel.photoUrl ?? "No info",
+            if (!value.exists) return const OpeningView();
 
-                                shape: BoxShape.rectangle,
-                                fit: BoxFit.fill,
-                                borderRadius: BorderRadius.circular(20),
-
-                                height: height / 5,
-                                // width: width * 1,
-                              ),
-                            ),
-                            //    const Icon(Icons.person_rounded, size: 30),
-                            ResponsiveRowColumnItem(
-                              child: Column(
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.all(8.0),
-                                    child: Text(
-                                      value["userName"],
-                                      style: const TextStyle(fontSize: 15),
-                                    ),
-                                  ),
-
-                                  // const Icon(Icons.email_rounded,
-                                  //     size: 30, color: Colors.blue),
-                                  Text(
-                                    value["email"],
-                                    style: const TextStyle(fontSize: 15),
-                                  ),
-                                  const SizedBox(
-                                    height: 10,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            ResponsiveRowColumn(
-                              layout: ResponsiveRowColumnType.ROW,
-                              children: [
-                                ResponsiveRowColumnItem(
-                                  rowFlex: 1,
-                                  child: Card(
-                                    shape: const OutlineInputBorder(
-                                      borderSide: BorderSide(
-                                        color: Colors.red,
-                                        //  width: .5,
-                                      ),
-                                    ),
-                                    shadowColor: Colors.black87,
-                                    elevation: 2,
-                                    color: Colors.white,
-                                    child: InkWell(
-                                      onTap: () {
-                                        showDialog(
-                                            context: context,
-                                            builder: (context) {
-                                              return const ComingSoon();
-                                            });
-                                      },
-                                      child: const SizedBox(
-                                        height: 30,
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceEvenly,
-                                          children: [
-                                            Icon(
-                                                Icons.favorite_outline_outlined,
-                                                size: 15,
-                                                color: Colors.red),
-                                            Text("favorite",
-                                                style: TextStyle(fontSize: 15)),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                ResponsiveRowColumnItem(
-                                  rowFlex: 1,
-                                  child: Card(
-                                    shape: const OutlineInputBorder(
-                                      borderSide: BorderSide(
-                                        color: Colors.indigo,
-                                        // width: 2.5,
-                                      ),
-                                    ),
-                                    shadowColor: Colors.black87,
-                                    elevation: 2,
-                                    color: Colors.white,
-                                    child: InkWell(
-                                      onTap: () {
-                                        showDialog(
-                                            context: context,
-                                            builder: (context) {
-                                              return const ComingSoon();
-                                            });
-                                      },
-                                      child: const SizedBox(
-                                        height: 30,
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceEvenly,
-                                          children: [
-                                            Icon(Icons.outbound_sharp,
-                                                size: 15, color: Colors.indigo),
-                                            Text(
-                                              "Orders",
-                                              style: TextStyle(fontSize: 15),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                ResponsiveRowColumnItem(
-                                  rowFlex: 1,
-                                  child: Card(
-                                    shape: const OutlineInputBorder(
-                                      borderSide: BorderSide(
-                                        color: Colors.orange,
-                                        // width: 2.5,
-                                      ),
-                                    ),
-                                    shadowColor: Colors.black87,
-                                    elevation: 2,
-                                    color: Colors.white,
-                                    child: SizedBox(
-                                      height: 30,
-                                      child: InkWell(
-                                        onTap: () {
-                                          context.push("/CartPage");
-                                        },
-                                        child: const Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceEvenly,
-                                          children: [
-                                            Icon(
-                                              Icons
-                                                  .shopping_cart_checkout_outlined,
-                                              size: 15,
-                                              color: Colors.orange,
-                                            ),
-                                            Text("Cart",
-                                                style: TextStyle(fontSize: 15)),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                ResponsiveRowColumnItem(
-                                  rowFlex: 1,
-                                  child: Card(
-                                    shape: const OutlineInputBorder(
-                                        borderSide: BorderSide(
-                                      color: Colors.blue,
-                                      // width: 2.5,
-                                    )),
-                                    shadowColor: Colors.black87,
-                                    elevation: 2,
-                                    color: Colors.white,
-                                    child: InkWell(
-                                      onTap: () async {
-                                        context.go("/ChatList");
-                                      },
-                                      child: const SizedBox(
-                                        height: 30,
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceEvenly,
-                                          children: [
-                                            Icon(Icons.message_outlined,
-                                                size: 15, color: Colors.blue),
-                                            Text("Chats",
-                                                style: TextStyle(fontSize: 15)),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+            return CustomScrollView(
+              physics: const BouncingScrollPhysics(),
+              slivers: [
+                _buildAppBar(context, googleUser, ref, theme),
+                SliverToBoxAdapter(
+                  child: _buildProfileContent(context, value, theme),
                 ),
-              ]);
-            } else {
-              {
-                return const OpeningView();
-              }
-            }
+              ],
+            );
           },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (val, stack) => const Center(
-            child: Text("Pls Logging to the app"),
+          loading: () => const Center(
+            child: CircularProgressIndicator(),
+          ),
+          error: (_, __) => Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.error_outline,
+                    size: 48, color: theme.colorScheme.error),
+                const SizedBox(height: 16),
+                Text(
+                  "Please log in to continue",
+                  style: theme.textTheme.titleLarge,
+                ),
+                const SizedBox(height: 8),
+                ElevatedButton(
+                  onPressed: () => context.go("/"),
+                  child: const Text("Log In"),
+                ),
+              ],
+            ),
           ),
         );
       }),
+    );
+  }
+
+  Widget _buildAppBar(BuildContext context, SignInWithGoogle googleUser,
+      WidgetRef ref, ThemeData theme) {
+    return SliverAppBar(
+      expandedHeight: 100,
+      floating: false,
+      pinned: true,
+      stretch: true,
+      backgroundColor: kIsWeb ? Colors.white : theme.primaryColor,
+      flexibleSpace: FlexibleSpaceBar(
+        title: Text(
+          'Profile',
+          style: TextStyle(
+            fontSize: kIsWeb ? 17 : 16,
+            color: kIsWeb ? theme.primaryColor : Colors.white,
+          ),
+        ),
+        centerTitle: true,
+      ),
+      actions: [
+        IconButton(
+          icon: Icon(
+            Icons.logout_outlined,
+            color: kIsWeb ? theme.primaryColor : Colors.white,
+          ),
+          tooltip: 'Logout',
+          onPressed: () {
+            googleUser.signOut();
+            context.go("/");
+            ref.refresh(authStateStraem);
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildProfileContent(
+      BuildContext context, DocumentSnapshot value, ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.all(12.0),
+      child: Column(
+        children: [
+          _buildProfileHeader(value, theme),
+          const SizedBox(height: 20),
+          _buildActionButtons(context),
+          const SizedBox(height: 20),
+          _buildActivitySection(context, theme),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfileHeader(DocumentSnapshot value, ThemeData theme) {
+    return Column(
+      children: [
+        Hero(
+          tag: 'profile-image',
+          child: Container(
+            width: 120,
+            height: 120,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.1),
+                  blurRadius: 8,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: ClipOval(
+              child: ExtendedImage.network(
+                value["photoUrl"],
+                fit: BoxFit.cover,
+                cache: true,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          value["userName"],
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          value["email"],
+          style: theme.textTheme.bodyLarge?.copyWith(
+            color: Colors.grey[600],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActionButtons(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      //shrinkWrap: true,
+
+      //physics: const NeverScrollableScrollPhysics(),
+      // crossAxisCount: 2,
+      // mainAxisSpacing: 12,
+      // crossAxisSpacing: 16,
+      // childAspectRatio: 1.5,
+      children: [
+        _ActionButton(
+          icon: Icons.favorite_outline,
+          label: 'Favorites',
+          color: Colors.red,
+          onTap: () => _showComingSoon(context),
+        ),
+        _ActionButton(
+          icon: Icons.shopping_bag_outlined,
+          label: 'Orders',
+          color: Colors.indigo,
+          onTap: () => _showComingSoon(context),
+        ),
+        _ActionButton(
+          icon: Icons.shopping_cart_outlined,
+          label: 'Cart',
+          color: Colors.orange,
+          onTap: () => context.push("/CartPage"),
+        ),
+        _ActionButton(
+          icon: Icons.chat_bubble_outline,
+          label: 'Chats',
+          color: Colors.blue,
+          onTap: () => context.go("/ChatList"),
+        ),
+      ],
+    );
+  }
+
+  void _showComingSoon(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => const ComingSoon(),
+    );
+  }
+
+  Widget _buildActivitySection(BuildContext context, ThemeData theme) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Recent Activity',
+              style: theme.textTheme.titleLarge,
+            ),
+            const SizedBox(height: 16),
+            Center(
+              child: Text(
+                'No recent activity',
+                style: theme.textTheme.bodyLarge,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _ActionButton({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: color.withOpacity(0.1),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                style: TextStyle(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          
+        ),
+      ),
     );
   }
 }

@@ -95,20 +95,15 @@ class MapListOption extends StatefulWidget {
 class _MapListOption extends State<MapListOption> {
   dynamic selectedCateroy;
   final List<dynamic> _categoirseList = [
-    "Active Life ",
-    "Art & Enterainmet",
-    "Beauty & Spa",
     "Cinema",
-    "Event Palanning & Servicses",
-    "Food",
+    "Restaurants",
     "Fashion",
-    "Health & Medical",
-    "Home Sevricses",
-    "Hoteles & Travel",
-    "Local & Falvor",
+    "Shopping",
+    "Services",
     "Pets",
     "shopping",
     "Tech Stores",
+    "Entertainment",
   ];
   @override
   Widget build(BuildContext context) {
@@ -123,33 +118,18 @@ class _MapListOption extends State<MapListOption> {
                 scrollDirection: Axis.horizontal,
                 itemCount: _categoirseList.length,
                 itemBuilder: (BuildContext context, int index) {
-                  return Card(
-                    child: AnimationConfiguration.staggeredList(
-                      position: index,
-                      child: SlideAnimation(
-                        horizontalOffset: 50.0,
-                        delay: const Duration(milliseconds: 200),
-                        child: ScaleAnimation(
-                          delay: const Duration(milliseconds: 100),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                            child: InkWell(
-                              onTap: () {
-                                ref.refresh(storeMap).isRefreshing;
-                                router.chanageRandomMap(_categoirseList[index]);
-                                router.routeSates();
-                                //context.push("/Categories");
-                              },
-                              child: Text(
-                                _categoirseList[index],
-                                style: const TextStyle(fontSize: 17),
-                              ),
-                            ),
-                          ),
+                  return Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: FilterChip(
+                        label: Text(
+                          _categoirseList[index],
+                          //style: const TextStyle(fontSize: 17),
                         ),
-                      ),
-                    ),
+                        onSelected: (bool value) {
+                          router.chanageRandomMap(_categoirseList[index]);
+                          router.routeSates();
+                          ref.refresh(storeMap).isRefreshing;
+                        }),
                   );
                 }),
           );

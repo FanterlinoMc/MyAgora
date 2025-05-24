@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/providers/like_provider.dart';
 import 'package:clowdstores/providers/store_porvider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -145,3 +146,32 @@ final getCheckOut =
   final streams = ref.watch(getStreams);
   return streams.getCheckOut();
 });
+
+final getLikes =
+    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+  final streams = ref.watch(getStreams);
+  return streams.getLikes();
+});
+// final likeProviders = ChangeNotifierProvider<LikeProvider>((ref) {
+  // return LikeProvider();
+// });
+//
+//
+//
+//
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

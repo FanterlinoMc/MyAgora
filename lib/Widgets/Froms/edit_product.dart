@@ -1,16 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/helpers/upload_phtoto.dart';
-
+import 'package:clowdstores/helpers/media_uploader.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
+import '../../helpers/change_notifiiers.dart';
+import '../../helpers/streams_providers.dart';
 import '../button.dart';
 import '../coming_soon.dart';
 import '../product_drop.dart';
 import '../text_filed.dart';
-import '../../helpers/change_notifiiers.dart';
-import '../../helpers/streams_providers.dart';
 
 class EditProduct extends StatefulWidget {
   final dynamic updateProduct;
@@ -80,7 +79,7 @@ class _EditProductState extends State<EditProduct> {
                     width: ResponsiveValue(context,
                         defaultValue: 500.0,
                         conditionalValues: [
-                          Condition.smallerThan(
+                          const Condition.smallerThan(
                             name: DESKTOP,
                             value: 400.0,
                           ),
@@ -131,7 +130,21 @@ class _EditProductState extends State<EditProduct> {
                                 ),
                                 const ProDrop(),
                                 Container(height: 20),
-                                 ProductUplaodPage(),
+                                // Example usage in a widget
+                                MediaUploader(
+                                  storageFolder: 'products',
+                                  onUploadSuccess: (String url) {
+                                    // Handle the download URL
+                                    print('File uploaded: $url');
+                                  },
+                                  maxFileSizeMB: 10.0,
+                                  allowedExtensions: const [
+                                    'jpg',
+                                    'jpeg',
+                                    'png',
+                                    'gif'
+                                  ],
+                                ),
                                 // CloudButton(
                                 //   name: "Pick an Image",
                                 //   onPressed: () {
