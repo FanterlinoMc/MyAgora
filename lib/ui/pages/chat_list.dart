@@ -19,89 +19,65 @@ class ChatList extends StatelessWidget {
       body: Consumer(builder: (context, ref, child) {
         final chat = ref.watch(messageList);
         final route = ref.read(cacheState);
-        //    final cha = ref(messageLis);
-        return chat.when(data: (QuerySnapshot value) {
-          return CustomScrollView(
-            slivers: [
-              ClowdSliverAppBar(
-                title: const Text(
-                  "Chat List",
-                  style: TextStyle(color: appBarColor),
+        return chat.when(
+          data: (QuerySnapshot value) {
+            return CustomScrollView(
+              slivers: [
+                ClowdSliverAppBar(
+                  title: Text("Chat List", style: appBarTitle),
                 ),
-              ),
-              SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (BuildContext context, int index) {
-                    return ListTile(
-                      onTap: () async {
-                        route.chanageRoomId(value.docs[index]["roomId"]);
-                        route.chanageName(value.docs[index]["name"]);
-
-                        // route.chanagePhotoUrl(value.docs[index]["photoUrl"]);
-
-                        route.chanageSenderId(value.docs[index]["senderId"]);
-                        route.chanageIsMe(value.docs[index]["isMe"]);
-                        route.chanageUserId(value.docs[index]["userId"]);
-                        route.routeSates();
-                        context.push("/ChatPage",
-                            extra: value.docs[index]["name"]);
-                      },
-                      leading: CircleAvatar(
-                        maxRadius: 20,
-                        minRadius: 15,
-                        backgroundImage: NetworkImage(
-                          value.docs[index]["isMe"]
-                              ? value.docs[index]["photoUrl"]
-                              : value.docs[index]["photoUrl"],
-                          // value.docs[index]["storePhotoUrl"],
-                        ),
-                      ),
-                      title: Row(
-                        children: [
-                          Flexible(
-                            fit: FlexFit.tight,
-                            child: Column(
-                              children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      value.docs[index]["isMe"]
-                                          ? value.docs[index]["name"]
-                                          : value.docs[index]["name"],
-                                      style: const TextStyle(fontSize: 17),
-                                    ),
-                                  ],
-                                ),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.start,
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        value.docs[index]["message"],
-                                        style: const TextStyle(fontSize: 13),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
+                SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (BuildContext context, int index) {
+                      return ListTile(
+                        onTap: () async {
+                          route.chanageRoomId(value.docs[index]["roomId"]);
+                          route.chanageName(value.docs[index]["name"]);
+                          route.chanageSenderId(value.docs[index]["senderId"]);
+                          route.chanageIsMe(value.docs[index]["isMe"]);
+                          route.chanageUserId(value.docs[index]["userId"]);
+                          route.routeSates();
+                          context.push("/ChatPage",
+                              extra: value.docs[index]["name"]);
+                        },
+                        leading: CircleAvatar(
+                          maxRadius: 20,
+                          minRadius: 15,
+                          backgroundImage: NetworkImage(
+                            value.docs[index]["isMe"]
+                                ? value.docs[index]["photoUrl"]
+                                : value.docs[index]["photoUrl"],
                           ),
-                        ],
-                      ),
-                    );
-                  },
-                  childCount: value.docs.length,
+                        ),
+                        title: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              value.docs[index]["isMe"]
+                                  ? value.docs[index]["name"]
+                                  : value.docs[index]["name"],
+                              style: bodyLarge,
+                            ),
+                            Text(
+                              value.docs[index]["message"],
+                              style: bodyMedium,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                    childCount: value.docs.length,
+                  ),
                 ),
-              ),
-            ],
-          );
-        }, loading: () {
-          return const Center(child: CircularProgressIndicator());
-        }, error: (value, stack) {
-          return const Center(
-            child: Text("Erorr"),
-          );
-        });
+              ],
+            );
+          },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (value, stack) => Center(
+            child: Text("Error loading chats", style: headingMedium),
+          ),
+        );
       }),
     );
   }

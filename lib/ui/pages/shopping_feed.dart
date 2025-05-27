@@ -13,10 +13,14 @@ import 'home_page.dart';
 class ShoppingFeed extends StatelessWidget {
   const ShoppingFeed({super.key});
 
-  @override
+  @override                
+
   Widget build(BuildContext context) {
+
     return Scaffold(
+
       body: Consumer(
+
         builder: (context, ref, _) {
           final store = ref.watch(getPost);
           final likeProviders = ref.watch(likeProvider.notifier);
@@ -380,7 +384,7 @@ class _ShareButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const Text("Share", style: subTextStyle),
+        Text("Share", style: subTextStyle),
         IconButton(
           icon: const Icon(Icons.share_outlined, size: 25),
           onPressed: () {

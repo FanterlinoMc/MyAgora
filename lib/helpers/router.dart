@@ -26,7 +26,7 @@ import '../ui/pages/review_page.dart';
 import '../ui/pages/search_page.dart';
 import '../ui/pages/welcome_page.dart';
 import '../ui/store/orders.dart';
-import '../ui/store/products/checkout.dart';
+import '../ui/checkout/checkout.dart';
 import '../ui/store/products/detail_page.dart';
 import '../ui/store/products/product_view.dart';
 import '../ui/subPages/chat_screen.dart';

@@ -95,23 +95,25 @@ class _ProductList extends StatelessWidget {
             // : kFixedCardHeight + kSpacing * 2,
             child: LayoutBuilder(
               builder: (context, constraints) {
-                return GridView.builder(
-                  padding: EdgeInsets.all(padding),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: giredCount ?? cardCount,
-                    //      crossAxisCount: crossAxisCount,
-                    childAspectRatio: aspectRatio ?? asPectratio,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 10,
-                  ),
-                  scrollDirection: scrollDirection ?? Axis.vertical,
-                  physics: const BouncingScrollPhysics(),
-                  itemCount: snapshot.docs.length,
-                  itemBuilder: (context, index) => _ProductCard(
-                    document: snapshot.docs[index],
-                    index: index,
-                    width: kFixedCardWidth,
-                    height: kFixedCardHeight,
+                return Flexible(
+                  child: GridView.builder(
+                    padding: EdgeInsets.all(padding),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: giredCount ?? cardCount,
+                      //      crossAxisCount: crossAxisCount,
+                      childAspectRatio: aspectRatio ?? asPectratio,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 10,
+                    ),
+                    scrollDirection: scrollDirection ?? Axis.vertical,
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: snapshot.docs.length,
+                    itemBuilder: (context, index) => _ProductCard(
+                      document: snapshot.docs[index],
+                      index: index,
+                      width: kFixedCardWidth,
+                      height: kFixedCardHeight,
+                    ),
                   ),
                 );
               },

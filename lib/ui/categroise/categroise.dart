@@ -37,9 +37,7 @@ class Categories extends StatelessWidget {
                     ClowdSliverAppBar(
                       title: Text(
                         value.docs[0]["categories"],
-                        style: const TextStyle(
-                          color: Colors.black,
-                        ),
+                        style: appBarTitle,
                       ),
                     ),
                     SliverGrid(
@@ -89,13 +87,13 @@ class Categories extends StatelessWidget {
                                       // crossAxisAlignment:
                                       //     CrossAxisAlignment.center,
                                       children: [
-                                        const Text("business Name",
-                                            style: subTextStyle),
+                                        Text("Business Name",
+                                            style: labelStyle),
                                         Text(value.docs[index]["businessName"],
-                                            style: textStyle),
-                                        const Text("city", style: subTextStyle),
+                                            style: bodyMedium),
+                                        Text("City", style: labelStyle),
                                         Text(value.docs[index]["city"],
-                                            style: textStyle),
+                                            style: bodyMedium),
                                         // const Text("category",
                                         //     style: subTextStyle),
                                         // Text(
@@ -119,11 +117,40 @@ class Categories extends StatelessWidget {
             },
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (value, stack) {
-              return const Center(
-                child: Text("Erorr"),
-              );
+              return const _ErrorView();
             }),
       );
     });
+  }
+}
+
+class _ErrorView extends StatelessWidget {
+  const _ErrorView();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.error_outline,
+            size: 48,
+            color: Colors.red[300],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Something went wrong',
+            style: headingMedium,
+          ),
+          TextButton(
+            onPressed: () {
+              // Add refresh logic
+            },
+            child: const Text('Try Again'),
+          ),
+        ],
+      ),
+    );
   }
 }

@@ -43,22 +43,24 @@ class OpeningView extends StatelessWidget {
                       color: Colors.white,
                       width: 2,
                     ),
-                    borderRadius: (BorderRadius.circular(30))),
+                    borderRadius: BorderRadius.circular(30)),
                 padding: const EdgeInsets.symmetric(vertical: 50),
-                child: const Column(
+                child: Column(
                   children: [
                     Text(
                       "Welcome to Clowd Stores",
-                      style: TextStyle(fontSize: 25, color: Colors.white),
+                      style: headingLarge.copyWith(color: Colors.white),
                     ),
-                    SizedBox(height: 10.0),
+                    const SizedBox(height: 10.0),
                     Text(
-                      "Grow you're Buisness with our",
-                      style: TextStyle(fontSize: 18, color: Colors.white),
+                      "Grow your Business with our",
+                      style: bodyLarge.copyWith(color: Colors.white),
                     ),
-                    SizedBox(height: 10.0),
-                    Text(" unfind Paltform That's Quick and Easy To Use",
-                        style: TextStyle(fontSize: 16, color: Colors.white)),
+                    const SizedBox(height: 10.0),
+                    Text(
+                      "Unified Platform That's Quick and Easy To Use",
+                      style: bodyLarge.copyWith(color: Colors.white),
+                    ),
                   ],
                 ),
               ),
@@ -70,37 +72,20 @@ class OpeningView extends StatelessWidget {
                   width: MediaQuery.of(context).size.width / 2.9,
                   height: 44,
                   decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10.0),
-                      color: Colors.white),
+                    borderRadius: BorderRadius.circular(10.0),
+                    color: Colors.white,
+                  ),
                   child: MaterialButton(
                     onPressed: () async {
                       changeUserNotifer.chageUser(false);
-                      // changeUserNotifer.saveChanageUser();
-                      // changeUserNotifer.changeUserid(uid!);
                       changeUserNotifer.updateChanageUser(false);
-
-                      // saveUser.changeUserEmail(fUserE!);
-                      // saveUser.changeUserId(uid!);
-                      // saveUser.changeUserName(fUserN!);
-                      // saveUser.changeUserPhotoUrl(fUserP!);
-                      // print(
-                      // // "'''''''''''''''''''''''''uid'''''''''''''''''''''''''");
-                      // print(uid);
-                      // print(fUserN);
-                      // print(fUserP);
-                      // print(
-                      // // "''''''''''''''''''''''''fUserP''''''''''''''''''''''''");
-
-                      //  saveUser.saveUser();
                       ref.invalidate(getchangeUser);
                       context.go('/');
+                      return ref.refresh(getchangeUser);
                     },
-                    child: const Text(
+                    child: Text(
                       "Store Owner",
-                      style: TextStyle(
-                        color: Colors.blue,
-                        fontSize: 18.0,
-                      ),
+                      style: buttonStyle.copyWith(color: Colors.blue),
                     ),
                   ),
                 ),
@@ -118,23 +103,15 @@ class OpeningView extends StatelessWidget {
                   child: MaterialButton(
                     onPressed: () {
                       changeUserNotifer.chageUser(true);
-                      //changeUserNotifer.changeUserid(uid!);
                       changeUserNotifer.updateChanageUser(true);
-                      // saveUser.changeUserEmail(fUserE!);
-                      // saveUser.changeUserId(uid!);
-                      // saveUser.changeUserName(fUserN!);
-                      // saveUser.changeUserPhotoUrl(fUserP!);
-                      //saveUser.saveUser();
                       ref.invalidate(getchangeUser);
-
                       context.go('/');
-                      //return ref.refresh(getchangeUser);
+                      return ref.refresh(getchangeUser);
                     },
-                    child: const Text(
+                    child: Text(
                       "Customer",
-                      style: TextStyle(
+                      style: buttonStyle.copyWith(
                         color: Colors.white,
-                        fontSize: 15.0,
                         fontWeight: FontWeight.bold,
                       ),
                     ),

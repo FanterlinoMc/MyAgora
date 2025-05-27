@@ -23,7 +23,9 @@ class CartPage extends StatelessWidget {
         body: getCartPro.when(
             data: (QuerySnapshot value) {
               return CustomScrollView(slivers: <Widget>[
-                ClowdSliverAppBar(),
+                ClowdSliverAppBar(
+                  title: Text("My Cart", style: appBarTitle),
+                ),
                 SliverGrid(
                   gridDelegate: ResponsiveGridDelegate(
                       crossAxisExtent: size.width / 2,
@@ -54,19 +56,20 @@ class CartPage extends StatelessWidget {
                                   Center(
                                     child: Column(
                                       children: [
-                                        const Text("Name", style: subTextStyle),
+                                        Text("Name", style: labelStyle),
                                         Text(value.docs[index]["productName"],
-                                            style: subTextStyle),
-                                        const Text("storeName",
-                                            style: subTextStyle),
+                                            style: bodyMedium),
+                                        Text("Store Name", style: labelStyle),
                                         Text(
                                           value.docs[index]["storeName"],
-                                          style: textStyle,
+                                          style: bodyMedium,
                                         ),
                                         Text(
-                                          '${value.docs[index]["productPrice"]}EP'
-                                              .toString(),
-                                          style: textStyle,
+                                          value.docs[index]["price"],
+                                          style: bodyLarge.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: appBarColor,
+                                          ),
                                         ),
                                       ],
                                     ),

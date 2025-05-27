@@ -89,7 +89,7 @@ dependencies:
   #state mangement dependencies
 
   flutter_riverpod: ^2.6.1
-  #provider: ^6.0.2
+  provider: ^6.0.5
 
   #shared_preferences: ^2.0.18
 
@@ -114,6 +114,7 @@ dependencies:
   #geoflutterfire: ^3.0.3
   # geolocator: ^8.0.3
   geocoding: ^3.0.0
+  geolocator: ^10.1.0
   location:
     ^8.0.0
 
@@ -150,6 +151,7 @@ dependencies:
   # ^2.2.19
   #color: "#ffffff"
   win32: ^5.10.0
+  intl: ^0.18.0
 
 dev_dependencies:
   flutter_test:

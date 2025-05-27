@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../Widgets/text-styles.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
 import 'product_Row_View.dart';
@@ -49,7 +50,7 @@ class _ProfileContent extends StatelessWidget {
     final isDesktop = size.width > 1200;
 
     return Scaffold(
-      extendBodyBehindAppBar: true,
+      //  extendBodyBehindAppBar: true,
       // appBar: AppBar(
       // backgroundColor: Colors.transparent,
       // elevation: 0,
@@ -88,32 +89,28 @@ class _ProfileContent extends StatelessWidget {
   }
 
   Widget _buildHeroImage(Size size, bool isSmallScreen) {
-    return SizedBox(
-      height: isSmallScreen ? size.height * 0.1 : size.height * 0.5,
-      width: isSmallScreen ? size.height * 0.4 : size.height * 0.5,
-      child: Hero(
-        tag: 'store-${storeData.docs[0]["photoUrl"]}',
-        child: ExtendedImage.network(
-          storeData.docs[0]["photoUrl"],
-          fit: BoxFit.fitWidth,
-          cache: true,
-          shape: BoxShape.rectangle,
-          borderRadius: BorderRadius.vertical(
-            bottom: Radius.circular(isSmallScreen ? 0 : 32),
-          ),
+    return Hero(
+      tag: 'store-${storeData.docs[0]["photoUrl"]}',
+      child: ExtendedImage.network(
+        storeData.docs[0]["photoUrl"],
+        fit: BoxFit.fitWidth,
+        cache: true,
+        shape: BoxShape.rectangle,
+        height: isSmallScreen ? size.height / 1.9 : size.height * 0.5,
+        width: isSmallScreen ? size.width / 1 : size.width * 0.5,
+        borderRadius: BorderRadius.vertical(
+          bottom: Radius.circular(isSmallScreen ? 20 : 32),
         ),
       ),
     );
   }
 
   Widget _buildAboutSection(BuildContext context, bool isSmallScreen) {
-    final theme = Theme.of(context);
-
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
       decoration: BoxDecoration(
-        color: theme.cardColor,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -130,16 +127,13 @@ class _ProfileContent extends StatelessWidget {
             children: [
               Icon(
                 Icons.info_outline_rounded,
-                color: theme.primaryColor,
+                color: Theme.of(context).primaryColor,
                 size: isSmallScreen ? 20 : 24,
               ),
               const SizedBox(width: 8),
               Text(
                 "About",
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  fontSize: isSmallScreen ? 18 : 22,
-                ),
+                style: headingMedium,
               ),
             ],
           ),
@@ -159,16 +153,6 @@ class _ProfileContent extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _buildWebAddressRow(context, isSmallScreen),
-          // if (storeData.docs[0]["description"] != null) ...[
-          // const SizedBox(height: 16),
-          // Text(
-          // storeData.docs[0]["description"],
-          // style: theme.textTheme.bodyLarge?.copyWith(
-          // color: Colors.grey[600],
-          // fontSize: isSmallScreen ? 14 : 16,
-          // ),
-          // ),
-          // ],
         ],
       ),
     );
@@ -180,22 +164,18 @@ class _ProfileContent extends StatelessWidget {
     required String label,
     required bool isSmallScreen,
   }) {
-    final theme = Theme.of(context);
-
     return Row(
       children: [
         Icon(
           icon,
           size: isSmallScreen ? 18 : 20,
-          color: theme.primaryColor,
+          color: Theme.of(context).primaryColor,
         ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             label,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              fontSize: isSmallScreen ? 14 : 16,
-            ),
+            style: bodyLarge,
           ),
         ),
       ],
@@ -214,7 +194,7 @@ class _ProfileContent extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              Icons.language_rounded,
+              Icons.language,
               size: isSmallScreen ? 18 : 20,
               color: theme.primaryColor,
             ),
@@ -222,10 +202,9 @@ class _ProfileContent extends StatelessWidget {
             Expanded(
               child: Text(
                 webAddress,
-                style: theme.textTheme.bodyLarge?.copyWith(
+                style: bodyLarge.copyWith(
                   color: theme.primaryColor,
                   decoration: TextDecoration.underline,
-                  fontSize: isSmallScreen ? 14 : 16,
                 ),
               ),
             ),

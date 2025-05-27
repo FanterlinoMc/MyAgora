@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Widgets/text-styles.dart';
 import 'package:clowdstores/helpers/change_notifiiers.dart';
 import 'package:clowdstores/helpers/streams_providers.dart';
 import 'package:flutter/material.dart';
@@ -44,8 +45,8 @@ class ProductRowView extends StatelessWidget {
                         },
                         child: Center(
                           child: Text(
-                            val.docs[0]["productType0"] ??
-                                "No Product To Show yet",
+                            val.docs[0]["productType0"] ?? "No products yet",
+                            style: bodyMedium,
                           ),
                         ),
                       ),

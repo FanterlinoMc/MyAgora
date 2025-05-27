@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../Data/sign_In_google.dart';
+import '../../../Widgets/text-styles.dart';
 import '../../../helpers/streams_providers.dart';
 import '../welcome_page.dart';
 
@@ -31,7 +32,31 @@ class UserProfile extends StatelessWidget {
             return CustomScrollView(
               physics: const BouncingScrollPhysics(),
               slivers: [
-                _buildAppBar(context, googleUser, ref, theme),
+                SliverAppBar(
+                  pinned: true,
+                  backgroundColor: kIsWeb ? Colors.white : theme.primaryColor,
+                  flexibleSpace: FlexibleSpaceBar(
+                    title: Text(
+                      'Profile',
+                      style: appBarTitle,
+                    ),
+                    centerTitle: true,
+                  ),
+                  actions: [
+                    IconButton(
+                      icon: Icon(
+                        Icons.logout_outlined,
+                        color: kIsWeb ? theme.primaryColor : Colors.white,
+                      ),
+                      tooltip: 'Logout',
+                      onPressed: () {
+                        googleUser.signOut();
+                        context.go("/OpeningView");
+                        ref.refresh(authStateStraem);
+                      },
+                    ),
+                  ],
+                ),
                 SliverToBoxAdapter(
                   child: _buildProfileContent(context, value, theme),
                 ),
@@ -62,41 +87,6 @@ class UserProfile extends StatelessWidget {
           ),
         );
       }),
-    );
-  }
-
-  Widget _buildAppBar(BuildContext context, SignInWithGoogle googleUser,
-      WidgetRef ref, ThemeData theme) {
-    return SliverAppBar(
-      expandedHeight: 100,
-      floating: false,
-      pinned: true,
-      stretch: true,
-      backgroundColor: kIsWeb ? Colors.white : theme.primaryColor,
-      flexibleSpace: FlexibleSpaceBar(
-        title: Text(
-          'Profile',
-          style: TextStyle(
-            fontSize: kIsWeb ? 17 : 16,
-            color: kIsWeb ? theme.primaryColor : Colors.white,
-          ),
-        ),
-        centerTitle: true,
-      ),
-      actions: [
-        IconButton(
-          icon: Icon(
-            Icons.logout_outlined,
-            color: kIsWeb ? theme.primaryColor : Colors.white,
-          ),
-          tooltip: 'Logout',
-          onPressed: () {
-            googleUser.signOut();
-            context.go("/");
-            ref.refresh(authStateStraem);
-          },
-        ),
-      ],
     );
   }
 
@@ -146,14 +136,12 @@ class UserProfile extends StatelessWidget {
         const SizedBox(height: 12),
         Text(
           value["userName"],
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
+          style: headingLarge,
         ),
         const SizedBox(height: 4),
         Text(
           value["email"],
-          style: theme.textTheme.bodyLarge?.copyWith(
+          style: bodyLarge.copyWith(
             color: Colors.grey[600],
           ),
         ),
@@ -182,7 +170,7 @@ class UserProfile extends StatelessWidget {
           icon: Icons.shopping_bag_outlined,
           label: 'Orders',
           color: Colors.indigo,
-          onTap: () => _showComingSoon(context),
+          onTap: () => context.push("/OrderPage"),
         ),
         _ActionButton(
           icon: Icons.shopping_cart_outlined,
@@ -216,13 +204,13 @@ class UserProfile extends StatelessWidget {
           children: [
             Text(
               'Recent Activity',
-              style: theme.textTheme.titleLarge,
+              style: headingMedium,
             ),
             const SizedBox(height: 16),
             Center(
               child: Text(
                 'No recent activity',
-                style: theme.textTheme.bodyLarge,
+                style: bodyLarge,
               ),
             ),
           ],
@@ -252,8 +240,7 @@ class _ActionButton extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12
-        ),
+        borderRadius: BorderRadius.circular(12),
         child: Container(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -263,14 +250,12 @@ class _ActionButton extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 label,
-                style: TextStyle(
+                style: buttonStyle.copyWith(
                   color: color,
-                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
           ),
-          
         ),
       ),
     );

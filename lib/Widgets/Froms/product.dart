@@ -7,8 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
 import '../../helpers/change_notifiiers.dart';
-import '../../helpers/streams_providers.dart';
 import '../../helpers/media_uploader.dart';
+import '../../helpers/streams_providers.dart';
 import '../../providers/validator_provider.dart';
 import '../button.dart';
 import '../product_drop.dart';
@@ -88,6 +88,12 @@ class _ProductState extends State<AddProduct> {
                         delegate: SliverChildListDelegate([
                           Column(
                             children: <Widget>[
+                              Text(
+                                "Add Product",
+                                style: headingLarge.copyWith(
+                                  color: kIsWeb ? appBarColor : Colors.white,
+                                ),
+                              ),
                               const SizedBox(height: 15),
                               MyTextfiled(
                                 color: validators.isProductNameValid

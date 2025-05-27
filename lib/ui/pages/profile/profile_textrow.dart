@@ -1,5 +1,4 @@
 import 'package:clowdstores/Widgets/coming_soon.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -31,12 +30,12 @@ class TextProRow extends StatelessWidget {
                           return const ComingSoon();
                         });
                   },
-                  child: const Padding(
-                    padding: EdgeInsets.all(2.0),
+                  child: Padding(
+                    padding: const EdgeInsets.all(2.0),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        Icon(Icons.favorite_outline_outlined,
+                        const Icon(Icons.favorite_outline_outlined,
                             size: 24, color: Colors.red),
                         Text("favorite", style: rowTextStyle),
                       ],
@@ -58,12 +57,12 @@ class TextProRow extends StatelessWidget {
                     );
                     context.push("/ReviewPage");
                   },
-                  child: const Padding(
-                    padding: EdgeInsets.all(2.0),
+                  child: Padding(
+                    padding: const EdgeInsets.all(2.0),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        Icon(Icons.reviews_outlined,
+                        const Icon(Icons.reviews_outlined,
                             size: 24, color: Colors.indigo),
                         Text(
                           "Review",
@@ -96,12 +95,12 @@ class TextProRow extends StatelessWidget {
                     //       return ComingSoon();
                     //     });
                   },
-                  child: const Padding(
-                    padding: EdgeInsets.all(2.0),
+                  child: Padding(
+                    padding: const EdgeInsets.all(2.0),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.location_pin,
                           size: 24,
                           color: Colors.orange,
@@ -119,12 +118,12 @@ class TextProRow extends StatelessWidget {
                   onTap: () {
                     context.push("/ChatList");
                   },
-                  child: const Padding(
-                    padding: EdgeInsets.all(2.0),
+                  child: Padding(
+                    padding: const EdgeInsets.all(2.0),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        Icon(Icons.message_outlined,
+                        const Icon(Icons.message_outlined,
                             size: 24, color: Colors.blue),
                         Text("Chats", style: rowTextStyle),
                       ],

@@ -324,9 +324,9 @@ class SignOutButton extends ConsumerWidget {
           );
         }
       },
-      child: const Text(
+      child: Text(
         'Sign Out',
-        style: TextStyle(color: Colors.white, fontSize: 16),
+        style: bodyLarge.copyWith(color: Colors.white),
       ),
     );
   }

@@ -52,20 +52,21 @@ class _SgingInPageState extends State<SgingInPage> {
                     ),
                     borderRadius: (BorderRadius.circular(30))),
                 padding: const EdgeInsets.symmetric(vertical: 50),
-                child: const Column(
+                child: Column(
                   children: [
                     Text(
                       "Welcome to Clowd Stores",
-                      style: TextStyle(fontSize: 25, color: Colors.white),
+                      style: headingLarge.copyWith(color: Colors.white),
                     ),
                     SizedBox(height: 10.0),
                     Text(
-                      "Grow you're Buisness with our",
-                      style: TextStyle(fontSize: 18, color: Colors.white),
+                      "Grow you're Business with our",
+                      style: bodyLarge.copyWith(color: Colors.white),
                     ),
-                    SizedBox(height: 10.0),
-                    Text(" unfind Paltform That's Quick and Easy To Use",
-                        style: TextStyle(fontSize: 16, color: Colors.white)),
+                    Text(
+                      "Platform Now",
+                      style: bodyLarge.copyWith(color: Colors.white),
+                    ),
                   ],
                 ),
               ),

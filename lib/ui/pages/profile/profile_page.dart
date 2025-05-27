@@ -53,12 +53,11 @@ class _ProfileState extends State<Profile> {
                     child: Center(
                       child: CustomScrollView(
                         slivers: [
-                          ClowdSliverAppBar(
-                            title: Text(value.docs[0]["businessName"],
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 25,
-                                    fontFamily: "Roboto")),
+                          SliverAppBar(
+                            title: Text(
+                              value.docs[0]["businessName"],
+                              style: appBarTitle,
+                            ),
                           ),
                           SliverList(
                             delegate: SliverChildBuilderDelegate(
@@ -110,10 +109,9 @@ class _ProfileState extends State<Profile> {
                                                 MainAxisAlignment.spaceEvenly,
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
-                                            children: [
-                                              const Text(
+                                            children: [                                              Text(
                                                 "About",
-                                                style: TextStyle(fontSize: 30),
+                                                style: headingLarge,
                                               ),
                                               const SizedBox(height: 5),
                                               const SizedBox(height: 5),
@@ -129,9 +127,7 @@ class _ProfileState extends State<Profile> {
                                                 focusColor: Colors.blue,
                                                 child: Text(
                                                   value.docs[index]
-                                                      ["webAddress"],
-                                                  style: const TextStyle(
-                                                      fontSize: 16),
+                                                      ["webAddress"],                                                  style: bodyLarge,
                                                 ),
                                                 onTap: () {
                                                   launchUrl(Uri(
@@ -230,7 +226,23 @@ class _ProfileState extends State<Profile> {
               loading: () {
                 return const Center(child: CircularProgressIndicator());
               },
-              error: (val, stack) => const Center(child: Text("Profile Error")),
+              error: (_, __) => Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.error_outline, size: 48, color: Colors.red[300]),
+                    const SizedBox(height: 16),
+                    Text(
+                      "Error loading profile",
+                      style: headingMedium,
+                    ),
+                    TextButton(
+                      onPressed: () => ref.refresh(getStore),
+                      child: const Text("Try Again"),
+                    ),
+                  ],
+                ),
+              ),
             );
           },
         ),

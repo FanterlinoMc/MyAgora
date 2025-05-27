@@ -17,6 +17,7 @@ class DetaliPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
+    final isSmallScreen = size.width < 600;
     return Scaffold(
       body: Consumer(
         builder: (context, ref, _) {
@@ -28,7 +29,7 @@ class DetaliPage extends StatelessWidget {
           return productDetail.when(
             data: (value) => Center(
               child: SizedBox(
-                width: kIsWeb ? size.width / 2.5 : size.width,
+                width: isSmallScreen ? size.width : size.width / 1.5,
                 child: _ProductDetail(
                   product: value,
                   cart: cart,
@@ -101,7 +102,7 @@ class _ProductDetail extends StatelessWidget {
 
   Widget _buildAppBar() {
     return ClowdSliverAppBar(
-      title: const Text("Product Details", style: appBarTitle),
+      title: Text("Product Details", style: appBarTitle),
       // floating: true,
       // elevation: 2,
     );
@@ -155,15 +156,14 @@ class _ProductDetail extends StatelessWidget {
                   children: [
                     Text(
                       doc["storeName"],
-                      style: textStyle.copyWith(fontWeight: FontWeight.normal),
+                      style: bodyLarge,
                     ),
                     if (!isMediumScreen) ...[
                       const SizedBox(height: 4),
                       Text(
                         "Visit Store",
-                        style: TextStyle(
+                        style: bodyMedium.copyWith(
                           color: Theme.of(context).primaryColor,
-                          fontSize: 14,
                         ),
                       ),
                     ],
@@ -194,15 +194,14 @@ class _ProductDetail extends StatelessWidget {
           children: [
             Text(
               doc["name"],
-              style: textStyle.copyWith(
+              style: headingMedium.copyWith(
                 fontSize: isSmallScreen ? 17 : 19,
-                fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 16),
             Text(
               doc["description"],
-              style: textStyle.copyWith(
+              style: bodyLarge.copyWith(
                 color: Colors.grey[600],
                 fontSize: isSmallScreen ? 16 : 18,
               ),
@@ -212,16 +211,14 @@ class _ProductDetail extends StatelessWidget {
               children: [
                 Text(
                   "Price: ",
-                  style: textStyle.copyWith(
-                    fontWeight: FontWeight.normal,
+                  style: bodyLarge.copyWith(
                     fontSize: isSmallScreen ? 15 : 18,
                   ),
                 ),
                 Text(
                   "${doc['price']} EGP",
-                  style: textStyle.copyWith(
+                  style: headingSmall.copyWith(
                     color: Theme.of(context).primaryColor,
-                    fontWeight: FontWeight.normal,
                     fontSize: isSmallScreen ? 17 : 19,
                   ),
                 ),

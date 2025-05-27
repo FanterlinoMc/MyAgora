@@ -63,7 +63,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       ),
       title: Text(
         widget.messages,
-        style: const TextStyle(
+        style: appBarTitle.copyWith(
           color: kIsWeb ? appBarColor : Colors.white,
         ),
       ),
@@ -95,10 +95,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         return chat.when(
           data: (QuerySnapshot value) {
             if (value.docs.isEmpty) {
-              return const Center(
+              return Center(
                 child: Text(
                   "No messages yet. Start the conversation!",
-                  style: TextStyle(fontSize: 16, color: Colors.grey),
+                  style: bodyLarge.copyWith(color: Colors.grey),
                 ),
               );
             }
@@ -162,15 +162,14 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               children: [
                 Text(
                   message,
-                  style: TextStyle(
+                  style: bodyLarge.copyWith(
                     color: isMe ? Colors.white : Colors.black87,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   _formatTimestamp(timestamp),
-                  style: TextStyle(
-                    fontSize: 10,
+                  style: bodySmall.copyWith(
                     color: isMe ? Colors.white70 : Colors.black54,
                   ),
                 ),

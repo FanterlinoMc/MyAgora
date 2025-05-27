@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Widgets/text-styles.dart';
 import 'package:clowdstores/helpers/change_notifiiers.dart';
 import 'package:clowdstores/helpers/streams_providers.dart';
 import 'package:extended_image/extended_image.dart';
@@ -90,7 +91,7 @@ class _StoreGrid extends StatelessWidget {
       asPectratio = 0.7;
       cardCount = 3;
     } else if (size.width > 900) {
-      asPectratio = 0.6;
+      asPectratio = 0.7;
       cardCount = 2;
     } else if (size.width > 600) {
       asPectratio = 0.7;
@@ -110,9 +111,9 @@ class _StoreGrid extends StatelessWidget {
                   crossAxisCount: cardCount, //
                   childAspectRatio:
                       asPectratio, // Adjusted for better card proportions
-                  mainAxisSpacing: 20,
+                  mainAxisSpacing: 10,
                   // mainAxisExtent: 200,
-                  crossAxisSpacing: 20),
+                  crossAxisSpacing: 10),
               delegate: SliverChildBuilderDelegate(
                 (context, index) => _StoreCard(
                   store: stores.docs[index],
@@ -152,7 +153,6 @@ class _StoreCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final size = MediaQuery.of(context).size;
     final isSmallScreen = size.width <= 600;
 
@@ -163,7 +163,6 @@ class _StoreCard extends ConsumerWidget {
         duration: const Duration(milliseconds: 300),
         child: FadeInAnimation(
           child: Card(
-            margin: const EdgeInsets.all(8),
             clipBehavior: Clip.antiAlias,
             elevation: 2,
             shape: RoundedRectangleBorder(
@@ -176,7 +175,7 @@ class _StoreCard extends ConsumerWidget {
                 children: [
                   _StoreImage(
                     url: store["photoUrl"],
-                    height: isSmallScreen ? 120 : 130,
+                    height: isSmallScreen ? 120 : 120,
                     width: isSmallScreen ? 120 : 150,
                   ),
                   Padding(
@@ -186,39 +185,35 @@ class _StoreCard extends ConsumerWidget {
                       children: [
                         Text(
                           store["businessName"],
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            fontSize: isSmallScreen ? 14 : 16,
-                          ),
+                          style: cardTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        SizedBox(height: isSmallScreen ? 2 : 4),
+                        const SizedBox(height: 4),
                         Text(
                           store["categories"],
-                          style: theme.textTheme.bodyMedium?.copyWith(
+                          style: bodyMedium.copyWith(
                             color: Colors.grey[600],
-                            fontSize: isSmallScreen ? 12 : 14,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        SizedBox(height: isSmallScreen ? 2 : 4),
+                        const SizedBox(height: 4),
                         Row(
                           children: [
                             Icon(
                               Icons.location_on_outlined,
-                              size: isSmallScreen ? 14 : 16,
-                              color: theme.primaryColor,
+                              size: isSmallScreen ? 12 : 14,
+                              color: Theme.of(context).primaryColor,
                             ),
-                            SizedBox(width: isSmallScreen ? 2 : 4),
-                            Text(
-                              store["businesaddress"],
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: isSmallScreen ? 11 : 13,
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                store["businesaddress"],
+                                style: bodySmall,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
                           ],
                         ),
@@ -248,8 +243,22 @@ class _EmptyStores extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: Text("No Stores"),
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.store_outlined,
+            size: 64,
+            color: Colors.grey[400],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'No stores available in this category',
+            style: headingMedium,
+          ),
+        ],
+      ),
     );
   }
 }
