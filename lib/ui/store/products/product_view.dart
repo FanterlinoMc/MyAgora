@@ -6,6 +6,7 @@ import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../Widgets/coming_soon.dart' show ClowdSliverAppBar;
+import '../../../Widgets/grid_delegate.dart';
 import '../../../Widgets/text-styles.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
@@ -74,30 +75,11 @@ class _ProductGrid extends StatelessWidget {
   }
 
   Widget _buildProductGrid(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    int crossAxisCount;
-    double aspectRatio;
-
-    if (size.width > 1200) {
-      crossAxisCount = 10;
-      aspectRatio = 0.7;
-    } else if (size.width > 900) {
-      crossAxisCount = 6;
-      aspectRatio = 0.7;
-    } else if (size.width > 600) {
-      crossAxisCount = 3;
-      aspectRatio = 0.7;
-    } else {
-      crossAxisCount = 2;
-      aspectRatio = 0.7;
-    }
-
     return SliverGrid(
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: crossAxisCount,
-        childAspectRatio: aspectRatio,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 16,
+      gridDelegate: ResponsiveGridConfiguration.forScreen(
+        context: context,
+        type: GridType.regular,
+        childAspectRatio: 0.75,
       ),
       delegate: SliverChildBuilderDelegate(
         (context, index) => _ProductCard(

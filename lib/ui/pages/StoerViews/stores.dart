@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Widgets/grid_delegate.dart';
 import 'package:clowdstores/Widgets/text-styles.dart';
 import 'package:clowdstores/helpers/change_notifiiers.dart';
 import 'package:clowdstores/helpers/streams_providers.dart';
@@ -25,57 +26,6 @@ class Stores extends ConsumerWidget {
   }
 }
 
-class ResponsiveGridDelegate extends SliverGridDelegateWithFixedCrossAxisCount {
-  final double crossAxisExtent;
-  @override
-  final double childAspectRatio;
-  @override
-  final double mainAxisSpacing;
-  @override
-  final double crossAxisSpacing;
-
-  const ResponsiveGridDelegate({
-    required this.crossAxisExtent,
-    required this.childAspectRatio,
-    this.mainAxisSpacing = 2,
-    this.crossAxisSpacing = 0,
-  }) : super(
-          crossAxisCount: 1,
-          childAspectRatio: childAspectRatio,
-          mainAxisSpacing: mainAxisSpacing,
-          crossAxisSpacing: crossAxisSpacing,
-        );
-
-  @override
-  SliverGridDelegate withMaxCrossAxisExtent({
-    double maxCrossAxisExtent = double.infinity,
-    double? childAspectRatio,
-  }) {
-    final crossAxisCount = _calculateCrossAxisCount(maxCrossAxisExtent);
-
-    return SliverGridDelegateWithFixedCrossAxisCount(
-      crossAxisCount: crossAxisCount,
-      childAspectRatio: childAspectRatio ?? this.childAspectRatio,
-      mainAxisSpacing: mainAxisSpacing,
-      crossAxisSpacing: crossAxisSpacing,
-    );
-  }
-
-  int _calculateCrossAxisCount(double maxWidth) {
-    if (maxWidth <= 600) {
-      return 2; // Mobile phones
-    } else if (maxWidth <= 900) {
-      return 3; // Tablets
-    } else if (maxWidth <= 1200) {
-      return 4; // Small desktops
-    } else if (maxWidth <= 1800) {
-      return 5; // Large desktops
-    } else {
-      return 6; // Extra large screens
-    }
-  }
-}
-
 class _StoreGrid extends StatelessWidget {
   final QuerySnapshot stores;
 
@@ -83,37 +33,17 @@ class _StoreGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    // final padding = _calculatePadding(size.width);
-    double asPectratio;
-    int cardCount;
-    if (size.width > 1200) {
-      asPectratio = 0.7;
-      cardCount = 3;
-    } else if (size.width > 900) {
-      asPectratio = 0.7;
-      cardCount = 2;
-    } else if (size.width > 600) {
-      asPectratio = 0.7;
-      cardCount = 2;
-    } else {
-      asPectratio = 0.7;
-      cardCount = 2;
-    }
-
     return AnimationLimiter(
       child: CustomScrollView(
         slivers: <Widget>[
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
             sliver: SliverGrid(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: cardCount, //
-                  childAspectRatio:
-                      asPectratio, // Adjusted for better card proportions
-                  mainAxisSpacing: 10,
-                  // mainAxisExtent: 200,
-                  crossAxisSpacing: 10),
+              gridDelegate: ResponsiveGridConfiguration.forScreen(
+                context: context,
+                type: GridType.regular,
+                childAspectRatio: 0.8,
+              ),
               delegate: SliverChildBuilderDelegate(
                 (context, index) => _StoreCard(
                   store: stores.docs[index],
@@ -127,16 +57,6 @@ class _StoreGrid extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  double _calculatePadding(double screenWidth) {
-    if (screenWidth <= 600) {
-      return 8;
-    } else if (screenWidth <= 900) {
-      return 16;
-    } else {
-      return 24;
-    }
   }
 }
 

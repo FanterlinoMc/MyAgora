@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../Widgets/grid_delegate.dart';
 import '../../../Widgets/productdropdown.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
@@ -59,75 +60,37 @@ class _ProductList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final padding = calculatePadding(size.width);
-    double asPectratio;
-    int cardCount;
-    if (size.width > 1200) {
-      asPectratio = 0.7;
-      cardCount = 2;
-    } else if (size.width > 900) {
-      asPectratio = 0.6;
-      cardCount = 2;
-    } else if (size.width > 600) {
-      asPectratio = 0.7;
-      cardCount = 2;
-    } else {
-      asPectratio = 0.7;
-      cardCount = 2;
-    }
-
     if (snapshot.docs.isEmpty) {
-      return buildEmptyState(size);
+      return buildEmptyState(MediaQuery.of(context).size);
     }
 
     return AnimationLimiter(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          buildHeader(size),
-          SizedBox(
-            // Only set height for vertical grid, for horizontal use width if needed
-            height: size.height,
-            // (scrollDirection ?? Axis.vertical) == Axis.vertical
-            // ? ((kFixedCardHeight + kSpacing) *
-            // ((snapshot.docs.length / (giredCount ?? 2)).ceil()))
-            // : kFixedCardHeight + kSpacing * 2,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return Flexible(
-                  child: GridView.builder(
-                    padding: EdgeInsets.all(padding),
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: giredCount ?? cardCount,
-                      //      crossAxisCount: crossAxisCount,
-                      childAspectRatio: aspectRatio ?? asPectratio,
-                      crossAxisSpacing: 10,
-                      mainAxisSpacing: 10,
-                    ),
-                    scrollDirection: scrollDirection ?? Axis.vertical,
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: snapshot.docs.length,
-                    itemBuilder: (context, index) => _ProductCard(
-                      document: snapshot.docs[index],
-                      index: index,
-                      width: kFixedCardWidth,
-                      height: kFixedCardHeight,
-                    ),
-                  ),
-                );
-              },
+          buildHeader(MediaQuery.of(context).size),
+          Flexible(
+            child: GridView.builder(
+              padding: const EdgeInsets.all(12),
+              gridDelegate: ResponsiveGridConfiguration.forScreen(
+                context: context,
+                type: GridType.compact,
+                childAspectRatio: aspectRatio ?? 0.75,
+              ),
+              scrollDirection: scrollDirection ?? Axis.vertical,
+              physics: const BouncingScrollPhysics(),
+              itemCount: snapshot.docs.length,
+              itemBuilder: (context, index) => _ProductCard(
+                document: snapshot.docs[index],
+                index: index,
+                width: kFixedCardWidth,
+                height: kFixedCardHeight,
+              ),
             ),
           ),
         ],
       ),
     );
-  }
-
-  double calculatePadding(double screenWidth) {
-    if (screenWidth > 1200) return 24;
-    if (screenWidth > 600) return 16;
-    return 12;
   }
 
   Widget buildEmptyState(Size size) {
