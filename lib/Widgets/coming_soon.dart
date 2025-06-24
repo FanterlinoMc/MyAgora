@@ -1,5 +1,5 @@
+import 'package:clowdstores/Widgets/adaptive_appbar.dart';
 import 'package:clowdstores/Widgets/button.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -106,9 +106,11 @@ class _PostOptionState extends State<PostOption> {
   }
 }
 
-class ClowdSliverAppBar extends StatelessWidget {
-  late final Widget? title;
-  ClowdSliverAppBar({super.key, this.title});
+// Maintaining for backwards compatibility
+class ClowdSliverAppBar extends AdaptiveSliverAppBar {
+  ClowdSliverAppBar({super.key, super.title});
+
+  // Maintain snackbar functionality
   final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
       GlobalKey<ScaffoldMessengerState>();
 
@@ -119,16 +121,6 @@ class ClowdSliverAppBar extends StatelessWidget {
         content: Text(message),
         duration: Duration(seconds: duration),
       ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SliverAppBar(
-      centerTitle: true,
-      title: title,
-      leading: const SizedBox.shrink(),
-      backgroundColor: kIsWeb ? Colors.white : appBarColor,
     );
   }
 }

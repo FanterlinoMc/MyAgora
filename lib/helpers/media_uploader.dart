@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
 
 class MediaUploader extends StatefulWidget {
+  final dynamic updateUpload;
   final String storageFolder;
   final Function(String downloadUrl) onUploadSuccess;
   final double? maxFileSizeMB;
@@ -19,6 +20,7 @@ class MediaUploader extends StatefulWidget {
     required this.onUploadSuccess,
     this.maxFileSizeMB = 5.0,
     this.allowedExtensions = const ['jpg', 'jpeg', 'png'],
+    this.updateUpload,
   });
 
   @override
@@ -75,7 +77,7 @@ class _MediaUploaderState extends State<MediaUploader> {
     final task = FirebaseStorage.instance
         .ref()
         .child('${widget.storageFolder}/$fileName')
-        .putData(fileBytes);
+        .putData(widget.updateUpload ?? fileBytes);
 
     _listenToUploadTask(task);
   }
@@ -90,7 +92,7 @@ class _MediaUploaderState extends State<MediaUploader> {
     final task = FirebaseStorage.instance
         .ref()
         .child('${widget.storageFolder}/$fileName')
-        .putFile(File(croppedFile.path));
+        .putFile(File(widget.updateUpload ?? croppedFile.path));
 
     _listenToUploadTask(task);
   }
@@ -98,7 +100,8 @@ class _MediaUploaderState extends State<MediaUploader> {
   void _listenToUploadTask(UploadTask task) {
     _uploadSubscription = task.snapshotEvents.listen(
       (snapshot) {
-        final progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+        final progress =
+            (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
         setState(() => _progress = progress);
 
         if (progress == 100) {

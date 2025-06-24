@@ -8,6 +8,7 @@ import 'package:responsive_framework/responsive_framework.dart';
 import '../../../Widgets/sizeBox.dart';
 import '../../../Widgets/text-styles.dart';
 import '../../../helpers/streams_providers.dart';
+import '../../../l10n/app_localizations.dart';
 
 class CartPage extends StatelessWidget {
   const CartPage({super.key});
@@ -15,6 +16,8 @@ class CartPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
+    final localizations = AppLocalizations('ar');
+
     return Consumer(builder: (context, ref, child) {
       final getCartPro = ref.watch(getCart);
       return Scaffold(
@@ -22,15 +25,20 @@ class CartPage extends StatelessWidget {
         extendBodyBehindAppBar: true,
         body: getCartPro.when(
             data: (QuerySnapshot value) {
+              if (value.docs.isEmpty) {
+                return Center(
+                  child: Text(localizations.error, style: bodyLarge),
+                );
+              }
+
               return CustomScrollView(slivers: <Widget>[
                 ClowdSliverAppBar(
-                  title: Text("My Cart", style: appBarTitle),
+                  title: Text(localizations.myCart, style: bodyLarge),
                 ),
                 SliverGrid(
                   gridDelegate: ResponsiveGridDelegate(
                       crossAxisExtent: size.width / 2,
                       childAspectRatio: 0.3,
-                      //   mainAxisSpacing: 0.1,
                       crossAxisSpacing: 0),
                   delegate: SliverChildBuilderDelegate(
                     (BuildContext context, int index) {
@@ -47,7 +55,7 @@ class CartPage extends StatelessWidget {
                                   ImageSizeBox(
                                     child: ExtendedImage.network(
                                       value.docs[index]["productPhotoUrl"] ??
-                                          "No Info",
+                                          localizations.noImage,
                                       shape: BoxShape.rectangle,
                                       fit: BoxFit.cover,
                                       borderRadius: BorderRadius.circular(10),
@@ -56,19 +64,22 @@ class CartPage extends StatelessWidget {
                                   Center(
                                     child: Column(
                                       children: [
-                                        Text("Name", style: labelStyle),
+                                        Text(localizations.productName,
+                                            style: labelStyle),
                                         Text(value.docs[index]["productName"],
                                             style: bodyMedium),
-                                        Text("Store Name", style: labelStyle),
+                                        Text(localizations.storeName,
+                                            style: labelStyle),
                                         Text(
                                           value.docs[index]["storeName"],
                                           style: bodyMedium,
                                         ),
                                         Text(
-                                          value.docs[index]["price"],
+                                          '${value.docs[index]["price"]} ${localizations.currency}',
                                           style: bodyLarge.copyWith(
                                             fontWeight: FontWeight.w600,
-                                            color: appBarColor,
+                                            color:
+                                                Theme.of(context).primaryColor,
                                           ),
                                         ),
                                       ],
@@ -88,8 +99,8 @@ class CartPage extends StatelessWidget {
             },
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (value, stack) {
-              return const Center(
-                child: Text("Erorr"),
+              return Center(
+                child: Text(localizations.errorOccurred),
               );
             }),
       );

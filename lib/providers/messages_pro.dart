@@ -47,6 +47,7 @@ class MessagesPro extends ChangeNotifier {
     String? name,
     String? photoUrl,
     String? message,
+    String? roomId,
   }) {
     if (name != null) _name = name;
     if (photoUrl != null) _photoUrl = photoUrl;
@@ -151,7 +152,7 @@ class MessagesPro extends ChangeNotifier {
   }) async {
     final newMessage = MessagesModel(
       isMe: _isMe,
-      name: _name ?? '',
+      name: name,
       message: _message ?? '',
       newMassage: Timestamp.now(),
       roomId: senderId,

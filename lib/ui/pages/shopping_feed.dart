@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:extended_image/extended_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shimmer/shimmer.dart'; // Add this package for loading effects
@@ -13,14 +14,10 @@ import 'home_page.dart';
 class ShoppingFeed extends StatelessWidget {
   const ShoppingFeed({super.key});
 
-  @override                
-
+  @override
   Widget build(BuildContext context) {
-
     return Scaffold(
-
       body: Consumer(
-
         builder: (context, ref, _) {
           final store = ref.watch(getPost);
           final likeProviders = ref.watch(likeProvider.notifier);
@@ -60,8 +57,11 @@ class _FeedContent extends StatelessWidget {
           physics: const BouncingScrollPhysics(),
           slivers: [
             const SliverAppBar(
-              backgroundColor: Colors.white,
-              flexibleSpace: HomeCard(),
+              backgroundColor: kIsWeb ? Colors.white : appBarColor,
+              flexibleSpace: Padding(
+                padding: EdgeInsets.only(top: kIsWeb ? 0 : 25),
+                child: HomeColumnView(),
+              ),
               expandedHeight: 80,
               collapsedHeight: 100,
               floating: true,
@@ -244,7 +244,7 @@ class _PostOptionsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -306,8 +306,8 @@ class _PostImage extends StatelessWidget {
     return ExtendedImage.network(
       imageUrl,
       fit: BoxFit.cover,
-      width: double.infinity,
-      height: 300,
+      width: double.maxFinite,
+      height: 400,
       cache: true,
       loadStateChanged: (state) {
         if (state.extendedImageLoadState == LoadState.loading) {

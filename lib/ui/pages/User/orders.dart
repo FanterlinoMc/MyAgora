@@ -9,6 +9,7 @@ import 'package:responsive_framework/responsive_framework.dart';
 import '../../../Widgets/coming_soon.dart';
 import '../../../Widgets/sizeBox.dart';
 import '../../../Widgets/text-styles.dart';
+import '../../../l10n/app_localizations.dart';
 
 class UserOrders extends StatelessWidget {
   const UserOrders({super.key});
@@ -16,17 +17,29 @@ class UserOrders extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
+    final localizations = AppLocalizations('ar');
+
     return Consumer(builder: (context, ref, child) {
       final getOrders = ref.watch(getUserOrders);
       final route = ref.read(cacheState);
+
       return Scaffold(
         backgroundColor: Colors.white,
         extendBodyBehindAppBar: true,
         body: getOrders.when(
             data: (QuerySnapshot value) {
+              if (value.docs.isEmpty) {
+                return Center(
+                  child: Text(
+                  "  localizations.noOrders,TO DO",
+                    style: bodyLarge,
+                  ),
+                );
+              }
+
               return CustomScrollView(slivers: <Widget>[
                 ClowdSliverAppBar(
-                  title: const Text("My Order"),
+                  title: Text(localizations.myOrder, style: bodyLarge),
                 ),
                 SliverGrid(
                   gridDelegate: ResponsiveGridDelegate(
@@ -62,7 +75,7 @@ class UserOrders extends StatelessWidget {
                                   ImageSizeBox(
                                     child: ExtendedImage.network(
                                       value.docs[index]["photoUrl"] ??
-                                          "No Info",
+                                          localizations.noImage,
                                       shape: BoxShape.rectangle,
                                       fit: BoxFit.cover,
                                       borderRadius: BorderRadius.circular(10),
@@ -78,8 +91,7 @@ class UserOrders extends StatelessWidget {
                                           style: textStyle,
                                         ),
                                         Text(
-                                          '${value.docs[index]["price"]}EP'
-                                              .toString(),
+                                          '${value.docs[index]["price"]} ${localizations.currency}',
                                           style: textStyle,
                                         ),
                                       ],
@@ -99,8 +111,8 @@ class UserOrders extends StatelessWidget {
             },
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (value, stack) {
-              return const Center(
-                child: Text("Erorr"),
+              return Center(
+                child: Text(localizations.errorOccurred),
               );
             }),
       );

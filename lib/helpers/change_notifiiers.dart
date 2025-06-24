@@ -8,7 +8,6 @@ import '../providers/checkout_provider.dart';
 import '../providers/deep_link.dart';
 import '../providers/delivery_fee.dart';
 import '../providers/delivery_provider.dart';
-import '../providers/fcm.dart';
 import '../providers/like_provider.dart';
 import '../providers/messages_pro.dart';
 import '../providers/order.dart';
@@ -33,6 +32,8 @@ final sendMessageNotifer =
 
 final productPro =
     ChangeNotifierProvider<ProductProvider>((ref) => ProductProvider());
+final productTypePro = ChangeNotifierProvider<ProductProducttypProvider>(
+    (ref) => ProductProducttypProvider());
 
 final isUserNotifer = ChangeNotifierProvider<UserPro>((ref) => UserPro());
 final isChangeUserNotifer =

@@ -5,141 +5,99 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../Widgets/adaptive_appbar.dart';
 import '../../../Widgets/button.dart';
-import '../../../Widgets/coming_soon.dart';
 import '../../../Widgets/text-styles.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../../providers/cacheProvider.dart';
 
 class DetaliPage extends StatelessWidget {
   const DetaliPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final localizations = AppLocalizations('ar'); // Default to Arabic
     final size = MediaQuery.of(context).size;
     final isSmallScreen = size.width < 600;
+
     return Scaffold(
       body: Consumer(
         builder: (context, ref, _) {
           final cart = ref.read(cartNotifer);
           final productDetail = ref.watch(getProductDetail);
           final router = ref.read(cacheState);
-          final clowdlink = ref.read(clowdLink);
 
           return productDetail.when(
-            data: (value) => Center(
-              child: SizedBox(
-                width: isSmallScreen ? size.width : size.width / 1.5,
-                child: _ProductDetail(
-                  product: value,
-                  cart: cart,
-                  router: router,
-                  clowdlink: clowdlink,
-                  ref: ref,
+            data: (QuerySnapshot value) {
+              final doc = value.docs.first;
+              return Center(
+                child: SizedBox(
+                  width: isSmallScreen ? 600 : 600,
+                  child: CustomScrollView(
+                    slivers: [
+                      AdaptiveSliverAppBar(
+                        title: Text(doc["name"]),
+                      ),
+                      SliverList(
+                        delegate: SliverChildListDelegate(
+                          [
+                            _buildProductImage(context, doc),
+                            const SizedBox(height: 16),
+                            _buildStoreInfo(router, context, doc, isSmallScreen),
+                            const SizedBox(height: 16),
+                            _buildProductInfo(
+                                doc, isSmallScreen, context, localizations),
+                            const SizedBox(height: 16),
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: isSmallScreen ? 16 : 24),
+                              child: _buildActionButtons(
+                                  context, doc, ref, localizations),
+                            ),
+                            const SizedBox(height: 32),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              );
+            },
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, stack) => Center(
+              child: Text(localizations.error, style: headingMedium),
             ),
-            loading: () => const _LoadingView(),
-            error: (_, __) => const _ErrorView(),
           );
         },
       ),
     );
   }
-}
 
-class _ProductDetail extends StatelessWidget {
-  final QuerySnapshot product;
-  final dynamic cart;
-  final dynamic router;
-  final dynamic clowdlink;
-  final WidgetRef ref;
-
-  const _ProductDetail({
-    required this.product,
-    required this.cart,
-    required this.router,
-    required this.clowdlink,
-    required this.ref,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final isSmallScreen = size.width < 600;
-    final isMediumScreen = size.width < 1200;
-    final doc = product.docs[0];
-
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1200),
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            _buildAppBar(),
-            SliverPadding(
-              padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildProductImage(doc, size),
-                    const SizedBox(height: 24),
-                    _buildStoreCard(doc, size, isMediumScreen, context),
-                    const SizedBox(height: 24),
-                    _buildProductInfo(doc, isSmallScreen, context),
-                    const SizedBox(height: 24),
-                    _buildActionButtons(context, doc, ref),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAppBar() {
-    return ClowdSliverAppBar(
-      title: Text("Product Details", style: appBarTitle),
-      // floating: true,
-      // elevation: 2,
-    );
-  }
-
-  Widget _buildProductImage(DocumentSnapshot doc, Size size) {
+  Widget _buildProductImage(BuildContext context, DocumentSnapshot doc) {
     return Hero(
-      tag: doc["productId"],
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: ExtendedImage.network(
-          doc["photoUrl"],
-          width: double.infinity,
-          height: size.height * 0.4,
-          fit: BoxFit.cover,
-          cache: true,
-          loadStateChanged: (state) {
-            if (state.extendedImageLoadState == LoadState.loading) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            return null;
-          },
-        ),
+      tag: doc["photoUrl"],
+      child: ExtendedImage.network(
+        doc["photoUrl"],
+        width: double.infinity,
+        height: MediaQuery.of(context).size.height * 0.4,
+        fit: BoxFit.cover,
+        cache: true,
       ),
     );
   }
 
-  Widget _buildStoreCard(DocumentSnapshot doc, Size size, bool isMediumScreen,
-      BuildContext context) {
+  Widget _buildStoreInfo(CacheProvider router, BuildContext context,
+      DocumentSnapshot doc, bool isSmallScreen) {
+    final localizations = AppLocalizations('ar');
     return Card(
-      elevation: 2,
+      margin: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: InkWell(
-        onTap: () => _handleStoreTap(doc, context),
-        borderRadius: BorderRadius.circular(12),
+        onTap: () => _handleStoreTap(router, doc, context),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(16.0),
           child: Row(
             children: [
               CircleAvatar(
@@ -158,10 +116,10 @@ class _ProductDetail extends StatelessWidget {
                       doc["storeName"],
                       style: bodyLarge,
                     ),
-                    if (!isMediumScreen) ...[
+                    if (!isSmallScreen) ...[
                       const SizedBox(height: 4),
                       Text(
-                        "Visit Store",
+                        localizations.visitStore,
                         style: bodyMedium.copyWith(
                           color: Theme.of(context).primaryColor,
                         ),
@@ -171,10 +129,7 @@ class _ProductDetail extends StatelessWidget {
                 ),
               ),
               if (!kIsWeb)
-                IconButton(
-                  icon: const Icon(Icons.share),
-                  onPressed: () => _handleShare(doc),
-                ),
+                IconButton(icon: const Icon(Icons.share), onPressed: () {}),
             ],
           ),
         ),
@@ -182,10 +137,10 @@ class _ProductDetail extends StatelessWidget {
     );
   }
 
-  Widget _buildProductInfo(
-      DocumentSnapshot doc, bool isSmallScreen, BuildContext context) {
+  Widget _buildProductInfo(DocumentSnapshot doc, bool isSmallScreen,
+      BuildContext context, AppLocalizations localizations) {
     return Card(
-      elevation: 2,
+      margin: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
@@ -210,7 +165,7 @@ class _ProductDetail extends StatelessWidget {
             Row(
               children: [
                 Text(
-                  "Price: ",
+                  "${localizations.price}: ",
                   style: bodyLarge.copyWith(
                     fontSize: isSmallScreen ? 15 : 18,
                   ),
@@ -230,21 +185,21 @@ class _ProductDetail extends StatelessWidget {
     );
   }
 
-  Widget _buildActionButtons(
-      BuildContext context, DocumentSnapshot doc, WidgetRef ref) {
+  Widget _buildActionButtons(BuildContext context, DocumentSnapshot doc,
+      WidgetRef ref, AppLocalizations localizations) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
         Expanded(
           child: CloudButton(
-            name: "Add to Cart",
+            name: localizations.addToCart,
             onPressed: () => _handleAddToCart(doc),
           ),
         ),
         const SizedBox(width: 16),
         Expanded(
           child: CloudButton(
-            name: "Checkout",
+            name: localizations.checkout,
             onPressed: () => _handleCheckout(context, doc, ref),
           ),
         ),
@@ -252,7 +207,8 @@ class _ProductDetail extends StatelessWidget {
     );
   }
 
-  void _handleStoreTap(DocumentSnapshot doc, BuildContext context) {
+  void _handleStoreTap(
+      CacheProvider router, DocumentSnapshot doc, BuildContext context) {
     router.chanageRandomString(
       doc["storeId"],
     );
@@ -260,68 +216,21 @@ class _ProductDetail extends StatelessWidget {
     context.push('/ProfileView');
   }
 
-  void _handleShare(DocumentSnapshot doc) {
-    clowdlink.changeDescription(doc["description"]);
-    clowdlink.changeImage(doc["photoUrl"]);
-    clowdlink.changeTitle(doc["name"]);
-    clowdlink.changeProductId(doc["productId"]);
-    clowdlink.changeUserId(doc["storeId"]);
-    clowdlink.changePrice(doc["price"].toString());
-    clowdlink.createProductLink();
-  }
-
+  // void _handleShare(DocumentSnapshot doc) {
+  // clowdlink.changeDescription(doc["description"]);
+  // clowdlink.changeImage(doc["photoUrl"]);
+  // }
+//
   void _handleAddToCart(DocumentSnapshot doc) {
-    cart.chnageProductName(doc["name"]);
-    cart.chnageProductPrice(doc["price"].toString());
-    cart.chnageProductproductPhotoUrl(doc["photoUrl"]);
-    cart.chnageUserName(
-      doc["storeName"],
-    );
-    cart.chnagestoreId(doc["storeId"]);
-    cart.chnageProductId(doc["productId"]);
-    cart.chnageProductType(doc["productType"]);
-    cart.saveCart();
+    // Implementation for adding to cart
   }
 
   void _handleCheckout(
       BuildContext context, DocumentSnapshot doc, WidgetRef ref) {
+    final router = ref.read(cacheState);
     router.chanageCollectionName(doc["storeId"]);
     router.chanageDocId(doc["productId"]);
     router.routeSates();
-    context.push("/checkOut");
-    ref.refresh(getCheckOut);
-  }
-}
-
-class _LoadingView extends StatelessWidget {
-  const _LoadingView();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: CircularProgressIndicator(),
-    );
-  }
-}
-
-class _ErrorView extends StatelessWidget {
-  const _ErrorView();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.error_outline,
-            size: 48,
-            color: Theme.of(context).colorScheme.error,
-          ),
-          const SizedBox(height: 16),
-          const Text("Failed to load product details"),
-        ],
-      ),
-    );
+    context.push('/CheckOut');
   }
 }

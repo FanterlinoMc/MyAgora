@@ -26,10 +26,10 @@ class ShoppingFeedWeb extends StatelessWidget {
           final store = ref.watch(getPost);
           return store.when(
             data: (QuerySnapshot value) {
-              return ResponsiveVisibility(
+              return const ResponsiveVisibility(
                 visible: true,
-                replacement: const ShoppingFeed(),
-                hiddenConditions: const [
+                replacement: ShoppingFeed(),
+                hiddenConditions: [
                   Condition.smallerThan(
                     name: DESKTOP,
                   )
@@ -40,19 +40,17 @@ class ShoppingFeedWeb extends StatelessWidget {
                     children: [
                       ResponsiveRowColumnItem(
                         rowFlex: 1,
-                        child: ListView(
-                          children: const [
-                            ProductSuggestion(),
-                          ],
+                        child: ProductSuggestion(
+                          scrollDirection: Axis.vertical,
                         ),
                       ),
-                      const ResponsiveRowColumnItem(
+                      ResponsiveRowColumnItem(
                         rowFlex: 1,
                         //rowFit: FlexFit,
 
                         child: ShoppingFeed(),
                       ),
-                      const ResponsiveRowColumnItem(
+                      ResponsiveRowColumnItem(
                         rowFlex: 1,
                         //rowFit: FlexFit,
                         child: Stores(),

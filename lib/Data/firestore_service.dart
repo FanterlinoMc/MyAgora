@@ -20,7 +20,7 @@ class FirestoreService {
   FirebaseAuth auth = FirebaseAuth.instance;
 
   Future storeOrders(DeliveryModel orderModel, String storeId) async {
-    var id = orderModel.orderId;
+    var id = orderModel.orderNumber;
     return await _db
         .collection("StoreOrder")
         .doc(storeId)
@@ -32,7 +32,7 @@ class FirestoreService {
   Future userOrders(
     DeliveryModel orderModel,
   ) async {
-    var id = orderModel.orderId;
+    var id = orderModel.orderNumber;
     return await _db
         .collection("UserOrder")
         .doc(uid)
@@ -222,9 +222,11 @@ class FirestoreService {
   }
 
   Future updateChangeuser(
-      ChangeUseModel userModel, bool isUser, ) async {
+    ChangeUseModel userModel,
+    bool isUser,
+  ) async {
 //    final id = userModel.userId;
-String? userId = await ReadCache.getString(key: "uid");
+    String? userId = await ReadCache.getString(key: "uid");
     return _db
         .collection("ChangeUser")
         .doc(userId)
@@ -236,7 +238,7 @@ String? userId = await ReadCache.getString(key: "uid");
   }
 
   Future setDelivery(DeliveryModel deliveryModel) {
-    final String orderId = deliveryModel.orderId;
+    final String orderId = deliveryModel.orderNumber;
     return _db.collection("Deliverys").doc(orderId).set(deliveryModel.toMap());
   }
 

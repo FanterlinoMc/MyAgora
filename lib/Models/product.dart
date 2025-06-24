@@ -11,8 +11,8 @@ class ProductModel {
   final String storeId;
   final String productId;
 
-  final double price;
-  final double quantity;
+  final String price;
+  final String quantity;
   // final bool showType;
   final String photoUrl;
   final String storephotoUrl;

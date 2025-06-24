@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../Widgets/text-styles.dart';
 import '../../../helpers/change_notifiiers.dart';
+import '../../../l10n/app_localizations.dart';
 
 // ignore: must_be_immutable
 class TextProRow extends StatelessWidget {
@@ -16,6 +17,7 @@ class TextProRow extends StatelessWidget {
     return Consumer(builder: (context, ref, child) {
       // final saveRoom = ref.watch(sendMessageNotifer);
       // final review = ref(addReview);
+      final localizations = AppLocalizations('ar'); // Default to Arabic
       final router = ref.read(cacheState);
       return LayoutBuilder(builder: (context, constraints) {
         return Row(
@@ -37,7 +39,7 @@ class TextProRow extends StatelessWidget {
                       children: [
                         const Icon(Icons.favorite_outline_outlined,
                             size: 24, color: Colors.red),
-                        Text("favorite", style: rowTextStyle),
+                        Text(localizations.favorite, style: rowTextStyle),
                       ],
                     ),
                   ),
@@ -65,7 +67,7 @@ class TextProRow extends StatelessWidget {
                         const Icon(Icons.reviews_outlined,
                             size: 24, color: Colors.indigo),
                         Text(
-                          "Review",
+                          localizations.review,
                           style: rowTextStyle,
                         ),
                       ],
@@ -105,7 +107,7 @@ class TextProRow extends StatelessWidget {
                           size: 24,
                           color: Colors.orange,
                         ),
-                        Text("Location", style: rowTextStyle),
+                        Text(localizations.location, style: rowTextStyle),
                       ],
                     ),
                   ),
@@ -125,7 +127,7 @@ class TextProRow extends StatelessWidget {
                       children: [
                         const Icon(Icons.message_outlined,
                             size: 24, color: Colors.blue),
-                        Text("Chats", style: rowTextStyle),
+                        Text(localizations.chats, style: rowTextStyle),
                       ],
                     ),
                   ),

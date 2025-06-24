@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../Widgets/coming_soon.dart';
 import '../../../Widgets/text-styles.dart';
 import '../../../helpers/change_notifiiers.dart';
+import '../../../l10n/app_localizations.dart';
 
 class TextProRowView extends StatelessWidget {
   final Map<String, dynamic>? searchInfo;
@@ -16,6 +17,7 @@ class TextProRowView extends StatelessWidget {
     return Consumer(builder: (context, ref, child) {
       final saveRoom = ref.watch(sendMessageNotifer);
       final router = ref.read(cacheState);
+      final localizations = AppLocalizations('ar'); // Default to Arabic
 
       return Row(
         children: [
@@ -23,28 +25,28 @@ class TextProRowView extends StatelessWidget {
             context: context,
             icon: const Icon(Icons.favorite_outline_outlined,
                 size: 24, color: Colors.red),
-            label: "Favorite",
+            label: localizations.favorite,
             onTap: () => _showComingSoon(context),
           ),
           _buildActionCard(
             context: context,
             icon: const Icon(Icons.reviews_outlined,
                 size: 24, color: Colors.indigo),
-            label: "Review",
+            label: localizations.review,
             onTap: () => _handleReviewTap(router, context),
           ),
           _buildActionCard(
             context: context,
             icon:
                 const Icon(Icons.location_pin, size: 24, color: Colors.orange),
-            label: "Location",
+            label: localizations.location,
             onTap: () => _handleLocationTap(router, context),
           ),
           _buildActionCard(
             context: context,
             icon: const Icon(Icons.message_outlined,
                 size: 24, color: Colors.blue),
-            label: "Chats",
+            label: localizations.chats,
             onTap: () => _handleChatTap(saveRoom, context),
           ),
         ],

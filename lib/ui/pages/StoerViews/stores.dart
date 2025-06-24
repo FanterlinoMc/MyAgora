@@ -21,7 +21,7 @@ class Stores extends ConsumerWidget {
       data: (value) =>
           value.docs.isEmpty ? const _EmptyStores() : _StoreGrid(stores: value),
       loading: () => const _LoadingStores(),
-      error: (_, __) => _ErrorView(onRefresh: () => ref.refresh(getProduct)),
+      error: (_, __) => _ErrorView(onRefresh: () => ref.refresh(getProducts)),
     );
   }
 }
@@ -33,6 +33,7 @@ class _StoreGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.of(context).size;
     return AnimationLimiter(
       child: CustomScrollView(
         slivers: <Widget>[
@@ -41,8 +42,13 @@ class _StoreGrid extends StatelessWidget {
             sliver: SliverGrid(
               gridDelegate: ResponsiveGridConfiguration.forScreen(
                 context: context,
-                type: GridType.regular,
-                childAspectRatio: 0.8,
+                type: GridType.compact,
+                crossAxisCount: (size.width < 600
+                    ? 2
+                    : size.width < 1000
+                        ? 2
+                        : 3),
+                //  childAspectRatio: 0.55,
               ),
               delegate: SliverChildBuilderDelegate(
                 (context, index) => _StoreCard(

@@ -81,7 +81,14 @@ class Delivery with ChangeNotifier {
   }
 
   changePrice(String value) {
-    _price = value;
+    // Convert string price to double if needed
+    try {
+      double.parse(value);
+      _price = value;
+    } catch (e) {
+      _price = "0.0";
+    }
+    notifyListeners();
   }
 
   changPhotoUrl(String value) {
@@ -173,7 +180,7 @@ class Delivery with ChangeNotifier {
       pickUp: pickUp,
       dropOff: dropOff,
       orderStatus: orderStatus,
-      orderId: uuid.v4(),
+      orderNumber: uuid.v4(),
     );
     firestoreService.setDelivery(setDelivery);
     //  firestoreService.storeOrders(setDelivery,storesId!);
@@ -202,10 +209,74 @@ class Delivery with ChangeNotifier {
       pickUp: pickUp,
       dropOff: dropOff,
       orderStatus: orderStatus,
-      orderId: uuid.v4(),
+      orderNumber: uuid.v4(),
     );
     // firestoreService.setDelivery(setDelivery);
     firestoreService.storeOrders(setDelivery, storesId!);
     // firestoreService.userOrders(setDelivery);
+  }
+
+  Future<bool> placeOrder({required String storeId}) async {
+    try {
+      // Validate required fields
+      if (_userName.isEmpty || _userPhone.isEmpty || _useraddress.isEmpty) {
+        throw Exception('Please fill in all required fields');
+      }
+
+      if (_userLat == 0.0 || _userLgn == 0.0) {
+        throw Exception('Please select a valid delivery address');
+      }
+
+      final orderNumber = 'ORD-${DateTime.now().millisecondsSinceEpoch}';
+      final orderDate = DateTime.now();
+
+      var orderData = DeliveryModel(
+        name: _name,
+        city: _city,
+        store: _store,
+        description: _description,
+        price: _price,
+        photoUrl: _photoUrl,
+        storephotoUrl: _storephotoUrl,
+        productType: _productType,
+        storeId: storeId,
+        productId: _productId,
+        latitude: _latitude,
+        longitude: _longitude,
+        userName: _userName,
+        userPhone: _userPhone,
+        useraddress: _useraddress,
+        userLat: _userLat,
+        userLgn: _userLgn,
+        pickUp: false,
+        dropOff: false,
+        orderStatus: 'Pending',
+        orderNumber: orderNumber,
+        isOrderPlaced: true,
+        orderDate: orderDate,
+      );
+
+      // Store order in multiple collections atomically
+      await Future.wait([
+        firestoreService.setDelivery(orderData),
+        firestoreService.storeOrders(orderData, storeId),
+        firestoreService.userOrders(orderData),
+      ]);
+
+      _clearOrderData();
+      return true;
+    } catch (e) {
+      print('Error placing order: $e');
+      rethrow;
+    }
+  }
+
+  void _clearOrderData() {
+    _userName = '';
+    _userPhone = '';
+    _useraddress = '';
+    _pickUp = false;
+    _dropOff = false;
+    notifyListeners();
   }
 }

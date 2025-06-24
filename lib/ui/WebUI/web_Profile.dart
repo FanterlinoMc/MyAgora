@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
-import '../../Widgets/Froms/sgingIn_page.dart';
+import '../../Widgets/users.dart';
 import '../../helpers/streams_providers.dart';
 import '../pages/User/cart.dart';
 import '../pages/User/free_user.dart';
@@ -24,7 +24,7 @@ class WebProfile extends StatelessWidget {
           return ResponsiveVisibility(
             visible: true,
             replacement:
-                value["isStoreOwner"] ? const UserProfile() : const Profile(),
+                value["isStoreOwner"] ? const FreeUser() : const Profile(),
             hiddenConditions: const [
               Condition.smallerThan(
                 name: DESKTOP,
@@ -45,7 +45,7 @@ class WebProfile extends StatelessWidget {
                     rowFlex: 1,
                     //rowFit: FlexFit,
                     child: value["isStoreOwner"]
-                        ? const UserProfile()
+                        ? const FreeUser()
                         : const Profile(),
                   ),
                   const ResponsiveRowColumnItem(
@@ -55,7 +55,7 @@ class WebProfile extends StatelessWidget {
                 ]),
           );
         } else {
-          return const SgingInPage();
+          return const UserState();
         }
       }, loading: () {
         return const Scaffold(

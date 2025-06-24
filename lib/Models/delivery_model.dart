@@ -26,7 +26,10 @@ class DeliveryModel {
   final bool pickUp;
   final bool dropOff;
   final String orderStatus;
-  final String orderId;
+  final DateTime orderDate;
+  final String orderNumber;
+  final bool isOrderPlaced;
+
   DeliveryModel({
     required this.name,
     required this.city,
@@ -48,9 +51,12 @@ class DeliveryModel {
     required this.pickUp,
     required this.dropOff,
     required this.orderStatus,
-    required this.orderId,
-  });
-  // late String orderId
+    DateTime? orderDate,
+    String? orderNumber,
+    this.isOrderPlaced = false,
+  })  : orderDate = orderDate ?? DateTime.now(),
+        orderNumber =
+            orderNumber ?? 'ORD-${DateTime.now().millisecondsSinceEpoch}';
 
   Map<String, dynamic> toMap() {
     return {
@@ -74,7 +80,9 @@ class DeliveryModel {
       'pickUp': pickUp,
       'dropOff': dropOff,
       'orderStatus': orderStatus,
-      'orderId': orderId,
+      'orderDate': orderDate.toIso8601String(),
+      'orderNumber': orderNumber,
+      'isOrderPlaced': isOrderPlaced,
     };
   }
 
@@ -100,7 +108,11 @@ class DeliveryModel {
       pickUp: map['pickUp'] ?? false,
       dropOff: map['dropOff'] ?? false,
       orderStatus: map['orderStatus'] ?? '',
-      orderId: map['orderId'] ?? '',
+      orderDate:
+          DateTime.parse(map['orderDate'] ?? DateTime.now().toIso8601String()),
+      orderNumber:
+          map['orderNumber'] ?? 'ORD-${DateTime.now().millisecondsSinceEpoch}',
+      isOrderPlaced: map['isOrderPlaced'] ?? false,
     );
   }
 

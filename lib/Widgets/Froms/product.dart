@@ -1,6 +1,6 @@
 import 'package:cache_manager/cache_manager.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/Widgets/coming_soon.dart';
+import 'package:clowdstores/Widgets/adaptive_appbar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,6 +29,11 @@ class _ProductState extends State<AddProduct> {
   final TextEditingController _price = TextEditingController();
   final TextEditingController _quantity = TextEditingController();
 
+  bool _isLoading = false;
+  String? _feedbackMessage;
+  bool _isSuccess = false;
+  String? _uploadedImageUrl;
+
   @override
   void dispose() {
     _name.dispose();
@@ -43,6 +48,32 @@ class _ProductState extends State<AddProduct> {
         validators.isDescriptionValid &&
         validators.isPriceValid &&
         validators.isQuantityValid;
+  }
+
+  void _showFeedback(String message, bool isSuccess) {
+    setState(() {
+      _feedbackMessage = message;
+      _isSuccess = isSuccess;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isSuccess ? Colors.green : Colors.red,
+        duration: const Duration(seconds: 3),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+        action: SnackBarAction(
+          label: 'Dismiss',
+          textColor: Colors.white,
+          onPressed: () {
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -75,14 +106,8 @@ class _ProductState extends State<AddProduct> {
                   ).value,
                   child: CustomScrollView(
                     slivers: [
-                      ClowdSliverAppBar(
-                        title: const Text(
-                          "Add Product",
-                          style: TextStyle(
-                            fontSize: 25,
-                            color: kIsWeb ? appBarColor : Colors.white,
-                          ),
-                        ),
+                      const AdaptiveSliverAppBar(
+                        title: Text("Add Product"),
                       ),
                       SliverList(
                         delegate: SliverChildListDelegate([
@@ -147,12 +172,15 @@ class _ProductState extends State<AddProduct> {
                               ),
                               const ProDrop(),
                               const SizedBox(height: 20),
-                              // Example usage in a widget
                               MediaUploader(
                                 storageFolder: 'products',
                                 onUploadSuccess: (String url) {
-                                  // Handle the download URL
-                                  print('File uploaded: $url');
+                                  setState(() {
+                                    _uploadedImageUrl = url;
+                                    product.uploadPhoto(url);
+                                    _showFeedback(
+                                        'Image uploaded successfully!', true);
+                                  });
                                 },
                                 maxFileSizeMB: 10.0,
                                 allowedExtensions: const [
@@ -162,18 +190,119 @@ class _ProductState extends State<AddProduct> {
                                   'gif'
                                 ],
                               ),
+                              if (_uploadedImageUrl != null &&
+                                  _uploadedImageUrl!.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      vertical: 16.0),
+                                  child: Column(
+                                    children: [
+                                      Container(
+                                        height: 200,
+                                        decoration: BoxDecoration(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color:
+                                                  Colors.black.withOpacity(0.1),
+                                              blurRadius: 8,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ],
+                                        ),
+                                        child: ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          child: Image.network(
+                                            _uploadedImageUrl!,
+                                            fit: BoxFit.cover,
+                                          ),
+                                        ),
+                                      ),
+                                      TextButton.icon(
+                                        onPressed: () {
+                                          setState(() {
+                                            _uploadedImageUrl = null;
+                                            product.uploadPhoto('');
+                                          });
+                                        },
+                                        icon: const Icon(Icons.delete_outline,
+                                            color: Colors.red),
+                                        label: const Text(
+                                          'Remove Image',
+                                          style: TextStyle(color: Colors.red),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              const SizedBox(height: 20),
                               CloudButton(
                                 color: _validateForm(validators)
                                     ? Colors.green
                                     : appBarColor,
-                                name: "Save Product",
-                                onPressed: () async {
-                                  if (_validateForm(validators)) {
-                                    await _saveProduct(product);
-                                    _clearForm();
-                                  }
-                                },
-                              )
+                                name: _isLoading ? "Saving..." : "Save Product",
+                                onPressed: _isLoading
+                                    ? null
+                                    : () async {
+                                        if (_validateForm(validators)) {
+                                          setState(() {
+                                            _isLoading = true;
+                                            _feedbackMessage = null;
+                                          });
+
+                                          try {
+                                            await _saveProduct(product);
+                                            _showFeedback(
+                                                "Product saved successfully!",
+                                                true);
+                                            _clearForm();
+                                          } catch (e) {
+                                            _showFeedback(
+                                                "Error saving product: ${e.toString()}",
+                                                false);
+                                          } finally {
+                                            setState(() {
+                                              _isLoading = false;
+                                            });
+                                          }
+                                        } else {
+                                          _showFeedback(
+                                              "Please fill all required fields correctly",
+                                              false);
+                                        }
+                                      },
+                              ),
+                              if (_isLoading)
+                                Padding(
+                                  padding: const EdgeInsets.all(16.0),
+                                  child: Column(
+                                    children: [
+                                      const CircularProgressIndicator(),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        "Saving product...",
+                                        style: TextStyle(
+                                          color: Theme.of(context).primaryColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              if (_feedbackMessage != null)
+                                Padding(
+                                  padding: const EdgeInsets.all(16.0),
+                                  child: Text(
+                                    _feedbackMessage!,
+                                    style: TextStyle(
+                                      color: _isSuccess
+                                          ? Colors.green
+                                          : Colors.red,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ]),
@@ -203,9 +332,14 @@ class _ProductState extends State<AddProduct> {
   }
 
   void _clearForm() {
-    _name.clear();
-    _price.clear();
-    _description.clear();
-    _quantity.clear();
+    setState(() {
+      _name.clear();
+      _price.clear();
+      _description.clear();
+      _quantity.clear();
+      _uploadedImageUrl = null;
+      _feedbackMessage = null;
+      _isSuccess = false;
+    });
   }
 }

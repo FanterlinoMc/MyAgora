@@ -1,24 +1,23 @@
-import 'package:clowdstores/Widgets/coming_soon.dart';
-import 'package:clowdstores/Widgets/text-styles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
+import '../../Widgets/coming_soon.dart';
+import '../../Widgets/text-styles.dart';
 import '../../helpers/change_notifiiers.dart';
+import '../../l10n/app_localizations.dart';
 
-class HomeCard extends ConsumerWidget {
-  const HomeCard({
-    super.key,
-  });
+class HomeColumnView extends StatelessWidget {
+  const HomeColumnView({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final router = ref.read(cacheState);
-
-    return Padding(
-      padding: const EdgeInsets.all(10.0),
-      child: Column(
+  Widget build(BuildContext context) {
+    final localizations = AppLocalizations('ar');
+    return Consumer(builder: (context, ref, _) {
+      final router = ref.read(cacheState.notifier);
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
           ResponsiveRowColumn(
             rowMainAxisAlignment: MainAxisAlignment.center,
@@ -28,11 +27,15 @@ class HomeCard extends ConsumerWidget {
                 child: Card(
                   child: InkWell(
                     onTap: () {
-                      context.go("/AddProduct");
+                      showDialog(
+                          context: context,
+                          builder: (context) {
+                            return const ComingSoon();
+                          });
                     },
                     child: SizedBox(
-                      height: 30,
-                      width: 100,
+                      height: 40,
+                      width: 130,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
@@ -41,7 +44,7 @@ class HomeCard extends ConsumerWidget {
                             color: Colors.tealAccent,
                             size: 17,
                           ),
-                          Text("Pets", style: bodyMedium),
+                          Text(localizations.pets, style: bodyMedium),
                         ],
                       ),
                     ),
@@ -59,7 +62,7 @@ class HomeCard extends ConsumerWidget {
                           });
                     },
                     child: SizedBox(
-                      height: 30,
+                      height: 40,
                       width: 100,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -69,7 +72,7 @@ class HomeCard extends ConsumerWidget {
                             size: 17,
                             color: Colors.greenAccent,
                           ),
-                          Text("Sales", style: bodyMedium)
+                          Text(localizations.hotAndNew, style: bodyMedium)
                         ],
                       ),
                     ),
@@ -78,27 +81,24 @@ class HomeCard extends ConsumerWidget {
               ),
               ResponsiveRowColumnItem(
                 child: Card(
-                  child: SizedBox(
-                    height: 30,
-                    width: 100,
-                    child: InkWell(
-                      onTap: () {
-                        router.chanageRandomString("Tech Stores");
-                        router.routeSates();
-                        context.push(
-                          '/Categories',
-                          extra: "Tech Stores",
-                        );
-                      },
+                  child: InkWell(
+                    onTap: () {
+                      router.chanageRandomString("Fashion");
+                      router.routeSates();
+                      context.push('/Categories');
+                    },
+                    child: SizedBox(
+                      height: 40,
+                      width: 100,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
                           const Icon(
-                            Icons.phone_android_outlined,
+                            Icons.checkroom_outlined,
                             size: 17,
-                            color: Colors.blue,
+                            color: Colors.pink,
                           ),
-                          Text("TechStores", style: bodyMedium),
+                          Text(localizations.fashion, style: bodyMedium),
                         ],
                       ),
                     ),
@@ -119,50 +119,25 @@ class HomeCard extends ConsumerWidget {
                 child: Card(
                   child: InkWell(
                     onTap: () {
-                      showDialog(
-                          context: context,
-                          builder: (context) {
-                            return const ComingSoon();
-                          });
-                    },
-                    child: SizedBox(
-                      height: 30,
-                      width: 100,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          const Icon(
-                            Icons.local_fire_department_outlined,
-                            size: 17,
-                            color: Colors.red,
-                          ),
-                          Text("Hot&New", style: bodyMedium),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              ResponsiveRowColumnItem(
-                child: Card(
-                  child: InkWell(
-                    onTap: () {
-                      router.chanageRandomString("Fashion");
+                      router.chanageRandomString("Tech Stores");
                       router.routeSates();
-                      context.push('/Categories');
+                      context.push(
+                        '/Categories',
+                        extra: "Tech Stores",
+                      );
                     },
                     child: SizedBox(
-                      height: 30,
+                      height: 40,
                       width: 100,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
                           const Icon(
-                            Icons.checkroom_outlined,
+                            Icons.phone_android_outlined,
                             size: 17,
-                            color: Colors.pink,
+                            color: Colors.blue,
                           ),
-                          Text("Fashion", style: bodyMedium),
+                          Text(localizations.techStores, style: bodyMedium),
                         ],
                       ),
                     ),
@@ -181,7 +156,7 @@ class HomeCard extends ConsumerWidget {
                       );
                     },
                     child: SizedBox(
-                      height: 30,
+                      height: 40,
                       width: 100,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -191,7 +166,7 @@ class HomeCard extends ConsumerWidget {
                             size: 17,
                             color: Colors.amber,
                           ),
-                          Text("Cinema", style: bodyMedium),
+                          Text(localizations.cinema, style: bodyMedium),
                         ],
                       ),
                     ),
@@ -201,7 +176,7 @@ class HomeCard extends ConsumerWidget {
             ],
           ),
         ],
-      ),
-    );
+      );
+    });
   }
 }

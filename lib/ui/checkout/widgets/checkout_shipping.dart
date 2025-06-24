@@ -120,12 +120,23 @@ class CheckoutShipping extends ConsumerWidget {
                       ),
                     ),
                     maxLines: 2,
-                    onChanged: (address) async {
-                      if (address.length > 5) {
-                        await deliveryNotifier
-                            .setCustomerAddressBySearch(address);
-                      }
+                    onChanged: (address) {
+                      // You might want to add a debounce here to prevent excessive calls
+                      Future.delayed(const Duration(milliseconds: 900),
+                          () async {
+                        if (address == checkout.addressController.text) {
+                          if (address.isNotEmpty) {
+                            await deliveryNotifier
+                                .setCustomerAddressBySearch(address);
+                          }
+                        }
+                      });
                     },
+                    // if (address.isNotEmpty ) {
+                    // await deliveryNotifier
+                    // .setCustomerAddressBySearch(address);
+                    // }
+                    // },
                     validator: (value) {
                       if (value?.isEmpty ?? true)
                         return 'Please enter your address';

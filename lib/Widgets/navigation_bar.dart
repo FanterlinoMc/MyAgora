@@ -31,7 +31,7 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
 
   // Cache the pages to improve performance
   final List<Widget> _pageView = const [
-    ProfileState(),
+    UserState(),
     SearchScreen(),
     ShoppingFeed(),
     NearMe(),
@@ -84,7 +84,7 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
         ),
         child: SafeArea(
           child: BottomNavyBar(
-            backgroundColor: Colors.white,
+            backgroundColor: appBarColor,
             curve: Curves.easeInOut,
             animationDuration: const Duration(milliseconds: 200),
             selectedIndex: _selectedPage,
@@ -107,7 +107,7 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
       icon: Icon(
         icon,
         size: 24,
-        color: appBarColor.withOpacity(0.7),
+        color: Colors.white,
       ),
       title: Text(
         title,
@@ -116,7 +116,7 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
           fontWeight: FontWeight.w600,
         ),
       ),
-      activeColor: appBarColor,
+      activeColor: Colors.white,
       textAlign: TextAlign.center,
     );
   }

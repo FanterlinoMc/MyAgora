@@ -6,6 +6,7 @@ import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
 import '../ui/pages/search_page.dart';
 import 'text-styles.dart';
+import 'users.dart';
 
 class MyTab extends StatefulWidget {
   const MyTab({super.key});
@@ -74,7 +75,7 @@ class _MyTabState extends State<MyTab> with SingleTickerProviderStateMixin {
               physics: const NeverScrollableScrollPhysics(),
               controller: tabController,
               children: const [
-                WebProfile(),
+                UserState(),
                 SearchScreen(),
                 ShoppingFeedWeb(),
                 NearMe(),

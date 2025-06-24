@@ -1,13 +1,14 @@
 import 'package:cache_manager/cache_manager.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/helpers/change_notifiiers.dart';
-import 'package:clowdstores/helpers/streams_providers.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../Widgets/adaptive_appbar.dart';
 import '../../Widgets/button.dart';
 import '../../Widgets/text-styles.dart';
+import '../../helpers/change_notifiiers.dart';
+import '../../helpers/streams_providers.dart';
+import '../../l10n/app_localizations.dart';
 import '../../providers/messages_pro.dart';
 
 class ChatPage extends ConsumerStatefulWidget {
@@ -27,6 +28,13 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   final ScrollController _scrollController = ScrollController();
   static const _messagePadding = EdgeInsets.all(8.0);
   bool _isLoading = false;
+  late final AppLocalizations localizations;
+
+  @override
+  void initState() {
+    super.initState();
+    localizations = AppLocalizations('ar'); // Default to Arabic
+  }
 
   @override
   void dispose() {
@@ -56,17 +64,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   }
 
   PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      backgroundColor: kIsWeb ? Colors.white : appBarColor,
-      leading: const BackButton(
-        color: kIsWeb ? appBarColor : Colors.white,
-      ),
-      title: Text(
-        widget.messages,
-        style: appBarTitle.copyWith(
-          color: kIsWeb ? appBarColor : Colors.white,
-        ),
-      ),
+    return AdaptiveAppBar(
+      title: Text(widget.messages),
+      leading: const BackButton(),
     );
   }
 
@@ -97,7 +97,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             if (value.docs.isEmpty) {
               return Center(
                 child: Text(
-                  "No messages yet. Start the conversation!",
+                  localizations.noMessages,
                   style: bodyLarge.copyWith(color: Colors.grey),
                 ),
               );
@@ -109,14 +109,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               itemCount: value.docs.length,
               itemBuilder: (context, index) {
                 final doc = value.docs[index];
-
-                // Ensure the document contains the required fields
-                // if (!doc.('message') ||
-                // !doc.data().containsKey('isMe') ||
-                // !doc.data().containsKey('timestamp')) {
-                // return const SizedBox.shrink(); // Skip invalid documents
-                // }
-
                 return _buildMessageBubble(
                   message: doc["message"] as String,
                   isMe: doc['isMe'] as bool,
@@ -128,7 +120,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, stackTrace) => Center(
             child: CloudButton(
-              name: "Refresh",
+              name: localizations.refresh,
               onPressed: () => ref.refresh(getMessages),
             ),
           ),
@@ -214,8 +206,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             child: TextFormField(
               controller: _messageController,
               enabled: !_isLoading,
+              textDirection: TextDirection.rtl, // Support RTL for Arabic
               decoration: InputDecoration(
-                hintText: 'Type a message...',
+                hintText: localizations.typeMessage,
+                hintTextDirection: TextDirection.rtl, // RTL hint text
                 filled: true,
                 fillColor: Colors.grey[100],
                 border: OutlineInputBorder(
@@ -263,16 +257,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       }
 
       messagePro.updateMessageDetails(
+        roomId: roomId,
+        name: name,
         message: _messageController.text.trim(),
       );
 
-      // await messagePro.updateRoom(
-      // roomId: roomId,
-      // message: _messageController.text.trim(),
-      // userId: senderId,`
-      // senderId: userId,
-      // );
-      messagePro.determineMessageSender(senderId);
       await messagePro.createChatRoom(
         roomId: roomId,
         message: _messageController.text.trim(),
@@ -287,7 +276,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error: ${e.toString()}'),
+          content: Text('${localizations.error}: ${e.toString()}'),
           backgroundColor: Colors.red,
         ),
       );

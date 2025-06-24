@@ -114,7 +114,7 @@ class _MyCustomSplashScreenState extends State<MyCustomSplashScreen>
           duration: _textAnimationDuration,
           opacity: _textOpacity,
           child: Text(
-            "Cloud Storez",
+            "Cloude Storez",
             style: TextStyle(
               color: Colors.white,
               fontSize: _textAnimation.value,
@@ -141,9 +141,9 @@ class _MyCustomSplashScreenState extends State<MyCustomSplashScreen>
             borderRadius: BorderRadius.circular(30),
           ),
           child: Image.asset(
-            'assets/clowdstores.png',
-            height: 100,
-            width: 100,
+            'assets/cloudestorez.png',
+            height: 120,
+            width: 120,
           ),
         ),
       ),

@@ -1,5 +1,4 @@
-// import 'package:firebase_auth/firebase_auth.dart';
-
+import 'package:cache_manager/core/read_cache_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,20 +6,32 @@ import 'package:responsive_framework/responsive_framework.dart';
 
 import '../../Widgets/text-styles.dart';
 import '../../helpers/change_notifiiers.dart';
-import '../../helpers/responive.dart';
-import '../../helpers/streams_providers.dart';
-// import 'package:provider/provider.dart';
+import '../../l10n/app_localizations.dart';
 
-class OpeningView extends StatelessWidget {
-  const OpeningView({super.key});
+const double kMaxWidth = 800.0;
+
+class OpeningView extends StatefulWidget {
+  final VoidCallback? onLoginSuccess;
+
+  const OpeningView({
+    super.key,
+    this.onLoginSuccess,
+  });
 
   @override
+  State<OpeningView> createState() => _OpeningViewState();
+}
+
+class _OpeningViewState extends State<OpeningView> {
+  @override
   Widget build(BuildContext context) {
+    final localizations = AppLocalizations(''); // Default to Arabic
+
     return Scaffold(
       backgroundColor: appBarColor,
       body: Consumer(builder: (context, ref, child) {
         final changeUserNotifer = ref.read(isChangeUserNotifer);
-        final saveUser = ref.read(isUserNotifer);
+
         return Column(
           children: [
             SizedBox(height: MediaQuery.of(context).size.height / 10.5),
@@ -35,7 +46,7 @@ class OpeningView extends StatelessWidget {
                       ),
                       const Condition.smallerThan(
                         name: DESKTOP,
-                        value: mW,
+                        value: kMaxWidth,
                       ),
                     ]).value,
                 decoration: BoxDecoration(
@@ -48,17 +59,20 @@ class OpeningView extends StatelessWidget {
                 child: Column(
                   children: [
                     Text(
-                      "Welcome to Clowd Stores",
+                      textAlign: TextAlign.center,
+                      localizations.welcomeTitle,
                       style: headingLarge.copyWith(color: Colors.white),
                     ),
                     const SizedBox(height: 10.0),
                     Text(
-                      "Grow your Business with our",
+                      textAlign: TextAlign.center,
+                      localizations.welcomeSubtitle1,
                       style: bodyLarge.copyWith(color: Colors.white),
                     ),
                     const SizedBox(height: 10.0),
                     Text(
-                      "Unified Platform That's Quick and Easy To Use",
+                      textAlign: TextAlign.center,
+                      localizations.welcomeSubtitle2,
                       style: bodyLarge.copyWith(color: Colors.white),
                     ),
                   ],
@@ -67,7 +81,7 @@ class OpeningView extends StatelessWidget {
             ),
             Column(
               children: [
-                SizedBox(height: MediaQuery.of(context).size.height / 7.5),
+                SizedBox(height: MediaQuery.of(context).size.height / 10.5),
                 Container(
                   width: MediaQuery.of(context).size.width / 2.9,
                   height: 44,
@@ -77,15 +91,21 @@ class OpeningView extends StatelessWidget {
                   ),
                   child: MaterialButton(
                     onPressed: () async {
-                      changeUserNotifer.chageUser(false);
-                      changeUserNotifer.updateChanageUser(false);
-                      ref.invalidate(getchangeUser);
+                      await changeUserNotifer.chageUser(false);
+                      await changeUserNotifer.changeUserid(
+                        await ReadCache.getString(key: "uid"),
+                      );
+
+                      changeUserNotifer.saveChanageUser();
+
                       context.go('/');
-                      return ref.refresh(getchangeUser);
                     },
                     child: Text(
-                      "Store Owner",
-                      style: buttonStyle.copyWith(color: Colors.blue),
+                      localizations.storeOwnerButton,
+                      style: buttonStyle.copyWith(
+                        color: appBarColor,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ),
@@ -101,15 +121,18 @@ class OpeningView extends StatelessWidget {
                     ),
                   ),
                   child: MaterialButton(
-                    onPressed: () {
-                      changeUserNotifer.chageUser(true);
-                      changeUserNotifer.updateChanageUser(true);
-                      ref.invalidate(getchangeUser);
+                    onPressed: () async {
+                      await changeUserNotifer.chageUser(true);
+                      await changeUserNotifer.changeUserid(
+                        await ReadCache.getString(key: "uid"),
+                      );
+
+                      changeUserNotifer.saveChanageUser();
+
                       context.go('/');
-                      return ref.refresh(getchangeUser);
                     },
                     child: Text(
-                      "Customer",
+                      localizations.customerButton,
                       style: buttonStyle.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,

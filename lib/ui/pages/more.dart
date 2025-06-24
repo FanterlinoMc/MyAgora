@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../Widgets/adaptive_appbar.dart';
 import '../../Widgets/text-styles.dart';
 import '../../helpers/change_notifiiers.dart';
+import '../../l10n/app_localizations.dart';
 
 class More extends StatelessWidget {
   const More({super.key});
@@ -14,12 +16,11 @@ class More extends StatelessWidget {
       extendBodyBehindAppBar: true,
       body: CustomScrollView(
         slivers: [
-          // ClowdSliverAppBar(
-          // title: const Text(
-          // "Categories",
-          // style: TextStyle(color: Colors.white),
-          // ),
-          // ),
+          AdaptiveSliverAppBar(
+            title: Text(
+              AppLocalizations('ar').more,
+            ),
+          ),
           SliverList(
             delegate: SliverChildListDelegate(
               [
@@ -34,22 +35,22 @@ class More extends StatelessWidget {
 }
 
 class MoreColumn extends StatelessWidget {
-  const MoreColumn({
-    super.key,
-  });
+  const MoreColumn({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Consumer(builder: (context, ref, child) {
-      final router = ref.read(cacheState);
+    final localizations = AppLocalizations('ar');
+
+    return Consumer(builder: (context, ref, _) {
+      final router = ref.read(cacheState.notifier);
       return Column(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          // Active Life
+           // Active Life
           _buildMenuItem(
             icon: Icons.local_activity_outlined,
             iconColor: Colors.brown,
-            title: "Active Life",
+            title:localizations.activeLife,
             onTap: () {
               router.chanageRandomString("Active Life");
               router.routeSates();
@@ -60,7 +61,7 @@ class MoreColumn extends StatelessWidget {
           _buildMenuItem(
             icon: Icons.music_note,
             iconColor: Colors.red,
-            title: "Art & Entertainment",
+            title: localizations.artEntertainment,
             onTap: () {
               router.chanageRandomString("Art & Entertainment");
               router.routeSates();
@@ -71,7 +72,7 @@ class MoreColumn extends StatelessWidget {
           _buildMenuItem(
             icon: Icons.brush_outlined,
             iconColor: Colors.purple,
-            title: "Beauty & Spas",
+            title: localizations.beautySpas,
             onTap: () {
               router.chanageRandomString("Beauty & Spas");
               router.routeSates();
@@ -82,7 +83,7 @@ class MoreColumn extends StatelessWidget {
           _buildMenuItem(
             icon: Icons.local_movies_outlined,
             iconColor: Colors.black,
-            title: "Cinema",
+            title: localizations.cinema,
             onTap: () {
               router.chanageRandomString("Cinema");
               router.routeSates();
@@ -93,7 +94,7 @@ class MoreColumn extends StatelessWidget {
           _buildMenuItem(
             icon: Icons.event,
             iconColor: Colors.blue,
-            title: "Event Planning & Services",
+            title: localizations.eventPlanning,
             onTap: () {
               router.chanageRandomString("Event Planning & Services");
               router.routeSates();
@@ -104,18 +105,62 @@ class MoreColumn extends StatelessWidget {
           _buildMenuItem(
             icon: Icons.restaurant_menu_outlined,
             iconColor: Colors.orange,
-            title: "Restaurant",
+            title: localizations.restaurant,
             onTap: () {
               router.chanageRandomString("Restaurant");
               router.routeSates();
               context.push('/Categories');
             },
           ),
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
           // Fashion
           _buildMenuItem(
-            icon: Icons.checkroom_sharp,
-            iconColor: Colors.green,
-            title: "Fashion",
+            icon: Icons.checkroom_outlined,
+            iconColor: Colors.pink,
+            title: localizations.fashion,
             onTap: () {
               router.chanageRandomString("Fashion");
               router.routeSates();
@@ -126,7 +171,7 @@ class MoreColumn extends StatelessWidget {
           _buildMenuItem(
             icon: Icons.local_hospital_outlined,
             iconColor: Colors.blueGrey,
-            title: "Health & Medical",
+            title: localizations.healthMedical,
             onTap: () {
               router.chanageRandomString("Health & Medical");
               router.routeSates();
@@ -137,7 +182,7 @@ class MoreColumn extends StatelessWidget {
           _buildMenuItem(
             icon: Icons.home_repair_service_outlined,
             iconColor: Colors.cyanAccent,
-            title: "Home Repair & Services",
+            title: localizations.homeRepair,
             onTap: () {
               router.chanageRandomString("Home Repair & Services");
               router.routeSates();
@@ -148,7 +193,7 @@ class MoreColumn extends StatelessWidget {
           _buildMenuItem(
             icon: Icons.hotel_outlined,
             iconColor: Colors.teal,
-            title: "Hotel & Travel",
+            title: localizations.hotelTravel,
             onTap: () {
               router.chanageRandomString("Hotel & Travel");
               router.routeSates();
@@ -159,7 +204,7 @@ class MoreColumn extends StatelessWidget {
           _buildMenuItem(
             icon: Icons.local_cafe_outlined,
             iconColor: Colors.yellow,
-            title: "Local Flavor",
+            title: localizations.localFlavor,
             onTap: () {
               router.chanageRandomString("Local Flavor");
               router.routeSates();
@@ -170,7 +215,7 @@ class MoreColumn extends StatelessWidget {
           _buildMenuItem(
             icon: Icons.pets_outlined,
             iconColor: Colors.tealAccent,
-            title: "Pets",
+            title: localizations.pets,
             onTap: () {
               router.chanageRandomString("Pets");
               router.routeSates();
@@ -181,7 +226,7 @@ class MoreColumn extends StatelessWidget {
           _buildMenuItem(
             icon: Icons.phone_android_sharp,
             iconColor: Colors.indigoAccent,
-            title: "Tech Stores",
+            title: localizations.techStores,
             onTap: () {
               router.chanageRandomString("Tech Stores");
               router.routeSates();
@@ -192,6 +237,12 @@ class MoreColumn extends StatelessWidget {
       );
     });
   }
+  // return Card(
+  // child: ListTile(
+  // leading: Icon(icon, color: iconColor),
+  // title: Text(title, style: headingSmall),
+  // onTap: onTap,
+  // ),
 
   Widget _buildMenuItem({
     required IconData icon,
@@ -202,7 +253,8 @@ class MoreColumn extends StatelessWidget {
     return Card(
       child: ListTile(
         leading: Icon(icon, color: iconColor),
-        title: Text(title, style: headingSmall),
+        title: Text(title, style: headingMediumAr),
+        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
         onTap: onTap,
       ),
     );

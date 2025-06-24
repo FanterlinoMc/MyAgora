@@ -8,6 +8,7 @@ import 'package:responsive_framework/responsive_framework.dart';
 
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/media_uploader.dart';
+import '../../l10n/app_localizations.dart';
 import '../../providers/validator_provider.dart';
 import '../button.dart';
 import '../drop_down.dart';
@@ -44,39 +45,14 @@ class _AddBusinessState extends State<AddBusiness> {
   final TextEditingController _productTypeController0 = TextEditingController();
   final TextEditingController _productTypeController1 = TextEditingController();
   final TextEditingController _productTypeController2 = TextEditingController();
+  late final AppLocalizations localizations;
   @override
-  // @override
-  // void initState() {
-  //   if (widget.storeInfo == null) {
-  //     _businessName.text = "";
-  //     _city.text = "";
-  //     _businessPhone.text = "";
-  //     _businessAdress.text = "";
-  //     _businessEmail.text = "";
-  //     _webAdress.text = "";
-  //     _businessName.text = "";
-  //     _workingHours.text = "";
-  //     FutureProvider((ref) {
-  //       final productProvider = ref.read(storeProvider);
-  //       return productProvider.laodStores(widget.storeModel!);
-  //     });
-  //   } else {
-  //     _businessName.text = widget.storeInfo?["businessName"];
-  //     _city.text = widget.storeInfo?["city"];
-  //     _businessPhone.text = widget.storeInfo?["businessPhone"];
-  //     _businessAdress.text = widget.storeInfo?["businesaddress"];
-  //     _businessEmail.text = widget.storeInfo?["businessEmail"];
-  //     _webAdress.text = widget.storeInfo?["webAddress"];
-  //     _businessName.text = widget.storeInfo?["businessName"];
-  //     _workingHours.text = widget.storeInfo?["workingHours"];
-  //     FutureProvider((ref) {
-  //       final productProvider = ref.read(storeProvider);
-  //       return productProvider.laodStores(widget.storeModel!);
-  //     });
-  //   }
-  //   super.initState();
-  // }
+  void initState() {
+    super.initState();
+    localizations = AppLocalizations('ar');
+  }
 
+  @override
   void dispose() {
     _businessName.dispose();
     _city.dispose();
@@ -120,10 +96,11 @@ class _AddBusinessState extends State<AddBusiness> {
                               color: validators.isNameValid
                                   ? Colors.green
                                   : appBarColor,
-                              labelText: "Business Name",
-                              hintText: "Enter business name",
-                              onChanged: (value) =>
-                                  store.changeBusinessName(value),
+                              labelText: localizations.productName,
+                              hintText: localizations.productName,
+                              onChanged: (value) => store.changeBusinessName(
+                                  value[0].toUpperCase() +
+                                      value.substring(1).toLowerCase()),
                               controller: _businessName,
                             ),
                             MyTextfiled(
@@ -133,8 +110,8 @@ class _AddBusinessState extends State<AddBusiness> {
                                   : appBarColor,
                               validator: (value) =>
                                   validators.validateBusinessPhone(value!),
-                              labelText: "Business Phone",
-                              hintText: "Enter phone number",
+                              labelText: localizations.businessPhone,
+                              hintText: localizations.enterPhone,
                               keyboardType: TextInputType.phone,
                               onChanged: (value) =>
                                   store.changeBusinessPhone(value),
@@ -146,8 +123,8 @@ class _AddBusinessState extends State<AddBusiness> {
                               color: validators.isAddressValid
                                   ? Colors.green
                                   : appBarColor,
-                              labelText: "Business Address",
-                              hintText: "Enter business address",
+                              labelText: localizations.businessAddress,
+                              hintText: localizations.enterAddress,
                               onChanged: (value) =>
                                   store.cahangeBusinessAdress(value),
                               controller: _businessAdress,
@@ -163,8 +140,8 @@ class _AddBusinessState extends State<AddBusiness> {
                                   : appBarColor,
                               validator: (value) =>
                                   validators.validateBusinessCity(value!),
-                              labelText: "City",
-                              hintText: "Enter city name",
+                              labelText: localizations.city,
+                              hintText: localizations.enterCity,
                               onChanged: (value) => store.changeCity(value),
                               controller: _city,
                             ),
@@ -174,8 +151,8 @@ class _AddBusinessState extends State<AddBusiness> {
                                   : appBarColor,
                               validator: (value) =>
                                   validators.validateWorkingHours(value!),
-                              labelText: "Working Hours",
-                              hintText: "Ex: 9:00 AM - 5:00 PM",
+                              labelText: localizations.workingHours,
+                              hintText: localizations.enterHours,
                               onChanged: (value) =>
                                   store.changeWorkingHours(value),
                               controller: _workingHours,
@@ -186,10 +163,10 @@ class _AddBusinessState extends State<AddBusiness> {
                                   : appBarColor,
                               validator: (value) =>
                                   validators.validateBusinessWeb(value!),
-                              labelText: "Web Address",
-                              hintText: "https://example.com (Optional)",
+                              labelText: localizations.webAddress,
+                              hintText: localizations.enterWeb,
                               onChanged: (value) =>
-                                  store.changeWebAddress(value),
+                                  store.changeBusinessWeb(value),
                               controller: _webAdress,
                             ),
                             const SizedBox(height: 6),
@@ -213,9 +190,9 @@ class _AddBusinessState extends State<AddBusiness> {
                                   ? Colors.green
                                   : appBarColor,
                               name: "Next",
-                              onPressed: _isFormValid(validators)
-                                  ? () => _handleSubmit(store, context)
-                                  : null,
+                              onPressed:
+                                 () => _handleSubmit(store, context)
+                            ,
                             ),
                             const SignOutButton(),
                           ],

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:extended_image/extended_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +11,8 @@ import '../../Data/fire_store_streams.dart';
 import '../../Widgets/text-styles.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/streams_providers.dart';
+import '../../l10n/app_localizations.dart';
+import '../store/products/product_suggestion.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -56,11 +59,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: CustomScrollView(
+        //  physics: const NeverScrollableScrollPhysics(),
         slivers: [
           SliverAppBar(
+            //  centerTitle: true,
             floating: true,
-            backgroundColor: Colors.white,
-            title: Text("Search", style: headingLarge),
+            backgroundColor: kIsWeb ? Colors.white : appBarColor,
+            title: const Text("Search",
+                style: TextStyle(
+                    fontSize: kIsWeb ? 24 : 22,
+                    //  fontWeight: FontWeight.bold,
+                    letterSpacing: -0.5,
+                    color: Colors.white)),
             bottom: PreferredSize(
               preferredSize: const Size.fromHeight(70),
               child: Padding(
@@ -70,6 +80,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
           ),
           SliverFillRemaining(
+            hasScrollBody: false,
             child: _buildBody(),
           ),
         ],
@@ -78,13 +89,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Widget _buildSearchField() {
+    final localizations = AppLocalizations("en"); //
     return TextField(
       controller: _searchController,
       cursorColor: appBarColor,
       style: bodyMedium,
       decoration: InputDecoration(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-        hintText: 'Search for products...',
+        hintText: localizations.searcProducthHint,
         hintStyle: bodyMedium.copyWith(color: Colors.grey[600]),
         prefixIcon: const Icon(Icons.search_outlined, color: appBarColor),
         suffixIcon: _searchController.text.isNotEmpty
@@ -110,11 +122,30 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   Widget _buildBody() {
     if (_productStream == null) {
-      return const Column(
+      final localizations = AppLocalizations("en");
+      final size = MediaQuery.of(context).size;
+      return Column(
         children: [
-          SizedBox(
+          Text(
+            localizations.favouredProducts,
+            style: headingMedium,
+          ),
+          const ProductSuggestion(
+            girdCount: 1,
+            scrollDirection: Axis.horizontal,
+          ),
+          Text(
+            localizations.favouredStores,
+            style: headingMedium,
+          ),
+          const SizedBox(height: 8),
+          const SizedBox(
             height: 140,
             child: StoreSuggestionRow(),
+          ),
+          const ProductSuggestion(
+            girdCount: 1,
+            scrollDirection: Axis.horizontal,
           ),
         ],
       );
@@ -122,11 +153,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
     return Consumer(
       builder: (context, ref, _) {
+        final localizations = AppLocalizations("en"); //
+
         return StreamBuilder<QuerySnapshot>(
           stream: _productStream,
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return _buildErrorState('Error loading results');
+              return _buildErrorState(localizations.errorOccurred);
             }
 
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -167,6 +200,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
 
     if (snapshot.data!.docs.isEmpty) {
+      final localizations = AppLocalizations("en"); //
+
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -174,7 +209,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             Icon(Icons.search_off_outlined, size: 64, color: Colors.grey[400]),
             const SizedBox(height: 16),
             Text(
-              'No products found!',
+              localizations.noProductFound,
               style: headingMedium.copyWith(
                 color: Colors.grey[600],
               ),
@@ -208,6 +243,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   Widget _buildGridItem(
       BuildContext context, DocumentSnapshot doc, WidgetRef ref) {
+    final localizations = AppLocalizations("en"); //
+
     final data = doc.data() as Map<String, dynamic>;
 
     return Card(
@@ -262,7 +299,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
-                            data["storeName"] ?? "Store not found",
+                            data["storeName"] ?? localizations.noStores,
                             style: bodySmall.copyWith(color: Colors.blue),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -315,6 +352,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Widget _buildEmptyState() {
+    final localizations = AppLocalizations("en"); //
+
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -322,7 +361,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           Icon(Icons.search_off_outlined, size: 48, color: Colors.grey[400]),
           const SizedBox(height: 16),
           Text(
-            'No results found',
+            localizations.noProductFound,
             style: headingMedium.copyWith(color: Colors.grey[600]),
           ),
           const SizedBox(height: 8),
@@ -341,11 +380,13 @@ class StoreSuggestionRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final localizations = AppLocalizations("en"); //
+
     final storesAsync = ref.watch(getStores);
     return storesAsync.when(
       data: (snapshot) {
         if (snapshot.docs.isEmpty) {
-          return const Center(child: Text("No stores found"));
+          return Center(child: Text(localizations.noStoresFound));
         }
         return ListView.separated(
           scrollDirection: Axis.horizontal,
@@ -359,7 +400,7 @@ class StoreSuggestionRow extends ConsumerWidget {
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, __) => const Center(child: Text("Error loading stores")),
+      error: (_, __) => Center(child: Text(localizations.errorOccurred)),
     );
   }
 }

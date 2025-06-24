@@ -5,8 +5,8 @@ import '../helpers/streams_providers.dart';
 import '../ui/WebUI/web_Profile.dart';
 import 'Froms/sgingIn_page.dart';
 
-class ProfileState extends ConsumerWidget {
-  const ProfileState({super.key});
+class UserState extends ConsumerWidget {
+  const UserState({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -15,7 +15,7 @@ class ProfileState extends ConsumerWidget {
       if (value != null) {
         return const WebProfile();
       } else {
-        return const SgingInPage();
+        return const SignInPage();
       }
     }, loading: () {
       return const Scaffold(

@@ -8,7 +8,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
      <application
-        android:label="clowdstores"
+        android:label="CloudeStorez"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

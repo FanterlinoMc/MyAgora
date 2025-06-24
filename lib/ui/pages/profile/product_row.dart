@@ -1,22 +1,27 @@
+import 'package:cache_manager/core/write_cache_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clowdstores/helpers/change_notifiiers.dart';
 import 'package:clowdstores/helpers/streams_providers.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../Widgets/text-styles.dart';
-
-class ProductRow extends StatelessWidget {
-  final String? userProduct;
+class ProductRow extends StatefulWidget {
+  Function()? onRefresh;
+  final bool? actionType;
   final String? productProfile;
-  const ProductRow({
-    this.userProduct,
+  ProductRow({
+    this.actionType,
     super.key,
     this.productProfile,
+    this.onRefresh,
   });
 
+  @override
+  State<ProductRow> createState() => _ProductRowState();
+}
+
+class _ProductRowState extends State<ProductRow> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
@@ -49,11 +54,24 @@ class ProductRow extends StatelessWidget {
                           router
                               .chanagesubRouterId(val.docs[0]["productType0"]);
                           router.routeSates();
+                          if (widget.actionType != true) {
+                            context.push(
+                              '/ProductView',
+                            );
+                          } else {
+                            WriteCache.setString(
+                              key: "subRouteId",
+                              value: val.docs[0]["productType0"],
+                            );
+                            WriteCache.setString(
+                              key: "routeId",
+                              value: val.docs[0]["storeId"],
+                            );
 
-                          context.push(
-                            '/ProductView',
-                          );
-                          return ref.refresh(productRow);
+                            ref.invalidate(getProducts);
+
+//}subRouteId
+                          }
                         },
                       ),
                     ),
@@ -72,10 +90,23 @@ class ProductRow extends StatelessWidget {
                           router
                               .chanagesubRouterId(val.docs[0]["productType1"]);
                           router.routeSates();
-                          context.push(
-                            '/ProductView',
-                          );
-                          return ref.refresh(productRow);
+
+                          if (widget.actionType != true) {
+                            context.push(
+                              '/ProductView',
+                            );
+                          } else {
+                            WriteCache.setString(
+                              key: "subRouteId",
+                              value: val.docs[0]["productType1"],
+                            );
+                            WriteCache.setString(
+                              key: "routeId",
+                              value: val.docs[0]["storeId"],
+                            );
+
+                            ref.invalidate(getProducts);
+                          }
                         },
                       ),
                     ),
@@ -94,8 +125,21 @@ class ProductRow extends StatelessWidget {
                           router
                               .chanagesubRouterId(val.docs[0]["productType2"]);
                           router.routeSates();
-                          context.push('/ProductView');
-                          return ref.refresh(productRow);
+                          if (widget.actionType != true) {
+                            context.push(
+                              '/ProductView',
+                            );
+                          } else {
+                            WriteCache.setString(
+                              key: "subRouteId",
+                              value: val.docs[0]["productType2"],
+                            );
+                            WriteCache.setString(
+                              key: "routeId",
+                              value: val.docs[0]["storeId"],
+                            );
+                            ref.invalidate(getProducts);
+                          }
                         },
                       ),
                     ),

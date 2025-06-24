@@ -54,11 +54,7 @@ class SignInWithGoogle extends ChangeNotifier {
 
       // Sign in with Firebase
       final userCredential = await _auth.signInWithCredential(credential);
-      var changenewUser = ChangeUseModel(
-        userId: userCredential.user!.uid,
-        //isUser: false,
-      );
-      firestoreService.changeUser(changenewUser);
+
       var newUser = UserModel(
           userName: userCredential.user!.displayName!,
           userId: userCredential.user!.uid,

@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../Data/sign_In_google.dart';
+import '../../Widgets/adaptive_appbar.dart';
 import '../../Widgets/button.dart';
-import '../../Widgets/text-styles.dart';
-import '../../helpers/media_uploader.dart';
 
 class DashBrod extends StatelessWidget {
   final dynamic storeInfo;
@@ -17,20 +16,15 @@ class DashBrod extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: CustomScrollView(slivers: [
-        SliverAppBar(
-          leading: kIsWeb
-              ? const SizedBox.shrink()
-              : const BackButton(color: appBarColor),
-          backgroundColor: kIsWeb ? Colors.white : appBarColor,
+        AdaptiveSliverAppBar(
+          leading: kIsWeb ? null : const BackButton(),
           actions: [
             IconButton(
-              color: appBarColor,
               icon: const Icon(Icons.logout_sharp),
               onPressed: () {
                 googleUser.signOut();
-
-                // context.refresh(authStateStraem);
                 context.go('/');
+                //  ref.invalidate(authStateStraem);
               },
             ),
           ],
@@ -45,14 +39,15 @@ class DashBrod extends StatelessWidget {
                     name: "add Products",
                     onPressed: () async {
                       context.push(
-                        '/AddProduct',
+                        '/EditProduct',
+                        extra: storeInfo,
                       );
                     },
                   ),
                   CloudButton(
                     name: "Edite Profile",
                     onPressed: () {
-                      context.push('/AddBusiness');
+                      context.push('/EditStore', extra: storeInfo);
                     },
                   ),
                 ],
@@ -68,24 +63,13 @@ class DashBrod extends StatelessWidget {
                   CloudButton(
                       name: "Post",
                       onPressed: () {
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
                         context.push('/AddPost');
                       }),
+                  // Consumer(builder: (build, ref, context) {
+                  // final router = ref.read(cacheState.notifier);
+                  // return CloudButton(
+                  // name: "change language", onPressed: () {});
+                  // }),
                 ],
               ),
             ],

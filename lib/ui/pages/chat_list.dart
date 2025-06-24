@@ -1,12 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/Widgets/coming_soon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../Widgets/adaptive_appbar.dart';
 import '../../Widgets/text-styles.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/streams_providers.dart';
+import '../../l10n/app_localizations.dart';
 
 class ChatList extends StatelessWidget {
   final dynamic senderInfo;
@@ -14,6 +15,8 @@ class ChatList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final localizations = AppLocalizations('ar'); // Default to Arabic
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: Consumer(builder: (context, ref, child) {
@@ -23,8 +26,8 @@ class ChatList extends StatelessWidget {
           data: (QuerySnapshot value) {
             return CustomScrollView(
               slivers: [
-                ClowdSliverAppBar(
-                  title: Text("Chat List", style: appBarTitle),
+                AdaptiveSliverAppBar(
+                  title: Text(localizations.chatList),
                 ),
                 SliverList(
                   delegate: SliverChildBuilderDelegate(
@@ -75,7 +78,7 @@ class ChatList extends StatelessWidget {
           },
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (value, stack) => Center(
-            child: Text("Error loading chats", style: headingMedium),
+            child: Text(localizations.errorLoading, style: headingMedium),
           ),
         );
       }),

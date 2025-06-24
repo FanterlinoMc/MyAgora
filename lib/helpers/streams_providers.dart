@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/providers/like_provider.dart';
 import 'package:clowdstores/providers/store_porvider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,7 +43,7 @@ final getStore = StreamProvider.autoDispose<QuerySnapshot>((ref) {
 // return streams.storeMapCat();
 // });
 //
-final getUsers =
+final getUserInfo =
     StreamProvider.autoDispose<DocumentSnapshot<Map<String, dynamic>>>((ref) {
   final streams = ref.watch(getStreams);
   return streams.getUsers();
@@ -126,8 +125,8 @@ final getRandomProduct =
   final streams = ref.watch(getStreams);
   return streams.getRandomProduct();
 });
-final getProduct =
-    FutureProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+final getProducts =
+    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
   final streams = ref.watch(getStreams);
   return streams.getProduct();
 });

@@ -13,6 +13,8 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../Widgets/drop_down.dart';
 import '../../Widgets/text-styles.dart';
 import '../../helpers/streams_providers.dart';
+
+import '../../l10n/app_localizations.dart';
 import '../../providers/store_porvider.dart';
 
 const double _kMinHeight = 180.0;
@@ -49,12 +51,13 @@ class _NearMeState extends State<NearMe> with SingleTickerProviderStateMixin {
   Timer? _debounceTimer;
   final bool _mapLoaded = false;
   final bool showWhat = false;
-
+  late final AppLocalizations localizations;
   @override
   void initState() {
     super.initState();
     _initializeControllers();
     WidgetsBinding.instance.addPostFrameCallback((_) => _initializeMap());
+    localizations = AppLocalizations('ar');
   }
 
   void _initializeControllers() {
@@ -79,7 +82,7 @@ class _NearMeState extends State<NearMe> with SingleTickerProviderStateMixin {
 
   // Optimize marker loading
   Future<void> _loadMarkerIcon() async {
-    final icon = await BitmapDescriptor.fromAssetImage(
+    final icon = await BitmapDescriptor.asset(
       const ImageConfiguration(size: Size(50, 50)),
       "assets/icon-192.png",
     );
@@ -133,6 +136,7 @@ class _NearMeState extends State<NearMe> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final localizations = AppLocalizations;
     return Scaffold(
       body: Stack(
         children: [
@@ -155,36 +159,33 @@ class _NearMeState extends State<NearMe> with SingleTickerProviderStateMixin {
         shadowColor: Colors.black26,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         child: TextField(
-            controller: _searchController,
-            cursorColor: theme.primaryColor,
-            decoration: InputDecoration(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              hintText: 'Search stores nearby...',
-              prefixIcon: Icon(Icons.search, color: theme.primaryColor),
-              suffixIcon: _searchController.text.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear),
-                      onPressed: () {
-                        setState(() {
-                          _searchController.clear();
-                          _searchResults = null;
-                        });
-                      },
-                    )
-                  : null,
-              border: InputBorder.none,
-            ),
-            onChanged: (input) {
-              _debounceTimer?.cancel();
-
-              //_debounceTimer = Timer(const Duration(milliseconds: 500), () {
-              setState(() {
-                _searchResults =
-                    input.isNotEmpty ? CloudStreams.searchStores(input) : null;
-                //  });
-              });
-            }),
+          controller: _searchController,
+          cursorColor: theme.primaryColor,
+          decoration: InputDecoration(
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            hintText: localizations.searchHint,
+            prefixIcon: Icon(Icons.search, color: theme.primaryColor),
+            suffixIcon: _searchController.text.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.clear),
+                    onPressed: () {
+                      setState(() {
+                        _searchController.clear();
+                        _searchResults = null;
+                      });
+                    },
+                  )
+                : null,
+            border: InputBorder.none,
+          ),
+          onChanged: (input) {
+            setState(() {
+              _searchResults =
+                  input.isNotEmpty ? CloudStreams.searchStores(input) : null;
+            });
+          },
+        ),
       ),
     );
   }
@@ -256,7 +257,9 @@ class _NearMeState extends State<NearMe> with SingleTickerProviderStateMixin {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            _selectedStore.value != null ? 'Store Details' : 'Nearby Stores',
+            _selectedStore.value != null
+                ? localizations.storeDetails
+                : localizations.nearbyStores,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -270,16 +273,21 @@ class _NearMeState extends State<NearMe> with SingleTickerProviderStateMixin {
             Consumer(
               builder: (context, ref, _) {
                 final storesMap = ref.watch(storeMap);
-
                 return storesMap.when(
                   data: (snapshot) => Text(
-                    '${snapshot.docs.length} stores found',
+
+                        localizations.noStoresFound,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: Colors.grey[600],
                         ),
                   ),
                   loading: () => const SizedBox.shrink(),
-                  error: (_, __) => const SizedBox.shrink(),
+                  error: (_, __) => Text(
+                    localizations.errorLoading,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Colors.red,
+                        ),
+                  ),
                 );
               },
             ),
@@ -342,7 +350,6 @@ class _NearMeState extends State<NearMe> with SingleTickerProviderStateMixin {
         // return _buildStoresList();
         // }
 
-//
         return storesMap.when(
           data: (snapshot) {
             return ListView.builder(
@@ -357,7 +364,8 @@ class _NearMeState extends State<NearMe> with SingleTickerProviderStateMixin {
             );
           },
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, __) => const Center(child: Text("Error loading map")),
+          error: (_, __) =>
+              Center(child: Text(localizations.errorLoading)),
         );
       },
     );
@@ -369,7 +377,7 @@ class _NearMeState extends State<NearMe> with SingleTickerProviderStateMixin {
       stream: _searchResults,
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
-          return const Center(child: Text("Nearby stores"));
+          return Center(child: Text(localizations.nearbyStores));
         }
 
         final stores = snapshot.data!.docs;
@@ -402,7 +410,9 @@ class _NearMeState extends State<NearMe> with SingleTickerProviderStateMixin {
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: _searchController,
             builder: (context, value, _) => Text(
-              value.text.isEmpty ? 'No stores nearby' : 'No stores found',
+              value.text.isEmpty
+                  ? localizations.noStores
+                  : localizations.noStoresFound,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     color: Colors.grey[600],
                     fontSize: 16,
@@ -454,7 +464,8 @@ class _NearMeState extends State<NearMe> with SingleTickerProviderStateMixin {
         return storesMap.when(
           data: (snapshot) => _buildMapStack(snapshot, router),
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, __) => const Center(child: Text("Error loading map")),
+          error: (_, __) =>
+              Center(child: Text(localizations.errorLoading)),
         );
       },
     );
@@ -540,16 +551,14 @@ class _NearMeState extends State<NearMe> with SingleTickerProviderStateMixin {
 
     await liveLocation.getLocationPro();
 
-    if (!_controller.isCompleted) return;
-
     final position = CameraPosition(
       target: LatLng(
-        liveLocation.liveLtitude ?? _kInitialPosition.latitude,
+        liveLocation.liveLatitude ?? _kInitialPosition.latitude,
         liveLocation.liveLongitude ?? _kInitialPosition.longitude,
       ),
       tilt: 20,
       bearing: 20,
-      zoom: 14.4746,
+      zoom: 17.4746,
     );
 
     final controller = await _controller.future;
@@ -643,8 +652,9 @@ class _StoreListItem extends StatelessWidget {
                     ? Theme.of(context).primaryColor
                     : Colors.grey[600]),
             const SizedBox(width: 4),
-            Text(
-              "2.3 km away",
+            Text("To DO ",
+            //  AppLocalizations.delegat.distanceAway("2.3"),
+            //! to DO: Implement distance Translation
               style: TextStyle(
                   color: isSelected
                       ? Theme.of(context).primaryColor

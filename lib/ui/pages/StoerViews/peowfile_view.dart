@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Widgets/adaptive_appbar.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -48,38 +49,41 @@ class _ProfileContent extends StatelessWidget {
     final size = MediaQuery.of(context).size;
     final isSmallScreen = size.width <= 600;
     final isDesktop = size.width > 1200;
-
     return Scaffold(
-      //  extendBodyBehindAppBar: true,
-      // appBar: AppBar(
-      // backgroundColor: Colors.transparent,
-      // elevation: 0,
-      // ),
-      body: Center(
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              _buildHeroImage(size, isSmallScreen),
-              Container(
-                constraints: BoxConstraints(
-                  maxWidth: isDesktop ? 500 : 500,
+      appBar: AdaptiveAppBar(
+        title: Text(storeData.docs[0]["businessName"]),
+        elevation: 0,
+      ),
+      body: SingleChildScrollView(
+        child: Center(
+          child: Container(
+            constraints: BoxConstraints(
+              maxWidth: isDesktop ? 500 : 500,
+            ),
+            child: Column(
+              children: [
+                _buildHeroImage(size, isSmallScreen),
+                Container(
+                  constraints: BoxConstraints(
+                    maxWidth: isDesktop ? size.width : 500,
+                  ),
+                  padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      TextProRowView(
+                        searchInfo:
+                            storeData.docs[0].data() as Map<String, dynamic>,
+                      ),
+                      SizedBox(height: isSmallScreen ? 16 : 24),
+                      const ProductRowView(),
+                      SizedBox(height: isSmallScreen ? 16 : 24),
+                      _buildAboutSection(context, isSmallScreen),
+                    ],
+                  ),
                 ),
-                padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TextProRowView(
-                      searchInfo:
-                          storeData.docs[0].data() as Map<String, dynamic>,
-                    ),
-                    SizedBox(height: isSmallScreen ? 16 : 24),
-                    const ProductRowView(),
-                    SizedBox(height: isSmallScreen ? 16 : 24),
-                    _buildAboutSection(context, isSmallScreen),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -96,10 +100,10 @@ class _ProfileContent extends StatelessWidget {
         fit: BoxFit.fitWidth,
         cache: true,
         shape: BoxShape.rectangle,
-        height: isSmallScreen ? size.height / 1.9 : size.height * 0.5,
-        width: isSmallScreen ? size.width / 1 : size.width * 0.5,
+        height: isSmallScreen ? size.height / 2.8 : size.height * 0.5,
+        width: isSmallScreen ? size.width / 1 : size.width,
         borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(isSmallScreen ? 20 : 32),
+          bottom: Radius.circular(isSmallScreen ? 10 : 32),
         ),
       ),
     );

@@ -7,11 +7,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../Widgets/grid_delegate.dart';
 import '../../../Widgets/productdropdown.dart';
+import '../../../Widgets/shimmer_loading.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
 
-const double kFixedCardWidth = 90.0;
-const double kFixedCardHeight = 120.0;
+const double kFixedCardWidth = 170.0;
+const double kFixedCardHeight = 90.0;
 const double kSpacing = 10.0;
 const double kBorderRadius = 12.0;
 const double kCardElevation = 3.0;
@@ -20,24 +21,30 @@ class ProductSuggestion extends StatelessWidget {
   final Axis? scrollDirection;
   final int? girdCount;
   final double? aspectRatio;
-  const ProductSuggestion(
-      {super.key, this.scrollDirection, this.aspectRatio, this.girdCount});
+  const ProductSuggestion({
+    super.key,
+    this.scrollDirection,
+    this.aspectRatio,
+    this.girdCount,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-
     return Consumer(
       builder: (context, ref, _) {
         final products = ref.watch(getRandomProduct);
         return products.when(
           data: (snapshot) => _ProductList(
             snapshot: snapshot,
-            scrollDirection: scrollDirection,
+            scrollDirection: scrollDirection ?? Axis.vertical,
             giredCount: girdCount,
             aspectRatio: aspectRatio,
           ),
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => ShimmerProductGrid(
+            scrollDirection: scrollDirection ?? Axis.vertical,
+            width: scrollDirection == Axis.horizontal ? 160 : kFixedCardWidth,
+            height: scrollDirection == Axis.horizontal ? 180 : kFixedCardHeight,
+          ),
           error: (_, __) => const Center(child: Text("No data")),
         );
       },
@@ -47,13 +54,13 @@ class ProductSuggestion extends StatelessWidget {
 
 class _ProductList extends StatelessWidget {
   final QuerySnapshot snapshot;
-  final Axis? scrollDirection;
+  final Axis scrollDirection;
   final int? giredCount;
   final double? aspectRatio;
 
   const _ProductList({
     required this.snapshot,
-    this.scrollDirection,
+    required this.scrollDirection,
     this.giredCount,
     this.aspectRatio,
   });
@@ -64,31 +71,60 @@ class _ProductList extends StatelessWidget {
       return buildEmptyState(MediaQuery.of(context).size);
     }
 
+    final size = MediaQuery.of(context).size;
+    final isHorizontal = scrollDirection == Axis.horizontal;
+
     return AnimationLimiter(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          buildHeader(MediaQuery.of(context).size),
-          Flexible(
-            child: GridView.builder(
-              padding: const EdgeInsets.all(12),
-              gridDelegate: ResponsiveGridConfiguration.forScreen(
-                context: context,
-                type: GridType.compact,
-                childAspectRatio: aspectRatio ?? 0.75,
-              ),
-              scrollDirection: scrollDirection ?? Axis.vertical,
-              physics: const BouncingScrollPhysics(),
-              itemCount: snapshot.docs.length,
-              itemBuilder: (context, index) => _ProductCard(
-                document: snapshot.docs[index],
-                index: index,
-                width: kFixedCardWidth,
-                height: kFixedCardHeight,
+          buildHeader(size),
+          if (isHorizontal)
+            SizedBox(
+              width: size.width,
+              height: 220, // Fixed height for horizontal scroll
+              child: _buildGridView(context),
+            )
+          else
+            Flexible(
+              child: SizedBox(
+                height: size.height * 0.7,
+                width: size.width,
+                child: _buildGridView(context),
               ),
             ),
-          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildGridView(BuildContext context) {
+    final isHorizontal = scrollDirection == Axis.horizontal;
+    final size = MediaQuery.of(context).size;
+
+    return GridView.builder(
+      padding: const EdgeInsets.all(12),
+      gridDelegate: ResponsiveGridConfiguration.forScreen(
+        context: context,
+        type: GridType.compact,
+        crossAxisCount: giredCount ??
+            (size.width < 600
+                ? 2
+                : size.width < 1000
+                    ? 3
+                    :3),
+        childAspectRatio: isHorizontal ? 01.5 : 0.66,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+      ),
+      scrollDirection: scrollDirection,
+      physics: const BouncingScrollPhysics(),
+      itemCount: snapshot.docs.length,
+      itemBuilder: (context, index) => _ProductCard(
+        document: snapshot.docs[index],
+        index: index,
+        width: isHorizontal ? 160 : kFixedCardWidth,
+        height: isHorizontal ? 180 : kFixedCardHeight,
       ),
     );
   }
@@ -97,7 +133,7 @@ class _ProductList extends StatelessWidget {
     return Align(
       alignment: Alignment.topCenter,
       child: Padding(
-        padding: EdgeInsets.all(size.width * 0.02),
+        padding: EdgeInsets.all(size.width * 0.01),
         child: SizedBox(
           width: size.width,
           height: size.height * 0.07,
@@ -109,7 +145,7 @@ class _ProductList extends StatelessWidget {
 
   Widget buildHeader(Size size) {
     return Padding(
-      padding: EdgeInsets.all(size.width * 0.02),
+      padding: EdgeInsets.all(size.width * 0.01),
       child: Align(
         alignment: Alignment.topCenter,
         child: SizedBox(
@@ -140,65 +176,73 @@ class _ProductCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final isSmall = width <= kFixedCardHeight;
 
-    return Padding(
-      padding: const EdgeInsets.all(kSpacing / 2),
-      child: InkWell(
-        onTap: () => handleProductTap(context, ref),
-        borderRadius: BorderRadius.circular(kBorderRadius),
-        child: AnimationConfiguration.staggeredList(
-          position: index,
-          duration: const Duration(milliseconds: 375),
-          child: SlideAnimation(
-            horizontalOffset: 50.0,
-            child: FadeInAnimation(
-              child: Container(
-                width: 120,
-                height: 120,
-                decoration: BoxDecoration(
-                  color: theme.cardColor,
-                  borderRadius: BorderRadius.circular(kBorderRadius),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Padding(
+          padding: const EdgeInsets.all(kSpacing / 2),
+          child: InkWell(
+            onTap: () => handleProductTap(context, ref),
+            borderRadius: BorderRadius.circular(kBorderRadius),
+            child: AnimationConfiguration.staggeredList(
+              position: index,
+              duration: const Duration(milliseconds: 375),
+              child: SlideAnimation(
+                horizontalOffset: 50.0,
+                child: FadeInAnimation(
+                  child: Container(
+                    width: width,
+                    height: height,
+                    constraints: BoxConstraints(
+                      maxWidth: constraints.maxWidth,
+                      maxHeight: constraints.maxHeight,
                     ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    buildProductImage(),
-                    Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: buildProductInfo(context, isSmall),
+                    decoration: BoxDecoration(
+                      color: theme.cardColor,
+                      borderRadius: BorderRadius.circular(kBorderRadius),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.05),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
-                  ],
+                    child: Column(
+                      children: [
+                        Expanded(
+                          flex: 1,
+                          child: buildProductImage(),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: buildProductInfo(context, isSmall),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
   Widget buildProductImage() {
-    return Hero(
-      tag: document["productId"],
-      child: Container(
-        height: 150,
-        width: 150,
-        decoration: BoxDecoration(
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(kBorderRadius),
+    return Container(
+      height: 100,
+      width: 170,
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(kBorderRadius),
+        ),
+        image: DecorationImage(
+          image: ExtendedNetworkImageProvider(
+            document["photoUrl"] ?? "No Info",
+            cache: true,
           ),
-          image: DecorationImage(
-            image: ExtendedNetworkImageProvider(
-              document["photoUrl"] ?? "No Info",
-              cache: true,
-            ),
-            fit: BoxFit.cover,
-          ),
+          fit: BoxFit.cover,
         ),
       ),
     );

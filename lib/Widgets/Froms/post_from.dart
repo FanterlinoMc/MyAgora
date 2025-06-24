@@ -22,7 +22,46 @@ class AddPost extends StatefulWidget {
 
 class _ProductState extends State<AddPost> {
   final TextEditingController _description = TextEditingController();
-  String? _uploadedImageUrl; // To store the uploaded image URL for preview
+  String? _uploadedImageUrl;
+  bool _isLoading = false;
+
+  void _showFeedback(BuildContext context, String message, bool isSuccess) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            Icon(
+              isSuccess ? Icons.check_circle : Icons.error_outline,
+              color: Colors.white,
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: Text(message)),
+          ],
+        ),
+        backgroundColor: isSuccess ? Colors.green : Colors.red,
+        duration: const Duration(seconds: 3),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+        action: SnackBarAction(
+          label: 'Dismiss',
+          textColor: Colors.white,
+          onPressed: () {
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          },
+        ),
+      ),
+    );
+  }
+
+  void _clearForm() {
+    setState(() {
+      _description.clear();
+      _uploadedImageUrl = null;
+    });
+  }
 
   @override
   void dispose() {
@@ -71,8 +110,9 @@ class _ProductState extends State<AddPost> {
                                   : appBarColor,
                               validator: (value) =>
                                   validators.validateDescription(value!),
-                              labelText: "Description",
-                              hintText: "Enter a description",
+                              labelText: "Description *",
+                              hintText: "What's on your mind?",
+                              maxLines: 3,
                               controller: _description,
                               onChanged: (value) =>
                                   post.changePostcontent(value),
@@ -81,47 +121,83 @@ class _ProductState extends State<AddPost> {
                             // Post Preview Section
                             if (_uploadedImageUrl != null ||
                                 _description.text.isNotEmpty)
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  // const Text(
-                                  // "Post Preview",
-                                  // style: TextStyle(
-                                  // fontSize: 18,
-                                  // fontWeight: FontWeight.bold,
-                                  // ),
-                                  // ),
-                                  if (_description.text.isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 10),
-                                      child: Text(
-                                        _description.text,
-                                        style: const TextStyle(
-                                          fontSize: 16,
-                                          color: Colors.black87,
+                              Card(
+                                elevation: 4,
+                                margin:
+                                    const EdgeInsets.symmetric(horizontal: 16),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        "Preview",
+                                        style: TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                          color: appBarColor,
                                         ),
                                       ),
-                                    ),
-                                  const SizedBox(height: 20),
-                                  const SizedBox(height: 10),
-                                  if (_uploadedImageUrl != null)
-                                    Image.network(
-                                      _uploadedImageUrl!,
-                                      height: 200,
-                                      width: double.infinity,
-                                      fit: BoxFit.cover,
-                                    ),
-                                ],
+                                      const SizedBox(height: 12),
+                                      if (_description.text.isNotEmpty)
+                                        Text(
+                                          _description.text,
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            color: Colors.black87,
+                                          ),
+                                        ),
+                                      if (_uploadedImageUrl != null) ...[
+                                        const SizedBox(height: 12),
+                                        Stack(
+                                          alignment: Alignment.topRight,
+                                          children: [
+                                            ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              child: Image.network(
+                                                _uploadedImageUrl!,
+                                                height: 200,
+                                                width: double.infinity,
+                                                fit: BoxFit.cover,
+                                              ),
+                                            ),
+                                            IconButton(
+                                              icon: const Icon(
+                                                Icons.cancel,
+                                                color: Colors.white,
+                                                size: 24,
+                                              ),
+                                              onPressed: () {
+                                                setState(() {
+                                                  _uploadedImageUrl = null;
+                                                });
+                                              },
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
                               ),
+                            const SizedBox(height: 20),
                             // MediaUploader for uploading images
                             MediaUploader(
                               storageFolder: 'Posts',
                               onUploadSuccess: (String url) {
                                 setState(() {
-                                  _uploadedImageUrl =
-                                      url; // Set the preview URL
+                                  _uploadedImageUrl = url;
+                                  _showFeedback(
+                                    context,
+                                    'Image uploaded successfully!',
+                                    true,
+                                  );
                                 });
-                                print('File uploaded: $url');
                               },
                               maxFileSizeMB: 10.0,
                               allowedExtensions: const [
@@ -132,34 +208,68 @@ class _ProductState extends State<AddPost> {
                               ],
                             ),
                             const SizedBox(height: 20),
-                            CloudButton(
-                              color: validators.isValid
-                                  ? Colors.green
-                                  : appBarColor,
-                              name: "Post",
-                              onPressed: () async {
-                                if (validators.isDescriptionValid) {
-                                  post.changeStoreName(
+                            if (_isLoading)
+                              const Padding(
+                                padding: EdgeInsets.all(16.0),
+                                child: CircularProgressIndicator(),
+                              )
+                            else
+                              CloudButton(
+                                color: validators.isDescriptionValid
+                                    ? Colors.green
+                                    : appBarColor,
+                                name: "Post",
+                                onPressed: () async {
+                                  if (!validators.isDescriptionValid) {
+                                    _showFeedback(
+                                      context,
+                                      'Please enter a description',
+                                      false,
+                                    );
+                                    return;
+                                  }
+
+                                  setState(() => _isLoading = true);
+                                  try {
+                                    post.changeStoreName(
                                       await ReadCache.getString(key: "name") ??
-                                          '');
-                                  post.changeStoreProfile(
+                                          '',
+                                    );
+                                    post.changeStoreProfile(
                                       await ReadCache.getString(
                                               key: "photoUrl") ??
-                                          '');
-                                  post.changePostCategory(
+                                          '',
+                                    );
+                                    post.changePostCategory(
                                       await ReadCache.getString(
                                               key: "routeId") ??
-                                          '');
-                                  post.changePostImage(_uploadedImageUrl ?? '');
-                                  post.savePost();
-                                  _description.clear();
-                                  setState(() {
-                                    _uploadedImageUrl = null; // Clear preview
-                                  });
-                                  ref.refresh(productPro);
-                                }
-                              },
-                            ),
+                                          '',
+                                    );
+                                    post.changePostImage(
+                                        _uploadedImageUrl ?? '');
+                                    post.savePost();
+
+                                    _showFeedback(
+                                      context,
+                                      'Post created successfully!',
+                                      true,
+                                    );
+                                    _clearForm();
+                                    // Refresh the posts list
+                                    await ref.refresh(productPro);
+                                  } catch (e) {
+                                    _showFeedback(
+                                      context,
+                                      'Error creating post: ${e.toString()}',
+                                      false,
+                                    );
+                                  } finally {
+                                    if (mounted) {
+                                      setState(() => _isLoading = false);
+                                    }
+                                  }
+                                },
+                              ),
                           ],
                         ),
                       ],
