@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../Widgets/button.dart';
+import '../../../Widgets/card.dart';
 import '../../../Widgets/coming_soon.dart';
 import '../../../Widgets/text-styles.dart';
 import '../../../helpers/streams_providers.dart';
@@ -24,20 +25,22 @@ class FreeUser extends StatelessWidget {
 
         return user.when(
           data: (DocumentSnapshot value) {
-            if (value.exists) {
-              return Center(
-                child: CloudButton(
-                  name: localizations.customerButton,
-                  onPressed: () {},
-                ),
-              );
-            }
+            // if (value.exists) {
+            // return Center(
+            // child: CloudButton(
+            // isPrimary: false,
+            // name: localizations.customerButton,
+            // onPressed: () {},
+            // ),
+            // );
+            // }
 
             return _buildProfileContent(context, value, theme, localizations);
           },
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, stack) => Center(
             child: CloudButton(
+              isPrimary: false,
               name: localizations.refresh,
               onPressed: () => ref.refresh(getUserInfo),
             ),
@@ -122,7 +125,7 @@ class FreeUser extends StatelessWidget {
           icon: Icons.shopping_bag_outlined,
           label: localizations.orders,
           color: Colors.indigo,
-          onTap: () => context.push("/OrderPage"),
+          onTap: () => context.push("/UserOrders"),
         ),
         _ActionButton(
           icon: Icons.shopping_cart_outlined,
@@ -149,7 +152,7 @@ class FreeUser extends StatelessWidget {
 
   Widget _buildActivitySection(
       BuildContext context, ThemeData theme, AppLocalizations localizations) {
-    return Card(
+    return CloudCard(
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(

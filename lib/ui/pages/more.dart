@@ -1,3 +1,4 @@
+import 'package:clowdstores/Widgets/card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -46,11 +47,11 @@ class MoreColumn extends StatelessWidget {
       return Column(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-           // Active Life
+          // Active Life
           _buildMenuItem(
             icon: Icons.local_activity_outlined,
             iconColor: Colors.brown,
-            title:localizations.activeLife,
+            title: localizations.activeLife,
             onTap: () {
               router.chanageRandomString("Active Life");
               router.routeSates();
@@ -112,49 +113,6 @@ class MoreColumn extends StatelessWidget {
               context.push('/Categories');
             },
           ),
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
           // Fashion
           _buildMenuItem(
@@ -250,12 +208,18 @@ class MoreColumn extends StatelessWidget {
     required String title,
     required VoidCallback onTap,
   }) {
-    return Card(
-      child: ListTile(
-        leading: Icon(icon, color: iconColor),
-        title: Text(title, style: headingMediumAr),
-        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-        onTap: onTap,
+    return Padding(
+      padding: const EdgeInsets.all(2.0),
+      child: CloudCard(
+        height: 60,
+        width: double.infinity,
+        outlined: true,
+        child: ListTile(
+          leading: Icon(icon, color: iconColor),
+          title: Text(title, style: headingSmallAr),
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: onTap,
+        ),
       ),
     );
   }

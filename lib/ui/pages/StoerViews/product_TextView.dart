@@ -1,3 +1,4 @@
+import 'package:clowdstores/Widgets/card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,28 +25,28 @@ class TextProRowView extends StatelessWidget {
           _buildActionCard(
             context: context,
             icon: const Icon(Icons.favorite_outline_outlined,
-                size: 24, color: Colors.red),
+                size: 22, color: Colors.red),
             label: localizations.favorite,
             onTap: () => _showComingSoon(context),
           ),
           _buildActionCard(
             context: context,
             icon: const Icon(Icons.reviews_outlined,
-                size: 24, color: Colors.indigo),
+                size: 22, color: Colors.indigo),
             label: localizations.review,
             onTap: () => _handleReviewTap(router, context),
           ),
           _buildActionCard(
             context: context,
             icon:
-                const Icon(Icons.location_pin, size: 24, color: Colors.orange),
+                const Icon(Icons.location_pin, size: 22, color: Colors.orange),
             label: localizations.location,
             onTap: () => _handleLocationTap(router, context),
           ),
           _buildActionCard(
             context: context,
             icon: const Icon(Icons.message_outlined,
-                size: 24, color: Colors.blue),
+                size: 22, color: Colors.blue),
             label: localizations.chats,
             onTap: () => _handleChatTap(saveRoom, context),
           ),
@@ -61,7 +62,10 @@ class TextProRowView extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     return Expanded(
-      child: Card(
+      child: CloudCard(
+        outlined: true,
+        height: 40,
+        width: 50,
         child: InkWell(
           onTap: onTap,
           child: Padding(

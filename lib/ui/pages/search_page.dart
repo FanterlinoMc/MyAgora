@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Widgets/card.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../Data/fire_store_streams.dart';
+import '../../Widgets/shimmer_loading.dart';
 import '../../Widgets/text-styles.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/streams_providers.dart';
@@ -62,7 +64,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         //  physics: const NeverScrollableScrollPhysics(),
         slivers: [
           SliverAppBar(
-            //  centerTitle: true,
+            centerTitle: true,
             floating: true,
             backgroundColor: kIsWeb ? Colors.white : appBarColor,
             title: const Text("Search",
@@ -140,7 +142,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ),
           const SizedBox(height: 8),
           const SizedBox(
-            height: 140,
+            height: 160,
             child: StoreSuggestionRow(),
           ),
           const ProductSuggestion(
@@ -247,9 +249,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
     final data = doc.data() as Map<String, dynamic>;
 
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    return CloudCard(
+      outlined: true,
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: () => _navigateToDetail(context, data, ref),
@@ -399,7 +400,11 @@ class StoreSuggestionRow extends ConsumerWidget {
           },
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
+      loading: () => const ShimmerProductGrid(
+        scrollDirection: Axis.vertical,
+        width: 120,
+        height: 120,
+      ),
       error: (_, __) => Center(child: Text(localizations.errorOccurred)),
     );
   }
@@ -414,9 +419,10 @@ class StoreCardMini extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: 110,
-      child: Card(
-        elevation: 2,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      child: CloudCard(
+        outlined: true,
+        // elevation: 2,
+        // shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
           onTap: () {
@@ -432,8 +438,8 @@ class StoreCardMini extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
                 child: ExtendedImage.network(
                   store["photoUrl"] ?? '',
-                  height: 60,
-                  width: 60,
+                  height: 120,
+                  width: 120,
                   fit: BoxFit.cover,
                   cache: true,
                 ),
@@ -441,8 +447,8 @@ class StoreCardMini extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 store["businessName"] ?? '',
-                style: cardTitle,
-                maxLines: 1,
+                style: bodyMedium,
+                // maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ],

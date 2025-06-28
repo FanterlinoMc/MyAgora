@@ -29,8 +29,8 @@ class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final effectiveBackground =
-        backgroundColor ?? (kIsWeb ? theme.highlightColor : appBarColor);
+    final effectiveBackground = backgroundColor ??
+        (kIsWeb ? const Color.fromARGB(255, 228, 243, 252) : appBarColor);
     final isDark = effectiveBackground == appBarColor;
 
     final appBarTheme = AppBarTheme(
@@ -48,8 +48,7 @@ class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
         ? Text(
             (title as Text).data ?? '',
             style: appBarTitle.copyWith(
-              color: isDark ? Colors.white : appBarColor,
-            ),
+                color: isDark ? Colors.white : appBarColor, fontSize: 20),
           )
         : title;
 

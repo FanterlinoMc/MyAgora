@@ -118,7 +118,7 @@ dependencies:
   #geoflutterfire: ^3.0.3
   # geolocator: ^8.0.3
   geocoding: ^3.0.0
-  geolocator: ^10.1.0
+  geolocator: ^14.0.1
   location:
     ^8.0.0
 

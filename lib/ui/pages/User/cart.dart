@@ -3,9 +3,9 @@ import 'package:clowdstores/Widgets/coming_soon.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:responsive_framework/responsive_framework.dart';
 
-import '../../../Widgets/sizeBox.dart';
+import '../../../Widgets/card.dart';
+import '../../../Widgets/grid_delegate.dart';
 import '../../../Widgets/text-styles.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../l10n/app_localizations.dart';
@@ -36,60 +36,51 @@ class CartPage extends StatelessWidget {
                   title: Text(localizations.myCart, style: bodyLarge),
                 ),
                 SliverGrid(
-                  gridDelegate: ResponsiveGridDelegate(
-                      crossAxisExtent: size.width / 2,
-                      childAspectRatio: 0.3,
-                      crossAxisSpacing: 0),
+                  gridDelegate: ResponsiveGridConfiguration.forScreen(
+                    context: context,
+                    type: GridType.compact,
+                    crossAxisCount: (size.width < 600 ? 2 : 7),
+                  ),
                   delegate: SliverChildBuilderDelegate(
                     (BuildContext context, int index) {
-                      return Column(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(6.0),
-                            child: Card(
-                              shadowColor: Colors.blueGrey,
-                              elevation: 10,
+                      return CloudCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ExtendedImage.network(
+                              value.docs[index]["productPhotoUrl"] ??
+                                  localizations.noImage,
+                              shape: BoxShape.rectangle,
+                              fit: BoxFit.cover,
+                              borderRadius: BorderRadius.circular(10),
+                              height: 170,
+                              width: 120,
+                            ),
+                            Center(
                               child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  ImageSizeBox(
-                                    child: ExtendedImage.network(
-                                      value.docs[index]["productPhotoUrl"] ??
-                                          localizations.noImage,
-                                      shape: BoxShape.rectangle,
-                                      fit: BoxFit.cover,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
+                                  Text(localizations.productName,
+                                      style: labelStyle),
+                                  Text(value.docs[index]["productName"],
+                                      style: bodyMedium),
+                                  Text(localizations.storeName,
+                                      style: labelStyle),
+                                  Text(
+                                    value.docs[index]["storeName"],
+                                    style: bodyMedium,
                                   ),
-                                  Center(
-                                    child: Column(
-                                      children: [
-                                        Text(localizations.productName,
-                                            style: labelStyle),
-                                        Text(value.docs[index]["productName"],
-                                            style: bodyMedium),
-                                        Text(localizations.storeName,
-                                            style: labelStyle),
-                                        Text(
-                                          value.docs[index]["storeName"],
-                                          style: bodyMedium,
-                                        ),
-                                        Text(
-                                          '${value.docs[index]["price"]} ${localizations.currency}',
-                                          style: bodyLarge.copyWith(
-                                            fontWeight: FontWeight.w600,
-                                            color:
-                                                Theme.of(context).primaryColor,
-                                          ),
-                                        ),
-                                      ],
+                                  Text(
+                                    '${value.docs[index]["productPrice"]} ${localizations.currency}',
+                                    style: bodyLarge.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: Theme.of(context).primaryColor,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       );
                     },
                     childCount: value.docs.length,

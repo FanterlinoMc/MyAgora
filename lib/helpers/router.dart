@@ -540,7 +540,7 @@ final GoRouter clowdRouter = GoRouter(
         return CustomTransitionPage(
           key: state.pageKey,
           // transitionDuration: Duration(milliseconds: 100),
-          child: const ProductView(),
+          child:  ProductView(),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             // Change the opacity of the screen using a Curve based on the the animation's
             // value

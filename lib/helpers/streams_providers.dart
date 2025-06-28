@@ -56,7 +56,7 @@ final getchangeUser =
 });
 
 final productRow =
-    FutureProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
   final streams = ref.watch(getStreams);
   return streams.productRow();
 });

@@ -10,7 +10,7 @@ class StoreModel {
   final String businessPhone;
   final String webAddress;
   final String businesaddress;
-  final String businessEmail;
+
   final String workingHours;
   final String photoUrl;
   final Timestamp onCreated;
@@ -27,7 +27,7 @@ class StoreModel {
     required this.businessPhone,
     required this.webAddress,
     required this.businesaddress,
-    required this.businessEmail,
+
     required this.workingHours,
     required this.photoUrl,
     required this.onCreated,
@@ -45,7 +45,7 @@ class StoreModel {
       'businessPhone': businessPhone,
       'webAddress': webAddress,
       'businesaddress': businesaddress,
-      'businessEmail': businessEmail,
+
       'workingHours': workingHours,
       'photoUrl': photoUrl,
       'onCreated': onCreated,
@@ -64,7 +64,7 @@ class StoreModel {
       businessPhone: map['businessPhone'],
       webAddress: map['webAddress'],
       businesaddress: map['businesaddress'],
-      businessEmail: map['businessEmail'],
+  
       workingHours: map['workingHours'],
       photoUrl: map['photoUrl'],
       onCreated: map['onCreated'],

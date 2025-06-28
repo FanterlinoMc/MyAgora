@@ -8,6 +8,7 @@ import 'package:responsive_framework/responsive_framework.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/streams_providers.dart';
 import '../button.dart';
+import '../card.dart';
 import '../coming_soon.dart';
 import '../product_drop.dart';
 import '../text_filed.dart';
@@ -96,40 +97,37 @@ class _EditProductFildsState extends State<EditProductFilds> {
                     .toList();
 
                 if (missingFields.isNotEmpty) {
-                  return Card(
-                    color: Colors.red[50],
-                    child: Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.warning,
-                              color: Colors.red, size: 40),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Incomplete product data!',
-                            style: TextStyle(
-                                color: Colors.red, fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Missing: ${missingFields.join(', ')}',
-                            style: const TextStyle(color: Colors.red),
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 8),
-                          ElevatedButton(
-                            onPressed: () {
-                              // Optionally, navigate to edit page for this product
-                              router.chanageCollectionName(data["storeId"]);
-                              router.chanageDocId(data["productId"]);
-                              router.routeSates();
-                              context.push('/EditProductFilds', extra: data);
-                            },
-                            child: const Text('Fill Missing Info'),
-                          ),
-                        ],
-                      ),
+                  return CloudCard(
+                    width: 120,
+                    height: 100,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.warning, color: Colors.red, size: 40),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Incomplete product data!',
+                          style: TextStyle(
+                              color: Colors.red, fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Missing: ${missingFields.join(', ')}',
+                          style: const TextStyle(color: Colors.red),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        ElevatedButton(
+                          onPressed: () {
+                            // Optionally, navigate to edit page for this product
+                            router.chanageCollectionName(data["storeId"]);
+                            router.chanageDocId(data["productId"]);
+                            router.routeSates();
+                            context.push('/EditProductFilds', extra: data);
+                          },
+                          child: const Text('Fill Missing Info'),
+                        ),
+                      ],
                     ),
                   );
                 }
@@ -192,6 +190,7 @@ class _EditProductFildsState extends State<EditProductFilds> {
                                   updateUpload: data["photoUrl"],
                                   storageFolder: 'products',
                                   onUploadSuccess: (String url) {
+                                    product.uploadPhoto(url);
                                     // Handle the download URL
                                     print('File uploaded: $url');
                                   },
@@ -212,61 +211,66 @@ class _EditProductFildsState extends State<EditProductFilds> {
                                 //     //             "storephotoUrl"]);
                                 //   },
                                 // ),
-                                CloudButton(
-                                  name: "Save Product",
-                                  onPressed: () async {
-                                    Map<String, dynamic> updateData = {};
+                                const SizedBox(height: 12),
+                                Padding(
+                                  padding: const EdgeInsets.all(8.0),
+                                  child: CloudButton(
+                                    isPrimary: false,
+                                    name: "Save Product",
+                                    onPressed: () async {
+                                      Map<String, dynamic> updateData = {};
 
-                                    if (_name.text !=
-                                        (originalData["name"] ?? "")) {
-                                      updateData["name"] = _name.text;
-                                    }
-                                    if (_description.text !=
-                                        (originalData["description"] ?? "")) {
-                                      updateData["description"] =
-                                          _description.text;
-                                    }
-                                    if (_price.text !=
-                                        (originalData["price"] ?? "")) {
-                                      updateData["price"] = _price.text;
-                                    }
-                                    if (_quantity.text !=
-                                        (originalData["quantity"] ?? "")) {
-                                      updateData["quantity"] = _quantity.text;
-                                    }
-                                    if (_productTypeController.text !=
-                                        (originalData["productType"] ?? "")) {
-                                      updateData["productType"] =
-                                          _productTypeController.text;
-                                    }
-                                    // Add other fields as needed, e.g. photoUrl, etc.
-
-                                    // If you want to allow updating the photoUrl, add logic here
-                                    // if (newPhotoUrl != (originalData["photoUrl"] ?? "")) {
-                                    //   updateData["photoUrl"] = newPhotoUrl;
-                                    // }
-
-                                    if (updateData.isNotEmpty) {
-                                      await FirebaseFirestore.instance
-                                          .collection("product")
-                                          .doc(data["storeId"])
-                                          .collection("product")
-                                          .doc(data["productId"])
-                                          .update(updateData);
-
-                                      // Show feedback
-                                      if (context.mounted) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                          const SnackBar(
-                                            content: Text(
-                                                'Product updated successfully!'),
-                                            backgroundColor: Colors.green,
-                                          ),
-                                        );
+                                      if (_name.text !=
+                                          (originalData["name"] ?? "")) {
+                                        updateData["name"] = _name.text;
                                       }
-                                    }
-                                  },
+                                      if (_description.text !=
+                                          (originalData["description"] ?? "")) {
+                                        updateData["description"] =
+                                            _description.text;
+                                      }
+                                      if (_price.text !=
+                                          (originalData["price"] ?? "")) {
+                                        updateData["price"] = _price.text;
+                                      }
+                                      if (_quantity.text !=
+                                          (originalData["quantity"] ?? "")) {
+                                        updateData["quantity"] = _quantity.text;
+                                      }
+                                      if (_productTypeController.text !=
+                                          (originalData["productType"] ?? "")) {
+                                        updateData["productType"] =
+                                            _productTypeController.text;
+                                      }
+                                      // Add other fields as needed, e.g. photoUrl, etc.
+
+                                      // If you want to allow updating the photoUrl, add logic here
+                                      // if (newPhotoUrl != (originalData["photoUrl"] ?? "")) {
+                                      //   updateData["photoUrl"] = newPhotoUrl;
+                                      // }
+
+                                      if (updateData.isNotEmpty) {
+                                        await FirebaseFirestore.instance
+                                            .collection("product")
+                                            .doc(data["storeId"])
+                                            .collection("product")
+                                            .doc(data["productId"])
+                                            .update(updateData);
+
+                                        // Show feedback
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                  'Product updated successfully!'),
+                                              backgroundColor: Colors.green,
+                                            ),
+                                          );
+                                        }
+                                      }
+                                    },
+                                  ),
                                 )
                               ],
                             ),

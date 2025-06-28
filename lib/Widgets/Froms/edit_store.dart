@@ -37,8 +37,6 @@ class _EditStoreState extends State<EditStore> {
 
   final TextEditingController _businessAdress = TextEditingController();
 
-  final TextEditingController _businessEmail = TextEditingController();
-
   final TextEditingController _webAdress = TextEditingController();
 
   final TextEditingController _workingHours = TextEditingController();
@@ -57,7 +55,7 @@ class _EditStoreState extends State<EditStore> {
       _city.dispose();
       _businessPhone.dispose();
       _businessAdress.dispose();
-      _businessEmail.dispose();
+
       _webAdress.dispose();
       _businessName.dispose();
       _workingHours.dispose();
@@ -90,7 +88,7 @@ class _EditStoreState extends State<EditStore> {
                   _businessAdress.text = originalData["businesaddress"] ?? "";
                   _city.text = originalData["city"] ?? "";
                   _workingHours.text = originalData["workingHours"] ?? "";
-                  _businessEmail.text = originalData["businessEmail"] ?? "";
+
                   _webAdress.text = originalData["businessEmail"] ?? "";
                   return Center(
                     child: SizedBox(
@@ -150,19 +148,13 @@ class _EditStoreState extends State<EditStore> {
                                       store.changeBusinessWeb(value),
                                   controller: _webAdress,
                                 ),
-                                MyTextfiled(
-                                  labelText: localizations.webAddress,
-                                  hintText: localizations.enterWeb,
-                                  onChanged: (value) =>
-                                      store.changeBusinessEmail(value),
-                                  controller: _businessEmail,
-                                ),
-                                const SizedBox(height: 6),
+
                                 // Example usage in a widget
                                 MediaUploader(
                                   updateUpload: originalData["photoUrl"],
                                   storageFolder: 'business',
                                   onUploadSuccess: (String url) {
+                                    store.upoadPhoto(url);
                                     // Handle the download URL
                                     print('File uploaded: $url');
                                   },
@@ -175,6 +167,7 @@ class _EditStoreState extends State<EditStore> {
                                   ],
                                 ),
                                 CloudButton(
+                                  isPrimary: false,
                                   name: "Update Store",
                                   onPressed: () =>
                                       _handleDynamicUpdate(docId, originalData),
@@ -241,9 +234,7 @@ class _EditStoreState extends State<EditStore> {
     if (_webAdress.text != (originalData["webAddress"] ?? "")) {
       updatedFields["webAddress"] = _webAdress.text;
     }
-    if (_businessEmail.text != (originalData["businessEmail"] ?? "")) {
-      updatedFields["businessEmail"] = _businessEmail.text;
-    }
+
     // Add more fields as needed
     if (updatedFields.isNotEmpty) {
       await FirebaseFirestore.instance

@@ -1,3 +1,4 @@
+import 'package:clowdstores/helpers/streams_providers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -153,9 +154,10 @@ class _ProductTypeState extends State<ProductType> {
                   )
                 else
                   CloudButton(
+                    isPrimary: false,
                     name: "Save Categories",
-                    color:
-                        _validateForm(validators) ? Colors.green : appBarColor,
+                    // color:
+                    // _validateForm(validators) ? Colors.green : appBarColor,
                     onPressed: () async {
                       if (_validateForm(validators)) {
                         setState(() => _isLoading = true);
@@ -168,6 +170,7 @@ class _ProductTypeState extends State<ProductType> {
                           );
                           _clearForm();
                           if (mounted) {
+                            ref.invalidate(productRow);
                             context.go('/');
                           }
                         } catch (e) {

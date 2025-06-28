@@ -113,7 +113,7 @@ class _ProfileState extends State<Profile> {
                                             TextProRow(
                                                 searchInfo: value.docs[index]),
                                             const SizedBox(height: 10),
-                                             ProductRow(),
+                                            ProductRow(),
                                             Padding(
                                               padding:
                                                   const EdgeInsets.all(10.0),
@@ -157,7 +157,8 @@ class _ProfileState extends State<Profile> {
                                                   const SizedBox(height: 5),
                                                   Center(
                                                     child: CloudButton(
-                                                      name: "Dash",
+                                                      isPrimary: true,
+                                                      name: "Dashbord",
                                                       onPressed: () async {
                                                         cachwRoute
                                                             .chanagePhotoUrl(

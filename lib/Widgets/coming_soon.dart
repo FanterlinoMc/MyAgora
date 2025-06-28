@@ -91,7 +91,7 @@ class _PostOptionState extends State<PostOption> {
                 "Delete Post",
                 style: headingMedium.copyWith(color: appBarColor),
               ),
-              CloudButton(
+              CloudButton(isPrimary: false,
                   name: "done",
                   onPressed: () {
                     //context.push('/');

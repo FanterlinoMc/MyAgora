@@ -238,10 +238,10 @@ class _ProductState extends State<AddProduct> {
                                   ),
                                 ),
                               const SizedBox(height: 20),
-                              CloudButton(
-                                color: _validateForm(validators)
-                                    ? Colors.green
-                                    : appBarColor,
+                              CloudButton(isPrimary: false,
+                                // color: _validateForm(validators)
+                                    // ? Colors.green
+                                    // : appBarColor,
                                 name: _isLoading ? "Saving..." : "Save Product",
                                 onPressed: _isLoading
                                     ? null

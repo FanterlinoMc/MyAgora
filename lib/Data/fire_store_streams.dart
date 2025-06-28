@@ -44,13 +44,13 @@ class CloudStreams {
         .snapshots();
   }
 
-  Future<QuerySnapshot<Map<String, dynamic>>> productRow() async {
-    return _firestore
+  Stream<QuerySnapshot<Map<String, dynamic>>> productRow() async* {
+    yield* _firestore
         .collection("product")
         .where("storeId", isEqualTo: uid)
 
         //   .orderBy("onCreated", descending: true)
-        .get();
+        .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getProductSuggtion() async* {
@@ -127,7 +127,7 @@ class CloudStreams {
     yield* _firestore
         .collection('Stores')
         .where("businessName", isGreaterThanOrEqualTo: randomMap)
-        .where("businessName", isLessThanOrEqualTo: randomMap)
+
         //  .where("businessName", isEqualTo: randomMap)
         .snapshots();
   }

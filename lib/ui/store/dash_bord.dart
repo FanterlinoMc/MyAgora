@@ -35,16 +35,21 @@ class DashBrod extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  CloudButton(
-                    name: "add Products",
-                    onPressed: () async {
-                      context.push(
-                        '/EditProduct',
-                        extra: storeInfo,
-                      );
-                    },
+                  Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: CloudButton(
+                      isPrimary: false,
+                      name: "add Products",
+                      onPressed: () async {
+                        context.push(
+                          '/EditProduct',
+                          extra: storeInfo,
+                        );
+                      },
+                    ),
                   ),
                   CloudButton(
+                    isPrimary: false,
                     name: "Edite Profile",
                     onPressed: () {
                       context.push('/EditStore', extra: storeInfo);
@@ -52,25 +57,30 @@ class DashBrod extends StatelessWidget {
                   ),
                 ],
               ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CloudButton(
-                      name: "Orders",
-                      onPressed: () {
-                        context.push('/OrderPage');
-                      }),
-                  CloudButton(
-                      name: "Post",
-                      onPressed: () {
-                        context.push('/AddPost');
-                      }),
-                  // Consumer(builder: (build, ref, context) {
-                  // final router = ref.read(cacheState.notifier);
-                  // return CloudButton(
-                  // name: "change language", onPressed: () {});
-                  // }),
-                ],
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    CloudButton(
+                        isPrimary: false,
+                        name: "Orders",
+                        onPressed: () {
+                          context.push('/OrderPage');
+                        }),
+                    CloudButton(
+                        isPrimary: false,
+                        name: "Post",
+                        onPressed: () {
+                          context.push('/AddPost');
+                        }),
+                    // Consumer(builder: (build, ref, context) {
+                    // final router = ref.read(cacheState.notifier);
+                    // return CloudButton(
+                    // name: "change language", onPressed: () {});
+                    // }),
+                  ],
+                ),
               ),
             ],
           ),

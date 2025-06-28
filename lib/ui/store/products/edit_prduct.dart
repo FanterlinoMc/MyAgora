@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../Widgets/card.dart';
+import '../../../Widgets/grid_delegate.dart';
 import '../../../Widgets/text-styles.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
@@ -48,6 +50,7 @@ class _EditProductState extends ConsumerState<EditProduct> {
   Widget build(BuildContext context) {
     final products = ref.watch(getProducts);
     final router = ref.read(cacheState.notifier);
+    final size = MediaQuery.of(context).size.width < 600;
     return Scaffold(
       appBar: AppBar(title: const Text('Edit Products')),
       body: Column(
@@ -64,19 +67,21 @@ class _EditProductState extends ConsumerState<EditProduct> {
                 }
                 return GridView.builder(
                   padding: const EdgeInsets.all(16),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    // maxCrossAxisExtcent: 300.0,
-                    mainAxisSpacing: 10.0,
-                    crossAxisSpacing: 10.0,
-                    childAspectRatio: 0.7,
+                  gridDelegate: ResponsiveGridConfiguration.forScreen(
+                    context: context,
+                    type: GridType.compact,
+                    crossAxisCount: (size ? 2 : 7),
+                    childAspectRatio: size ? 66 : .85,
+                    mainAxisSpacing: 5,
+                    crossAxisSpacing: 5,
                   ),
                   itemCount: value.docs.length,
                   itemBuilder: (context, index) {
                     final doc = value.docs[index];
                     final data = doc.data() as Map<String, dynamic>;
-                    return Card(
-                      elevation: 4,
+                    return CloudCard(
+                      width: 200,
+                      height: 190,
                       child: Padding(
                         padding: const EdgeInsets.all(12.0),
                         child: Column(
@@ -182,89 +187,86 @@ class _EditProductState extends ConsumerState<EditProduct> {
     );
   }
 }
-
-class _ProductCard extends ConsumerWidget {
-  final DocumentSnapshot document;
-
-  const _ProductCard({required this.document});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-
-    return Card(
-      elevation: 4,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: InkWell(
-        onTap: () => _handleTap(context, ref),
-        onLongPress: () => _handleLongPress(context, ref),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ClipRRect(
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(12)),
-              child: Hero(
-                tag: document['photoUrl'],
-                child: ExtendedImage.network(
-                  document['photoUrl'],
-                  fit: BoxFit.cover,
-                  cache: true,
-                ),
-              ),
-            ),
-            Expanded(
-              flex: 3,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      document["name"],
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: cardTitle.copyWith(
-                        fontWeight: FontWeight.w500,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${document["price"]} EGP',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.primaryColor,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _handleLongPress(BuildContext context, WidgetRef ref) {
-    final router = ref.read(cacheState.notifier);
-    router.chanageCollectionName(document["storeId"]);
-    router.chanageDocId(document["productId"]);
-    router.routeSates();
-    ref.invalidate(getProductDetail);
-    context.push('/EditProduct');
-  }
-
-  void _handleTap(BuildContext context, WidgetRef ref) {
-    final router = ref.read(cacheState.notifier);
-    router.chanageCollectionName(document["storeId"]);
-    router.chanageDocId(document["productId"]);
-    router.routeSates();
-
-    ref.invalidate(getProductDetail);
-    context.push('/DetaliPage');
-  }
-}
+//
+// class _ProductCard extends ConsumerWidget {
+  // final DocumentSnapshot document;
+//
+  // const _ProductCard({required this.document});
+//
+  // @override
+  // Widget build(BuildContext context, WidgetRef ref) {
+    // final theme = Theme.of(context);
+//
+    // return CloudCard(
+      // child: InkWell(
+        // onTap: () => _handleTap(context, ref),
+        // onLongPress: () => _handleLongPress(context, ref),
+        // child: Column(
+          // crossAxisAlignment: CrossAxisAlignment.stretch,
+          // children: [
+            // ClipRRect(
+              // borderRadius:
+                  // const BorderRadius.vertical(top: Radius.circular(12)),
+              // child: Hero(
+                // tag: document['photoUrl'],
+                // child: ExtendedImage.network(
+                  // document['photoUrl'],
+                  // fit: BoxFit.cover,
+                  // cache: true,
+                // ),
+              // ),
+            // ),
+            // Expanded(
+              // flex: 3,
+              // child: Padding(
+                // padding: const EdgeInsets.all(12),
+                // child: Column(
+                  // mainAxisAlignment: MainAxisAlignment.center,
+                  // children: [
+                    // Text(
+                      // document["name"],
+                      // maxLines: 2,
+                      // overflow: TextOverflow.ellipsis,
+                      // style: cardTitle.copyWith(
+                        // fontWeight: FontWeight.w500,
+                      // ),
+                      // textAlign: TextAlign.center,
+                    // ),
+                    // const SizedBox(height: 8),
+                    // Text(
+                      // '${document["price"]} EGP',
+                      // style: theme.textTheme.labelMedium?.copyWith(
+                        // color: theme.primaryColor,
+                        // fontWeight: FontWeight.w600,
+                      // ),
+                    // ),
+                  // ],
+                // ),
+              // ),
+            // ),
+          // ],
+        // ),
+      // ),
+    // );
+  // }
+//
+  // void _handleLongPress(BuildContext context, WidgetRef ref) {
+    // final router = ref.read(cacheState.notifier);
+    // router.chanageCollectionName(document["storeId"]);
+    // router.chanageDocId(document["productId"]);
+    // router.routeSates();
+    // ref.invalidate(getProductDetail);
+    // context.push('/EditProduct');
+  // }
+// 
+  // void _handleTap(BuildContext context, WidgetRef ref) {
+    // final router = ref.read(cacheState.notifier);
+    // router.chanageCollectionName(document["storeId"]);
+    // router.chanageDocId(document["productId"]);
+    // router.routeSates();
+// 
+    // ref.invalidate(getProductDetail);
+    // context.push('/DetaliPage');
+  // }
+// }
+// 

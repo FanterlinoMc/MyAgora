@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shimmer/shimmer.dart'; // Add this package for loading effects
 
+import '../../Widgets/card.dart';
 import '../../Widgets/text-styles.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/streams_providers.dart';
@@ -62,8 +63,8 @@ class _FeedContent extends StatelessWidget {
                 padding: EdgeInsets.only(top: kIsWeb ? 0 : 25),
                 child: HomeColumnView(),
               ),
-              expandedHeight: 80,
-              collapsedHeight: 100,
+              expandedHeight: 100,
+              collapsedHeight: 120,
               floating: true,
               elevation: 2,
             ),
@@ -94,15 +95,18 @@ class _PostCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return CloudCard(
+      width: 500,
+      height: 620,
+      outlined: true,
       margin: const EdgeInsets.symmetric(
         horizontal: 12,
         vertical: 6,
       ),
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      // elevation: 2,
+      // shape: RoundedRectangleBorder(
+      // borderRadius: BorderRadius.circular(12),
+      // ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

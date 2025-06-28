@@ -123,7 +123,7 @@ class CartProvider extends ChangeNotifier {
   }
 
 //
-  chnageProductproductPhotoUrl(String value) {
+  chnageProductPhotoUrl(String value) {
     _productPhotoUrl = (value);
   }
 
@@ -133,14 +133,14 @@ class CartProvider extends ChangeNotifier {
   }
 
 //
-  chnageUserName(String? value) {
+  chnageStoreName(String? value) {
     _storeName = (value)!;
   }
 
 //
-  chnageStoreNumber(String value) {
-    // _storeNumber = (value);
-  }
+
+
+
 //
   chnageProductId(String value) {
     _productId = (value);

@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../Widgets/card.dart';
+
 class ProductRowView extends StatelessWidget {
   const ProductRowView({
     super.key,
@@ -24,19 +26,21 @@ class ProductRowView extends StatelessWidget {
             return const Center(child: Text("No Product found"));
           }
           return SizedBox(
-            height: 40,
+            height: 50,
             width: size.width,
             child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   Expanded(
-                    child: Card(
+                    child: CloudCard(
+                      outlined: true,
+                      height: 40, width: double.infinity,
                       // color: appBarColor,
                       child: InkWell(
                         onTap: () async {
                           router.chanageRouterId(val.docs[0]["storeId"]);
-                          router
-                              .chanagesubRouterId(val.docs[0]["productType0"]);
+                          router.chanagesubRouterId(
+                              val.docs[0]["productType0"]);
                           router.routeSates();
 
                           context.push(
@@ -53,13 +57,14 @@ class ProductRowView extends StatelessWidget {
                     ),
                   ),
                   Expanded(
-                    child: Card(
-                      // color: appBarColor,
+                    child: CloudCard(
+                      height: 40, width: double.infinity,
+                      outlined: true, // color: appBarColor,
                       child: InkWell(
                         onTap: () async {
                           router.chanageRouterId(val.docs[0]["storeId"]);
-                          router
-                              .chanagesubRouterId(val.docs[0]["productType1"]);
+                          router.chanagesubRouterId(
+                              val.docs[0]["productType1"]);
                           router.routeSates();
 
                           context.push(
@@ -76,13 +81,15 @@ class ProductRowView extends StatelessWidget {
                     ),
                   ),
                   Expanded(
-                    child: Card(
-                      // color: appBarColor,
+                    child: CloudCard(
+                      outlined: true,
+                      height: 40,
+                      width: double.infinity, // color: appBarColor,
                       child: InkWell(
                         onTap: () async {
                           router.chanageRouterId(val.docs[0]["storeId"]);
-                          router
-                              .chanagesubRouterId(val.docs[0]["productType2"]);
+                          router.chanagesubRouterId(
+                              val.docs[0]["productType2"]);
                           router.routeSates();
 
                           context.push(

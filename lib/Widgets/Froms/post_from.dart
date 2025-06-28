@@ -7,6 +7,7 @@ import 'package:responsive_framework/responsive_framework.dart';
 
 import '../../helpers/media_uploader.dart';
 import '../button.dart';
+import '../card.dart';
 import '../coming_soon.dart';
 import '../text-styles.dart';
 import '../text_filed.dart';
@@ -121,13 +122,9 @@ class _ProductState extends State<AddPost> {
                             // Post Preview Section
                             if (_uploadedImageUrl != null ||
                                 _description.text.isNotEmpty)
-                              Card(
-                                elevation: 4,
+                              CloudCard(
                                 margin:
                                     const EdgeInsets.symmetric(horizontal: 16),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
                                 child: Padding(
                                   padding: const EdgeInsets.all(16),
                                   child: Column(
@@ -161,7 +158,7 @@ class _ProductState extends State<AddPost> {
                                                   BorderRadius.circular(8),
                                               child: Image.network(
                                                 _uploadedImageUrl!,
-                                                height: 200,
+                                                height: 150,
                                                 width: double.infinity,
                                                 fit: BoxFit.cover,
                                               ),
@@ -215,9 +212,10 @@ class _ProductState extends State<AddPost> {
                               )
                             else
                               CloudButton(
-                                color: validators.isDescriptionValid
-                                    ? Colors.green
-                                    : appBarColor,
+                                isPrimary: false,
+                                // color: validators.isDescriptionValid
+                                // ? Colors.green
+                                // : appBarColor,
                                 name: "Post",
                                 onPressed: () async {
                                   if (!validators.isDescriptionValid) {
@@ -256,7 +254,7 @@ class _ProductState extends State<AddPost> {
                                     );
                                     _clearForm();
                                     // Refresh the posts list
-                                    await ref.refresh(productPro);
+                                    ref.refresh(productPro);
                                   } catch (e) {
                                     _showFeedback(
                                       context,

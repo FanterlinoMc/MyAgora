@@ -37,7 +37,7 @@ class _AddBusinessState extends State<AddBusiness> {
 
   final TextEditingController _businessAdress = TextEditingController();
 
-  final TextEditingController _businessEmail = TextEditingController();
+  
 
   final TextEditingController _webAdress = TextEditingController();
 
@@ -58,7 +58,7 @@ class _AddBusinessState extends State<AddBusiness> {
     _city.dispose();
     _businessPhone.dispose();
     _businessAdress.dispose();
-    _businessEmail.dispose();
+
     _webAdress.dispose();
     _businessName.dispose();
     _workingHours.dispose();
@@ -174,6 +174,7 @@ class _AddBusinessState extends State<AddBusiness> {
                             MediaUploader(
                               storageFolder: 'business',
                               onUploadSuccess: (String url) {
+                                store.upoadPhoto(url);
                                 // Handle the download URL
                                 print('File uploaded: $url');
                               },
@@ -185,16 +186,19 @@ class _AddBusinessState extends State<AddBusiness> {
                                 'gif'
                               ],
                             ),
-                            CloudButton(
-                              color: _isFormValid(validators)
-                                  ? Colors.green
-                                  : appBarColor,
-                              name: "Next",
-                              onPressed:
-                                 () => _handleSubmit(store, context)
-                            ,
+                            const SizedBox(height: 12),
+                            Padding(
+                              padding: const EdgeInsets.all(8.0),
+                              child: CloudButton(margin: EdgeInsets.all(15),
+                                isPrimary: true,
+                                // color: _isFormValid(validators)
+                                // ? Colors.green
+                                // : appBarColor,
+                                name: "Next",
+                                onPressed: () => _handleSubmit(store, context),
+                              ),
                             ),
-                            const SignOutButton(),
+                            //  const SignOutButton(),
                           ],
                         ),
                       ),

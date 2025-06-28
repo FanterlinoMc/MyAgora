@@ -18,7 +18,7 @@ class ProductWidget extends StatelessWidget {
         return checkOut.when(
           data: (QuerySnapshot value) {
             final productPrice =
-                value.docs.isNotEmpty ? value.docs[0]['price'] : 0.0;
+                value.docs.isNotEmpty ? value.docs[0]["price"] : 0.0;
             final formattedPrice =
                 intl.NumberFormat.currency(symbol: '\$', decimalDigits: 2)
                     .format(productPrice);
@@ -26,83 +26,75 @@ class ProductWidget extends StatelessWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Card(
-                  elevation: 2,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: SizedBox(
-                                width: 100,
-                                height: 100,
-                                child: ExtendedImage.network(
-                                  value.docs[0]["photoUrl"],
-                                  fit: BoxFit.cover,
-                                  loadStateChanged: (state) {
-                                    if (state.extendedImageLoadState ==
-                                        LoadState.loading) {
-                                      return const Center(
-                                        child: CircularProgressIndicator(),
-                                      );
-                                    }
-                                    return null;
-                                  },
+                Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: SizedBox(
+                              width: 180,
+                              height: 180,
+                              child: ExtendedImage.network(
+                                value.docs[0]["photoUrl"],
+                                fit: BoxFit.cover,
+                                loadStateChanged: (state) {
+                                  if (state.extendedImageLoadState ==
+                                      LoadState.loading) {
+                                    return const Center(
+                                      child: CircularProgressIndicator(),
+                                    );
+                                  }
+                                  return null;
+                                },
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 15),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.spaceAround,
+                              children: [
+                                const SizedBox(height: 80),
+                                Text(
+                                  value.docs[0]['name'],
+                                  style: headingMedium.copyWith(fontSize: 20),
                                 ),
-                              ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  value.docs[0]['description'] ??
+                                      'No description available',
+                                  style: bodySmall.copyWith(fontSize: 14),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  formattedPrice,
+                                  style: bodyLarge.copyWith(
+                                    fontSize: 20,
+                                    color: Theme.of(context).primaryColor,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    value.docs[0]['name'],
-                                    style: headingMedium,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    value.docs[0]['description'] ??
-                                        'No description available',
-                                    style: bodySmall,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    formattedPrice,
-                                    style: bodyLarge.copyWith(
-                                      color: Theme.of(context).primaryColor,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('TOTAL', style: headingMedium),
-                    Text(formattedPrice, style: headingMedium),
-                  ],
                 ),
               ],
             );
           },
           error: (error, stackTrace) => Text('Error: $error'),
-          loading: () => const CircularProgressIndicator(),
+          loading: () => const Center(child: CircularProgressIndicator()),
         );
       },
 

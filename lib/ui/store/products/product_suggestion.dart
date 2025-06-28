@@ -112,7 +112,7 @@ class _ProductList extends StatelessWidget {
                 ? 2
                 : size.width < 1000
                     ? 3
-                    :3),
+                    : 3),
         childAspectRatio: isHorizontal ? 01.5 : 0.66,
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
@@ -133,7 +133,7 @@ class _ProductList extends StatelessWidget {
     return Align(
       alignment: Alignment.topCenter,
       child: Padding(
-        padding: EdgeInsets.all(size.width * 0.01),
+        padding: EdgeInsets.all(size.width * 0.0),
         child: SizedBox(
           width: size.width,
           height: size.height * 0.07,
@@ -145,7 +145,7 @@ class _ProductList extends StatelessWidget {
 
   Widget buildHeader(Size size) {
     return Padding(
-      padding: EdgeInsets.all(size.width * 0.01),
+      padding: EdgeInsets.all(size.width * 0.0),
       child: Align(
         alignment: Alignment.topCenter,
         child: SizedBox(
@@ -242,7 +242,7 @@ class _ProductCard extends ConsumerWidget {
             document["photoUrl"] ?? "No Info",
             cache: true,
           ),
-          fit: BoxFit.cover,
+          fit: BoxFit.fill,
         ),
       ),
     );

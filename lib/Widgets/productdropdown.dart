@@ -37,6 +37,7 @@ class _ProductSuggestonPro extends State<ProductSuggestonPro> {
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
                         CloudButton(
+                          isPrimary: false,
                           // style: OutlinedButton.styleFrom(
                           //     backgroundColor: appBarColor,
                           //     foregroundColor: Colors.white),
@@ -52,6 +53,7 @@ class _ProductSuggestonPro extends State<ProductSuggestonPro> {
                           },
                         ),
                         CloudButton(
+                          isPrimary: false,
                           name: value.docs[index]["productType1"],
                           onPressed: () {
                             WriteCache.setString(
@@ -62,6 +64,7 @@ class _ProductSuggestonPro extends State<ProductSuggestonPro> {
                           },
                         ),
                         CloudButton(
+                          isPrimary: false,
                           name: value.docs[index]["productType2"],
                           onPressed: () {
                             WriteCache.setString(
@@ -75,7 +78,7 @@ class _ProductSuggestonPro extends State<ProductSuggestonPro> {
                     );
                   });
             },
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const SizedBox.shrink(),
             error: (value, erorr) {
               return const Center(
                 child: Text("No data available"),

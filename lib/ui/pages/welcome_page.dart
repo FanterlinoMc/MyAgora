@@ -95,9 +95,7 @@ class _OpeningViewState extends State<OpeningView> {
                       await changeUserNotifer.changeUserid(
                         await ReadCache.getString(key: "uid"),
                       );
-
                       changeUserNotifer.saveChanageUser();
-
                       context.go('/');
                     },
                     child: Text(

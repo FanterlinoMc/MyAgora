@@ -77,7 +77,7 @@ class _MediaUploaderState extends State<MediaUploader> {
     final task = FirebaseStorage.instance
         .ref()
         .child('${widget.storageFolder}/$fileName')
-        .putData(widget.updateUpload ?? fileBytes);
+        .putData(fileBytes);
 
     _listenToUploadTask(task);
   }
@@ -92,7 +92,7 @@ class _MediaUploaderState extends State<MediaUploader> {
     final task = FirebaseStorage.instance
         .ref()
         .child('${widget.storageFolder}/$fileName')
-        .putFile(File(widget.updateUpload ?? croppedFile.path));
+        .putFile(File(croppedFile.path));
 
     _listenToUploadTask(task);
   }
@@ -104,17 +104,31 @@ class _MediaUploaderState extends State<MediaUploader> {
             (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
         setState(() => _progress = progress);
 
-        if (progress == 100) {
+        if (snapshot.state == TaskState.success) {
           snapshot.ref.getDownloadURL().then((url) {
             widget.onUploadSuccess(url);
             setState(() {
               _isUploading = false;
               _progress = 0;
             });
+            // Show success feedback
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Upload successful!')),
+              );
+            }
           });
         }
       },
-      onError: (error) => _showError('Upload failed: $error'),
+      onError: (error) {
+        _showError('Upload failed: $error');
+        // Show error feedback
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Upload failed: $error')),
+          );
+        }
+      },
       cancelOnError: true,
     );
   }
@@ -142,6 +156,12 @@ class _MediaUploaderState extends State<MediaUploader> {
       _isUploading = false;
       _progress = 0;
     });
+    // Show error feedback
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    }
   }
 
   @override

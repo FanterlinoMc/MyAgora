@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:clowdstores/Widgets/text-styles.dart';
 import 'package:clowdstores/helpers/streams_providers.dart';
 import 'package:clowdstores/providers/delivery_fee.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../../Widgets/adaptive_appbar.dart';
+import '../../Widgets/button.dart';
+import '../../Widgets/card.dart';
 import '../../helpers/change_notifiiers.dart';
-import 'widgets/checkout_shipping.dart';
 import 'widgets/product_widget.dart';
 
 class CheckOut extends StatefulWidget {
@@ -26,11 +30,13 @@ class _CheckOutState extends State<CheckOut> {
   final TextEditingController nameController = TextEditingController();
   final TextEditingController phoneController = TextEditingController();
   final TextEditingController addressController = TextEditingController();
-  final TextEditingController cardNumberController = TextEditingController();
-  final TextEditingController expiryDateController = TextEditingController();
-  final TextEditingController cvcController = TextEditingController();
+  // final TextEditingController cardNumberController = TextEditingController();
+  // final TextEditingController expiryDateController = TextEditingController();
+  // final TextEditingController cvcController = TextEditingController();
   final bool _saveCardData = false;
   bool _isPlacingOrder = false;
+  bool _showNameError = false;
+  Timer? _debounce;
 
   @override
   void initState() {
@@ -51,12 +57,13 @@ class _CheckOutState extends State<CheckOut> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     nameController.dispose();
     phoneController.dispose();
     addressController.dispose();
-    cardNumberController.dispose();
-    expiryDateController.dispose();
-    cvcController.dispose();
+    // cardNumberController.dispose();
+    // expiryDateController.dispose();
+    // cvcController.dispose();
     super.dispose();
   }
 
@@ -92,20 +99,20 @@ class _CheckOutState extends State<CheckOut> {
 
   String? _validateFields(WidgetRef ref) {
     final checkout = ref.read(checkoutProvider);
-    if (checkout.nameController.text.isEmpty) {
+    if (nameController.text.isEmpty) {
       return 'Please enter your name';
     }
-    if (checkout.phoneController.text.isEmpty) {
+    if (phoneController.text.isEmpty) {
       return 'Please enter your phone number';
     }
     if ((ref.read(deliveryFeeProvider).customerAddressAr ??
-            checkout.addressController.text)
+            addressController.text)
         .isEmpty) {
       return 'Please enter your delivery address';
     }
-    if (checkout.cardNumberController.text.isEmpty) {
-      return 'Please enter card details';
-    }
+    // if (cardNumberController.text.isEmpty) {
+    // return 'Please enter card details';
+    // }
     return null;
   }
 
@@ -144,7 +151,7 @@ class _CheckOutState extends State<CheckOut> {
 
     try {
       final delivery = ref.read(getDelivery);
-      final checkoutData = await ref.read(getCheckOut.future);
+      final checkoutData = await ref.watch(getCheckOut.future);
       final checkout = ref.read(checkoutProvider);
       final deliveryFee = ref.read(deliveryFeeProvider);
 
@@ -161,13 +168,13 @@ class _CheckOutState extends State<CheckOut> {
       delivery.changeUserLgn(deliveryFee.customerLng);
 
       // Update product information
-      delivery.changeName(checkoutData.docs[0]['name']);
-      delivery.changePrice(checkoutData.docs[0]['price'].toString());
-      delivery.changPhotoUrl(checkoutData.docs[0]['photoUrl']);
-      delivery.changeProductId(checkoutData.docs[0]['productId']);
-      delivery.changeStoreId(checkoutData.docs[0]['storeId']);
-      delivery.changeDescription(checkoutData.docs[0]['description']);
-      delivery.changeProductType(checkoutData.docs[0]['productType']);
+      delivery.changeName(checkoutData.docs[0]['name'] ?? "");
+      delivery.changePrice((checkoutData.docs[0]['price'] ?? 0.0).toString());
+      delivery.changPhotoUrl(checkoutData.docs[0]['photoUrl'] ?? "");
+      delivery.changeProductId(checkoutData.docs[0]['productId'] ?? "");
+      delivery.changeStoreId(checkoutData.docs[0]['storeId'] ?? "");
+      delivery.changeDescription(checkoutData.docs[0]['description'] ?? "");
+      delivery.changeProductType(checkoutData.docs[0]['productType'] ?? "");
 
       // Set store location
       delivery.changeLatitude(checkoutData.docs[0]['lattitude'] ?? 0.0);
@@ -175,7 +182,11 @@ class _CheckOutState extends State<CheckOut> {
       delivery.changeCity("Cairo");
       delivery
           .changeStore(checkoutData.docs[0]['storeName'] ?? "Unknown Store");
-      delivery.changeStorephotoUrl(checkoutData.docs[0]['storephotoUrl']);
+      delivery.changeStorephotoUrl(checkoutData.docs[0]['storephotoUrl'] ?? "");
+
+      //set customer infotmation
+      delivery.changeUserName(nameController.text);
+      delivery.changeUserPhone(phoneController.text);
 
       // Set initial order status
       delivery.changeOrderStatus('Pending');
@@ -254,137 +265,37 @@ class _CheckOutState extends State<CheckOut> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const AdaptiveAppBar(
-        title: Text('Payment'),
+        title: Text('CheckOut'),
         elevation: 0,
       ),
-      // floatingActionButton: FloatingActionButton.extended(
-      // onPressed: () => _showOrderSummary(context),
-      // label: const Text('View Summary'),
-      // icon: const Icon(Icons.receipt_long),
-      // ),
       body: Consumer(
         builder: (context, ref, child) {
           final deliveryNotifier = ref.watch(deliveryFeeProvider);
-          final smallScreen = MediaQuery.of(context).size.width < 600;
+          final screenWidth = MediaQuery.of(context).size.width;
+          final isMobile = screenWidth < 600;
+          final contentWidth = isMobile ? double.infinity : 500.0;
 
-          return Center(
-            child: SizedBox(
-              height: double.infinity,
-              width: smallScreen ? 600 : 600,
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: ExpansionPanelList(
-                    expandedHeaderPadding: EdgeInsets.zero,
-                    expansionCallback: (int index, bool isExpanded) {
-                      _handlePanelExpansion(index);
-                    },
-                    children: [
-                      ExpansionPanel(
-                        headerBuilder: (context, isExpanded) {
-                          return ListTile(
-                            title: const Text('Product'),
-                            onTap: () => _handlePanelSnap(0),
-                          );
-                        },
-                        body: Column(
-                          children: [
-                            const ProductWidget(),
-                            Padding(
-                              padding: const EdgeInsets.all(16.0),
-                              child: ElevatedButton(
-                                onPressed: () => _handleNextPanel(0),
-                                child: const Text('NEXT: SHIPPING'),
-                              ),
-                            ),
-                          ],
-                        ),
-                        isExpanded: _isExpanded[0],
-                      ),
-                      ExpansionPanel(
-                        headerBuilder: (context, isExpanded) {
-                          return ListTile(
-                            title: const Text('Shipping'),
-                            onTap: () => _handlePanelSnap(1),
-                          );
-                        },
-                        body: Column(
-                          children: [
-                            const CheckoutShipping(),
-                            // _buildShippingStep(deliveryNotifier).content,
-                            Padding(
-                              padding: const EdgeInsets.all(16.0),
-                              child: ElevatedButton(
-                                onPressed: () => _handleNextPanel(2),
-                                child: const Text('NEXT: CONFIRM'),
-                              ),
-                            ),
-                          ],
-                        ),
-                        isExpanded: _isExpanded[1],
-                      ),
-                      // ExpansionPanel(
-                      // headerBuilder: (context, isExpanded) {
-                      // return ListTile(
-                      // title: const Text('Payment'),
-                      // onTap: () => _handlePanelSnap(2),
-                      // );
-                      // },
-                      // body: Column(
-                      // children: [
-                      // const CheckoutPayment(),
-                      // Padding(
-                      // padding: const EdgeInsets.all(16.0),
-                      // child: ElevatedButton(
-                      // onPressed: () => _handleNextPanel(2),
-                      // child: const Text('NEXT: CONFIRM'),
-                      // ),
-                      // ),
-                      // ],
-                      // ),
-                      // isExpanded: _isExpanded[2],
-                      // ),
-                      ExpansionPanel(
-                        headerBuilder: (context, isExpanded) {
-                          return ListTile(
-                            title: const Text('Confirm'),
-                            onTap: () => _handlePanelSnap(3),
-                          );
-                        },
-                        body: Column(
-                          children: [
-                            _buildConfirmStep(deliveryNotifier, ref).content,
-                            Padding(
-                              padding: const EdgeInsets.all(16.0),
-                              child: ElevatedButton(
-                                onPressed: _isPlacingOrder
-                                    ? null
-                                    : () => _handleOrderConfirmation(ref),
-                                child: _isPlacingOrder
-                                    ? const Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          SizedBox(
-                                            width: 20,
-                                            height: 20,
-                                            child: CircularProgressIndicator(
-                                                strokeWidth: 2),
-                                          ),
-                                          SizedBox(width: 12),
-                                          Text('PLACING ORDER...'),
-                                        ],
-                                      )
-                                    : const Text('PLACE ORDER'),
-                              ),
-                            ),
-                          ],
-                        ),
-                        isExpanded: _isExpanded[3],
-                      ),
-                    ],
-                  ),
+          return CloudCard(
+            height: double.infinity,
+            width: isMobile ? double.infinity : 600,
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              children: [
+                // Product Step
+                Text('Product', style: headingMedium),
+                const SizedBox(height: 8),
+                const ProductWidget(),
+
+                Text('Confirm', style: headingMedium),
+                const SizedBox(height: 8),
+                _buildConfirmStep(deliveryNotifier, ref).content,
+                const SizedBox(height: 16),
+                CloudButton(
+                  isPrimary: true,
+                  name: "Confirm Order",
+                  onPressed: () => _handleOrderConfirmation(ref),
                 ),
-              ),
+              ],
             ),
           );
         },
@@ -400,69 +311,206 @@ class _CheckOutState extends State<CheckOut> {
       error: (_, __) => 0.0,
     );
 
-    return Step(
-      title: const Text('Confirm'),
-      content: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Order Summary', style: headingMedium),
-              const Divider(),
-              checkoutData.when(
-                data: (value) => _buildSummaryRow('Product Price',
-                    '${value.docs[0]['price'].toStringAsFixed(2)} EGP'),
-                loading: () => const CircularProgressIndicator(),
-                error: (_, __) => const Text('Error loading product price'),
-              ),
-              _buildSummaryRow(
-                  'Delivery Fee', deliveryNotifier.formattedDeliveryFee),
-              _buildSummaryRow('Distance',
-                  '${deliveryNotifier.distanceKm.toStringAsFixed(1)} km'),
-              const Divider(),
-              _buildSummaryRow(
-                'Total Amount',
-                '${totalAmount.toStringAsFixed(2)} EGP',
-                isTotal: true,
-              ),
-              const SizedBox(height: 16),
-              Text('Delivery Information', style: headingMedium),
-              const Divider(),
-              _buildSummaryRow('Name', nameController.text ?? ""),
-              _buildSummaryRow('Phone', phoneController.text),
-              _buildSummaryRow('Address',
-                  deliveryNotifier.customerAddressAr ?? addressController.text),
-              const SizedBox(height: 16),
-              Text('Payment Information', style: headingMedium),
-              const Divider(),
-              // _buildSummaryRow(
-              // 'Card',
-              // // '**** **** **** ${cardNumberController.text.isNotEmpty ? cardNumberController.text.substring(cardNumberController.text.length - 4) : ''}',
-              // ),
-            ],
+    // Checklist items
+    final List<_ChecklistItem> checklist = [
+      _ChecklistItem(
+        label: 'Enter your name',
+        isComplete: nameController.text.isNotEmpty,
+        errorText: _showNameError ? 'Name is required' : null,
+        input: TextFormField(
+          controller: nameController,
+          decoration: InputDecoration(
+            labelText: 'Name',
+            errorText: _showNameError ? 'Please enter your fanter' : null,
           ),
+          onChanged: (val) {
+            setState(() => _showNameError = val.isEmpty);
+          },
         ),
       ),
-      // isActive: _currentStep == 3,
-    );
-  }
+      _ChecklistItem(
+        label: 'Enter your phone number',
+        isComplete: phoneController.text.isNotEmpty,
+        input: TextFormField(
+          controller: phoneController,
+          decoration: const InputDecoration(labelText: 'Phone Number'),
+        ),
+      ),
+      _ChecklistItem(
+        label: 'Enter your delivery address',
+        isComplete:
+            (deliveryNotifier.customerAddressAr ?? addressController.text)
+                .isNotEmpty,
+        input: TextFormField(
+          controller: addressController,
+          decoration: InputDecoration(
+            hintText: 'Enter your complete address',
+            prefixIcon: const Icon(Icons.location_on),
+            suffixIcon: deliveryNotifier.isLoading
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: Padding(
+                      padding: EdgeInsets.all(8.0),
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : IconButton(
+                    icon: Icon(
+                      deliveryNotifier.error != null
+                          ? Icons.error
+                          : deliveryNotifier.customerAddressAr != null
+                              ? Icons.check_circle
+                              : Icons.my_location,
+                      color: deliveryNotifier.error != null
+                          ? Colors.red
+                          : deliveryNotifier.customerAddressAr != null
+                              ? Colors.green
+                              : null,
+                    ),
+                    onPressed: () async {
+                      // Get current location
+                      final position = await Geolocator.getCurrentPosition();
+                      deliveryNotifier.setCustomerLocation(
+                        position.latitude,
+                        position.longitude,
+                      );
+                      // Optionally autofill address field
+                      if (deliveryNotifier.customerAddressAr != null) {
+                        addressController.text =
+                            deliveryNotifier.customerAddressAr!;
+                      }
+                    },
+                  ),
+            errorText: deliveryNotifier.error,
+          ),
+          maxLines: 2,
+          validator: (value) {
+            if (value?.isEmpty ?? true) return 'Please enter your address';
+            if (deliveryNotifier.error != null) return deliveryNotifier.error;
+            return null;
+          },
+          onChanged: (address) {
+            if (_debounce?.isActive ?? false) _debounce!.cancel();
+            _debounce = Timer(const Duration(milliseconds: 600), () async {
+              if (address.isNotEmpty) {
+                await deliveryNotifier.setCustomerAddressBySearch(address);
+              }
+            });
+          },
+        ),
+      ),
+      // _ChecklistItem(
+      // label: 'Enter your card number',
+      // isComplete: cardNumberController.text.isNotEmpty,
+      // input: TextFormField(
+      // controller: cardNumberController,
+      // decoration: const InputDecoration(labelText: 'Card Number'),
+      // ),
+      // ),
+    ];
 
-  Widget _buildSummaryRow(String label, String value, {bool isTotal = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Step(
+      title: const Text('Confirm'),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: isTotal ? headingMedium : bodyMedium),
-          Text(
-            value,
-            style: isTotal
-                ? headingMedium.copyWith(color: Theme.of(context).primaryColor)
-                : bodyLarge,
+          Text('Please complete the following steps:', style: headingMedium),
+          const SizedBox(height: 8),
+          ...checklist.map((item) => _ChecklistTile(item: item)),
+          const SizedBox(height: 16),
+          Text('Order Summary', style: headingMedium),
+          const Divider(),
+          checkoutData.when(
+            data: (value) => _buildSummaryRow('Product Price',
+                '${value.docs[0]['price'].toStringAsFixed(2)} EGP'),
+            loading: () => const CircularProgressIndicator(),
+            error: (_, __) => const Text('Error loading product price'),
+          ),
+          _buildSummaryRow(
+              'Delivery Fee', deliveryNotifier.formattedDeliveryFee),
+          _buildSummaryRow('Distance',
+              '${deliveryNotifier.distanceKm.toStringAsFixed(1)} km'),
+          const Divider(),
+          _buildSummaryRow(
+            'Total Amount',
+            '${totalAmount.toStringAsFixed(2)} EGP',
+            isTotal: true,
           ),
         ],
       ),
     );
   }
+}
+
+class _ChecklistItem {
+  final String label;
+  final bool isComplete;
+  final String? errorText;
+  final Widget input;
+  _ChecklistItem({
+    required this.label,
+    required this.isComplete,
+    this.errorText,
+    required this.input,
+  });
+}
+
+class _ChecklistTile extends StatelessWidget {
+  final _ChecklistItem item;
+  const _ChecklistTile({required this.item});
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(
+              item.isComplete
+                  ? Icons.check_circle
+                  : Icons.radio_button_unchecked,
+              color: item.isComplete ? Colors.green : Colors.grey,
+              size: 20,
+            ),
+            const SizedBox(width: 8),
+            Text(item.label,
+                style: TextStyle(
+                  color: item.isComplete ? Colors.green : Colors.black,
+                  fontWeight: FontWeight.w500,
+                )),
+          ],
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 28.0, top: 4, bottom: 8),
+          child: item.input,
+        ),
+        if (item.errorText != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 28.0, bottom: 8),
+            child: Text(
+              item.errorText!,
+              style: const TextStyle(color: Colors.red, fontSize: 12),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+Widget _buildSummaryRow(String label, String value, {bool isTotal = false}) {
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: isTotal ? headingMedium : bodyMedium),
+        Text(
+          value,
+          style:
+              isTotal ? headingMedium.copyWith(color: primaryColor) : bodyLarge,
+        ),
+      ],
+    ),
+  );
 }

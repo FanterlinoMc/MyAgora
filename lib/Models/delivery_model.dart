@@ -74,7 +74,7 @@ class DeliveryModel {
       'longitude': longitude,
       'userName': userName,
       'userPhone': userPhone,
-      'userAdrees': useraddress,
+      'useraddress': useraddress,
       'userLat': userLat,
       'userLgn': userLgn,
       'pickUp': pickUp,

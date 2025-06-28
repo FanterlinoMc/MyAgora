@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Widgets/card.dart';
 import 'package:clowdstores/Widgets/grid_delegate.dart';
 import 'package:clowdstores/Widgets/text-styles.dart';
 import 'package:clowdstores/helpers/change_notifiiers.dart';
@@ -88,12 +89,12 @@ class _StoreCard extends ConsumerWidget {
       child: ScaleAnimation(
         duration: const Duration(milliseconds: 300),
         child: FadeInAnimation(
-          child: Card(
-            clipBehavior: Clip.antiAlias,
-            elevation: 2,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+          child: CloudCard(
+            // clipBehavior: Clip.antiAlias,
+            // elevation: 2,
+            // shape: RoundedRectangleBorder(
+            // borderRadius: BorderRadius.circular(12),
+            // ),
             child: InkWell(
               onTap: () => _handleStoreTap(context, ref),
               child: Column(
@@ -101,7 +102,7 @@ class _StoreCard extends ConsumerWidget {
                 children: [
                   _StoreImage(
                     url: store["photoUrl"],
-                    height: isSmallScreen ? 120 : 120,
+                    height: isSmallScreen ? 150 : 150,
                     width: isSmallScreen ? 120 : 150,
                   ),
                   Padding(

@@ -1,10 +1,13 @@
 import 'package:cache_manager/core/write_cache_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Widgets/button.dart';
 import 'package:clowdstores/helpers/change_notifiiers.dart';
 import 'package:clowdstores/helpers/streams_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../../Widgets/card.dart';
 
 class ProductRow extends StatefulWidget {
   Function()? onRefresh;
@@ -32,7 +35,13 @@ class _ProductRowState extends State<ProductRow> {
       return product.when(
         data: (QuerySnapshot val) {
           if (val.docs.isEmpty) {
-            return const Center(child: Text("No Product found"));
+            return Center(
+              child: CloudButton(
+                name: "add Product",
+                isPrimary: true,
+                onPressed: () => context.push("/ProductType"),
+              ),
+            );
           }
           return SizedBox(
             height: 50,
@@ -41,7 +50,10 @@ class _ProductRowState extends State<ProductRow> {
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
                   Expanded(
-                    child: Card(
+                    child: CloudCard(
+                      outlined: true,
+                      height: 40,
+                      width: double.infinity,
                       child: InkWell(
                         child: Center(
                           child: Text(
@@ -70,14 +82,17 @@ class _ProductRowState extends State<ProductRow> {
 
                             ref.invalidate(getProducts);
 
-//}subRouteId
+                            //}subRouteId
                           }
                         },
                       ),
                     ),
                   ),
                   Expanded(
-                    child: Card(
+                    child: CloudCard(
+                      outlined: true,
+                      height: 40,
+                      width: double.infinity,
                       child: InkWell(
                         child: Center(
                           child: Text(
@@ -112,7 +127,10 @@ class _ProductRowState extends State<ProductRow> {
                     ),
                   ),
                   Expanded(
-                    child: Card(
+                    child: CloudCard(
+                      outlined: true,
+                      height: 40,
+                      width: double.infinity,
                       child: InkWell(
                         child: Center(
                           child: Text(

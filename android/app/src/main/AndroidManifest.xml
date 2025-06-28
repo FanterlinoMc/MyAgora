@@ -8,7 +8,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
      <application
-        android:label="CloudeStorez"
+        android:label="CloudeStores"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -50,7 +50,7 @@
            android:screenOrientation="portrait"
            android:theme="@style/Theme.AppCompat.Light.NoActionBar"/>
         <meta-data android:name="com.google.android.geo.API_KEY"
-               android:value="AIzaSyAgRcqW1bk8ooZK_EybkkxMWM3tkOLumBI"/>
+               android:value="AIzaSyBqpmZhkLniNlbRwxqAxsa-Mwv37bTXUng"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
 

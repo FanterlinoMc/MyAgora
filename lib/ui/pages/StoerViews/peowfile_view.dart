@@ -67,7 +67,7 @@ class _ProfileContent extends StatelessWidget {
                   constraints: BoxConstraints(
                     maxWidth: isDesktop ? size.width : 500,
                   ),
-                  padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
+                  padding: EdgeInsets.all(isSmallScreen ? 10 : 15),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -75,9 +75,9 @@ class _ProfileContent extends StatelessWidget {
                         searchInfo:
                             storeData.docs[0].data() as Map<String, dynamic>,
                       ),
-                      SizedBox(height: isSmallScreen ? 16 : 24),
+                      SizedBox(height: isSmallScreen ? 5 : 10),
                       const ProductRowView(),
-                      SizedBox(height: isSmallScreen ? 16 : 24),
+                      SizedBox(height: isSmallScreen ? 5 : 10),
                       _buildAboutSection(context, isSmallScreen),
                     ],
                   ),

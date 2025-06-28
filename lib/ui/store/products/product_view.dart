@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../Widgets/adaptive_appbar.dart';
+import '../../../Widgets/button.dart';
+import '../../../Widgets/card.dart';
 import '../../../Widgets/text-styles.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
@@ -28,8 +30,17 @@ class ProductView extends ConsumerWidget {
             data: (QuerySnapshot value) {
               if (value.docs.isEmpty) {
                 return SliverToBoxAdapter(
-                  child: Center(
-                    child: Text(localizations.noStores),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      const SizedBox(height: 250),
+                      Text(localizations.noStores),
+                      CloudButton(
+                        name: "add Product",
+                        isPrimary: true,
+                        onPressed: () => context.push("/AddProduct"),
+                      ),
+                    ],
                   ),
                 );
               }
@@ -51,7 +62,9 @@ class ProductView extends ConsumerWidget {
               );
             },
             loading: () => const SliverToBoxAdapter(
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(
+                child: CircularProgressIndicator(),
+              ),
             ),
             error: (error, stack) => SliverToBoxAdapter(
               child: Center(
@@ -77,11 +90,7 @@ class _ProductCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
 
-    return Card(
-      elevation: 4,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+    return CloudCard(
       child: InkWell(
         onTap: () => _handleTap(context, ref),
         child: Column(

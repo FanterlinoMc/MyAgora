@@ -119,7 +119,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           },
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, stackTrace) => Center(
-            child: CloudButton(
+            child: CloudButton(isPrimary: false,
               name: localizations.refresh,
               onPressed: () => ref.refresh(getMessages),
             ),

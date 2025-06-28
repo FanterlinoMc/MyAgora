@@ -24,7 +24,7 @@ class StoreProvider extends ChangeNotifier {
   String _businessPhone = '';
   String _webAddress = '';
   String _businesaddress = '';
-  String _businessEmail = '';
+
   String _workingHours = '';
   String? _photoUrl;
   late Timestamp onCreated;
@@ -46,7 +46,7 @@ class StoreProvider extends ChangeNotifier {
   String get businessPhone => _businessPhone;
   String get webAddress => _webAddress;
   String get businesaddress => _businesaddress;
-  String get businessEmail => _businessEmail;
+
   String get workingHours => _workingHours;
   String? get photoUrl => _photoUrl;
   double get longitude => _longitude;
@@ -97,12 +97,11 @@ class StoreProvider extends ChangeNotifier {
     }
   }
 
-  void changeBusinessEmail(String value) {
-    if (_businessEmail != value) {
-      _businessEmail = value;
-      _notifyListenersThrottled();
-    }
-  }
+
+
+
+
+
 
   void changeWorkingHours(String value) {
     if (_workingHours != value) {
@@ -272,7 +271,7 @@ class StoreProvider extends ChangeNotifier {
         businessPhone: _businessPhone,
         webAddress: _webAddress,
         businesaddress: _businesaddress,
-        businessEmail: _businessEmail,
+      
         workingHours: _workingHours,
         longitude: _longitude,
         latitude: _latitude,

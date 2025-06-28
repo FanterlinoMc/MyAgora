@@ -1,3 +1,4 @@
+import 'package:clowdstores/Widgets/adaptive_appbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,13 +11,13 @@ class OrderPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      backgroundColor: Colors.white,
+      appBar: AdaptiveAppBar(
         title: Text("My Orders", style: appBarTitle),
-        backgroundColor: appBarColor,
       ),
       body: Consumer(
         builder: (context, ref, child) {
-          final orders = ref.watch(getUserOrders);
+          final orders = ref.watch(getStoreOrders);
           return orders.when(
             data: (value) {
               if (value.docs.isEmpty) {
@@ -123,7 +124,7 @@ class OrderPage extends StatelessWidget {
                               // Delivery info
                               _buildInfoRow(
                                 'Delivery To:',
-                                '${order["userName"]}\n${order["userPhone"]}\n${order["userAdrees"]}',
+                                '${order["userName"]}\n${order["userPhone"]}\n${order["useraddress"]}',
                               ),
                               const SizedBox(height: 12),
                               // _buildInfoRow(

@@ -3,6 +3,15 @@ import 'package:flutter/material.dart';
 
 // Base Colors
 const appBarColor = Color(0xFF082032);
+const Color primaryColor = Color(0xFF0D2136);
+const Color accentColor = Color(0xFF0185cc);
+const Color backgroundColor = Color(0xFFF8F9FA);
+const Color cardColor = Colors.white;
+const Color darkText = Color(0xFF001119);
+const Color conanierText = Color(0xFFe6f6ff);
+const Color lightText = Color(0xFF6C757D);
+const Color lightGreenBackground = Color(0xFFccedff);
+const Color priceCardColor = Color(0xFF66b6d2);
 
 // English Base TextStyle
 const _baseTextStyle = TextStyle(

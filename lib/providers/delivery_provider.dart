@@ -219,13 +219,13 @@ class Delivery with ChangeNotifier {
   Future<bool> placeOrder({required String storeId}) async {
     try {
       // Validate required fields
-      if (_userName.isEmpty || _userPhone.isEmpty || _useraddress.isEmpty) {
-        throw Exception('Please fill in all required fields');
-      }
+      // if (_userName.isEmpty || _userPhone.isEmpty || _useraddress.isEmpty) {
+      // throw Exception('Please fill in all required fields');
+      // }
 
-      if (_userLat == 0.0 || _userLgn == 0.0) {
-        throw Exception('Please select a valid delivery address');
-      }
+      // if (_userLat == 0.0 || _userLgn == 0.0) {
+      // throw Exception('Please select a valid delivery address');
+      // }
 
       final orderNumber = 'ORD-${DateTime.now().millisecondsSinceEpoch}';
       final orderDate = DateTime.now();

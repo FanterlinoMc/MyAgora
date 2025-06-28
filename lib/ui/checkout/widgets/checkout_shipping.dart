@@ -16,250 +16,233 @@ class CheckoutShipping extends ConsumerWidget {
     final deliveryNotifier = ref.watch(deliveryFeeProvider);
     final mapKey = GlobalKey();
 
-    return Form(
-      key: GlobalKey<FormState>(),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Personal Information Section
-          Card(
-            elevation: 2,
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Personal Information', style: headingMedium),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: checkout.nameController,
-                    decoration: InputDecoration(
-                      labelText: 'Full Name',
-                      prefixIcon: const Icon(Icons.person),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    validator: (value) {
-                      if (value?.isEmpty ?? true)
-                        return 'Please enter your name';
-                      return null;
-                    },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Personal Information Section
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Personal Information', style: headingMedium),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: checkout.nameController,
+                decoration: InputDecoration(
+                  labelText: 'Full Name',
+                  prefixIcon: const Icon(Icons.person),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: checkout.phoneController,
-                    decoration: InputDecoration(
-                      labelText: 'Phone Number',
-                      prefixIcon: const Icon(Icons.phone),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    keyboardType: TextInputType.phone,
-                    validator: (value) {
-                      if (value?.isEmpty ?? true)
-                        return 'Please enter your phone number';
-                      return null;
-                    },
-                  ),
-                ],
+                ),
+                validator: (value) {
+                  if (value?.isEmpty ?? true) return 'Please enter your name';
+                  return null;
+                },
               ),
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // Address Section with Map
-          Card(
-            elevation: 2,
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Delivery Address', style: headingMedium),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: checkout.addressController,
-                    decoration: InputDecoration(
-                      hintText: 'Enter your complete address',
-                      prefixIcon: const Icon(Icons.location_on),
-                      suffixIcon: deliveryNotifier.isLoading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: Padding(
-                                padding: EdgeInsets.all(8.0),
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              ),
-                            )
-                          : IconButton(
-                              icon: const Icon(Icons.my_location),
-                              onPressed: () async {
-                                //addressController.clear();
-                                // Get current location
-                                final position =
-                                    await Geolocator.getCurrentPosition();
-                                deliveryNotifier.setCustomerLocation(
-                                  position.latitude,
-                                  position.longitude,
-                                );
-
-                                deliveryNotifier.setCustomerLocation(
-                                  position.latitude,
-                                  position.longitude,
-                                );
-
-                                checkout.addressController.text !=
-                                    deliveryNotifier.customerAddressAr;
-                              },
-                            ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    maxLines: 2,
-                    onChanged: (address) {
-                      // You might want to add a debounce here to prevent excessive calls
-                      Future.delayed(const Duration(milliseconds: 900),
-                          () async {
-                        if (address == checkout.addressController.text) {
-                          if (address.isNotEmpty) {
-                            await deliveryNotifier
-                                .setCustomerAddressBySearch(address);
-                          }
-                        }
-                      });
-                    },
-                    // if (address.isNotEmpty ) {
-                    // await deliveryNotifier
-                    // .setCustomerAddressBySearch(address);
-                    // }
-                    // },
-                    validator: (value) {
-                      if (value?.isEmpty ?? true)
-                        return 'Please enter your address';
-                      return null;
-                    },
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: checkout.phoneController,
+                decoration: InputDecoration(
+                  labelText: 'Phone Number',
+                  prefixIcon: const Icon(Icons.phone),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  const SizedBox(height: 16),
+                ),
+                keyboardType: TextInputType.phone,
+                validator: (value) {
+                  if (value?.isEmpty ?? true)
+                    return 'Please enter your phone number';
+                  return null;
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
 
-                  // Map View Button
-                  ElevatedButton(
-                    onPressed: () {
-                      showDialog(
-                        context: context,
-                        builder: (BuildContext context) {
-                          return MapDialog(
-                            deliveryNotifier: deliveryNotifier,
-                            mapKey: mapKey,
-                            onAddressUpdated: (newLat, newLng, newAddress) {
-                              checkout.addressController.text = newAddress;
-                              deliveryNotifier.setCustomerLocation(
-                                  newLat, newLng);
-                              deliveryNotifier
-                                  .setCustomerAddressBySearch(newAddress);
-                            },
-                          );
+        // Address Section with Map
+        Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Delivery Address', style: headingMedium),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: checkout.addressController,
+                decoration: InputDecoration(
+                  hintText: 'Enter your complete address',
+                  prefixIcon: const Icon(Icons.location_on),
+                  suffixIcon: deliveryNotifier.isLoading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: Padding(
+                            padding: EdgeInsets.all(8.0),
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                        )
+                      : IconButton(
+                          icon: const Icon(Icons.my_location),
+                          onPressed: () async {
+                            //addressController.clear();
+                            // Get current location
+                            final position =
+                                await Geolocator.getCurrentPosition();
+                            deliveryNotifier.setCustomerLocation(
+                              position.latitude,
+                              position.longitude,
+                            );
+
+                            deliveryNotifier.setCustomerLocation(
+                              position.latitude,
+                              position.longitude,
+                            );
+
+                            checkout.addressController.text !=
+                                deliveryNotifier.customerAddressAr;
+                          },
+                        ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                maxLines: 2,
+                onChanged: (address) {
+                  // You might want to add a debounce here to prevent excessive calls
+                  Future.delayed(const Duration(milliseconds: 900), () async {
+                    if (address == checkout.addressController.text) {
+                      if (address.isNotEmpty) {
+                        await deliveryNotifier
+                            .setCustomerAddressBySearch(address);
+                      }
+                    }
+                  });
+                },
+                // if (address.isNotEmpty ) {
+                // await deliveryNotifier
+                // .setCustomerAddressBySearch(address);
+                // }
+                // },
+                validator: (value) {
+                  if (value?.isEmpty ?? true)
+                    return 'Please enter your address';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
+
+              // Map View Button
+              ElevatedButton(
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (BuildContext context) {
+                      return MapDialog(
+                        deliveryNotifier: deliveryNotifier,
+                        mapKey: mapKey,
+                        onAddressUpdated: (newLat, newLng, newAddress) {
+                          checkout.addressController.text = newAddress;
+                          deliveryNotifier.setCustomerLocation(newLat, newLng);
+                          deliveryNotifier
+                              .setCustomerAddressBySearch(newAddress);
                         },
                       );
                     },
-                    child: const Text('View on Map'),
-                  ),
+                  );
+                },
+                child: const Text('View on Map'),
+              ),
 
-                  // Address Confirmation
-                  if (deliveryNotifier.customerAddressAr != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16.0),
-                      child: Card(
-                        color: Colors.green.shade50,
-                        child: Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+              // Address Confirmation
+              if (deliveryNotifier.customerAddressAr != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 16.0),
+                  child: Card(
+                    color: Colors.green.shade50,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
                             children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.check_circle,
-                                      color: Colors.green),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Confirmed Address',
-                                    style: headingMedium.copyWith(
-                                        color: Colors.green),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
+                              const Icon(Icons.check_circle,
+                                  color: Colors.green),
+                              const SizedBox(width: 8),
                               Text(
-                                deliveryNotifier.customerAddressAr!,
-                                style: bodyLarge,
-                              ),
-                              const Divider(),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text('Estimated Distance:',
-                                      style: bodyMedium),
-                                  Text(
-                                    '${deliveryNotifier.distanceKm.toStringAsFixed(1)} km',
-                                    style: bodyLarge.copyWith(
-                                        fontWeight: FontWeight.bold),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text('Delivery Fee:', style: bodyMedium),
-                                  Text(
-                                    deliveryNotifier.formattedDeliveryFee,
-                                    style: bodyLarge.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                      color: Theme.of(context).primaryColor,
-                                    ),
-                                  ),
-                                ],
+                                'Confirmed Address',
+                                style:
+                                    headingMedium.copyWith(color: Colors.green),
                               ),
                             ],
                           ),
-                        ),
-                      ),
-                    ),
-
-                  if (deliveryNotifier.error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 16.0),
-                      child: Card(
-                        color: Colors.red.shade50,
-                        child: Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Row(
+                          const SizedBox(height: 8),
+                          Text(
+                            deliveryNotifier.customerAddressAr!,
+                            style: bodyLarge,
+                          ),
+                          const Divider(),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Icon(Icons.error_outline,
-                                  color: Colors.red),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  deliveryNotifier.error!,
-                                  style: bodyMedium.copyWith(color: Colors.red),
+                              Text('Estimated Distance:', style: bodyMedium),
+                              Text(
+                                '${deliveryNotifier.distanceKm.toStringAsFixed(1)} km',
+                                style: bodyLarge.copyWith(
+                                    fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('Delivery Fee:', style: bodyMedium),
+                              Text(
+                                deliveryNotifier.formattedDeliveryFee,
+                                style: bodyLarge.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(context).primaryColor,
                                 ),
                               ),
                             ],
                           ),
-                        ),
+                        ],
                       ),
                     ),
-                ],
-              ),
-            ),
+                  ),
+                ),
+
+              if (deliveryNotifier.error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 16.0),
+                  child: Card(
+                    color: Colors.red.shade50,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.error_outline, color: Colors.red),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              deliveryNotifier.error!,
+                              style: bodyMedium.copyWith(color: Colors.red),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

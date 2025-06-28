@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
+import '../../Widgets/card.dart';
 import '../../Widgets/coming_soon.dart';
 import '../../Widgets/text-styles.dart';
 import '../../helpers/change_notifiiers.dart';
@@ -25,6 +26,9 @@ class HomeColumnView extends StatelessWidget {
             children: [
               ResponsiveRowColumnItem(
                 child: Card(
+                  // width: 100,
+                  // height: 40,
+                  // outlined: true,
                   child: InkWell(
                     onTap: () {
                       showDialog(
@@ -44,7 +48,9 @@ class HomeColumnView extends StatelessWidget {
                             color: Colors.tealAccent,
                             size: 17,
                           ),
-                          Text(localizations.pets, style: bodyMedium),
+                          Text(localizations.pets,
+                              style: bodyMedium.copyWith(
+                                  fontWeight: FontWeight.bold)),
                         ],
                       ),
                     ),
@@ -53,6 +59,9 @@ class HomeColumnView extends StatelessWidget {
               ),
               ResponsiveRowColumnItem(
                 child: Card(
+                  // width: 100,
+                  // height: 40,
+                  // outlined: true,
                   child: InkWell(
                     onTap: () {
                       showDialog(
@@ -72,7 +81,9 @@ class HomeColumnView extends StatelessWidget {
                             size: 17,
                             color: Colors.greenAccent,
                           ),
-                          Text(localizations.hotAndNew, style: bodyMedium)
+                          Text(localizations.hotAndNew,
+                              style: bodyMedium.copyWith(
+                                  fontWeight: FontWeight.bold)),
                         ],
                       ),
                     ),
@@ -81,6 +92,9 @@ class HomeColumnView extends StatelessWidget {
               ),
               ResponsiveRowColumnItem(
                 child: Card(
+                  // width: 100,
+                  // height: 40,
+                  // outlined: true,
                   child: InkWell(
                     onTap: () {
                       router.chanageRandomString("Fashion");
@@ -98,7 +112,9 @@ class HomeColumnView extends StatelessWidget {
                             size: 17,
                             color: Colors.pink,
                           ),
-                          Text(localizations.fashion, style: bodyMedium),
+                          Text(localizations.fashion,
+                              style: bodyMedium.copyWith(
+                                  fontWeight: FontWeight.bold)),
                         ],
                       ),
                     ),
@@ -117,6 +133,9 @@ class HomeColumnView extends StatelessWidget {
             children: [
               ResponsiveRowColumnItem(
                 child: Card(
+                  // width: 100,
+                  // height: 40,
+                  // outlined: true,
                   child: InkWell(
                     onTap: () {
                       router.chanageRandomString("Tech Stores");
@@ -137,7 +156,9 @@ class HomeColumnView extends StatelessWidget {
                             size: 17,
                             color: Colors.blue,
                           ),
-                          Text(localizations.techStores, style: bodyMedium),
+                          Text(localizations.techStores,
+                              style: bodyMedium.copyWith(
+                                  fontWeight: FontWeight.bold)),
                         ],
                       ),
                     ),
@@ -146,6 +167,9 @@ class HomeColumnView extends StatelessWidget {
               ),
               ResponsiveRowColumnItem(
                 child: Card(
+                  // width: 100,
+                  // height: 40,
+                //  outlined: true,
                   child: InkWell(
                     onTap: () async {
                       router.chanageRandomString("Cinema");
@@ -166,7 +190,9 @@ class HomeColumnView extends StatelessWidget {
                             size: 17,
                             color: Colors.amber,
                           ),
-                          Text(localizations.cinema, style: bodyMedium),
+                          Text(localizations.cinema,
+                              style: bodyMedium.copyWith(
+                                  fontWeight: FontWeight.bold)),
                         ],
                       ),
                     ),
