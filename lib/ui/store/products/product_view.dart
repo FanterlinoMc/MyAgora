@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../Widgets/adaptive_appbar.dart';
-import '../../../Widgets/button.dart';
 import '../../../Widgets/card.dart';
 import '../../../Widgets/text-styles.dart';
 import '../../../helpers/change_notifiiers.dart';
@@ -23,23 +22,25 @@ class ProductView extends ConsumerWidget {
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          AdaptiveSliverAppBar(
+          AdaptiveAppBar(
+            isSliver: true,
             title: Text(localizations.shopSmart),
           ),
           products.when(
             data: (QuerySnapshot value) {
               if (value.docs.isEmpty) {
-                return SliverToBoxAdapter(
+                return
+                SliverToBoxAdapter(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       const SizedBox(height: 250),
                       Text(localizations.noStores),
-                      CloudButton(
-                        name: "add Product",
-                        isPrimary: true,
-                        onPressed: () => context.push("/AddProduct"),
-                      ),
+                      // CloudButton(
+                      // name: "add Product",
+                      // isPrimary: true,
+                      // onPressed: () => context.push("/AddProduct"),
+                      // ),
                     ],
                   ),
                 );
@@ -50,7 +51,7 @@ class ProductView extends ConsumerWidget {
                   maxCrossAxisExtent: 300.0,
                   mainAxisSpacing: 10.0,
                   crossAxisSpacing: 10.0,
-                  childAspectRatio: 0.8,
+                  childAspectRatio: 0.7,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (BuildContext context, int index) {
@@ -107,12 +108,15 @@ class _ProductCard extends ConsumerWidget {
                     document['photoUrl'],
                     fit: BoxFit.cover,
                     cache: true,
+                    width: 150,
+                    height: 180,
+                    // fit: BoxFit.cover,
                   ),
                 ),
               ),
             ),
             Expanded(
-              flex: 2,
+              flex: 1,
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
@@ -120,7 +124,7 @@ class _ProductCard extends ConsumerWidget {
                   children: [
                     Text(
                       document["name"],
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: cardTitle.copyWith(
                         fontWeight: FontWeight.w500,
@@ -130,6 +134,7 @@ class _ProductCard extends ConsumerWidget {
                     const SizedBox(height: 8),
                     Text(
                       '${document["price"]} EGP',
+                      overflow: TextOverflow.fade,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: theme.primaryColor,
                         fontWeight: FontWeight.w600,

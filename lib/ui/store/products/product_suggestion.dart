@@ -88,7 +88,7 @@ class _ProductList extends StatelessWidget {
           else
             Flexible(
               child: SizedBox(
-                height: size.height * 0.7,
+                height: size.height,
                 width: size.width,
                 child: _buildGridView(context),
               ),
@@ -108,12 +108,12 @@ class _ProductList extends StatelessWidget {
         context: context,
         type: GridType.compact,
         crossAxisCount: giredCount ??
-            (size.width < 600
+            (size.width > 600
                 ? 2
-                : size.width < 1000
+                : size.width > 600
                     ? 3
                     : 3),
-        childAspectRatio: isHorizontal ? 01.5 : 0.66,
+        childAspectRatio: isHorizontal ? 01.5 : 0.9,
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
       ),
@@ -123,8 +123,8 @@ class _ProductList extends StatelessWidget {
       itemBuilder: (context, index) => _ProductCard(
         document: snapshot.docs[index],
         index: index,
-        width: isHorizontal ? 160 : kFixedCardWidth,
-        height: isHorizontal ? 180 : kFixedCardHeight,
+        width: isHorizontal ? 175 : kFixedCardWidth,
+        height: isHorizontal ? 250 : kFixedCardHeight,
       ),
     );
   }
@@ -133,10 +133,10 @@ class _ProductList extends StatelessWidget {
     return Align(
       alignment: Alignment.topCenter,
       child: Padding(
-        padding: EdgeInsets.all(size.width * 0.0),
+        padding: const EdgeInsets.only(top: 10),
         child: SizedBox(
           width: size.width,
-          height: size.height * 0.07,
+          height: size.height * 0.05,
           child: const ProductSuggestonPro(),
         ),
       ),
@@ -145,12 +145,12 @@ class _ProductList extends StatelessWidget {
 
   Widget buildHeader(Size size) {
     return Padding(
-      padding: EdgeInsets.all(size.width * 0.0),
+      padding: const EdgeInsets.only(top: 10),
       child: Align(
         alignment: Alignment.topCenter,
         child: SizedBox(
           width: size.width,
-          height: size.height * 0.07,
+          height: size.height * 0.05,
           child: const ProductSuggestonPro(),
         ),
       ),
@@ -189,36 +189,17 @@ class _ProductCard extends ConsumerWidget {
               child: SlideAnimation(
                 horizontalOffset: 50.0,
                 child: FadeInAnimation(
-                  child: Container(
-                    width: width,
-                    height: height,
-                    constraints: BoxConstraints(
-                      maxWidth: constraints.maxWidth,
-                      maxHeight: constraints.maxHeight,
-                    ),
-                    decoration: BoxDecoration(
-                      color: theme.cardColor,
-                      borderRadius: BorderRadius.circular(kBorderRadius),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      children: [
-                        Expanded(
-                          flex: 1,
-                          child: buildProductImage(),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: buildProductInfo(context, isSmall),
-                        ),
-                      ],
-                    ),
+                  child: Column(
+                    children: [
+                      Expanded(
+                        flex: 1,
+                        child: buildProductImage(),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: buildProductInfo(context, isSmall),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -230,22 +211,32 @@ class _ProductCard extends ConsumerWidget {
   }
 
   Widget buildProductImage() {
-    return Container(
-      height: 100,
-      width: 170,
-      decoration: BoxDecoration(
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(kBorderRadius),
-        ),
-        image: DecorationImage(
-          image: ExtendedNetworkImageProvider(
-            document["photoUrl"] ?? "No Info",
-            cache: true,
-          ),
-          fit: BoxFit.fill,
-        ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: ExtendedImage.network(
+        document["photoUrl"] ?? "No Info",
+        cache: true,
+        width: 200,
+        height: 200,
+        fit: BoxFit.cover,
       ),
     );
+    // Container(
+    // height: 120,
+    // width: 170,
+    // decoration: BoxDecoration(
+    // borderRadius: const BorderRadius.vertical(
+    // top: Radius.circular(kBorderRadius),
+    // ),
+    // image: DecorationImage(
+    // image: ExtendedNetworkImageProvider(
+    // document["photoUrl"] ?? "No Info",
+    // cache: true,
+    // ),
+    // fit: BoxFit.cover,
+    // ),
+    // ),
+    // );
   }
 
   Widget buildProductInfo(BuildContext context, bool isSmall) {
@@ -259,7 +250,7 @@ class _ProductCard extends ConsumerWidget {
       children: [
         Text(
           document["name"],
-          maxLines: 2,
+          maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleSmall?.copyWith(
             fontSize: titleSize,

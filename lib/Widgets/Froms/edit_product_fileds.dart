@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Widgets/adaptive_appbar.dart';
 import 'package:clowdstores/helpers/media_uploader.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -65,6 +66,7 @@ class _EditProductFildsState extends State<EditProductFilds> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: const AdaptiveAppBar(),
       body: Consumer(
         builder: (BuildContext context, ref, child) {
           final product = ref.read(productPro);
@@ -78,8 +80,10 @@ class _EditProductFildsState extends State<EditProductFilds> {
                 final originalData = data.data() as Map<String, dynamic>;
                 _name.text = originalData["name"] ?? "";
                 _description.text = originalData["description"] ?? "";
-                _price.text = originalData["price"] ?? "";
-                _quantity.text = originalData["quantity"] ?? "";
+                _price.text = originalData["price"] != null
+                    ? originalData["price"].toString()
+                    : "";
+                _quantity.text = originalData["quantity"].toString() ?? "";
                 _productTypeController.text = originalData["productType"] ?? "";
 
                 final requiredFields = [
@@ -165,7 +169,7 @@ class _EditProductFildsState extends State<EditProductFilds> {
                                 ),
                                 const SizedBox(height: 20),
                                 MyTextfiled(
-                                  // keyboardType: TextInputType.number,
+                                  keyboardType: TextInputType.number,
                                   controller: _price,
                                   onChanged: (value) =>
                                       product.changePrice(value),

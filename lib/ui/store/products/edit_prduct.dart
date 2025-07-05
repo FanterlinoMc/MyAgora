@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Widgets/text-styles.dart';
 import 'package:clowdstores/ui/pages/profile/product_row.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
@@ -6,9 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../Widgets/card.dart';
-import '../../../Widgets/grid_delegate.dart';
-import '../../../Widgets/text-styles.dart';
 import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/responsive.dart';
 import '../../../helpers/streams_providers.dart';
 
 class EditProduct extends ConsumerStatefulWidget {
@@ -50,9 +50,25 @@ class _EditProductState extends ConsumerState<EditProduct> {
   Widget build(BuildContext context) {
     final products = ref.watch(getProducts);
     final router = ref.read(cacheState.notifier);
-    final size = MediaQuery.of(context).size.width < 600;
+    final isSmall = MediaQuery.of(context).size.width <= 350;
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit Products')),
+      appBar: AppBar(
+        title: const Text('Edit Products'),
+        leading: const SizedBox.shrink(),
+        centerTitle: true,
+        actions: [
+          IconButton(
+            onPressed: () {
+              context.push(
+                '/AddProduct',
+              );
+            },
+            icon: const Icon(Icons.add),
+            iconSize: 30,
+            color: primaryColor,
+          ),
+        ],
+      ),
       body: Column(
         children: [
           ProductRow(
@@ -66,108 +82,129 @@ class _EditProductState extends ConsumerState<EditProduct> {
                   return const Center(child: Text('No products found'));
                 }
                 return GridView.builder(
-                  padding: const EdgeInsets.all(16),
-                  gridDelegate: ResponsiveGridConfiguration.forScreen(
-                    context: context,
-                    type: GridType.compact,
-                    crossAxisCount: (size ? 2 : 7),
-                    childAspectRatio: size ? 66 : .85,
-                    mainAxisSpacing: 5,
-                    crossAxisSpacing: 5,
+                  padding: ResponsiveHelper.responsivePadding(context,
+                      small: 6, large: 16),
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: isSmall ? 180.0 : 300.0,
+                    mainAxisSpacing: isSmall ? 2.0 : 5.0,
+                    crossAxisSpacing: isSmall ? 2.0 : 5.0,
+                    childAspectRatio: isSmall ? 0.50 : 0.60,
                   ),
                   itemCount: value.docs.length,
                   itemBuilder: (context, index) {
                     final doc = value.docs[index];
                     final data = doc.data() as Map<String, dynamic>;
                     return CloudCard(
-                      width: 200,
-                      height: 190,
+                      width:
+                          ResponsiveHelper.responsiveValue(context, 120, 175),
+                      height:
+                          ResponsiveHelper.responsiveValue(context, 180, 250),
                       child: Padding(
-                        padding: const EdgeInsets.all(12.0),
+                        padding: EdgeInsets.all(isSmall ? 6.0 : 12.0),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             ClipRRect(
-                              borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(12)),
+                              borderRadius: BorderRadius.vertical(
+                                  top: Radius.circular(isSmall ? 8 : 12)),
                               child: Hero(
                                 tag: data['photoUrl'],
                                 child: ExtendedImage.network(
                                   data['photoUrl'],
                                   fit: BoxFit.cover,
                                   cache: true,
-                                  height: 130,
-                                  width: 200,
+                                  height: ResponsiveHelper.responsiveValue(
+                                      context, 90, 180),
+                                  width: ResponsiveHelper.responsiveValue(
+                                      context, 120, 175),
                                 ),
                               ),
                             ),
+                            SizedBox(height: isSmall ? 4 : 8),
                             Text(
                               data['name'] ?? 'No Name',
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.bold, fontSize: 16),
-                              maxLines: 2,
+                              style: bodyMedium.copyWith(
+                                  fontSize: ResponsiveHelper.fontSize(
+                                      context, 12, 14)),
+                              maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            const SizedBox(height: 8),
+                            SizedBox(height: isSmall ? 1 : 2),
                             Text(
                               data['description'] ?? 'No Description',
-                              maxLines: 3,
+                              maxLines: 1,
                               overflow: TextOverflow.ellipsis,
+                              style: bodySmall.copyWith(
+                                  fontSize: ResponsiveHelper.fontSize(
+                                      context, 10, 12)),
                             ),
                             const Spacer(),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
+                            Wrap(
+                              alignment: WrapAlignment.spaceAround,
+                              runAlignment: WrapAlignment.spaceBetween,
+                              spacing: 2,
                               children: [
-                                IconButton(
-                                  icon: const Icon(Icons.edit,
-                                      color: Colors.blue),
-                                  onPressed: () {
-                                    router
-                                        .chanageCollectionName(doc["storeId"]);
-                                    router.chanageDocId(doc["productId"]);
-                                    router.routeSates();
-                                    context.push('/EditProductFilds',
-                                        extra: doc);
-                                  },
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 12.0),
+                                  child: IconButton(
+                                    icon: Icon(Icons.edit,
+                                        color: Colors.blue,
+                                        size: ResponsiveHelper.responsiveValue(
+                                            context, 18, 24)),
+                                    onPressed: () {
+                                      router.chanageCollectionName(
+                                          doc["storeId"]);
+                                      router.chanageDocId(doc["productId"]);
+                                      router.routeSates();
+                                      context.push('/EditProductFilds',
+                                          extra: doc);
+                                    },
+                                  ),
                                 ),
-                                IconButton(
-                                  icon: const Icon(Icons.delete,
-                                      color: Colors.red),
-                                  onPressed: () async {
-                                    final confirm = await showDialog<bool>(
-                                      context: context,
-                                      builder: (context) => AlertDialog(
-                                        title: const Text('Delete Product'),
-                                        content: const Text(
-                                            'Are you sure you want to delete this product?'),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () =>
-                                                Navigator.of(context)
-                                                    .pop(false),
-                                            child: const Text('Cancel'),
-                                          ),
-                                          TextButton(
-                                            onPressed: () =>
-                                                Navigator.of(context).pop(true),
-                                            child: const Text('Delete',
-                                                style: TextStyle(
-                                                    color: Colors.red)),
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                    if (confirm == true) {
-                                      await FirebaseFirestore.instance
-                                          .collection('product')
-                                          .doc(data['storeId'])
-                                          .collection('product')
-                                          .doc(data['productId'])
-                                          .delete();
-                                      ref.refresh(getProducts);
-                                    }
-                                  },
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 15.0),
+                                  child: IconButton(
+                                    icon: Icon(Icons.delete,
+                                        color: Colors.red,
+                                        size: ResponsiveHelper.responsiveValue(
+                                            context, 18, 24)),
+                                    onPressed: () async {
+                                      final confirm = await showDialog<bool>(
+                                        context: context,
+                                        builder: (context) => AlertDialog(
+                                          title: const Text('Delete Product'),
+                                          content: const Text(
+                                              'Are you sure you want to delete this product?'),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.of(context)
+                                                      .pop(false),
+                                              child: const Text('Cancel'),
+                                            ),
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.of(context)
+                                                      .pop(true),
+                                              child: const Text('Delete',
+                                                  style: TextStyle(
+                                                      color: Colors.red)),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                      if (confirm == true) {
+                                        await FirebaseFirestore.instance
+                                            .collection('product')
+                                            .doc(data['storeId'])
+                                            .collection('product')
+                                            .doc(data['productId'])
+                                            .delete();
+                                        ref.refresh(getProducts);
+                                      }
+                                    },
+                                  ),
                                 ),
                               ],
                             ),
@@ -258,15 +295,15 @@ class _EditProductState extends ConsumerState<EditProduct> {
     // ref.invalidate(getProductDetail);
     // context.push('/EditProduct');
   // }
-// 
+//
   // void _handleTap(BuildContext context, WidgetRef ref) {
     // final router = ref.read(cacheState.notifier);
     // router.chanageCollectionName(document["storeId"]);
     // router.chanageDocId(document["productId"]);
     // router.routeSates();
-// 
+//
     // ref.invalidate(getProductDetail);
     // context.push('/DetaliPage');
   // }
 // }
-// 
+//

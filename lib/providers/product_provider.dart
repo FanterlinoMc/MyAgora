@@ -19,7 +19,7 @@ class ProductProvider with ChangeNotifier {
   late String _store = "";
 
   late String _description = "";
-  late String _price = "";
+  late double _price = 0;
   dynamic _photoUrl = "";
   late String _storephotoUrl = "";
   late String _productType = "";
@@ -27,7 +27,7 @@ class ProductProvider with ChangeNotifier {
   late String _storeId = "";
   late String _productId = "";
 
-  late String _quantity = "";
+  late double _quantity =0;
   late double _latitude = 0;
   late double _longitude = 0;
 
@@ -38,7 +38,7 @@ class ProductProvider with ChangeNotifier {
   String get storeName => _store;
 
   String get description => _description;
-  String get price => _price;
+  double get price => _price;
   String get productType => _productType;
 
   dynamic get photoUrl => _photoUrl;
@@ -46,7 +46,7 @@ class ProductProvider with ChangeNotifier {
   String get storeId => _storeId;
   String get productId => _productId;
 
-  String get quantity => _quantity;
+  double get quantity => _quantity;
   double get latitude => _latitude;
   double get longitude => _longitude;
 
@@ -77,14 +77,14 @@ class ProductProvider with ChangeNotifier {
   }
 
   changePrice(String value) {
-    _price = (value);
-    // double.parse(value);
+  //  _price = (value);
+    double.parse(value);
     notifyListeners();
   }
 
   changeQuantity(String value) {
-    _quantity = (value);
-    // double.parse(value);
+  //  _quantity = (value);
+    double.parse(value);
     notifyListeners();
   }
 
@@ -113,7 +113,7 @@ class ProductProvider with ChangeNotifier {
   productCheck() {
     if (_name.isEmpty &&
         _description.isEmpty &&
-        _price.isEmpty &&
+        _price.isNaN &&
         _photoUrl.isEmpty) {
       ClowdSliverAppBar()
           .showSnackBar(message: "Please enter complete product details");

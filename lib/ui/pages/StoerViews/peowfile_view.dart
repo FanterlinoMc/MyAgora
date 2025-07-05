@@ -4,7 +4,6 @@ import 'package:extended_image/extended_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../Widgets/text-styles.dart';
 import '../../../helpers/change_notifiiers.dart';
@@ -50,42 +49,50 @@ class _ProfileContent extends StatelessWidget {
     final isSmallScreen = size.width <= 600;
     final isDesktop = size.width > 1200;
     return Scaffold(
-      appBar: AdaptiveAppBar(
-        title: Text(storeData.docs[0]["businessName"]),
-        elevation: 0,
-      ),
-      body: SingleChildScrollView(
-        child: Center(
-          child: Container(
-            constraints: BoxConstraints(
-              maxWidth: isDesktop ? 500 : 500,
-            ),
-            child: Column(
-              children: [
-                _buildHeroImage(size, isSmallScreen),
-                Container(
+      // appBar: AdaptiveSliverAppBar(
+
+      // ),
+      body: CustomScrollView(
+        slivers: [
+          AdaptiveSliverAppBar(
+            title: Text(storeData.docs[0]["businessName"]),
+          ),
+          SliverList(
+            delegate: SliverChildListDelegate([
+              Center(
+                child: Container(
                   constraints: BoxConstraints(
-                    maxWidth: isDesktop ? size.width : 500,
+                    maxWidth: isDesktop ? 500 : 500,
                   ),
-                  padding: EdgeInsets.all(isSmallScreen ? 10 : 15),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      TextProRowView(
-                        searchInfo:
-                            storeData.docs[0].data() as Map<String, dynamic>,
+                      _buildHeroImage(size, isSmallScreen),
+                      Container(
+                        constraints: BoxConstraints(
+                          maxWidth: isDesktop ? size.width : 500,
+                        ),
+                        padding: EdgeInsets.all(isSmallScreen ? 10 : 15),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            TextProRowView(
+                              searchInfo: storeData.docs[0].data()
+                                  as Map<String, dynamic>,
+                            ),
+                            SizedBox(height: isSmallScreen ? 5 : 10),
+                            const ProductRowView(),
+                            SizedBox(height: isSmallScreen ? 5 : 10),
+                            _buildAboutSection(context, isSmallScreen),
+                          ],
+                        ),
                       ),
-                      SizedBox(height: isSmallScreen ? 5 : 10),
-                      const ProductRowView(),
-                      SizedBox(height: isSmallScreen ? 5 : 10),
-                      _buildAboutSection(context, isSmallScreen),
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ]),
           ),
-        ),
+        ],
       ),
       floatingActionButton:
           !kIsWeb && !isDesktop ? _buildShareButton(context) : null,
@@ -155,8 +162,6 @@ class _ProfileContent extends StatelessWidget {
             label: storeData.docs[0]["city"],
             isSmallScreen: isSmallScreen,
           ),
-          const SizedBox(height: 12),
-          _buildWebAddressRow(context, isSmallScreen),
         ],
       ),
     );
@@ -184,54 +189,6 @@ class _ProfileContent extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  Widget _buildWebAddressRow(BuildContext context, bool isSmallScreen) {
-    final theme = Theme.of(context);
-    final webAddress = storeData.docs[0]["webAddress"];
-
-    return InkWell(
-      onTap: () => _launchWebsite(webAddress),
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          children: [
-            Icon(
-              Icons.language,
-              size: isSmallScreen ? 18 : 20,
-              color: theme.primaryColor,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                webAddress,
-                style: bodyLarge.copyWith(
-                  color: theme.primaryColor,
-                  decoration: TextDecoration.underline,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _launchWebsite(String webAddress) async {
-    try {
-      final url = Uri(
-        scheme: "https",
-        host: webAddress,
-      );
-      if (await canLaunchUrl(url)) {
-        await launchUrl(url);
-      } else {
-        debugPrint('Could not launch $url');
-      }
-    } catch (e) {
-      debugPrint('Error launching website: $e');
-    }
   }
 
   Widget _buildShareButton(BuildContext context) {

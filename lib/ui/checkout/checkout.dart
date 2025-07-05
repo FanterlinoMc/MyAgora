@@ -5,12 +5,12 @@ import 'package:clowdstores/helpers/streams_providers.dart';
 import 'package:clowdstores/providers/delivery_fee.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart';
 
 import '../../Widgets/adaptive_appbar.dart';
 import '../../Widgets/button.dart';
 import '../../Widgets/card.dart';
 import '../../helpers/change_notifiiers.dart';
+import '../../helpers/responsive.dart';
 import 'widgets/product_widget.dart';
 
 class CheckOut extends StatefulWidget {
@@ -275,27 +275,34 @@ class _CheckOutState extends State<CheckOut> {
           final isMobile = screenWidth < 600;
           final contentWidth = isMobile ? double.infinity : 500.0;
 
-          return CloudCard(
-            height: double.infinity,
-            width: isMobile ? double.infinity : 600,
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-              children: [
-                // Product Step
-                Text('Product', style: headingMedium),
-                const SizedBox(height: 8),
-                const ProductWidget(),
+          return Center(
+            child: CloudCard(
+              height: double.infinity,
+              width: isMobile ? double.infinity : 600,
+              child: ListView(
+                padding: ResponsiveHelper.responsivePadding(context,
+                    small: 6, large: 16),
+                children: [
+                  // Product Step
+                  Text('Product', style: headingMedium),
+                  const SizedBox(height: 8),
+                  const ProductWidget(),
 
-                Text('Confirm', style: headingMedium),
-                const SizedBox(height: 8),
-                _buildConfirmStep(deliveryNotifier, ref).content,
-                const SizedBox(height: 16),
-                CloudButton(
-                  isPrimary: true,
-                  name: "Confirm Order",
-                  onPressed: () => _handleOrderConfirmation(ref),
-                ),
-              ],
+                  Text('Confirm', style: headingMedium),
+                  const SizedBox(height: 8),
+                  _buildConfirmStep(deliveryNotifier, ref).content,
+                  const SizedBox(height: 16),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 50, right: 50),
+                    child: CloudButton(
+                      width: 150,
+                      isPrimary: true,
+                      name: "Confirm Order",
+                      onPressed: () => _handleOrderConfirmation(ref),
+                    ),
+                  ),
+                ],
+              ),
             ),
           );
         },
@@ -305,6 +312,7 @@ class _CheckOutState extends State<CheckOut> {
 
   Step _buildConfirmStep(DeliveryFeeNotifier deliveryNotifier, WidgetRef ref) {
     final checkoutData = ref.watch(getCheckOut);
+
     final totalAmount = checkoutData.when(
       data: (value) => value.docs[0]['price'] + deliveryNotifier.deliveryFee,
       loading: () => 0.0,
@@ -341,73 +349,263 @@ class _CheckOutState extends State<CheckOut> {
         isComplete:
             (deliveryNotifier.customerAddressAr ?? addressController.text)
                 .isNotEmpty,
-        input: TextFormField(
-          controller: addressController,
-          decoration: InputDecoration(
-            hintText: 'Enter your complete address',
-            prefixIcon: const Icon(Icons.location_on),
-            suffixIcon: deliveryNotifier.isLoading
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: Padding(
-                      padding: EdgeInsets.all(8.0),
-                      child: CircularProgressIndicator(strokeWidth: 2),
+        input: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextFormField(
+              controller: addressController,
+              decoration: InputDecoration(
+                hintText: 'Enter your complete address',
+                prefixIcon: const Icon(Icons.location_on),
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (deliveryNotifier.isLoading)
+                      const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: Padding(
+                          padding: EdgeInsets.all(8.0),
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                    else ...[
+                      // Clear button
+                      if (deliveryNotifier.customerAddressAr != null ||
+                          addressController.text.isNotEmpty)
+                        IconButton(
+                          icon: const Icon(Icons.clear, color: Colors.grey),
+                          onPressed: () {
+                            addressController.clear();
+                            deliveryNotifier.clearLocation();
+                          },
+                          tooltip: 'Clear address',
+                        ),
+                      // Location button
+                      IconButton(
+                        icon: Icon(
+                          deliveryNotifier.error != null
+                              ? Icons.error
+                              : deliveryNotifier.customerAddressAr != null
+                                  ? Icons.check_circle
+                                  : Icons.my_location,
+                          color: deliveryNotifier.error != null
+                              ? Colors.red
+                              : deliveryNotifier.customerAddressAr != null
+                                  ? Colors.green
+                                  : null,
+                        ),
+                        onPressed: () async {
+                          try {
+                            // Show loading indicator
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2),
+                                    ),
+                                    SizedBox(width: 8),
+                                    Text('Getting your current location...'),
+                                  ],
+                                ),
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
+
+                            // Get current location using the delivery fee provider
+                            final success =
+                                await deliveryNotifier.getCurrentLocation();
+
+                            if (success &&
+                                deliveryNotifier.customerAddressAr != null) {
+                              // Auto-fill address field with resolved address
+                              addressController.text =
+                                  deliveryNotifier.customerAddressAr!;
+
+                              // Show success message
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Row(
+                                      children: [
+                                        const Icon(Icons.check_circle,
+                                            color: Colors.white),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'Location found: ${deliveryNotifier.customerAddressAr}',
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    backgroundColor: Colors.green,
+                                    duration: const Duration(seconds: 3),
+                                  ),
+                                );
+                              }
+                            } else {
+                              // Show error message
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Row(
+                                      children: [
+                                        const Icon(Icons.error_outline,
+                                            color: Colors.white),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            deliveryNotifier.error ??
+                                                'Failed to get location. Please enter address manually.',
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    backgroundColor: Colors.red,
+                                    duration: const Duration(seconds: 4),
+                                    action: SnackBarAction(
+                                      label: 'OK',
+                                      onPressed: () {
+                                        ScaffoldMessenger.of(context)
+                                            .hideCurrentSnackBar();
+                                      },
+                                      textColor: Colors.white,
+                                    ),
+                                  ),
+                                );
+                              }
+                            }
+                          } catch (e) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Row(
+                                    children: [
+                                      const Icon(Icons.error_outline,
+                                          color: Colors.white),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          'Error getting location: ${e.toString()}',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  backgroundColor: Colors.red,
+                                  duration: const Duration(seconds: 4),
+                                ),
+                              );
+                            }
+                          }
+                        },
+                        tooltip: 'Use current location',
+                      ),
+                    ],
+                  ],
+                ),
+                errorText: deliveryNotifier.error,
+              ),
+              maxLines: 2,
+              validator: (value) {
+                if (value?.isEmpty ?? true) return 'Please enter your address';
+                if (deliveryNotifier.error != null)
+                  return deliveryNotifier.error;
+                return null;
+              },
+              onChanged: (address) {
+                // Clear any previous errors when user starts typing
+                if (deliveryNotifier.error != null) {
+                  deliveryNotifier.clearLocation();
+                }
+
+                // If user manually types an address, clear the auto-detected location
+                if (address.isNotEmpty &&
+                    address != deliveryNotifier.customerAddressAr) {
+                  deliveryNotifier.clearLocation();
+                }
+
+                // Debounce address search
+                if (_debounce?.isActive ?? false) _debounce!.cancel();
+                _debounce = Timer(const Duration(milliseconds: 800), () async {
+                  if (address.isNotEmpty && address.length > 3) {
+                    await deliveryNotifier.setCustomerAddressBySearch(address);
+                  }
+                });
+              },
+            ),
+            // Show delivery fee information
+            if (deliveryNotifier.customerAddressAr != null ||
+                deliveryNotifier.distanceKm > 0)
+              Container(
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.blue.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.blue.withOpacity(0.3)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.local_shipping,
+                            size: 16, color: Colors.blue),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Delivery Information',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.blue[700],
+                          ),
+                        ),
+                      ],
                     ),
-                  )
-                : IconButton(
-                    icon: Icon(
-                      deliveryNotifier.error != null
-                          ? Icons.error
-                          : deliveryNotifier.customerAddressAr != null
-                              ? Icons.check_circle
-                              : Icons.my_location,
-                      color: deliveryNotifier.error != null
-                          ? Colors.red
-                          : deliveryNotifier.customerAddressAr != null
-                              ? Colors.green
-                              : null,
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Distance:',
+                          style:
+                              TextStyle(fontSize: 12, color: Colors.grey[600]),
+                        ),
+                        Text(
+                          '${deliveryNotifier.distanceKm.toStringAsFixed(1)} km',
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w500),
+                        ),
+                      ],
                     ),
-                    onPressed: () async {
-                      // Get current location
-                      final position = await Geolocator.getCurrentPosition();
-                      deliveryNotifier.setCustomerLocation(
-                        position.latitude,
-                        position.longitude,
-                      );
-                      // Optionally autofill address field
-                      if (deliveryNotifier.customerAddressAr != null) {
-                        addressController.text =
-                            deliveryNotifier.customerAddressAr!;
-                      }
-                    },
-                  ),
-            errorText: deliveryNotifier.error,
-          ),
-          maxLines: 2,
-          validator: (value) {
-            if (value?.isEmpty ?? true) return 'Please enter your address';
-            if (deliveryNotifier.error != null) return deliveryNotifier.error;
-            return null;
-          },
-          onChanged: (address) {
-            if (_debounce?.isActive ?? false) _debounce!.cancel();
-            _debounce = Timer(const Duration(milliseconds: 600), () async {
-              if (address.isNotEmpty) {
-                await deliveryNotifier.setCustomerAddressBySearch(address);
-              }
-            });
-          },
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Delivery Fee:',
+                          style:
+                              TextStyle(fontSize: 12, color: Colors.grey[600]),
+                        ),
+                        Text(
+                          deliveryNotifier.formattedDeliveryFee,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.blue[700],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
       ),
-      // _ChecklistItem(
-      // label: 'Enter your card number',
-      // isComplete: cardNumberController.text.isNotEmpty,
-      // input: TextFormField(
-      // controller: cardNumberController,
-      // decoration: const InputDecoration(labelText: 'Card Number'),
-      // ),
-      // ),
     ];
 
     return Step(

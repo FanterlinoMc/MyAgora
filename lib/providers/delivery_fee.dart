@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geocoding/geocoding.dart';
+import 'package:geocoding/geocoding.dart' as geocoding;
+import 'package:location/location.dart';
 
 class DeliveryFeeNotifier extends ChangeNotifier {
   double? _storeLat;
@@ -15,6 +17,8 @@ class DeliveryFeeNotifier extends ChangeNotifier {
   // Add new properties for delivery fee status
   String? _error;
   bool _isLoading = false;
+  bool _isUpdatingLocation = false;
+  StreamSubscription<LocationData>? _locationSubscription;
 
   double get storeLat => _storeLat ?? 0;
   double get storeLng => _storeLng ?? 0;
@@ -26,6 +30,12 @@ class DeliveryFeeNotifier extends ChangeNotifier {
   // Add getters
   String? get error => _error;
   bool get isLoading => _isLoading;
+
+  @override
+  void dispose() {
+    _locationSubscription?.cancel();
+    super.dispose();
+  }
 
   void setStoreLocation(double lat, double lng) {
     _storeLat = lat;
@@ -42,11 +52,11 @@ class DeliveryFeeNotifier extends ChangeNotifier {
 
     try {
       // Get coordinates from address
-      List<Location> locations = await locationFromAddress(
+      List<geocoding.Location> locations = await geocoding.locationFromAddress(
         address,
         // Set locale to Egypt/Arabic
       );
-//13th Street. 47 W 13th St, New York13
+
       if (locations.isNotEmpty) {
         _customerLat = locations.first.latitude;
         _customerLng = locations.first.longitude;
@@ -72,6 +82,127 @@ class DeliveryFeeNotifier extends ChangeNotifier {
     }
   }
 
+  /// Get user's current location and calculate delivery fee
+  Future<bool> getCurrentLocation() async {
+    if (_isUpdatingLocation) return false;
+    _isUpdatingLocation = true;
+    _error = null;
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      Location location = Location();
+
+      // Special handling for web platform
+      if (kIsWeb) {
+        try {
+          // Get initial location with a timeout
+          final locationData = await location.getLocation().timeout(
+                const Duration(seconds: 10),
+                onTimeout: () =>
+                    throw TimeoutException('Location request timed out'),
+              );
+          if (locationData.latitude != null && locationData.longitude != null) {
+            _updateLocation(locationData.latitude!, locationData.longitude!);
+            _isLoading = false;
+            notifyListeners();
+            return true;
+          }
+          _error = 'فشل في الحصول على الموقع';
+          _isLoading = false;
+          notifyListeners();
+          return false;
+        } catch (e) {
+          debugPrint('Web location error: $e');
+          _error = 'فشل في الحصول على الموقع';
+          _isLoading = false;
+          notifyListeners();
+          return false;
+        }
+      }
+
+      // Mobile platform handling
+      bool serviceEnabled = await location.serviceEnabled();
+      if (!serviceEnabled) {
+        serviceEnabled = await location.requestService();
+        if (!serviceEnabled) {
+          debugPrint('Location services are disabled');
+          _error = 'خدمات الموقع معطلة';
+          _isLoading = false;
+          notifyListeners();
+          return false;
+        }
+      }
+
+      PermissionStatus permission = await location.hasPermission();
+      if (permission == PermissionStatus.denied) {
+        permission = await location.requestPermission();
+        if (permission != PermissionStatus.granted) {
+          debugPrint('Location permissions are denied');
+          _error = 'تم رفض إذن الموقع';
+          _isLoading = false;
+          notifyListeners();
+          return false;
+        }
+      }
+
+      // Get initial location with timeout
+      final locationData = await location.getLocation().timeout(
+            const Duration(seconds: 10),
+            onTimeout: () =>
+                throw TimeoutException('Location request timed out'),
+          );
+
+      if (locationData.latitude != null && locationData.longitude != null) {
+        _updateLocation(locationData.latitude!, locationData.longitude!);
+
+        // Get Arabic address for current location
+        _customerAddressAr = await getArabicAddress(
+            locationData.latitude!, locationData.longitude!);
+      }
+
+      // Setup location change subscription with error handling
+      _locationSubscription?.cancel();
+      _locationSubscription = location.onLocationChanged
+          .handleError((error) {
+            debugPrint('Location subscription error: $error');
+            _locationSubscription?.cancel();
+          })
+          .timeout(
+            const Duration(seconds: 5),
+            onTimeout: (sink) => sink.addError('Location update timed out'),
+          )
+          .listen(
+            (LocationData event) {
+              if (event.latitude != null && event.longitude != null) {
+                _updateLocation(event.latitude!, event.longitude!);
+              }
+            },
+            onError: (error) {
+              debugPrint('Location listen error: $error');
+            },
+          );
+
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      debugPrint('Location error: $e');
+      _error = 'حدث خطأ في الحصول على الموقع';
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    } finally {
+      _isUpdatingLocation = false;
+    }
+  }
+
+  void _updateLocation(double lat, double lng) {
+    _customerLat = lat;
+    _customerLng = lng;
+    notifyListeners();
+  }
+
   // Get distance in kilometers
   double get distanceKm {
     if (_storeLat == null ||
@@ -94,6 +225,30 @@ class DeliveryFeeNotifier extends ChangeNotifier {
     _customerLat = latitude;
     _customerLng = longitude;
     notifyListeners(); // Important: Notify listeners that the state has changed
+  }
+
+  // Clear location data
+  void clearLocation() {
+    _customerLat = null;
+    _customerLng = null;
+    _customerAddressAr = null;
+    _customerAddressInput = null;
+    _error = null;
+    _locationSubscription?.cancel();
+    notifyListeners();
+  }
+
+  /// Set manual address without geocoding
+  void setManualAddress(String address) {
+    _customerAddressInput = address;
+    _customerAddressAr = address;
+    _error = null;
+    // Keep existing coordinates if available, otherwise set to null
+    if (_customerLat == null || _customerLng == null) {
+      _customerLat = null;
+      _customerLng = null;
+    }
+    notifyListeners();
   }
 }
 
@@ -118,23 +273,29 @@ double calculateDeliveryFee(double distanceKm) {
 
 Future<String> getArabicAddress(double lat, double lng) async {
   try {
-    List<Placemark> placemarks = await placemarkFromCoordinates(
+    List<geocoding.Placemark> placemarks =
+        await geocoding.placemarkFromCoordinates(
       lat,
       lng,
-      // Arabic
     );
+
+    if (placemarks.isEmpty) {
+      return 'العنوان غير متوفر';
+    }
+
     final egyptPlacemark = placemarks.firstWhere(
       (p) =>
           (p.country?.contains('مصر') ?? false) || (p.isoCountryCode == 'EG'),
       orElse: () => placemarks.first,
     );
+
     return [
       egyptPlacemark.street,
       egyptPlacemark.subLocality,
       egyptPlacemark.locality,
       egyptPlacemark.administrativeArea,
       egyptPlacemark.country
-    ].where((e) => e != null && e.isNotEmpty).join(', ');
+    ].where((e) => e != null && e.toString().isNotEmpty).join(', ');
   } catch (e) {
     return 'العنوان غير متوفر';
   }

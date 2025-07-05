@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
-import '../../Widgets/card.dart';
 import '../../Widgets/coming_soon.dart';
 import '../../Widgets/text-styles.dart';
 import '../../helpers/change_notifiiers.dart';
+import '../../helpers/responsive.dart';
 import '../../l10n/app_localizations.dart';
 
 class HomeColumnView extends StatelessWidget {
@@ -38,8 +38,9 @@ class HomeColumnView extends StatelessWidget {
                           });
                     },
                     child: SizedBox(
-                      height: 40,
-                      width: 130,
+                      height: ResponsiveHelper.responsiveValue(context, 40, 40),
+                      width:
+                          ResponsiveHelper.responsiveValue(context, 130, 130),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
@@ -71,8 +72,9 @@ class HomeColumnView extends StatelessWidget {
                           });
                     },
                     child: SizedBox(
-                      height: 40,
-                      width: 100,
+                      height: ResponsiveHelper.responsiveValue(context, 40, 40),
+                      width:
+                          ResponsiveHelper.responsiveValue(context, 100, 100),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
@@ -102,8 +104,9 @@ class HomeColumnView extends StatelessWidget {
                       context.push('/Categories');
                     },
                     child: SizedBox(
-                      height: 40,
-                      width: 100,
+                      height: ResponsiveHelper.responsiveValue(context, 40, 40),
+                      width:
+                          ResponsiveHelper.responsiveValue(context, 100, 100),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
@@ -146,8 +149,9 @@ class HomeColumnView extends StatelessWidget {
                       );
                     },
                     child: SizedBox(
-                      height: 40,
-                      width: 100,
+                      height: ResponsiveHelper.responsiveValue(context, 40, 40),
+                      width:
+                          ResponsiveHelper.responsiveValue(context, 100, 100),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
@@ -169,7 +173,7 @@ class HomeColumnView extends StatelessWidget {
                 child: Card(
                   // width: 100,
                   // height: 40,
-                //  outlined: true,
+                  //  outlined: true,
                   child: InkWell(
                     onTap: () async {
                       router.chanageRandomString("Cinema");
@@ -180,8 +184,9 @@ class HomeColumnView extends StatelessWidget {
                       );
                     },
                     child: SizedBox(
-                      height: 40,
-                      width: 100,
+                      height: ResponsiveHelper.responsiveValue(context, 40, 40),
+                      width:
+                          ResponsiveHelper.responsiveValue(context, 100, 100),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [

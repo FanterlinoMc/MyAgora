@@ -97,12 +97,6 @@ class StoreProvider extends ChangeNotifier {
     }
   }
 
-
-
-
-
-
-
   void changeWorkingHours(String value) {
     if (_workingHours != value) {
       _workingHours = value;
@@ -269,9 +263,7 @@ class StoreProvider extends ChangeNotifier {
         city: _city,
         categories: _categories,
         businessPhone: _businessPhone,
-        webAddress: _webAddress,
         businesaddress: _businesaddress,
-      
         workingHours: _workingHours,
         longitude: _longitude,
         latitude: _latitude,

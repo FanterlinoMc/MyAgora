@@ -10,6 +10,7 @@ import '../../helpers/change_notifiiers.dart';
 import '../../helpers/media_uploader.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/validator_provider.dart';
+import '../adaptive_appbar.dart';
 import '../button.dart';
 import '../drop_down.dart';
 import '../text-styles.dart';
@@ -30,22 +31,20 @@ class AddBusiness extends StatefulWidget {
 
 class _AddBusinessState extends State<AddBusiness> {
   final TextEditingController _businessName = TextEditingController();
-
   final TextEditingController _city = TextEditingController();
-
   final TextEditingController _businessPhone = TextEditingController();
-
   final TextEditingController _businessAdress = TextEditingController();
-
-  
-
   final TextEditingController _webAdress = TextEditingController();
-
   final TextEditingController _workingHours = TextEditingController();
   final TextEditingController _productTypeController0 = TextEditingController();
   final TextEditingController _productTypeController1 = TextEditingController();
   final TextEditingController _productTypeController2 = TextEditingController();
+
   late final AppLocalizations localizations;
+  bool _isSubmitting = false;
+  bool _hasPhotoUploaded = false;
+  String? _photoUrl;
+
   @override
   void initState() {
     super.initState();
@@ -58,9 +57,7 @@ class _AddBusinessState extends State<AddBusiness> {
     _city.dispose();
     _businessPhone.dispose();
     _businessAdress.dispose();
-
     _webAdress.dispose();
-    _businessName.dispose();
     _workingHours.dispose();
     _productTypeController0.dispose();
     _productTypeController1.dispose();
@@ -69,16 +66,185 @@ class _AddBusinessState extends State<AddBusiness> {
   }
 
   UploadTask? task;
+
+  // Enhanced form validation
+  bool _isFormValid(ValidatorProvider validators) {
+    return validators.isNameValid &&
+        validators.isPhoneValid &&
+        validators.isAddressValid &&
+        validators.isCityValid &&
+        validators.isHoursValid &&
+        _hasPhotoUploaded && // Require photo upload
+        (validators.isWebValid || _webAdress.text.isEmpty); // Web is optional
+  }
+
+  // Get validation error messages
+  String _getValidationErrorMessage(ValidatorProvider validators) {
+    if (!validators.isNameValid) {
+      return 'Please enter a valid business name (minimum 3 characters)';
+    }
+    if (!validators.isPhoneValid) {
+      return 'Please enter a valid phone number';
+    }
+    if (!validators.isAddressValid) {
+      return 'Please enter a valid business address';
+    }
+    if (!validators.isCityValid) {
+      return 'Please enter a valid city name';
+    }
+    if (!validators.isHoursValid) {
+      return 'Please enter valid working hours';
+    }
+    if (!_hasPhotoUploaded) {
+      return 'Please upload a business photo';
+    }
+    if (_webAdress.text.isNotEmpty && !validators.isWebValid) {
+      return 'Please enter a valid website URL';
+    }
+    return 'Please fill in all required fields correctly';
+  }
+
+  // Enhanced submit handler with comprehensive validation and feedback
+  void _handleSubmit(
+      dynamic store, BuildContext context, ValidatorProvider validators) async {
+    // Validate form before submission
+    if (!_isFormValid(validators)) {
+      _showValidationError(_getValidationErrorMessage(validators));
+      return;
+    }
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    try {
+      // Show loading feedback
+      _showLoadingFeedback();
+
+      // Get location
+      await store.getLocationPro();
+
+      // Save business
+      await store.saveUserBusiness();
+
+      // Show success feedback
+      _showSuccessFeedback();
+
+      // Navigate after success
+      if (mounted) {
+        await Future.delayed(
+            const Duration(seconds: 2)); // Show success message
+        context.go('/ProductType');
+      }
+    } catch (e) {
+      debugPrint('Error saving business: $e');
+      _showErrorFeedback('Failed to save business: ${e.toString()}');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
+  }
+
+  // Show validation error
+  void _showValidationError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(Icons.warning_amber_rounded, color: Colors.white),
+            const SizedBox(width: 16),
+            Expanded(child: Text(message)),
+          ],
+        ),
+        backgroundColor: Colors.orange,
+        duration: const Duration(seconds: 4),
+        action: SnackBarAction(
+          label: 'OK',
+          textColor: Colors.white,
+          onPressed: () {
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          },
+        ),
+      ),
+    );
+  }
+
+  // Show loading feedback
+  void _showLoadingFeedback() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Row(
+          children: [
+            CircularProgressIndicator(
+              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+            ),
+            SizedBox(width: 16),
+            Text('Saving your business details...'),
+          ],
+        ),
+        backgroundColor: Colors.blue,
+        duration: Duration(seconds: 10), // Long duration for loading
+      ),
+    );
+  }
+
+  // Show success feedback
+  void _showSuccessFeedback() {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar(); // Hide loading
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Row(
+          children: [
+            Icon(Icons.check_circle, color: Colors.white),
+            SizedBox(width: 16),
+            Text('Business saved successfully!'),
+          ],
+        ),
+        backgroundColor: Colors.green,
+        duration: Duration(seconds: 3),
+      ),
+    );
+  }
+
+  // Show error feedback
+  void _showErrorFeedback(String message) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar(); // Hide loading
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(Icons.error_outline, color: Colors.white),
+            const SizedBox(width: 16),
+            Expanded(child: Text(message)),
+          ],
+        ),
+        backgroundColor: Colors.red,
+        duration: const Duration(seconds: 5),
+        action: SnackBarAction(
+          label: 'Retry',
+          textColor: Colors.white,
+          onPressed: () {
+            // Could implement retry logic here
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         return Scaffold(
+          appBar: const AdaptiveAppBar(),
           backgroundColor: Colors.white,
           body: Consumer(
             builder: (context, ref, child) {
               final store = ref.watch(storeNotifer.notifier);
-              final validators = ref.read(validatorProvider);
+              final validators = ref.watch(validatorProvider);
 
               return Center(
                 child: SizedBox(
@@ -90,6 +256,8 @@ class _AddBusinessState extends State<AddBusiness> {
                         delegate: SliverChildListDelegate(
                           <Widget>[
                             _buildHeader(),
+
+                            // Business Name Field
                             MyTextfiled(
                               validator: (value) =>
                                   validators.validateBusinessName(value!),
@@ -98,11 +266,17 @@ class _AddBusinessState extends State<AddBusiness> {
                                   : appBarColor,
                               labelText: localizations.productName,
                               hintText: localizations.productName,
-                              onChanged: (value) => store.changeBusinessName(
-                                  value[0].toUpperCase() +
-                                      value.substring(1).toLowerCase()),
+                              onChanged: (value) {
+                                store.changeBusinessName(
+                                    value[0].toUpperCase() +
+                                        value.substring(1).toLowerCase());
+                                // Trigger validation
+                                validators.validateBusinessName(value);
+                              },
                               controller: _businessName,
                             ),
+
+                            // Phone Field
                             MyTextfiled(
                               maxLength: 11,
                               color: validators.isPhoneValid
@@ -113,10 +287,14 @@ class _AddBusinessState extends State<AddBusiness> {
                               labelText: localizations.businessPhone,
                               hintText: localizations.enterPhone,
                               keyboardType: TextInputType.phone,
-                              onChanged: (value) =>
-                                  store.changeBusinessPhone(value),
+                              onChanged: (value) {
+                                store.changeBusinessPhone(value);
+                                validators.validateBusinessPhone(value);
+                              },
                               controller: _businessPhone,
                             ),
+
+                            // Address Field
                             MyTextfiled(
                               validator: (value) =>
                                   validators.validateBusinessAddress(value!),
@@ -125,15 +303,21 @@ class _AddBusinessState extends State<AddBusiness> {
                                   : appBarColor,
                               labelText: localizations.businessAddress,
                               hintText: localizations.enterAddress,
-                              onChanged: (value) =>
-                                  store.cahangeBusinessAdress(value),
+                              onChanged: (value) {
+                                store.cahangeBusinessAdress(value);
+                                validators.validateBusinessAddress(value);
+                              },
                               controller: _businessAdress,
                             ),
+
+                            // Category Dropdown
                             const Padding(
                               padding: EdgeInsets.only(
                                   top: 10, bottom: 10, left: 10, right: 10),
                               child: DropDown(),
                             ),
+
+                            // City Field
                             MyTextfiled(
                               color: validators.isCityValid
                                   ? Colors.green
@@ -142,9 +326,14 @@ class _AddBusinessState extends State<AddBusiness> {
                                   validators.validateBusinessCity(value!),
                               labelText: localizations.city,
                               hintText: localizations.enterCity,
-                              onChanged: (value) => store.changeCity(value),
+                              onChanged: (value) {
+                                store.changeCity(value);
+                                validators.validateBusinessCity(value);
+                              },
                               controller: _city,
                             ),
+
+                            // Working Hours Field
                             MyTextfiled(
                               color: validators.isHoursValid
                                   ? Colors.green
@@ -153,52 +342,124 @@ class _AddBusinessState extends State<AddBusiness> {
                                   validators.validateWorkingHours(value!),
                               labelText: localizations.workingHours,
                               hintText: localizations.enterHours,
-                              onChanged: (value) =>
-                                  store.changeWorkingHours(value),
+                              onChanged: (value) {
+                                store.changeWorkingHours(value);
+                                validators.validateWorkingHours(value);
+                              },
                               controller: _workingHours,
                             ),
-                            MyTextfiled(
-                              color: validators.isWebValid
-                                  ? Colors.green
-                                  : appBarColor,
-                              validator: (value) =>
-                                  validators.validateBusinessWeb(value!),
-                              labelText: localizations.webAddress,
-                              hintText: localizations.enterWeb,
-                              onChanged: (value) =>
-                                  store.changeBusinessWeb(value),
-                              controller: _webAdress,
-                            ),
+
                             const SizedBox(height: 6),
-                            // Example usage in a widget
-                            MediaUploader(
-                              storageFolder: 'business',
-                              onUploadSuccess: (String url) {
-                                store.upoadPhoto(url);
-                                // Handle the download URL
-                                print('File uploaded: $url');
-                              },
-                              maxFileSizeMB: 10.0,
-                              allowedExtensions: const [
-                                'jpg',
-                                'jpeg',
-                                'png',
-                                'gif'
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: CloudButton(margin: EdgeInsets.all(15),
-                                isPrimary: true,
-                                // color: _isFormValid(validators)
-                                // ? Colors.green
-                                // : appBarColor,
-                                name: "Next",
-                                onPressed: () => _handleSubmit(store, context),
+
+                            // Photo Upload Section
+                            Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: _hasPhotoUploaded
+                                      ? Colors.green
+                                      : Colors.grey,
+                                  width: 2,
+                                ),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        _hasPhotoUploaded
+                                            ? Icons.check_circle
+                                            : Icons.photo_camera,
+                                        color: _hasPhotoUploaded
+                                            ? Colors.green
+                                            : Colors.grey,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'Business Photo ${_hasPhotoUploaded ? '(Uploaded)' : '(Required)'}',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: _hasPhotoUploaded
+                                              ? Colors.green
+                                              : Colors.grey,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  MediaUploader(
+                                    storageFolder: 'business',
+                                    onUploadSuccess: (String url) {
+                                      setState(() {
+                                        _hasPhotoUploaded = true;
+                                        _photoUrl = url;
+                                      });
+                                      store.upoadPhoto(url);
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                              'Photo uploaded successfully!'),
+                                          backgroundColor: Colors.green,
+                                          duration: Duration(seconds: 2),
+                                        ),
+                                      );
+                                    },
+                                    maxFileSizeMB: 10.0,
+                                    allowedExtensions: const [
+                                      'jpg',
+                                      'jpeg',
+                                      'png',
+                                      'gif'
+                                    ],
+                                  ),
+                                ],
                               ),
                             ),
-                            //  const SignOutButton(),
+
+                            const SizedBox(height: 12),
+
+                            // Submit Button
+                            Padding(
+                              padding: const EdgeInsets.all(8.0),
+                              child: CloudButton(
+                                margin: const EdgeInsets.all(15),
+                                isPrimary: true,
+                                name: _isSubmitting ? "Saving..." : "Confirm",
+                                onPressed: _isSubmitting
+                                    ? null
+                                    : () => _handleSubmit(
+                                        store, context, validators),
+                              ),
+                            ),
+
+                            // Form Status Indicator
+                            if (!_isFormValid(validators))
+                              Container(
+                                margin: const EdgeInsets.all(16),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Colors.orange.withOpacity(0.1),
+                                  border: Border.all(color: Colors.orange),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.info_outline,
+                                        color: Colors.orange),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        _getValidationErrorMessage(validators),
+                                        style: const TextStyle(
+                                            color: Colors.orange),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -211,27 +472,6 @@ class _AddBusinessState extends State<AddBusiness> {
         );
       },
     );
-  }
-
-  bool _isFormValid(ValidatorProvider validators) {
-    return validators.isNameValid &&
-        validators.isPhoneValid &&
-        validators.isAddressValid &&
-        validators.isCityValid &&
-        validators.isHoursValid &&
-        (validators.isWebValid || _webAdress.text.isEmpty); // Web is optional
-  }
-
-  void _handleSubmit(dynamic store, BuildContext context) async {
-    try {
-      await store.getLocationPro();
-      await store.saveUserBusiness();
-      if (mounted) {
-        context.go('/ProductType');
-      }
-    } catch (e) {
-      debugPrint('Error saving business: $e');
-    }
   }
 
   Widget _buildHeader() {

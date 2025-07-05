@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:responsive_framework/responsive_framework.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../Widgets/button.dart';
 import '../../../Widgets/text-styles.dart';
@@ -139,22 +138,7 @@ class _ProfileState extends State<Profile> {
                                                       value.docs[index]["city"],
                                                       style: textStyle),
                                                   const SizedBox(height: 5),
-                                                  InkWell(
-                                                    focusColor: Colors.blue,
-                                                    child: Text(
-                                                      value.docs[index]
-                                                          ["webAddress"],
-                                                      style: bodyLarge,
-                                                    ),
-                                                    onTap: () {
-                                                      launchUrl(Uri(
-                                                        scheme: "https",
-                                                        host: value.docs[index]
-                                                            ["webAddress"],
-                                                      ));
-                                                    },
-                                                  ),
-                                                  const SizedBox(height: 5),
+
                                                   Center(
                                                     child: CloudButton(
                                                       isPrimary: true,

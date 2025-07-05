@@ -100,9 +100,72 @@ class _SignInPageState extends State<SignInPage> {
                           ),
                         );
                       }
-                      userSignIn.signInWithGoogle();
 
-                      await context.push('/OpeningView');
+                      // Attempt to sign in with Google
+                      final userCredential =
+                          await userSignIn.signInWithGoogle();
+
+                      // Check if sign-in was successful and user has UID
+                      if (userCredential == null) {
+                        // User cancelled the sign-in
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Row(
+                                children: [
+                                  Icon(Icons.info_outline, color: Colors.white),
+                                  SizedBox(width: 16),
+                                  Text('Sign-in was cancelled'),
+                                ],
+                              ),
+                              backgroundColor: Colors.orange,
+                            ),
+                          );
+                        }
+                        return;
+                      }
+
+                      // Check if user has a valid UID
+                      final user = userCredential.user;
+                      if (user == null || user.uid.isEmpty) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Row(
+                                children: [
+                                  Icon(Icons.error_outline,
+                                      color: Colors.white),
+                                  SizedBox(width: 16),
+                                  Text('Sign-in failed: No user ID received'),
+                                ],
+                              ),
+                              backgroundColor: Colors.red,
+                            ),
+                          );
+                        }
+                        return;
+                      }
+
+                      // Success - user has valid UID, continue to next screen
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Row(
+                              children: [
+                                const Icon(Icons.check_circle,
+                                    color: Colors.white),
+                                const SizedBox(width: 16),
+                                Text('Welcome, ${user.displayName ?? 'User'}!'),
+                              ],
+                            ),
+                            backgroundColor: Colors.green,
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
+
+                        // Navigate to next screen after successful sign-in
+                        await context.push('/OpeningView');
+                      }
                     } catch (e) {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -112,10 +175,11 @@ class _SignInPageState extends State<SignInPage> {
                                 const Icon(Icons.error_outline,
                                     color: Colors.white),
                                 const SizedBox(width: 16),
-                                Text(localizations.error),
+                                Text('Sign-in error: ${e.toString()}'),
                               ],
                             ),
-                            duration: const Duration(milliseconds: 500),
+                            duration: const Duration(seconds: 3),
+                            backgroundColor: Colors.red,
                           ),
                         );
                       }

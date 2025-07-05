@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clowdstores/Models/store.dart';
+import 'package:clowdstores/Widgets/adaptive_appbar.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -71,6 +72,7 @@ class _EditStoreState extends State<EditStore> {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
       return Scaffold(
+          appBar: const AdaptiveAppBar(),
           backgroundColor: Colors.white,
           body: Consumer(
             builder: (context, ref, child) {
@@ -95,7 +97,9 @@ class _EditStoreState extends State<EditStore> {
                       width: _getResponsiveWidth(context),
                       child: CustomScrollView(
                         slivers: <Widget>[
-                          _buildAppBar(context),
+                          const AdaptiveAppBar(
+                            isSliver: true,
+                          ),
                           SliverList(
                             delegate: SliverChildListDelegate(
                               <Widget>[
@@ -141,13 +145,6 @@ class _EditStoreState extends State<EditStore> {
                                       store.changeWorkingHours(value),
                                   controller: _workingHours,
                                 ),
-                                MyTextfiled(
-                                  labelText: localizations.webAddress,
-                                  hintText: localizations.enterWeb,
-                                  onChanged: (value) =>
-                                      store.changeBusinessWeb(value),
-                                  controller: _webAdress,
-                                ),
 
                                 // Example usage in a widget
                                 MediaUploader(
@@ -166,11 +163,17 @@ class _EditStoreState extends State<EditStore> {
                                     'gif'
                                   ],
                                 ),
-                                CloudButton(
-                                  isPrimary: false,
-                                  name: "Update Store",
-                                  onPressed: () =>
-                                      _handleDynamicUpdate(docId, originalData),
+                                const SizedBox(height: 12),
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                      left: 50, right: 50),
+                                  child: CloudButton(
+                                    width: 60,
+                                    isPrimary: false,
+                                    name: "Update Store",
+                                    onPressed: () => _handleDynamicUpdate(
+                                        docId, originalData),
+                                  ),
                                 ),
                               ],
                             ),

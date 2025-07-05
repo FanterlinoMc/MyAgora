@@ -82,13 +82,37 @@ class CloudStreams {
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getRandomProduct() async* {
     var proType = await ReadCache.getString(key: "proType");
-    // String pro = "Mobile";
-    yield* _firestore
+    // Use a Set to track unique product IDs and filter duplicates
+    await for (var snapshot in _firestore
         .collectionGroup("product")
-        // .doc()
-        // .collection("product")
         .where("productType", isEqualTo: proType ?? "Phones")
-        .snapshots();
+        .snapshots()) {
+      // Remove duplicate documents by productId
+      final seen = <dynamic>{};
+      final uniqueDocs = snapshot.docs.where((doc) {
+        final id = doc.data()['productId'] ?? doc.id;
+        if (seen.contains(id)) {
+          return false;
+        } else {
+          seen.add(id);
+          return true;
+        }
+      }).toList();
+
+      // Create a new QuerySnapshot-like object with uniqueDocs
+      // Since QuerySnapshot cannot be constructed directly, yield a custom snapshot
+      // For compatibility, yield a QuerySnapshot with filtered docs if possible
+      // Otherwise, yield the original snapshot if no duplicates found
+      if (uniqueDocs.length == snapshot.docs.length) {
+        yield snapshot;
+      } else {
+        // Create a fake QuerySnapshot with uniqueDocs
+        // This requires a workaround since QuerySnapshot is not constructible
+        // Instead, yield the original snapshot if no duplicates found,
+        // otherwise yield a filtered snapshot using a helper method.
+        //  yield _createFilteredQuerySnapshot(snapshot, uniqueDocs);
+      }
+    }
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getProductDetail() async* {

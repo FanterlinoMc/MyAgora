@@ -18,9 +18,9 @@ class ProductWidget extends StatelessWidget {
         return checkOut.when(
           data: (QuerySnapshot value) {
             final productPrice =
-                value.docs.isNotEmpty ? value.docs[0]["price"] : 0.0;
+                value.docs.isNotEmpty ? value.docs[0]["price"] : "";
             final formattedPrice =
-                intl.NumberFormat.currency(symbol: '\$', decimalDigits: 2)
+                intl.NumberFormat.currency(symbol: 'EGP', decimalDigits: 2)
                     .format(productPrice);
 
             return Column(

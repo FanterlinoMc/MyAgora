@@ -51,6 +51,7 @@ class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
                 color: isDark ? Colors.white : appBarColor, fontSize: 20),
           )
         : title;
+    const leading = SizedBox.shrink();
 
     if (isSliver) {
       return SliverAppBar(

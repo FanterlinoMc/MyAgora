@@ -2,6 +2,7 @@ import 'package:clowdstores/Widgets/adaptive_appbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../Widgets/card.dart';
 import '../../Widgets/text-styles.dart';
 import '../../helpers/streams_providers.dart';
 
@@ -33,133 +34,138 @@ class OrderPage extends StatelessWidget {
                 itemBuilder: (context, index) {
                   final order = value.docs[index];
                   final orderStatus = order["orderStatus"] ?? "Processing";
+                  final screenWidth = MediaQuery.of(context).size.width;
+                  final isMobile = screenWidth < 600;
                   // final orderDate =
                   // order["orderDate"]?.toDate() ?? DateTime.now().toString();
 
-                  return Card(
-                    elevation: 3,
-                    margin:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Order header with status
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color:
-                                Theme.of(context).primaryColor.withOpacity(0.1),
-                            borderRadius: const BorderRadius.only(
-                              topLeft: Radius.circular(4),
-                              topRight: Radius.circular(4),
+                  return Center(
+                    child: CloudCard(
+                      height: double.infinity,
+                      width: isMobile ? double.infinity : 600,
+                      margin:
+                          const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Order header with status
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color:
+                                  Theme.of(context).primaryColor.withOpacity(0.1),
+                              borderRadius: const BorderRadius.only(
+                                topLeft: Radius.circular(4),
+                                topRight: Radius.circular(4),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Order #${order["orderNumber"] ?? "N/A"}',
+                                  style: bodyMedium.copyWith(
+                                      fontWeight: FontWeight.bold),
+                                ),
+                                _buildStatusChip(orderStatus),
+                              ],
                             ),
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Order #${order["orderNumber"] ?? "N/A"}',
-                                style: bodyMedium.copyWith(
-                                    fontWeight: FontWeight.bold),
-                              ),
-                              _buildStatusChip(orderStatus),
-                            ],
-                          ),
-                        ),
 
-                        // Order details
-                        Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Product info
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (order["photoUrl"] != null)
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: Image.network(
-                                        order["photoUrl"],
-                                        width: 80,
-                                        height: 80,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) => Container(
+                          // Order details
+                          Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Product info
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (order["photoUrl"] != null)
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Image.network(
+                                          order["photoUrl"],
                                           width: 80,
                                           height: 80,
-                                          color: Colors.grey[200],
-                                          child: const Icon(
-                                              Icons.image_not_supported),
-                                        ),
-                                      ),
-                                    ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(order["name"], style: cardTitle),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          'From: ${order["store"]}',
-                                          style: bodyMedium,
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          '${order["price"]} EGP',
-                                          style: headingMedium.copyWith(
-                                            color:
-                                                Theme.of(context).primaryColor,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => Container(
+                                            width: 80,
+                                            height: 80,
+                                            color: Colors.grey[200],
+                                            child: const Icon(
+                                                Icons.image_not_supported),
                                           ),
                                         ),
-                                      ],
+                                      ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(order["name"], style: cardTitle),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'From: ${order["store"]}',
+                                            style: bodyMedium,
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            '${order["price"]} EGP',
+                                            style: headingMedium.copyWith(
+                                              color:
+                                                  Theme.of(context).primaryColor,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                              const Divider(height: 24),
+                                  ],
+                                ),
+                                const Divider(height: 24),
 
-                              // Delivery info
-                              _buildInfoRow(
-                                'Delivery To:',
-                                '${order["userName"]}\n${order["userPhone"]}\n${order["useraddress"]}',
-                              ),
-                              const SizedBox(height: 12),
-                              // _buildInfoRow(
-                              // 'Order Date:',
-                              // _formatDate(orderDate),
-                              //),
-                            ],
+                                // Delivery info
+                                _buildInfoRow(
+                                  'Delivery To:',
+                                  '${order["userName"]}\n${order["userPhone"]}\n${order["useraddress"]}',
+                                ),
+                                const SizedBox(height: 12),
+                                // _buildInfoRow(
+                                // 'Order Date:',
+                                // _formatDate(orderDate),
+                                //),
+                              ],
+                            ),
                           ),
-                        ),
 
-                        // Action buttons
-                        Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              TextButton.icon(
-                                onPressed: () {
-                                  // TODO: Implement order tracking
-                                },
-                                icon: const Icon(Icons.location_on_outlined),
-                                label: const Text('Track Order'),
-                              ),
-                              const SizedBox(width: 8),
-                              TextButton.icon(
-                                onPressed: () {
-                                  // TODO: Implement order details
-                                },
-                                icon: const Icon(Icons.receipt_long),
-                                label: const Text('Details'),
-                              ),
-                            ],
+                          // Action buttons
+                          Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                TextButton.icon(
+                                  onPressed: () {
+                                    // TODO: Implement order tracking
+                                  },
+                                  icon: const Icon(Icons.location_on_outlined),
+                                  label: const Text('Track Order'),
+                                ),
+                                const SizedBox(width: 8),
+                                TextButton.icon(
+                                  onPressed: () {
+                                    // TODO: Implement order details
+                                  },
+                                  icon: const Icon(Icons.receipt_long),
+                                  label: const Text('Details'),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   );
                 },

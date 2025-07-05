@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../Widgets/adaptive_appbar.dart';
 import '../../Widgets/text-styles.dart';
 import '../../helpers/change_notifiiers.dart';
+import '../../helpers/responsive.dart';
 import '../../l10n/app_localizations.dart';
 
 class More extends StatelessWidget {
@@ -49,6 +50,7 @@ class MoreColumn extends StatelessWidget {
         children: [
           // Active Life
           _buildMenuItem(
+            context: context,
             icon: Icons.local_activity_outlined,
             iconColor: Colors.brown,
             title: localizations.activeLife,
@@ -60,6 +62,7 @@ class MoreColumn extends StatelessWidget {
           ),
           // Art & Entertainment
           _buildMenuItem(
+            context: context,
             icon: Icons.music_note,
             iconColor: Colors.red,
             title: localizations.artEntertainment,
@@ -71,6 +74,7 @@ class MoreColumn extends StatelessWidget {
           ),
           // Beauty & Spas
           _buildMenuItem(
+            context: context,
             icon: Icons.brush_outlined,
             iconColor: Colors.purple,
             title: localizations.beautySpas,
@@ -82,6 +86,7 @@ class MoreColumn extends StatelessWidget {
           ),
           // Cinema
           _buildMenuItem(
+            context: context,
             icon: Icons.local_movies_outlined,
             iconColor: Colors.black,
             title: localizations.cinema,
@@ -93,6 +98,7 @@ class MoreColumn extends StatelessWidget {
           ),
           // Event Planning & Services
           _buildMenuItem(
+            context: context,
             icon: Icons.event,
             iconColor: Colors.blue,
             title: localizations.eventPlanning,
@@ -104,6 +110,7 @@ class MoreColumn extends StatelessWidget {
           ),
           // Restaurant
           _buildMenuItem(
+            context: context,
             icon: Icons.restaurant_menu_outlined,
             iconColor: Colors.orange,
             title: localizations.restaurant,
@@ -116,6 +123,7 @@ class MoreColumn extends StatelessWidget {
 
           // Fashion
           _buildMenuItem(
+            context: context,
             icon: Icons.checkroom_outlined,
             iconColor: Colors.pink,
             title: localizations.fashion,
@@ -127,6 +135,7 @@ class MoreColumn extends StatelessWidget {
           ),
           // Health & Medical
           _buildMenuItem(
+            context: context,
             icon: Icons.local_hospital_outlined,
             iconColor: Colors.blueGrey,
             title: localizations.healthMedical,
@@ -138,6 +147,7 @@ class MoreColumn extends StatelessWidget {
           ),
           // Home Repair & Services
           _buildMenuItem(
+            context: context,
             icon: Icons.home_repair_service_outlined,
             iconColor: Colors.cyanAccent,
             title: localizations.homeRepair,
@@ -149,6 +159,7 @@ class MoreColumn extends StatelessWidget {
           ),
           // Hotel & Travel
           _buildMenuItem(
+            context: context,
             icon: Icons.hotel_outlined,
             iconColor: Colors.teal,
             title: localizations.hotelTravel,
@@ -160,6 +171,7 @@ class MoreColumn extends StatelessWidget {
           ),
           // Local Flavor
           _buildMenuItem(
+            context: context,
             icon: Icons.local_cafe_outlined,
             iconColor: Colors.yellow,
             title: localizations.localFlavor,
@@ -171,6 +183,7 @@ class MoreColumn extends StatelessWidget {
           ),
           // Pets
           _buildMenuItem(
+            context: context,
             icon: Icons.pets_outlined,
             iconColor: Colors.tealAccent,
             title: localizations.pets,
@@ -182,6 +195,7 @@ class MoreColumn extends StatelessWidget {
           ),
           // Tech Stores
           _buildMenuItem(
+            context: context,
             icon: Icons.phone_android_sharp,
             iconColor: Colors.indigoAccent,
             title: localizations.techStores,
@@ -195,28 +209,25 @@ class MoreColumn extends StatelessWidget {
       );
     });
   }
-  // return Card(
-  // child: ListTile(
-  // leading: Icon(icon, color: iconColor),
-  // title: Text(title, style: headingSmall),
-  // onTap: onTap,
-  // ),
 
   Widget _buildMenuItem({
+    required BuildContext context,
     required IconData icon,
     required Color iconColor,
     required String title,
     required VoidCallback onTap,
   }) {
     return Padding(
-      padding: const EdgeInsets.all(2.0),
+      padding: ResponsiveHelper.responsivePadding(context, small: 6, large: 20),
       child: CloudCard(
-        height: 60,
+        height: ResponsiveHelper.responsiveValue(context, 40, 50),
         width: double.infinity,
         outlined: true,
         child: ListTile(
           leading: Icon(icon, color: iconColor),
-          title: Text(title, style: headingSmallAr),
+          title: Text(title,
+              style: headingSmallAr.copyWith(
+                  fontSize: ResponsiveHelper.fontSize(context, 14, 20))),
           trailing: const Icon(Icons.arrow_forward_ios, size: 16),
           onTap: onTap,
         ),

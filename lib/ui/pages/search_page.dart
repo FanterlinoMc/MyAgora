@@ -438,7 +438,7 @@ class StoreCardMini extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
                 child: ExtendedImage.network(
                   store["photoUrl"] ?? '',
-                  height: 120,
+                  height: 122,
                   width: 120,
                   fit: BoxFit.cover,
                   cache: true,

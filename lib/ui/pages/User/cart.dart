@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../Widgets/card.dart';
 import '../../../Widgets/grid_delegate.dart';
 import '../../../Widgets/text-styles.dart';
+import '../../../helpers/responsive.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../l10n/app_localizations.dart';
 
@@ -53,8 +54,10 @@ class CartPage extends StatelessWidget {
                               shape: BoxShape.rectangle,
                               fit: BoxFit.cover,
                               borderRadius: BorderRadius.circular(10),
-                              height: 170,
-                              width: 120,
+                              height: ResponsiveHelper.responsiveValue(
+                                  context, 170, 170),
+                              width: ResponsiveHelper.responsiveValue(
+                                  context, 120, 120),
                             ),
                             Center(
                               child: Column(

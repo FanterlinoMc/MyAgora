@@ -5,8 +5,8 @@ class ResponsiveGridConfiguration {
     required BuildContext context,
     double? childAspectRatio,
     int? crossAxisCount,
-    double crossAxisSpacing = 10,
-    double mainAxisSpacing = 16,
+    double crossAxisSpacing = 8,
+    double mainAxisSpacing = 8,
     GridType type = GridType.regular,
   }) {
     final width = MediaQuery.of(context).size.width;
@@ -16,17 +16,17 @@ class ResponsiveGridConfiguration {
     switch (type) {
       case GridType.compact:
         if (width > 1200) {
-          crossAxisCount ?? 1;
+          crossAxisCount ?? 7;
           defaultAspectRatio = 0.63;
         } else if (width > 900) {
-          crossAxisCount ?? 2;
+          crossAxisCount ?? 6;
           defaultAspectRatio = 0.60;
         } else if (width > 600) {
-          crossAxisCount ?? 1;
+          crossAxisCount ?? 2;
           defaultAspectRatio = 0.55;
         } else {
           crossAxisCount = 1;
-          defaultAspectRatio = 0.7;
+          defaultAspectRatio = 0.6;
         }
         break;
 

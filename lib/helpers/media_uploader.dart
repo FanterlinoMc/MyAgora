@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:clowdstores/Widgets/text-styles.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
@@ -141,7 +142,7 @@ class _MediaUploaderState extends State<MediaUploader> {
       uiSettings: [
         AndroidUiSettings(
           toolbarTitle: 'Crop Image',
-          toolbarColor: Colors.blue,
+          toolbarColor: primaryColor,
           toolbarWidgetColor: Colors.white,
           initAspectRatio: CropAspectRatioPreset.original,
           lockAspectRatio: false,
@@ -187,9 +188,12 @@ class _MediaUploaderState extends State<MediaUploader> {
         ElevatedButton(
           onPressed: _isUploading ? null : _pickAndUploadFile,
           style: ElevatedButton.styleFrom(
-            backgroundColor: _progress == 100 ? Colors.green : Colors.blue,
+            backgroundColor: _progress == 100 ? Colors.green : primaryColor,
           ),
-          child: Text(_progress == 100 ? 'Done' : 'Upload Media'),
+          child: Text(
+            _progress == 100 ? 'Done' : 'Upload Media',
+            style: const TextStyle(color: Colors.white),
+          ),
         ),
       ],
     );

@@ -1,0 +1,2 @@
+F:/Projects/GitHub/clowdstores/android/app/.cxx/RelWithDebInfo/6e32386m/x86/CMakeFiles/edit_cache.dir
+F:/Projects/GitHub/clowdstores/android/app/.cxx/RelWithDebInfo/6e32386m/x86/CMakeFiles/rebuild_cache.dir

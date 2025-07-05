@@ -13,7 +13,6 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../Widgets/drop_down.dart';
 import '../../Widgets/text-styles.dart';
 import '../../helpers/streams_providers.dart';
-
 import '../../l10n/app_localizations.dart';
 import '../../providers/store_porvider.dart';
 
@@ -136,7 +135,7 @@ class _NearMeState extends State<NearMe> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final localizations = AppLocalizations;
+    const localizations = AppLocalizations;
     return Scaffold(
       body: Stack(
         children: [
@@ -275,8 +274,7 @@ class _NearMeState extends State<NearMe> with SingleTickerProviderStateMixin {
                 final storesMap = ref.watch(storeMap);
                 return storesMap.when(
                   data: (snapshot) => Text(
-
-                        localizations.noStoresFound,
+                    localizations.noStoresFound,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: Colors.grey[600],
                         ),
@@ -364,8 +362,7 @@ class _NearMeState extends State<NearMe> with SingleTickerProviderStateMixin {
             );
           },
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, __) =>
-              Center(child: Text(localizations.errorLoading)),
+          error: (_, __) => Center(child: Text(localizations.errorLoading)),
         );
       },
     );
@@ -464,8 +461,7 @@ class _NearMeState extends State<NearMe> with SingleTickerProviderStateMixin {
         return storesMap.when(
           data: (snapshot) => _buildMapStack(snapshot, router),
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, __) =>
-              Center(child: Text(localizations.errorLoading)),
+          error: (_, __) => Center(child: Text(localizations.errorLoading)),
         );
       },
     );
@@ -652,9 +648,10 @@ class _StoreListItem extends StatelessWidget {
                     ? Theme.of(context).primaryColor
                     : Colors.grey[600]),
             const SizedBox(width: 4),
-            Text("To DO ",
-            //  AppLocalizations.delegat.distanceAway("2.3"),
-            //! to DO: Implement distance Translation
+            Text(
+              "To DO ",
+              //  AppLocalizations.delegat.distanceAway("2.3"),
+              //! to DO: Implement distance Translation
               style: TextStyle(
                   color: isSelected
                       ? Theme.of(context).primaryColor

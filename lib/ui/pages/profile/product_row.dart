@@ -68,7 +68,7 @@ class _ProductRowState extends State<ProductRow> {
                           router.routeSates();
                           if (widget.actionType != true) {
                             context.push(
-                              '/ProductView',
+                              '/EditProduct',
                             );
                           } else {
                             WriteCache.setString(
@@ -108,7 +108,7 @@ class _ProductRowState extends State<ProductRow> {
 
                           if (widget.actionType != true) {
                             context.push(
-                              '/ProductView',
+                              '/EditProduct',
                             );
                           } else {
                             WriteCache.setString(
@@ -145,7 +145,7 @@ class _ProductRowState extends State<ProductRow> {
                           router.routeSates();
                           if (widget.actionType != true) {
                             context.push(
-                              '/ProductView',
+                              '/EditProduct',
                             );
                           } else {
                             WriteCache.setString(

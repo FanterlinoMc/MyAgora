@@ -6,6 +6,7 @@ import 'package:responsive_framework/responsive_framework.dart';
 
 import '../../Widgets/text-styles.dart';
 import '../../helpers/change_notifiiers.dart';
+import '../../helpers/responsive.dart';
 import '../../l10n/app_localizations.dart';
 
 const double kMaxWidth = 800.0;
@@ -23,6 +24,116 @@ class OpeningView extends StatefulWidget {
 }
 
 class _OpeningViewState extends State<OpeningView> {
+  // Helper method to check UID and show feedback
+  Future<bool> _checkUidAndShowFeedback(BuildContext context) async {
+    final uid = await ReadCache.getString(key: "uid");
+
+    if (uid == null || uid.isEmpty) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.error_outline, color: Colors.white),
+                const SizedBox(width: 16),
+                const Text('Authentication required. Please sign in first.'),
+              ],
+            ),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 3),
+            action: SnackBarAction(
+              label: 'Sign In',
+              textColor: Colors.white,
+              onPressed: () {
+                context.go('/signin');
+              },
+            ),
+          ),
+        );
+      }
+      return false;
+    }
+    return true;
+  }
+
+  // Helper method to handle user type selection
+  Future<void> _handleUserTypeSelection(
+      BuildContext context, bool isCustomer) async {
+    final changeUserNotifer =
+        ProviderScope.containerOf(context).read(isChangeUserNotifer);
+
+    // Check UID first
+    if (!await _checkUidAndShowFeedback(context)) {
+      return;
+    }
+
+    try {
+      // Show loading feedback
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const CircularProgressIndicator(
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                ),
+                const SizedBox(width: 16),
+                Text(
+                    'Setting up ${isCustomer ? 'customer' : 'store owner'} account...'),
+              ],
+            ),
+            backgroundColor: Colors.blue,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+
+      // Proceed with user type setup
+      await changeUserNotifer.chageUser(isCustomer);
+      await changeUserNotifer.changeUserid(
+        await ReadCache.getString(key: "uid"),
+      );
+      changeUserNotifer.saveChanageUser();
+
+      // Show success feedback
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.check_circle, color: Colors.white),
+                const SizedBox(width: 16),
+                Text(
+                    'Welcome! You are now a ${isCustomer ? 'customer' : 'store owner'}.'),
+              ],
+            ),
+            backgroundColor: Colors.green,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+
+        // Navigate to home
+        context.go('/');
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const Icon(Icons.error_outline, color: Colors.white),
+                const SizedBox(width: 16),
+                Text('Error: ${e.toString()}'),
+              ],
+            ),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final localizations = AppLocalizations(''); // Default to Arabic
@@ -55,7 +166,8 @@ class _OpeningViewState extends State<OpeningView> {
                       width: 2,
                     ),
                     borderRadius: BorderRadius.circular(30)),
-                padding: const EdgeInsets.symmetric(vertical: 50),
+                padding: ResponsiveHelper.responsivePadding(context,
+                    small: 6, large: 50),
                 child: Column(
                   children: [
                     Text(
@@ -91,12 +203,7 @@ class _OpeningViewState extends State<OpeningView> {
                   ),
                   child: MaterialButton(
                     onPressed: () async {
-                      await changeUserNotifer.chageUser(false);
-                      await changeUserNotifer.changeUserid(
-                        await ReadCache.getString(key: "uid"),
-                      );
-                      changeUserNotifer.saveChanageUser();
-                      context.go('/');
+                      await _handleUserTypeSelection(context, false);
                     },
                     child: Text(
                       localizations.storeOwnerButton,
@@ -120,14 +227,7 @@ class _OpeningViewState extends State<OpeningView> {
                   ),
                   child: MaterialButton(
                     onPressed: () async {
-                      await changeUserNotifer.chageUser(true);
-                      await changeUserNotifer.changeUserid(
-                        await ReadCache.getString(key: "uid"),
-                      );
-
-                      changeUserNotifer.saveChanageUser();
-
-                      context.go('/');
+                      await _handleUserTypeSelection(context, true);
                     },
                     child: Text(
                       localizations.customerButton,
