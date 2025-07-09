@@ -84,7 +84,7 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
         ),
         child: SafeArea(
           child: BottomNavyBar(
-            backgroundColor: appBarColor,
+            backgroundColor: primaryColor,
             curve: Curves.easeInOut,
             animationDuration: const Duration(milliseconds: 200),
             selectedIndex: _selectedPage,

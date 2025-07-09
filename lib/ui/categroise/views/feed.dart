@@ -1,0 +1,337 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lottie/lottie.dart';
+import 'package:shimmer/shimmer.dart';
+import 'package:video_player/video_player.dart';
+import 'package:visibility_detector/visibility_detector.dart';
+
+import '../../../Models/shopping_feedModel.dart';
+import 'content_main_screen.dart';
+
+final videoPlaybackStateProvider =
+    StateProvider<VideoPlaybackState?>((ref) => null);
+
+class VideoPlaybackState {
+  final int index;
+  final Duration position;
+  final bool isPlaying;
+  VideoPlaybackState(
+      {required this.index, required this.position, required this.isPlaying});
+}
+
+class FeedPost extends ConsumerStatefulWidget {
+  final ShoppingFeedModel post;
+  final List<ShoppingFeedModel> allPosts;
+  final int currentIndex;
+  const FeedPost(
+      {super.key,
+      required this.post,
+      required this.allPosts,
+      required this.currentIndex});
+
+  @override
+  ConsumerState<FeedPost> createState() => _FeedPostState();
+}
+
+class _FeedPostState extends ConsumerState<FeedPost> {
+  VideoPlayerController? _videoController;
+  bool _isVideoVisible = false;
+  bool _showHeart = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.post.postVideo.isNotEmpty) {
+      _videoController = VideoPlayerController.network(widget.post.postVideo)
+        ..setLooping(true)
+        ..setVolume(1.0)
+        ..initialize().then((_) {
+          if (mounted) setState(() {});
+        });
+    }
+  }
+
+  @override
+  void dispose() {
+    // Set to null before disposing to prevent async/callback access after dispose
+    final controller = _videoController;
+    _videoController = null;
+    controller?.dispose();
+    super.dispose();
+  }
+
+  void _onVisibilityChanged(VisibilityInfo info) {
+    if (_videoController == null || !_videoController!.value.isInitialized)
+      return;
+    final isVisible = info.visibleFraction > 0.6;
+    if (isVisible && !_videoController!.value.isPlaying) {
+      _videoController!.play();
+    } else if (!isVisible && _videoController!.value.isPlaying) {
+      _videoController!.pause();
+    }
+    if (mounted) setState(() => _isVideoVisible = isVisible);
+  }
+
+  void _onDoubleTapLike() {
+    //  ref.read(likeProvider(widget.post.postId).notifier).state = true;
+    if (mounted) setState(() => _showHeart = true);
+    Future.delayed(const Duration(milliseconds: 800), () {
+      if (mounted) setState(() => _showHeart = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // final isLiked = ref.watch(likeProvider(widget.post.postId));
+    // final isSaved = ref.watch(saveProvider(widget.post.postId));
+
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 0),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: 2,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header
+          ListTile(
+            leading: GestureDetector(
+              onTap: () {
+                // TODO: Navigate to profile
+              },
+              child: Hero(
+                tag: 'profile-${widget.post.postId}',
+                child: CircleAvatar(
+                  backgroundImage:
+                      CachedNetworkImageProvider(widget.post.storeProfile),
+                ),
+              ),
+            ),
+            title: Text(widget.post.storeName,
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: const Text('2h ago'), // TODO: Format timestamp
+            trailing: IconButton(
+                icon: const Icon(Icons.more_horiz), onPressed: () {}),
+          ),
+          // Media
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              widget.post.postVideo.isNotEmpty
+                  ? GestureDetector(
+                      onTap: () {
+                        // Save current video state before navigation
+                        if (_videoController != null &&
+                            _videoController!.value.isInitialized) {
+                          final playbackState = VideoPlaybackState(
+                            index: widget.currentIndex,
+                            position: _videoController!.value.position,
+                            isPlaying: _videoController!.value.isPlaying,
+                          );
+                          ref.read(videoPlaybackStateProvider.notifier).state =
+                              playbackState;
+                          _videoController!.pause();
+                        }
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ReelsFeedScreen(
+                              posts: widget.allPosts,
+                              initialIndex: widget.currentIndex,
+                            ),
+                          ),
+                        );
+                      },
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: VisibilityDetector(
+                          key: Key('video-${widget.post.postId}'),
+                          onVisibilityChanged: _onVisibilityChanged,
+                          child:
+                           AspectRatio(
+                            aspectRatio: (_videoController != null &&
+                                    _videoController!.value.isInitialized)
+                                ? _videoController!.value.aspectRatio
+                                : 9 / 16,
+                            child: (_videoController != null &&
+                                    _videoController!.value.isInitialized)
+                                ? VideoPlayer(_videoController!)
+                                : Shimmer.fromColors(
+                                    baseColor: Colors.grey[300]!,
+                                    highlightColor: Colors.grey[100]!,
+                                    child: Container(color: Colors.grey[300]),
+                                  ),
+                          ),
+                        ),
+                      ),
+                    )
+                  : ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: CachedNetworkImage(
+                        imageUrl: widget.post.postImage,
+                        fit: BoxFit.cover,
+                        placeholder: (context, url) => Shimmer.fromColors(
+                          baseColor: Colors.grey[300]!,
+                          highlightColor: Colors.grey[100]!,
+                          child:
+                              Container(height: 400, color: Colors.grey[300]),
+                        ),
+                        errorWidget: (context, url, error) =>
+                            const Icon(Icons.broken_image),
+                      ),
+                    ),
+              // Heart animation
+              if (_showHeart)
+                Center(
+                  child: Lottie.asset(
+                    'assets/heart.json', // Use a Lottie heart animation
+                    width: 120,
+                    repeat: false,
+                  ),
+                ),
+              // Video mute icon
+              if (widget.post.postVideo.isNotEmpty && _isVideoVisible)
+                Positioned(
+                  right: 12,
+                  bottom: 12,
+                  child: IconButton(
+                    icon: Icon(
+                      (_videoController != null &&
+                              _videoController!.value.isInitialized &&
+                              _videoController!.value.volume == 0.0)
+                          ? Icons.volume_off
+                          : Icons.volume_up,
+                      color: Colors.white,
+                    ),
+                    onPressed: () {
+                      if (_videoController != null &&
+                          _videoController!.value.isInitialized) {
+                        final isMuted = _videoController!.value.volume == 0.0;
+                        _videoController!.setVolume(isMuted ? 1.0 : 0.0);
+                        if (mounted) setState(() {});
+                      }
+                    },
+                  ),
+                ),
+              // Buffering indicator
+              if (_videoController != null &&
+                  _videoController!.value.isInitialized &&
+                  _videoController!.value.isBuffering)
+                const Center(child: CircularProgressIndicator()),
+            ],
+          ),
+          // Action bar
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Row(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.favorite_border, color: Colors.red),
+                  onPressed: () {
+                    // ref.read(likeProvider(widget.post.postId).notifier).
+                    // !isLiked;
+                  },
+                ),
+                IconButton(
+                  icon: const Icon(Icons.comment_outlined),
+                  onPressed: () {
+                    // TODO: Open comments
+                  },
+                ),
+                IconButton(
+                  icon: const Icon(Icons.send_outlined),
+                  onPressed: () {
+                    // TODO: Share
+                  },
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.bookmark),
+                  onPressed: () {
+                    // ref.read(saveProvider(widget.post.postId).notifier).
+                    // !isSaved;
+                  },
+                ),
+              ],
+            ),
+          ),
+          // Like count
+          Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text('Liked by 123 people',
+                  style: TextStyle(
+                      color: Colors.grey[700], fontWeight: FontWeight.w500))),
+          // Caption
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: ExpandableText(
+              text: widget.post.postContent,
+              maxLines: 2,
+            ),
+          ),
+          // Comments preview
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: GestureDetector(
+              onTap: () {
+                // TODO: Open all comments
+              },
+              child: Text('View all 12 comments',
+                  style: TextStyle(color: Colors.grey[600])),
+            ),
+          ),
+          // Timestamp
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Text('2 hours ago',
+                style: TextStyle(color: Colors.grey[500], fontSize: 12)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Expandable caption widget
+class ExpandableText extends StatefulWidget {
+  final String text;
+  final int maxLines;
+  const ExpandableText({super.key, required this.text, this.maxLines = 2});
+
+  @override
+  State<ExpandableText> createState() => _ExpandableTextState();
+}
+
+class _ExpandableTextState extends State<ExpandableText> {
+  bool expanded = false;
+  @override
+  Widget build(BuildContext context) {
+    final textSpan = TextSpan(
+        text: widget.text, style: const TextStyle(color: Colors.black));
+    final tp = TextPainter(
+      text: textSpan,
+      maxLines: widget.maxLines,
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: MediaQuery.of(context).size.width - 32);
+    final isOverflow = tp.didExceedMaxLines;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(widget.text,
+            maxLines: expanded ? null : widget.maxLines,
+            overflow: expanded ? TextOverflow.visible : TextOverflow.ellipsis),
+        if (isOverflow)
+          GestureDetector(
+            onTap: () {
+              if (mounted) setState(() => expanded = !expanded);
+            },
+            child: Text(
+              expanded ? 'See less' : 'See more',
+              style: const TextStyle(
+                  color: Colors.blue, fontWeight: FontWeight.bold),
+            ),
+          ),
+      ],
+    );
+  }
+}

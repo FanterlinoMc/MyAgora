@@ -24,6 +24,7 @@ class AddPost extends StatefulWidget {
 class _ProductState extends State<AddPost> {
   final TextEditingController _description = TextEditingController();
   String? _uploadedImageUrl;
+  String? _uploadedVideoUrl;
   bool _isLoading = false;
 
   void _showFeedback(BuildContext context, String message, bool isSuccess) {
@@ -61,6 +62,7 @@ class _ProductState extends State<AddPost> {
     setState(() {
       _description.clear();
       _uploadedImageUrl = null;
+      _uploadedVideoUrl = null;
     });
   }
 
@@ -105,6 +107,82 @@ class _ProductState extends State<AddPost> {
                         Column(
                           children: <Widget>[
                             const SizedBox(height: 15),
+                            Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // const Text(
+                                  // "Upload Media",
+                                  // style: TextStyle(
+                                  // fontSize: 18,
+                                  // fontWeight: FontWeight.bold,
+                                  // color: appBarColor,
+                                  // ),
+                                  // ),
+                                  // const SizedBox(height: 12),
+                                  // const Text(
+                                  // "Upload images or videos to your post",
+                                  // style: TextStyle(
+                                  // fontSize: 14,
+                                  // color: Colors.grey,
+                                  // ),
+                                  // ),
+                                  //  const SizedBox(height: 16),
+                                  // MediaUploader for uploading images and videos
+                                  MediaUploader(
+                                    storageFolder: 'Posts',
+                                    onUploadSuccess: (String url) {
+                                      setState(() {
+                                        // Check if it's a video file
+                                        final isVideo = url
+                                                .toLowerCase()
+                                                .contains('.mp4') ||
+                                            url
+                                                .toLowerCase()
+                                                .contains('.mov') ||
+                                            url
+                                                .toLowerCase()
+                                                .contains('.avi') ||
+                                            url
+                                                .toLowerCase()
+                                                .contains('.mkv') ||
+                                            url.toLowerCase().contains('.webm');
+                                        if (isVideo) {
+                                          _uploadedVideoUrl = url;
+                                          _showFeedback(
+                                            context,
+                                            'Video uploaded successfully!',
+                                            true,
+                                          );
+                                        } else {
+                                          _uploadedImageUrl = url;
+                                          _showFeedback(
+                                            context,
+                                            'Image uploaded successfully!',
+                                            true,
+                                          );
+                                        }
+                                      });
+                                    },
+                                    maxFileSizeMB:
+                                        100.0, // Increased for videos
+                                    allowedExtensions: const [
+                                      'jpg',
+                                      'jpeg',
+                                      'png',
+                                      'gif',
+                                      'mp4',
+                                      'mov',
+                                      'avi',
+                                      'mkv',
+                                      'webm'
+                                    ],
+                                    enableVideoUpload: true,
+                                  ),
+                                ],
+                              ),
+                            ),
                             MyTextfiled(
                               color: validators.isDescriptionValid
                                   ? Colors.green
@@ -121,8 +199,10 @@ class _ProductState extends State<AddPost> {
                             const SizedBox(height: 20),
                             // Post Preview Section
                             if (_uploadedImageUrl != null ||
+                                _uploadedVideoUrl != null ||
                                 _description.text.isNotEmpty)
                               CloudCard(
+                                height: 700,
                                 margin:
                                     const EdgeInsets.symmetric(horizontal: 16),
                                 child: Padding(
@@ -178,32 +258,100 @@ class _ProductState extends State<AddPost> {
                                           ],
                                         ),
                                       ],
+                                      if (_uploadedVideoUrl != null) ...[
+                                        const SizedBox(height: 12),
+                                        Stack(
+                                          alignment: Alignment.topRight,
+                                          children: [
+                                            Container(
+                                              height: 250,
+                                              width: double.infinity,
+                                              decoration: BoxDecoration(
+                                                color: Colors.black,
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
+                                              child: ClipRRect(
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                                child: Stack(
+                                                  children: [
+                                                    // Video thumbnail or placeholder
+                                                    Container(
+                                                      width: double.infinity,
+                                                      height: 200,
+                                                      color: Colors.black87,
+                                                      child: const Column(
+                                                        mainAxisAlignment:
+                                                            MainAxisAlignment
+                                                                .center,
+                                                        children: [
+                                                          Icon(
+                                                            Icons
+                                                                .play_circle_outline,
+                                                            color: Colors.white,
+                                                            size: 48,
+                                                          ),
+                                                          SizedBox(height: 8),
+                                                          Text(
+                                                            'Video uploaded',
+                                                            style: TextStyle(
+                                                              color:
+                                                                  Colors.white,
+                                                              fontSize: 16,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w500,
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                    // Play button overlay
+                                                    Center(
+                                                      child: Container(
+                                                        width: 60,
+                                                        height: 60,
+                                                        decoration:
+                                                            BoxDecoration(
+                                                          color: Colors.white
+                                                              .withOpacity(0.2),
+                                                          shape:
+                                                              BoxShape.circle,
+                                                        ),
+                                                        child: const Icon(
+                                                          Icons.play_arrow,
+                                                          color: Colors.white,
+                                                          size: 32,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                            IconButton(
+                                              icon: const Icon(
+                                                Icons.cancel,
+                                                color: Colors.white,
+                                                size: 24,
+                                              ),
+                                              onPressed: () {
+                                                setState(() {
+                                                  _uploadedVideoUrl = null;
+                                                });
+                                              },
+                                            ),
+                                          ],
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),
                               ),
                             const SizedBox(height: 20),
-                            // MediaUploader for uploading images
-                            MediaUploader(
-                              storageFolder: 'Posts',
-                              onUploadSuccess: (String url) {
-                                setState(() {
-                                  _uploadedImageUrl = url;
-                                  _showFeedback(
-                                    context,
-                                    'Image uploaded successfully!',
-                                    true,
-                                  );
-                                });
-                              },
-                              maxFileSizeMB: 10.0,
-                              allowedExtensions: const [
-                                'jpg',
-                                'jpeg',
-                                'png',
-                                'gif'
-                              ],
-                            ),
+                            // Media Upload Section
+
                             const SizedBox(height: 20),
                             if (_isLoading)
                               const Padding(
@@ -213,9 +361,6 @@ class _ProductState extends State<AddPost> {
                             else
                               CloudButton(
                                 isPrimary: false,
-                                // color: validators.isDescriptionValid
-                                // ? Colors.green
-                                // : appBarColor,
                                 name: "Post",
                                 onPressed: () async {
                                   if (!validators.isDescriptionValid) {
@@ -245,6 +390,9 @@ class _ProductState extends State<AddPost> {
                                     );
                                     post.changePostImage(
                                         _uploadedImageUrl ?? '');
+                                    // Add video URL to post data
+                                    post.changePostVideo(
+                                        _uploadedVideoUrl ?? '');
                                     post.savePost();
 
                                     _showFeedback(

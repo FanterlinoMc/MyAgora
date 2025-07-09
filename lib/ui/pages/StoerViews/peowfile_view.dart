@@ -4,12 +4,14 @@ import 'package:extended_image/extended_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 
 import '../../../Widgets/text-styles.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
 import 'product_Row_View.dart';
 import 'product_TextView.dart';
+import 'profile_feed_view.dart';
 
 class ProfileView extends StatelessWidget {
   final String? storeIdProfile;
@@ -52,47 +54,48 @@ class _ProfileContent extends StatelessWidget {
       // appBar: AdaptiveSliverAppBar(
 
       // ),
-      body: CustomScrollView(
-        slivers: [
-          AdaptiveSliverAppBar(
-            title: Text(storeData.docs[0]["businessName"]),
-          ),
-          SliverList(
-            delegate: SliverChildListDelegate([
-              Center(
-                child: Container(
-                  constraints: BoxConstraints(
-                    maxWidth: isDesktop ? 500 : 500,
-                  ),
-                  child: Column(
-                    children: [
-                      _buildHeroImage(size, isSmallScreen),
-                      Container(
-                        constraints: BoxConstraints(
-                          maxWidth: isDesktop ? size.width : 500,
-                        ),
-                        padding: EdgeInsets.all(isSmallScreen ? 10 : 15),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            TextProRowView(
-                              searchInfo: storeData.docs[0].data()
-                                  as Map<String, dynamic>,
-                            ),
-                            SizedBox(height: isSmallScreen ? 5 : 10),
-                            const ProductRowView(),
-                            SizedBox(height: isSmallScreen ? 5 : 10),
-                            _buildAboutSection(context, isSmallScreen),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+      body: Center(
+        child: SizedBox(
+          height: double.infinity,
+          width: isDesktop ? 500 : double.infinity,
+          child: CustomScrollView(
+            slivers: [
+              AdaptiveSliverAppBar(
+                title: Text(storeData.docs[0]["businessName"]),
               ),
-            ]),
+              SliverList(
+                delegate: SliverChildListDelegate([
+                  Center(
+                    child: Column(
+                      children: [
+                        _buildHeroImage(size, isSmallScreen),
+                        Container(
+                          constraints: BoxConstraints(
+                            maxWidth: isDesktop ? size.width : 500,
+                          ),
+                          padding: EdgeInsets.all(isSmallScreen ? 10 : 15),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              TextProRowView(
+                                searchInfo: storeData.docs[0].data()
+                                    as Map<String, dynamic>,
+                              ),
+                              SizedBox(height: isSmallScreen ? 5 : 10),
+                              const ProductRowView(),
+                              SizedBox(height: isSmallScreen ? 5 : 10),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ]),
+              ),
+              const ProfileFeedSliver(),
+            ],
           ),
-        ],
+        ),
       ),
       floatingActionButton:
           !kIsWeb && !isDesktop ? _buildShareButton(context) : null,
@@ -112,57 +115,6 @@ class _ProfileContent extends StatelessWidget {
         borderRadius: BorderRadius.vertical(
           bottom: Radius.circular(isSmallScreen ? 10 : 32),
         ),
-      ),
-    );
-  }
-
-  Widget _buildAboutSection(BuildContext context, bool isSmallScreen) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.info_outline_rounded,
-                color: Theme.of(context).primaryColor,
-                size: isSmallScreen ? 20 : 24,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                "About",
-                style: headingMedium,
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          _buildInfoRow(
-            context: context,
-            icon: Icons.category_outlined,
-            label: storeData.docs[0]["categories"],
-            isSmallScreen: isSmallScreen,
-          ),
-          const SizedBox(height: 12),
-          _buildInfoRow(
-            context: context,
-            icon: Icons.location_city_outlined,
-            label: storeData.docs[0]["city"],
-            isSmallScreen: isSmallScreen,
-          ),
-        ],
       ),
     );
   }
@@ -192,21 +144,74 @@ class _ProfileContent extends StatelessWidget {
   }
 
   Widget _buildShareButton(BuildContext context) {
-    return FloatingActionButton.extended(
-      onPressed: () => _handleShare(context),
-      icon: const Icon(Icons.share),
-      label: const Text('Share'),
+    return Consumer(
+      builder: (context, ref, _) {
+        final store = ref.watch(getStore);
+        final cachwRoute = ref.read(cacheState);
+        final clowdlink = ref.read(clowdLink);
+        return store.maybeWhen(
+          data: (value) => SpeedDial(
+            icon: Icons.menu,
+            activeIcon: Icons.close,
+            backgroundColor: Theme.of(context).primaryColor,
+            children: [
+              if (!kIsWeb)
+                SpeedDialChild(
+                  child: const Icon(Icons.share_sharp),
+                  label: 'Share',
+                  onTap: () async {
+//
+                    final store = storeData.docs[0];
+                    clowdlink
+                      ..changeUserId(store["userId"])
+                      ..changeDescription(store["categories"])
+                      ..changeImage(store["photoUrl"])
+                      ..changeTitle(store["businessName"])
+                      ..createStoreLink();
+//
+                  },
+                ),
+              SpeedDialChild(
+                child: const Icon(Icons.info_outline),
+                label: 'About',
+                onTap: () {
+                  showModalBottomSheet(
+                    context: context,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius:
+                          BorderRadius.vertical(top: Radius.circular(16)),
+                    ),
+                    builder: (context) {
+                      final doc = value.docs.isNotEmpty ? value.docs[0] : null;
+                      return doc == null
+                          ? const Padding(
+                              padding: EdgeInsets.all(24.0),
+                              child: Text('No about info available'),
+                            )
+                          : Padding(
+                              padding: const EdgeInsets.all(24.0),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('About', style: headingLarge),
+                                  const SizedBox(height: 8),
+                                  Text(doc["categories"], style: textStyle),
+                                  const SizedBox(height: 8),
+                                  Text(doc["city"], style: textStyle),
+                                ],
+                              ),
+                            );
+                    },
+                  );
+                },
+              ),
+            ],
+          ),
+          orElse: () => const SizedBox.shrink(),
+        );
+      },
     );
-  }
-
-  void _handleShare(BuildContext context) {
-    final store = storeData.docs[0];
-    clowdlink
-      ..changeUserId(store["userId"])
-      ..changeDescription(store["categories"])
-      ..changeImage(store["photoUrl"])
-      ..changeTitle(store["businessName"])
-      ..createStoreLink();
   }
 }
 

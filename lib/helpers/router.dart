@@ -1,5 +1,4 @@
 import 'package:clowdstores/Widgets/Froms/post_from.dart';
-import 'package:clowdstores/ui/pages/shopping_feed.dart';
 import 'package:clowdstores/ui/store/dash_bord.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -163,29 +162,29 @@ final GoRouter clowdRouter = GoRouter(
         );
       },
     ),
-    GoRoute(
-      path: '/Home',
-      name: "Home",
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const ShoppingFeed(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
+    // GoRoute(
+    // path: '/Home',
+    // name: "Home",
+    // pageBuilder: (context, state) {
+    // return CustomTransitionPage(
+    // key: state.pageKey,
+    //  transitionDuration: Duration(milliseconds: 100),
+    // child: const ReelsFeedScreen(),
+    // transitionsBuilder: (context, animation, secondaryAnimation, child) {
+    // Change the opacity of the screen using a Curve based on the the animation's
+    // value
+    // return ScaleTransition(
+    // alignment: Alignment.bottomCenter,
+    // scale: animation,
+    // child: FadeTransition(
+    // opacity: animation,
+    // child: child,
+    // ),
+    // );
+    // },
+    // );
+    // },
+    // ),
     GoRoute(
       path: '/Moer',
       name: "Moer",
@@ -540,7 +539,7 @@ final GoRouter clowdRouter = GoRouter(
         return CustomTransitionPage(
           key: state.pageKey,
           // transitionDuration: Duration(milliseconds: 100),
-          child:  ProductView(),
+          child: const ProductView(),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             // Change the opacity of the screen using a Curve based on the the animation's
             // value

@@ -29,8 +29,7 @@ class ProductView extends ConsumerWidget {
           products.when(
             data: (QuerySnapshot value) {
               if (value.docs.isEmpty) {
-                return
-                SliverToBoxAdapter(
+                return SliverToBoxAdapter(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -48,10 +47,10 @@ class ProductView extends ConsumerWidget {
 
               return SliverGrid(
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 300.0,
+                  maxCrossAxisExtent: 330.0,
                   mainAxisSpacing: 10.0,
                   crossAxisSpacing: 10.0,
-                  childAspectRatio: 0.7,
+                  childAspectRatio: 0.6,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (BuildContext context, int index) {

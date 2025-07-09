@@ -218,7 +218,7 @@ class MoreColumn extends StatelessWidget {
     required VoidCallback onTap,
   }) {
     return Padding(
-      padding: ResponsiveHelper.responsivePadding(context, small: 6, large: 20),
+      padding: ResponsiveHelper.responsivePadding(context, small: 2, large: 10),
       child: CloudCard(
         height: ResponsiveHelper.responsiveValue(context, 40, 50),
         width: double.infinity,

@@ -29,8 +29,11 @@ class Categories extends StatelessWidget {
         body: getCategroy.when(
             data: (QuerySnapshot value) {
               if (value.docs.isEmpty) {
-                const Center(
-                  child: Text("there's no stores in this category yet"),
+                Center(
+                  child: Text(
+                    "there's no stores in this category yet",
+                    style: headingLargeAr,
+                  ),
                 );
               } else {
                 return Center(
@@ -94,7 +97,12 @@ class Categories extends StatelessWidget {
                   ]),
                 );
               }
-              return null;
+              return Center(
+                child: Text(
+                  "there's no stores in this category yet",
+                  style: bodyMedium,
+                ),
+              );
             },
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (value, stack) {

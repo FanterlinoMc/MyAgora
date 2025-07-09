@@ -33,7 +33,7 @@ class CloudStreams {
 
     yield* _firestore
         .collectionGroup('Post')
-        .where("userpostId", isEqualTo: randomString)
+        .where("userpostId", isEqualTo: uid)
         .snapshots();
   }
 
@@ -62,6 +62,16 @@ class CloudStreams {
   }
 
 //**View Streams */
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> getUserPostView() async* {
+    String? randomString = await ReadCache.getString(key: "randomString");
+
+    yield* _firestore
+        .collectionGroup('Post')
+        .where("userpostId", isEqualTo: randomString)
+        .snapshots();
+  }
+
   Stream<QuerySnapshot<Map<String, dynamic>>> getStoreView() async* {
     String? randomString = await ReadCache.getString(key: "randomString");
     yield* _firestore

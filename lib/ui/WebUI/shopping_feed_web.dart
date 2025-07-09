@@ -1,11 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/helpers/streams_providers.dart';
 import 'package:clowdstores/ui/pages/shopping_feed.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
 import '../../Widgets/text-styles.dart';
-import '../../helpers/streams_providers.dart';
+import '../categroise/views/content_main_screen.dart';
 import '../pages/StoerViews/stores.dart';
 import '../store/products/product_suggestion.dart';
 
@@ -19,13 +20,13 @@ class ShoppingFeedWeb extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 0,
-        backgroundColor: isScreenWide ? Colors.white : appBarColor,
+        backgroundColor: isScreenWide ? Colors.white : primaryColor,
       ),
       body: Consumer(
         builder: (context, ref, child) {
-          final store = ref.watch(getPost);
+          final store = ref.watch(getPosts);
           return store.when(
-            data: (QuerySnapshot value) {
+            data: (QuerySnapshot? value) {
               return const ResponsiveVisibility(
                 visible: true,
                 replacement: ShoppingFeed(),
