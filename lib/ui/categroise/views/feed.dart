@@ -1,12 +1,15 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lottie/lottie.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:video_player/video_player.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../../Models/shopping_feedModel.dart';
+import '../../../Widgets/text-styles.dart';
+import '../../../helpers/change_notifiiers.dart';
 import 'content_main_screen.dart';
 
 final videoPlaybackStateProvider =
@@ -85,11 +88,32 @@ class _FeedPostState extends ConsumerState<FeedPost> {
   Widget build(BuildContext context) {
     // final isLiked = ref.watch(likeProvider(widget.post.postId));
     // final isSaved = ref.watch(saveProvider(widget.post.postId));
+    final router = ref.read(cacheState);
+    final size = MediaQuery.of(context).size;
 
-    return Card(
+    return Container(
+      decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: LinearGradient(
+            colors: [
+              lightGreenBackground.withOpacity(0.05),
+              Colors.white,
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          border: Border.all(color: lightGreenBackground, width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ]),
+
       margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 0),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      elevation: 2,
+      // shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      // elevation: 2,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -97,7 +121,12 @@ class _FeedPostState extends ConsumerState<FeedPost> {
           ListTile(
             leading: GestureDetector(
               onTap: () {
-                // TODO: Navigate to profile
+                router.chanageRandomString(
+                  widget.post.userpostId,
+                );
+                router.routeSates();
+                context.push('/ProfileView');
+                _videoController!.pause();
               },
               child: Hero(
                 tag: 'profile-${widget.post.postId}',
@@ -118,7 +147,7 @@ class _FeedPostState extends ConsumerState<FeedPost> {
             alignment: Alignment.center,
             children: [
               widget.post.postVideo.isNotEmpty
-                  ? GestureDetector(
+                  ? InkWell(
                       onTap: () {
                         // Save current video state before navigation
                         if (_videoController != null &&
@@ -146,12 +175,9 @@ class _FeedPostState extends ConsumerState<FeedPost> {
                         child: VisibilityDetector(
                           key: Key('video-${widget.post.postId}'),
                           onVisibilityChanged: _onVisibilityChanged,
-                          child:
-                           AspectRatio(
-                            aspectRatio: (_videoController != null &&
-                                    _videoController!.value.isInitialized)
-                                ? _videoController!.value.aspectRatio
-                                : 9 / 16,
+                          child: SizedBox(
+                            width: size.width,
+                            height: size.height / 1.3,
                             child: (_videoController != null &&
                                     _videoController!.value.isInitialized)
                                 ? VideoPlayer(_videoController!)
@@ -166,17 +192,21 @@ class _FeedPostState extends ConsumerState<FeedPost> {
                     )
                   : ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: CachedNetworkImage(
-                        imageUrl: widget.post.postImage,
-                        fit: BoxFit.cover,
-                        placeholder: (context, url) => Shimmer.fromColors(
-                          baseColor: Colors.grey[300]!,
-                          highlightColor: Colors.grey[100]!,
-                          child:
-                              Container(height: 400, color: Colors.grey[300]),
+                      child: SizedBox(
+                        width: size.width,
+                        height: size.height / 1.3,
+                        child: CachedNetworkImage(
+                          imageUrl: widget.post.postImage,
+                          fit: BoxFit.cover,
+                          placeholder: (context, url) => Shimmer.fromColors(
+                            baseColor: Colors.grey[300]!,
+                            highlightColor: Colors.grey[100]!,
+                            child:
+                                Container(height: 400, color: Colors.grey[300]),
+                          ),
+                          errorWidget: (context, url, error) =>
+                              const Icon(Icons.broken_image),
                         ),
-                        errorWidget: (context, url, error) =>
-                            const Icon(Icons.broken_image),
                       ),
                     ),
               // Heart animation
@@ -200,7 +230,7 @@ class _FeedPostState extends ConsumerState<FeedPost> {
                               _videoController!.value.volume == 0.0)
                           ? Icons.volume_off
                           : Icons.volume_up,
-                      color: Colors.white,
+                      color: Colors.black,
                     ),
                     onPressed: () {
                       if (_videoController != null &&

@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../Models/shopping_feedModel.dart';
+import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
 import 'feed.dart' show videoPlaybackStateProvider, VideoPlaybackState;
 
@@ -466,6 +468,7 @@ class _ReelItemState extends ConsumerState<ReelItem>
         ref.watch(likedPostsProvider.notifier).isLiked(widget.post.postId);
     final isMuted = ref.watch(isMutedProvider);
     final isPaused = ref.watch(videoPausedProvider);
+    final router = ref.read(cacheState);
 
     return Container(
       color: Colors.black,
@@ -623,37 +626,46 @@ class _ReelItemState extends ConsumerState<ReelItem>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Store Info
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 20,
-                      backgroundImage: NetworkImage(widget.post.storeProfile),
-                      onBackgroundImageError: (_, __) {},
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.post.storeName,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                          const Text(
-                            'Follow',
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
+                InkWell(
+                  onTap: () {
+                    router.chanageRandomString(
+                      widget.post.userpostId,
+                    );
+                    router.routeSates();
+                    context.push('/ProfileView');
+                  },
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 20,
+                        backgroundImage: NetworkImage(widget.post.storeProfile),
+                        onBackgroundImageError: (_, __) {},
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.post.storeName,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
+                            ),
+                            const Text(
+                              'Follow',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 16),
 

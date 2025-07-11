@@ -7,7 +7,7 @@ import '../Data/fire_store_streams.dart';
 import '../ui/pages/profile/profile_page.dart';
 
 final getStreams = Provider<CloudStreams>((ref) => CloudStreams());
-final getStrea = Provider<Profile>((ref) => const Profile());
+final getStrea = Provider<StoreProfile>((ref) => const StoreProfile());
 //final getProductRow = Provider<ProductRow>((ref) =>  ProductRow());
 
 final storeProvider = Provider<StoreProvider>((ref) => StoreProvider());

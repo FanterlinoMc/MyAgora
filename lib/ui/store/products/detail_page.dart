@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:extended_image/extended_image.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,6 +23,7 @@ class DetaliPage extends StatelessWidget {
     final isSmallScreen = size.width < 600;
 
     return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Consumer(
         builder: (context, ref, _) {
           final cart = ref.read(cartNotifer);
@@ -33,144 +33,143 @@ class DetaliPage extends StatelessWidget {
           return productDetail.when(
             data: (QuerySnapshot value) {
               final doc = value.docs.first;
-              return Center(
-                child: SizedBox(
-                  width: isSmallScreen ? 600 : 600,
-                  child: CustomScrollView(
-                    slivers: [
-                      // AdaptiveSliverAppBar(
-                      // title: Text(doc["name"]),
-                      // ),
-                      SliverList(
-                        delegate: SliverChildListDelegate(
-                          [
-                            _buildProductImage(context, doc),
-                            const SizedBox(height: 16),
-                            _buildStoreInfo(
-                                router, context, doc, isSmallScreen),
-                            const SizedBox(height: 16),
-                            _buildProductInfo(
-                                doc, isSmallScreen, context, localizations),
-                            const SizedBox(height: 16),
-                            Padding(
-                              padding: EdgeInsets.symmetric(
-                                  horizontal: isSmallScreen ? 16 : 24),
-                              child: _buildActionButtons(
-                                  context, doc, ref, localizations),
+              return Stack(
+                children: [
+                  Center(
+                    child: SizedBox(
+                      width: isSmallScreen ? size.width : 600,
+                      height: size.height,
+                      child: CustomScrollView(
+                        slivers: [
+                          SliverList(
+                            delegate: SliverChildListDelegate(
+                              [
+                                _buildHeroImageWithOverlay(
+                                    context, doc, isSmallScreen),
+                                const SizedBox(height: 16),
+                                // Product Info Card
+                                _buildProductInfoCard(
+                                    doc, isSmallScreen, context, localizations),
+                                const SizedBox(height: 16),
+                                // Store Info Card
+                                _buildStoreInfoCard(
+                                    router, context, doc, isSmallScreen),
+                                const SizedBox(height: 25),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 0),
+                                  child: _buildActionButtons(
+                                      context, doc, ref, localizations),
+                                ),
+                                const SizedBox(height: 50),
+                              ],
                             ),
-                            const SizedBox(height: 32),
-                          ],
-                        ),
+                          )
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                  // Action Buttons at the bottom
+
+                  // Back button (top left)
+                  // Positioned(
+                  // top: MediaQuery.of(context).padding.top + 12,
+                  // left: 12,
+                  // child: _buildBackButton(context),
+                  // ),
+                  // Favorite button (top right)
+                  Positioned(
+                    top: MediaQuery.of(context).padding.top + 12,
+                    right: 12,
+                    child: _buildFavoriteButton(),
+                  ),
+                ],
               );
             },
-            loading: () => Center(
-              child: SizedBox(
-                width: isSmallScreen ? 600 : 600,
-                child: Column(
-                  children: [
-                    // Product image shimmer (simulate with a card)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: ShimmerProductCard(
-                        width: double.infinity,
-                        height: MediaQuery.of(context).size.height * 0.55,
-                      ),
-                    ),
-                    // Store info shimmer
-                    Padding(
-                      padding: EdgeInsets.symmetric(
-                          horizontal: isSmallScreen ? 16 : 24),
-                      child: const ShimmerProductCard(
-                        width: double.infinity,
-                        height: 80,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    // Product info shimmer
-
-                    // Action buttons shimmer
-                    Padding(
-                      padding: EdgeInsets.symmetric(
-                          horizontal: isSmallScreen ? 16 : 24),
-                      child: const ShimmerProductGrid(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: 2,
-                        width: 140,
-                        height: 48,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            error: (error, stack) => Center(
-              child: Text(localizations.error, style: headingMedium),
-            ),
+            loading: () => _buildLoadingState(context, isSmallScreen),
+            error: (error, stack) => _buildErrorState(localizations, context),
           );
         },
       ),
     );
   }
 
-  Widget _buildProductImage(BuildContext context, DocumentSnapshot doc) {
-    return Hero(
-      tag: doc["photoUrl"],
-      child: ExtendedImage.network(
-        doc["photoUrl"],
-        width: double.infinity,
-        height: MediaQuery.of(context).size.height * 0.55,
-        fit: BoxFit.cover,
-        cache: true,
+  // --- HERO IMAGE WITH OVERLAY BUTTONS ---
+  Widget _buildHeroImageWithOverlay(
+      BuildContext context, DocumentSnapshot doc, bool isSmallScreen) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 0 : 24),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: Material(
+          elevation: 4,
+          child: Hero(
+            tag: doc["photoUrl"],
+            child: ExtendedImage.network(
+              doc["photoUrl"],
+              width: double.infinity,
+              height: MediaQuery.of(context).size.height * 0.55,
+              fit: BoxFit.cover,
+              cache: true,
+            ),
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildStoreInfo(CacheProvider router, BuildContext context,
-      DocumentSnapshot doc, bool isSmallScreen) {
-    final localizations = AppLocalizations('ar');
-    return CloudCard(
-      outlined: true,
-      height: 80,
-      margin: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
-      //  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: InkWell(
-        onTap: () => _handleStoreTap(router, doc, context),
+  // --- PRODUCT INFO CARD ---
+  Widget _buildProductInfoCard(DocumentSnapshot doc, bool isSmallScreen,
+      BuildContext context, AppLocalizations localizations) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
+      child: CloudCard(
+        //  height: 220, width: double.infinity,
+        // elevation: 2,
+        // shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Row(
+          padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              CircleAvatar(
-                radius: 30,
-                backgroundImage: ExtendedNetworkImageProvider(
-                  doc["storephotoUrl"],
-                  cache: true,
+              Text(
+                doc["name"],
+                style: bodyMedium.copyWith(fontSize: isSmallScreen ? 20 : 24),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Text(
+                    "${localizations.price}: ",
+                    style:
+                        bodyLarge.copyWith(fontSize: isSmallScreen ? 16 : 18),
+                  ),
+                  Text(
+                    "${doc['price']} EGP",
+                    style: headingSmall.copyWith(
+                      color: Theme.of(context).primaryColor,
+                      fontSize: isSmallScreen ? 18 : 22,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                doc["description"],
+                style: bodyLarge.copyWith(
+                  color: Colors.grey[700],
+                  fontSize: isSmallScreen ? 15 : 17,
                 ),
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      doc["storeName"],
-                      style: bodyLarge,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      localizations.visitStore,
-                      style: bodyMedium.copyWith(
-                        color: Theme.of(context).primaryColor,
-                      ),
-                    ),
-                  ],
+              if (doc["productType"] != null &&
+                  doc["productType"].toString().isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Chip(
+                  label: Text(doc["productType"] ?? ""),
+                  backgroundColor:
+                      Theme.of(context).primaryColor.withOpacity(0.1),
                 ),
-              ),
-              if (!kIsWeb)
-                IconButton(icon: const Icon(Icons.share), onPressed: () {}),
+              ],
             ],
           ),
         ),
@@ -178,77 +177,288 @@ class DetaliPage extends StatelessWidget {
     );
   }
 
-  Widget _buildProductInfo(DocumentSnapshot doc, bool isSmallScreen,
-      BuildContext context, AppLocalizations localizations) {
-    return CloudCard(
-      height: 170,
-      width: double.infinity,
-      margin: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
-      padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            doc["name"],
-            style: headingMedium.copyWith(
-              fontSize: isSmallScreen ? 17 : 19,
+  // --- STORE INFO CARD ---
+  Widget _buildStoreInfoCard(CacheProvider router, BuildContext context,
+      DocumentSnapshot doc, bool isSmallScreen) {
+    final localizations = AppLocalizations('ar');
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
+      child: CloudCard(
+        height: 80,
+        width: double.infinity,
+        // elevation: 1,
+        // shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _handleStoreTap(router, doc, context),
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 28,
+                  backgroundImage: ExtendedNetworkImageProvider(
+                    doc["storephotoUrl"],
+                    cache: true,
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        doc["storeName"],
+                        style: bodyLarge.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        localizations.visitStore,
+                        style: bodyMedium.copyWith(
+                          color: Theme.of(context).primaryColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right,
+                    color: Theme.of(context).primaryColor),
+              ],
             ),
           ),
-          const SizedBox(height: 16),
-          Text(
-            doc["description"],
-            style: bodyLarge.copyWith(
-              color: Colors.grey[600],
-              fontSize: isSmallScreen ? 16 : 18,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Text(
-                "${localizations.price}: ",
-                style: bodyLarge.copyWith(
-                  fontSize: isSmallScreen ? 15 : 18,
-                ),
-              ),
-              Text(
-                "${doc['price']} EGP",
-                style: headingSmall.copyWith(
-                  color: Theme.of(context).primaryColor,
-                  fontSize: isSmallScreen ? 17 : 19,
-                ),
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
 
+  // --- ACTION BUTTONS ---
   Widget _buildActionButtons(BuildContext context, DocumentSnapshot doc,
       WidgetRef ref, AppLocalizations localizations) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
         Expanded(
           child: CloudButton(
             isPrimary: true,
             name: localizations.addToCart,
             onPressed: () => _handleAddToCart(context, doc, ref),
+            height: 48,
           ),
         ),
         const SizedBox(width: 16),
         Expanded(
           child: CloudButton(
-            isPrimary: true,
+            isPrimary: false,
             name: localizations.checkout,
             onPressed: () => _handleCheckout(context, doc, ref),
+            height: 48,
           ),
         ),
       ],
     );
   }
 
+  // --- BACK BUTTON ---
+  // Widget _buildBackButton(BuildContext context) {
+  // return Material(
+  // color: Colors.black.withOpacity(0.3),
+  // shape: const CircleBorder(),
+  // child: IconButton(
+  // icon: const Icon(Icons.arrow_back, color: Colors.white),
+  // onPressed: () => Navigator.of(context).maybePop(),
+  // ),
+  // );
+  // }
+
+  // --- FAVORITE BUTTON ---
+  Widget _buildFavoriteButton() {
+    return Material(
+      color: Colors.black.withOpacity(0.3),
+      shape: const CircleBorder(),
+      child: IconButton(
+        icon: const Icon(Icons.favorite_border, color: Colors.white),
+        onPressed: () {}, // TODO: Implement favorite logic
+      ),
+    );
+  }
+
+  // --- LOADING STATE ---
+  Widget _buildLoadingState(BuildContext context, bool isSmallScreen) {
+    return Center(
+      child: SizedBox(
+        width: isSmallScreen ? 600 : 600,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: ShimmerProductCard(
+                width: double.infinity,
+                height: MediaQuery.of(context).size.height * 0.38,
+              ),
+            ),
+            Padding(
+              padding:
+                  EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
+              child: const ShimmerProductCard(
+                width: double.infinity,
+                height: 120,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Padding(
+              padding:
+                  EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
+              child: const ShimmerProductCard(
+                width: double.infinity,
+                height: 80,
+              ),
+            ),
+            const SizedBox(height: 32),
+            Padding(
+              padding:
+                  EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
+              child: const ShimmerProductGrid(
+                scrollDirection: Axis.horizontal,
+                itemCount: 2,
+                width: 140,
+                height: 48,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // --- ERROR STATE ---
+  Widget _buildErrorState(
+      AppLocalizations localizations, BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.error_outline, color: Colors.red, size: 48),
+          const SizedBox(height: 16),
+          Text(localizations.error, style: headingMedium),
+          const SizedBox(height: 8),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).maybePop(),
+            child: const Text('Back'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Widget _buildProductImage(BuildContext context, DocumentSnapshot doc) {
+  // return Hero(
+  // tag: doc["photoUrl"],
+  // child: ExtendedImage.network(
+  // doc["photoUrl"],
+  // width: double.infinity,
+  // height: MediaQuery.of(context).size.height * 0.1,
+  // fit: BoxFit.cover,
+  // cache: true,
+  // ),
+  // );
+  // }
+
+  // Widget _buildStoreInfo(CacheProvider router, BuildContext context,
+  // DocumentSnapshot doc, bool isSmallScreen) {
+  // final localizations = AppLocalizations('ar');
+  // return CloudCard(
+  // outlined: true,
+  // height: 80,
+  // margin: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
+  // shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  //  // child: InkWell(
+  // onTap: () => _handleStoreTap(router, doc, context),
+  // child: Padding(
+  // padding: const EdgeInsets.all(16.0),
+  // child: Row(
+  // children: [
+  // CircleAvatar(
+  // radius: 30,
+  // backgroundImage: ExtendedNetworkImageProvider(
+  // doc["storephotoUrl"],
+  // cache: true,
+  // ),
+  // ),
+  // const SizedBox(width: 16),
+  // Expanded(
+  // child: Column(
+  // crossAxisAlignment: CrossAxisAlignment.start,
+  // children: [
+  // Text(
+  // doc["storeName"],
+  // style: bodyLarge,
+  // ),
+  // const SizedBox(height: 4),
+  // Text(
+  // localizations.visitStore,
+  // style: bodyMedium.copyWith(
+  // color: Theme.of(context).primaryColor,
+  // ),
+  // ),
+  // ],
+  // ),
+  // ),
+  // if (!kIsWeb)
+  // IconButton(icon: const Icon(Icons.share), onPressed: () {}),
+  // ],
+  // ),
+  // ),
+  // ),
+  // );
+  // }
+//
+  // Widget _buildProductInfo(DocumentSnapshot doc, bool isSmallScreen,
+  // BuildContext context, AppLocalizations localizations) {
+  // return CloudCard(
+  // height: 240, // Remove fixed height to prevent overflow
+  // width: double.infinity,
+  // margin: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
+  // padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
+  // child: Column(
+  // crossAxisAlignment: CrossAxisAlignment.start,
+  // children: [
+  // Text(
+  // doc["name"],
+  // style: headingMedium.copyWith(
+  // fontSize: isSmallScreen ? 17 : 19,
+  // ),
+  // ),
+  // const SizedBox(height: 16),
+  // Text(
+  // doc["description"],
+  // style: bodyLarge.copyWith(
+  // color: Colors.grey[600],
+  // fontSize: isSmallScreen ? 16 : 18,
+  // ),
+  // ),
+  // const SizedBox(height: 16),
+  // Row(
+  // children: [
+  // Text(
+  // "${localizations.price}: ",
+  // style: bodyLarge.copyWith(
+  // fontSize: isSmallScreen ? 15 : 18,
+  // ),
+  // ),
+  // Text(
+  // "${doc['price']} EGP",
+  // style: headingSmall.copyWith(
+  // color: Theme.of(context).primaryColor,
+  // fontSize: isSmallScreen ? 17 : 19,
+  // ),
+  // ),
+  // ],
+  // ),
+  // ],
+  // ),
+  // );
+  // }
+//
   void _handleStoreTap(
       CacheProvider router, DocumentSnapshot doc, BuildContext context) {
     router.chanageRandomString(

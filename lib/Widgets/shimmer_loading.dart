@@ -15,6 +15,10 @@ class ShimmerProductCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
+    // Calculate heights for sections based on total height
+    final imageHeight = height * 0.6;
+    final infoHeight = height * 0.4;
+
     return Container(
       width: width,
       height: height,
@@ -37,9 +41,10 @@ class ShimmerProductCard extends StatelessWidget {
             ? Colors.grey[600]!
             : Colors.grey[100]!,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              flex: 2,
+            SizedBox(
+              height: imageHeight,
               child: Container(
                 decoration: BoxDecoration(
                   color: theme.cardColor,
@@ -49,8 +54,8 @@ class ShimmerProductCard extends StatelessWidget {
                 ),
               ),
             ),
-            Expanded(
-              flex: 1,
+            SizedBox(
+              height: infoHeight,
               child: Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: Column(

@@ -13,7 +13,7 @@ class ShoppingFeed extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const AdaptiveAppBar(
+      appBar:  const AdaptiveAppBar(
         title: Text("Shopping Feed"),
       ),
       body: Consumer(

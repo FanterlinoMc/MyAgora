@@ -85,7 +85,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     ),
                     Positioned.fill(
                       child: Align(
-                        alignment: Alignment.centerLeft,
+                        alignment: Alignment.center,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 32),
                           child: Column(
@@ -93,7 +93,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Find Your Next Favorite',
+                                textAlign: TextAlign.center,
+                                'كل مشاويرك في مكان واحد  من غير تعب البحث',
                                 style: theme.textTheme.headlineSmall?.copyWith(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,
@@ -101,7 +102,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                'Search millions of products and stores.',
+                                'وفر وقتك وفلوسك - قارن الأسعار في دقائق',
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   color: Colors.white70,
                                 ),
@@ -547,8 +548,8 @@ class StoreCardMini extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
                 child: ExtendedImage.network(
                   store["photoUrl"] ?? '',
-                  height: 122,
-                  width: 120,
+                  height: 142,
+                  width: 130,
                   fit: BoxFit.cover,
                   cache: true,
                 ),

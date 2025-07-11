@@ -7,7 +7,7 @@ import 'package:responsive_framework/responsive_framework.dart';
 import '../../Widgets/users.dart';
 import '../../helpers/streams_providers.dart';
 import '../pages/User/cart.dart';
-import '../pages/User/free_user.dart';
+import '../pages/User/user_profile.dart';
 import '../pages/profile/profile_page.dart';
 import '../store/orders.dart';
 
@@ -24,7 +24,7 @@ class WebProfile extends StatelessWidget {
           return ResponsiveVisibility(
             visible: true,
             replacement:
-                value["isStoreOwner"] ? const FreeUser() : const Profile(),
+                value["isStoreOwner"] ? const UserProfile() : const StoreProfile(),
             hiddenConditions: const [
               Condition.smallerThan(
                 name: DESKTOP,
@@ -45,8 +45,8 @@ class WebProfile extends StatelessWidget {
                     rowFlex: 1,
                     //rowFit: FlexFit,
                     child: value["isStoreOwner"]
-                        ? const FreeUser()
-                        : const Profile(),
+                        ? const UserProfile()
+                        : const StoreProfile(),
                   ),
                   const ResponsiveRowColumnItem(
                     rowFlex: 1,

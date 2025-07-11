@@ -11,8 +11,8 @@ import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 
-class Stores extends ConsumerWidget {
-  const Stores({super.key});
+class StoresView extends ConsumerWidget {
+  const StoresView({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -102,8 +102,8 @@ class _StoreCard extends ConsumerWidget {
                 children: [
                   _StoreImage(
                     url: store["photoUrl"],
-                    height: isSmallScreen ? 150 : 150,
-                    width: isSmallScreen ? 120 : 150,
+                    height: isSmallScreen ? 160 : 160,
+                    width: isSmallScreen ? 130 : 160,
                   ),
                   Padding(
                     padding: EdgeInsets.all(isSmallScreen ? 8 : 12),

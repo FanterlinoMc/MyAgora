@@ -132,27 +132,21 @@ class _ProductList extends StatelessWidget {
   Widget buildEmptyState(Size size) {
     return Align(
       alignment: Alignment.topCenter,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: SizedBox(
-          width: size.width,
-          height: size.height * 0.05,
-          child: const ProductSuggestonPro(),
-        ),
+      child: SizedBox(
+        width: size.width,
+        height: size.height * 0.06,
+        child: const ProductSuggestonPro(),
       ),
     );
   }
 
   Widget buildHeader(Size size) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: SizedBox(
-          width: size.width,
-          height: size.height * 0.05,
-          child: const ProductSuggestonPro(),
-        ),
+    return Align(
+      alignment: Alignment.topCenter,
+      child: SizedBox(
+        width: size.width,
+        height: size.height * 0.06,
+        child: const ProductSuggestonPro(),
       ),
     );
   }

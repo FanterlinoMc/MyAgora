@@ -17,8 +17,8 @@ import '../ui/categroise/categroise.dart';
 import '../ui/checkout/checkout.dart';
 import '../ui/pages/StoerViews/peowfile_view.dart';
 import '../ui/pages/User/cart.dart';
-import '../ui/pages/User/free_user.dart';
 import '../ui/pages/User/orders.dart';
+import '../ui/pages/User/user_profile.dart';
 import '../ui/pages/chat_list.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
@@ -72,7 +72,7 @@ final GoRouter clowdRouter = GoRouter(
         return CustomTransitionPage(
           key: state.pageKey,
           // transitionDuration: Duration(milliseconds: 100),
-          child: const Profile(),
+          child: const StoreProfile(),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             // Change the opacity of the screen using a Curve based on the the animation's
             // value
@@ -118,7 +118,7 @@ final GoRouter clowdRouter = GoRouter(
         return CustomTransitionPage(
           key: state.pageKey,
           // transitionDuration: Duration(milliseconds: 100),
-          child: const FreeUser(),
+          child: const UserProfile(),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             // Change the opacity of the screen using a Curve based on the the animation's
             // value

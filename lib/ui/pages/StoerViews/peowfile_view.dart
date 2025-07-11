@@ -1,12 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/Widgets/adaptive_appbar.dart';
 import 'package:extended_image/extended_image.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 
-import '../../../Widgets/text-styles.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
 import 'product_Row_View.dart';
@@ -36,7 +32,7 @@ class ProfileView extends StatelessWidget {
   }
 }
 
-class _ProfileContent extends StatelessWidget {
+class _ProfileContent extends StatefulWidget {
   final QuerySnapshot storeData;
   final dynamic clowdlink;
 
@@ -46,67 +42,119 @@ class _ProfileContent extends StatelessWidget {
   });
 
   @override
+  State<_ProfileContent> createState() => _ProfileContentState();
+}
+
+class _ProfileContentState extends State<_ProfileContent>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this); // Feed, Products
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     final isSmallScreen = size.width <= 600;
     final isDesktop = size.width > 1200;
+    final store = widget.storeData.docs[0].data() as Map<String, dynamic>;
     return Scaffold(
-      // appBar: AdaptiveSliverAppBar(
-
-      // ),
       body: Center(
         child: SizedBox(
           height: double.infinity,
           width: isDesktop ? 500 : double.infinity,
-          child: CustomScrollView(
-            slivers: [
-              AdaptiveSliverAppBar(
-                title: Text(storeData.docs[0]["businessName"]),
-              ),
-              SliverList(
-                delegate: SliverChildListDelegate([
-                  Center(
-                    child: Column(
-                      children: [
-                        _buildHeroImage(size, isSmallScreen),
-                        Container(
-                          constraints: BoxConstraints(
-                            maxWidth: isDesktop ? size.width : 500,
-                          ),
-                          padding: EdgeInsets.all(isSmallScreen ? 10 : 15),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              TextProRowView(
-                                searchInfo: storeData.docs[0].data()
-                                    as Map<String, dynamic>,
-                              ),
-                              SizedBox(height: isSmallScreen ? 5 : 10),
-                              const ProductRowView(),
-                              SizedBox(height: isSmallScreen ? 5 : 10),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+          // floatingActionButton: FloatingActionButton(
+          // heroTag: 'scrollToTop',
+          // onPressed: () {
+          // _scrollController.animateTo(
+          // 0,
+          // duration: const Duration(milliseconds: 500),
+          // curve: Curves.easeInOut,
+          // );
+          // },
+          // tooltip: 'Scroll to top',
+          // child: const Icon(Icons.arrow_upward),
+          // ),
+          child: NestedScrollView(
+            controller: _scrollController,
+            physics: const BouncingScrollPhysics(),
+            headerSliverBuilder: (context, innerBoxIsScrolled) => [
+              SliverAppBar(
+                pinned: true,
+                expandedHeight:
+                    isSmallScreen ? size.height / 2.2 : size.height * 0.61,
+                flexibleSpace: FlexibleSpaceBar(
+                  background: Column(
+                    children: [
+                      _buildHeroImage(size, isSmallScreen),
+                      Padding(
+                        padding: EdgeInsets.all(isSmallScreen ? 10 : 15),
+                        child: TextProRowView(searchInfo: store),
+                      ),
+                    ],
                   ),
-                ]),
+                ),
+                title: Text(store["businessName"]),
+                centerTitle: true,
+                forceElevated: innerBoxIsScrolled,
+                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
               ),
-              const ProfileFeedSliver(),
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _TabBarDelegate(
+                  TabBar(
+                    controller: _tabController,
+                    tabs: const [
+                      Tab(text: 'Feed'),
+                      Tab(text: 'Products'),
+                    ],
+                    labelColor: Theme.of(context).primaryColor,
+                    unselectedLabelColor: Colors.grey,
+                    indicatorColor: Theme.of(context).primaryColor,
+                  ),
+                ),
+              ),
             ],
+            body: TabBarView(
+              controller: _tabController,
+              children: [
+                // Feed tab
+                const CustomScrollView(
+                  physics: BouncingScrollPhysics(),
+                  slivers: [
+                    // Padding(
+                    // padding: EdgeInsets.all(isSmallScreen ? 10 : 15),
+                    // child: TextProRowView(searchInfo: store),
+                    // ),
+                    ProfileFeedSliver(),
+                  ],
+                ),
+                // Products tab
+                ProductRowView(), // <-- This is all you need!
+              ],
+            ),
           ),
         ),
       ),
-      floatingActionButton:
-          !kIsWeb && !isDesktop ? _buildShareButton(context) : null,
     );
   }
 
   Widget _buildHeroImage(Size size, bool isSmallScreen) {
     return Hero(
-      tag: 'store-${storeData.docs[0]["photoUrl"]}',
+      tag: 'store-${widget.storeData.docs[0]["photoUrl"]}',
       child: ExtendedImage.network(
-        storeData.docs[0]["photoUrl"],
+        widget.storeData.docs[0]["photoUrl"],
         fit: BoxFit.fitWidth,
         cache: true,
         shape: BoxShape.rectangle,
@@ -118,100 +166,29 @@ class _ProfileContent extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildInfoRow({
-    required BuildContext context,
-    required IconData icon,
-    required String label,
-    required bool isSmallScreen,
-  }) {
-    return Row(
-      children: [
-        Icon(
-          icon,
-          size: isSmallScreen ? 18 : 20,
-          color: Theme.of(context).primaryColor,
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            label,
-            style: bodyLarge,
-          ),
-        ),
-      ],
+class _TabBarDelegate extends SliverPersistentHeaderDelegate {
+  final TabBar _tabBar;
+  _TabBarDelegate(this._tabBar);
+
+  @override
+  double get minExtent => _tabBar.preferredSize.height;
+  @override
+  double get maxExtent => _tabBar.preferredSize.height;
+
+  @override
+  Widget build(
+      BuildContext context, double shrinkOffset, bool overlapsContent) {
+    return Container(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: _tabBar,
     );
   }
 
-  Widget _buildShareButton(BuildContext context) {
-    return Consumer(
-      builder: (context, ref, _) {
-        final store = ref.watch(getStore);
-        final cachwRoute = ref.read(cacheState);
-        final clowdlink = ref.read(clowdLink);
-        return store.maybeWhen(
-          data: (value) => SpeedDial(
-            icon: Icons.menu,
-            activeIcon: Icons.close,
-            backgroundColor: Theme.of(context).primaryColor,
-            children: [
-              if (!kIsWeb)
-                SpeedDialChild(
-                  child: const Icon(Icons.share_sharp),
-                  label: 'Share',
-                  onTap: () async {
-//
-                    final store = storeData.docs[0];
-                    clowdlink
-                      ..changeUserId(store["userId"])
-                      ..changeDescription(store["categories"])
-                      ..changeImage(store["photoUrl"])
-                      ..changeTitle(store["businessName"])
-                      ..createStoreLink();
-//
-                  },
-                ),
-              SpeedDialChild(
-                child: const Icon(Icons.info_outline),
-                label: 'About',
-                onTap: () {
-                  showModalBottomSheet(
-                    context: context,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.vertical(top: Radius.circular(16)),
-                    ),
-                    builder: (context) {
-                      final doc = value.docs.isNotEmpty ? value.docs[0] : null;
-                      return doc == null
-                          ? const Padding(
-                              padding: EdgeInsets.all(24.0),
-                              child: Text('No about info available'),
-                            )
-                          : Padding(
-                              padding: const EdgeInsets.all(24.0),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('About', style: headingLarge),
-                                  const SizedBox(height: 8),
-                                  Text(doc["categories"], style: textStyle),
-                                  const SizedBox(height: 8),
-                                  Text(doc["city"], style: textStyle),
-                                ],
-                              ),
-                            );
-                    },
-                  );
-                },
-              ),
-            ],
-          ),
-          orElse: () => const SizedBox.shrink(),
-        );
-      },
-    );
+  @override
+  bool shouldRebuild(_TabBarDelegate oldDelegate) {
+    return false;
   }
 }
 

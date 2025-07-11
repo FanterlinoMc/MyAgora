@@ -54,7 +54,7 @@ class ShoppingFeedWeb extends StatelessWidget {
                       ResponsiveRowColumnItem(
                         rowFlex: 1,
                         //rowFit: FlexFit,
-                        child: Stores(),
+                        child: StoresView(),
                       ),
                     ]),
               );

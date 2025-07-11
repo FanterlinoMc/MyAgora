@@ -13,8 +13,8 @@ import '../../../helpers/responsive.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../l10n/app_localizations.dart';
 
-class FreeUser extends StatelessWidget {
-  const FreeUser({super.key});
+class UserProfile extends StatelessWidget {
+  const UserProfile({super.key});
 
   @override
   Widget build(BuildContext context) {

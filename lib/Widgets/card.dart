@@ -29,8 +29,8 @@ class CloudCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(5.0),
       child: Container(
-        width: width ?? 220,
-        height: height ?? 260,
+        // width: width ?? 220,
+        // height: height ?? 260,
         margin: margin,
         padding: padding,
         decoration: BoxDecoration(
