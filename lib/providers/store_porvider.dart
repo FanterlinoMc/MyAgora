@@ -1,8 +1,8 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_dynamic_links/firebase_dynamic_links.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-
 import 'package:location/location.dart';
 
 import '../Data/fire_store_streams.dart';
@@ -10,183 +10,279 @@ import '../Models/store.dart';
 import '../helpers/change_notifiiers.dart';
 
 class StoreProvider extends ChangeNotifier {
-  late double progress = 0.0;
-  late String _businessName;
-  late String _city;
-  late String _categories;
-  late String _businessPhone;
-  late String _webAddress = "";
-  late String _businesaddress;
-  late String _businessEmail = "";
-  late String _workingHours;
-  late String? _photoUrl;
+  // Throttling mechanism for notifications
+  Timer? _notificationThrottler;
+  StreamSubscription<LocationData>? _locationSubscription;
+  bool _isUpdatingLocation = false;
+  static const Duration _notificationThrottle = Duration(milliseconds: 100);
+
+  // Cache values
+  double progress = 0.0;
+  String _businessName = '';
+  String _city = '';
+  String _categories = '';
+  String _businessPhone = '';
+  String _webAddress = '';
+  String _businesaddress = '';
+
+  String _workingHours = '';
+  String? _photoUrl;
   late Timestamp onCreated;
-  late double _longitude;
-  late double _latitude;
-  late double? _liveLongitude = 31.2740701;
-  late double? _liveLatitude = 29.9712422;
+  double _longitude = 0.0;
+  double _latitude = 0.0;
+  double _liveLongitude = 31.2740701;
+  double _liveLatitude = 29.9712422;
 
-//geters
+  // Throttled notify listeners
+  void _notifyListenersThrottled() {
+    _notificationThrottler?.cancel();
+    _notificationThrottler = Timer(_notificationThrottle, notifyListeners);
+  }
 
+  // Getters with null safety
   String get businessName => _businessName;
   String get city => _city;
   String get categories => _categories;
   String get businessPhone => _businessPhone;
   String get webAddress => _webAddress;
   String get businesaddress => _businesaddress;
-  String get businessEmail => _businessEmail;
+
   String get workingHours => _workingHours;
   String? get photoUrl => _photoUrl;
   double get longitude => _longitude;
-  double get ltitude => _latitude;
-  double? get liveLongitude => _liveLongitude;
-  double? get liveLtitude => _liveLatitude;
-  // double? get progress => _progress;
+  double get latitude => _latitude;
+  double get liveLongitude => _liveLongitude;
+  double get liveLatitude => _liveLatitude;
 
-  ///**setters
-  changeBusinessName(String value) {
-    _businessName = value;
-    notifyListeners();
+  // Optimized setters with value checking
+  void changeBusinessName(String value) {
+    if (_businessName != value) {
+      _businessName = value;
+      _notifyListenersThrottled();
+    }
   }
 
-  changeCity(String value) {
-    _city = value;
-    notifyListeners();
+  void changeCity(String value) {
+    if (_city != value) {
+      _city = value;
+      _notifyListenersThrottled();
+    }
   }
 
-  cahangeBusinessAdress(String value) {
-    _businesaddress = value;
-    notifyListeners();
+  void cahangeBusinessAdress(String value) {
+    if (_businesaddress != value) {
+      _businesaddress = value;
+      _notifyListenersThrottled();
+    }
   }
 
-  changeCategorise(String value) {
-    _categories = value;
-    notifyListeners();
+  void changeCategorise(String value) {
+    if (_categories != value) {
+      _categories = value;
+      _notifyListenersThrottled();
+    }
   }
 
-  changeBusinessPhone(String value) {
-    _businessPhone = (value);
-    notifyListeners();
+  void changeBusinessPhone(String value) {
+    if (_businessPhone != value) {
+      _businessPhone = value;
+      _notifyListenersThrottled();
+    }
   }
 
-  changeWebAddress(String value) {
-    _webAddress = value;
-    notifyListeners();
+  void changeBusinessWeb(String value) {
+    if (_webAddress != value) {
+      _webAddress = value;
+      _notifyListenersThrottled();
+    }
   }
 
-  changeBusinessEmail(String value) {
-    _businessEmail = value;
-    notifyListeners();
+  void changeWorkingHours(String value) {
+    if (_workingHours != value) {
+      _workingHours = value;
+      _notifyListenersThrottled();
+    }
   }
 
-  changeWorkingHours(String value) {
-    _workingHours = (value);
-    notifyListeners();
+  void upoadPhoto(String value) {
+    if (_photoUrl != value) {
+      _photoUrl = value;
+      _notifyListenersThrottled();
+    }
   }
 
-  upoadPhoto(String value) {
-    _photoUrl = (value);
-    notifyListeners();
-  }
-
-  getLocationPro() async {
-    Location location = Location();
-
-    bool serviceEnabled;
-    PermissionStatus permissionGranted;
-    LocationData locationData;
+  // Optimized location handling
+  Future<bool> getLocationPro() async {
     dynamic liveLocationData;
+    if (_isUpdatingLocation) return false;
+    _isUpdatingLocation = true;
 
-    serviceEnabled = await location.serviceEnabled();
-    if (!serviceEnabled) {
-      serviceEnabled = await location.requestService();
-      if (!serviceEnabled) {
-        return;
+    try {
+      Location location = Location();
+
+      // Special handling for web platform
+      if (kIsWeb) {
+        try {
+          // Get initial location with a timeout
+          final locationData = await location.getLocation().timeout(
+                const Duration(seconds: 10),
+                onTimeout: () =>
+                    throw TimeoutException('Location request timed out'),
+              );
+
+          if (locationData.latitude != null && locationData.longitude != null) {
+            _updateLocation(locationData.latitude!, locationData.longitude!);
+            return true;
+          }
+          return false;
+        } catch (e) {
+          debugPrint('Web location error: $e');
+          return false;
+        }
       }
-    }
 
-    permissionGranted = await location.hasPermission();
-    if (permissionGranted == PermissionStatus.denied) {
-      permissionGranted = await location.requestPermission();
-    }
-    if (permissionGranted != PermissionStatus.granted) {
-      return;
-    }
+      // Mobile platform handling
+      bool serviceEnabled = await location.serviceEnabled();
+      if (!serviceEnabled) {
+        serviceEnabled = await location.requestService();
+        if (!serviceEnabled) {
+          debugPrint('Location services are disabled');
+          return false;
+        }
+      }
 
-    locationData = await location.getLocation();
-    liveLocationData = location.onLocationChanged.listen((event) {
-      _liveLatitude = event.latitude!;
-      _liveLongitude = event.longitude!;
-    });
+      PermissionStatus permission = await location.hasPermission();
+      if (permission == PermissionStatus.denied) {
+        permission = await location.requestPermission();
+        if (permission != PermissionStatus.granted) {
+          debugPrint('Location permissions are denied');
+          return false;
+        }
+      }
 
-    _longitude = locationData.longitude!;
-    _latitude = locationData.latitude!;
-    notifyListeners();
+      // Get initial location with timeout
+      final locationData = await location.getLocation().timeout(
+            const Duration(seconds: 10),
+            onTimeout: () =>
+                throw TimeoutException('Location request timed out'),
+          );
+      //locationData = await location.getLocation();
+      liveLocationData = location.onLocationChanged.listen((event) {
+        _liveLatitude = event.latitude!;
+        _liveLongitude = event.longitude!;
+      });
+
+      _longitude = locationData.longitude!;
+      _latitude = locationData.latitude!;
+      notifyListeners();
+
+      if (locationData.latitude != null && locationData.longitude != null) {
+        _updateLocation(locationData.latitude!, locationData.longitude!);
+      }
+
+      // Setup location change subscription with error handling
+      _locationSubscription?.cancel();
+      _locationSubscription = location.onLocationChanged
+          .handleError((error) {
+            debugPrint('Location subscription error: $error');
+            _locationSubscription?.cancel();
+          })
+          .timeout(
+            const Duration(seconds: 5),
+            onTimeout: (sink) => sink.addError('Location update timed out'),
+          )
+          .listen(
+            (LocationData event) {
+              if (event.latitude != null && event.longitude != null) {
+                _updateLocation(event.latitude!, event.longitude!);
+              }
+            },
+            onError: (error) {
+              debugPrint('Location listen error: $error');
+            },
+          );
+
+      return true;
+    } catch (e) {
+      debugPrint('Location error: $e');
+      return false;
+    } finally {
+      _isUpdatingLocation = false;
+    }
   }
 
-  void initDynamicLinks() async {
-    FirebaseDynamicLinks.instance.onLink;
+  void _updateLocation(double lat, double lng) {
+    _liveLatitude = lat;
+    _liveLongitude = lng;
+    _latitude = lat;
+    _longitude = lng;
+    _notifyListenersThrottled();
   }
 
-  buildDynamicLinks(
+  // Optimized dynamic link creation
+  Future<Uri?> buildDynamicLinks(
       String title, String image, String docId, String routeName) async {
-    String url = "http://clowd.page.link";
-    final DynamicLinkParameters parameters = DynamicLinkParameters(
-      uriPrefix: url,
-      link: Uri.parse('$url/?link=https://clowdstores.com/$routeName/$docId'),
-      androidParameters: const AndroidParameters(
-        packageName: "com.dotcoder.dynamic_link_example",
-        minimumVersion: 0,
-      ),
-      // iosParameters: IosParameters(
-      //   bundleId: "Bundle-ID",
-      //   minimumVersion: '0',
-      // ),
-      socialMetaTagParameters: SocialMetaTagParameters(
-          description: '', imageUrl: Uri.parse(image), title: title),
-    );
-    FirebaseDynamicLinks link = FirebaseDynamicLinks.instance;
+    try {
+      const String url = "http://clowd.page.link";
+      final parameters = DynamicLinkParameters(
+        uriPrefix: url,
+        link: Uri.parse('$url/?link=https://clowdstores.com/$routeName/$docId'),
+        androidParameters: const AndroidParameters(
+          packageName: "com.dotcoder.dynamic_link_example",
+          minimumVersion: 0,
+        ),
+        socialMetaTagParameters: SocialMetaTagParameters(
+          description: '',
+          imageUrl: Uri.parse(image),
+          title: title,
+        ),
+      );
 
-    await link.buildShortLink(parameters);
+      final shortLink = await FirebaseDynamicLinks.instance.buildShortLink(
+        parameters,
+        shortLinkType: ShortDynamicLinkType.unguessable,
+      );
 
-    // String? desc = '${dynamicUrl.shortUrl.toString()}';
+      return shortLink.shortUrl;
+    } catch (e) {
+      debugPrint('Dynamic link error: $e');
+      return null;
+    }
   }
-  // laodStores(StoreModel storeModel) {
-  //   _businessName = storeModel.businessName;
-  //   _city = storeModel.city;
-  //   _categories = storeModel.categories;
-  //   _businessPhone = storeModel.businessPhone;
-  //   _webAddress = storeModel.webAddress;
-  //   _businesaddress = storeModel.businesaddress;
-  //   _businessEmail = storeModel.businessEmail;
-  //   _workingHours = storeModel.workingHours;
-  //   _photoUrl = storeModel.photoUrl;
-  //   notifyListeners();
-  // }
 
-  // changeStoreToken() async {
-  //   FirebaseMessaging messaging = FirebaseMessaging.instance;
-  //   String? token = await messaging.getToken();
-  //   _storeToken = token!;
-  // }
+  // Optimized store saving with validation
+  Future<bool> saveUserBusiness() async {
+    if (_businessName.isEmpty || _city.isEmpty || _categories.isEmpty) {
+      return false;
+    }
 
-  saveUserBusiness() {
-    var newStore = StoreModel(
-      userId: uid,
-      businessName: businessName,
-      city: city,
-      categories: categories,
-      businessPhone: businessPhone,
-      webAddress: webAddress,
-      businesaddress: businesaddress,
-      businessEmail: businessEmail,
-      workingHours: workingHours,
-      longitude: _longitude,
-      latitude: _latitude,
-      photoUrl: photoUrl!,
-      onCreated: Timestamp.now(),
-    );
+    try {
+      final newStore = StoreModel(
+        userId: uid,
+        businessName: _businessName,
+        city: _city,
+        categories: _categories,
+        businessPhone: _businessPhone,
+        businesaddress: _businesaddress,
+        workingHours: _workingHours,
+        longitude: _longitude,
+        latitude: _latitude,
+        photoUrl: _photoUrl ?? '',
+        onCreated: Timestamp.now(),
+      );
 
-    firestoreService.saveStore(newStore);
+      await firestoreService.saveStore(newStore);
+      return true;
+    } catch (e) {
+      debugPrint('Store save error: $e');
+      return false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _notificationThrottler?.cancel();
+    _locationSubscription?.cancel();
+    super.dispose();
   }
 }

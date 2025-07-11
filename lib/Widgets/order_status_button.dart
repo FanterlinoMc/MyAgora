@@ -17,7 +17,7 @@ class OrderStatusButton extends StatelessWidget {
         child: ListView(
           scrollDirection: Axis.horizontal,
           children: [
-            CloudButton(
+            CloudButton(isPrimary: false,
               name: "pending",
               onPressed: () {
                 statusState.chanageRandomString("pending");
@@ -25,7 +25,7 @@ class OrderStatusButton extends StatelessWidget {
                 ref.invalidate(getStoreOrders);
               },
             ),
-            CloudButton(
+            CloudButton(isPrimary: false,
               name: "picked Up",
               onPressed: () {
                 statusState.chanageRandomString("pickedUp");
@@ -33,7 +33,7 @@ class OrderStatusButton extends StatelessWidget {
                 ref.invalidate(getStoreOrders);
               },
             ),
-            CloudButton(
+            CloudButton(isPrimary: false,
               name: "Complated",
               onPressed: () {
                 statusState.chanageRandomString("Complated");

@@ -5,14 +5,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../Widgets/grid_delegate.dart';
 import '../../../Widgets/productdropdown.dart';
-import '../../../Widgets/sizeBox.dart';
-import '../../../Widgets/text-styles.dart';
+import '../../../Widgets/shimmer_loading.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
 
+const double kFixedCardWidth = 170.0;
+const double kFixedCardHeight = 90.0;
+const double kSpacing = 10.0;
+const double kBorderRadius = 12.0;
+const double kCardElevation = 3.0;
+
 class ProductSuggestion extends StatelessWidget {
-  const ProductSuggestion({super.key});
+  final Axis? scrollDirection;
+  final int? girdCount;
+  final double? aspectRatio;
+  const ProductSuggestion({
+    super.key,
+    this.scrollDirection,
+    this.aspectRatio,
+    this.girdCount,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -20,8 +34,17 @@ class ProductSuggestion extends StatelessWidget {
       builder: (context, ref, _) {
         final products = ref.watch(getRandomProduct);
         return products.when(
-          data: (snapshot) => _ProductList(snapshot: snapshot),
-          loading: () => const Center(child: CircularProgressIndicator()),
+          data: (snapshot) => _ProductList(
+            snapshot: snapshot,
+            scrollDirection: scrollDirection ?? Axis.vertical,
+            giredCount: girdCount,
+            aspectRatio: aspectRatio,
+          ),
+          loading: () => ShimmerProductGrid(
+            scrollDirection: scrollDirection ?? Axis.vertical,
+            width: scrollDirection == Axis.horizontal ? 160 : kFixedCardWidth,
+            height: scrollDirection == Axis.horizontal ? 180 : kFixedCardHeight,
+          ),
           error: (_, __) => const Center(child: Text("No data")),
         );
       },
@@ -31,64 +54,99 @@ class ProductSuggestion extends StatelessWidget {
 
 class _ProductList extends StatelessWidget {
   final QuerySnapshot snapshot;
+  final Axis scrollDirection;
+  final int? giredCount;
+  final double? aspectRatio;
 
-  const _ProductList({required this.snapshot});
+  const _ProductList({
+    required this.snapshot,
+    required this.scrollDirection,
+    this.giredCount,
+    this.aspectRatio,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-
     if (snapshot.docs.isEmpty) {
-      return _buildEmptyState(size);
+      return buildEmptyState(MediaQuery.of(context).size);
     }
+
+    final size = MediaQuery.of(context).size;
+    final isHorizontal = scrollDirection == Axis.horizontal;
 
     return AnimationLimiter(
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildHeader(size),
-          _buildProductsList(size),
+          buildHeader(size),
+          if (isHorizontal)
+            SizedBox(
+              width: size.width,
+              height: 220, // Fixed height for horizontal scroll
+              child: _buildGridView(context),
+            )
+          else
+            Flexible(
+              child: SizedBox(
+                height: size.height,
+                width: size.width,
+                child: _buildGridView(context),
+              ),
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildEmptyState(Size size) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: SizedBox(
-            width: size.width,
-            height: 50,
-            child: const ProductSuggestonPro(),
-          ),
-        ),
-      ],
+  Widget _buildGridView(BuildContext context) {
+    final isHorizontal = scrollDirection == Axis.horizontal;
+    final size = MediaQuery.of(context).size;
+
+    return GridView.builder(
+      padding: const EdgeInsets.all(12),
+      gridDelegate: ResponsiveGridConfiguration.forScreen(
+        context: context,
+        type: GridType.compact,
+        crossAxisCount: giredCount ??
+            (size.width > 600
+                ? 2
+                : size.width > 600
+                    ? 3
+                    : 3),
+        childAspectRatio: isHorizontal ? 01.5 : 0.9,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+      ),
+      scrollDirection: scrollDirection,
+      physics: const BouncingScrollPhysics(),
+      itemCount: snapshot.docs.length,
+      itemBuilder: (context, index) => _ProductCard(
+        document: snapshot.docs[index],
+        index: index,
+        width: isHorizontal ? 175 : kFixedCardWidth,
+        height: isHorizontal ? 250 : kFixedCardHeight,
+      ),
     );
   }
 
-  Widget _buildHeader(Size size) {
-    return Padding(
-      padding: const EdgeInsets.all(8.0),
+  Widget buildEmptyState(Size size) {
+    return Align(
+      alignment: Alignment.topCenter,
       child: SizedBox(
         width: size.width,
-        height: 55,
+        height: size.height * 0.06,
         child: const ProductSuggestonPro(),
       ),
     );
   }
 
-  Widget _buildProductsList(Size size) {
-    return Flexible(
+  Widget buildHeader(Size size) {
+    return Align(
+      alignment: Alignment.topCenter,
       child: SizedBox(
         width: size.width,
-        child: ListView.builder(
-          scrollDirection: Axis.horizontal,
-          itemCount: snapshot.docs.length,
-          itemBuilder: (context, index) =>
-              _ProductCard(document: snapshot.docs[index], index: index),
-        ),
+        height: size.height * 0.06,
+        child: const ProductSuggestonPro(),
       ),
     );
   }
@@ -97,79 +155,115 @@ class _ProductList extends StatelessWidget {
 class _ProductCard extends ConsumerWidget {
   final DocumentSnapshot document;
   final int index;
+  final double width;
+  final double height;
 
   const _ProductCard({
     required this.document,
     required this.index,
+    required this.width,
+    required this.height,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return InkWell(
-      onTap: () => _handleProductTap(context, ref),
-      child: AnimationConfiguration.staggeredList(
-        position: index,
-        child: ScaleAnimation(
-          delay: const Duration(milliseconds: 200),
-          child: FadeInAnimation(
-            delay: const Duration(milliseconds: 100),
-            child: _buildCard(),
+    final theme = Theme.of(context);
+    final isSmall = width <= kFixedCardHeight;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Padding(
+          padding: const EdgeInsets.all(kSpacing / 2),
+          child: InkWell(
+            onTap: () => handleProductTap(context, ref),
+            borderRadius: BorderRadius.circular(kBorderRadius),
+            child: AnimationConfiguration.staggeredList(
+              position: index,
+              duration: const Duration(milliseconds: 375),
+              child: SlideAnimation(
+                horizontalOffset: 50.0,
+                child: FadeInAnimation(
+                  child: Column(
+                    children: [
+                      Expanded(
+                        flex: 1,
+                        child: buildProductImage(),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: buildProductInfo(context, isSmall),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
-  Widget _buildCard() {
-    return ListBox(
-      child: Card(
-        elevation: 2,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            _buildProductImage(),
-            _buildProductInfo(),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildProductImage() {
-    return ImageSizeBox(
+  Widget buildProductImage() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
       child: ExtendedImage.network(
         document["photoUrl"] ?? "No Info",
-        shape: BoxShape.rectangle,
-        fit: BoxFit.cover,
-        borderRadius: BorderRadius.circular(10),
         cache: true,
+        width: 200,
+        height: 200,
+        fit: BoxFit.cover,
       ),
+    );
+    // Container(
+    // height: 120,
+    // width: 170,
+    // decoration: BoxDecoration(
+    // borderRadius: const BorderRadius.vertical(
+    // top: Radius.circular(kBorderRadius),
+    // ),
+    // image: DecorationImage(
+    // image: ExtendedNetworkImageProvider(
+    // document["photoUrl"] ?? "No Info",
+    // cache: true,
+    // ),
+    // fit: BoxFit.cover,
+    // ),
+    // ),
+    // );
+  }
+
+  Widget buildProductInfo(BuildContext context, bool isSmall) {
+    final theme = Theme.of(context);
+    final titleSize = isSmall ? 12.0 : 14.0;
+    final priceSize = isSmall ? 13.0 : 15.0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          document["name"],
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontSize: titleSize,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        Text(
+          '${document["price"]} EGP',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontSize: priceSize,
+            color: theme.primaryColor,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 
-  Widget _buildProductInfo() {
-    return Padding(
-      padding: const EdgeInsets.all(8.0),
-      child: Wrap(
-        clipBehavior: Clip.antiAlias,
-        direction: Axis.vertical,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(
-            document["name"],
-            maxLines: 1,
-            style: textStyle,
-          ),
-          Text(
-            '${document["price"]}EGP',
-            style: textStyle,
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _handleProductTap(BuildContext context, WidgetRef ref) {
+  void handleProductTap(BuildContext context, WidgetRef ref) {
     final router = ref.read(cacheState);
     router.chanageCollectionName(document["storeId"]);
     router.chanageDocId(document["productId"]);

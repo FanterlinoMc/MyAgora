@@ -5,8 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
-import '../../helpers/upload_phtoto.dart';
+import '../../helpers/media_uploader.dart';
 import '../button.dart';
+import '../card.dart';
 import '../coming_soon.dart';
 import '../text-styles.dart';
 import '../text_filed.dart';
@@ -22,93 +23,410 @@ class AddPost extends StatefulWidget {
 
 class _ProductState extends State<AddPost> {
   final TextEditingController _description = TextEditingController();
+  String? _uploadedImageUrl;
+  String? _uploadedVideoUrl;
+  bool _isLoading = false;
+
+  void _showFeedback(BuildContext context, String message, bool isSuccess) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            Icon(
+              isSuccess ? Icons.check_circle : Icons.error_outline,
+              color: Colors.white,
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: Text(message)),
+          ],
+        ),
+        backgroundColor: isSuccess ? Colors.green : Colors.red,
+        duration: const Duration(seconds: 3),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+        action: SnackBarAction(
+          label: 'Dismiss',
+          textColor: Colors.white,
+          onPressed: () {
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          },
+        ),
+      ),
+    );
+  }
+
+  void _clearForm() {
+    setState(() {
+      _description.clear();
+      _uploadedImageUrl = null;
+      _uploadedVideoUrl = null;
+    });
+  }
 
   @override
   void dispose() {
     _description.dispose();
-
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
-    return Scaffold(body: Consumer(builder: (BuildContext context, ref, child) {
-      final post = ref.read(postNotifire);
-      // final productType = ref.watch(productRow);
-      final validators = ref.read(validatorProvider);
-      // UploadTask? uploadTask;
+    return Scaffold(
+      body: Consumer(
+        builder: (BuildContext context, ref, child) {
+          final post = ref.read(postNotifire);
+          final validators = ref.read(validatorProvider);
 
-      return Center(
-        child: SizedBox(
-          width:
-              ResponsiveValue(context, defaultValue: 500.0, conditionalValues: [
-            Condition.smallerThan(name: DESKTOP, value: size.width),
-          ]).value,
-          child: CustomScrollView(
-            slivers: [
-              ClowdSliverAppBar(
-                title: const Text(
-                  "Add Post",
-                  style: TextStyle(
-                    fontSize: 25,
-                    color: kIsWeb ? appBarColor : Colors.white,
+          return Center(
+            child: SizedBox(
+              width: ResponsiveValue(
+                context,
+                defaultValue: 500.0,
+                conditionalValues: [
+                  Condition.smallerThan(name: DESKTOP, value: size.width),
+                ],
+              ).value,
+              child: CustomScrollView(
+                slivers: [
+                  ClowdSliverAppBar(
+                    title: const Text(
+                      "Add Post",
+                      style: TextStyle(
+                        fontSize: 25,
+                        color: kIsWeb ? appBarColor : Colors.white,
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              SliverList(
-                delegate: SliverChildListDelegate(
-                  [
-                    Column(
-                      children: <Widget>[
-                        const SizedBox(height: 15),
-                        MyTextfiled(
-                          color: validators.desctiotion
-                              ? appBarColor
-                              : Colors.green,
-                          validator: (value) =>
-                              validators.isDescription(value!),
-                          labelText: "description",
-                          hintText: "description",
-                          controller: _description,
-                          onChanged: (value) => post.changePostcontent(value),
-                        ),
-                        Container(
-                          height: 20,
-                        ),
-                        const Column(
-                          children: [
-                            PostUplaodPage(),
+                  SliverList(
+                    delegate: SliverChildListDelegate(
+                      [
+                        Column(
+                          children: <Widget>[
+                            const SizedBox(height: 15),
+                            Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // const Text(
+                                  // "Upload Media",
+                                  // style: TextStyle(
+                                  // fontSize: 18,
+                                  // fontWeight: FontWeight.bold,
+                                  // color: appBarColor,
+                                  // ),
+                                  // ),
+                                  // const SizedBox(height: 12),
+                                  // const Text(
+                                  // "Upload images or videos to your post",
+                                  // style: TextStyle(
+                                  // fontSize: 14,
+                                  // color: Colors.grey,
+                                  // ),
+                                  // ),
+                                  //  const SizedBox(height: 16),
+                                  // MediaUploader for uploading images and videos
+                                  MediaUploader(
+                                    storageFolder: 'Posts',
+                                    onUploadSuccess: (String url) {
+                                      setState(() {
+                                        // Check if it's a video file
+                                        final isVideo = url
+                                                .toLowerCase()
+                                                .contains('.mp4') ||
+                                            url
+                                                .toLowerCase()
+                                                .contains('.mov') ||
+                                            url
+                                                .toLowerCase()
+                                                .contains('.avi') ||
+                                            url
+                                                .toLowerCase()
+                                                .contains('.mkv') ||
+                                            url.toLowerCase().contains('.webm');
+                                        if (isVideo) {
+                                          _uploadedVideoUrl = url;
+                                          _showFeedback(
+                                            context,
+                                            'Video uploaded successfully!',
+                                            true,
+                                          );
+                                        } else {
+                                          _uploadedImageUrl = url;
+                                          _showFeedback(
+                                            context,
+                                            'Image uploaded successfully!',
+                                            true,
+                                          );
+                                        }
+                                      });
+                                    },
+                                    maxFileSizeMB:
+                                        100.0, // Increased for videos
+                                    allowedExtensions: const [
+                                      'jpg',
+                                      'jpeg',
+                                      'png',
+                                      'gif',
+                                      'mp4',
+                                      'mov',
+                                      'avi',
+                                      'mkv',
+                                      'webm'
+                                    ],
+                                    enableVideoUpload: true,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            MyTextfiled(
+                              color: validators.isDescriptionValid
+                                  ? Colors.green
+                                  : appBarColor,
+                              validator: (value) =>
+                                  validators.validateDescription(value!),
+                              labelText: "Description *",
+                              hintText: "What's on your mind?",
+                              maxLines: 3,
+                              controller: _description,
+                              onChanged: (value) =>
+                                  post.changePostcontent(value),
+                            ),
+                            const SizedBox(height: 20),
+                            // Post Preview Section
+                            if (_uploadedImageUrl != null ||
+                                _uploadedVideoUrl != null ||
+                                _description.text.isNotEmpty)
+                              CloudCard(
+                                height: 700,
+                                margin:
+                                    const EdgeInsets.symmetric(horizontal: 16),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        "Preview",
+                                        style: TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                          color: appBarColor,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      if (_description.text.isNotEmpty)
+                                        Text(
+                                          _description.text,
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            color: Colors.black87,
+                                          ),
+                                        ),
+                                      if (_uploadedImageUrl != null) ...[
+                                        const SizedBox(height: 12),
+                                        Stack(
+                                          alignment: Alignment.topRight,
+                                          children: [
+                                            ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              child: Image.network(
+                                                _uploadedImageUrl!,
+                                                height: 150,
+                                                width: double.infinity,
+                                                fit: BoxFit.cover,
+                                              ),
+                                            ),
+                                            IconButton(
+                                              icon: const Icon(
+                                                Icons.cancel,
+                                                color: Colors.white,
+                                                size: 24,
+                                              ),
+                                              onPressed: () {
+                                                setState(() {
+                                                  _uploadedImageUrl = null;
+                                                });
+                                              },
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                      if (_uploadedVideoUrl != null) ...[
+                                        const SizedBox(height: 12),
+                                        Stack(
+                                          alignment: Alignment.topRight,
+                                          children: [
+                                            Container(
+                                              height: 250,
+                                              width: double.infinity,
+                                              decoration: BoxDecoration(
+                                                color: Colors.black,
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
+                                              child: ClipRRect(
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                                child: Stack(
+                                                  children: [
+                                                    // Video thumbnail or placeholder
+                                                    Container(
+                                                      width: double.infinity,
+                                                      height: 200,
+                                                      color: Colors.black87,
+                                                      child: const Column(
+                                                        mainAxisAlignment:
+                                                            MainAxisAlignment
+                                                                .center,
+                                                        children: [
+                                                          Icon(
+                                                            Icons
+                                                                .play_circle_outline,
+                                                            color: Colors.white,
+                                                            size: 48,
+                                                          ),
+                                                          SizedBox(height: 8),
+                                                          Text(
+                                                            'Video uploaded',
+                                                            style: TextStyle(
+                                                              color:
+                                                                  Colors.white,
+                                                              fontSize: 16,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w500,
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                    // Play button overlay
+                                                    Center(
+                                                      child: Container(
+                                                        width: 60,
+                                                        height: 60,
+                                                        decoration:
+                                                            BoxDecoration(
+                                                          color: Colors.white
+                                                              .withOpacity(0.2),
+                                                          shape:
+                                                              BoxShape.circle,
+                                                        ),
+                                                        child: const Icon(
+                                                          Icons.play_arrow,
+                                                          color: Colors.white,
+                                                          size: 32,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                            IconButton(
+                                              icon: const Icon(
+                                                Icons.cancel,
+                                                color: Colors.white,
+                                                size: 24,
+                                              ),
+                                              onPressed: () {
+                                                setState(() {
+                                                  _uploadedVideoUrl = null;
+                                                });
+                                              },
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(height: 20),
+                            // Media Upload Section
+
+                            const SizedBox(height: 20),
+                            if (_isLoading)
+                              const Padding(
+                                padding: EdgeInsets.all(16.0),
+                                child: CircularProgressIndicator(),
+                              )
+                            else
+                              CloudButton(
+                                isPrimary: false,
+                                name: "Post",
+                                onPressed: () async {
+                                  if (!validators.isDescriptionValid) {
+                                    _showFeedback(
+                                      context,
+                                      'Please enter a description',
+                                      false,
+                                    );
+                                    return;
+                                  }
+
+                                  setState(() => _isLoading = true);
+                                  try {
+                                    post.changeStoreName(
+                                      await ReadCache.getString(key: "name") ??
+                                          '',
+                                    );
+                                    post.changeStoreProfile(
+                                      await ReadCache.getString(
+                                              key: "photoUrl") ??
+                                          '',
+                                    );
+                                    post.changePostCategory(
+                                      await ReadCache.getString(
+                                              key: "routeId") ??
+                                          '',
+                                    );
+                                    post.changePostImage(
+                                        _uploadedImageUrl ?? '');
+                                    // Add video URL to post data
+                                    post.changePostVideo(
+                                        _uploadedVideoUrl ?? '');
+                                    post.savePost();
+
+                                    _showFeedback(
+                                      context,
+                                      'Post created successfully!',
+                                      true,
+                                    );
+                                    _clearForm();
+                                    // Refresh the posts list
+                                    ref.refresh(productPro);
+                                  } catch (e) {
+                                    _showFeedback(
+                                      context,
+                                      'Error creating post: ${e.toString()}',
+                                      false,
+                                    );
+                                  } finally {
+                                    if (mounted) {
+                                      setState(() => _isLoading = false);
+                                    }
+                                  }
+                                },
+                              ),
                           ],
                         ),
-                        CloudButton(
-                          color: validators.qunantiyy
-                              ? appBarColor
-                              : Colors.blueGrey,
-                          name: "Post",
-                          onPressed: () async {
-                            // _quantity.clear();
-                            post.changeStoreName(
-                                await ReadCache.getString(key: "name"));
-                            post.changeStoreProfile(
-                                await ReadCache.getString(key: "photoUrl"));
-                            post.changePostCategory(
-                                await ReadCache.getString(key: "routeId"));
-                            // post.changeLikePost("ClowdStores");
-                            post.savePost();
-                            _description.clear();
-                            return ref.refresh(productPro);
-                          },
-                        )
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ),
-      );
-    }));
+            ),
+          );
+        },
+      ),
+    );
   }
 }

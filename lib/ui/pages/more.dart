@@ -1,9 +1,13 @@
+import 'package:clowdstores/Widgets/card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../Widgets/coming_soon.dart';
+import '../../Widgets/adaptive_appbar.dart';
+import '../../Widgets/text-styles.dart';
 import '../../helpers/change_notifiiers.dart';
+import '../../helpers/responsive.dart';
+import '../../l10n/app_localizations.dart';
 
 class More extends StatelessWidget {
   const More({super.key});
@@ -14,10 +18,9 @@ class More extends StatelessWidget {
       extendBodyBehindAppBar: true,
       body: CustomScrollView(
         slivers: [
-          ClowdSliverAppBar(
-            title: const Text(
-              "Categories",
-              style: TextStyle(color: Colors.white),
+          AdaptiveSliverAppBar(
+            title: Text(
+              AppLocalizations('ar').more,
             ),
           ),
           SliverList(
@@ -34,302 +37,201 @@ class More extends StatelessWidget {
 }
 
 class MoreColumn extends StatelessWidget {
-  const MoreColumn({
-    super.key,
-  });
+  const MoreColumn({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Consumer(builder: (context, ref, child) {
-      final router = ref.read(cacheState);
+    final localizations = AppLocalizations('ar');
+
+    return Consumer(builder: (context, ref, _) {
+      final router = ref.read(cacheState.notifier);
       return Column(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          Card(
-            // shadowColor: Colors.blueGrey,
-            // shape: const OutlineInputBorder(
-            //   borderSide: BorderSide(color: Colors.brown),
-            // ),
-            child: ListTile(
-              leading: const Icon(
-                Icons.local_activity_outlined,
-                color: Colors.brown,
-              ),
-              title: const Text(
-                "Active Life",
-                style: TextStyle(color: Colors.black, fontSize: 17),
-              ),
-              onTap: () {
-                router.chanageRandomString("Active Life");
-                router.routeSates();
-                context.push(
-                  '/Privacy',
-                );
-                // context.push(
-                //   '/Categories',
-                // );
-              },
-            ),
+          // Active Life
+          _buildMenuItem(
+            context: context,
+            icon: Icons.local_activity_outlined,
+            iconColor: Colors.brown,
+            title: localizations.activeLife,
+            onTap: () {
+              router.chanageRandomString("Active Life");
+              router.routeSates();
+              context.push('/Privacy');
+            },
           ),
-          Card(
-            // shape: const OutlineInputBorder(
-            //     borderSide: BorderSide(color: Colors.red)),
-            child: ListTile(
-              leading: const Icon(
-                Icons.music_note,
-                color: Colors.red,
-              ),
-              title: const Text(
-                "Art & Enteraimet",
-                style: TextStyle(color: Colors.black, fontSize: 17),
-              ),
-              onTap: () {
-                router.chanageRandomString(
-                    "Art & Enteraim  router.routeSates();et");
-                context.push(
-                  '/Categories',
-                );
-              },
-            ),
+          // Art & Entertainment
+          _buildMenuItem(
+            context: context,
+            icon: Icons.music_note,
+            iconColor: Colors.red,
+            title: localizations.artEntertainment,
+            onTap: () {
+              router.chanageRandomString("Art & Entertainment");
+              router.routeSates();
+              context.push('/Categories');
+            },
           ),
-          Card(
-            // shape: const OutlineInputBorder(
-            //     borderSide: BorderSide(color: Colors.purple)),
-            // shadowColor: Colors.purple,
-            // shape: OutlineInputBorder(),
-            child: ListTile(
-              leading: const Icon(
-                Icons.brush_outlined,
-                color: Colors.purple,
-              ),
-              title: const Text(
-                "Bauty & Spas",
-                style: TextStyle(color: Colors.black, fontSize: 17),
-              ),
-              onTap: () {
-                router.chanageRandomString("Bauty & Spas");
-                router.routeSates();
-                context.push(
-                  '/Categories',
-                );
-              },
-            ),
+          // Beauty & Spas
+          _buildMenuItem(
+            context: context,
+            icon: Icons.brush_outlined,
+            iconColor: Colors.purple,
+            title: localizations.beautySpas,
+            onTap: () {
+              router.chanageRandomString("Beauty & Spas");
+              router.routeSates();
+              context.push('/Categories');
+            },
           ),
-          Card(
-            // shape: const OutlineInputBorder(
-            //     borderSide: BorderSide(color: Colors.black)),
-            child: ListTile(
-              leading: const Icon(
-                Icons.local_movies_outlined,
-                color: Colors.black,
-              ),
-              title: const Text(
-                "Cinema",
-                style: TextStyle(color: Colors.black, fontSize: 17),
-              ),
-              onTap: () {
-                router.chanageRandomString("Cinema");
-                router.routeSates();
-                context.push(
-                  '/Categories',
-                );
-              },
-            ),
+          // Cinema
+          _buildMenuItem(
+            context: context,
+            icon: Icons.local_movies_outlined,
+            iconColor: Colors.black,
+            title: localizations.cinema,
+            onTap: () {
+              router.chanageRandomString("Cinema");
+              router.routeSates();
+              context.push('/Categories');
+            },
           ),
-          Card(
-            // shape: const OutlineInputBorder(
-            //     borderSide: BorderSide(color: Colors.blue)),
-            child: ListTile(
-              leading: const Icon(
-                Icons.event,
-                color: Colors.blue,
-              ),
-              title: const Text(
-                "Event Planning & services",
-                style: TextStyle(color: Colors.black, fontSize: 17),
-              ),
-              onTap: () {
-                router.chanageRandomString("Event Planning & services");
-                router.routeSates();
-                context.push(
-                  '/Categories',
-                );
-              },
-            ),
+          // Event Planning & Services
+          _buildMenuItem(
+            context: context,
+            icon: Icons.event,
+            iconColor: Colors.blue,
+            title: localizations.eventPlanning,
+            onTap: () {
+              router.chanageRandomString("Event Planning & Services");
+              router.routeSates();
+              context.push('/Categories');
+            },
           ),
-          Card(
-            // shape: const OutlineInputBorder(
-            //     borderSide: BorderSide(color: Colors.orange)),
-            child: ListTile(
-              leading: const Icon(
-                Icons.restaurant_menu_outlined,
-                color: Colors.orange,
-              ),
-              title: const Text(
-                "Restaurant",
-                style: TextStyle(color: Colors.black, fontSize: 17),
-              ),
-              onTap: () {
-                router.chanageRandomString("Restaurant");
-                router.routeSates();
-                context.push(
-                  '/Categories',
-                );
-              },
-            ),
+          // Restaurant
+          _buildMenuItem(
+            context: context,
+            icon: Icons.restaurant_menu_outlined,
+            iconColor: Colors.orange,
+            title: localizations.restaurant,
+            onTap: () {
+              router.chanageRandomString("Restaurant");
+              router.routeSates();
+              context.push('/Categories');
+            },
           ),
-          Card(
-            // shape: const OutlineInputBorder(
-            //     borderSide: BorderSide(color: Colors.green)),
-            child: ListTile(
-              leading: const Icon(
-                Icons.checkroom_sharp,
-                color: Colors.green,
-              ),
-              title: const Text(
-                "Fsshion",
-                style: TextStyle(color: Colors.black, fontSize: 17),
-              ),
-              onTap: () {
-                router.chanageRandomString("Fashion");
 
-                router.routeSates();
-                context.push(
-                  '/Categories',
-                  // extra: "Fashion",
-                );
-              },
-            ),
+          // Fashion
+          _buildMenuItem(
+            context: context,
+            icon: Icons.checkroom_outlined,
+            iconColor: Colors.pink,
+            title: localizations.fashion,
+            onTap: () {
+              router.chanageRandomString("Fashion");
+              router.routeSates();
+              context.push('/Categories');
+            },
           ),
-          Card(
-            // shape: const OutlineInputBorder(
-            //     borderSide: BorderSide(color: Colors.blueGrey)),
-            child: ListTile(
-              leading: const Icon(
-                Icons.local_hospital_outlined,
-                color: Colors.blueGrey,
-              ),
-              title: const Text(
-                "Health & Mecical",
-                style: TextStyle(color: Colors.black, fontSize: 17),
-              ),
-              onTap: () {
-                router.chanageRandomString("Health & Mecic");
-                router.routeSates();
-                context.push(
-                  '/Categories',
-                );
-              },
-            ),
+          // Health & Medical
+          _buildMenuItem(
+            context: context,
+            icon: Icons.local_hospital_outlined,
+            iconColor: Colors.blueGrey,
+            title: localizations.healthMedical,
+            onTap: () {
+              router.chanageRandomString("Health & Medical");
+              router.routeSates();
+              context.push('/Categories');
+            },
           ),
-          Card(
-            // shape: const OutlineInputBorder(
-            //     borderSide: BorderSide(color: Colors.cyanAccent)),
-            child: ListTile(
-              leading: const Icon(
-                Icons.home_repair_service_outlined,
-                color: Colors.cyanAccent,
-              ),
-              title: const Text(
-                "Home Riper & Services",
-                style: TextStyle(color: Colors.black, fontSize: 17),
-              ),
-              onTap: () {
-                router.chanageRandomString("Home Riper & Services");
-                router.routeSates();
-                context.push(
-                  '/Categories',
-                );
-              },
-            ),
+          // Home Repair & Services
+          _buildMenuItem(
+            context: context,
+            icon: Icons.home_repair_service_outlined,
+            iconColor: Colors.cyanAccent,
+            title: localizations.homeRepair,
+            onTap: () {
+              router.chanageRandomString("Home Repair & Services");
+              router.routeSates();
+              context.push('/Categories');
+            },
           ),
-          Card(
-            // shape: const OutlineInputBorder(
-            //     borderSide: BorderSide(color: Colors.teal)),
-            child: ListTile(
-              leading: const Icon(
-                Icons.hotel_outlined,
-                color: Colors.teal,
-              ),
-              title: const Text(
-                "Hotel & Travel",
-                style: TextStyle(color: Colors.black, fontSize: 17),
-              ),
-              onTap: () {
-                router.chanageRandomString("Hotel & Travel");
-                router.routeSates();
-                context.push(
-                  '/Categories',
-                );
-              },
-            ),
+          // Hotel & Travel
+          _buildMenuItem(
+            context: context,
+            icon: Icons.hotel_outlined,
+            iconColor: Colors.teal,
+            title: localizations.hotelTravel,
+            onTap: () {
+              router.chanageRandomString("Hotel & Travel");
+              router.routeSates();
+              context.push('/Categories');
+            },
           ),
-          Card(
-            // shape: const OutlineInputBorder(
-            //     borderSide: BorderSide(color: Colors.yellow)),
-            child: ListTile(
-              leading: const Icon(
-                Icons.local_cafe_outlined,
-                color: Colors.yellow,
-              ),
-              title: const Text(
-                "Local Flavor",
-                style: TextStyle(color: Colors.black, fontSize: 17),
-              ),
-              onTap: () {
-                router.chanageRandomString("Local Flavor");
-                router.routeSates();
-                context.push(
-                  '/Categories',
-                );
-              },
-            ),
+          // Local Flavor
+          _buildMenuItem(
+            context: context,
+            icon: Icons.local_cafe_outlined,
+            iconColor: Colors.yellow,
+            title: localizations.localFlavor,
+            onTap: () {
+              router.chanageRandomString("Local Flavor");
+              router.routeSates();
+              context.push('/Categories');
+            },
           ),
-          Card(
-            // shape: const OutlineInputBorder(
-            //   borderSide: BorderSide(color: Colors.tealAccent),
-            // ),
-            child: ListTile(
-              leading: const Icon(
-                Icons.pets_outlined,
-                color: Colors.tealAccent,
-              ),
-              title: const Text(
-                "Pets",
-                style: TextStyle(color: Colors.black, fontSize: 17),
-              ),
-              onTap: () {
-                router.chanageRandomString("Pets");
-                router.routeSates();
-                context.push(
-                  '/Categories',
-                );
-              },
-            ),
+          // Pets
+          _buildMenuItem(
+            context: context,
+            icon: Icons.pets_outlined,
+            iconColor: Colors.tealAccent,
+            title: localizations.pets,
+            onTap: () {
+              router.chanageRandomString("Pets");
+              router.routeSates();
+              context.push('/Categories');
+            },
           ),
-          Card(
-            // shape: const OutlineInputBorder(
-            //     borderSide: BorderSide(color: Colors.indigoAccent)),
-            child: ListTile(
-              leading: const Icon(
-                Icons.phone_android_sharp,
-                color: Colors.indigoAccent,
-              ),
-              title: const Text(
-                "Tech Stores",
-                style: TextStyle(color: Colors.black, fontSize: 17),
-              ),
-              onTap: () {
-                router.chanageRandomString("Tech Stores");
-                router.routeSates();
-                context.push(
-                  '/Categories',
-                );
-              },
-            ),
+          // Tech Stores
+          _buildMenuItem(
+            context: context,
+            icon: Icons.phone_android_sharp,
+            iconColor: Colors.indigoAccent,
+            title: localizations.techStores,
+            onTap: () {
+              router.chanageRandomString("Tech Stores");
+              router.routeSates();
+              context.push('/Categories');
+            },
           ),
         ],
       );
     });
+  }
+
+  Widget _buildMenuItem({
+    required BuildContext context,
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: ResponsiveHelper.responsivePadding(context, small: 2, large: 10),
+      child: CloudCard(
+        height: ResponsiveHelper.responsiveValue(context, 40, 50),
+        width: double.infinity,
+        outlined: true,
+        child: ListTile(
+          leading: Icon(icon, color: iconColor),
+          title: Text(title,
+              style: headingSmallAr.copyWith(
+                  fontSize: ResponsiveHelper.fontSize(context, 14, 20))),
+          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+          onTap: onTap,
+        ),
+      ),
+    );
   }
 }

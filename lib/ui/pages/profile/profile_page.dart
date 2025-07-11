@@ -1,240 +1,207 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/Widgets/Froms/add_business_from.dart';
 import 'package:extended_image/extended_image.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
-import 'package:go_router/go_router.dart';
-import 'package:responsive_framework/responsive_framework.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import '../../../Widgets/button.dart';
-import '../../../Widgets/coming_soon.dart';
-import '../../../Widgets/text-styles.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
-import '../../../providers/deep_link.dart';
+import '../StoerViews/profile_feed_view.dart';
 import 'product_row.dart';
 import 'profile_textrow.dart';
 
-class Profile extends StatefulWidget {
-  const Profile({
-    super.key,
+class StoreProfile extends StatelessWidget {
+  final String? storeIdProfile;
+
+  const StoreProfile({super.key, this.storeIdProfile});
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer(builder: (context, ref, child) {
+      final store = ref.watch(getStore);
+      final clowdlink = ref.read(clowdLink);
+
+      return store.when(
+        data: (value) => _ProfileContent(
+          storeData: value,
+          clowdlink: clowdlink,
+        ),
+        loading: () => const _LoadingProfile(),
+        error: (_, __) => const _ErrorProfile(),
+      );
+    });
+  }
+}
+
+class _ProfileContent extends StatefulWidget {
+  final QuerySnapshot storeData;
+  final dynamic clowdlink;
+
+  const _ProfileContent({
+    required this.storeData,
+    required this.clowdlink,
   });
 
   @override
-  State<Profile> createState() => _ProfileState();
+  State<_ProfileContent> createState() => _ProfileContentState();
 }
 
-class _ProfileState extends State<Profile> {
+class _ProfileContentState extends State<_ProfileContent>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  final ScrollController _scrollController = ScrollController();
+
   @override
   void initState() {
-    ClowdLink().initalDynamic(context);
     super.initState();
+    _tabController = TabController(length: 2, vsync: this); // Feed, Products
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    _scrollController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      final size = MediaQuery.of(context).size;
-      return Scaffold(
-        backgroundColor: Colors.white,
-        body: Consumer(
-          builder: (context, ref, child) {
-            final clowdlink = ref.read(clowdLink);
-            final store = ref.watch(getStore);
-            final cachwRoute = ref.read(cacheState);
-
-            return store.when(
-              data: (QuerySnapshot value) {
-                if (value.docs.isNotEmpty) {
-                  return AnimationLimiter(
-                    child: Center(
-                      child: CustomScrollView(
-                        slivers: [
-                          ClowdSliverAppBar(
-                            title: Text(value.docs[0]["businessName"],
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 25,
-                                    fontFamily: "Roboto")),
-                          ),
-                          SliverList(
-                            delegate: SliverChildBuilderDelegate(
-                                (BuildContext context, int index) {
-                              return AnimationConfiguration.staggeredList(
-                                position: index,
-                                //columnCount: value.docs.length,
-                                child: ScaleAnimation(
-                                  // delay: Duration(milliseconds: 200),
-                                  // verticalOffset: 50.0,
-                                  child: FadeInAnimation(
-                                    //  delay: Duration(milliseconds: 100),
-                                    //  delay: Duration(seconds: 1),
-                                    child: Column(
-                                      children: [
-                                        ExtendedImage.network(
-                                          value.docs[index]["photoUrl"],
-                                          shape: BoxShape.rectangle,
-                                          fit: BoxFit.fitWidth,
-                                          borderRadius: kIsWeb
-                                              ? BorderRadius.circular(0)
-                                              : BorderRadius.circular(0),
-                                          height: ResponsiveValue(context,
-                                              defaultValue: 220.0,
-                                              conditionalValues: [
-                                                Condition.smallerThan(
-                                                    name: TABLET,
-                                                    value: size.height / 3),
-                                              ]).value,
-                                          width: ResponsiveValue(
-                                            context,
-                                            defaultValue: 400.0,
-                                            conditionalValues: [
-                                              Condition.smallerThan(
-                                                  name: TABLET,
-                                                  value: size.width),
-                                            ],
-                                          ).value,
-                                        ),
-                                        const SizedBox(height: 13),
-                                        TextProRow(
-                                            searchInfo: value.docs[index]),
-                                        const SizedBox(height: 10),
-                                        const ProductRow(),
-                                        Padding(
-                                          padding: const EdgeInsets.all(10.0),
-                                          child: Column(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceEvenly,
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              const Text(
-                                                "About",
-                                                style: TextStyle(fontSize: 30),
-                                              ),
-                                              const SizedBox(height: 5),
-                                              const SizedBox(height: 5),
-                                              Text(
-                                                  value.docs[index]
-                                                      ["categories"],
-                                                  style: textStyle),
-                                              const SizedBox(height: 5),
-                                              Text(value.docs[index]["city"],
-                                                  style: textStyle),
-                                              const SizedBox(height: 5),
-                                              InkWell(
-                                                focusColor: Colors.blue,
-                                                child: Text(
-                                                  value.docs[index]
-                                                      ["webAddress"],
-                                                  style: const TextStyle(
-                                                      fontSize: 16),
-                                                ),
-                                                onTap: () {
-                                                  launchUrl(Uri(
-                                                    scheme: "https",
-                                                    host: value.docs[index]
-                                                        ["webAddress"],
-                                                  ));
-                                                },
-                                              ),
-                                              const SizedBox(height: 5),
-                                              Center(
-                                                child: CloudButton(
-                                                  name: "DashBrod",
-                                                  onPressed: () async {
-                                                    cachwRoute.chanagePhotoUrl(
-                                                      value.docs[index]
-                                                          ["photoUrl"],
-                                                    );
-
-                                                    cachwRoute.chanagecity(
-                                                      value.docs[index]["city"],
-                                                    );
-                                                    cachwRoute.chanageRouterId(
-                                                      value.docs[index]
-                                                          ["categories"],
-                                                    );
-                                                    cachwRoute.chanageName(
-                                                      value.docs[index]
-                                                          ["businessName"],
-                                                    );
-                                                    cachwRoute.chanageLat(
-                                                      value.docs[index]
-                                                          ["latitude"],
-                                                    );
-                                                    cachwRoute.chanageLng(
-                                                      value.docs[index]
-                                                          ["longitude"],
-                                                    );
-                                                    cachwRoute.routeSates();
-                                                    context.push('/DashBrod',
-                                                        extra:
-                                                            value.docs[index]);
-                                                  },
-                                                ),
-                                              ),
-                                              kIsWeb
-                                                  ? const SizedBox.shrink()
-                                                  : FloatingActionButton
-                                                      .extended(
-                                                      //   hoverColor: Colors.white,
-
-                                                      onPressed: () {
-                                                        clowdlink.changeUserId(
-                                                          value.docs[index]
-                                                              ["userId"],
-                                                        );
-                                                        clowdlink
-                                                            .changeDescription(
-                                                          value.docs[index]
-                                                              ["categories"],
-                                                        );
-                                                        clowdlink.changeImage(
-                                                          value.docs[index]
-                                                              ["photoUrl"],
-                                                        );
-                                                        clowdlink.changeTitle(
-                                                          value.docs[index]
-                                                              ["businessName"],
-                                                        );
-                                                        clowdlink
-                                                            .createStoreLink();
-                                                      },
-                                                      label: const Icon(
-                                                          Icons.share_sharp),
-                                                      //  icon: const Icon(Icons.location_on_outlined),
-                                                    ),
-                                              //const Post(),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }, childCount: 1),
-                          )
-                        ],
+    final size = MediaQuery.of(context).size;
+    final isSmallScreen = size.width <= 600;
+    final isDesktop = size.width > 1200;
+    final store = widget.storeData.docs[0].data() as Map<String, dynamic>;
+    return Scaffold(
+      body: Center(
+        child: SizedBox(
+          height: double.infinity,
+          width: isDesktop ? 500 : double.infinity,
+          // floatingActionButton: FloatingActionButton(
+          // heroTag: 'scrollToTop',
+          // onPressed: () {
+          // _scrollController.animateTo(
+          // 0,
+          // duration: const Duration(milliseconds: 500),
+          // curve: Curves.easeInOut,
+          // );
+          // },
+          // tooltip: 'Scroll to top',
+          // child: const Icon(Icons.arrow_upward),
+          // ),
+          child: NestedScrollView(
+            controller: _scrollController,
+            physics: const BouncingScrollPhysics(),
+            headerSliverBuilder: (context, innerBoxIsScrolled) => [
+              SliverAppBar(
+                pinned: true,
+                expandedHeight:
+                    isSmallScreen ? size.height / 2.2 : size.height * 0.61,
+                flexibleSpace: FlexibleSpaceBar(
+                  background: Column(
+                    children: [
+                      _buildHeroImage(size, isSmallScreen),
+                      Padding(
+                        padding: EdgeInsets.all(isSmallScreen ? 10 : 15),
+                        child: TextProRow(searchInfo: store),
                       ),
-                    ),
-                  );
-                } else {
-                  return const AddBusiness();
-                }
-              },
-              loading: () {
-                return const Center(child: CircularProgressIndicator());
-              },
-              error: (val, stack) => const Center(child: Text("Profile Error")),
-            );
-          },
+                    ],
+                  ),
+                ),
+                title: Text(store["businessName"]),
+                centerTitle: true,
+                forceElevated: innerBoxIsScrolled,
+                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+              ),
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _TabBarDelegate(
+                  TabBar(
+                    controller: _tabController,
+                    tabs: const [
+                      Tab(text: 'Feed'),
+                      Tab(text: 'Products'),
+                    ],
+                    labelColor: Theme.of(context).primaryColor,
+                    unselectedLabelColor: Colors.grey,
+                    indicatorColor: Theme.of(context).primaryColor,
+                  ),
+                ),
+              ),
+            ],
+            body: TabBarView(
+              controller: _tabController,
+              children: [
+                // Feed tab
+                const CustomScrollView(
+                  physics: BouncingScrollPhysics(),
+                  slivers: [
+                    ProfileFeedSliver(),
+                  ],
+                ),
+                // Products tab
+                ProductRow(), // <-- This is all you need!
+              ],
+            ),
+          ),
         ),
-      );
-    });
+      ),
+    );
+  }
+
+  Widget _buildHeroImage(Size size, bool isSmallScreen) {
+    return Hero(
+      tag: 'store-${widget.storeData.docs[0]["photoUrl"]}',
+      child: ExtendedImage.network(
+        widget.storeData.docs[0]["photoUrl"],
+        fit: BoxFit.fitWidth,
+        cache: true,
+        shape: BoxShape.rectangle,
+        height: isSmallScreen ? size.height / 2.8 : size.height * 0.5,
+        width: isSmallScreen ? size.width / 1 : size.width,
+        borderRadius: BorderRadius.vertical(
+          bottom: Radius.circular(isSmallScreen ? 10 : 32),
+        ),
+      ),
+    );
+  }
+}
+
+class _TabBarDelegate extends SliverPersistentHeaderDelegate {
+  final TabBar _tabBar;
+  _TabBarDelegate(this._tabBar);
+
+  @override
+  double get minExtent => _tabBar.preferredSize.height;
+  @override
+  double get maxExtent => _tabBar.preferredSize.height;
+
+  @override
+  Widget build(
+      BuildContext context, double shrinkOffset, bool overlapsContent) {
+    return Container(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: _tabBar,
+    );
+  }
+
+  @override
+  bool shouldRebuild(_TabBarDelegate oldDelegate) {
+    return false;
+  }
+}
+
+class _LoadingProfile extends StatelessWidget {
+  const _LoadingProfile();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(child: CircularProgressIndicator());
+  }
+}
+
+class _ErrorProfile extends StatelessWidget {
+  const _ErrorProfile();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(child: Text("Error loading profile"));
   }
 }

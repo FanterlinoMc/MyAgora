@@ -1,11 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Widgets/card.dart';
 import 'package:clowdstores/Widgets/coming_soon.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:responsive_framework/responsive_framework.dart';
 
+import '../../Widgets/grid_delegate.dart';
 import '../../Widgets/text-styles.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/streams_providers.dart';
@@ -28,8 +29,11 @@ class Categories extends StatelessWidget {
         body: getCategroy.when(
             data: (QuerySnapshot value) {
               if (value.docs.isEmpty) {
-                const Center(
-                  child: Text("there's no stores in this category yet"),
+                Center(
+                  child: Text(
+                    "there's no stores in this category yet",
+                    style: headingLargeAr,
+                  ),
                 );
               } else {
                 return Center(
@@ -37,24 +41,20 @@ class Categories extends StatelessWidget {
                     ClowdSliverAppBar(
                       title: Text(
                         value.docs[0]["categories"],
-                        style: const TextStyle(
-                          color: Colors.black,
-                        ),
+                        style: appBarTitle,
                       ),
                     ),
                     SliverGrid(
-                      gridDelegate: ResponsiveGridDelegate(
-                          crossAxisExtent: ResponsiveValue(context,
-                              defaultValue: size.width / 7,
-                              conditionalValues: [
-                                Condition.smallerThan(
-                                  name: TABLET,
-                                  value: size.width / 2,
-                                ),
-                              ]).value,
-                          childAspectRatio: 0.5,
-                          //   mainAxisSpacing: 0.1,
-                          crossAxisSpacing: 0),
+                      gridDelegate: ResponsiveGridConfiguration.forScreen(
+                        context: context,
+                        type: GridType.regular,
+                        crossAxisCount: (size.width < 600
+                            ? 2
+                            : size.width < 1000
+                                ? 2
+                                : 3),
+                        //  childAspectRatio: 0.55,
+                      ),
                       delegate: SliverChildBuilderDelegate(
                         (BuildContext context, int index) {
                           return InkWell(
@@ -66,44 +66,26 @@ class Categories extends StatelessWidget {
                                 '/ProfileView',
                               );
                             },
-                            child: Card(
-                              shadowColor: Colors.blueGrey,
-                              elevation: 2,
+                            child: CloudCard(
                               child: Column(
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.center,
                                 children: [
                                   ExtendedImage.network(
                                     value.docs[index]["photoUrl"] ?? "No Info",
                                     shape: BoxShape.rectangle,
                                     fit: BoxFit.cover,
-                                    height: 260,
+                                    height: 150,
                                     width: 210,
                                     borderRadius: BorderRadius.circular(10),
                                   ),
-                                  Center(
-                                    child: Column(
-                                      // mainAxisAlignment:
-                                      //     MainAxisAlignment.start,
-                                      // crossAxisAlignment:
-                                      //     CrossAxisAlignment.center,
-                                      children: [
-                                        const Text("business Name",
-                                            style: subTextStyle),
-                                        Text(value.docs[index]["businessName"],
-                                            style: textStyle),
-                                        const Text("city", style: subTextStyle),
-                                        Text(value.docs[index]["city"],
-                                            style: textStyle),
-                                        // const Text("category",
-                                        //     style: subTextStyle),
-                                        // Text(
-                                        //     value.docs[index]["categories"],
-                                        //     style: textStyle),
-                                      ],
-                                    ),
-                                  ),
+                                  Text("Business Name", style: labelStyle),
+                                  Text(value.docs[index]["businessName"],
+                                      style: bodyMedium),
+                                  Text("City", style: labelStyle),
+                                  Text(value.docs[index]["city"],
+                                      style: bodyMedium),
                                 ],
                               ),
                             ),
@@ -115,15 +97,49 @@ class Categories extends StatelessWidget {
                   ]),
                 );
               }
-              return null;
+              return Center(
+                child: Text(
+                  "there's no stores in this category yet",
+                  style: bodyMedium,
+                ),
+              );
             },
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (value, stack) {
-              return const Center(
-                child: Text("Erorr"),
-              );
+              return const _ErrorView();
             }),
       );
     });
+  }
+}
+
+class _ErrorView extends StatelessWidget {
+  const _ErrorView();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.error_outline,
+            size: 48,
+            color: Colors.red[300],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Something went wrong',
+            style: headingMedium,
+          ),
+          TextButton(
+            onPressed: () {
+              // Add refresh logic
+            },
+            child: const Text('Try Again'),
+          ),
+        ],
+      ),
+    );
   }
 }

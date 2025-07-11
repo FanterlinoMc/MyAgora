@@ -20,6 +20,7 @@ class CacheProvider with ChangeNotifier {
   late double _lat = 0;
   late double _lng = 0;
   late bool? _isMe = false;
+  late String? _language = "";
 
   dynamic get routeId => _routeId;
   dynamic get subRoute => _subRoute;
@@ -39,6 +40,7 @@ class CacheProvider with ChangeNotifier {
   double get lat => _lat = 29.9712422;
   double get lng => _lng = 31.2740701;
   bool? get isMe => _isMe!;
+  String? get language => _language!;
 
   chanageRouterId(dynamic value) {
     _routeId = value;
@@ -104,6 +106,10 @@ class CacheProvider with ChangeNotifier {
     _lng = value;
   }
 
+  chanageLanguage(String value) {
+    _language = value;
+  }
+
   Future routeSates() async {
     WriteCache.setString(key: "routeId", value: _routeId);
     WriteCache.setString(key: "subRouteId", value: _subRoute);
@@ -124,6 +130,7 @@ class CacheProvider with ChangeNotifier {
     WriteCache.setDouble(key: "lat", value: _lat);
     WriteCache.setDouble(key: "lng", value: _lng);
     WriteCache.setBool(key: "isMe", value: _isMe!);
+    WriteCache.setString(key: "language", value: _language!);
 
     // var crouteSate = ClowdRouterModel(
     //   routerId: _routeId,

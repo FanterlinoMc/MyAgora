@@ -18,9 +18,11 @@ class ShoppingFeedProvider with ChangeNotifier {
   late String _postId;
   late String _userpostId;
   late String _onCreated;
+  late String _postVideo;
 
   // String get postTitle => _postTitle;
   String get postImage => _postImage;
+  String get postVideo => _postVideo;
   String get postcontent => _postcontent;
   String get category => _category;
   String get storeProfile => _storeProfile;
@@ -32,6 +34,10 @@ class ShoppingFeedProvider with ChangeNotifier {
 
   changePostImage(String value) {
     _postImage = value;
+  }
+
+  changePostVideo(String value) {
+    _postVideo = value;
   }
 
   changePostcontent(String value) {
@@ -67,7 +73,8 @@ class ShoppingFeedProvider with ChangeNotifier {
       postContent: postcontent,
       postCategory: category,
       storeName: storeName,
-      stroreProfile: storeProfile,
+      storeProfile: storeProfile,
+      postVideo: postVideo,
       // likePost: likePost,
     );
     firestoreService.savepost(savePost);

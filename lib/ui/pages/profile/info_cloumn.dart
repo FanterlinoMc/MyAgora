@@ -25,49 +25,27 @@ class InfoCloumn extends StatelessWidget {
       child: SizedBox(
         width:
             ResponsiveValue(context, defaultValue: 700.0, conditionalValues: [
-          Condition.smallerThan(name: TABLET, value: tW),
-          Condition.smallerThan(name: DESKTOP, value: mW),
+          const Condition.smallerThan(name: TABLET, value: tW),
+          const Condition.smallerThan(name: DESKTOP, value: mW),
         ]).value,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.only(
-                right: 10,
+            Text("About", style: headingLarge),
+            const SizedBox(height: 16),
+            Text(storeInfo?["categories"] ?? "", style: bodyLarge),
+            const SizedBox(height: 8),
+            Text(storeInfo?["city"] ?? "", style: bodyLarge),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => launchUrl(url),
+              child: Text(
+                storeInfo?["webAddress"] ?? "",
+                style: bodyLarge.copyWith(
+                  color: Colors.blue,
+                  decoration: TextDecoration.underline,
+                ),
               ),
-              child: Row(
-                children: [
-                  Text(
-                    "About",
-                    style: TextStyle(fontSize: 30),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 0),
-              child: Row(
-                children: [
-                  Text(storeInfo?["categories"], style: textStyle),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Text(storeInfo?["city"], style: textStyle),
-                ],
-              ),
-            ),
-            Row(
-              children: [
-                TextButton(
-                  child: Text(storeInfo?["webAddress"], style: textStyle),
-                  onPressed: () {
-                    launchUrl(url);
-                  },
-                )
-              ],
             ),
           ],
         ),

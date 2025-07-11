@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../Data/sign_In_google.dart';
+import '../../Widgets/adaptive_appbar.dart';
 import '../../Widgets/button.dart';
-import '../../Widgets/text-styles.dart';
-import '../../helpers/upload_phtoto.dart';
 
 class DashBrod extends StatelessWidget {
   final dynamic storeInfo;
@@ -17,20 +16,15 @@ class DashBrod extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: CustomScrollView(slivers: [
-        SliverAppBar(
-          leading: kIsWeb
-              ? const SizedBox.shrink()
-              : const BackButton(color: appBarColor),
-          backgroundColor: kIsWeb ? Colors.white : appBarColor,
+        AdaptiveSliverAppBar(
+          leading: kIsWeb ? null : const BackButton(),
           actions: [
             IconButton(
-              color: appBarColor,
               icon: const Icon(Icons.logout_sharp),
               onPressed: () {
                 googleUser.signOut();
-
-                // context.refresh(authStateStraem);
                 context.go('/');
+                //  ref.invalidate(authStateStraem);
               },
             ),
           ],
@@ -41,37 +35,52 @@ class DashBrod extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  CloudButton(
-                    name: "add Products",
-                    onPressed: () async {
-                      context.push(
-                        '/AddProduct',
-                      );
-                    },
+                  Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: CloudButton(
+                      isPrimary: false,
+                      name: "add Products",
+                      onPressed: () async {
+                        context.push(
+                          '/EditProduct',
+                          extra: storeInfo,
+                        );
+                      },
+                    ),
                   ),
                   CloudButton(
+                    isPrimary: false,
                     name: "Edite Profile",
                     onPressed: () {
-                      context.push('/AddBusiness');
+                      context.push('/EditStore', extra: storeInfo);
                     },
                   ),
                 ],
               ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CloudButton(
-                      name: "Orders",
-                      onPressed: () {
-                        context.push('/OrderPage');
-                      }),
-                  CloudButton(
-                      name: "Post",
-                      onPressed: () {
-                        const PostUplaodPage();
-                        //context.push('/AddPost');
-                      }),
-                ],
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    CloudButton(
+                        isPrimary: false,
+                        name: "Orders",
+                        onPressed: () {
+                          context.push('/OrderPage');
+                        }),
+                    CloudButton(
+                        isPrimary: false,
+                        name: "Post",
+                        onPressed: () {
+                          context.push('/AddPost');
+                        }),
+                    // Consumer(builder: (build, ref, context) {
+                    // final router = ref.read(cacheState.notifier);
+                    // return CloudButton(
+                    // name: "change language", onPressed: () {});
+                    // }),
+                  ],
+                ),
               ),
             ],
           ),

@@ -1,222 +1,300 @@
-import 'package:clowdstores/Widgets/coming_soon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:responsive_framework/responsive_framework.dart';
-
+import '../../Widgets/coming_soon.dart';
 import '../../helpers/change_notifiiers.dart';
+import '../../l10n/app_localizations.dart';
 
-class HomeCard extends ConsumerWidget {
-  const HomeCard({
-    super.key,
+class HomeColumnView extends StatelessWidget {
+  const HomeColumnView({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final localizations = AppLocalizations('ar');
+    final theme = Theme.of(context);
+    return Consumer(builder: (context, ref, _) {
+      final router = ref.read(cacheState.notifier);
+      return SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Hero Banner
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Stack(
+                  children: [
+                    Container(
+                      height: 180,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            theme.colorScheme.primary,
+                            theme.colorScheme.secondary
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 32),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Welcome to ClowdStores',
+                                style: theme.textTheme.headlineMedium?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Shop the world\'s best brands, deals, and experiences.',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: Colors.white70,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            // Search Bar
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+              child: Material(
+                elevation: 2,
+                borderRadius: BorderRadius.circular(16),
+                child: TextField(
+                  decoration: InputDecoration(
+                    hintText: 'Search for products, brands, or categories',
+                    prefixIcon: const Icon(Icons.search),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide.none,
+                    ),
+                    filled: true,
+                    fillColor: theme.colorScheme.surface,
+                  ),
+                ),
+              ),
+            ),
+            // Categories
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              child: Text(
+                'Categories',
+                style: theme.textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Wrap(
+                spacing: 16,
+                runSpacing: 16,
+                children: [
+                  _CategoryCard(
+                    icon: Icons.pets_outlined,
+                    label: localizations.pets,
+                    color: Colors.tealAccent,
+                    onTap: () {
+                      showDialog(
+                        context: context,
+                        builder: (context) => const ComingSoon(),
+                      );
+                    },
+                  ),
+                  _CategoryCard(
+                    icon: Icons.local_offer_outlined,
+                    label: localizations.hotAndNew,
+                    color: Colors.greenAccent,
+                    onTap: () {
+                      showDialog(
+                        context: context,
+                        builder: (context) => const ComingSoon(),
+                      );
+                    },
+                  ),
+                  _CategoryCard(
+                    icon: Icons.checkroom_outlined,
+                    label: localizations.fashion,
+                    color: Colors.pinkAccent,
+                    onTap: () {
+                      router.chanageRandomString("Fashion");
+                      router.routeSates();
+                      context.push('/Categories');
+                    },
+                  ),
+                  _CategoryCard(
+                    icon: Icons.phone_android_outlined,
+                    label: localizations.techStores,
+                    color: Colors.blueAccent,
+                    onTap: () {
+                      router.chanageRandomString("Tech Stores");
+                      router.routeSates();
+                      context.push('/Categories', extra: "Tech Stores");
+                    },
+                  ),
+                  _CategoryCard(
+                    icon: Icons.local_movies_outlined,
+                    label: localizations.cinema,
+                    color: Colors.amber,
+                    onTap: () {
+                      router.chanageRandomString("Cinema");
+                      router.routeSates();
+                      context.push('/Categories', extra: "Cinema");
+                    },
+                  ),
+                ],
+              ),
+            ),
+            // Featured Section
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Featured',
+                    style: theme.textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 180,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: 3,
+                      separatorBuilder: (_, __) => const SizedBox(width: 16),
+                      itemBuilder: (context, index) {
+                        return AspectRatio(
+                          aspectRatio: 1.2,
+                          child: Card(
+                            elevation: 4,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Container(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(20),
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        theme.colorScheme.primary
+                                            .withOpacity(0.1 * (index + 1)),
+                                        theme.colorScheme.secondary
+                                            .withOpacity(0.15 * (index + 1)),
+                                      ],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.all(16.0),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Featured Product ${index + 1}',
+                                        style: theme.textTheme.titleMedium
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Amazing deal on top brands!',
+                                        style: theme.textTheme.bodyMedium,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 32),
+          ],
+        ),
+      );
+    });
+  }
+}
+
+class _CategoryCard extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  const _CategoryCard({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final router = ref.read(cacheState);
-    //  final liveLocaion = ref.read(storeProvider);
-
-    return Padding(
-      padding: const EdgeInsets.all(10.0),
-      child: Column(
-        children: [
-          ResponsiveRowColumn(
-            // rowCrossAxisAlignment: CrossAxisAlignment.center,
-            rowMainAxisAlignment: MainAxisAlignment.center,
-            layout: ResponsiveRowColumnType.ROW,
-            children: [
-              ResponsiveRowColumnItem(
-                // rowFlex: 1,
-                child: Card(
-                  child: InkWell(
-                    onTap: () {
-                      context.go("/AddProduct");
-                    },
-                    child: const SizedBox(
-                      height: 30,
-                      width: 100,
-                      // width: 100,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          Icon(
-                            Icons.pets_outlined,
-                            color: Colors.tealAccent,
-                            size: 17,
-                          ),
-                          Text("Pets", style: TextStyle(fontSize: 14)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              ResponsiveRowColumnItem(
-                // rowFit: FlexFit.tight,
-                // rowFlex: 1,
-                child: Card(
-                  child: InkWell(
-                    onTap: () {
-                      showDialog(
-                          context: context,
-                          builder: (context) {
-                            return const ComingSoon();
-                          });
-                    },
-                    child: const SizedBox(
-                      height: 30,
-                      width: 100,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          Icon(
-                            Icons.local_offer_outlined,
-                            size: 17,
-                            color: Colors.greenAccent,
-                          ),
-                          Text("Sales", style: TextStyle(fontSize: 14))
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              ResponsiveRowColumnItem(
-                // rowFlex: 1,
-                child: Card(
-                  child: SizedBox(
-                    height: 30,
-                    width: 100,
-                    child: InkWell(
-                      onTap: () {
-                        router.chanageRandomString("Tech Stores");
-
-                        router.routeSates();
-                        context.push(
-                          '/Categories',
-                          extra: "Tech Stores",
-                        );
-                      },
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          Icon(
-                            Icons.phone_android_outlined,
-                            size: 17,
-                            color: Colors.blue,
-                          ),
-                          Text("TechStores", style: TextStyle(fontSize: 15)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const ResponsiveRowColumnItem(
-                  child: SizedBox(
-                height: 17,
-              )),
-            ],
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: Colors.white,
+      elevation: 3,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Container(
+          width: 120,
+          height: 110,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: LinearGradient(
+              colors: [color.withOpacity(0.15), color.withOpacity(0.35)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
           ),
-          ResponsiveRowColumn(
-            rowMainAxisAlignment: MainAxisAlignment.center,
-            layout: ResponsiveRowColumnType.ROW,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              ResponsiveRowColumnItem(
-                // rowFlex: 1,
-                child: Card(
-                  child: InkWell(
-                    onTap: () {
-                      showDialog(
-                          context: context,
-                          builder: (context) {
-                            return const ComingSoon();
-                          });
-                    },
-                    child: const SizedBox(
-                      height: 30,
-                      width: 100,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          Icon(
-                            Icons.local_fire_department_outlined,
-                            size: 17,
-                            color: Colors.red,
-                          ),
-                          Text("Hot&New", style: TextStyle(fontSize: 14)),
-                        ],
-                      ),
-                    ),
-                  ),
+              Icon(icon, color: color, size: 36),
+              const SizedBox(height: 12),
+              Text(
+                label,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: theme.colorScheme.onSurface,
                 ),
-              ),
-              ResponsiveRowColumnItem(
-                // rowFlex: 1,
-                child: Card(
-                  child: InkWell(
-                    onTap: () {
-                      router.chanageRandomString("Fashion");
-
-                      router.routeSates();
-                      context.push(
-                        '/Categories',
-                        //   extra: "Fashion",
-                      );
-                    },
-                    child: const SizedBox(
-                      height: 30,
-                      width: 100,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          Icon(
-                            Icons.shopping_basket_outlined,
-                            size: 17,
-                            color: Colors.pink,
-                          ),
-                          Text("Fashion", style: TextStyle(fontSize: 14))
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              ResponsiveRowColumnItem(
-                // rowFlex: 1,
-                child: Card(
-                  child: InkWell(
-                    onTap: () async {
-                      router.chanageRandomString("Cinema");
-
-                      router.routeSates();
-                      context.push(
-                        '/Categories',
-                        extra: "Cinema",
-                      );
-                    },
-                    child: const SizedBox(
-                      height: 30,
-                      width: 100,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          Icon(
-                            Icons.local_movies_outlined,
-                            size: 17,
-                            color: Colors.amber,
-                          ),
-                          Text("Cinema", style: TextStyle(fontSize: 14)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+                textAlign: TextAlign.center,
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }

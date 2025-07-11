@@ -1,144 +1,254 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Widgets/card.dart';
+import 'package:clowdstores/Widgets/grid_delegate.dart';
+import 'package:clowdstores/Widgets/text-styles.dart';
+import 'package:clowdstores/helpers/change_notifiiers.dart';
+import 'package:clowdstores/helpers/streams_providers.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:go_router/go_router.dart';
-import 'package:responsive_framework/responsive_framework.dart';
+import 'package:shimmer/shimmer.dart';
 
-import '../../../Widgets/text-styles.dart';
-import '../../../helpers/change_notifiiers.dart';
-import '../../../helpers/streams_providers.dart';
+class StoresView extends ConsumerWidget {
+  const StoresView({super.key});
 
-class Stores extends StatelessWidget {
-  const Stores({
-    super.key,
-  });
   @override
-  Widget build(BuildContext contex) {
-    // final size = MediaQuery.of(contex).size;
-    return Consumer(
-      builder: ((context, ref, child) {
-        final router = ref.read(cacheState);
-        final stores = ref.watch(getStores);
-        return stores.when(
-          data: (QuerySnapshot value) {
-            // ProductModel productModel
-            if (value.docs.isEmpty) {
-              return const Center(
-                child: Text("No Stores"),
-              );
-            } else {
-              return AnimationLimiter(
-                child: CustomScrollView(
-                  slivers: <Widget>[
-                    SliverGrid(
-                      gridDelegate: const ResponsiveGridDelegate(
-                          crossAxisExtent: 210,
-                          childAspectRatio: 0.6,
-                          //   mainAxisSpacing: 0.1,
-                          crossAxisSpacing: 0),
-                      delegate: SliverChildBuilderDelegate(
-                        (BuildContext context, int index) {
-                          return AnimationConfiguration.staggeredGrid(
-                            position: index,
-                            columnCount: value.docs.length,
-                            child: ScaleAnimation(
-                              delay: const Duration(milliseconds: 200),
-                              // verticalOffset: 50.0,
-                              child: FadeInAnimation(
-                                delay: const Duration(milliseconds: 100),
-                                child: InkWell(
-                                  // onLongPress: () {
-                                  //   context.push(
-                                  //     '/EditProduct',
-                                  //     extra: value.docs[index],
-                                  //   );
-                                  // },
-                                  onTap: () {
-                                    router.chanageRandomString(
-                                        value.docs[index]["userId"]);
-                                    // router.chanageDocId(
-                                    //     value.docs[index]["productId"]);
-                                    router.routeSates();
-                                    context.push('/ProfileView');
-                                    return ref.refresh(getProductDetail);
-                                  },
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(0.0),
-                                    child: SizedBox(
-                                      height: 180,
-                                      width: 160,
-                                      child: Card(
-                                        shadowColor: Colors.blueGrey,
-                                        elevation: 2,
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.center,
-                                          children: [
-                                            ExtendedImage.network(
-                                              value.docs[index]["photoUrl"] ??
-                                                  "No Info",
-                                              shape: BoxShape.rectangle,
-                                              fit: BoxFit.cover,
-                                              height: 260,
-                                              width: 190,
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                            Padding(
-                                              padding:
-                                                  const EdgeInsets.all(8.0),
-                                              child: Column(
-                                                children: [
-                                                  Text(
-                                                      value.docs[index]
-                                                          ["businessName"],
-                                                      maxLines: 1,
-                                                      style: subTextStyle),
-                                                  Text(
-                                                      value.docs[index]
-                                                          ["categories"],
-                                                      maxLines: 1,
-                                                      style: subTextStyle),
-                                                  Text(
-                                                      value.docs[index]
-                                                          ["businesaddress"],
-                                                      maxLines: 1,
-                                                      style: subTextStyle),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final stores = ref.watch(getStores);
+
+    return stores.when(
+      data: (value) =>
+          value.docs.isEmpty ? const _EmptyStores() : _StoreGrid(stores: value),
+      loading: () => const _LoadingStores(),
+      error: (_, __) => _ErrorView(onRefresh: () => ref.refresh(getProducts)),
+    );
+  }
+}
+
+class _StoreGrid extends StatelessWidget {
+  final QuerySnapshot stores;
+
+  const _StoreGrid({required this.stores});
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+    return AnimationLimiter(
+      child: CustomScrollView(
+        slivers: <Widget>[
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
+            sliver: SliverGrid(
+              gridDelegate: ResponsiveGridConfiguration.forScreen(
+                context: context,
+                type: GridType.compact,
+                crossAxisCount: (size.width < 600
+                    ? 2
+                    : size.width < 1000
+                        ? 2
+                        : 3),
+                //  childAspectRatio: 0.55,
+              ),
+              delegate: SliverChildBuilderDelegate(
+                (context, index) => _StoreCard(
+                  store: stores.docs[index],
+                  index: index,
+                  totalCount: stores.docs.length,
+                ),
+                childCount: stores.docs.length,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StoreCard extends ConsumerWidget {
+  final DocumentSnapshot store;
+  final int index;
+  final int totalCount;
+
+  const _StoreCard({
+    required this.store,
+    required this.index,
+    required this.totalCount,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final size = MediaQuery.of(context).size;
+    final isSmallScreen = size.width <= 600;
+
+    return AnimationConfiguration.staggeredGrid(
+      position: index,
+      columnCount: totalCount,
+      child: ScaleAnimation(
+        duration: const Duration(milliseconds: 300),
+        child: FadeInAnimation(
+          child: CloudCard(
+            // clipBehavior: Clip.antiAlias,
+            // elevation: 2,
+            // shape: RoundedRectangleBorder(
+            // borderRadius: BorderRadius.circular(12),
+            // ),
+            child: InkWell(
+              onTap: () => _handleStoreTap(context, ref),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _StoreImage(
+                    url: store["photoUrl"],
+                    height: isSmallScreen ? 160 : 160,
+                    width: isSmallScreen ? 130 : 160,
+                  ),
+                  Padding(
+                    padding: EdgeInsets.all(isSmallScreen ? 8 : 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          store["businessName"],
+                          style: cardTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          store["categories"],
+                          style: bodyMedium.copyWith(
+                            color: Colors.grey[600],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.location_on_outlined,
+                              size: isSmallScreen ? 12 : 14,
+                              color: Theme.of(context).primaryColor,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                store["businesaddress"],
+                                style: bodySmall,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                          );
-                        },
-                        childCount: value.docs.length,
-                      ),
-                    )
-                  ],
-                ),
-              );
-            }
-          },
-          loading: () {
-            return const Center(child: CircularProgressIndicator());
-          },
-          error: (vakue, stack) => Center(
-              child: TextButton(
-            child: const Text("Refresh"),
-            onPressed: () {
-              return ref.refresh(getProduct);
-            },
-          )),
-        );
-      }),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _handleStoreTap(BuildContext context, WidgetRef ref) {
+    final router = ref.read(cacheState.notifier);
+    router.chanageRandomString(store["userId"]);
+    router.routeSates();
+    context.push('/ProfileView');
+    ref.refresh(getProductDetail);
+  }
+}
+
+class _EmptyStores extends StatelessWidget {
+  const _EmptyStores();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.store_outlined,
+            size: 64,
+            color: Colors.grey[400],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'No stores available in this category',
+            style: headingMedium,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LoadingStores extends StatelessWidget {
+  const _LoadingStores();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(child: CircularProgressIndicator());
+  }
+}
+
+class _ErrorView extends StatelessWidget {
+  final VoidCallback onRefresh;
+
+  const _ErrorView({required this.onRefresh});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: TextButton(
+        onPressed: onRefresh,
+        child: const Text("Refresh"),
+      ),
+    );
+  }
+}
+
+class _StoreImage extends StatelessWidget {
+  final String url;
+  final double height;
+  final double width;
+
+  const _StoreImage({
+    required this.url,
+    required this.height,
+    required this.width,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ExtendedImage.network(
+      url,
+      shape: BoxShape.rectangle,
+      fit: BoxFit.cover,
+      height: height,
+      width: width,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+      loadStateChanged: (state) {
+        if (state.extendedImageLoadState == LoadState.loading) {
+          return Shimmer.fromColors(
+            baseColor: Colors.grey[300]!,
+            highlightColor: Colors.grey[100]!,
+            child: Container(
+              color: Colors.white,
+              height: height,
+              width: double.infinity,
+            ),
+          );
+        }
+        return null;
+      },
     );
   }
 }

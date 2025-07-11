@@ -3,11 +3,13 @@ import 'package:clowdstores/Widgets/coming_soon.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:responsive_framework/responsive_framework.dart';
 
-import '../../../Widgets/sizeBox.dart';
+import '../../../Widgets/card.dart';
+import '../../../Widgets/grid_delegate.dart';
 import '../../../Widgets/text-styles.dart';
+import '../../../helpers/responsive.dart';
 import '../../../helpers/streams_providers.dart';
+import '../../../l10n/app_localizations.dart';
 
 class CartPage extends StatelessWidget {
   const CartPage({super.key});
@@ -15,6 +17,8 @@ class CartPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
+    final localizations = AppLocalizations('ar');
+
     return Consumer(builder: (context, ref, child) {
       final getCartPro = ref.watch(getCart);
       return Scaffold(
@@ -22,60 +26,64 @@ class CartPage extends StatelessWidget {
         extendBodyBehindAppBar: true,
         body: getCartPro.when(
             data: (QuerySnapshot value) {
+              if (value.docs.isEmpty) {
+                return Center(
+                  child: Text(localizations.error, style: bodyLarge),
+                );
+              }
+
               return CustomScrollView(slivers: <Widget>[
-                ClowdSliverAppBar(),
+                ClowdSliverAppBar(
+                  title: Text(localizations.myCart, style: bodyLarge),
+                ),
                 SliverGrid(
-                  gridDelegate: ResponsiveGridDelegate(
-                      crossAxisExtent: size.width / 2,
-                      childAspectRatio: 0.3,
-                      //   mainAxisSpacing: 0.1,
-                      crossAxisSpacing: 0),
+                  gridDelegate: ResponsiveGridConfiguration.forScreen(
+                    context: context,
+                    type: GridType.compact,
+                    crossAxisCount: (size.width < 600 ? 2 : 7),
+                  ),
                   delegate: SliverChildBuilderDelegate(
                     (BuildContext context, int index) {
-                      return Column(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(6.0),
-                            child: Card(
-                              shadowColor: Colors.blueGrey,
-                              elevation: 10,
+                      return CloudCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ExtendedImage.network(
+                              value.docs[index]["productPhotoUrl"] ??
+                                  localizations.noImage,
+                              shape: BoxShape.rectangle,
+                              fit: BoxFit.cover,
+                              borderRadius: BorderRadius.circular(10),
+                              height: ResponsiveHelper.responsiveValue(
+                                  context, 170, 170),
+                              width: ResponsiveHelper.responsiveValue(
+                                  context, 120, 120),
+                            ),
+                            Center(
                               child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  ImageSizeBox(
-                                    child: ExtendedImage.network(
-                                      value.docs[index]["productPhotoUrl"] ??
-                                          "No Info",
-                                      shape: BoxShape.rectangle,
-                                      fit: BoxFit.cover,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
+                                  Text(localizations.productName,
+                                      style: labelStyle),
+                                  Text(value.docs[index]["productName"],
+                                      style: bodyMedium),
+                                  Text(localizations.storeName,
+                                      style: labelStyle),
+                                  Text(
+                                    value.docs[index]["storeName"],
+                                    style: bodyMedium,
                                   ),
-                                  Center(
-                                    child: Column(
-                                      children: [
-                                        const Text("Name", style: subTextStyle),
-                                        Text(value.docs[index]["productName"],
-                                            style: subTextStyle),
-                                        const Text("storeName",
-                                            style: subTextStyle),
-                                        Text(
-                                          value.docs[index]["storeName"],
-                                          style: textStyle,
-                                        ),
-                                        Text(
-                                          '${value.docs[index]["productPrice"]}EP'
-                                              .toString(),
-                                          style: textStyle,
-                                        ),
-                                      ],
+                                  Text(
+                                    '${value.docs[index]["productPrice"]} ${localizations.currency}',
+                                    style: bodyLarge.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: Theme.of(context).primaryColor,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       );
                     },
                     childCount: value.docs.length,
@@ -85,8 +93,8 @@ class CartPage extends StatelessWidget {
             },
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (value, stack) {
-              return const Center(
-                child: Text("Erorr"),
+              return Center(
+                child: Text(localizations.errorOccurred),
               );
             }),
       );

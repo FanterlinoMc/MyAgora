@@ -1,11 +1,12 @@
 import 'package:clowdstores/Widgets/coming_soon.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../Widgets/card.dart';
 import '../../../Widgets/text-styles.dart';
 import '../../../helpers/change_notifiiers.dart';
+import '../../../l10n/app_localizations.dart';
 
 // ignore: must_be_immutable
 class TextProRow extends StatelessWidget {
@@ -17,125 +18,101 @@ class TextProRow extends StatelessWidget {
     return Consumer(builder: (context, ref, child) {
       // final saveRoom = ref.watch(sendMessageNotifer);
       // final review = ref(addReview);
+      final localizations = AppLocalizations('ar'); // Default to Arabic
       final router = ref.read(cacheState);
       return LayoutBuilder(builder: (context, constraints) {
         return Row(
           children: [
-            Expanded(
-              child: Card(
-                child: InkWell(
-                  onTap: () {
-                    showDialog(
-                        context: context,
-                        builder: (context) {
-                          return const ComingSoon();
-                        });
-                  },
-                  child: const Padding(
-                    padding: EdgeInsets.all(2.0),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        Icon(Icons.favorite_outline_outlined,
-                            size: 24, color: Colors.red),
-                        Text("favorite", style: rowTextStyle),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+            _buildActionCard(
+              context: context,
+              icon: const Icon(Icons.favorite_outline_outlined,
+                  size: 24, color: Colors.red),
+              label: localizations.favorite,
+              onTap: () => _showComingSoon(context),
             ),
-            Expanded(
-              child: Card(
-                child: InkWell(
-                  onTap: () {
-                    router.chanageRandomString(
-                      searchInfo!['userId'],
-                    );
-                    router.routeSates();
-                    print(
-                      searchInfo!['userId'],
-                    );
-                    context.push("/ReviewPage");
-                  },
-                  child: const Padding(
-                    padding: EdgeInsets.all(2.0),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        Icon(Icons.reviews_outlined,
-                            size: 24, color: Colors.indigo),
-                        Text(
-                          "Review",
-                          style: rowTextStyle,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+            _buildActionCard(
+              context: context,
+              icon: const Icon(Icons.reviews_outlined,
+                  size: 24, color: Colors.indigo),
+              label: localizations.review,
+              onTap: () => _handleReviewTap(router, context),
             ),
-            Expanded(
-              child: Card(
-                child: InkWell(
-                  onTap: () {
-                    router.chanageLat(
-                      searchInfo!['latitude'],
-                    );
-                    router.chanageLng(
-                      searchInfo!['longitude'],
-                    );
-                    router.chanageRandomMap(
-                      searchInfo!['categories'],
-                    );
-                    router.routeSates();
-                    context.push("/NearMe");
-                    // showDialog(
-                    //     context: context,
-                    //     builder: (context) {
-                    //       return ComingSoon();
-                    //     });
-                  },
-                  child: const Padding(
-                    padding: EdgeInsets.all(2.0),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        Icon(
-                          Icons.location_pin,
-                          size: 24,
-                          color: Colors.orange,
-                        ),
-                        Text("Location", style: rowTextStyle),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+            _buildActionCard(
+              context: context,
+              icon: const Icon(Icons.location_pin,
+                  size: 24, color: Colors.orange),
+              label: localizations.location,
+              onTap: () => _handleLocationTap(router, context),
             ),
-            Expanded(
-              child: Card(
-                child: InkWell(
-                  onTap: () {
-                    context.push("/ChatList");
-                  },
-                  child: const Padding(
-                    padding: EdgeInsets.all(2.0),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        Icon(Icons.message_outlined,
-                            size: 24, color: Colors.blue),
-                        Text("Chats", style: rowTextStyle),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+            _buildActionCard(
+              context: context,
+              icon: const Icon(Icons.message_outlined,
+                  size: 24, color: Colors.blue),
+              label: localizations.chats,
+              onTap: () => _handleChatTap(context),
             ),
           ],
         );
       });
     });
+  }
+
+  Widget _buildActionCard({
+    required BuildContext context,
+    required Icon icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: CloudCard(
+        outlined: true,
+        height: 40,
+        width: 50,
+        child: InkWell(
+          onTap: onTap,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              icon,
+              Text(label, style: rowTextStyle),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showComingSoon(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (_) => const ComingSoon(),
+    );
+  }
+
+  void _handleReviewTap(dynamic router, BuildContext context) {
+    try {
+      router.chanageRandomString(searchInfo!['userId']);
+      router.routeSates();
+      context.push("/ReviewPage");
+    } catch (e) {
+      debugPrint('Error navigating to review page: $e');
+    }
+  }
+
+  void _handleLocationTap(dynamic router, BuildContext context) {
+    try {
+      router
+        ..chanageLat(searchInfo!['latitude'])
+        ..chanageLng(searchInfo!['longitude'])
+        ..chanageRandomMap(searchInfo!['categories'])
+        ..routeSates();
+      context.push("/NearMe");
+    } catch (e) {
+      debugPrint('Error navigating to location: $e');
+    }
+  }
+
+  void _handleChatTap(BuildContext context) {
+    context.push("/ChatList");
   }
 }

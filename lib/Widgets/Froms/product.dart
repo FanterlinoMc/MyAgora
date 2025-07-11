@@ -1,19 +1,19 @@
 import 'package:cache_manager/cache_manager.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/Widgets/coming_soon.dart';
+import 'package:clowdstores/Widgets/adaptive_appbar.dart';
 import 'package:flutter/foundation.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
-import '../../helpers/upload_phtoto.dart';
+import '../../helpers/change_notifiiers.dart';
+import '../../helpers/media_uploader.dart';
+import '../../helpers/streams_providers.dart';
+import '../../providers/validator_provider.dart';
 import '../button.dart';
 import '../product_drop.dart';
 import '../text-styles.dart';
 import '../text_filed.dart';
-import '../../helpers/change_notifiiers.dart';
-import '../../helpers/streams_providers.dart';
 
 class AddProduct extends StatefulWidget {
   final dynamic storeInfo;
@@ -25,20 +25,56 @@ class AddProduct extends StatefulWidget {
 
 class _ProductState extends State<AddProduct> {
   final TextEditingController _name = TextEditingController();
-
   final TextEditingController _description = TextEditingController();
-
   final TextEditingController _price = TextEditingController();
-
   final TextEditingController _quantity = TextEditingController();
-  // @override
-  // void dispose() {
-  //   _name.dispose();
-  //   _description.dispose();
-  //   _price.dispose();
-  //   _quantity.dispose();
-  //   super.dispose();
-  // }
+
+  bool _isLoading = false;
+  String? _feedbackMessage;
+  bool _isSuccess = false;
+  String? _uploadedImageUrl;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _description.dispose();
+    _price.dispose();
+    _quantity.dispose();
+    super.dispose();
+  }
+
+  bool _validateForm(ValidatorProvider validators) {
+    return validators.isProductNameValid &&
+        validators.isDescriptionValid &&
+        validators.isPriceValid &&
+        validators.isQuantityValid;
+  }
+
+  void _showFeedback(String message, bool isSuccess) {
+    setState(() {
+      _feedbackMessage = message;
+      _isSuccess = isSuccess;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isSuccess ? Colors.green : Colors.red,
+        duration: const Duration(seconds: 3),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+        action: SnackBarAction(
+          label: 'Dismiss',
+          textColor: Colors.white,
+          onPressed: () {
+            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          },
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,143 +85,261 @@ class _ProductState extends State<AddProduct> {
           final product = ref.read(productPro);
           final productType = ref.watch(productRow);
           final validators = ref.read(validatorProvider);
-          // UploadTask? uploadTask;
+
           return productType.when(
-              data: (QuerySnapshot value) {
-                if (value.docs.isEmpty) {
-                  return const Text("back Button");
-                } else {
-                  return Center(
-                    child: SizedBox(
-                      width: ResponsiveValue(context,
-                          defaultValue: 500.0,
-                          conditionalValues: [
-                            Condition.smallerThan(
-                                name: DESKTOP, value: size.width),
-                          ]).value,
-                      child: CustomScrollView(
-                        slivers: [
-                          ClowdSliverAppBar(
-                            title: const Text(
-                              "Add Product",
-                              style: TextStyle(
-                                fontSize: 25,
-                                color: kIsWeb ? appBarColor : Colors.white,
-                              ),
-                            ),
-                          ),
-                          SliverList(
-                            delegate: SliverChildListDelegate(
-                              [
-                                Column(
-                                  children: <Widget>[
-                                    const SizedBox(height: 15),
-                                    MyTextfiled(
-                                      color: validators.productName
-                                          ? appBarColor
-                                          : Colors.green,
-                                      validator: (value) =>
-                                          validators.isProductNameValid(value!),
-                                      maxLength: 30,
-                                      labelText: "Name",
-                                      hintText: "Name",
-                                      controller: _name,
-                                      onChanged: (value) =>
-                                          product.changeName(value),
-                                    ),
-                                    MyTextfiled(
-                                      color: validators.desctiotion
-                                          ? appBarColor
-                                          : Colors.green,
-                                      validator: (value) =>
-                                          validators.isDescription(value!),
-                                      labelText: "description",
-                                      hintText: "description",
-                                      controller: _description,
-                                      onChanged: (value) =>
-                                          product.changeDescription(value),
-                                    ),
-                                    MyTextfiled(
-                                      color: validators.price
-                                          ? appBarColor
-                                          : Colors.green,
-                                      validator: (value) =>
-                                          validators.ispriceValid(value!),
-                                      keyboardType: TextInputType.number,
-                                      controller: _price,
-                                      onChanged: (value) =>
-                                          product.changePrice(value),
-                                      labelText: "price",
-                                      hintText: "price",
-                                    ),
-                                    MyTextfiled(
-                                      color: validators.qunantiyy
-                                          ? appBarColor
-                                          : Colors.green,
-                                      validator: (value) =>
-                                          validators.isQuantity(value!),
-                                      keyboardType: TextInputType.number,
-                                      controller: _quantity,
-                                      onChanged: (value) =>
-                                          product.changeQuantity(value),
-                                      labelText: "quantity",
-                                      hintText: "quantity",
-                                    ),
-                                    const ProDrop(),
-                                    Container(
-                                      height: 20,
-                                    ),
-                                    const ProductUplaodPage(),
-                                    CloudButton(
-                                      color: validators.qunantiyy
-                                          ? Colors.blueGrey
-                                          : appBarColor,
-                                      name: "Save product",
-                                      onPressed: () async {
-                                        product.changeCity(
-                                            await ReadCache.getString(
-                                                key: "city"));
+            data: (QuerySnapshot value) {
+              if (value.docs.isEmpty) {
+                return const Text("No products available");
+              }
 
-                                        product.changeStoreName(
-                                            await ReadCache.getString(
-                                                key: "name"));
-
-                                        product.changeLat(
-                                            await ReadCache.getDouble(
-                                                key: "lat"));
-                                        product.changeLon(
-                                            await ReadCache.getDouble(
-                                                key: "lng"));
-                                        product.changeStorePhotoUrl(
-                                            await ReadCache.getString(
-                                                key: "photoUrl"));
-
-                                        product.saveProduct();
-
-                                        _name.clear();
-                                        _price.clear();
-                                        _description.clear();
-                                        _quantity.clear();
-
-                                        // html.window.location.reload();
-                                        //  return ref.refresh(productPro);
-                                      },
-                                    )
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+              return Center(
+                child: SizedBox(
+                  width: ResponsiveValue(
+                    context,
+                    defaultValue: 500.0,
+                    conditionalValues: [
+                      Condition.smallerThan(
+                        name: DESKTOP,
+                        value: size.width,
                       ),
-                    ),
-                  );
-                }
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (value, stack) => const Center(child: Text("error")));
+                    ],
+                  ).value,
+                  child: CustomScrollView(
+                    slivers: [
+                      const AdaptiveSliverAppBar(
+                        title: Text("Add Product"),
+                      ),
+                      SliverList(
+                        delegate: SliverChildListDelegate([
+                          Column(
+                            children: <Widget>[
+                              Text(
+                                "Add Product",
+                                style: headingLarge.copyWith(
+                                  color: kIsWeb ? appBarColor : Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 15),
+                              MyTextfiled(
+                                color: validators.isProductNameValid
+                                    ? Colors.green
+                                    : appBarColor,
+                                validator: (value) =>
+                                    validators.validateProductName(value!),
+                                maxLength: 30,
+                                labelText: "Name",
+                                hintText: "Name",
+                                controller: _name,
+                                onChanged: (value) => product.changeName(value),
+                              ),
+                              MyTextfiled(
+                                color: validators.isDescriptionValid
+                                    ? Colors.green
+                                    : appBarColor,
+                                validator: (value) =>
+                                    validators.validateDescription(value!),
+                                labelText: "Description",
+                                hintText: "Enter product description",
+                                controller: _description,
+                                onChanged: (value) =>
+                                    product.changeDescription(value),
+                              ),
+                              MyTextfiled(
+                                color: validators.isPriceValid
+                                    ? Colors.green
+                                    : appBarColor,
+                                validator: (value) =>
+                                    validators.validatePrice(value!),
+                                keyboardType: TextInputType.number,
+                                controller: _price,
+                                onChanged: (value) =>
+                                    product.changePrice(value),
+                                labelText: "Price",
+                                hintText: "Enter price",
+                              ),
+                              MyTextfiled(
+                                color: validators.isQuantityValid
+                                    ? Colors.green
+                                    : appBarColor,
+                                validator: (value) =>
+                                    validators.validateQuantity(value!),
+                                keyboardType: TextInputType.number,
+                                controller: _quantity,
+                                onChanged: (value) =>
+                                    product.changeQuantity(value),
+                                labelText: "Quantity",
+                                hintText: "Enter quantity",
+                              ),
+                              const ProDrop(),
+                              const SizedBox(height: 20),
+                              MediaUploader(
+                                storageFolder: 'products',
+                                onUploadSuccess: (String url) {
+                                  setState(() {
+                                    _uploadedImageUrl = url;
+                                    product.uploadPhoto(url);
+                                    _showFeedback(
+                                        'Image uploaded successfully!', true);
+                                  });
+                                },
+                                maxFileSizeMB: 10.0,
+                                allowedExtensions: const [
+                                  'jpg',
+                                  'jpeg',
+                                  'png',
+                                  'gif'
+                                ],
+                              ),
+                              if (_uploadedImageUrl != null &&
+                                  _uploadedImageUrl!.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      vertical: 16.0),
+                                  child: Column(
+                                    children: [
+                                      Container(
+                                        height: 200,
+                                        decoration: BoxDecoration(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color:
+                                                  Colors.black.withOpacity(0.1),
+                                              blurRadius: 8,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ],
+                                        ),
+                                        child: ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          child: Image.network(
+                                            _uploadedImageUrl!,
+                                            fit: BoxFit.cover,
+                                          ),
+                                        ),
+                                      ),
+                                      TextButton.icon(
+                                        onPressed: () {
+                                          setState(() {
+                                            _uploadedImageUrl = null;
+                                            product.uploadPhoto('');
+                                          });
+                                        },
+                                        icon: const Icon(Icons.delete_outline,
+                                            color: Colors.red),
+                                        label: const Text(
+                                          'Remove Image',
+                                          style: TextStyle(color: Colors.red),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              const SizedBox(height: 20),
+                              CloudButton(isPrimary: false,
+                                // color: _validateForm(validators)
+                                    // ? Colors.green
+                                    // : appBarColor,
+                                name: _isLoading ? "Saving..." : "Save Product",
+                                onPressed: _isLoading
+                                    ? null
+                                    : () async {
+                                        if (_validateForm(validators)) {
+                                          setState(() {
+                                            _isLoading = true;
+                                            _feedbackMessage = null;
+                                          });
+
+                                          try {
+                                            await _saveProduct(product);
+                                            _showFeedback(
+                                                "Product saved successfully!",
+                                                true);
+                                            _clearForm();
+                                          } catch (e) {
+                                            _showFeedback(
+                                                "Error saving product: ${e.toString()}",
+                                                false);
+                                          } finally {
+                                            setState(() {
+                                              _isLoading = false;
+                                            });
+                                          }
+                                        } else {
+                                          _showFeedback(
+                                              "Please fill all required fields correctly",
+                                              false);
+                                        }
+                                      },
+                              ),
+                              if (_isLoading)
+                                Padding(
+                                  padding: const EdgeInsets.all(16.0),
+                                  child: Column(
+                                    children: [
+                                      const CircularProgressIndicator(),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        "Saving product...",
+                                        style: TextStyle(
+                                          color: Theme.of(context).primaryColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              if (_feedbackMessage != null)
+                                Padding(
+                                  padding: const EdgeInsets.all(16.0),
+                                  child: Text(
+                                    _feedbackMessage!,
+                                    style: TextStyle(
+                                      color: _isSuccess
+                                          ? Colors.green
+                                          : Colors.red,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ]),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, __) =>
+                const Center(child: Text("Error loading products")),
+          );
         },
       ),
     );
+  }
+
+  Future<void> _saveProduct(dynamic product) async {
+    product.changeCity(await ReadCache.getString(key: "city") ?? '');
+    product.changeStoreName(await ReadCache.getString(key: "name") ?? '');
+    product.changeLat(await ReadCache.getDouble(key: "lat") ?? 0.0);
+    product.changeLon(await ReadCache.getDouble(key: "lng") ?? 0.0);
+    product
+        .changeStorePhotoUrl(await ReadCache.getString(key: "photoUrl") ?? '');
+    await product.saveProduct();
+  }
+
+  void _clearForm() {
+    setState(() {
+      _name.clear();
+      _price.clear();
+      _description.clear();
+      _quantity.clear();
+      _uploadedImageUrl = null;
+      _feedbackMessage = null;
+      _isSuccess = false;
+    });
   }
 }

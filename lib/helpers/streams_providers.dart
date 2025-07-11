@@ -7,7 +7,7 @@ import '../Data/fire_store_streams.dart';
 import '../ui/pages/profile/profile_page.dart';
 
 final getStreams = Provider<CloudStreams>((ref) => CloudStreams());
-final getStrea = Provider<Profile>((ref) => const Profile());
+final getStrea = Provider<StoreProfile>((ref) => const StoreProfile());
 //final getProductRow = Provider<ProductRow>((ref) =>  ProductRow());
 
 final storeProvider = Provider<StoreProvider>((ref) => StoreProvider());
@@ -26,7 +26,7 @@ final getStores = StreamProvider.autoDispose((ref) {
   final streams = ref.watch(getStreams);
   return streams.getStores();
 });
-final getPost = StreamProvider.autoDispose((ref) {
+final getPosts = StreamProvider.autoDispose((ref) {
   final streams = ref.watch(getStreams);
   return streams.getPost();
 });
@@ -34,6 +34,12 @@ final getUserPost = StreamProvider.autoDispose((ref) {
   final streams = ref.watch(getStreams);
   return streams.getUserPost();
 });
+
+final getUserPostView = StreamProvider.autoDispose((ref) {
+  final streams = ref.watch(getStreams);
+  return streams.getUserPostView();
+});
+
 final getStore = StreamProvider.autoDispose<QuerySnapshot>((ref) {
   final streams = ref.watch(getStreams);
   return streams.getStore();
@@ -43,7 +49,7 @@ final getStore = StreamProvider.autoDispose<QuerySnapshot>((ref) {
 // return streams.storeMapCat();
 // });
 //
-final getUsers =
+final getUserInfo =
     StreamProvider.autoDispose<DocumentSnapshot<Map<String, dynamic>>>((ref) {
   final streams = ref.watch(getStreams);
   return streams.getUsers();
@@ -56,7 +62,7 @@ final getchangeUser =
 });
 
 final productRow =
-    FutureProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
   final streams = ref.watch(getStreams);
   return streams.productRow();
 });
@@ -125,8 +131,8 @@ final getRandomProduct =
   final streams = ref.watch(getStreams);
   return streams.getRandomProduct();
 });
-final getProduct =
-    FutureProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+final getProducts =
+    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
   final streams = ref.watch(getStreams);
   return streams.getProduct();
 });
@@ -145,3 +151,32 @@ final getCheckOut =
   final streams = ref.watch(getStreams);
   return streams.getCheckOut();
 });
+
+final getLikes =
+    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+  final streams = ref.watch(getStreams);
+  return streams.getLikes();
+});
+// final likeProviders = ChangeNotifierProvider<LikeProvider>((ref) {
+  // return LikeProvider();
+// });
+//
+//
+//
+//
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

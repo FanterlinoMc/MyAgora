@@ -1,11 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/helpers/streams_providers.dart';
 import 'package:clowdstores/ui/pages/shopping_feed.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
 import '../../Widgets/text-styles.dart';
-import '../../helpers/streams_providers.dart';
+import '../categroise/views/content_main_screen.dart';
 import '../pages/StoerViews/stores.dart';
 import '../store/products/product_suggestion.dart';
 
@@ -19,17 +20,17 @@ class ShoppingFeedWeb extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 0,
-        backgroundColor: isScreenWide ? Colors.white : appBarColor,
+        backgroundColor: isScreenWide ? Colors.white : primaryColor,
       ),
       body: Consumer(
         builder: (context, ref, child) {
-          final store = ref.watch(getPost);
+          final store = ref.watch(getPosts);
           return store.when(
-            data: (QuerySnapshot value) {
-              return ResponsiveVisibility(
+            data: (QuerySnapshot? value) {
+              return const ResponsiveVisibility(
                 visible: true,
-                replacement: const ShoppingFeed(),
-                hiddenConditions: const [
+                replacement: ShoppingFeed(),
+                hiddenConditions: [
                   Condition.smallerThan(
                     name: DESKTOP,
                   )
@@ -40,19 +41,11 @@ class ShoppingFeedWeb extends StatelessWidget {
                     children: [
                       ResponsiveRowColumnItem(
                         rowFlex: 1,
-                        child: SizedBox(
-                          width: size.width,
-                          height: ResponsiveValue(context,
-                              defaultValue: 360.0,
-                              conditionalValues: [
-                                const Condition.smallerThan(
-                                  name: TABLET,
-                                ),
-                              ]).value,
-                          child: const Center(child: ProductSuggestion()),
+                        child: ProductSuggestion(
+                          scrollDirection: Axis.vertical,
                         ),
                       ),
-                      const ResponsiveRowColumnItem(
+                      ResponsiveRowColumnItem(
                         rowFlex: 1,
                         //rowFit: FlexFit,
 
@@ -61,16 +54,7 @@ class ShoppingFeedWeb extends StatelessWidget {
                       ResponsiveRowColumnItem(
                         rowFlex: 1,
                         //rowFit: FlexFit,
-                        child: SizedBox(
-                          width: size.width,
-                          height: ResponsiveValue(context,
-                              defaultValue: 350.0,
-                              conditionalValues: [
-                                const Condition.smallerThan(
-                                    name: TABLET, value: 300.0),
-                              ]).value,
-                          child: const Stores(),
-                        ),
+                        child: StoresView(),
                       ),
                     ]),
               );

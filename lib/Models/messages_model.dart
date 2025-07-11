@@ -54,6 +54,19 @@ class ChatRoomModel {
     );
   }
 
+  Map<String, dynamic> updateToMap() {
+    return {
+      'message': message,
+    };
+  }
+
+  factory ChatRoomModel.updateFromMap(Map<String, dynamic> map) {
+    return ChatRoomModel(
+      newMassage: map['newMassage'],
+      message: map['message'],
+    );
+  }
+
   String toJson() => json.encode(toMap());
 
   factory ChatRoomModel.fromJson(String source) =>

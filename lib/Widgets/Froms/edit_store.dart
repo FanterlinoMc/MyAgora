@@ -1,0 +1,339 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Models/store.dart';
+import 'package:clowdstores/Widgets/adaptive_appbar.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:responsive_framework/responsive_framework.dart';
+
+import '../../helpers/change_notifiiers.dart';
+import '../../helpers/media_uploader.dart';
+import '../../helpers/streams_providers.dart';
+import '../../l10n/app_localizations.dart';
+import '../../providers/validator_provider.dart';
+import '../button.dart';
+import '../drop_down.dart';
+import '../text-styles.dart';
+import '../text_filed.dart';
+
+class EditStore extends StatefulWidget {
+  final StoreModel? storeModel;
+  final dynamic storeInfo;
+  const EditStore({
+    super.key,
+    this.storeModel,
+    required this.storeInfo,
+  });
+
+  @override
+  State<EditStore> createState() => _EditStoreState();
+}
+
+class _EditStoreState extends State<EditStore> {
+  final TextEditingController _businessName = TextEditingController();
+
+  final TextEditingController _city = TextEditingController();
+
+  final TextEditingController _businessPhone = TextEditingController();
+
+  final TextEditingController _businessAdress = TextEditingController();
+
+  final TextEditingController _webAdress = TextEditingController();
+
+  final TextEditingController _workingHours = TextEditingController();
+  final TextEditingController _productTypeController0 = TextEditingController();
+  final TextEditingController _productTypeController1 = TextEditingController();
+  final TextEditingController _productTypeController2 = TextEditingController();
+  late final AppLocalizations localizations;
+  @override
+  void initState() {
+    super.initState();
+    localizations = AppLocalizations('ar');
+
+    @override
+    void dispose() {
+      _businessName.dispose();
+      _city.dispose();
+      _businessPhone.dispose();
+      _businessAdress.dispose();
+
+      _webAdress.dispose();
+      _businessName.dispose();
+      _workingHours.dispose();
+      _productTypeController0.dispose();
+      _productTypeController1.dispose();
+      _productTypeController2.dispose();
+      super.dispose();
+    }
+  }
+
+  UploadTask? task;
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, constraints) {
+      return Scaffold(
+          appBar: const AdaptiveAppBar(),
+          backgroundColor: Colors.white,
+          body: Consumer(
+            builder: (context, ref, child) {
+              final store = ref.watch(storeNotifer.notifier);
+              final validators = ref.read(validatorProvider);
+              final getStoreData = ref.watch(getStore);
+
+              return getStoreData.when(
+                data: (QuerySnapshot value) {
+                  final data = value.docs[0];
+                  final docId = data.id;
+                  final originalData = data.data() as Map<String, dynamic>;
+                  _businessName.text = originalData["businessName"] ?? "";
+                  _businessPhone.text = originalData["businessPhone"] ?? "";
+                  _businessAdress.text = originalData["businesaddress"] ?? "";
+                  _city.text = originalData["city"] ?? "";
+                  _workingHours.text = originalData["workingHours"] ?? "";
+
+                  _webAdress.text = originalData["businessEmail"] ?? "";
+                  return Center(
+                    child: SizedBox(
+                      width: _getResponsiveWidth(context),
+                      child: CustomScrollView(
+                        slivers: <Widget>[
+                          const AdaptiveAppBar(
+                            isSliver: true,
+                          ),
+                          SliverList(
+                            delegate: SliverChildListDelegate(
+                              <Widget>[
+                                _buildHeader(),
+                                MyTextfiled(
+                                  labelText: originalData["businessName"],
+                                  hintText: originalData["businessName"],
+                                  onChanged: (value) =>
+                                      store.changeBusinessName(value),
+                                  controller: _businessName,
+                                ),
+                                MyTextfiled(
+                                  maxLength: 11,
+                                  labelText: localizations.businessPhone,
+                                  hintText: localizations.enterPhone,
+                                  keyboardType: TextInputType.phone,
+                                  onChanged: (value) =>
+                                      store.changeBusinessPhone(value),
+                                  controller: _businessPhone,
+                                ),
+                                MyTextfiled(
+                                  labelText: localizations.businessAddress,
+                                  hintText: localizations.enterAddress,
+                                  onChanged: (value) =>
+                                      store.cahangeBusinessAdress(value),
+                                  controller: _businessAdress,
+                                ),
+                                const Padding(
+                                  padding: EdgeInsets.only(
+                                      top: 10, bottom: 10, left: 10, right: 10),
+                                  child: DropDown(),
+                                ),
+                                MyTextfiled(
+                                  labelText: localizations.city,
+                                  hintText: localizations.enterCity,
+                                  onChanged: (value) => store.changeCity(value),
+                                  controller: _city,
+                                ),
+                                MyTextfiled(
+                                  labelText: localizations.workingHours,
+                                  hintText: localizations.enterHours,
+                                  onChanged: (value) =>
+                                      store.changeWorkingHours(value),
+                                  controller: _workingHours,
+                                ),
+
+                                // Example usage in a widget
+                                MediaUploader(
+                                  updateUpload: originalData["photoUrl"],
+                                  storageFolder: 'business',
+                                  onUploadSuccess: (String url) {
+                                    store.upoadPhoto(url);
+                                    // Handle the download URL
+                                    print('File uploaded: $url');
+                                  },
+                                  maxFileSizeMB: 10.0,
+                                  allowedExtensions: const [
+                                    'jpg',
+                                    'jpeg',
+                                    'png',
+                                    'gif'
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                      left: 50, right: 50),
+                                  child: CloudButton(
+                                    width: 60,
+                                    isPrimary: false,
+                                    name: "Update Store",
+                                    onPressed: () => _handleDynamicUpdate(
+                                        docId, originalData),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+                error: (error, stack) {
+                  return const Text("something went wrong");
+                },
+                loading: () => const Center(
+                  child: CircularProgressIndicator(),
+                ),
+              );
+            },
+          ));
+    });
+  }
+
+  bool _isFormValid(ValidatorProvider validators) {
+    return validators.isNameValid &&
+        validators.isPhoneValid &&
+        validators.isAddressValid &&
+        validators.isCityValid &&
+        validators.isHoursValid &&
+        (validators.isWebValid || _webAdress.text.isEmpty); // Web is optional
+  }
+
+  void _handleSubmit(dynamic store, BuildContext context) async {
+    try {
+      await store.getLocationPro();
+      await store.saveUserBusiness();
+      // if (mounted) {
+      // context.go('/ProductType');
+      // }
+    } catch (e) {
+      debugPrint('Error saving business: $e');
+    }
+  }
+
+  void _handleDynamicUpdate(
+      String docId, Map<String, dynamic> originalData) async {
+    final Map<String, dynamic> updatedFields = {};
+    if (_businessName.text != (originalData["businessName"] ?? "")) {
+      updatedFields["businessName"] = _businessName.text;
+    }
+    if (_businessPhone.text != (originalData["businessPhone"] ?? "")) {
+      updatedFields["businessPhone"] = _businessPhone.text;
+    }
+    if (_businessAdress.text != (originalData["businesaddress"] ?? "")) {
+      updatedFields["businesaddress"] = _businessAdress.text;
+    }
+    if (_city.text != (originalData["city"] ?? "")) {
+      updatedFields["city"] = _city.text;
+    }
+    if (_workingHours.text != (originalData["workingHours"] ?? "")) {
+      updatedFields["workingHours"] = _workingHours.text;
+    }
+    if (_webAdress.text != (originalData["webAddress"] ?? "")) {
+      updatedFields["webAddress"] = _webAdress.text;
+    }
+
+    // Add more fields as needed
+    if (updatedFields.isNotEmpty) {
+      await FirebaseFirestore.instance
+          .collection('Stores')
+          .doc(docId)
+          .update(updatedFields);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Store updated successfully!')),
+        );
+      }
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No changes to update.')),
+        );
+      }
+    }
+  }
+
+  Widget _buildHeader() {
+    return const Center(
+      child: Padding(
+        padding: EdgeInsets.all(15.0),
+        child: Text(
+          "Edite your Business Details",
+          style: TextStyle(
+            fontSize: 25,
+            color: appBarColor,
+          ),
+        ),
+      ),
+    );
+  }
+
+  double _getResponsiveWidth(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+    return ResponsiveValue(
+      context,
+      defaultValue: 500.0,
+      conditionalValues: [
+        Condition.smallerThan(
+          name: DESKTOP,
+          value: size.width,
+        ),
+      ],
+    ).value;
+  }
+
+  Widget _buildAppBar(BuildContext context) {
+    return const SliverAppBar(
+      backgroundColor: Colors.white,
+      elevation: 0,
+      pinned: true,
+      expandedHeight: 50,
+    );
+  }
+}
+
+// class SignOutButton extends ConsumerWidget {
+  // const SignOutButton({super.key});
+//
+  // @override
+  // Widget build(BuildContext context, WidgetRef ref) {
+    // final signInProvider = ref.watch(signInWithGoogleProvider);
+//
+    // return ElevatedButton(
+      // style: ElevatedButton.styleFrom(
+        // backgroundColor: Colors.red,
+        // padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      // ),
+      // onPressed: () async {
+        // try {
+          // await signInProvider.signOut();
+          // ScaffoldMessenger.of(context).showSnackBar(
+            // const SnackBar(
+              // content: Text('Signed out successfully'),
+              // backgroundColor: Colors.green,
+            // ),
+          // );
+          //Navigate to the login screen or home page
+          // Navigator.of(context).pushReplacementNamed('/Login');
+        // } catch (e) {
+          // ScaffoldMessenger.of(context).showSnackBar(
+            // SnackBar(
+              // content: Text('Error signing out: $e'),
+              // backgroundColor: Colors.red,
+            // ),
+          // );
+        // }
+      // },
+      // child: Text(
+        // 'Sign Out',
+        // style: bodyLarge.copyWith(color: Colors.white),
+      // ),
+    // );
+  // }
+// }
+//

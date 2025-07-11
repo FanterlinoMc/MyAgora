@@ -53,11 +53,14 @@ class _PostState extends State<Post> {
                                 children: [
                                   Text(
                                     value.docs[index]["storeName"],
-                                    style: const TextStyle(color: appBarColor),
+                                    style:
+                                        cardTitle.copyWith(color: appBarColor),
                                   ),
-                                  Text(value.docs[index]["postCategory"],
-                                      style: const TextStyle(
-                                          color: appBarColor, fontSize: 13)),
+                                  Text(
+                                    value.docs[index]["postCategory"],
+                                    style:
+                                        bodyMedium.copyWith(color: appBarColor),
+                                  ),
                                 ],
                               ),
                               trailing: IconButton(

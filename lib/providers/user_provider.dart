@@ -2,8 +2,6 @@ import 'package:clowdstores/Models/user.dart';
 import 'package:clowdstores/helpers/change_notifiiers.dart';
 import 'package:flutter/material.dart';
 
-import '../Data/fire_store_streams.dart';
-
 class UserPro extends ChangeNotifier {
   final bool _isUser = false;
   late String _userId;
@@ -23,15 +21,18 @@ class UserPro extends ChangeNotifier {
     _userName = value;
   }
 
-changeUserId(String value) {
-  _userId = value;
-}
-changeUserPhotoUrl(String value) {
-  _photoUrl = value;
-}
-changeUserEmail(String value) {
-  _email = value;
-}
+  changeUserId(String value) {
+    _userId = value;
+  }
+
+  changeUserPhotoUrl(String value) {
+    _photoUrl = value;
+  }
+
+  changeUserEmail(String value) {
+    _email = value;
+  }
+
   saveUser() {
     var newUser = UserModel(
       //    isUser: _isUser!,
@@ -73,5 +74,22 @@ class ChangeUserPro extends ChangeNotifier {
     );
 
     firestoreService.changeUser(newUser);
+  }
+
+  updateChanageUser(
+    bool isUser,
+  ) async {
+    var newUser = ChangeUseModel(
+      isUser: _isUser!,
+
+      // email: fUserE!,
+      // userName: fUserN!,
+      // photoUrl: fUserP!,
+    );
+
+    firestoreService.updateChangeuser(
+      newUser,
+      isUser,
+    );
   }
 }

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:responsive_framework/responsive_framework.dart';
 
 import '../ui/WebUI/shopping_feed_web.dart';
 import '../ui/WebUI/web_Profile.dart';
@@ -7,6 +6,7 @@ import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
 import '../ui/pages/search_page.dart';
 import 'text-styles.dart';
+import 'users.dart';
 
 class MyTab extends StatefulWidget {
   const MyTab({super.key});
@@ -17,18 +17,20 @@ class MyTab extends StatefulWidget {
 
 class _MyTabState extends State<MyTab> with SingleTickerProviderStateMixin {
   late TabController tabController;
+  final List<TabItem> _tabs = [
+    const TabItem(icon: Icons.person_outline, label: "Me"),
+    const TabItem(icon: Icons.search, label: "Search"),
+    const TabItem(icon: Icons.home_outlined, label: "Feed"),
+    const TabItem(icon: Icons.location_on_outlined, label: "Near Me"),
+    const TabItem(icon: Icons.menu, label: "More"),
+  ];
 
   @override
   void initState() {
-    tabController = TabController(length: 5, vsync: this, initialIndex: 2);
-    //StoreProvider().getLocationPro();
+    tabController =
+        TabController(length: _tabs.length, vsync: this, initialIndex: 2);
     super.initState();
-    //  initialization();
   }
-
-  // void initialization() async {
-  //   FlutterNativeSplash.remove();
-  // }
 
   @override
   void dispose() {
@@ -38,109 +40,85 @@ class _MyTabState extends State<MyTab> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final size = MediaQuery.of(context).size;
+    final isDesktop = size.width > 1200;
+
     return Scaffold(
-      body: SingleChildScrollView(
-        child: SizedBox(
-          height: MediaQuery.of(context).size.height,
-          child: Column(
-            children: [
-              //  SizedBox(height: 10),
-              Container(
-                height: 60,
-                width: MediaQuery.of(context).size.width,
-                decoration: BoxDecoration(
-                    color: appBarColor, borderRadius: BorderRadius.circular(0)),
-                child: TabBar(
-                  unselectedLabelColor: Colors.white,
-                  labelColor: Colors.black,
-                  indicatorColor: Colors.white,
-                  indicatorWeight: 2,
-                  indicator: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  controller: tabController,
-                  tabs: [
-                    Text(
-                      "Me",
-                      style: TextStyle(
-                          fontSize: ResponsiveValue(
-                        context,
-                        defaultValue: 13.0,
-                        conditionalValues: [
-                          const Condition.smallerThan(
-                              name: DESKTOP, value: 10.0)
-                        ],
-                      ).value),
-                    ),
-                    Text(
-                      "Search",
-                      style: TextStyle(
-                          fontSize: ResponsiveValue(
-                        context,
-                        defaultValue: 13.0,
-                        conditionalValues: [
-                          const Condition.smallerThan(
-                              name: DESKTOP, value: 10.0)
-                        ],
-                      ).value),
-                    ),
-                    Text(
-                      "Feed",
-                      style: TextStyle(
-                          fontSize: ResponsiveValue(
-                        context,
-                        defaultValue: 13.0,
-                        conditionalValues: [
-                          const Condition.smallerThan(
-                              name: DESKTOP, value: 10.0)
-                        ],
-                      ).value),
-                    ),
-                    Text(
-                      "NearMe",
-                      style: TextStyle(
-                          fontSize: ResponsiveValue(
-                        context,
-                        defaultValue: 13.0,
-                        conditionalValues: [
-                          const Condition.smallerThan(
-                              name: DESKTOP, value: 10.0)
-                        ],
-                      ).value),
-                    ),
-                    Text(
-                      "More",
-                      style: TextStyle(
-                          fontSize: ResponsiveValue(
-                        context,
-                        defaultValue: 13.0,
-                        conditionalValues: [
-                          const Condition.smallerThan(
-                              name: DESKTOP, value: 10.0)
-                        ],
-                      ).value),
-                    ),
-                  ],
+      body: Column(
+        children: [
+          Container(
+            height: 70,
+            decoration: BoxDecoration(
+              color: appBarColor,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.05),
+                  blurRadius: 10,
+                  offset: const Offset(0, 2),
                 ),
-              ),
-              Expanded(
-                child: TabBarView(
-                  physics: const NeverScrollableScrollPhysics(),
-                  controller: tabController,
-                  children: const [
-                    WebProfile(),
-                    SearchScreen(),
-                    ShoppingFeedWeb(),
-                    NearMe(),
-                    More(),
-                  ],
-                ),
-              )
-            ],
+              ],
+            ),
+            child: TabBar(
+              unselectedLabelColor: Colors.white.withOpacity(0.7),
+              labelColor: Colors.white,
+              indicatorColor: Colors.white,
+              indicatorWeight: 3,
+              indicatorSize: TabBarIndicatorSize.label,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+              controller: tabController,
+              tabs: _tabs.map((tab) => _buildTab(tab, isDesktop)).toList(),
+            ),
           ),
-        ),
+          Expanded(
+            child: TabBarView(
+              physics: const NeverScrollableScrollPhysics(),
+              controller: tabController,
+              children: const [
+                UserState(),
+                SearchScreen(),
+                ShoppingFeedWeb(),
+                NearMe(),
+                More(),
+              ],
+            ),
+          )
+        ],
       ),
     );
   }
+
+  Widget _buildTab(TabItem tab, bool isDesktop) {
+    return Tab(
+      height: 70,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            tab.icon,
+            size: isDesktop ? 24 : 20,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            tab.label,
+            style: TextStyle(
+              fontSize: isDesktop ? 14 : 12,
+              fontWeight: FontWeight.w500,
+              letterSpacing: 0.3,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class TabItem {
+  final IconData icon;
+  final String label;
+
+  const TabItem({
+    required this.icon,
+    required this.label,
+  });
 }

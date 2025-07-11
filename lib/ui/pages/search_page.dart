@@ -1,27 +1,30 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Widgets/card.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../Data/fire_store_streams.dart';
-import '../../Widgets/sizeBox.dart';
+import '../../Widgets/shimmer_loading.dart';
 import '../../Widgets/text-styles.dart';
 import '../../helpers/change_notifiiers.dart';
+import '../../helpers/streams_providers.dart';
+import '../../l10n/app_localizations.dart';
 import '../store/products/product_suggestion.dart';
 
-class SearchScreen extends StatefulWidget {
+class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
 
   @override
-  State<SearchScreen> createState() => _SearchScreenState();
+  ConsumerState<SearchScreen> createState() => _SearchScreenState();
 }
 
-class _SearchScreenState extends State<SearchScreen> {
-  Stream<QuerySnapshot>? _productStream;
+class _SearchScreenState extends ConsumerState<SearchScreen> {
   final TextEditingController _searchController = TextEditingController();
+  Stream<QuerySnapshot>? _productStream;
 
   static const _debounceDelay = Duration(milliseconds: 500);
   Timer? _debounceTimer;
@@ -54,41 +57,176 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      appBar: _buildSearchAppBar(),
-      body: _buildBody(),
-    );
-  }
-
-  PreferredSizeWidget _buildSearchAppBar() {
-    return AppBar(
       backgroundColor: Colors.white,
-      leadingWidth: MediaQuery.of(context).size.width,
-      toolbarHeight: 50,
-      leading: _buildSearchField(),
+      body: CustomScrollView(
+        slivers: [
+          // Hero Banner
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(24),
+                child: Stack(
+                  children: [
+                    Container(
+                      height: 120,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            theme.colorScheme.primary,
+                            theme.colorScheme.secondary
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: Align(
+                        alignment: Alignment.center,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 32),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                textAlign: TextAlign.center,
+                                'كل مشاويرك في مكان واحد  من غير تعب البحث',
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'وفر وقتك وفلوسك - قارن الأسعار في دقائق',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  color: Colors.white70,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // Search Bar
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+              child: Material(
+                elevation: 2,
+                borderRadius: BorderRadius.circular(16),
+                child: _buildSearchField(),
+              ),
+            ),
+          ),
+          // If searching, show search results only
+          if (_productStream != null)
+            SliverFillRemaining(
+              child: _buildBody(),
+            )
+          else ...[
+            // Featured Products Section
+            SliverToBoxAdapter(
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                child: Text(
+                  'Featured Products',
+                  style: theme.textTheme.titleLarge
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+            const SliverToBoxAdapter(
+              child: SizedBox(
+                height: 300,
+                child: ProductSuggestion(
+                  girdCount: 1,
+                  scrollDirection: Axis.horizontal,
+                ),
+              ),
+            ),
+            // Featured Stores Section
+            SliverToBoxAdapter(
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                child: Text(
+                  'Featured Stores',
+                  style: theme.textTheme.titleLarge
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+            const SliverToBoxAdapter(
+              child: SizedBox(
+                height: 180,
+                child: StoreSuggestionRow(),
+              ),
+            ),
+            // More Product Suggestions
+            SliverToBoxAdapter(
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                child: Text(
+                  'You Might Also Like',
+                  style: theme.textTheme.titleLarge
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+            const SliverToBoxAdapter(
+              child: SizedBox(
+                height: 300,
+                child: ProductSuggestion(
+                  girdCount: 1,
+                  scrollDirection: Axis.horizontal,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
   Widget _buildSearchField() {
+    final localizations = AppLocalizations("en"); //
     return TextField(
       controller: _searchController,
       cursorColor: appBarColor,
+      style: bodyMedium,
       decoration: InputDecoration(
-        contentPadding: const EdgeInsets.symmetric(vertical: 0),
-        hintText: 'Search Products...',
-        hintStyle: const TextStyle(color: appBarColor),
-        focusedBorder: const OutlineInputBorder(
-          borderSide: BorderSide(color: appBarColor),
-        ),
-        border: const OutlineInputBorder(
-          borderSide: BorderSide(color: appBarColor),
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+        hintText: localizations.searcProducthHint,
+        hintStyle: bodyMedium.copyWith(color: Colors.grey[600]),
         prefixIcon: const Icon(Icons.search_outlined, color: appBarColor),
-        suffixIcon: IconButton(
-          icon: const Icon(Icons.clear, color: appBarColor),
-          onPressed: _clearSearch,
-        ),
+        suffixIcon: _searchController.text.isNotEmpty
+            ? IconButton(
+                icon: const Icon(Icons.clear, color: appBarColor),
+                onPressed: _clearSearch,
+              )
+            : null,
         filled: true,
+        fillColor: Colors.grey[100],
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.grey[300]!),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: appBarColor),
+        ),
       ),
       onChanged: _onSearchChanged,
     );
@@ -96,19 +234,56 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _buildBody() {
     if (_productStream == null) {
-      return ListView(
-        children: const [
-          ListBox(child: ProductSuggestion()),
+      final localizations = AppLocalizations("en");
+      final size = MediaQuery.of(context).size;
+      return Column(
+        children: [
+          Text(
+            localizations.favouredProducts,
+            style: headingMedium,
+          ),
+          const ProductSuggestion(
+            girdCount: 1,
+            scrollDirection: Axis.horizontal,
+          ),
+          Text(
+            localizations.favouredStores,
+            style: headingMedium,
+          ),
+          const SizedBox(height: 8),
+          const SizedBox(
+            height: 160,
+            child: StoreSuggestionRow(),
+          ),
+          const ProductSuggestion(
+            girdCount: 1,
+            scrollDirection: Axis.horizontal,
+          ),
         ],
       );
     }
 
     return Consumer(
       builder: (context, ref, _) {
+        final localizations = AppLocalizations("en"); //
+
         return StreamBuilder<QuerySnapshot>(
           stream: _productStream,
-          builder: (context, snapshot) =>
-              _buildSearchResults(context, snapshot, ref),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return _buildErrorState(localizations.errorOccurred);
+            }
+
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+              return _buildEmptyState();
+            }
+
+            return _buildSearchResults(context, snapshot, ref);
+          },
         );
       },
     );
@@ -119,71 +294,145 @@ class _SearchScreenState extends State<SearchScreen> {
     if (!snapshot.hasData) {
       return const Center(child: CircularProgressIndicator());
     }
+    final size = MediaQuery.of(context).size;
+    double asPectratio;
+    int cardCount;
+    if (size.width > 1200) {
+      asPectratio = 0.85;
+      cardCount = 6;
+    } else if (size.width > 900) {
+      asPectratio = 0.6;
+      cardCount = 4;
+    } else if (size.width > 600) {
+      asPectratio = 0.7;
+      cardCount = 3;
+    } else {
+      asPectratio = 0.7;
+      cardCount = 2;
+    }
 
     if (snapshot.data!.docs.isEmpty) {
-      return const Center(child: Text('No products found!'));
+      final localizations = AppLocalizations("en"); //
+
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.search_off_outlined, size: 64, color: Colors.grey[400]),
+            const SizedBox(height: 16),
+            Text(
+              localizations.noProductFound,
+              style: headingMedium.copyWith(
+                color: Colors.grey[600],
+              ),
+            ),
+          ],
+        ),
+      );
     }
 
     return CustomScrollView(
       slivers: [
-        SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) =>
-                _buildProductCard(context, snapshot.data!.docs[index], ref),
-            childCount: snapshot.data!.docs.length,
+        SliverPadding(
+          padding: const EdgeInsets.all(16),
+          sliver: SliverGrid(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: cardCount,
+              childAspectRatio: asPectratio,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (context, index) =>
+                  _buildGridItem(context, snapshot.data!.docs[index], ref),
+              childCount: snapshot.data!.docs.length,
+            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildProductCard(
+  Widget _buildGridItem(
       BuildContext context, DocumentSnapshot doc, WidgetRef ref) {
+    final localizations = AppLocalizations("en"); //
+
     final data = doc.data() as Map<String, dynamic>;
 
-    return Card(
-      color: Colors.white,
-      shape: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: Colors.white),
-      ),
-      shadowColor: appBarColor,
-      child: ListTile(
+    return CloudCard(
+      outlined: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
         onTap: () => _navigateToDetail(context, data, ref),
-        title: Text(data["name"]),
-        leading: _buildProductImage(data["photoUrl"]),
-        subtitle: _buildProductInfo(data),
-      ),
-    );
-  }
-
-  Widget _buildProductImage(String url) {
-    return ExtendedImage.network(
-      url,
-      height: 100,
-      width: 100,
-      fit: BoxFit.contain,
-      borderRadius: BorderRadius.circular(5),
-      cache: true,
-      loadStateChanged: (state) {
-        if (state.extendedImageLoadState == LoadState.loading) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        return null;
-      },
-    );
-  }
-
-  Widget _buildProductInfo(Map<String, dynamic> data) {
-    return Row(
-      children: [
-        Column(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(data["price"].toString()),
-            Text(data["storeName"] ?? "Category not found"),
+            Expanded(
+              flex: 3,
+              child: Hero(
+                tag: data["photoUrl"],
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(12)),
+                    image: DecorationImage(
+                      image: ExtendedNetworkImageProvider(
+                        data["photoUrl"],
+                        cache: true,
+                      ),
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              flex: 2,
+              child: Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      data["name"],
+                      style: cardTitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.store_outlined,
+                          size: 14,
+                          color: Colors.blue,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            data["storeName"] ?? localizations.noStores,
+                            style: bodySmall.copyWith(color: Colors.blue),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Spacer(),
+                    Text(
+                      "${data["price"]} EGP",
+                      style: bodyLarge.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: appBarColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
-      ],
+      ),
     );
   }
 
@@ -194,5 +443,128 @@ class _SearchScreenState extends State<SearchScreen> {
     router.chanageDocId(data["productId"]);
     router.routeSates();
     context.push('/DetaliPage');
+  }
+
+  Widget _buildErrorState(String message) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.error_outline, size: 48, color: Colors.red[300]),
+          const SizedBox(height: 16),
+          Text(
+            message,
+            style: headingMedium,
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    final localizations = AppLocalizations("en"); //
+
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.search_off_outlined, size: 48, color: Colors.grey[400]),
+          const SizedBox(height: 16),
+          Text(
+            localizations.noProductFound,
+            style: headingMedium.copyWith(color: Colors.grey[600]),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Try adjusting your search',
+            style: bodyMedium.copyWith(color: Colors.grey[500]),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class StoreSuggestionRow extends ConsumerWidget {
+  const StoreSuggestionRow({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final localizations = AppLocalizations("en"); //
+
+    final storesAsync = ref.watch(getStores);
+    return storesAsync.when(
+      data: (snapshot) {
+        if (snapshot.docs.isEmpty) {
+          return Center(child: Text(localizations.noStoresFound));
+        }
+        return ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          itemCount: snapshot.docs.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 12),
+          itemBuilder: (context, index) {
+            final store = snapshot.docs[index].data();
+            return StoreCardMini(store: store, ref: ref);
+          },
+        );
+      },
+      loading: () => const ShimmerProductGrid(
+        scrollDirection: Axis.vertical,
+        width: 120,
+        height: 120,
+      ),
+      error: (_, __) => Center(child: Text(localizations.errorOccurred)),
+    );
+  }
+}
+
+class StoreCardMini extends StatelessWidget {
+  final Map<String, dynamic> store;
+  final WidgetRef ref;
+  const StoreCardMini({super.key, required this.store, required this.ref});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 110,
+      child: CloudCard(
+        outlined: true,
+        // elevation: 2,
+        // shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () {
+            final router = ref.read(cacheState.notifier);
+            router.chanageRandomString(store["userId"]);
+            router.routeSates();
+            context.push('/ProfileView');
+          },
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: ExtendedImage.network(
+                  store["photoUrl"] ?? '',
+                  height: 142,
+                  width: 130,
+                  fit: BoxFit.cover,
+                  cache: true,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                store["businessName"] ?? '',
+                style: bodyMedium,
+                // maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

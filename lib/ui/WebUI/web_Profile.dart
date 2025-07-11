@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
-import '../../Widgets/Froms/sgingIn_page.dart';
+import '../../Widgets/users.dart';
 import '../../helpers/streams_providers.dart';
 import '../pages/User/cart.dart';
-import '../pages/User/free_user.dart';
+import '../pages/User/user_profile.dart';
 import '../pages/profile/profile_page.dart';
 import '../store/orders.dart';
 
@@ -24,7 +24,7 @@ class WebProfile extends StatelessWidget {
           return ResponsiveVisibility(
             visible: true,
             replacement:
-                value["isStoreOwner"] ? const UserProfile() : const Profile(),
+                value["isStoreOwner"] ? const UserProfile() : const StoreProfile(),
             hiddenConditions: const [
               Condition.smallerThan(
                 name: DESKTOP,
@@ -46,7 +46,7 @@ class WebProfile extends StatelessWidget {
                     //rowFit: FlexFit,
                     child: value["isStoreOwner"]
                         ? const UserProfile()
-                        : const Profile(),
+                        : const StoreProfile(),
                   ),
                   const ResponsiveRowColumnItem(
                     rowFlex: 1,
@@ -55,7 +55,7 @@ class WebProfile extends StatelessWidget {
                 ]),
           );
         } else {
-          return const SgingInPage();
+          return const UserState();
         }
       }, loading: () {
         return const Scaffold(

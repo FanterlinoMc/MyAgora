@@ -21,6 +21,30 @@ class ProductSuggestonPro extends StatefulWidget {
 class _ProductSuggestonPro extends State<ProductSuggestonPro> {
   dynamic selectedType;
 
+  // Function to filter out duplicate product types
+  List<String> getUniqueProductTypes(QuerySnapshot snapshot) {
+    Set<String> uniqueTypes = {};
+
+    for (var doc in snapshot.docs) {
+      // Add all product types from each document to the set
+      if (doc["productType0"] != null &&
+          doc["productType0"].toString().isNotEmpty) {
+        uniqueTypes.add(doc["productType0"]);
+      }
+      if (doc["productType1"] != null &&
+          doc["productType1"].toString().isNotEmpty) {
+        uniqueTypes.add(doc["productType1"]);
+      }
+      if (doc["productType2"] != null &&
+          doc["productType2"].toString().isNotEmpty) {
+        uniqueTypes.add(doc["productType2"]);
+      }
+    }
+
+    // Convert set back to list and sort for consistent ordering
+    return uniqueTypes.toList()..sort();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer(
@@ -29,53 +53,30 @@ class _ProductSuggestonPro extends State<ProductSuggestonPro> {
         // final productTypeChange = ref(productPro);
         return productT.when(
             data: (QuerySnapshot value) {
+              // Get unique product types
+              List<String> uniqueProductTypes = getUniqueProductTypes(value);
+
               return ListView.builder(
                   scrollDirection: Axis.horizontal,
-                  itemCount: value.docs.length,
+                  itemCount: uniqueProductTypes.length,
                   itemBuilder: (BuildContext context, int index) {
-                    return Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        CloudButton(
-                          // style: OutlinedButton.styleFrom(
-                          //     backgroundColor: appBarColor,
-                          //     foregroundColor: Colors.white),
-                          name: value.docs[index]["productType0"],
-                          //    style: textStyle),
-                          onPressed: () {
-                            WriteCache.setString(
-                              key: "proType",
-                              value: value.docs[index]["productType0"],
-                            );
-                            return ref.refresh(getRandomProduct);
-                            //html.window.location.reload();
-                          },
-                        ),
-                        CloudButton(
-                          name: value.docs[index]["productType1"],
-                          onPressed: () {
-                            WriteCache.setString(
-                              key: "proType",
-                              value: value.docs[index]["productType1"],
-                            );
-                            return ref.refresh(getRandomProduct);
-                          },
-                        ),
-                        CloudButton(
-                          name: value.docs[index]["productType2"],
-                          onPressed: () {
-                            WriteCache.setString(
-                              key: "proType",
-                              value: value.docs[index]["productType2"],
-                            );
-                            return ref.refresh(getRandomProduct);
-                          },
-                        ),
-                      ],
+                    return Padding(
+                      padding: const EdgeInsets.symmetric( horizontal: 4.0,),
+                      child: CloudButton(
+                        isPrimary: false,
+                        name: uniqueProductTypes[index],
+                        onPressed: () {
+                          WriteCache.setString(
+                            key: "proType",
+                            value: uniqueProductTypes[index],
+                          );
+                          return ref.refresh(getRandomProduct);
+                        },
+                      ),
                     );
                   });
             },
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const SizedBox.shrink(),
             error: (value, erorr) {
               return const Center(
                 child: Text("No data available"),

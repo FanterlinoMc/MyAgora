@@ -54,8 +54,8 @@ class _MyTextfiledState extends State<MyTextfiled> {
               decoration: InputDecoration(
                 labelText: widget.labelText,
                 hintText: widget.hintText,
-                errorStyle: TextStyle(color: widget.color),
-                labelStyle: const TextStyle(color: appBarColor),
+                errorStyle: bodySmall.copyWith(color: widget.color),
+                labelStyle: labelStyle,
                 errorBorder: OutlineInputBorder(
                   borderSide: BorderSide(
                       color: widget.color ?? appBarColor, width: 1.0),

@@ -44,7 +44,7 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyBA1rf_Kxwn6eZmGeuR9oM1EHBZPArHThI',
+    apiKey: 'AIzaSyAgRcqW1bk8ooZK_EybkkxMWM3tkOLumBI',
     appId: '1:700843547150:web:b35f52d92ae6c17fbe7a5f',
     messagingSenderId: '700843547150',
     projectId: 'clowdstores-101',
@@ -54,7 +54,7 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDTLiCeVsVbobxHyU7HIhSeZF-G_6vg_5M',
+    apiKey: 'AIzaSyBqpmZhkLniNlbRwxqAxsa-Mwv37bTXUng',
     appId: '1:700843547150:android:f366cadf342030c0be7a5f',
     messagingSenderId: '700843547150',
     projectId: 'clowdstores-101',
@@ -67,7 +67,8 @@ class DefaultFirebaseOptions {
     messagingSenderId: '700843547150',
     projectId: 'clowdstores-101',
     storageBucket: 'clowdstores-101.appspot.com',
-    iosClientId: '700843547150-deuvhe4gmmj5f407ul2flelk9s6pr6rb.apps.googleusercontent.com',
+    iosClientId:
+        '700843547150-deuvhe4gmmj5f407ul2flelk9s6pr6rb.apps.googleusercontent.com',
     iosBundleId: 'com.believers.clowdstores',
   );
 
@@ -77,7 +78,8 @@ class DefaultFirebaseOptions {
     messagingSenderId: '700843547150',
     projectId: 'clowdstores-101',
     storageBucket: 'clowdstores-101.appspot.com',
-    iosClientId: '700843547150-deuvhe4gmmj5f407ul2flelk9s6pr6rb.apps.googleusercontent.com',
+    iosClientId:
+        '700843547150-deuvhe4gmmj5f407ul2flelk9s6pr6rb.apps.googleusercontent.com',
     iosBundleId: 'com.believers.clowdstores',
   );
 }
