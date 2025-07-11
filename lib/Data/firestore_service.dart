@@ -41,6 +41,55 @@ class FirestoreService {
         .set(orderModel.toMap());
   }
 
+  /// Checks if an order already exists for a given user, store, and product
+  Future<bool> orderExists({
+    required String userId,
+    required String storeId,
+    required String productId,
+  }) async {
+    // Check in UserOrder
+    final userOrderSnap = await _db
+        .collection("UserOrder")
+        .doc(uid)
+        .collection("UserOrder")
+        .where("productId", isEqualTo: productId)
+        .get();
+    if (userOrderSnap.docs.isNotEmpty) return true;
+
+    // Check in StoreOrder
+    final storeOrderSnap = await _db
+        .collection("StoreOrder")
+        .doc(storeId)
+        .collection("StoreOrder")
+        .where("productId", isEqualTo: productId)
+        .get();
+    if (storeOrderSnap.docs.isNotEmpty) return true;
+
+    // Check in Deliverys
+    final deliverySnap = await _db
+        .collection("Deliverys")
+        .where("productId", isEqualTo: productId)
+        .get();
+    if (deliverySnap.docs.isNotEmpty) return true;
+
+    return false;
+  }
+
+  /// Checks if a product is already in the user's cart
+  Future<bool> cartContainsProduct({
+    required String userId,
+    required String productId,
+  }) async {
+    final cartSnap = await _db
+        .collection("Cart")
+        .doc(userId)
+        .collection("Cart")
+        .where("productId", isEqualTo: productId)
+        .limit(1)
+        .get();
+    return cartSnap.docs.isNotEmpty;
+  }
+
   Future savepost(ShoppingFeedModel savePost) async {
     var id = savePost.postId;
     return await _db

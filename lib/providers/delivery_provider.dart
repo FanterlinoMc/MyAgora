@@ -33,7 +33,7 @@ class Delivery with ChangeNotifier {
   late bool _pickUp = false;
   late bool _dropOff = false;
   late String _orderStatus;
-  late String _orderId;
+  late String _orderNumber = uuid.v4();
   // late String _orderId
 
   ///?getters
@@ -61,8 +61,8 @@ class Delivery with ChangeNotifier {
   bool get pickUp => _pickUp;
   bool get dropOff => _dropOff;
   String get orderStatus => _orderStatus;
-  String get orderId => _orderId;
-  // bool get _dropOff => _dropOff;
+  String get orderNumber => _orderNumber;
+  // bool get _dropOff => _d__orderNumberopOff;
 
   changeName(String value) {
     _name = value;
@@ -180,7 +180,7 @@ class Delivery with ChangeNotifier {
       pickUp: pickUp,
       dropOff: dropOff,
       orderStatus: orderStatus,
-      orderNumber: uuid.v4(),
+      orderNumber: orderNumber
     );
     firestoreService.setDelivery(setDelivery);
     //  firestoreService.storeOrders(setDelivery,storesId!);
@@ -209,7 +209,7 @@ class Delivery with ChangeNotifier {
       pickUp: pickUp,
       dropOff: dropOff,
       orderStatus: orderStatus,
-      orderNumber: uuid.v4(),
+      orderNumber:orderNumber
     );
     // firestoreService.setDelivery(setDelivery);
     firestoreService.storeOrders(setDelivery, storesId!);

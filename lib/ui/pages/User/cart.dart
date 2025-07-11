@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../Widgets/card.dart';
-import '../../../Widgets/grid_delegate.dart';
 import '../../../Widgets/text-styles.dart';
 import '../../../helpers/responsive.dart';
 import '../../../helpers/streams_providers.dart';
@@ -18,6 +17,7 @@ class CartPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     final localizations = AppLocalizations('ar');
+    final isSmall = MediaQuery.of(context).size.width <= 350;
 
     return Consumer(builder: (context, ref, child) {
       final getCartPro = ref.watch(getCart);
@@ -37,10 +37,11 @@ class CartPage extends StatelessWidget {
                   title: Text(localizations.myCart, style: bodyLarge),
                 ),
                 SliverGrid(
-                  gridDelegate: ResponsiveGridConfiguration.forScreen(
-                    context: context,
-                    type: GridType.compact,
-                    crossAxisCount: (size.width < 600 ? 2 : 7),
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: isSmall ? 180.0 : 300.0,
+                    mainAxisSpacing: isSmall ? 2.0 : 8.0,
+                    crossAxisSpacing: isSmall ? 2.0 : 8.0,
+                    childAspectRatio: isSmall ? 0.55 : 0.65,
                   ),
                   delegate: SliverChildBuilderDelegate(
                     (BuildContext context, int index) {

@@ -628,6 +628,7 @@ class _ReelItemState extends ConsumerState<ReelItem>
                 // Store Info
                 InkWell(
                   onTap: () {
+                    widget.controller!.pause();
                     router.chanageRandomString(
                       widget.post.userpostId,
                     );

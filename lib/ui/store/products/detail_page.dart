@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../Data/fire_store_streams.dart';
+import '../../../Data/firestore_service.dart';
 import '../../../Widgets/button.dart';
 import '../../../Widgets/card.dart';
 import '../../../Widgets/shimmer_loading.dart';
@@ -478,7 +480,7 @@ class DetaliPage extends StatelessWidget {
     final authState = ref.read(authStateStraem);
     final addTOCart = ref.read(cartNotifer);
     authState.when(
-      data: (user) {
+      data: (user) async {
         if (user == null) {
           showDialog(
             context: context,
@@ -504,6 +506,23 @@ class DetaliPage extends StatelessWidget {
             ),
           );
         } else {
+          final productId = doc['productId'] ?? "";
+          final userId = uid ?? "";
+          final firestoreService = FirestoreService();
+          final alreadyInCart = await firestoreService.cartContainsProduct(
+            userId: userId,
+            productId: productId,
+          );
+          if (alreadyInCart) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('This product is already in your cart.'),
+                backgroundColor: Colors.orange,
+              ),
+            );
+            return;
+          }
+
           addTOCart.chnageProductName(doc["name"]);
           addTOCart.chnageProductPrice(doc["price"].toString()).toString();
 

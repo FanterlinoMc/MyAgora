@@ -62,71 +62,81 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       backgroundColor: Colors.white,
       body: CustomScrollView(
         slivers: [
-          // Hero Banner
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(24),
-                child: Stack(
-                  children: [
-                    Container(
-                      height: 120,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            theme.colorScheme.primary,
-                            theme.colorScheme.secondary
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                      ),
-                    ),
-                    Positioned.fill(
-                      child: Align(
-                        alignment: Alignment.center,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 32),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                textAlign: TextAlign.center,
-                                'كل مشاويرك في مكان واحد  من غير تعب البحث',
-                                style: theme.textTheme.headlineSmall?.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'وفر وقتك وفلوسك - قارن الأسعار في دقائق',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  color: Colors.white70,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+          // Collapsible AppBar with Hero Banner and Search Bar
+          SliverAppBar(
+            backgroundColor: Colors.white,
+            //    expandedHeight: 100,
+            floating: true,
+            snap: true,
+            pinned: false,
+            elevation: 0,
+            flexibleSpace: PreferredSize(
+              preferredSize: const Size.fromHeight(64),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                child: Material(
+                  elevation: 2,
+                  borderRadius: BorderRadius.circular(16),
+                  child: _buildSearchField(),
                 ),
               ),
             ),
-          ),
-          // Search Bar
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-              child: Material(
-                elevation: 2,
-                borderRadius: BorderRadius.circular(16),
-                child: _buildSearchField(),
-              ),
-            ),
+            // flexibleSpace: FlexibleSpaceBar(
+            // background: Padding(
+            // padding:
+            // const EdgeInsets.symmetric(horizontal: 30, vertical: 0),
+            // child: ClipRRect(
+            // borderRadius: BorderRadius.circular(24),
+            // child: Stack(
+            // children: [
+            // Container(
+            // height: 120,
+            // decoration: const BoxDecoration(
+            // gradient: LinearGradient(
+            // colors: [lightGreenBackground, Colors.white],
+            // begin: Alignment.topLeft,
+            // end: Alignment.bottomRight,
+            // ),
+            // ),
+            // ),
+            // Positioned.fill(
+            // child: Align(
+            // alignment: Alignment.center,
+            // child: Padding(
+            // padding: const EdgeInsets.symmetric(horizontal: 32),
+            // child: Column(
+            // mainAxisAlignment: MainAxisAlignment.start,
+            // crossAxisAlignment: CrossAxisAlignment.center,
+            // children: [
+            // Text(
+            // textAlign: TextAlign.center,
+            // 'كل مشاويرك في مكان واحد من غير تعب البحث',
+            // style:
+            // theme.textTheme.headlineSmall?.copyWith(
+            // color: Colors.black,
+            // fontWeight: FontWeight.bold,
+            // ),
+            // ),
+            // const SizedBox(height: 8),
+            // Text(
+            // textAlign: TextAlign.center,
+            // 'وفر وقتك وفلوسك - قارن الأسعار في دقائق',
+            // style: theme.textTheme.titleMedium?.copyWith(
+            // color: Colors.black,
+            // ),
+            // ),
+            // ],
+            // ),
+            // ),
+            // ),
+            // ),
+            // ],
+            // ),
+            // ),
+            // ),
+            // ),
+            //  bottom:
           ),
           // If searching, show search results only
           if (_productStream != null)
@@ -209,7 +219,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       decoration: InputDecoration(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16),
         hintText: localizations.searcProducthHint,
-        hintStyle: bodyMedium.copyWith(color: Colors.grey[600]),
+        hintStyle: bodyMedium.copyWith(color: priceCardColor),
         prefixIcon: const Icon(Icons.search_outlined, color: appBarColor),
         suffixIcon: _searchController.text.isNotEmpty
             ? IconButton(
@@ -217,15 +227,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 onPressed: _clearSearch,
               )
             : null,
-        filled: true,
-        fillColor: Colors.grey[100],
+        // filled: true,
+        // fillColor: Colors.white,
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey[300]!),
+          borderSide: const BorderSide(color: lightGreenBackground),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: appBarColor),
+          borderSide: const BorderSide(color: lightGreenBackground),
         ),
       ),
       onChanged: _onSearchChanged,

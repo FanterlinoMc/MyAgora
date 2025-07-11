@@ -6,6 +6,7 @@ import 'package:clowdstores/providers/delivery_fee.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../Data/firestore_service.dart';
 import '../../Widgets/adaptive_appbar.dart';
 import '../../Widgets/button.dart';
 import '../../Widgets/card.dart';
@@ -159,6 +160,64 @@ class _CheckOutState extends State<CheckOut> {
         throw Exception('No checkout data found');
       }
 
+      final productId = checkoutData.docs[0]['productId'] ?? "";
+      final storeId = checkoutData.docs[0]['storeId'] ?? "";
+      final userId = ref.read(cacheState).uid ?? "";
+
+    ///  Validate IDs before querying Firestore
+      // if (userId.isEmpty || storeId.isEmpty || productId.isEmpty) {
+        // if (mounted) {
+          // ScaffoldMessenger.of(context).showSnackBar(
+            // SnackBar(
+              // content: const Text('Order information is incomplete. Please try again.'),
+              // backgroundColor: Colors.red,
+            // ),
+          // );
+        // }
+        // setState(() {
+          // _isPlacingOrder = false;
+        // });
+        // return;
+      // }
+
+      // Check for duplicate order in all collections
+      final firestoreService = FirestoreService();
+      final exists = await firestoreService.orderExists(
+        userId: userId,
+        storeId: storeId,
+        productId: productId,
+      );
+      if (exists) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Row(
+                children: [
+                  Icon(Icons.info_outline, color: Colors.white),
+                  SizedBox(width: 8),
+                  Expanded(
+                      child: Text(
+                          'You have already placed an order for this product.')),
+                ],
+              ),
+              backgroundColor: Colors.orange,
+              behavior: SnackBarBehavior.floating,
+              action: SnackBarAction(
+                label: 'OK',
+                onPressed: () {
+                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                },
+                textColor: Colors.white,
+              ),
+            ),
+          );
+        }
+        setState(() {
+          _isPlacingOrder = false;
+        });
+        return;
+      }
+
       // Update delivery information
       delivery.changeUserName(checkout.nameController.text);
       delivery.changeUserPhone(checkout.phoneController.text);
@@ -225,6 +284,7 @@ class _CheckOutState extends State<CheckOut> {
       }
     } catch (e) {
       if (mounted) {
+        print(e);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
@@ -261,6 +321,35 @@ class _CheckOutState extends State<CheckOut> {
     }
   }
 
+  Future<void> _handleAddToCart(WidgetRef ref) async {
+    final checkoutData = await ref.watch(getCheckOut.future);
+    if (checkoutData.docs.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No product to add to cart.')),
+      );
+      return;
+    }
+    final productId = checkoutData.docs[0]['productId'] ?? "";
+    final userId = ref.read(cacheState).userId ?? "";
+    final firestoreService = FirestoreService();
+    final alreadyInCart = await firestoreService.cartContainsProduct(
+      userId: userId,
+      productId: productId,
+    );
+    if (alreadyInCart) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This product is already in your cart.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+      return;
+    }
+    // ... proceed to add to cart as normal ...
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -268,6 +357,7 @@ class _CheckOutState extends State<CheckOut> {
         title: Text('CheckOut'),
         elevation: 0,
       ),
+      resizeToAvoidBottomInset: true,
       body: Consumer(
         builder: (context, ref, child) {
           final deliveryNotifier = ref.watch(deliveryFeeProvider);
@@ -279,29 +369,32 @@ class _CheckOutState extends State<CheckOut> {
             child: CloudCard(
               height: double.infinity,
               width: isMobile ? double.infinity : 600,
-              child: ListView(
+              child: SingleChildScrollView(
                 padding: ResponsiveHelper.responsivePadding(context,
                     small: 6, large: 16),
-                children: [
-                  // Product Step
-                  Text('Product', style: headingMedium),
-                  const SizedBox(height: 8),
-                  const ProductWidget(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Product Step
+                    Text('Product', style: headingMedium),
+                    const SizedBox(height: 8),
+                    const ProductWidget(),
 
-                  Text('Confirm', style: headingMedium),
-                  const SizedBox(height: 8),
-                  _buildConfirmStep(deliveryNotifier, ref).content,
-                  const SizedBox(height: 16),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 50, right: 50),
-                    child: CloudButton(
-                      width: 150,
-                      isPrimary: true,
-                      name: "Confirm Order",
-                      onPressed: () => _handleOrderConfirmation(ref),
+                    Text('Confirm', style: headingMedium),
+                    const SizedBox(height: 8),
+                    _buildConfirmStep(deliveryNotifier, ref),
+                    const SizedBox(height: 16),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 50, right: 50),
+                      child: CloudButton(
+                        width: 150,
+                        isPrimary: true,
+                        name: "Confirm Order",
+                        onPressed: () => _handleOrderConfirmation(ref),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           );
@@ -310,7 +403,8 @@ class _CheckOutState extends State<CheckOut> {
     );
   }
 
-  Step _buildConfirmStep(DeliveryFeeNotifier deliveryNotifier, WidgetRef ref) {
+  Widget _buildConfirmStep(
+      DeliveryFeeNotifier deliveryNotifier, WidgetRef ref) {
     final checkoutData = ref.watch(getCheckOut);
 
     final totalAmount = checkoutData.when(
@@ -608,35 +702,31 @@ class _CheckOutState extends State<CheckOut> {
       ),
     ];
 
-    return Step(
-      title: const Text('Confirm'),
-      content: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Please complete the following steps:', style: headingMedium),
-          const SizedBox(height: 8),
-          ...checklist.map((item) => _ChecklistTile(item: item)),
-          const SizedBox(height: 16),
-          Text('Order Summary', style: headingMedium),
-          const Divider(),
-          checkoutData.when(
-            data: (value) => _buildSummaryRow('Product Price',
-                '${value.docs[0]['price'].toStringAsFixed(2)} EGP'),
-            loading: () => const CircularProgressIndicator(),
-            error: (_, __) => const Text('Error loading product price'),
-          ),
-          _buildSummaryRow(
-              'Delivery Fee', deliveryNotifier.formattedDeliveryFee),
-          _buildSummaryRow('Distance',
-              '${deliveryNotifier.distanceKm.toStringAsFixed(1)} km'),
-          const Divider(),
-          _buildSummaryRow(
-            'Total Amount',
-            '${totalAmount.toStringAsFixed(2)} EGP',
-            isTotal: true,
-          ),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Please complete the following steps:', style: headingMedium),
+        const SizedBox(height: 8),
+        ...checklist.map((item) => _ChecklistTile(item: item)),
+        const SizedBox(height: 16),
+        Text('Order Summary', style: headingMedium),
+        const Divider(),
+        checkoutData.when(
+          data: (value) => _buildSummaryRow('Product Price',
+              '${value.docs[0]['price'].toStringAsFixed(2)} EGP'),
+          loading: () => const CircularProgressIndicator(),
+          error: (_, __) => const Text('Error loading product price'),
+        ),
+        _buildSummaryRow('Delivery Fee', deliveryNotifier.formattedDeliveryFee),
+        _buildSummaryRow(
+            'Distance', '${deliveryNotifier.distanceKm.toStringAsFixed(1)} km'),
+        const Divider(),
+        _buildSummaryRow(
+          'Total Amount',
+          '${totalAmount.toStringAsFixed(2)} EGP',
+          isTotal: true,
+        ),
+      ],
     );
   }
 }

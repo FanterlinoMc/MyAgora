@@ -139,6 +139,14 @@ class CloudStreams {
   Stream<QuerySnapshot<Map<String, dynamic>>> getCheckOut() async* {
     String? collectionId = await ReadCache.getString(key: "collectionId");
     String? docId = await ReadCache.getString(key: "docId");
+    if (collectionId == null ||
+        collectionId.isEmpty ||
+        docId == null ||
+        docId.isEmpty) {
+      // Yield an empty stream to avoid assertion error
+      yield* const Stream.empty();
+      return;
+    }
     yield* _firestore
         .collection("product")
         .doc(collectionId)

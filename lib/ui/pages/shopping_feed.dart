@@ -1,8 +1,8 @@
-import 'package:clowdstores/Widgets/adaptive_appbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../Models/shopping_feedModel.dart';
+import '../../Widgets/text-styles.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/streams_providers.dart';
 import '../categroise/views/feed.dart';
@@ -13,9 +13,10 @@ class ShoppingFeed extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar:  const AdaptiveAppBar(
-        title: Text("Shopping Feed"),
-      ),
+      // Remove the appBar from Scaffold
+      // appBar:  const AdaptiveAppBar(
+      //   title: Text("Shopping Feed"),
+      // ),
       body: Consumer(
         builder: (context, ref, _) {
           final store = ref.watch(getPosts);
@@ -26,17 +27,33 @@ class ShoppingFeed extends StatelessWidget {
               final posts = value.docs
                   .map((doc) => ShoppingFeedModel.fromMap(doc.data()))
                   .toList();
-              return ListView.builder(
-                itemCount: posts.length,
-                itemBuilder: (context, index) => FeedPost(
-                  post: posts[index],
-                  allPosts: posts,
-                  currentIndex: index,
-                ),
+              return CustomScrollView(
+                slivers: [
+                  SliverAppBar(
+                    backgroundColor: Colors.white,
+                    // expandedHeight: 80,
+                    floating: true,
+                    snap: true,
+                    pinned: false,
+                    elevation: 0,
+                    centerTitle: true,
+                    title: Text("Shopping Feed", style: headingSmall),
+                  ),
+                  SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => FeedPost(
+                        post: posts[index],
+                        allPosts: posts,
+                        currentIndex: index,
+                      ),
+                      childCount: posts.length,
+                    ),
+                  ),
+                ],
               );
             },
-            loading: () => const Text("Loading..."),
-            error: (_, __) => const Text("_ErrorView"),
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, __) => const Center(child: Text("_ErrorView")),
           );
         },
       ),
