@@ -1,0 +1,46 @@
+{
+  "project_info": {
+    "project_number": "282936097128",
+    "project_id": "cloudestores",
+    "storage_bucket": "cloudestores.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:282936097128:android:b0c9365237f01a1cb63edd",
+        "android_client_info": {
+          "package_name": "com.believers.cloudestores"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "282936097128-4l1fid3ck7t4pq1f39csj4no2du78tfn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDFp-tZ5sdaXljW9jseAX7AC3pvueAB_6I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "282936097128-4l1fid3ck7t4pq1f39csj4no2du78tfn.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "282936097128-q2dlcff52larq5u8uac5vrbv1q98scvv.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.believers.cloudestores"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

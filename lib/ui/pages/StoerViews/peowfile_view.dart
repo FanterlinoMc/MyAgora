@@ -91,17 +91,16 @@ class _ProfileContentState extends State<_ProfileContent>
             physics: const BouncingScrollPhysics(),
             headerSliverBuilder: (context, innerBoxIsScrolled) => [
               SliverAppBar(
+                leading: SizedBox.shrink(),
                 pinned: true,
                 expandedHeight:
-                    isSmallScreen ? size.height / 2.2 : size.height * 0.61,
+                    isSmallScreen ? size.height / 2.4 : size.height * 0.55,
                 flexibleSpace: FlexibleSpaceBar(
                   background: Column(
+                    //  alignment: WrapAlignment.spaceBetween,
                     children: [
                       _buildHeroImage(size, isSmallScreen),
-                      Padding(
-                        padding: EdgeInsets.all(isSmallScreen ? 10 : 15),
-                        child: TextProRowView(searchInfo: store),
-                      ),
+                      Expanded(child: TextProRowView(searchInfo: store)),
                     ],
                   ),
                 ),
@@ -155,13 +154,13 @@ class _ProfileContentState extends State<_ProfileContent>
       tag: 'store-${widget.storeData.docs[0]["photoUrl"]}',
       child: ExtendedImage.network(
         widget.storeData.docs[0]["photoUrl"],
-        fit: BoxFit.fitWidth,
+        fit: BoxFit.cover,
         cache: true,
         shape: BoxShape.rectangle,
         height: isSmallScreen ? size.height / 2.8 : size.height * 0.5,
         width: isSmallScreen ? size.width / 1 : size.width,
         borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(isSmallScreen ? 10 : 32),
+          bottom: Radius.circular(isSmallScreen ? 5 : 20),
         ),
       ),
     );

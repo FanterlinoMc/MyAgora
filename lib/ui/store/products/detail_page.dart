@@ -111,7 +111,7 @@ class DetaliPage extends StatelessWidget {
               doc["photoUrl"],
               width: double.infinity,
               height: MediaQuery.of(context).size.height * 0.55,
-              fit: BoxFit.cover,
+              fit: BoxFit.fitHeight,
               cache: true,
             ),
           ),
@@ -126,7 +126,7 @@ class DetaliPage extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
       child: CloudCard(
-        //  height: 220, width: double.infinity,
+      //  height: 180, width: double.infinity,
         // elevation: 2,
         // shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
@@ -136,7 +136,7 @@ class DetaliPage extends StatelessWidget {
             children: [
               Text(
                 doc["name"],
-                style: bodyMedium.copyWith(fontSize: isSmallScreen ? 20 : 24),
+                style: bodySmall.copyWith(fontSize: isSmallScreen ? 16 : 18),
               ),
               const SizedBox(height: 8),
               Row(
@@ -144,13 +144,13 @@ class DetaliPage extends StatelessWidget {
                   Text(
                     "${localizations.price}: ",
                     style:
-                        bodyLarge.copyWith(fontSize: isSmallScreen ? 16 : 18),
+                        bodyLarge.copyWith(fontSize: isSmallScreen ? 14 : 16),
                   ),
                   Text(
                     "${doc['price']} EGP",
                     style: headingSmall.copyWith(
                       color: Theme.of(context).primaryColor,
-                      fontSize: isSmallScreen ? 18 : 22,
+                      fontSize: isSmallScreen ? 14 : 16,
                     ),
                   ),
                 ],
@@ -160,7 +160,7 @@ class DetaliPage extends StatelessWidget {
                 doc["description"],
                 style: bodyLarge.copyWith(
                   color: Colors.grey[700],
-                  fontSize: isSmallScreen ? 15 : 17,
+                  fontSize: isSmallScreen ? 13 : 15,
                 ),
               ),
               if (doc["productType"] != null &&
@@ -186,8 +186,8 @@ class DetaliPage extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
       child: CloudCard(
-        height: 80,
-        width: double.infinity,
+        // height: 90,
+        // width: double.infinity,
         // elevation: 1,
         // shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: InkWell(

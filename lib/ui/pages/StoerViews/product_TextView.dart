@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../Widgets/coming_soon.dart';
 import '../../../Widgets/text-styles.dart';
 import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/streams_providers.dart';
 import '../../../l10n/app_localizations.dart';
 
 class TextProRowView extends StatelessWidget {
@@ -25,30 +26,30 @@ class TextProRowView extends StatelessWidget {
           _buildActionCard(
             context: context,
             icon: const Icon(Icons.favorite_outline_outlined,
-                size: 21, color: Colors.red),
+                size: 15, color: Colors.red),
             label: localizations.favorite,
             onTap: () => _showComingSoon(context),
           ),
           _buildActionCard(
             context: context,
             icon: const Icon(Icons.reviews_outlined,
-                size: 21, color: Colors.indigo),
+                size: 15, color: Colors.indigo),
             label: localizations.review,
-            onTap: () => _handleReviewTap(router, context),
+            onTap: () => _handleReviewTap(router, context, ref),
           ),
           _buildActionCard(
             context: context,
             icon:
-                const Icon(Icons.location_pin, size: 21, color: Colors.orange),
+                const Icon(Icons.location_pin, size: 15, color: Colors.orange),
             label: localizations.location,
             onTap: () => _handleLocationTap(router, context),
           ),
           _buildActionCard(
             context: context,
             icon: const Icon(Icons.message_outlined,
-                size: 21, color: Colors.blue),
+                size: 15, color: Colors.blue),
             label: localizations.chats,
-            onTap: () => _handleChatTap(saveRoom, context),
+            onTap: () => _handleChatTap(saveRoom, context, ref),
           ),
         ],
       );
@@ -63,20 +64,17 @@ class TextProRowView extends StatelessWidget {
   }) {
     return Expanded(
       child: CloudCard(
-        outlined: true,
-        height: 40,
-        width: 40,
+        // padding: const EdgeInsets.only(top: 0, bottom: 0),
+        // margin: const EdgeInsets.only(top: 10, bottom: 10),
+        // outlined: true,
+        // height: 40,
+        // width: 40,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(2.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                icon,
-                Text(label, style: rowTextStyle),
-              ],
-            ),
+          child: Chip(
+            label:
+                Text(textAlign: TextAlign.center, label, style: rowTextStyle),
+            avatar: icon,
           ),
         ),
       ),
@@ -90,14 +88,48 @@ class TextProRowView extends StatelessWidget {
     );
   }
 
-  void _handleReviewTap(dynamic router, BuildContext context) {
-    try {
-      router.chanageRandomString(searchInfo!['userId']);
-      router.routeSates();
-      context.push("/ReviewPage");
-    } catch (e) {
-      debugPrint('Error navigating to review page: $e');
-    }
+  void _handleReviewTap(dynamic router, BuildContext context, WidgetRef ref) {
+    final authState = ref.read(authStateStraem);
+//  final addTOCart = ref.read(cartNotifer);
+    authState.when(
+      data: (user) async {
+        if (user == null) {
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Login Required'),
+              content: const Text(
+                  'You need to log in or sign up to continue to checkout.'),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                  },
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    context.push('/SgingInPage');
+                  },
+                  child: const Text('Login / Sign Up'),
+                ),
+              ],
+            ),
+          );
+        } else {
+          try {
+            router.chanageRandomString(searchInfo!['userId']);
+            router.routeSates();
+            context.push("/ReviewPage");
+          } catch (e) {
+            debugPrint('Error navigating to review page: $e');
+          }
+        }
+      },
+      loading: () {},
+      error: (e, s) {},
+    );
   }
 
   void _handleLocationTap(dynamic router, BuildContext context) {
@@ -113,25 +145,59 @@ class TextProRowView extends StatelessWidget {
     }
   }
 
-  void _handleChatTap(saveRoom, BuildContext context) {
-    try {
-      saveRoom.updateMessageDetails(
-        photoUrl: searchInfo!['photoUrl'],
-      );
+  void _handleChatTap(saveRoom, BuildContext context, WidgetRef ref) {
+    final authState = ref.read(authStateStraem);
+//  final addTOCart = ref.read(cartNotifer);
+    authState.when(
+      data: (user) async {
+        if (user == null) {
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Login Required'),
+              content: const Text(
+                  'You need to log in or sign up to continue to checkout.'),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                  },
+                  child: const Text('Cancel'),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    context.push('/SgingInPage');
+                  },
+                  child: const Text('Login / Sign Up'),
+                ),
+              ],
+            ),
+          );
+        } else {
+          try {
+            saveRoom.updateMessageDetails(
+              photoUrl: searchInfo!['photoUrl'],
+            );
 
-      saveRoom.determineMessageSender(searchInfo!['userId']);
-      saveRoom.generateNewRoomId();
-      saveRoom.saveRoom(
-        senderId: searchInfo!['userId'],
-        roomId: searchInfo!['userId'],
-        photoUrl: searchInfo!['photoUrl'],
-        userName: saveRoom.name,
-        storeName: searchInfo!['businessName'],
-      );
+            saveRoom.determineMessageSender(searchInfo!['userId']);
+            saveRoom.generateNewRoomId();
+            saveRoom.saveRoom(
+              senderId: searchInfo!['userId'],
+              roomId: searchInfo!['userId'],
+              photoUrl: searchInfo!['photoUrl'],
+              userName: saveRoom.name,
+              storeName: searchInfo!['businessName'],
+            );
 
-      context.push("/ChatList");
-    } catch (e) {
-      debugPrint('Error starting chat: $e');
-    }
+            context.push("/ChatList");
+          } catch (e) {
+            debugPrint('Error starting chat: $e');
+          }
+        }
+      },
+      loading: () {},
+      error: (e, s) {},
+    );
   }
 }

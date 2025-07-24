@@ -119,7 +119,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           },
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, stackTrace) => Center(
-            child: CloudButton(isPrimary: false,
+            child: CloudButton(
+              isPrimary: false,
               name: localizations.refresh,
               onPressed: () => ref.refresh(getMessages),
             ),
@@ -201,6 +202,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         ],
       ),
       child: Row(
+        // crossAxisAlignment: CrossAxisAlignment.,
+        // mainAxisAlignment: MainAxisAlignment.start,
         children: [
           Expanded(
             child: TextFormField(
@@ -209,7 +212,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               textDirection: TextDirection.rtl, // Support RTL for Arabic
               decoration: InputDecoration(
                 hintText: localizations.typeMessage,
-                hintTextDirection: TextDirection.rtl, // RTL hint text
+                hintTextDirection: TextDirection.ltr, // RTL hint text
                 filled: true,
                 fillColor: Colors.grey[100],
                 border: OutlineInputBorder(

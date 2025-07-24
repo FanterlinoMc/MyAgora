@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'card.dart';
 import 'text-styles.dart';
 
 class CloudButton extends StatelessWidget {
@@ -30,23 +31,25 @@ class CloudButton extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(right: 5, left: 5),
-      child: ElevatedButton(
-        onPressed: onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: isPrimary ? primaryColor : cardColor,
-          foregroundColor: isPrimary ? Colors.white : primaryColor,
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 32),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(30),
-            side: isPrimary
-                ? BorderSide.none
-                : const BorderSide(color: lightGreenBackground, width: 2),
+      child: CloudCard(
+        child: ElevatedButton(
+          onPressed: onPressed,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: isPrimary ? primaryColor : cardColor,
+            foregroundColor: isPrimary ? Colors.white : primaryColor,
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 32),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(30),
+              side: isPrimary
+                  ? BorderSide.none
+                  : const BorderSide(color: lightGreenBackground, width: 2),
+            ),
+            elevation: isPrimary ? 5 : 0,
+            shadowColor: primaryColor.withOpacity(0.3),
           ),
-          elevation: isPrimary ? 5 : 0,
-          shadowColor: primaryColor.withOpacity(0.3),
+          child: Text(name,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         ),
-        child: Text(name,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
       ),
     );
   }

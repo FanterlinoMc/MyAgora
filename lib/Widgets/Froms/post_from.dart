@@ -25,6 +25,9 @@ class _ProductState extends State<AddPost> {
   final TextEditingController _description = TextEditingController();
   String? _uploadedImageUrl;
   String? _uploadedVideoUrl;
+  String? _cachedMediaPath;
+  String? _cachedMediaFileName;
+  bool _isVideo = false;
   bool _isLoading = false;
 
   void _showFeedback(BuildContext context, String message, bool isSuccess) {
@@ -132,37 +135,14 @@ class _ProductState extends State<AddPost> {
                                   // MediaUploader for uploading images and videos
                                   MediaUploader(
                                     storageFolder: 'Posts',
-                                    onUploadSuccess: (String url) {
+                                    onUploadSuccess:
+                                        (_) {}, // Not used in cache-first mode
+                                    onMediaSelected: (String localPath,
+                                        String fileName, bool isVideo) {
                                       setState(() {
-                                        // Check if it's a video file
-                                        final isVideo = url
-                                                .toLowerCase()
-                                                .contains('.mp4') ||
-                                            url
-                                                .toLowerCase()
-                                                .contains('.mov') ||
-                                            url
-                                                .toLowerCase()
-                                                .contains('.avi') ||
-                                            url
-                                                .toLowerCase()
-                                                .contains('.mkv') ||
-                                            url.toLowerCase().contains('.webm');
-                                        if (isVideo) {
-                                          _uploadedVideoUrl = url;
-                                          _showFeedback(
-                                            context,
-                                            'Video uploaded successfully!',
-                                            true,
-                                          );
-                                        } else {
-                                          _uploadedImageUrl = url;
-                                          _showFeedback(
-                                            context,
-                                            'Image uploaded successfully!',
-                                            true,
-                                          );
-                                        }
+                                        _cachedMediaPath = localPath;
+                                        _cachedMediaFileName = fileName;
+                                        _isVideo = isVideo;
                                       });
                                     },
                                     maxFileSizeMB:
@@ -202,9 +182,9 @@ class _ProductState extends State<AddPost> {
                                 _uploadedVideoUrl != null ||
                                 _description.text.isNotEmpty)
                               CloudCard(
-                                height: 700,
-                                margin:
-                                    const EdgeInsets.symmetric(horizontal: 16),
+                                // height: 400,
+                                // margin:
+                                    // const EdgeInsets.symmetric(horizontal: 16),
                                 child: Padding(
                                   padding: const EdgeInsets.all(16),
                                   child: Column(
@@ -238,7 +218,7 @@ class _ProductState extends State<AddPost> {
                                                   BorderRadius.circular(8),
                                               child: Image.network(
                                                 _uploadedImageUrl!,
-                                                height: 150,
+                                                height: 300,
                                                 width: double.infinity,
                                                 fit: BoxFit.cover,
                                               ),
@@ -264,7 +244,7 @@ class _ProductState extends State<AddPost> {
                                           alignment: Alignment.topRight,
                                           children: [
                                             Container(
-                                              height: 250,
+                                              height: 300,
                                               width: double.infinity,
                                               decoration: BoxDecoration(
                                                 color: Colors.black,
@@ -371,9 +351,38 @@ class _ProductState extends State<AddPost> {
                                     );
                                     return;
                                   }
+                                  if (_cachedMediaPath == null ||
+                                      _cachedMediaFileName == null) {
+                                    _showFeedback(
+                                      context,
+                                      'Please select an image or video',
+                                      false,
+                                    );
+                                    return;
+                                  }
 
                                   setState(() => _isLoading = true);
                                   try {
+                                    // Upload cached media to Firebase Storage
+                                    String downloadUrl =
+                                        await MediaUploaderHelper
+                                            .uploadToFirebaseStorage(
+                                      localPath: _cachedMediaPath!,
+                                      fileName: _cachedMediaFileName!,
+                                      storageFolder: 'Posts',
+                                      isVideo: _isVideo,
+                                      onProgress: (progress) {
+                                        // Optionally, show upload progress
+                                      },
+                                    );
+                                    if (_isVideo) {
+                                      _uploadedVideoUrl = downloadUrl;
+                                      _uploadedImageUrl = null;
+                                    } else {
+                                      _uploadedImageUrl = downloadUrl;
+                                      _uploadedVideoUrl = null;
+                                    }
+
                                     post.changeStoreName(
                                       await ReadCache.getString(key: "name") ??
                                           '',
@@ -401,12 +410,17 @@ class _ProductState extends State<AddPost> {
                                       true,
                                     );
                                     _clearForm();
+                                    setState(() {
+                                      _cachedMediaPath = null;
+                                      _cachedMediaFileName = null;
+                                      _isVideo = false;
+                                    });
                                     // Refresh the posts list
                                     ref.refresh(productPro);
                                   } catch (e) {
                                     _showFeedback(
                                       context,
-                                      'Error creating post: ${e.toString()}',
+                                      'Error creating post:  e.toString()',
                                       false,
                                     );
                                   } finally {

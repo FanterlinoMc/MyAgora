@@ -24,10 +24,10 @@ class ProductProvider with ChangeNotifier {
   late String _storephotoUrl = "";
   late String _productType = "";
 
-  late String _storeId = "";
-  late String _productId = "";
+  late final String _storeId = "";
+  late final String _productId = "";
 
-  late double _quantity =0;
+  late double _quantity = 0;
   late double _latitude = 0;
   late double _longitude = 0;
 
@@ -77,14 +77,12 @@ class ProductProvider with ChangeNotifier {
   }
 
   changePrice(String value) {
-  //  _price = (value);
-    double.parse(value);
+    _price = double.parse(value);
     notifyListeners();
   }
 
   changeQuantity(String value) {
-  //  _quantity = (value);
-    double.parse(value);
+    _quantity = double.parse(value);
     notifyListeners();
   }
 

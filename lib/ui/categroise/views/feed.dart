@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:clowdstores/Widgets/card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,7 +9,6 @@ import 'package:video_player/video_player.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../../Models/shopping_feedModel.dart';
-import '../../../Widgets/text-styles.dart';
 import '../../../helpers/change_notifiiers.dart';
 import 'content_main_screen.dart';
 
@@ -91,231 +91,235 @@ class _FeedPostState extends ConsumerState<FeedPost> {
     final router = ref.read(cacheState);
     final size = MediaQuery.of(context).size;
 
-    return Container(
-      decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          gradient: LinearGradient(
-            colors: [
-              lightGreenBackground.withOpacity(0.05),
-              Colors.white,
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          border: Border.all(color: lightGreenBackground, width: 1),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ]),
+    return Padding(
+      padding: const EdgeInsets.all(12.0),
+      child: CloudCard(
+        // decoration: BoxDecoration(
+        // borderRadius: BorderRadius.circular(16),
+        // gradient: LinearGradient(
+        // colors: [
+        // lightGreenBackground.withOpacity(0.05),
+        // Colors.white,
+        // ],
+        // begin: Alignment.topLeft,
+        // end: Alignment.bottomRight,
+        // ),
+        // border: Border.all(color: lightGreenBackground, width: 1),
+        // boxShadow: [
+        // BoxShadow(
+        // color: Colors.black.withOpacity(0.04),
+        // blurRadius: 8,
+        // offset: const Offset(0, 2),
+        // ),
+        // ]),
 
-      margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 0),
-      // shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      // elevation: 2,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header
-          ListTile(
-            leading: GestureDetector(
-              onTap: () {
-                router.chanageRandomString(
-                  widget.post.userpostId,
-                );
-                router.routeSates();
-                context.push('/ProfileView');
-                _videoController!.pause();
-              },
-              child: Hero(
-                tag: 'profile-${widget.post.postId}',
-                child: CircleAvatar(
-                  backgroundImage:
-                      CachedNetworkImageProvider(widget.post.storeProfile),
+        // margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 0),
+        // shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        // elevation: 2,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header
+            ListTile(
+              leading: GestureDetector(
+                onTap: () {
+                  router.chanageRandomString(
+                    widget.post.userpostId,
+                  );
+                  router.routeSates();
+                  context.push('/ProfileView');
+                  _videoController!.pause();
+                },
+                child: Hero(
+                  tag: 'profile-${widget.post.postId}',
+                  child: CircleAvatar(
+                    backgroundImage:
+                        CachedNetworkImageProvider(widget.post.storeProfile),
+                  ),
                 ),
               ),
+              title: Text(widget.post.storeName,
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: const Text('2h ago'), // TODO: Format timestamp
+              trailing: IconButton(
+                  icon: const Icon(Icons.more_horiz), onPressed: () {}),
             ),
-            title: Text(widget.post.storeName,
-                style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: const Text('2h ago'), // TODO: Format timestamp
-            trailing: IconButton(
-                icon: const Icon(Icons.more_horiz), onPressed: () {}),
-          ),
-          // Media
-          Stack(
-            alignment: Alignment.center,
-            children: [
-              widget.post.postVideo.isNotEmpty
-                  ? InkWell(
-                      onTap: () {
-                        // Save current video state before navigation
-                        if (_videoController != null &&
-                            _videoController!.value.isInitialized) {
-                          final playbackState = VideoPlaybackState(
-                            index: widget.currentIndex,
-                            position: _videoController!.value.position,
-                            isPlaying: _videoController!.value.isPlaying,
+            // Media
+            Stack(
+              alignment: Alignment.center,
+              children: [
+                widget.post.postVideo.isNotEmpty
+                    ? InkWell(
+                        onTap: () {
+                          // Save current video state before navigation
+                          if (_videoController != null &&
+                              _videoController!.value.isInitialized) {
+                            final playbackState = VideoPlaybackState(
+                              index: widget.currentIndex,
+                              position: _videoController!.value.position,
+                              isPlaying: _videoController!.value.isPlaying,
+                            );
+                            ref
+                                .read(videoPlaybackStateProvider.notifier)
+                                .state = playbackState;
+                            _videoController!.pause();
+                          }
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => ReelsFeedScreen(
+                                posts: widget.allPosts,
+                                initialIndex: widget.currentIndex,
+                              ),
+                            ),
                           );
-                          ref.read(videoPlaybackStateProvider.notifier).state =
-                              playbackState;
-                          _videoController!.pause();
-                        }
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => ReelsFeedScreen(
-                              posts: widget.allPosts,
-                              initialIndex: widget.currentIndex,
+                        },
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: VisibilityDetector(
+                            key: Key('video-${widget.post.postId}'),
+                            onVisibilityChanged: _onVisibilityChanged,
+                            child: SizedBox(
+                              width: size.width,
+                              height: size.height / 1.5,
+                              child: (_videoController != null &&
+                                      _videoController!.value.isInitialized)
+                                  ? VideoPlayer(_videoController!)
+                                  : Shimmer.fromColors(
+                                      baseColor: Colors.grey[300]!,
+                                      highlightColor: Colors.grey[100]!,
+                                      child: Container(color: Colors.grey[300]),
+                                    ),
                             ),
                           ),
-                        );
-                      },
-                      child: ClipRRect(
+                        ),
+                      )
+                    : ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: VisibilityDetector(
-                          key: Key('video-${widget.post.postId}'),
-                          onVisibilityChanged: _onVisibilityChanged,
-                          child: SizedBox(
-                            width: size.width,
-                            height: size.height / 1.3,
-                            child: (_videoController != null &&
-                                    _videoController!.value.isInitialized)
-                                ? VideoPlayer(_videoController!)
-                                : Shimmer.fromColors(
-                                    baseColor: Colors.grey[300]!,
-                                    highlightColor: Colors.grey[100]!,
-                                    child: Container(color: Colors.grey[300]),
-                                  ),
+                        child: SizedBox(
+                          width: size.width,
+                          height: size.height / 1.5,
+                          child: CachedNetworkImage(
+                            imageUrl: widget.post.postImage,
+                            fit: BoxFit.cover,
+                            placeholder: (context, url) => Shimmer.fromColors(
+                              baseColor: Colors.grey[300]!,
+                              highlightColor: Colors.grey[100]!,
+                              child: Container(
+                                  height: 400, color: Colors.grey[300]),
+                            ),
+                            errorWidget: (context, url, error) =>
+                                const Icon(Icons.broken_image),
                           ),
                         ),
                       ),
-                    )
-                  : ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: SizedBox(
-                        width: size.width,
-                        height: size.height / 1.3,
-                        child: CachedNetworkImage(
-                          imageUrl: widget.post.postImage,
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) => Shimmer.fromColors(
-                            baseColor: Colors.grey[300]!,
-                            highlightColor: Colors.grey[100]!,
-                            child:
-                                Container(height: 400, color: Colors.grey[300]),
-                          ),
-                          errorWidget: (context, url, error) =>
-                              const Icon(Icons.broken_image),
-                        ),
+                // Heart animation
+                if (_showHeart)
+                  Center(
+                    child: Lottie.asset(
+                      'assets/heart.json', // Use a Lottie heart animation
+                      width: 120,
+                      repeat: false,
+                    ),
+                  ),
+                // Video mute icon
+                if (widget.post.postVideo.isNotEmpty && _isVideoVisible)
+                  Positioned(
+                    right: 12,
+                    bottom: 12,
+                    child: IconButton(
+                      icon: Icon(
+                        (_videoController != null &&
+                                _videoController!.value.isInitialized &&
+                                _videoController!.value.volume == 0.0)
+                            ? Icons.volume_off
+                            : Icons.volume_up,
+                        color: Colors.black,
                       ),
+                      onPressed: () {
+                        if (_videoController != null &&
+                            _videoController!.value.isInitialized) {
+                          final isMuted = _videoController!.value.volume == 0.0;
+                          _videoController!.setVolume(isMuted ? 1.0 : 0.0);
+                          if (mounted) setState(() {});
+                        }
+                      },
                     ),
-              // Heart animation
-              if (_showHeart)
-                Center(
-                  child: Lottie.asset(
-                    'assets/heart.json', // Use a Lottie heart animation
-                    width: 120,
-                    repeat: false,
                   ),
-                ),
-              // Video mute icon
-              if (widget.post.postVideo.isNotEmpty && _isVideoVisible)
-                Positioned(
-                  right: 12,
-                  bottom: 12,
-                  child: IconButton(
-                    icon: Icon(
-                      (_videoController != null &&
-                              _videoController!.value.isInitialized &&
-                              _videoController!.value.volume == 0.0)
-                          ? Icons.volume_off
-                          : Icons.volume_up,
-                      color: Colors.black,
-                    ),
-                    onPressed: () {
-                      if (_videoController != null &&
-                          _videoController!.value.isInitialized) {
-                        final isMuted = _videoController!.value.volume == 0.0;
-                        _videoController!.setVolume(isMuted ? 1.0 : 0.0);
-                        if (mounted) setState(() {});
-                      }
-                    },
-                  ),
-                ),
-              // Buffering indicator
-              if (_videoController != null &&
-                  _videoController!.value.isInitialized &&
-                  _videoController!.value.isBuffering)
-                const Center(child: CircularProgressIndicator()),
-            ],
-          ),
-          // Action bar
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            child: Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.favorite_border, color: Colors.red),
-                  onPressed: () {
-                    // ref.read(likeProvider(widget.post.postId).notifier).
-                    // !isLiked;
-                  },
-                ),
-                IconButton(
-                  icon: const Icon(Icons.comment_outlined),
-                  onPressed: () {
-                    // TODO: Open comments
-                  },
-                ),
-                IconButton(
-                  icon: const Icon(Icons.send_outlined),
-                  onPressed: () {
-                    // TODO: Share
-                  },
-                ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.bookmark),
-                  onPressed: () {
-                    // ref.read(saveProvider(widget.post.postId).notifier).
-                    // !isSaved;
-                  },
-                ),
+                // Buffering indicator
+                if (_videoController != null &&
+                    _videoController!.value.isInitialized &&
+                    _videoController!.value.isBuffering)
+                  const Center(child: CircularProgressIndicator()),
               ],
             ),
-          ),
-          // Like count
-          Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text('Liked by 123 people',
-                  style: TextStyle(
-                      color: Colors.grey[700], fontWeight: FontWeight.w500))),
-          // Caption
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: ExpandableText(
-              text: widget.post.postContent,
-              maxLines: 2,
+            // Action bar
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.favorite_border, color: Colors.red),
+                    onPressed: () {
+                      // ref.read(likeProvider(widget.post.postId).notifier).
+                      // !isLiked;
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.comment_outlined),
+                    onPressed: () {
+                      // TODO: Open comments
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.send_outlined),
+                    onPressed: () {
+                      // TODO: Share
+                    },
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(Icons.bookmark),
+                    onPressed: () {
+                      // ref.read(saveProvider(widget.post.postId).notifier).
+                      // !isSaved;
+                    },
+                  ),
+                ],
+              ),
             ),
-          ),
-          // Comments preview
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: GestureDetector(
-              onTap: () {
-                // TODO: Open all comments
-              },
-              child: Text('View all 12 comments',
-                  style: TextStyle(color: Colors.grey[600])),
+            // Like count
+            Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text('Liked by 123 people',
+                    style: TextStyle(
+                        color: Colors.grey[700], fontWeight: FontWeight.w500))),
+            // Caption
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: ExpandableText(
+                text: widget.post.postContent,
+                maxLines: 2,
+              ),
             ),
-          ),
-          // Timestamp
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Text('2 hours ago',
-                style: TextStyle(color: Colors.grey[500], fontSize: 12)),
-          ),
-        ],
+            // Comments preview
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: GestureDetector(
+                onTap: () {
+                  // TODO: Open all comments
+                },
+                child: Text('View all 12 comments',
+                    style: TextStyle(color: Colors.grey[600])),
+              ),
+            ),
+            // Timestamp
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Text('2 hours ago',
+                  style: TextStyle(color: Colors.grey[500], fontSize: 12)),
+            ),
+          ],
+        ),
       ),
     );
   }

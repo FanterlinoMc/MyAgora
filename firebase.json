@@ -1,7 +1,11 @@
 {
   "hosting": {
     "public": "build/web",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
     "rewrites": [
       {
         "source": "**",
@@ -9,18 +13,27 @@
       }
     ]
   },
-  "functions": [
-    {
-      "source": "functions",
-      "codebase": "default",
-      "ignore": [
-        "node_modules",
-        ".git",
-        "firebase-debug.log",
-        "firebase-debug.*.log",
-        "*.local"
-      ],
-      "predeploy": []
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "cloudestores",
+          "appId": "1:282936097128:android:b0c9365237f01a1cb63edd",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "cloudestores",
+          "configurations": {
+            "android": "1:282936097128:android:b0c9365237f01a1cb63edd",
+            "ios": "1:282936097128:ios:5d7f2d6d0db21f11b63edd",
+            "macos": "1:282936097128:ios:5d7f2d6d0db21f11b63edd",
+            "web": "1:282936097128:web:9fd5937990a2fed8b63edd",
+            "windows": "1:282936097128:web:ce3fb14836f4d8e7b63edd"
+          }
+        }
+      }
     }
-  ]
+  }
 }

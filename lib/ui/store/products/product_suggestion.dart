@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Widgets/card.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,8 +12,8 @@ import '../../../Widgets/shimmer_loading.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
 
-const double kFixedCardWidth = 170.0;
-const double kFixedCardHeight = 90.0;
+const double kFixedCardWidth = 120.0;
+const double kFixedCardHeight = 180.0;
 const double kSpacing = 10.0;
 const double kBorderRadius = 12.0;
 const double kCardElevation = 3.0;
@@ -42,7 +43,7 @@ class ProductSuggestion extends StatelessWidget {
           ),
           loading: () => ShimmerProductGrid(
             scrollDirection: scrollDirection ?? Axis.vertical,
-            width: scrollDirection == Axis.horizontal ? 160 : kFixedCardWidth,
+            width: scrollDirection == Axis.horizontal ? 120 : kFixedCardWidth,
             height: scrollDirection == Axis.horizontal ? 180 : kFixedCardHeight,
           ),
           error: (_, __) => const Center(child: Text("No data")),
@@ -82,14 +83,14 @@ class _ProductList extends StatelessWidget {
           if (isHorizontal)
             SizedBox(
               width: size.width,
-              height: 220, // Fixed height for horizontal scroll
+              height: 300, // Fixed height for horizontal scroll
               child: _buildGridView(context),
             )
           else
             Flexible(
               child: SizedBox(
-                height: size.height,
-                width: size.width,
+                height: size.width,
+                width: 400,
                 child: _buildGridView(context),
               ),
             ),
@@ -100,31 +101,29 @@ class _ProductList extends StatelessWidget {
 
   Widget _buildGridView(BuildContext context) {
     final isHorizontal = scrollDirection == Axis.horizontal;
-    final size = MediaQuery.of(context).size;
+    //  final size = MediaQuery.of(context).size;
+    final size = MediaQuery.of(context).size.width < 400;
 
     return GridView.builder(
       padding: const EdgeInsets.all(12),
       gridDelegate: ResponsiveGridConfiguration.forScreen(
-        context: context,
-        type: GridType.compact,
-        crossAxisCount: giredCount ??
-            (size.width > 600
-                ? 2
-                : size.width > 600
-                    ? 3
-                    : 3),
-        childAspectRatio: isHorizontal ? 01.5 : 0.9,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-      ),
+          context: context,
+          type: GridType.compact,
+          crossAxisCount: giredCount ?? (size ? 1 : 2),
+          childAspectRatio: 0.30,
+          mainAxisSpacing: 0,
+          crossAxisSpacing: 0,
+          mainAxisExtent: isHorizontal ? 200 : 250
+          // ? 0.8 : 0.6,
+          ),
       scrollDirection: scrollDirection,
       physics: const BouncingScrollPhysics(),
       itemCount: snapshot.docs.length,
       itemBuilder: (context, index) => _ProductCard(
         document: snapshot.docs[index],
         index: index,
-        width: isHorizontal ? 175 : kFixedCardWidth,
-        height: isHorizontal ? 250 : kFixedCardHeight,
+        width: isHorizontal ? 120 : kFixedCardWidth,
+        height: isHorizontal ? 220 : 220,
       ),
     );
   }
@@ -134,7 +133,7 @@ class _ProductList extends StatelessWidget {
       alignment: Alignment.topCenter,
       child: SizedBox(
         width: size.width,
-        height: size.height * 0.06,
+        height: size.height * 0.060,
         child: const ProductSuggestonPro(),
       ),
     );
@@ -145,7 +144,7 @@ class _ProductList extends StatelessWidget {
       alignment: Alignment.topCenter,
       child: SizedBox(
         width: size.width,
-        height: size.height * 0.06,
+        height: size.height * 0.060,
         child: const ProductSuggestonPro(),
       ),
     );
@@ -173,10 +172,8 @@ class _ProductCard extends ConsumerWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         return Padding(
-          padding: const EdgeInsets.all(kSpacing / 2),
-          child: InkWell(
-            onTap: () => handleProductTap(context, ref),
-            borderRadius: BorderRadius.circular(kBorderRadius),
+          padding: const EdgeInsets.all(12.0),
+          child: CloudCard(
             child: AnimationConfiguration.staggeredList(
               position: index,
               duration: const Duration(milliseconds: 375),
@@ -187,7 +184,16 @@ class _ProductCard extends ConsumerWidget {
                     children: [
                       Expanded(
                         flex: 1,
-                        child: buildProductImage(),
+                        child: InkWell(
+                            onTap: () {
+                              final router = ref.read(cacheState);
+                              router
+                                  .chanageCollectionName(document["storeId"]);
+                              router.chanageDocId(document["productId"]);
+                              router.routeSates();
+                              context.push('/DetaliPage');
+                            },
+                            child: buildProductImage()),
                       ),
                       Padding(
                         padding: const EdgeInsets.all(10),
@@ -205,14 +211,16 @@ class _ProductCard extends ConsumerWidget {
   }
 
   Widget buildProductImage() {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: ExtendedImage.network(
-        document["photoUrl"] ?? "No Info",
-        cache: true,
-        width: 200,
-        height: 200,
-        fit: BoxFit.cover,
+    return InkWell(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: ExtendedImage.network(
+          document["photoUrl"] ?? "No Info",
+          cache: true,
+          width: 180,
+          height: 270,
+          fit: BoxFit.cover,
+        ),
       ),
     );
     // Container(
@@ -263,11 +271,11 @@ class _ProductCard extends ConsumerWidget {
     );
   }
 
-  void handleProductTap(BuildContext context, WidgetRef ref) {
-    final router = ref.read(cacheState);
-    router.chanageCollectionName(document["storeId"]);
-    router.chanageDocId(document["productId"]);
-    router.routeSates();
-    context.push('/DetaliPage');
-  }
+
+
+
+
+
+
+
 }

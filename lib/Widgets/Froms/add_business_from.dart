@@ -44,6 +44,9 @@ class _AddBusinessState extends State<AddBusiness> {
   bool _isSubmitting = false;
   bool _hasPhotoUploaded = false;
   String? _photoUrl;
+  String? _cachedMediaPath;
+  String? _cachedFileName;
+  bool _isVideo = false;
 
   @override
   void initState() {
@@ -104,6 +107,14 @@ class _AddBusinessState extends State<AddBusiness> {
     return 'Please fill in all required fields correctly';
   }
 
+  bool isImageFile(String fileName) {
+    final ext = fileName.toLowerCase();
+    return ext.endsWith('.jpg') ||
+        ext.endsWith('.jpeg') ||
+        ext.endsWith('.png') ||
+        ext.endsWith('.gif');
+  }
+
   // Enhanced submit handler with comprehensive validation and feedback
   void _handleSubmit(
       dynamic store, BuildContext context, ValidatorProvider validators) async {
@@ -120,6 +131,48 @@ class _AddBusinessState extends State<AddBusiness> {
     try {
       // Show loading feedback
       _showLoadingFeedback();
+
+      // Only upload if a photo is selected and not yet uploaded
+
+      String? downloadUrl;
+  if (_cachedMediaPath != null &&
+      _cachedFileName != null &&
+      isImageFile(_cachedFileName!) &&
+      !_isVideo) {
+
+
+
+        try {
+          downloadUrl = await MediaUploaderHelper.uploadToFirebaseStorage(
+            localPath: _cachedMediaPath!,
+            fileName: _cachedFileName!,
+            storageFolder: 'business',
+            isVideo: _isVideo,
+            onProgress: (progress) {},
+          );
+        } catch (e) {
+          debugPrint('Upload failed: $e');
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+                content: Text('Image upload failed. Please try again.')),
+          );
+          setState(() {
+            _isSubmitting = false;
+          });
+          return;
+        }
+        if (downloadUrl.isEmpty) {
+          setState(() {
+            _isSubmitting = false;
+          });
+          return;
+        }
+        setState(() {
+          _photoUrl = downloadUrl;
+          _hasPhotoUploaded = true;
+        });
+        store.upoadPhoto(downloadUrl);
+      }
 
       // Get location
       await store.getLocationPro();
@@ -391,21 +444,33 @@ class _AddBusinessState extends State<AddBusiness> {
                                   const SizedBox(height: 8),
                                   MediaUploader(
                                     storageFolder: 'business',
-                                    onUploadSuccess: (String url) {
+                                    onMediaSelected: (String localPath,
+                                        String fileName, bool isVideo) {
                                       setState(() {
+                                        _cachedMediaPath = localPath;
+                                        _cachedFileName = fileName;
+                                        _isVideo = isVideo;
                                         _hasPhotoUploaded = true;
-                                        _photoUrl = url;
                                       });
-                                      store.upoadPhoto(url);
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                              'Photo uploaded successfully!'),
-                                          backgroundColor: Colors.green,
-                                          duration: Duration(seconds: 2),
-                                        ),
-                                      );
+                                      // Update validators after photo selection
+                                      final validators =
+                                          ref.read(validatorProvider);
+                                      validators.validateBusinessName(
+                                          _businessName.text);
+                                      validators.validateBusinessPhone(
+                                          _businessPhone.text);
+                                      validators.validateBusinessAddress(
+                                          _businessAdress.text);
+                                      validators
+                                          .validateBusinessCity(_city.text);
+                                      validators.validateWorkingHours(
+                                          _workingHours.text);
+
+                                      // Optionally, call setState again if needed
+                                    },
+                                    onUploadSuccess: (String url) {
+                                      // This callback is no longer needed here
+                                      _photoUrl = url;
                                     },
                                     maxFileSizeMB: 10.0,
                                     allowedExtensions: const [

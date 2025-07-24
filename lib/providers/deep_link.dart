@@ -60,7 +60,7 @@ class ClowdLink with ChangeNotifier {
       uriPrefix: 'https://clowdstore.page.link',
       link: Uri.parse('https://clowdstores.com?userId=$_userId'),
       androidParameters: AndroidParameters(
-        packageName: 'com.believers.clowdstores',
+        packageName: 'com.believers.cloudestores',
         fallbackUrl: Uri.parse("https://clowdstores.com"),
         minimumVersion: 0,
       ),
@@ -69,7 +69,7 @@ class ClowdLink with ChangeNotifier {
           description: _description,
           title: _title),
       iosParameters: const IOSParameters(
-        bundleId: 'com.believers.clowdstores',
+        bundleId: 'com.believers.cloudestores',
         minimumVersion: '0',
       ),
     );
@@ -87,7 +87,7 @@ class ClowdLink with ChangeNotifier {
       link: Uri.parse(
           'https://clowdstores.com?docsId=$_userId&ProductId=$_productId'),
       androidParameters: AndroidParameters(
-        packageName: 'com.believers.clowdstores',
+        packageName: 'com.believers.cloudestores',
         fallbackUrl: Uri.parse("https://clowdstores.com"),
         minimumVersion: 0,
       ),
@@ -96,7 +96,7 @@ class ClowdLink with ChangeNotifier {
           description: _description,
           title: _title),
       iosParameters: const IOSParameters(
-        bundleId: 'com.believers.clowdstores',
+        bundleId: 'com.believers.cloudestores',
         minimumVersion: '0',
       ),
     );

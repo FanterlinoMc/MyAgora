@@ -8,7 +8,7 @@
 PRODUCT_NAME = clowdstores
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.believers.clowdstores
+PRODUCT_BUNDLE_IDENTIFIER = com.believers.cloudestores
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2023 com.believers. All rights reserved.

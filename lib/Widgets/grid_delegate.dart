@@ -5,8 +5,9 @@ class ResponsiveGridConfiguration {
     required BuildContext context,
     double? childAspectRatio,
     int? crossAxisCount,
-    double crossAxisSpacing = 8,
-    double mainAxisSpacing = 8,
+    double crossAxisSpacing = 2,
+    double mainAxisSpacing = 2,
+    double mainAxisExtent = 0,
     GridType type = GridType.regular,
   }) {
     final width = MediaQuery.of(context).size.width;
@@ -51,24 +52,24 @@ class ResponsiveGridConfiguration {
         if (width > 1200) {
           crossAxisCount = 3;
           defaultAspectRatio = 0.9;
-        } else if (width > 900) {
+        } else if (width > 400) {
           crossAxisCount = 3;
           defaultAspectRatio = 0.8;
-        } else if (width > 600) {
+        } else if (width > 400) {
           crossAxisCount = 2;
-          defaultAspectRatio = 0.75;
+          defaultAspectRatio = 0.30;
         } else {
           crossAxisCount = 2;
-          defaultAspectRatio = 0.7;
+          defaultAspectRatio = 0.30;
         }
     }
 
     return SliverGridDelegateWithFixedCrossAxisCount(
-      crossAxisCount: crossAxisCount!,
-      childAspectRatio: childAspectRatio ?? defaultAspectRatio,
-      crossAxisSpacing: crossAxisSpacing,
-      mainAxisSpacing: mainAxisSpacing,
-    );
+        crossAxisCount: crossAxisCount!,
+        childAspectRatio: childAspectRatio ?? defaultAspectRatio,
+        crossAxisSpacing: crossAxisSpacing,
+        mainAxisSpacing: mainAxisSpacing,
+        mainAxisExtent: mainAxisExtent);
   }
 }
 

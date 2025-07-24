@@ -49,7 +49,7 @@ class _StoreGrid extends StatelessWidget {
                     : size.width < 1000
                         ? 2
                         : 3),
-                //  childAspectRatio: 0.55,
+                // childAspectRatio: 0.55,
               ),
               delegate: SliverChildBuilderDelegate(
                 (context, index) => _StoreCard(
@@ -82,7 +82,8 @@ class _StoreCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final size = MediaQuery.of(context).size;
     final isSmallScreen = size.width <= 600;
-
+    final double cardWidth = isSmallScreen ? size.width * 0.44 : 220;
+    final double cardHeight = isSmallScreen ? 200 : 250;
     return AnimationConfiguration.staggeredGrid(
       position: index,
       columnCount: totalCount,
@@ -90,6 +91,8 @@ class _StoreCard extends ConsumerWidget {
         duration: const Duration(milliseconds: 300),
         child: FadeInAnimation(
           child: CloudCard(
+            // width: cardWidth,
+            // height: cardHeight,
             // clipBehavior: Clip.antiAlias,
             // elevation: 2,
             // shape: RoundedRectangleBorder(
@@ -102,7 +105,7 @@ class _StoreCard extends ConsumerWidget {
                 children: [
                   _StoreImage(
                     url: store["photoUrl"],
-                    height: isSmallScreen ? 160 : 160,
+                    height: isSmallScreen ? 130 : 130,
                     width: isSmallScreen ? 130 : 160,
                   ),
                   Padding(

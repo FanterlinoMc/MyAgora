@@ -41,10 +41,10 @@ class OrderPage extends StatelessWidget {
 
                   return Center(
                     child: CloudCard(
-                      height: double.infinity,
-                      width: isMobile ? double.infinity : 600,
-                      margin:
-                          const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      // height: double.infinity,
+                      // width: isMobile ? double.infinity : 600,
+                      // margin:
+                        //  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [

@@ -1,12 +1,14 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/ui/pages/profile/profile_radio.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../Widgets/Froms/add_business_from.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
-import '../StoerViews/profile_feed_view.dart';
 import 'product_row.dart';
+import 'profile_feed.dart';
 import 'profile_textrow.dart';
 
 class StoreProfile extends StatelessWidget {
@@ -21,10 +23,15 @@ class StoreProfile extends StatelessWidget {
       final clowdlink = ref.read(clowdLink);
 
       return store.when(
-        data: (value) => _ProfileContent(
-          storeData: value,
-          clowdlink: clowdlink,
-        ),
+        data: (value) {
+          if (value.docs.isEmpty) {
+            return const AddBusiness(); // Replace with your actual AddBusiness widget
+          }
+          return _ProfileContent(
+            storeData: value,
+            clowdlink: clowdlink,
+          );
+        },
         loading: () => const _LoadingProfile(),
         error: (_, __) => const _ErrorProfile(),
       );
@@ -68,8 +75,12 @@ class _ProfileContentState extends State<_ProfileContent>
     final size = MediaQuery.of(context).size;
     final isSmallScreen = size.width <= 600;
     final isDesktop = size.width > 1200;
+    if (widget.storeData.docs.isEmpty) {
+      return const Center(child: Text('No store data available.'));
+    }
     final store = widget.storeData.docs[0].data() as Map<String, dynamic>;
     return Scaffold(
+      floatingActionButton: const ProfileRadio(),
       body: Center(
         child: SizedBox(
           height: double.infinity,
@@ -93,15 +104,13 @@ class _ProfileContentState extends State<_ProfileContent>
               SliverAppBar(
                 pinned: true,
                 expandedHeight:
-                    isSmallScreen ? size.height / 2.2 : size.height * 0.61,
+                    isSmallScreen ? size.height / 2.4 : size.height * 0.58,
                 flexibleSpace: FlexibleSpaceBar(
                   background: Column(
+                    //  alignment: WrapAlignment.spaceBetween,
                     children: [
                       _buildHeroImage(size, isSmallScreen),
-                      Padding(
-                        padding: EdgeInsets.all(isSmallScreen ? 10 : 15),
-                        child: TextProRow(searchInfo: store),
-                      ),
+                      Expanded(child: TextProRow(searchInfo: store)),
                     ],
                   ),
                 ),
@@ -133,7 +142,7 @@ class _ProfileContentState extends State<_ProfileContent>
                 const CustomScrollView(
                   physics: BouncingScrollPhysics(),
                   slivers: [
-                    ProfileFeedSliver(),
+                    ProfileFeed(),
                   ],
                 ),
                 // Products tab
@@ -151,7 +160,7 @@ class _ProfileContentState extends State<_ProfileContent>
       tag: 'store-${widget.storeData.docs[0]["photoUrl"]}',
       child: ExtendedImage.network(
         widget.storeData.docs[0]["photoUrl"],
-        fit: BoxFit.fitWidth,
+        fit: BoxFit.cover,
         cache: true,
         shape: BoxShape.rectangle,
         height: isSmallScreen ? size.height / 2.8 : size.height * 0.5,

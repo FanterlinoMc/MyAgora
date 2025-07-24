@@ -20,7 +20,7 @@ class ValidatorProvider with ChangeNotifier {
   };
 
   // Validation rules
-  static const _minLength = 5;
+  static const _minLength = 4;
   static const _maxPrice = 999999.99;
   static const _maxQuantity = 9999;
   static final _emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');

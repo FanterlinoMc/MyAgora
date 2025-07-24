@@ -26,28 +26,28 @@ class TextProRow extends StatelessWidget {
             _buildActionCard(
               context: context,
               icon: const Icon(Icons.favorite_outline_outlined,
-                  size: 24, color: Colors.red),
+                  size: 15, color: Colors.red),
               label: localizations.favorite,
               onTap: () => _showComingSoon(context),
             ),
             _buildActionCard(
               context: context,
               icon: const Icon(Icons.reviews_outlined,
-                  size: 24, color: Colors.indigo),
+                  size: 15, color: Colors.indigo),
               label: localizations.review,
               onTap: () => _handleReviewTap(router, context),
             ),
             _buildActionCard(
               context: context,
               icon: const Icon(Icons.location_pin,
-                  size: 24, color: Colors.orange),
+                  size: 15, color: Colors.orange),
               label: localizations.location,
               onTap: () => _handleLocationTap(router, context),
             ),
             _buildActionCard(
               context: context,
               icon: const Icon(Icons.message_outlined,
-                  size: 24, color: Colors.blue),
+                  size: 15, color: Colors.blue),
               label: localizations.chats,
               onTap: () => _handleChatTap(context),
             ),
@@ -63,19 +63,21 @@ class TextProRow extends StatelessWidget {
     required String label,
     required VoidCallback onTap,
   }) {
+    final size = MediaQuery.of(context).size;
     return Expanded(
+      flex: 1,
       child: CloudCard(
-        outlined: true,
-        height: 40,
-        width: 50,
+        // margin: const EdgeInsets.all(2),
+        // outlined: true,
+        // height: 40,
+        // width: 40,
+
         child: InkWell(
           onTap: onTap,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              icon,
-              Text(label, style: rowTextStyle),
-            ],
+          child: Chip(
+            label:
+                Text(textAlign: TextAlign.center, label, style: rowTextStyle),
+            avatar: icon,
           ),
         ),
       ),
@@ -89,7 +91,13 @@ class TextProRow extends StatelessWidget {
     );
   }
 
+
+
   void _handleReviewTap(dynamic router, BuildContext context) {
+
+
+
+
     try {
       router.chanageRandomString(searchInfo!['userId']);
       router.routeSates();

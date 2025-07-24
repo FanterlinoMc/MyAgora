@@ -19,7 +19,7 @@ class ProfileFeed extends ConsumerWidget {
             .map((doc) => ShoppingFeedModel.fromMap(doc.data()))
             .toList();
         if (posts.isEmpty) {
-          return const SliverToBoxAdapter(child: Text('No posts found'));
+        return const SliverToBoxAdapter(child: Text('No posts found'));
         }
         return SliverList(
           delegate: SliverChildBuilderDelegate(
@@ -33,7 +33,9 @@ class ProfileFeed extends ConsumerWidget {
         );
       },
       loading: () => const SliverToBoxAdapter(child: Text('Loading...')),
-      error: (_, __) => const SliverToBoxAdapter(child: Text('_ErrorView')),
+      error: (error, _) => SliverToBoxAdapter(
+        child: Text('Error: $error', style: const TextStyle(color: Colors.red)),
+      ),
     );
   }
 }

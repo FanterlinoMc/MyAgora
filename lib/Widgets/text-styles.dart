@@ -90,7 +90,7 @@ final TextStyle cardTitle = _baseTextStyle.copyWith(
 );
 
 final TextStyle rowTextStyle = _baseTextStyle.copyWith(
-  fontSize: kIsWeb ? 13 : 12,
+  fontSize: kIsWeb ? 14 : 13,
   fontWeight: FontWeight.w400,
   leadingDistribution: TextLeadingDistribution.even,
 );

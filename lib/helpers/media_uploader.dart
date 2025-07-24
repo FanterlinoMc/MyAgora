@@ -1,12 +1,15 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:cache_manager/cache_manager.dart';
 import 'package:clowdstores/Widgets/text-styles.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:video_compress/video_compress.dart';
 
@@ -14,6 +17,8 @@ class MediaUploader extends StatefulWidget {
   final dynamic updateUpload;
   final String storageFolder;
   final Function(String downloadUrl) onUploadSuccess;
+  final Function(String localPath, String fileName, bool isVideo)
+      onMediaSelected;
   final double? maxFileSizeMB;
   final List<String> allowedExtensions;
   final bool enableVideoUpload;
@@ -22,6 +27,7 @@ class MediaUploader extends StatefulWidget {
     super.key,
     required this.storageFolder,
     required this.onUploadSuccess,
+    required this.onMediaSelected,
     this.maxFileSizeMB = 5.0,
     this.allowedExtensions = const ['jpg', 'jpeg', 'png'],
     this.updateUpload,
@@ -34,21 +40,20 @@ class MediaUploader extends StatefulWidget {
 
 class _MediaUploaderState extends State<MediaUploader> {
   double _progress = 0.0;
-  bool _isUploading = false;
+  bool _isProcessing = false;
   bool _isCompressing = false;
   String? _errorMessage;
-  StreamSubscription? _uploadSubscription;
-  StreamSubscription? _compressionSubscription;
+  String? _selectedMediaPath;
+  String? _selectedFileName;
+  bool _isVideo = false;
   String _currentOperation = '';
 
   @override
   void dispose() {
-    _uploadSubscription?.cancel();
-    _compressionSubscription?.cancel();
     super.dispose();
   }
 
-  Future<void> _pickAndUploadFile() async {
+  Future<void> _pickAndCacheFile() async {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
@@ -71,68 +76,75 @@ class _MediaUploaderState extends State<MediaUploader> {
       }
 
       setState(() {
-        _isUploading = true;
+        _isProcessing = true;
         _errorMessage = null;
-        _currentOperation = isVideo ? 'Compressing video...' : 'Uploading...';
+        _currentOperation =
+            isVideo ? 'Processing video...' : 'Processing image...';
       });
 
       final fileName = '${DateTime.now().millisecondsSinceEpoch}_${file.name}';
 
       if (isVideo) {
-        await _handleVideoUpload(file, fileName);
+        await _handleVideoProcessing(file, fileName);
       } else {
-        if (kIsWeb) {
-          await _uploadWebFile(file.bytes!, fileName);
-        } else {
-          await _uploadMobileFile(file.path!, fileName);
-        }
+        await _handleImageProcessing(file, fileName);
       }
     } catch (e) {
-      _showError('Error uploading file: $e');
+      _showError('Error processing file: $e');
     }
   }
 
-  Future<void> _handleVideoUpload(PlatformFile file, String fileName) async {
+  Future<void> _handleVideoProcessing(
+      PlatformFile file, String fileName) async {
     try {
       if (kIsWeb) {
-        // For web, compress video using browser APIs
-        await _compressAndUploadWebVideo(file.bytes!, fileName);
+        await _processWebVideo(file.bytes!, fileName);
       } else {
-        // For mobile, use video_compress package
-        await _compressAndUploadMobileVideo(file.path!, fileName);
+        await _processMobileVideo(file.path!, fileName);
       }
     } catch (e) {
       _showError('Error processing video: $e');
     }
   }
 
-  Future<void> _compressAndUploadWebVideo(
-      Uint8List videoBytes, String fileName) async {
+  Future<void> _processWebVideo(Uint8List videoBytes, String fileName) async {
     try {
-      // For web, we'll use a simple approach without compression
-      // In a production app, you might want to use a web-based video compression library
       setState(() {
-        _currentOperation = 'Uploading video...';
+        _currentOperation = 'Caching video...';
       });
 
-      final task = FirebaseStorage.instance
-          .ref()
-          .child('${widget.storageFolder}/$fileName')
-          .putData(videoBytes);
+      // For web, store in memory (temporary solution)
+      // In production, you might want to use IndexedDB or localStorage
+      final cacheKey = 'media_$fileName';
+      // Store the bytes as base64 string for web compatibility
+      final base64String = base64Encode(videoBytes);
+      await WriteCache.setString(key: cacheKey, value: base64String);
 
-      _listenToUploadTask(task);
+      setState(() {
+        _selectedMediaPath = cacheKey;
+        _selectedFileName = fileName;
+        _isVideo = true;
+        _isProcessing = false;
+        _currentOperation = '';
+        _progress = 100;
+      });
+
+      // Notify parent about selected media
+      widget.onMediaSelected(cacheKey, fileName, true);
+
+      _showSuccess('Video cached successfully! Ready to post.');
+      // No upload here
     } catch (e) {
-      _showError('Error uploading video: $e');
+      _showError('Error caching video: $e');
     }
   }
 
-  Future<void> _compressAndUploadMobileVideo(
-      String videoPath, String fileName) async {
+  Future<void> _processMobileVideo(String videoPath, String fileName) async {
     try {
       // Request storage permission
       final status = await Permission.storage.request();
       if (!status.isGranted) {
-        _showError('Storage permission is required to compress video');
+        _showError('Storage permission is required to process video');
         return;
       }
 
@@ -156,96 +168,120 @@ class _MediaUploaderState extends State<MediaUploader> {
 
       setState(() {
         _isCompressing = false;
-        _currentOperation = 'Uploading compressed video...';
+        _currentOperation = 'Caching compressed video...';
       });
 
-      // Upload compressed video
+      // Cache compressed video
       final compressedFile = File(mediaInfo.file?.path ?? '');
       if (!await compressedFile.exists()) {
         _showError('Compressed video file not found');
         return;
       }
 
-      final task = FirebaseStorage.instance
-          .ref()
-          .child('${widget.storageFolder}/$fileName')
-          .putFile(compressedFile);
+      // Store in app's cache directory
+      final cacheDir = await getTemporaryDirectory();
+      final cachedPath = '${cacheDir.path}/$fileName';
+      await compressedFile.copy(cachedPath);
 
-      _listenToUploadTask(task);
+      setState(() {
+        _selectedMediaPath = cachedPath;
+        _selectedFileName = fileName;
+        _isVideo = true;
+        _isProcessing = false;
+        _currentOperation = '';
+        _progress = 100;
+      });
 
-      // Clean up compressed file after upload
+      // Notify parent about selected media
+      widget.onMediaSelected(cachedPath, fileName, true);
+
+      _showSuccess('Video cached successfully! Ready to post.');
+      // No upload here
+
+      // Clean up compressed file after caching
       await VideoCompress.deleteAllCache();
     } catch (e) {
-      _showError('Error compressing video: $e');
+      _showError('Error processing video: $e');
     }
   }
 
-  Future<void> _uploadWebFile(Uint8List fileBytes, String fileName) async {
-    final task = FirebaseStorage.instance
-        .ref()
-        .child('${widget.storageFolder}/$fileName')
-        .putData(fileBytes);
-
-    _listenToUploadTask(task);
-  }
-
-  Future<void> _uploadMobileFile(String filePath, String fileName) async {
-    final croppedFile = await _cropImage(filePath);
-    if (croppedFile == null) {
-      _showError('Image cropping cancelled');
-      return;
+  Future<void> _handleImageProcessing(
+      PlatformFile file, String fileName) async {
+    try {
+      if (kIsWeb) {
+        await _processWebImage(file.bytes!, fileName);
+      } else {
+        await _processMobileImage(file.path!, fileName);
+      }
+    } catch (e) {
+      _showError('Error processing image: $e');
     }
-
-    final task = FirebaseStorage.instance
-        .ref()
-        .child('${widget.storageFolder}/$fileName')
-        .putFile(File(croppedFile.path));
-
-    _listenToUploadTask(task);
   }
 
-  void _listenToUploadTask(UploadTask task) {
-    _uploadSubscription = task.snapshotEvents.listen(
-      (snapshot) {
-        final progress =
-            (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-        setState(() => _progress = progress);
+  Future<void> _processWebImage(Uint8List imageBytes, String fileName) async {
+    try {
+      setState(() {
+        _currentOperation = 'Caching image...';
+      });
 
-        if (snapshot.state == TaskState.success) {
-          snapshot.ref.getDownloadURL().then((url) {
-            widget.onUploadSuccess(url);
-            setState(() {
-              _isUploading = false;
-              _isCompressing = false;
-              _progress = 0;
-              _currentOperation = '';
-            });
-            // Show success feedback
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Upload successful!'),
-                  backgroundColor: Colors.green,
-                ),
-              );
-            }
-          });
-        }
-      },
-      onError: (error) {
-        _showError('Upload failed: $error');
-        // Show error feedback
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Upload failed: $error'),
-              backgroundColor: Colors.red,
-            ),
-          );
-        }
-      },
-      cancelOnError: true,
-    );
+      // For web, store in cache manager as base64 string
+      final cacheKey = 'media_$fileName';
+      final base64String = base64Encode(imageBytes);
+      await WriteCache.setString(key: cacheKey, value: base64String);
+
+      setState(() {
+        _selectedMediaPath = cacheKey;
+        _selectedFileName = fileName;
+        _isVideo = false;
+        _isProcessing = false;
+        _currentOperation = '';
+        _progress = 100;
+      });
+
+      // Notify parent about selected media
+      widget.onMediaSelected(cacheKey, fileName, false);
+
+      _showSuccess('Image cached successfully! Ready to post.');
+      // No upload here
+    } catch (e) {
+      _showError('Error caching image: $e');
+    }
+  }
+
+  Future<void> _processMobileImage(String imagePath, String fileName) async {
+    try {
+      final croppedFile = await _cropImage(imagePath);
+      if (croppedFile == null) {
+        _showError('Image cropping cancelled');
+        return;
+      }
+
+      setState(() {
+        _currentOperation = 'Caching image...';
+      });
+
+      // Store in app's cache directory
+      final cacheDir = await getTemporaryDirectory();
+      final cachedPath = '${cacheDir.path}/$fileName';
+      await File(croppedFile.path).copy(cachedPath);
+
+      setState(() {
+        _selectedMediaPath = cachedPath;
+        _selectedFileName = fileName;
+        _isVideo = false;
+        _isProcessing = false;
+        _currentOperation = '';
+        _progress = 100;
+      });
+
+      // Notify parent about selected media
+      widget.onMediaSelected(cachedPath, fileName, false);
+
+      _showSuccess('Image cached successfully! Ready to post.');
+      // No upload here
+    } catch (e) {
+      _showError('Error processing image: $e');
+    }
   }
 
   Future<CroppedFile?> _cropImage(String sourcePath) async {
@@ -268,7 +304,7 @@ class _MediaUploaderState extends State<MediaUploader> {
   void _showError(String message) {
     setState(() {
       _errorMessage = message;
-      _isUploading = false;
+      _isProcessing = false;
       _isCompressing = false;
       _progress = 0;
       _currentOperation = '';
@@ -281,6 +317,56 @@ class _MediaUploaderState extends State<MediaUploader> {
           backgroundColor: Colors.red,
         ),
       );
+    }
+  }
+
+  void _showSuccess(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
+  }
+
+  void _clearSelection() {
+    setState(() {
+      _selectedMediaPath = null;
+      _selectedFileName = null;
+      _isVideo = false;
+      _progress = 0;
+      _errorMessage = null;
+    });
+  }
+
+  Future<void> _uploadSelectedMedia() async {
+    if (_selectedMediaPath == null || _selectedFileName == null) return;
+    setState(() {
+      _currentOperation = 'Uploading to cloud...';
+      _progress = 0;
+    });
+    try {
+      final downloadUrl = await MediaUploaderHelper.uploadToFirebaseStorage(
+        localPath: _selectedMediaPath!,
+        fileName: _selectedFileName!,
+        storageFolder: widget.storageFolder,
+        isVideo: _isVideo,
+        onProgress: (progress) {
+          setState(() {
+            _progress = progress;
+          });
+        },
+      );
+      setState(() {
+        _currentOperation = '';
+        _progress = 100;
+      });
+      widget.onUploadSuccess(downloadUrl);
+      _showSuccess('Upload successful!');
+    } catch (e) {
+      _showError('Upload failed: $e');
     }
   }
 
@@ -323,27 +409,75 @@ class _MediaUploaderState extends State<MediaUploader> {
               ],
             ),
           ),
-        LinearProgressIndicator(
-          value: _progress / 100,
-          backgroundColor: Colors.grey[200],
-          valueColor: AlwaysStoppedAnimation<Color>(
-            _progress == 100 ? Colors.green : Colors.blue,
+        if (_progress > 0)
+          LinearProgressIndicator(
+            value: _progress / 100,
+            backgroundColor: Colors.grey[200],
+            valueColor: AlwaysStoppedAnimation<Color>(
+              _progress == 100 ? Colors.green : Colors.blue,
+            ),
           ),
-        ),
         const SizedBox(height: 16),
+        if (_selectedMediaPath != null) ...[
+          // Show selected media preview
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.green),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      _isVideo ? Icons.videocam : Icons.image,
+                      color: Colors.green,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Media ready for posting',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.green,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.clear, color: Colors.red),
+                      onPressed: _clearSelection,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _selectedFileName ?? '',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             Expanded(
               child: ElevatedButton.icon(
-                onPressed: _isUploading ? null : _pickAndUploadFile,
+                onPressed: _isProcessing ? null : _pickAndCacheFile,
                 style: ElevatedButton.styleFrom(
                   backgroundColor:
-                      _progress == 100 ? Colors.green : primaryColor,
+                      _selectedMediaPath != null ? Colors.green : primaryColor,
                 ),
-                icon: const Icon(Icons.upload, color: Colors.white),
+                icon: Icon(
+                  _selectedMediaPath != null ? Icons.check : Icons.upload,
+                  color: Colors.white,
+                ),
                 label: Text(
-                  _progress == 100 ? 'Done' : 'Upload Media',
+                  _selectedMediaPath != null
+                      ? 'Media Selected'
+                      : 'Select Media',
                   style: const TextStyle(color: Colors.white),
                 ),
               ),
@@ -352,14 +486,20 @@ class _MediaUploaderState extends State<MediaUploader> {
               const SizedBox(width: 8),
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: _isUploading ? null : _pickAndUploadVideo,
+                  onPressed: _isProcessing ? null : _pickAndCacheVideo,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor:
-                        _progress == 100 ? Colors.green : Colors.orange,
+                    backgroundColor: _selectedMediaPath != null
+                        ? Colors.green
+                        : Colors.orange,
                   ),
-                  icon: const Icon(Icons.videocam, color: Colors.white),
+                  icon: Icon(
+                    _selectedMediaPath != null ? Icons.check : Icons.videocam,
+                    color: Colors.white,
+                  ),
                   label: Text(
-                    _progress == 100 ? 'Done' : 'Upload Video',
+                    _selectedMediaPath != null
+                        ? 'Video Selected'
+                        : 'Select Video',
                     style: const TextStyle(color: Colors.white),
                   ),
                 ),
@@ -371,11 +511,10 @@ class _MediaUploaderState extends State<MediaUploader> {
     );
   }
 
-  Future<void> _pickAndUploadVideo() async {
+  Future<void> _pickAndCacheVideo() async {
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.video,
-        //  allowedExtensions: ['mp4', 'mov', 'avi', 'mkv'],
       );
 
       if (result == null) return;
@@ -390,7 +529,7 @@ class _MediaUploaderState extends State<MediaUploader> {
       }
 
       setState(() {
-        _isUploading = true;
+        _isProcessing = true;
         _errorMessage = null;
         _currentOperation = 'Processing video...';
       });
@@ -398,12 +537,70 @@ class _MediaUploaderState extends State<MediaUploader> {
       final fileName = '${DateTime.now().millisecondsSinceEpoch}_${file.name}';
 
       if (kIsWeb) {
-        await _compressAndUploadWebVideo(file.bytes!, fileName);
+        await _processWebVideo(file.bytes!, fileName);
       } else {
-        await _compressAndUploadMobileVideo(file.path!, fileName);
+        await _processMobileVideo(file.path!, fileName);
       }
     } catch (e) {
-      _showError('Error uploading video: $e');
+      _showError('Error processing video: $e');
+    }
+  }
+}
+
+// Extension class to handle Firebase Storage uploads
+class MediaUploaderHelper {
+  static Future<String> uploadToFirebaseStorage({
+    required String localPath,
+    required String fileName,
+    required String storageFolder,
+    required bool isVideo,
+    Function(double)? onProgress,
+  }) async {
+    try {
+      UploadTask task;
+
+      if (kIsWeb) {
+        // For web, read from cache as base64 string
+        final base64String = await ReadCache.getString(key: localPath);
+        if (base64String == null) {
+          throw Exception('Cached media not found');
+        }
+        final bytes = base64Decode(base64String);
+        task = FirebaseStorage.instance
+            .ref()
+            .child('$storageFolder/$fileName')
+            .putData(bytes);
+      } else {
+        // For mobile, upload from file
+        final file = File(localPath);
+        if (!await file.exists()) {
+          throw Exception('Local media file not found');
+        }
+        task = FirebaseStorage.instance
+            .ref()
+            .child('$storageFolder/$fileName')
+            .putFile(file);
+      }
+
+      // Listen to upload progress
+      task.snapshotEvents.listen(
+        (snapshot) {
+          final progress =
+              (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+          onProgress?.call(progress);
+        },
+        onError: (error) {
+          throw Exception('Upload failed: $error');
+        },
+      );
+
+      // Wait for upload to complete
+      final snapshot = await task;
+      final downloadUrl = await snapshot.ref.getDownloadURL();
+
+      return downloadUrl;
+    } catch (e) {
+      throw Exception('Error uploading to Firebase Storage: $e');
     }
   }
 }

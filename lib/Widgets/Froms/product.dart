@@ -33,6 +33,9 @@ class _ProductState extends State<AddProduct> {
   String? _feedbackMessage;
   bool _isSuccess = false;
   String? _uploadedImageUrl;
+  String? _cachedMediaPath;
+  String? _cachedFileName;
+  bool _isVideo = false;
 
   @override
   void dispose() {
@@ -174,14 +177,16 @@ class _ProductState extends State<AddProduct> {
                               const SizedBox(height: 20),
                               MediaUploader(
                                 storageFolder: 'products',
-                                onUploadSuccess: (String url) {
+                                onMediaSelected: (String localPath,
+                                    String fileName, bool isVideo) {
                                   setState(() {
-                                    _uploadedImageUrl = url;
-                                    product.uploadPhoto(url);
-                                    _showFeedback(
-                                        'Image uploaded successfully!', true);
+                                    _cachedMediaPath = localPath;
+                                    _cachedFileName = fileName;
+                                    _isVideo = isVideo;
+                                    _uploadedImageUrl = null;
                                   });
                                 },
+                                onUploadSuccess: (_) {}, // Not used here
                                 maxFileSizeMB: 10.0,
                                 allowedExtensions: const [
                                   'jpg',
@@ -238,10 +243,11 @@ class _ProductState extends State<AddProduct> {
                                   ),
                                 ),
                               const SizedBox(height: 20),
-                              CloudButton(isPrimary: false,
+                              CloudButton(
+                                isPrimary: false,
                                 // color: _validateForm(validators)
-                                    // ? Colors.green
-                                    // : appBarColor,
+                                // ? Colors.green
+                                // : appBarColor,
                                 name: _isLoading ? "Saving..." : "Save Product",
                                 onPressed: _isLoading
                                     ? null
@@ -253,7 +259,7 @@ class _ProductState extends State<AddProduct> {
                                           });
 
                                           try {
-                                            await _saveProduct(product);
+                                            await _handleSubmit(product);
                                             _showFeedback(
                                                 "Product saved successfully!",
                                                 true);
@@ -321,13 +327,51 @@ class _ProductState extends State<AddProduct> {
     );
   }
 
-  Future<void> _saveProduct(dynamic product) async {
+  bool isImageFile(String fileName) {
+    final ext = fileName.toLowerCase();
+    return ext.endsWith('.jpg') ||
+        ext.endsWith('.jpeg') ||
+        ext.endsWith('.png') ||
+        ext.endsWith('.gif');
+  }
+
+  Future<void> _handleSubmit(dynamic product) async {
     product.changeCity(await ReadCache.getString(key: "city") ?? '');
     product.changeStoreName(await ReadCache.getString(key: "name") ?? '');
     product.changeLat(await ReadCache.getDouble(key: "lat") ?? 0.0);
     product.changeLon(await ReadCache.getDouble(key: "lng") ?? 0.0);
     product
         .changeStorePhotoUrl(await ReadCache.getString(key: "photoUrl") ?? '');
+
+    if (_uploadedImageUrl == null &&
+        _cachedMediaPath != null &&
+        _cachedFileName != null &&
+        isImageFile(_cachedFileName!)) {
+      String? downloadUrl;
+      try {
+        downloadUrl = await MediaUploaderHelper.uploadToFirebaseStorage(
+          localPath: _cachedMediaPath!,
+          fileName: _cachedFileName!,
+          storageFolder: 'products',
+          isVideo: _isVideo,
+          onProgress: (progress) {
+            // Optionally update UI
+          },
+        );
+      } catch (e) {
+        debugPrint('Upload failed: $e');
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Image upload failed. Please try again.')),
+        );
+        return;
+      }
+      if (downloadUrl.isEmpty) return;
+      setState(() {
+        _uploadedImageUrl = downloadUrl;
+      });
+      product.uploadPhoto(downloadUrl);
+    }
     await product.saveProduct();
   }
 
@@ -340,6 +384,9 @@ class _ProductState extends State<AddProduct> {
       _uploadedImageUrl = null;
       _feedbackMessage = null;
       _isSuccess = false;
+      _cachedMediaPath = null;
+      _cachedFileName = null;
+      _isVideo = false;
     });
   }
 }

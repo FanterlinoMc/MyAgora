@@ -171,7 +171,7 @@ class _ProductTypeState extends State<ProductType> {
                           _clearForm();
                           if (mounted) {
                             ref.invalidate(productRow);
-                            context.go('/');
+                            context.go("/Profile");
                           }
                         } catch (e) {
                           _showFeedback(

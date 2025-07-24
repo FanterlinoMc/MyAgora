@@ -64,17 +64,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         slivers: [
           // Collapsible AppBar with Hero Banner and Search Bar
           SliverAppBar(
-            backgroundColor: Colors.white,
-            //    expandedHeight: 100,
+            centerTitle: true,
+            // backgroundColor: Colors.red,
+            expandedHeight: 50,
             floating: true,
             snap: true,
             pinned: false,
             elevation: 0,
-            flexibleSpace: PreferredSize(
-              preferredSize: const Size.fromHeight(64),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            flexibleSpace: Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Center(
                 child: Material(
                   elevation: 2,
                   borderRadius: BorderRadius.circular(16),
@@ -151,14 +150,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                 child: Text(
                   'Featured Products',
-                  style: theme.textTheme.titleLarge
+                  style: theme.textTheme.titleSmall
                       ?.copyWith(fontWeight: FontWeight.bold),
                 ),
               ),
             ),
             const SliverToBoxAdapter(
               child: SizedBox(
-                height: 300,
+                height: 400,
                 child: ProductSuggestion(
                   girdCount: 1,
                   scrollDirection: Axis.horizontal,
@@ -172,32 +171,33 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                 child: Text(
                   'Featured Stores',
-                  style: theme.textTheme.titleLarge
+                  style: theme.textTheme.titleSmall
                       ?.copyWith(fontWeight: FontWeight.bold),
                 ),
               ),
             ),
             const SliverToBoxAdapter(
               child: SizedBox(
-                height: 180,
+                height: 190,
                 child: StoreSuggestionRow(),
               ),
             ),
             // More Product Suggestions
+
             SliverToBoxAdapter(
               child: Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                 child: Text(
                   'You Might Also Like',
-                  style: theme.textTheme.titleLarge
+                  style: theme.textTheme.titleSmall
                       ?.copyWith(fontWeight: FontWeight.bold),
                 ),
               ),
             ),
             const SliverToBoxAdapter(
               child: SizedBox(
-                height: 300,
+                height: 400,
                 child: ProductSuggestion(
                   girdCount: 1,
                   scrollDirection: Axis.horizontal,
@@ -262,12 +262,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ),
           const SizedBox(height: 8),
           const SizedBox(
-            height: 160,
+            height: 220,
             child: StoreSuggestionRow(),
           ),
-          const ProductSuggestion(
-            girdCount: 1,
-            scrollDirection: Axis.horizontal,
+          const SizedBox(height: 8),
+          const Center(
+            child: ProductSuggestion(
+              girdCount: 1,
+              scrollDirection: Axis.horizontal,
+            ),
           ),
         ],
       );
@@ -346,11 +349,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         SliverPadding(
           padding: const EdgeInsets.all(16),
           sliver: SliverGrid(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: cardCount,
-              childAspectRatio: asPectratio,
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent:
+                  MediaQuery.of(context).size.width < 400 ? 220 : 227.0,
+              mainAxisSpacing:
+                  MediaQuery.of(context).size.width < 400 ? 4 : 10.0,
+              crossAxisSpacing:
+                  MediaQuery.of(context).size.width < 400 ? 4 : 10.0,
+              childAspectRatio:
+                  MediaQuery.of(context).size.width < 400 ? 0.58 : 0.74,
             ),
             delegate: SliverChildBuilderDelegate(
               (context, index) =>
@@ -370,44 +377,52 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final data = doc.data() as Map<String, dynamic>;
 
     return CloudCard(
-      outlined: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => _navigateToDetail(context, data, ref),
+        onTap: () {
+          final router = ref.read(cacheState);
+          router.chanageCollectionName(data["storeId"]);
+          router.chanageDocId(data["productId"]);
+          router.routeSates();
+          context.push('/DetaliPage');
+        },
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Expanded(
-              flex: 3,
-              child: Hero(
-                tag: data["photoUrl"],
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius:
-                        const BorderRadius.vertical(top: Radius.circular(12)),
-                    image: DecorationImage(
-                      image: ExtendedNetworkImageProvider(
-                        data["photoUrl"],
-                        cache: true,
-                      ),
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                ),
+            Hero(
+              tag: data["photoUrl"],
+              child: ExtendedImage.network(
+                data["photoUrl"],
+                fit: BoxFit.cover,
+                height: 200,
+                width: 160,
+                cache: true,
               ),
+              // Container(
+              // decoration: BoxDecoration(
+              // borderRadius:
+              // const BorderRadius.vertical(top: Radius.circular(12)),
+              // image: DecorationImage(
+              // image: ExtendedNetworkImageProvider(
+              // data["photoUrl"],
+              // cache: true,
+              // ),
+              // fit: BoxFit.cover,
+              // ),
+              //),
             ),
+            //  ),
             Expanded(
               flex: 2,
               child: Padding(
-                padding: const EdgeInsets.all(8.0),
+                padding: const EdgeInsets.all(15.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       data["name"],
                       style: cardTitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                      overflow: TextOverflow.clip,
                     ),
                     const SizedBox(height: 4),
                     Row(
@@ -446,14 +461,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  void _navigateToDetail(
-      BuildContext context, Map<String, dynamic> data, WidgetRef ref) {
-    final router = ref.read(cacheState);
-    router.chanageCollectionName(data["storeId"]);
-    router.chanageDocId(data["productId"]);
-    router.routeSates();
-    context.push('/DetaliPage');
-  }
+  // void _navigateToDetail(
+  // BuildContext context, Map<String, dynamic> data, WidgetRef ref) {
+  // final router = ref.read(cacheState);
+  // router.chanageCollectionName(data["storeId"]);
+  // router.chanageDocId(data["productId"]);
+  // router.routeSates();
+  // context.push('/DetaliPage');
+  // }
 
   Widget _buildErrorState(String message) {
     return Center(
@@ -523,7 +538,7 @@ class StoreSuggestionRow extends ConsumerWidget {
       loading: () => const ShimmerProductGrid(
         scrollDirection: Axis.vertical,
         width: 120,
-        height: 120,
+        height: 150,
       ),
       error: (_, __) => Center(child: Text(localizations.errorOccurred)),
     );
@@ -537,42 +552,36 @@ class StoreCardMini extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 110,
-      child: CloudCard(
-        outlined: true,
-        // elevation: 2,
-        // shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: () {
-            final router = ref.read(cacheState.notifier);
-            router.chanageRandomString(store["userId"]);
-            router.routeSates();
-            context.push('/ProfileView');
-          },
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: ExtendedImage.network(
-                  store["photoUrl"] ?? '',
-                  height: 142,
-                  width: 130,
-                  fit: BoxFit.cover,
-                  cache: true,
-                ),
+    return CloudCard(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () {
+          final router = ref.read(cacheState.notifier);
+          router.chanageRandomString(store["userId"]);
+          router.routeSates();
+          context.push('/ProfileView');
+        },
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: ExtendedImage.network(
+                store["photoUrl"] ?? '',
+                height: MediaQuery.of(context).size.width < 400 ? 150 : 150,
+                width: MediaQuery.of(context).size.width < 400 ? 120 : 140,
+                fit: BoxFit.cover,
+                cache: true,
               ),
-              const SizedBox(height: 8),
-              Text(
-                store["businessName"] ?? '',
-                style: bodyMedium,
-                // maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              store["businessName"] ?? '',
+              style: bodyMedium,
+              // maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ),
       ),
     );

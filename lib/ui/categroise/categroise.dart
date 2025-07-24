@@ -1,15 +1,144 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/Widgets/card.dart';
-import 'package:clowdstores/Widgets/coming_soon.dart';
-import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../Widgets/grid_delegate.dart';
+import '../../Widgets/card.dart';
 import '../../Widgets/text-styles.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/streams_providers.dart';
+
+// ResponsiveCardGrid and ResponsiveCard widgets
+class ResponsiveCardGrid extends StatelessWidget {
+  final List<Widget> cards;
+  final double minCardWidth;
+  final double cardSpacing;
+
+  const ResponsiveCardGrid({
+    super.key,
+    required this.cards,
+    this.minCardWidth = 220,
+    this.cardSpacing = 16,
+  });
+
+  int _calculateColumnCount(double width) {
+    if (width >= 1200) return 4;
+    if (width >= 800) return 3;
+    if (width >= 600) return 2;
+    return 1;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+    final columns = _calculateColumnCount(size.width);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.all(cardSpacing),
+              sliver: SliverGrid(
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent:
+                      MediaQuery.of(context).size.width < 400 ? 220 : 225.0,
+                  mainAxisSpacing:
+                      MediaQuery.of(context).size.width < 400 ? 4 : 10.0,
+                  crossAxisSpacing:
+                      MediaQuery.of(context).size.width < 400 ? 4 : 10.0,
+                  childAspectRatio:
+                      MediaQuery.of(context).size.width < 400 ? 0.58 : 0.74,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => CloudCard(
+                    child: cards[index],
+                  ),
+                  childCount: cards.length,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 class Categories extends StatelessWidget {
   // final String cateName;
@@ -24,85 +153,70 @@ class Categories extends StatelessWidget {
       final getCategroy = ref.watch(getCategroise);
       final router = ref.read(cacheState);
       final size = MediaQuery.of(context).size;
+      final isSmall = size.width < 400;
 
       return Scaffold(
         body: getCategroy.when(
             data: (QuerySnapshot value) {
               if (value.docs.isEmpty) {
-                Center(
+                return Center(
                   child: Text(
                     "there's no stores in this category yet",
-                    style: headingLargeAr,
+                    style: bodyMedium,
                   ),
                 );
               } else {
-                return Center(
-                  child: CustomScrollView(slivers: <Widget>[
-                    ClowdSliverAppBar(
-                      title: Text(
-                        value.docs[0]["categories"],
-                        style: appBarTitle,
-                      ),
-                    ),
-                    SliverGrid(
-                      gridDelegate: ResponsiveGridConfiguration.forScreen(
-                        context: context,
-                        type: GridType.regular,
-                        crossAxisCount: (size.width < 600
-                            ? 2
-                            : size.width < 1000
-                                ? 2
-                                : 3),
-                        //  childAspectRatio: 0.55,
-                      ),
-                      delegate: SliverChildBuilderDelegate(
-                        (BuildContext context, int index) {
-                          return InkWell(
-                            onTap: () {
-                              router.chanageRandomString(
-                                  value.docs[index]["userId"]);
-                              router.routeSates();
-                              context.push(
-                                '/ProfileView',
-                              );
-                            },
-                            child: CloudCard(
-                              child: Column(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  ExtendedImage.network(
-                                    value.docs[index]["photoUrl"] ?? "No Info",
-                                    shape: BoxShape.rectangle,
+                return ResponsiveCardGrid(
+                  cards: List.generate(value.docs.length, (index) {
+                    final data =
+                        value.docs[index].data() as Map<String, dynamic>;
+                    return Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (data['photoUrl'] != null)
+                              Expanded(
+                                flex: 6,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Image.network(
+                                    data['photoUrl'],
                                     fit: BoxFit.cover,
-                                    height: 150,
-                                    width: 210,
-                                    borderRadius: BorderRadius.circular(10),
+                                    width: double.infinity,
+                                    height: 200,
                                   ),
-                                  Text("Business Name", style: labelStyle),
-                                  Text(value.docs[index]["businessName"],
-                                      style: bodyMedium),
-                                  Text("City", style: labelStyle),
-                                  Text(value.docs[index]["city"],
-                                      style: bodyMedium),
-                                ],
+                                ),
+                              ),
+                            const SizedBox(height: 8),
+                            Expanded(
+                              child: Text(
+                                data['businessName'] ?? 'Business Name',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                          );
-                        },
-                        childCount: value.docs.length,
-                      ),
-                    ),
-                  ]),
+                            const SizedBox(height: 4),
+                            Expanded(
+                              child: Text(
+                                data['city'] ?? '',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(color: Colors.grey[700]),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ]),
+                    );
+                  }),
                 );
               }
-              return Center(
-                child: Text(
-                  "there's no stores in this category yet",
-                  style: bodyMedium,
-                ),
-              );
             },
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (value, stack) {

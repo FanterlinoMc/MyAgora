@@ -367,8 +367,8 @@ class _CheckOutState extends State<CheckOut> {
 
           return Center(
             child: CloudCard(
-              height: double.infinity,
-              width: isMobile ? double.infinity : 600,
+              // height: double.infinity,
+              // width: isMobile ? double.infinity : 600,
               child: SingleChildScrollView(
                 padding: ResponsiveHelper.responsivePadding(context,
                     small: 6, large: 16),

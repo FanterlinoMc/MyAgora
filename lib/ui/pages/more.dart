@@ -57,7 +57,7 @@ class MoreColumn extends StatelessWidget {
             onTap: () {
               router.chanageRandomString("Active Life");
               router.routeSates();
-              context.push('/Privacy');
+              context.push('/Categories');
             },
           ),
           // Art & Entertainment
@@ -219,17 +219,20 @@ class MoreColumn extends StatelessWidget {
   }) {
     return Padding(
       padding: ResponsiveHelper.responsivePadding(context, small: 2, large: 10),
-      child: CloudCard(
-        height: ResponsiveHelper.responsiveValue(context, 40, 50),
-        width: double.infinity,
-        outlined: true,
-        child: ListTile(
-          leading: Icon(icon, color: iconColor),
-          title: Text(title,
-              style: headingSmallAr.copyWith(
-                  fontSize: ResponsiveHelper.fontSize(context, 14, 20))),
-          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-          onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: CloudCard(
+          // height: ResponsiveHelper.responsiveValue(context, 60, 70),
+          // width: double.infinity,
+          // outlined: true,
+          child: ListTile(
+            leading: Icon(icon, color: iconColor),
+            title: Text(title,
+                style: headingSmallAr.copyWith(
+                    fontSize: ResponsiveHelper.fontSize(context, 14, 20))),
+            trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+            onTap: onTap,
+          ),
         ),
       ),
     );

@@ -12,8 +12,8 @@ class DeliveryModel {
   final String productType;
   final String storeId;
   final String productId;
-  final double latitude;
-  final double longitude;
+  final double storeLat;
+  final double storeLng;
 
   ///?User
   final String userName;
@@ -41,8 +41,8 @@ class DeliveryModel {
     required this.productType,
     required this.storeId,
     required this.productId,
-    required this.latitude,
-    required this.longitude,
+    required this.storeLat,
+    required this.storeLng,
     required this.userName,
     required this.userPhone,
     required this.useraddress,
@@ -70,8 +70,8 @@ class DeliveryModel {
       'productType': productType,
       'storeId': storeId,
       'productId': productId,
-      'latitude': latitude,
-      'longitude': longitude,
+      'storeLat': storeLat,
+      'storeLng': storeLng,
       'userName': userName,
       'userPhone': userPhone,
       'useraddress': useraddress,
@@ -98,8 +98,8 @@ class DeliveryModel {
       productType: map['productType'] ?? '',
       storeId: map['storeId'] ?? '',
       productId: map['productId'] ?? '',
-      latitude: map['latitude']?.toDouble() ?? 0.0,
-      longitude: map['longitude']?.toDouble() ?? 0.0,
+      storeLat: map['storelat']?.toDouble() ?? 0.0,
+      storeLng: map['storeLng']?.toDouble() ?? 0.0,
       userName: map['userName'] ?? '',
       userPhone: map['userPhone'] ?? '',
       useraddress: map['useraddress'] ?? '',

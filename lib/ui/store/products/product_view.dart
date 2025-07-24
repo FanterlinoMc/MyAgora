@@ -46,11 +46,15 @@ class ProductView extends ConsumerWidget {
               }
 
               return SliverGrid(
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 330.0,
-                  mainAxisSpacing: 10.0,
-                  crossAxisSpacing: 10.0,
-                  childAspectRatio: 0.6,
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent:
+                      MediaQuery.of(context).size.width < 400 ? 180 : 330.0,
+                  mainAxisSpacing:
+                      MediaQuery.of(context).size.width < 400 ? 4 : 10.0,
+                  crossAxisSpacing:
+                      MediaQuery.of(context).size.width < 400 ? 4 : 10.0,
+                  childAspectRatio:
+                      MediaQuery.of(context).size.width < 400 ? 0.8 : 0.6,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (BuildContext context, int index) {
@@ -89,8 +93,13 @@ class _ProductCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-
+    final size = MediaQuery.of(context).size;
+    final isSmall = size.width < 400;
+    final double cardWidth = isSmall ? size.width * 0.44 : 220;
+    final double cardHeight = isSmall ? 180 : 250;
     return CloudCard(
+      // width: cardWidth,
+      // height: cardHeight,
       child: InkWell(
         onTap: () => _handleTap(context, ref),
         child: Column(
@@ -107,9 +116,8 @@ class _ProductCard extends ConsumerWidget {
                     document['photoUrl'],
                     fit: BoxFit.cover,
                     cache: true,
-                    width: 150,
-                    height: 180,
-                    // fit: BoxFit.cover,
+                    width: cardWidth,
+                    height: cardHeight * 0.6,
                   ),
                 ),
               ),

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../ui/WebUI/shopping_feed_web.dart';
-import '../ui/WebUI/web_Profile.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
 import '../ui/pages/search_page.dart';
@@ -50,7 +49,7 @@ class _MyTabState extends State<MyTab> with SingleTickerProviderStateMixin {
           Container(
             height: 70,
             decoration: BoxDecoration(
-              color: appBarColor,
+              color: primaryColor,
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withOpacity(0.05),

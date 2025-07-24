@@ -28,7 +28,7 @@ import '../ui/pages/search_page.dart';
 import '../ui/pages/welcome_page.dart';
 import '../ui/store/orders.dart';
 import '../ui/store/products/detail_page.dart';
-import '../ui/store/products/edit_prduct.dart';
+import '../ui/store/products/edit_product.dart';
 import '../ui/store/products/product_view.dart';
 import '../ui/subPages/chat_screen.dart';
 import 'privacy _policy .dart';
@@ -510,13 +510,13 @@ final GoRouter clowdRouter = GoRouter(
       },
     ),
     GoRoute(
-      path: '/EditProductFilds',
-      name: "EditProductFilds",
+      path: '/EditProductFields',
+      name: "EditProductFields",
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
           // transitionDuration: Duration(milliseconds: 100),
-          child: const EditProductFilds(),
+          child: const EditProductFields(),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             // Change the opacity of the screen using a Curve based on the the animation's
             // value

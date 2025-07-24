@@ -1,11 +1,142 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clowdstores/Widgets/button.dart';
-import 'package:clowdstores/Widgets/card.dart';
 import 'package:clowdstores/helpers/change_notifiiers.dart';
 import 'package:clowdstores/helpers/streams_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+// ResponsiveCardGrid and ResponsiveCard widgets
+class ResponsiveCardGrid extends StatelessWidget {
+  final List<Widget> cards;
+  final double minCardWidth;
+  final double cardSpacing;
+
+  const ResponsiveCardGrid({
+    super.key,
+    required this.cards,
+    this.minCardWidth = 220,
+    this.cardSpacing = 16,
+  });
+
+  int _calculateColumnCount(double width) {
+    if (width >= 1200) return 4;
+    if (width >= 800) return 3;
+    if (width >= 600) return 2;
+    return 1;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+    final columns = _calculateColumnCount(size.width);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.all(cardSpacing),
+              sliver: SliverGrid(
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent:
+                      MediaQuery.of(context).size.width < 400 ? 240 : 250.0,
+                  mainAxisSpacing:
+                      MediaQuery.of(context).size.width < 400 ? 4 : 10.0,
+                  crossAxisSpacing:
+                      MediaQuery.of(context).size.width < 400 ? 4 : 10.0,
+                  childAspectRatio:
+                      MediaQuery.of(context).size.width < 400 ? 0.58 : 0.65,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => ResponsiveCard(
+                    child: cards[index],
+                  ),
+                  childCount: cards.length,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class ResponsiveCard extends StatefulWidget {
+  final Widget child;
+  const ResponsiveCard({super.key, required this.child});
+
+  @override
+  State<ResponsiveCard> createState() => _ResponsiveCardState();
+}
+
+class _ResponsiveCardState extends State<ResponsiveCard> {
+  bool _hovering = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    Matrix4 transformValue;
+    if (_pressed) {
+      transformValue = Matrix4.identity()..scale(0.98);
+    } else if (_hovering) {
+      transformValue = Matrix4.identity()..scale(1.02);
+    } else {
+      transformValue = Matrix4.identity();
+    }
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovering = true),
+      onExit: (_) => setState(() => _hovering = false),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: isDark
+                    ? Colors.black.withOpacity(_hovering ? 0.18 : 0.10)
+                    : Colors.grey.withOpacity(_hovering ? 0.18 : 0.10),
+                blurRadius: _hovering ? 18 : 8,
+                offset: const Offset(0, 4),
+              ),
+            ],
+            border: Border.all(
+              color: _hovering
+                  ? theme.colorScheme.primary.withOpacity(0.18)
+                  : Colors.transparent,
+              width: 1.5,
+            ),
+          ),
+          transform: transformValue,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              splashColor: theme.colorScheme.primary.withOpacity(0.08),
+              highlightColor: Colors.transparent,
+              onTap: () {}, // Provide your onTap logic here
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: IntrinsicHeight(
+                  child: widget.child,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class ProductRow extends StatefulWidget {
   Function()? onRefresh;
@@ -148,111 +279,86 @@ class _ProductTypeGrid extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final products = ref.watch(getProducts);
-    final isSmall = MediaQuery.of(context).size.width <= 350;
     return products.when(
       data: (QuerySnapshot value) {
         final filtered = value.docs.where((doc) {
           final data = doc.data() as Map<String, dynamic>;
           return data['productType'] == productType;
         }).toList();
-        if (filtered.isEmpty) {
-          return const Center(child: CircularProgressIndicator.adaptive());
-        }
-        return GridView.builder(
-          padding: EdgeInsets.all(isSmall ? 6.0 : 16.0),
-          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: isSmall ? 180.0 : 300.0,
-            mainAxisSpacing: isSmall ? 2.0 : 8.0,
-            crossAxisSpacing: isSmall ? 2.0 : 8.0,
-            childAspectRatio: isSmall ? 0.55 : 0.65,
-          ),
-          itemCount: filtered.length,
-          itemBuilder: (context, index) {
+        // if (filtered.isEmpty)  {
+        // return const Center(child: CircularProgressIndicator.adaptive());
+        // }
+        return ResponsiveCardGrid(
+          cards: List.generate(filtered.length, (index) {
             final doc = filtered[index];
             final data = doc.data() as Map<String, dynamic>;
-            return CloudCard(
-              width: double.infinity,
-              height: isSmall ? 180 : 250,
-              borderRadius: BorderRadius.circular(16),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () {
-                  final router = ref.read(cacheState.notifier);
-                  router.chanageCollectionName(data["storeId"]);
-                  router.chanageDocId(data["productId"]);
-                  router.routeSates();
-                  ref.invalidate(getProductDetail);
-                  context.push('/DetaliPage');
-                },
-                child: Padding(
-                  padding: EdgeInsets.all(isSmall ? 6.0 : 12.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: data['photoUrl'] != null
-                              ? Image.network(
-                                  data['photoUrl'],
-                                  fit: BoxFit.cover,
-                                  width: double.infinity,
-                                  height: double.infinity,
-                                )
-                              : Container(
-                                  color: Colors.grey[200],
-                                  child: const Icon(Icons.image,
-                                      size: 48, color: Colors.grey),
-                                ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Expanded(
-                        flex: 2,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              data['name'] ?? 'No Name',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(fontWeight: FontWeight.bold),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+            return InkWell(
+              onTap: () {
+                final router = ref.read(cacheState.notifier);
+                router.chanageCollectionName(data["storeId"]);
+                router.chanageDocId(data["productId"]);
+                router.routeSates();
+                ref.invalidate(getProductDetail);
+                context.push('/DetaliPage');
+              },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    flex: 10,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: data['photoUrl'] != null
+                          ? Image.network(
+                              data['photoUrl'],
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                              height: 200,
+                            )
+                          : Container(
+                              color: Colors.grey[200],
+                              child: const Icon(Icons.image,
+                                  size: 48, color: Colors.grey),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              data['description'] ?? '',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(color: Colors.grey[700]),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              data['price'] != null
-                                  ? '${data['price']} EGP'
-                                  : '',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelLarge
-                                  ?.copyWith(
-                                      color: Theme.of(context).primaryColor,
-                                      fontWeight: FontWeight.bold),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: Text(
+                      data['name'] ?? 'No Name',
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Expanded(
+                    child: Text(
+                      data['description'] ?? '',
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.copyWith(color: Colors.grey[700]),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Expanded(
+                    child: Text(
+                      data['price'] != null ? '${data['price']} EGP' : '',
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: Theme.of(context).primaryColor,
+                          fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ],
               ),
             );
-          },
+          }),
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),

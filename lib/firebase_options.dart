@@ -27,10 +27,7 @@ class DefaultFirebaseOptions {
       case TargetPlatform.macOS:
         return macos;
       case TargetPlatform.windows:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for windows - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return windows;
       case TargetPlatform.linux:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for linux - '
@@ -44,42 +41,48 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyAgRcqW1bk8ooZK_EybkkxMWM3tkOLumBI',
-    appId: '1:700843547150:web:b35f52d92ae6c17fbe7a5f',
-    messagingSenderId: '700843547150',
-    projectId: 'clowdstores-101',
-    authDomain: 'clowdstores-101.firebaseapp.com',
-    storageBucket: 'clowdstores-101.appspot.com',
-    measurementId: 'G-FLKWBSS9P6',
+    apiKey: 'AIzaSyC4zTBXA3XLYAeyAkv7T8UGnWSTlbf0Sow',
+    appId: '1:282936097128:web:9fd5937990a2fed8b63edd',
+    messagingSenderId: '282936097128',
+    projectId: 'cloudestores',
+    authDomain: 'cloudestores.firebaseapp.com',
+    storageBucket: 'cloudestores.firebasestorage.app',
+    measurementId: 'G-TTN4E3NW8P',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyBqpmZhkLniNlbRwxqAxsa-Mwv37bTXUng',
-    appId: '1:700843547150:android:f366cadf342030c0be7a5f',
-    messagingSenderId: '700843547150',
-    projectId: 'clowdstores-101',
-    storageBucket: 'clowdstores-101.appspot.com',
+    apiKey: 'AIzaSyDFp-tZ5sdaXljW9jseAX7AC3pvueAB_6I',
+    appId: '1:282936097128:android:b0c9365237f01a1cb63edd',
+    messagingSenderId: '282936097128',
+    projectId: 'cloudestores',
+    storageBucket: 'cloudestores.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyCn3Ql8ULJldHcplOoEahn7aZXTh1AWZWo',
-    appId: '1:700843547150:ios:9241938a5191da8fbe7a5f',
-    messagingSenderId: '700843547150',
-    projectId: 'clowdstores-101',
-    storageBucket: 'clowdstores-101.appspot.com',
-    iosClientId:
-        '700843547150-deuvhe4gmmj5f407ul2flelk9s6pr6rb.apps.googleusercontent.com',
-    iosBundleId: 'com.believers.clowdstores',
+    apiKey: 'AIzaSyDqr_WY4mxPDel9JtteXtXuBYZMRcvqTXA',
+    appId: '1:282936097128:ios:5d7f2d6d0db21f11b63edd',
+    messagingSenderId: '282936097128',
+    projectId: 'cloudestores',
+    storageBucket: 'cloudestores.firebasestorage.app',
+    iosBundleId: 'com.believers.cloudestores',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyCn3Ql8ULJldHcplOoEahn7aZXTh1AWZWo',
-    appId: '1:700843547150:ios:9241938a5191da8fbe7a5f',
-    messagingSenderId: '700843547150',
-    projectId: 'clowdstores-101',
-    storageBucket: 'clowdstores-101.appspot.com',
-    iosClientId:
-        '700843547150-deuvhe4gmmj5f407ul2flelk9s6pr6rb.apps.googleusercontent.com',
-    iosBundleId: 'com.believers.clowdstores',
+    apiKey: 'AIzaSyDqr_WY4mxPDel9JtteXtXuBYZMRcvqTXA',
+    appId: '1:282936097128:ios:5d7f2d6d0db21f11b63edd',
+    messagingSenderId: '282936097128',
+    projectId: 'cloudestores',
+    storageBucket: 'cloudestores.firebasestorage.app',
+    iosBundleId: 'com.believers.cloudestores',
+  );
+
+  static const FirebaseOptions windows = FirebaseOptions(
+    apiKey: 'AIzaSyC4zTBXA3XLYAeyAkv7T8UGnWSTlbf0Sow',
+    appId: '1:282936097128:web:ce3fb14836f4d8e7b63edd',
+    messagingSenderId: '282936097128',
+    projectId: 'cloudestores',
+    authDomain: 'cloudestores.firebaseapp.com',
+    storageBucket: 'cloudestores.firebasestorage.app',
+    measurementId: 'G-TF2CDZPQGN',
   );
 }

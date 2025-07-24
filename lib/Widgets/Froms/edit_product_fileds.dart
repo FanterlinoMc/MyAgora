@@ -14,55 +14,72 @@ import '../coming_soon.dart';
 import '../product_drop.dart';
 import '../text_filed.dart';
 
-class EditProductFilds extends StatefulWidget {
+class EditProductFields extends StatefulWidget {
   final dynamic updateProduct;
-  const EditProductFilds({super.key, this.updateProduct});
+  const EditProductFields({super.key, this.updateProduct});
 
   @override
-  State<EditProductFilds> createState() => _EditProductFildsState();
+  State<EditProductFields> createState() => _EditProductFieldsState();
 }
 
-class _EditProductFildsState extends State<EditProductFilds> {
+class _EditProductFieldsState extends State<EditProductFields> {
   final TextEditingController _name = TextEditingController();
-
   final TextEditingController _description = TextEditingController();
-
   final TextEditingController _price = TextEditingController();
-
   final TextEditingController _quantity = TextEditingController();
-
   final TextEditingController _productTypeController = TextEditingController();
+  String? _cachedMediaPath;
+  String? _cachedFileName;
+  bool _isVideo = false;
+  bool _isSaving = false;
+
   @override
   void dispose() {
     _name.dispose();
     _description.dispose();
-
     _price.dispose();
     _quantity.dispose();
     _productTypeController.dispose();
     super.dispose();
   }
 
-  // @override
-  // void initState() {
-  // if (widget.updateProduct != null) {
-  // _name.text = widget.updateProduct["name"] ?? "";
-  // _description.text = widget.updateProduct["description"] ?? "";
-//
-  // _price.text = widget.updateProduct["price"].toString();
-  // _quantity.text = widget.updateProduct["quantity"].toString();
-  // _productTypeController.text = widget.updateProduct["productType"] ?? "";
-  // } else {
-  // _name.text = "";
-  // _description.text = "";
-//
-  // _price.text = "";
-  // _quantity.text = "";
-  // _productTypeController.text = "";
-  // }
-  // super.initState();
-  // }
-//
+  bool isImageFile(String fileName) {
+    final ext = fileName.toLowerCase();
+    return ext.endsWith('.jpg') ||
+        ext.endsWith('.jpeg') ||
+        ext.endsWith('.png') ||
+        ext.endsWith('.gif');
+  }
+
+  bool _validateFields(BuildContext context) {
+    if (_name.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Name is required.')),
+      );
+      return false;
+    }
+    if (_price.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Price is required.')),
+      );
+      return false;
+    }
+    if (double.tryParse(_price.text.trim()) == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Price must be a valid number.')),
+      );
+      return false;
+    }
+    if (_quantity.text.trim().isNotEmpty &&
+        int.tryParse(_quantity.text.trim()) == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Quantity must be a valid integer.')),
+      );
+      return false;
+    }
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -74,219 +91,289 @@ class _EditProductFildsState extends State<EditProductFilds> {
           final router = ref.read(cacheState.notifier);
 
           return productType.when(
-              data: (QuerySnapshot value) {
-                final data = value.docs[0];
-                final docId = data.id;
-                final originalData = data.data() as Map<String, dynamic>;
-                _name.text = originalData["name"] ?? "";
-                _description.text = originalData["description"] ?? "";
-                _price.text = originalData["price"] != null
-                    ? originalData["price"].toString()
-                    : "";
-                _quantity.text = originalData["quantity"].toString() ?? "";
-                _productTypeController.text = originalData["productType"] ?? "";
+            data: (QuerySnapshot value) {
+              if (value.docs.isEmpty) {
+                return const Center(child: Text('No product data found.'));
+              }
+              final data = value.docs[0];
+              final originalData = (data.data() as Map<String, dynamic>? ?? {});
+              _name.text = originalData["name"] ?? "";
+              _description.text = originalData["description"] ?? "";
+              _price.text = originalData["price"] != null
+                  ? originalData["price"].toString()
+                  : "";
+              _quantity.text = originalData["quantity"] != null
+                  ? originalData["quantity"].toString()
+                  : "";
+              _productTypeController.text = originalData["productType"] ?? "";
 
-                final requiredFields = [
-                  'name',
-                  'description',
-                  'photoUrl',
-                  'storeId',
-                  'productId'
-                ];
-                final missingFields = requiredFields
-                    .where((field) =>
-                        data[field] == null ||
-                        (data[field] is String &&
-                            (data[field] as String).isEmpty))
-                    .toList();
+              final requiredFields = [
+                'name',
+                'description',
+                'photoUrl',
+                'storeId',
+                'productId'
+              ];
+              final dataMap = data.data() as Map<String, dynamic>?;
+              final missingFields = requiredFields
+                  .where((field) =>
+                      dataMap == null ||
+                      !dataMap.containsKey(field) ||
+                      data[field] == null ||
+                      (data[field] is String &&
+                          (data[field] as String).isEmpty))
+                  .toList();
 
-                if (missingFields.isNotEmpty) {
-                  return CloudCard(
-                    width: 120,
-                    height: 100,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.warning, color: Colors.red, size: 40),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Incomplete product data!',
-                          style: TextStyle(
-                              color: Colors.red, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Missing: ${missingFields.join(', ')}',
-                          style: const TextStyle(color: Colors.red),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 8),
-                        ElevatedButton(
-                          onPressed: () {
-                            // Optionally, navigate to edit page for this product
-                            router.chanageCollectionName(data["storeId"]);
-                            router.chanageDocId(data["productId"]);
-                            router.routeSates();
-                            context.push('/EditProductFilds', extra: data);
-                          },
-                          child: const Text('Fill Missing Info'),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-                return Center(
-                  child: SizedBox(
-                    width: ResponsiveValue(context,
-                        defaultValue: 500.0,
-                        conditionalValues: [
-                          const Condition.smallerThan(
-                            name: DESKTOP,
-                            value: 400.0,
-                          ),
-                        ]).value,
-                    child: CustomScrollView(slivers: [
-                      ClowdSliverAppBar(),
-                      SliverList(
-                        delegate: SliverChildListDelegate(
-                          [
-                            Column(
-                              children: <Widget>[
-                                MyTextfiled(
-                                  maxLength: 15,
-                                  labelText: "Name",
-                                  hintText: "Name",
-                                  controller: _name,
-                                  onChanged: (value) =>
-                                      product.changeName(value),
-                                ),
-                                MyTextfiled(
-                                  labelText: "description",
-                                  hintText: "description",
-                                  controller: _description,
-                                  onChanged: (value) =>
-                                      product.changeDescription(value),
-                                ),
-                                const SizedBox(height: 20),
-                                MyTextfiled(
-                                  keyboardType: TextInputType.number,
-                                  controller: _price,
-                                  onChanged: (value) =>
-                                      product.changePrice(value),
-                                  labelText: "price",
-                                  hintText: "price",
-                                ),
-                                const SizedBox(
-                                  height: 30,
-                                ),
-                                MyTextfiled(
-                                  keyboardType: TextInputType.number,
-                                  controller: _quantity,
-                                  onChanged: (value) =>
-                                      product.changeQuantity(value),
-                                  labelText: "quantity",
-                                  hintText: "quantity",
-                                ),
-                                const ProDrop(),
-                                Container(height: 20),
-                                // Example usage in a widget
-                                MediaUploader(
-                                  updateUpload: data["photoUrl"],
-                                  storageFolder: 'products',
-                                  onUploadSuccess: (String url) {
-                                    product.uploadPhoto(url);
-                                    // Handle the download URL
-                                    print('File uploaded: $url');
-                                  },
-                                  maxFileSizeMB: 10.0,
-                                  allowedExtensions: const [
-                                    'jpg',
-                                    'jpeg',
-                                    'png',
-                                    'gif'
-                                  ],
-                                ),
-                                // CloudButton(
-                                //   name: "Pick an Image",
-                                //   onPressed: () {
-                                //     // product.changePhoto() ??
-                                //     //     product.changePhoto(
-                                //     //         value: data[
-                                //     //             "storephotoUrl"]);
-                                //   },
-                                // ),
-                                const SizedBox(height: 12),
-                                Padding(
-                                  padding: const EdgeInsets.all(8.0),
-                                  child: CloudButton(
-                                    isPrimary: false,
-                                    name: "Save Product",
-                                    onPressed: () async {
-                                      Map<String, dynamic> updateData = {};
-
-                                      if (_name.text !=
-                                          (originalData["name"] ?? "")) {
-                                        updateData["name"] = _name.text;
-                                      }
-                                      if (_description.text !=
-                                          (originalData["description"] ?? "")) {
-                                        updateData["description"] =
-                                            _description.text;
-                                      }
-                                      if (_price.text !=
-                                          (originalData["price"] ?? "")) {
-                                        updateData["price"] = _price.text;
-                                      }
-                                      if (_quantity.text !=
-                                          (originalData["quantity"] ?? "")) {
-                                        updateData["quantity"] = _quantity.text;
-                                      }
-                                      if (_productTypeController.text !=
-                                          (originalData["productType"] ?? "")) {
-                                        updateData["productType"] =
-                                            _productTypeController.text;
-                                      }
-                                      // Add other fields as needed, e.g. photoUrl, etc.
-
-                                      // If you want to allow updating the photoUrl, add logic here
-                                      // if (newPhotoUrl != (originalData["photoUrl"] ?? "")) {
-                                      //   updateData["photoUrl"] = newPhotoUrl;
-                                      // }
-
-                                      if (updateData.isNotEmpty) {
-                                        await FirebaseFirestore.instance
-                                            .collection("product")
-                                            .doc(data["storeId"])
-                                            .collection("product")
-                                            .doc(data["productId"])
-                                            .update(updateData);
-
-                                        // Show feedback
-                                        if (context.mounted) {
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            const SnackBar(
-                                              content: Text(
-                                                  'Product updated successfully!'),
-                                              backgroundColor: Colors.green,
-                                            ),
-                                          );
-                                        }
-                                      }
-                                    },
-                                  ),
-                                )
-                              ],
-                            ),
-                          ],
-                        ),
+              if (missingFields.isNotEmpty) {
+                return CloudCard(
+                  // width: 120,
+                  // height: 100,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.warning, color: Colors.red, size: 40),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Incomplete product data!',
+                        style: TextStyle(
+                            color: Colors.red, fontWeight: FontWeight.bold),
                       ),
-                    ]),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Missing: ${missingFields.join(', ')}',
+                        style: const TextStyle(color: Colors.red),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      ElevatedButton(
+                        onPressed: () {
+                          router.chanageCollectionName(data["storeId"]);
+                          router.chanageDocId(data["productId"]);
+                          router.routeSates();
+                          context.push('/EditProductFields', extra: data);
+                        },
+                        child: const Text('Fill Missing Info'),
+                      ),
+                    ],
                   ),
                 );
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (value, stack) => const Center(child: Text("Error")));
+              }
+              return Center(
+                child: SizedBox(
+                  width: ResponsiveValue(context,
+                      defaultValue: 500.0,
+                      conditionalValues: [
+                        const Condition.smallerThan(
+                          name: DESKTOP,
+                          value: 400.0,
+                        ),
+                      ]).value,
+                  child: CustomScrollView(slivers: [
+                    ClowdSliverAppBar(),
+                    SliverList(
+                      delegate: SliverChildListDelegate(
+                        [
+                          Column(
+                            children: <Widget>[
+                              MyTextfiled(
+                                maxLength: 15,
+                                labelText: "Name",
+                                hintText: "Name",
+                                controller: _name,
+                                onChanged: (value) => product.changeName(value),
+                              ),
+                              MyTextfiled(
+                                labelText: "description",
+                                hintText: "description",
+                                controller: _description,
+                                onChanged: (value) =>
+                                    product.changeDescription(value),
+                              ),
+                              const SizedBox(height: 20),
+                              MyTextfiled(
+                                keyboardType: TextInputType.number,
+                                controller: _price,
+                                onChanged: (value) =>
+                                    product.changePrice(value),
+                                labelText: "price",
+                                hintText: "price",
+                              ),
+                              const SizedBox(
+                                height: 30,
+                              ),
+                              MyTextfiled(
+                                keyboardType: TextInputType.number,
+                                controller: _quantity,
+                                onChanged: (value) =>
+                                    product.changeQuantity(value),
+                                labelText: "quantity",
+                                hintText: "quantity",
+                              ),
+                              const ProDrop(),
+                              Container(height: 20),
+                              MediaUploader(
+                                updateUpload: data["photoUrl"],
+                                storageFolder: 'products',
+                                onMediaSelected: (String localPath,
+                                    String fileName, bool isVideo) {
+                                  setState(() {
+                                    _cachedMediaPath = localPath;
+                                    _cachedFileName = fileName;
+                                    _isVideo = isVideo;
+                                  });
+                                },
+                                onUploadSuccess: (String url) {
+                                  // Optionally handle the download URL
+                                  debugPrint('File uploaded: $url');
+                                },
+                                maxFileSizeMB: 10.0,
+                                allowedExtensions: const [
+                                  'jpg',
+                                  'jpeg',
+                                  'png',
+                                  'gif'
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Padding(
+                                padding: const EdgeInsets.all(8.0),
+                                child: _isSaving
+                                    ? const CircularProgressIndicator()
+                                    : CloudButton(
+                                        isPrimary: false,
+                                        name: "Save Product",
+                                        onPressed: () async {
+                                          if (!_validateFields(context)) return;
+                                          setState(() => _isSaving = true);
+                                          Map<String, dynamic> updateData = {};
+
+                                          if (_name.text !=
+                                              (originalData["name"] ?? "")) {
+                                            updateData["name"] = _name.text;
+                                          }
+                                          if (_description.text !=
+                                              (originalData["description"] ??
+                                                  "")) {
+                                            updateData["description"] =
+                                                _description.text;
+                                          }
+                                          if (_price.text !=
+                                              (originalData["price"]
+                                                      ?.toString() ??
+                                                  "")) {
+                                            updateData["price"] =
+                                                double.tryParse(_price.text) ??
+                                                    _price.text;
+                                          }
+                                          if (_quantity.text !=
+                                              (originalData["quantity"]
+                                                      ?.toString() ??
+                                                  "")) {
+                                            updateData["quantity"] =
+                                                int.tryParse(_quantity.text) ??
+                                                    _quantity.text;
+                                          }
+                                          if (_productTypeController.text !=
+                                              (originalData["productType"] ??
+                                                  "")) {
+                                            updateData["productType"] =
+                                                _productTypeController.text;
+                                          }
+
+                                          if (_cachedMediaPath != null &&
+                                              _cachedFileName != null &&
+                                              isImageFile(_cachedFileName!)) {
+                                            String? downloadUrl;
+                                            try {
+                                              downloadUrl =
+                                                  await MediaUploaderHelper
+                                                      .uploadToFirebaseStorage(
+                                                localPath: _cachedMediaPath!,
+                                                fileName: _cachedFileName!,
+                                                storageFolder: 'products',
+                                                isVideo: _isVideo,
+                                                onProgress: (progress) {},
+                                              );
+                                            } catch (e) {
+                                              debugPrint('Upload failed: $e');
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(
+                                                  const SnackBar(
+                                                      content: Text(
+                                                          'Image upload failed. Please try again.')),
+                                                );
+                                              }
+                                              setState(() => _isSaving = false);
+                                              return;
+                                            }
+                                            if (downloadUrl.isNotEmpty) {
+                                              updateData["photoUrl"] =
+                                                  downloadUrl;
+                                            }
+                                          }
+
+                                          if (updateData.isNotEmpty) {
+                                            try {
+                                              await FirebaseFirestore.instance
+                                                  .collection("product")
+                                                  .doc(data["storeId"])
+                                                  .collection("product")
+                                                  .doc(data["productId"])
+                                                  .update(updateData);
+
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(
+                                                  const SnackBar(
+                                                    content: Text(
+                                                        'Product updated successfully!'),
+                                                    backgroundColor:
+                                                        Colors.green,
+                                                  ),
+                                                );
+                                              }
+                                            } catch (e) {
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(
+                                                  SnackBar(
+                                                    content: Text(
+                                                        'Failed to update product: $e'),
+                                                    backgroundColor: Colors.red,
+                                                  ),
+                                                );
+                                              }
+                                            }
+                                          } else {
+                                            if (context.mounted) {
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                const SnackBar(
+                                                  content: Text(
+                                                      'No changes to update.'),
+                                                  backgroundColor:
+                                                      Colors.orange,
+                                                ),
+                                              );
+                                            }
+                                          }
+                                          setState(() => _isSaving = false);
+                                        },
+                                      ),
+                              )
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ]),
+                ),
+              );
+            },
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (value, stack) => const Center(child: Text("Error")),
+          );
         },
       ),
     );

@@ -67,6 +67,9 @@ class _EditStoreState extends State<EditStore> {
     }
   }
 
+  String? _cachedMediaPath;
+  String? _cachedFileName;
+  bool _isVideo = false;
   UploadTask? task;
   @override
   Widget build(BuildContext context) {
@@ -150,8 +153,16 @@ class _EditStoreState extends State<EditStore> {
                                 MediaUploader(
                                   updateUpload: originalData["photoUrl"],
                                   storageFolder: 'business',
+                                  onMediaSelected: (String localPath,
+                                      String fileName, bool isVideo) {
+                                    setState(() {
+                                      _cachedMediaPath = localPath;
+                                      _cachedFileName = fileName;
+                                      _isVideo = isVideo;
+                                    });
+                                  },
                                   onUploadSuccess: (String url) {
-                                    store.upoadPhoto(url);
+                                    // store.upoadPhoto(url); // This line is removed
                                     // Handle the download URL
                                     print('File uploaded: $url');
                                   },
@@ -168,12 +179,90 @@ class _EditStoreState extends State<EditStore> {
                                   padding: const EdgeInsets.only(
                                       left: 50, right: 50),
                                   child: CloudButton(
-                                    width: 60,
-                                    isPrimary: false,
-                                    name: "Update Store",
-                                    onPressed: () => _handleDynamicUpdate(
-                                        docId, originalData),
-                                  ),
+                                      width: 60,
+                                      isPrimary: false,
+                                      name: "Update Store",
+                                      onPressed: () async {
+                                        String? downloadUrl;
+                                        if (_cachedMediaPath != null &&
+                                            _cachedFileName != null &&
+                                            isImageFile(_cachedFileName!) &&
+                                            !_isVideo) {
+                                          try {
+                                            downloadUrl =
+                                                await MediaUploaderHelper
+                                                    .uploadToFirebaseStorage(
+                                              localPath: _cachedMediaPath!,
+                                              fileName: _cachedFileName!,
+                                              storageFolder: 'business',
+                                              isVideo: false,
+                                              onProgress: (progress) {
+                                                // Optionally update UI
+                                              },
+                                            );
+                                          } catch (e) {
+                                            debugPrint('Upload failed: $e');
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              const SnackBar(
+                                                  content: Text(
+                                                      'Image upload failed. Please try again.')),
+                                            );
+                                            return; // Do not proceed to save Firestore
+                                          }
+                                        }
+
+                                        // Prepare updated fields
+                                        final Map<String, dynamic>
+                                            updatedFields = {};
+                                        if (downloadUrl != null &&
+                                            downloadUrl.isNotEmpty) {
+                                          updatedFields['photoUrl'] =
+                                              downloadUrl;
+                                        }
+                                        if (_businessName.text.isNotEmpty)
+                                          updatedFields["businessName"] =
+                                              _businessName.text;
+                                        if (_businessPhone.text.isNotEmpty)
+                                          updatedFields["businessPhone"] =
+                                              _businessPhone.text;
+                                        if (_businessAdress.text.isNotEmpty)
+                                          updatedFields["businesaddress"] =
+                                              _businessAdress.text;
+                                        if (_city.text.isNotEmpty)
+                                          updatedFields["city"] = _city.text;
+                                        if (_workingHours.text.isNotEmpty)
+                                          updatedFields["workingHours"] =
+                                              _workingHours.text;
+                                        if (_webAdress.text.isNotEmpty)
+                                          updatedFields["webAddress"] =
+                                              _webAdress.text;
+
+                                        // Update Firestore
+                                        if (updatedFields.isNotEmpty) {
+                                          await FirebaseFirestore.instance
+                                              .collection('Stores')
+                                              .doc(docId)
+                                              .update(updatedFields);
+                                          if (mounted) {
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              const SnackBar(
+                                                  content: Text(
+                                                      'Store updated successfully!')),
+                                            );
+                                          }
+                                        } else {
+                                          if (mounted) {
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              const SnackBar(
+                                                  content: Text(
+                                                      'No changes to update.')),
+                                            );
+                                          }
+                                        }
+                                      }),
                                 ),
                               ],
                             ),
@@ -204,17 +293,30 @@ class _EditStoreState extends State<EditStore> {
         (validators.isWebValid || _webAdress.text.isEmpty); // Web is optional
   }
 
-  void _handleSubmit(dynamic store, BuildContext context) async {
-    try {
-      await store.getLocationPro();
-      await store.saveUserBusiness();
-      // if (mounted) {
-      // context.go('/ProductType');
-      // }
-    } catch (e) {
-      debugPrint('Error saving business: $e');
-    }
-  }
+  // Future<void> _handleSubmit(dynamic store) async {
+  // if (_cachedMediaPath != null && _cachedFileName != null) {
+  // final downloadUrl = await MediaUploaderHelper.uploadToFirebaseStorage(
+  // localPath: _cachedMediaPath!,
+  // fileName: _cachedFileName!,
+  // storageFolder: 'business',
+  // isVideo: _isVideo,
+  // onProgress: (progress) {
+  //    Optionally update UI
+  // },
+  // );
+  //  Use downloadUrl as needed, e.g. store.upoadPhoto(downloadUrl);
+  // store.(downloadUrl);
+  // }
+  // try {
+  // await store.getLocationPro();
+  // await store.saveUserBusiness();
+  // if (mounted) {
+  // context.go('/ProductType');
+  // }
+  // } catch (e) {
+  // debugPrint('Error saving business: $e');
+  // }
+  // }
 
   void _handleDynamicUpdate(
       String docId, Map<String, dynamic> originalData) async {
@@ -295,6 +397,14 @@ class _EditStoreState extends State<EditStore> {
       expandedHeight: 50,
     );
   }
+}
+
+bool isImageFile(String fileName) {
+  final ext = fileName.toLowerCase();
+  return ext.endsWith('.jpg') ||
+      ext.endsWith('.jpeg') ||
+      ext.endsWith('.png') ||
+      ext.endsWith('.gif');
 }
 
 // class SignOutButton extends ConsumerWidget {
