@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
-import 'product_Row_View.dart';
-import 'product_TextView.dart';
+import 'product_row_view.dart';
+import 'product_text_view.dart' as text_view;
 import 'profile_feed_view.dart';
 
 class ProfileView extends StatelessWidget {
@@ -100,11 +100,12 @@ class _ProfileContentState extends State<_ProfileContent>
                     //  alignment: WrapAlignment.spaceBetween,
                     children: [
                       _buildHeroImage(size, isSmallScreen),
-                      Expanded(child: TextProRowView(searchInfo: store)),
+                      Expanded(
+                          child: text_view.ProductTextView(searchInfo: store)),
                     ],
                   ),
                 ),
-                title: Text(store["businessName"]),
+                title: Text(store['businessName']),
                 centerTitle: true,
                 forceElevated: innerBoxIsScrolled,
                 backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -151,9 +152,9 @@ class _ProfileContentState extends State<_ProfileContent>
 
   Widget _buildHeroImage(Size size, bool isSmallScreen) {
     return Hero(
-      tag: 'store-${widget.storeData.docs[0]["photoUrl"]}',
+      tag: 'store-${widget.storeData.docs[0]['photoUrl']}',
       child: ExtendedImage.network(
-        widget.storeData.docs[0]["photoUrl"],
+        widget.storeData.docs[0]['photoUrl'],
         fit: BoxFit.cover,
         cache: true,
         shape: BoxShape.rectangle,
@@ -205,6 +206,6 @@ class _ErrorProfile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(child: Text("Error loading profile"));
+    return const Center(child: Text('Error loading profile'));
   }
 }

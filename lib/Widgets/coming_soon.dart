@@ -1,30 +1,85 @@
-import 'package:clowdstores/Widgets/adaptive_appbar.dart';
-import 'package:clowdstores/Widgets/button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'text-styles.dart';
+import '../helpers/localization_helper.dart';
+import 'button.dart';
+import 'text_styles.dart';
 
-class ComingSoon extends StatelessWidget {
+class ComingSoon extends ConsumerWidget {
   const ComingSoon({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: appBarColor,
-      title: Text(
-        "Coming soon",
-        style: appBarTitle,
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      appBar: AppBar(
+        title: Text(ref.l((localizations) => localizations.comingSoon)),
+        backgroundColor: Colors.blue,
+        foregroundColor: Colors.white,
       ),
-      content: Text(
-        "Coming soon in the next update",
-        style: bodyLarge.copyWith(color: Colors.white),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.construction,
+              size: 100,
+              color: Colors.orange[400],
+            ),
+            const SizedBox(height: 24),
+            Text(
+              ref.l((localizations) => localizations.comingSoon),
+              style: const TextStyle(
+                fontSize: 32,
+                fontWeight: FontWeight.bold,
+                color: Colors.blue,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              ref.l((localizations) => localizations.weAreWorkingHard),
+              style: TextStyle(
+                fontSize: 18,
+                color: Colors.grey[600],
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 32),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.blue[50],
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.blue[200]!),
+              ),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    size: 48,
+                    color: Colors.blue[600],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    ref.l((localizations) => localizations.stayTuned),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.blue[700],
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class Exption extends StatelessWidget {
+class Exption extends ConsumerWidget {
   final String erorr;
   const Exption({
     super.key,
@@ -32,23 +87,24 @@ class Exption extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return AlertDialog(
-      backgroundColor: appBarColor,
+      backgroundColor: Colors.blue,
       title: Text(
-        "Something went wrong",
-        style: appBarTitle,
+        ref.l((localizations) => localizations.somethingWentWrong),
+        style:
+            const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
       ),
       content: Text(
         erorr,
-        style: bodyLarge.copyWith(color: Colors.white),
+        style: const TextStyle(color: Colors.white),
       ),
     );
   }
 }
 
 ///?PostOption//////////////////////////////////////////////
-class PostOption extends StatefulWidget {
+class PostOption extends ConsumerStatefulWidget {
   final String storeId;
   const PostOption({
     super.key,
@@ -56,12 +112,12 @@ class PostOption extends StatefulWidget {
   });
 
   @override
-  State<PostOption> createState() => _PostOptionState();
+  ConsumerState<PostOption> createState() => _PostOptionState();
 }
 
 // final TextEditingController numberController = TextEditingController();
 
-class _PostOptionState extends State<PostOption> {
+class _PostOptionState extends ConsumerState<PostOption> {
   @override
   Widget build(BuildContext context) {
     return Consumer(builder: (context, ref, child) {
@@ -70,7 +126,7 @@ class _PostOptionState extends State<PostOption> {
       return Dialog(
         backgroundColor: Colors.white,
         // title: Text(
-        //   "Enter your Phone number",
+        //   'Enter your Phone number',
         //   style: TextStyle(color: Colors.white),
         // ),
         child: SizedBox(
@@ -80,19 +136,20 @@ class _PostOptionState extends State<PostOption> {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               Text(
-                "Edit Post",
+                ref.l((localizations) => localizations.editPost),
                 style: headingMedium.copyWith(color: appBarColor),
               ),
               Text(
-                "Save Post",
+                ref.l((localizations) => localizations.savePost),
                 style: headingMedium.copyWith(color: appBarColor),
               ),
               Text(
-                "Delete Post",
+                ref.l((localizations) => localizations.deletePost),
                 style: headingMedium.copyWith(color: appBarColor),
               ),
-              CloudButton(isPrimary: false,
-                  name: "done",
+              CloudButton(
+                  isPrimary: false,
+                  name: ref.l((localizations) => localizations.done),
                   onPressed: () {
                     //context.push('/');
                     //  order.saveOrder(widget.storeId);
@@ -107,8 +164,20 @@ class _PostOptionState extends State<PostOption> {
 }
 
 // Maintaining for backwards compatibility
-class ClowdSliverAppBar extends AdaptiveSliverAppBar {
-  ClowdSliverAppBar({super.key, super.title});
+class ClowdSliverAppBar extends StatelessWidget {
+  final Widget? title;
+
+  ClowdSliverAppBar({super.key, this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    return SliverAppBar(
+      title: title,
+      pinned: true,
+      backgroundColor: appBarColor,
+      foregroundColor: Colors.white,
+    );
+  }
 
   // Maintain snackbar functionality
   final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =

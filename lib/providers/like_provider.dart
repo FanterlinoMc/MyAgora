@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../../helpers/app_logger.dart';
 
 import '../Models/like_model.dart';
 import '../helpers/change_notifiiers.dart';
@@ -57,7 +58,7 @@ class LikeProvider extends ChangeNotifier {
 
   Future<void> addLike() async {
     if (hasLiked(_currentPostId, _currentUserId)) {
-      debugPrint('Already liked this post');
+      AppLogger.debug('Already liked this post');
       return;
     }
 
@@ -75,7 +76,7 @@ class LikeProvider extends ChangeNotifier {
       _updateLikeCount();
       notifyListeners();
     } catch (e) {
-      debugPrint('Error adding like: $e');
+      AppLogger.debug('Error adding like: $e');
     }
   }
 
@@ -89,7 +90,7 @@ class LikeProvider extends ChangeNotifier {
       _updateLikeCount();
       notifyListeners();
     } catch (e) {
-      debugPrint('Error removing like: $e');
+      AppLogger.debug('Error removing like: $e');
     }
   }
 
@@ -99,3 +100,11 @@ class LikeProvider extends ChangeNotifier {
     notifyListeners();
   }
 }
+
+
+
+
+
+
+
+

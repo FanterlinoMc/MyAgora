@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 //import 'package:flutter_meedu_videoplayer/meedu_player.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../Widgets/text-styles.dart';
+import '../../../Widgets/text_styles.dart';
 import '../../../helpers/streams_providers.dart';
 
 class Post extends StatefulWidget {
@@ -47,17 +47,17 @@ class _PostState extends State<Post> {
                             ListTile(
                               leading: CircleAvatar(
                                 backgroundImage: NetworkImage(
-                                    value.docs[index]["storeProfile"]),
+                                    value.docs[index]['storeProfile']),
                               ),
                               title: Column(
                                 children: [
                                   Text(
-                                    value.docs[index]["storeName"],
+                                    value.docs[index]['storeName'],
                                     style:
                                         cardTitle.copyWith(color: appBarColor),
                                   ),
                                   Text(
-                                    value.docs[index]["postCategory"],
+                                    value.docs[index]['postCategory'],
                                     style:
                                         bodyMedium.copyWith(color: appBarColor),
                                   ),
@@ -70,14 +70,14 @@ class _PostState extends State<Post> {
                             ),
                             Padding(
                               padding: const EdgeInsets.all(8.0),
-                              child: Text(value.docs[index]["postContent"]),
+                              child: Text(value.docs[index]['postContent']),
                             ),
                             ExtendedImage.network(
-                              value.docs[index]["postImage"],
+                              value.docs[index]['postImage'],
                             ),
-                            // value.docs[index]["isVideo"]
+                            // value.docs[index]['isVideo']
                             //     ? ExtendedImage.network(
-                            //         value.docs[index]["videoUrl"],
+                            //         value.docs[index]['videoUrl'],
                             //       )
                             //     : Center(
                             //         child: AspectRatio(
@@ -85,13 +85,13 @@ class _PostState extends State<Post> {
                             //                 _videoPlayerController
                             //                     .value.aspectRatio,
                             //             child: VideoPlayer(value
-                            //                 .docs[index]["postImage"])
+                            //                 .docs[index]['postImage'])
                             //             // VideoPlayer(
                             //             //   _controller =
                             //             //       VideoPlayerController
                             //             //           .networkUrl(
                             //             //     Uri.parse(value.docs[index]
-                            //             //         ["postImage"]),
+                            //             //         ['postImage']),
                             //             //   ),
                             //             // ),
                             //             ),
@@ -122,43 +122,43 @@ class _PostState extends State<Post> {
                                           onPressed: () {
                                             //!change the button functionality
                                             // cart.chnageProductName(value
-                                            //     .docs[index]["name"]);
+                                            //     .docs[index]['name']);
                                             // cart.chnageProductPrice(
                                             //     value.docs[index]
-                                            //         ["price"]);
+                                            //         ['price']);
 
                                             // cart.chnageProductproductPhotoUrl(
                                             //     value.docs[index]
-                                            //         ["photoUrl"]);
+                                            //         ['photoUrl']);
                                             // cart
                                             //     .chnageUserName(
                                             //       value.docs[index]
-                                            //           ["storeName"],
+                                            //           ['storeName'],
                                             //     )
                                             //     .toString();
                                             // // cart.chnageStoreNumber(
-                                            // //     value.docs[index]["storeNumber"]);
+                                            // //     value.docs[index]['storeNumber']);
                                             // cart.chnagestoreId(
                                             //     value.docs[index]
-                                            //         ["storeId"]);
+                                            //         ['storeId']);
                                             // cart.chnageProductId(
                                             //     value.docs[index]
-                                            //         ["productId"]);
+                                            //         ['productId']);
                                             // cart.chnageProductType(
                                             //     value.docs[index]
-                                            //         ["productType"]);
+                                            //         ['productType']);
                                             // cart.saveCart();
                                           },
                                           icon: const Icon(
                                             Icons.add_shopping_cart_outlined,
                                             size: 25,
                                           )),
-                                      const Text("Add to Cart"),
+                                      const Text('Add to Cart'),
                                     ],
                                   ),
                                   Row(
                                     children: [
-                                      const Text("shear"),
+                                      const Text('shear'),
                                       IconButton(
                                           onPressed: () {},
                                           icon: const Icon(
@@ -182,9 +182,16 @@ class _PostState extends State<Post> {
           loading: () {
             return const Center(child: CircularProgressIndicator());
           },
-          error: (value, stack) => const Center(child: Text("error")),
+          error: (value, stack) => const Center(child: Text('error')),
         );
       },
     );
   }
 }
+
+
+
+
+
+
+

@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../helpers/app_logger.dart';
+
 // =============================================================================
 // LIGHTWEIGHT REELS VIDEO PLAYER ARCHITECTURE
 // =============================================================================
@@ -219,7 +221,7 @@ class _VideoReelsPlayerState extends ConsumerState<VideoReelsPlayer>
         _maintainControllerLimit();
       } catch (e) {
         // Silently handle preload errors
-        debugPrint('Preload failed for index $index: $e');
+        AppLogger.debug('Preload failed for index $index: $e');
       }
     }
   }
@@ -230,7 +232,7 @@ class _VideoReelsPlayerState extends ConsumerState<VideoReelsPlayer>
     });
     _controlsTimer?.cancel();
     _controlsTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted) {
+      if (context.mounted) {
         setState(() {
           _showControls = false;
         });
@@ -347,7 +349,7 @@ class _VideoReelsPlayerState extends ConsumerState<VideoReelsPlayer>
   Widget _buildVideoPage(int index) {
     final post = widget.posts[index];
     final postData = post.data() as Map<String, dynamic>?;
-    final videoUrl = postData?['postVideo'] as String?;
+    // Removed unused videoUrl variable
     final thumbnailUrl = postData?['postImage'] as String?;
 
     // Check if we have an active controller for this index
@@ -407,7 +409,7 @@ class _VideoReelsPlayerState extends ConsumerState<VideoReelsPlayer>
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.6),
+                color: Colors.black.withValues(alpha: 0.6),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -435,10 +437,10 @@ class _VideoReelsPlayerState extends ConsumerState<VideoReelsPlayer>
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              Colors.black.withOpacity(0.3),
+              Colors.black.withValues(alpha: 0.3),
               Colors.transparent,
               Colors.transparent,
-              Colors.black.withOpacity(0.5),
+              Colors.black.withValues(alpha: 0.5),
             ],
           ),
         ),
@@ -602,7 +604,7 @@ class _VideoReelsPlayerState extends ConsumerState<VideoReelsPlayer>
 
   Widget _buildLoadingIndicator() {
     return Container(
-      color: Colors.black.withOpacity(0.5),
+      color: Colors.black.withValues(alpha: 0.5),
       child: const Center(
         child: CircularProgressIndicator(color: Colors.white),
       ),
@@ -611,7 +613,7 @@ class _VideoReelsPlayerState extends ConsumerState<VideoReelsPlayer>
 
   Widget _buildErrorOverlay() {
     return Container(
-      color: Colors.black.withOpacity(0.8),
+      color: Colors.black.withValues(alpha: 0.8),
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -660,7 +662,7 @@ class VideoControllerWrapper {
 
   // Performance tracking
   DateTime _lastAccess = DateTime.now();
-  int _accessCount = 0;
+  // Removed unused _accessCount field
   Completer<void>? _initializationCompleter;
 
   VideoControllerWrapper({
@@ -768,7 +770,7 @@ class VideoControllerWrapper {
 
   void updateAccess() {
     _lastAccess = DateTime.now();
-    _accessCount++;
+    // Removed _accessCount increment
   }
 
   void dispose() {
@@ -785,7 +787,7 @@ class VideoControllerWrapper {
       _controller?.dispose();
       _controller = null;
     } catch (e) {
-      debugPrint('Error disposing video controller: $e');
+      AppLogger.debug('Error disposing video controller: $e');
     }
   }
 }

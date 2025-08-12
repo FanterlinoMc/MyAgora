@@ -5,16 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
-import '../../Widgets/text-styles.dart';
-import '../categroise/views/content_main_screen.dart';
+import '../../Widgets/text_styles.dart';
+import '../../helpers/localization_helper.dart';
 import '../pages/StoerViews/stores.dart';
 import '../store/products/product_suggestion.dart';
 
-class ShoppingFeedWeb extends StatelessWidget {
+class ShoppingFeedWeb extends ConsumerWidget {
   const ShoppingFeedWeb({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final Size size = MediaQuery.of(context).size;
     bool isScreenWide = MediaQuery.of(context).size.width >= 1200;
     return Scaffold(
@@ -62,7 +62,9 @@ class ShoppingFeedWeb extends StatelessWidget {
             loading: () {
               return const Center(child: CircularProgressIndicator());
             },
-            error: (value, stack) => const Center(child: Text("error")),
+            error: (value, stack) {
+              return Center(child: Text(ref.l((localizations) => localizations.error ?? 'Error')));
+            },
           );
         },
       ),

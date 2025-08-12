@@ -10,7 +10,7 @@ class ProductSuggestonPro extends StatefulWidget {
   final String pro;
   const ProductSuggestonPro({
     super.key,
-    this.pro = "Selcet",
+    this.pro = 'Selcet',
     //  required this.storeId,
   });
 
@@ -27,17 +27,17 @@ class _ProductSuggestonPro extends State<ProductSuggestonPro> {
 
     for (var doc in snapshot.docs) {
       // Add all product types from each document to the set
-      if (doc["productType0"] != null &&
-          doc["productType0"].toString().isNotEmpty) {
-        uniqueTypes.add(doc["productType0"]);
+      if (doc['productType0'] != null &&
+          doc['productType0'].toString().isNotEmpty) {
+        uniqueTypes.add(doc['productType0']);
       }
-      if (doc["productType1"] != null &&
-          doc["productType1"].toString().isNotEmpty) {
-        uniqueTypes.add(doc["productType1"]);
+      if (doc['productType1'] != null &&
+          doc['productType1'].toString().isNotEmpty) {
+        uniqueTypes.add(doc['productType1']);
       }
-      if (doc["productType2"] != null &&
-          doc["productType2"].toString().isNotEmpty) {
-        uniqueTypes.add(doc["productType2"]);
+      if (doc['productType2'] != null &&
+          doc['productType2'].toString().isNotEmpty) {
+        uniqueTypes.add(doc['productType2']);
       }
     }
 
@@ -67,7 +67,7 @@ class _ProductSuggestonPro extends State<ProductSuggestonPro> {
                         name: uniqueProductTypes[index],
                         onPressed: () {
                           WriteCache.setString(
-                            key: "proType",
+                            key: 'proType',
                             value: uniqueProductTypes[index],
                           );
                           return ref.refresh(getRandomProduct);
@@ -79,10 +79,17 @@ class _ProductSuggestonPro extends State<ProductSuggestonPro> {
             loading: () => const SizedBox.shrink(),
             error: (value, erorr) {
               return const Center(
-                child: Text("No data available"),
+                child: Text('No data available'),
               );
             });
       }),
     );
   }
 }
+
+
+
+
+
+
+

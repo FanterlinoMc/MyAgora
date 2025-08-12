@@ -10,6 +10,7 @@ import '../../../Widgets/grid_delegate.dart';
 import '../../../Widgets/productdropdown.dart';
 import '../../../Widgets/shimmer_loading.dart';
 import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
 
 const double kFixedCardWidth = 120.0;
@@ -18,7 +19,7 @@ const double kSpacing = 10.0;
 const double kBorderRadius = 12.0;
 const double kCardElevation = 3.0;
 
-class ProductSuggestion extends StatelessWidget {
+class ProductSuggestion extends ConsumerWidget {
   final Axis? scrollDirection;
   final int? girdCount;
   final double? aspectRatio;
@@ -30,25 +31,23 @@ class ProductSuggestion extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Consumer(
-      builder: (context, ref, _) {
-        final products = ref.watch(getRandomProduct);
-        return products.when(
-          data: (snapshot) => _ProductList(
-            snapshot: snapshot,
-            scrollDirection: scrollDirection ?? Axis.vertical,
-            giredCount: girdCount,
-            aspectRatio: aspectRatio,
-          ),
-          loading: () => ShimmerProductGrid(
-            scrollDirection: scrollDirection ?? Axis.vertical,
-            width: scrollDirection == Axis.horizontal ? 120 : kFixedCardWidth,
-            height: scrollDirection == Axis.horizontal ? 180 : kFixedCardHeight,
-          ),
-          error: (_, __) => const Center(child: Text("No data")),
-        );
-      },
+  Widget build(BuildContext context, WidgetRef ref) {
+    final products = ref.watch(getRandomProduct);
+    return products.when(
+      data: (snapshot) => _ProductList(
+        snapshot: snapshot,
+        scrollDirection: scrollDirection ?? Axis.vertical,
+        giredCount: girdCount,
+        aspectRatio: aspectRatio,
+      ),
+      loading: () => ShimmerProductGrid(
+        scrollDirection: scrollDirection ?? Axis.vertical,
+        width: scrollDirection == Axis.horizontal ? 120 : kFixedCardWidth,
+        height: scrollDirection == Axis.horizontal ? 180 : kFixedCardHeight,
+      ),
+      error: (_, __) => Center(
+          child: Text(
+              ref.l((localizations) => localizations.noData ?? 'No data'))),
     );
   }
 }
@@ -187,17 +186,18 @@ class _ProductCard extends ConsumerWidget {
                         child: InkWell(
                             onTap: () {
                               final router = ref.read(cacheState);
-                              router
-                                  .chanageCollectionName(document["storeId"]);
-                              router.chanageDocId(document["productId"]);
+                              router.chanageCollectionName(document['storeId']);
+                              router.chanageDocId(document['productId']);
                               router.routeSates();
-                              context.push('/DetaliPage');
+                              if (context.mounted) {
+                                context.push('/DetaliPage');
+                              }
                             },
-                            child: buildProductImage()),
+                            child: buildProductImage(ref)),
                       ),
                       Padding(
                         padding: const EdgeInsets.all(10),
-                        child: buildProductInfo(context, isSmall),
+                        child: buildProductInfo(context, isSmall, ref),
                       ),
                     ],
                   ),
@@ -210,12 +210,13 @@ class _ProductCard extends ConsumerWidget {
     );
   }
 
-  Widget buildProductImage() {
+  Widget buildProductImage(WidgetRef ref) {
     return InkWell(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: ExtendedImage.network(
-          document["photoUrl"] ?? "No Info",
+          document['photoUrl'] ??
+              ref.l((localizations) => localizations.noInfo ?? 'No Info'),
           cache: true,
           width: 180,
           height: 270,
@@ -232,7 +233,7 @@ class _ProductCard extends ConsumerWidget {
     // ),
     // image: DecorationImage(
     // image: ExtendedNetworkImageProvider(
-    // document["photoUrl"] ?? "No Info",
+    // document['photoUrl'] ?? 'No Info',
     // cache: true,
     // ),
     // fit: BoxFit.cover,
@@ -241,7 +242,7 @@ class _ProductCard extends ConsumerWidget {
     // );
   }
 
-  Widget buildProductInfo(BuildContext context, bool isSmall) {
+  Widget buildProductInfo(BuildContext context, bool isSmall, WidgetRef ref) {
     final theme = Theme.of(context);
     final titleSize = isSmall ? 12.0 : 14.0;
     final priceSize = isSmall ? 13.0 : 15.0;
@@ -251,7 +252,7 @@ class _ProductCard extends ConsumerWidget {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
-          document["name"],
+          document['name'],
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleSmall?.copyWith(
@@ -260,7 +261,7 @@ class _ProductCard extends ConsumerWidget {
           ),
         ),
         Text(
-          '${document["price"]} EGP',
+          '${document['price']} ${ref.l((localizations) => localizations.egp ?? 'EGP')}',
           style: theme.textTheme.titleMedium?.copyWith(
             fontSize: priceSize,
             color: theme.primaryColor,
@@ -270,12 +271,4 @@ class _ProductCard extends ConsumerWidget {
       ],
     );
   }
-
-
-
-
-
-
-
-
 }

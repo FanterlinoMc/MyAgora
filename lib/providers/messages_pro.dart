@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../helpers/app_logger.dart';
 import 'package:uuid/uuid.dart';
 
 import '../Models/messages_model.dart';
@@ -96,6 +97,19 @@ class MessagesPro extends ChangeNotifier {
         chatRoomModel: userRoom,
       ),
     ]);
+
+    // Trigger notification for the recipient
+    // try {
+    // final notificationService = LocalNotificationService();
+    // await notificationService.triggerNewMessageNotification(
+    // recipientId: senderId,
+    // senderId: _auth?.uid ?? '',
+    // senderName: _name ?? 'User',
+    // messageId: '${_auth?.uid}_${DateTime.now().millisecondsSinceEpoch}',
+    // );
+    // } catch (e) {
+    // AppLogger.debug('Error sending message notification: $e');
+    // }
   }
 
   Future<void> updateRoom({
@@ -177,3 +191,11 @@ class MessagesPro extends ChangeNotifier {
     notifyListeners();
   }
 }
+
+
+
+
+
+
+
+

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../Widgets/text-styles.dart';
+import '../Widgets/text_styles.dart';
 
 class MyCustomSplashScreen extends StatefulWidget {
   const MyCustomSplashScreen({super.key});
@@ -53,7 +53,7 @@ class _MyCustomSplashScreenState extends State<MyCustomSplashScreen>
   }
 
   void _onTextAnimationChange() {
-    if (mounted) {
+    if (context.mounted) {
       setState(() => _textOpacity = 1.0);
     }
   }
@@ -65,11 +65,11 @@ class _MyCustomSplashScreenState extends State<MyCustomSplashScreen>
   }
 
   void _updateFontSize() {
-    if (mounted) setState(() => _fontSize = 1.06);
+    if (context.mounted) setState(() => _fontSize = 1.06);
   }
 
   void _updateContainer() {
-    if (mounted) {
+    if (context.mounted) {
       setState(() {
         _containerSize = 2;
         _containerOpacity = 1;
@@ -78,7 +78,9 @@ class _MyCustomSplashScreenState extends State<MyCustomSplashScreen>
   }
 
   void _navigateToMain() {
-    if (mounted) context.go('/NaviBar');
+    if (context.mounted) if (context.mounted) {
+   context.go('/NaviBar');
+ }
   }
 
   @override
@@ -114,7 +116,7 @@ class _MyCustomSplashScreenState extends State<MyCustomSplashScreen>
           duration: _textAnimationDuration,
           opacity: _textOpacity,
           child: Text(
-            "Cloude Storez",
+            'Cloude Storez',
             style: TextStyle(
               color: Colors.white,
               fontSize: _textAnimation.value,
@@ -150,3 +152,10 @@ class _MyCustomSplashScreenState extends State<MyCustomSplashScreen>
     );
   }
 }
+
+
+
+
+
+
+

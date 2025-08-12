@@ -6,57 +6,65 @@ class AppLocalizations {
   static const delegate = _AppLocalizationsDelegate();
   String deviceLanguage = ui.PlatformDispatcher.instance.locale.languageCode;
 
-  // final String? localeName;
-  AppLocalizations(deviceLanguage);
+  AppLocalizations(this.deviceLanguage);
+
+  String get loginRequired =>
+      _localizedValues[deviceLanguage]!['loginRequired']!;
+  String get loginMessage => _localizedValues[deviceLanguage]!['loginMessage']!;
+  String get cancel => _localizedValues[deviceLanguage]!['cancel']!;
+  String get loginSignUp => _localizedValues[deviceLanguage]!['loginSignUp']!;
 
   static final _localizedValues = {
     'en': {
-      'welcomeTitle': ' Welcome to CloudeStorez — Where Your Store Shines!',
-      'welcomeSubtitle1': 'From Egypt, to Egypt: We’re your growth partner! ',
-      'welcomeSubtitle2': "Unified Platform That's Quick and Easy To Use",
-      'welcomeSignUp': "Welcome to Cloude Storez",
-      'loginAsCustomer': 'Logging in as Customer...',
-      'loginAsStore': 'Logging in as Store Owner...',
+      'welcomeTitle': 'Welcome to CloudeStorez — Where Your Store Shines!',
+      'welcomeSubtitle1': 'From Egypt to Egypt: We\'re Your Growth Partner!',
+      'welcomeSubtitle2': 'A unified platform that\'s fast and easy to use',
+      'welcomeSignUp': 'Welcome to Cloude Storez',
+      'loginAsCustomer': 'Logging in as customer...',
+      'loginAsStore': 'Logging in as store owner...',
       'customerButton': 'Customer',
       'storeOwnerButton': 'Store Owner',
       'shopSmart': 'Shop Smart, Shop Local',
       'addProduct': 'Add Product',
       'editProduct': 'Edit Product',
-      'productName': 'Name',
-      'productDescription': 'Description',
-      'enterDescription': 'Enter product description',
+      'productName': 'Product Name',
+      'productDescription': 'Product Description',
+      'enterDescription': 'Enter Description',
       'price': 'Price',
-      'enterPrice': 'Enter price',
+      'enterPrice': 'Enter Price',
       'quantity': 'Quantity',
-      'enterQuantity': 'Enter quantity',
+      'enterQuantity': 'Enter Quantity',
       'visitStore': 'Visit Store',
       'addToCart': 'Add to Cart',
       'checkout': 'Checkout',
-      'savingProduct': 'Saving product...',
-      'fillFields': 'Please fill all required fields correctly',
+      'savingProduct': 'Saving Product...',
+      'fillFields': 'Please fill in all fields',
       'businessPhone': 'Business Phone',
-      'enterPhone': 'Enter phone number',
+      'enterPhone': 'Enter Phone',
       'businessAddress': 'Business Address',
-      'enterAddress': 'Enter business address',
+      'enterAddress': 'Enter Address',
       'city': 'City',
-      'enterCity': 'Enter city name',
+      'enterCity': 'Enter City',
       'workingHours': 'Working Hours',
-      'enterHours': 'Ex: 9:00 AM - 5:00 PM',
+      'enterHours': 'Enter Hours',
       'webAddress': 'Web Address',
-      'enterWeb': 'https://example.com (Optional)',
+      'enterWeb': 'Enter Web',
       'more': 'More',
       'categories': 'Categories',
+      'activeLife': 'Active Life',
+      'artEntertainment': 'Art & Entertainment',
+      'beautySpas': 'Beauty & Spas',
       'fashion': 'Fashion',
       'techStores': 'Tech Stores',
       'pets': 'Pets',
       'cinema': 'Cinema',
       'hotAndNew': 'Hot & New',
       'healthMedical': 'Health & Medical',
-      'homeRepair': 'Home Repair & Services',
+      'homeRepair': 'Home & Repair',
       'hotelTravel': 'Hotel & Travel',
       'localFlavor': 'Local Flavor',
       'restaurant': 'Restaurant',
-      'eventPlanning': 'Event Planning & Services',
+      'eventPlanning': 'Event Planning',
       'orders': 'Orders',
       'myOrder': 'My Order',
       'cart': 'Cart',
@@ -64,44 +72,145 @@ class AppLocalizations {
       'chats': 'Chats',
       'chatList': 'Chat List',
       'typeMessage': 'Type a message...',
-      'noMessages': 'No messages yet. Start the conversation!',
+      'noMessages': 'No messages yet',
       'recentActivity': 'Recent Activity',
       'about': 'About',
       'review': 'Review',
       'location': 'Location',
       'trackOrder': 'Track Order',
       'details': 'Details',
-      'noStores': 'No stores available in this category',
+      'noStores': 'No stores found',
       'refresh': 'Refresh',
       'dismiss': 'Dismiss',
       'error': 'Error',
-      'errorLoading': 'Error loading chats',
+      'errorLoading': 'Error loading data',
+      'errorLoadingNotifications': 'Error loading notifications',
       'myCart': 'My Cart',
       'storeName': 'Store Name',
-      'currency': 'EGP',
+      'currency': 'Currency',
       'noImage': 'No Image',
-      'appTitle': 'Clowdstores',
-      'searchHint': 'Search nearby stores...',
-      'searcProducthHint': 'Search for products...',
+      'appTitle': 'CloudeStorez',
+      'searchHint': 'Search for products, brands, categories...',
       'nearbyStores': 'Nearby Stores',
       'storeDetails': 'Store Details',
-      'noStoresFound': 'No stores found nearby',
-      'noProductFound': 'No products found nearby',
-      'errorOccurred': 'An error occurred',
-      'tryAgain': 'Try Again',
-      'loading': 'Loading...',
-      'distance': '{distance} km',
-      "activeLife": "Active Life",
-      "artEntertainment": "Art & Entertainment",
-      "beautySpas": "Beauty & Spas",
-      "favouredProducts": "favoured Products",
-      "favouredStores": "favoured Stores",
+      'retry': 'Retry',
+      'noNotificationsDescription':
+          'You\'ll see notifications here when you receive new orders or messages',
+      'markAllAsRead': 'Mark All as Read',
+      'unreadNotification': '1 unread notification',
+      'unreadNotifications': '{count} unread notifications',
+      'addSomeProductsToGetStarted': 'Add some products to get started!',
+      'unreadNotificationCount':
+          '{count} unread notification{count == 1 ? "" : "s"}',
+      'date': 'Date: {date}',
+      'totalOrders': 'Total Orders: {count}',
+      'totalMessages': 'Total Messages: {count}',
+      'newOrders': 'New Orders',
+      'newMessages': 'New Messages',
+      'orderStatusUpdates': 'Order Status Updates',
+      'dailySummaries': 'Daily Summaries',
+      'readNotifications': 'Read Notifications',
+      'addressNotFound': 'Address not found',
+      'selectedLocation': 'Selected Location',
+      'storeLocation': 'Store Location',
+      'noName': 'No Name',
+      'noPrice': 'No Price',
+      'noDescription': 'No Description',
+      'noInfo': 'No Info',
+      'egp': 'EGP',
+      'missingRequiredChatData': 'Missing required chat data',
+      'user': 'User',
+      'localNotificationSystemTest': 'Local Notification System Test',
+      'loggedInAs': 'Logged in as: {email}',
+      'testNewOrderNotification': 'Test New Order Notification',
+      'testNewMessageNotification': 'Test New Message Notification',
+      'testOrderStatusUpdate': 'Test Order Status Update',
+      'testDailySummaryNotification': 'Test Daily Summary Notification',
+      'newOrder': 'New Order',
+      'orderStatus': 'Order Status',
+      'newMessage': 'New Message',
+      'dailySummary': 'Daily Summary',
+      'welcomeToClowdStores': 'Welcome to ClowdStores',
+      'shopWorldsBestBrands': 'Shop the world\'s best brands',
+      'searchForProductsBrandsCategories':
+          'Search for products, brands, categories...',
+      'enterYourName': 'Enter your name',
+      'nameIsRequired': 'Name is required',
+      'name': 'Name',
+      'pleaseEnterYourName': 'Please enter your name',
+      'enterYourPhoneNumber': 'Enter your phone number',
+      'enterYourDeliveryAddress': 'Enter your delivery address',
+      'enterYourCompleteAddress': 'Enter your complete address',
+      'defaultCity': 'Default City',
+      'clearAddress': 'Clear Address',
+      'useCurrentLocation': 'Use Current Location',
+      'pleaseEnterYourAddress': 'Please enter your address',
+      'distance': 'Distance',
+      'confirmOrder': 'Confirm Order',
+      'feed': 'Feed',
+      'products': 'Products',
+      'dashboard': 'Dashboard',
+      'share': 'Share',
+      'phoneNumber': 'Phone Number',
+      'checkOut': 'CheckOut',
+      'confirm': 'Confirm',
+      'featured': 'Featured',
+      'featuredProduct': 'Featured Product {index}',
+      'amazingDealOnTopBrands': 'Amazing deal on top brands!',
+      'pleaseCompleteFollowingSteps': 'Please complete the following steps:',
+      'productPrice': 'Product Price',
+      'deliveryFee': 'Delivery Fee',
+      'totalAmount': 'Total Amount',
+      'viewAllComments': 'View all {count} comments',
+      'timeAgo': '{time} ago',
+      'order': 'Order',
+      'deliveryTo': 'Delivery to',
+      'noOrdersYet': 'No orders yet',
+      'cardHolderName': 'Card Holder Name',
+      'pleaseEnterCardHolderName': 'Please enter card holder name',
+      'cardNumber': 'Card Number',
+      'pleaseEnterCardNumber': 'Please enter card number',
+      'validUntil': 'Valid Until',
+      'pleaseEnterExpiryDate': 'Please enter expiry date',
+      'cvc': 'CVC',
+      'pleaseEnterCvc': 'Please enter CVC',
+      'saveCardDataForFuturePayments': 'Save card data for future payments',
+      'personalInformation': 'Personal Information',
+      'fullName': 'Full Name',
+      'pleaseEnterYourPhoneNumber': 'Please enter your phone number',
+      'pleaseEnterYourDeliveryAddress': 'Please enter your delivery address',
+      'deliveryAddress': 'Delivery Address',
+      'viewOnMap': 'View on Map',
+      'confirmedAddress': 'Confirmed Address',
+      'estimatedDistance': 'Estimated Distance',
+      'active': 'Active',
+      // duplicates removed (defined above)
+      'addProducts': 'Add Products',
+      'editProfile': 'Edit Profile',
+      'post': 'Post',
+      'signIn': 'Sign In',
+      'manageYourBusinessAndProducts': 'Manage your business and products',
+      'discoverAndShopAmazingProducts': 'Discover and shop amazing products',
+      'authenticationRequired':
+          'Authentication required. Please sign in first.',
+      'settingUpCustomerAccount': 'Setting up customer account...',
+      'settingUpStoreAccount': 'Setting up store owner account...',
+      'welcomeCustomer': 'Welcome! You are now a customer.',
+      'welcomeStoreOwner': 'Welcome! You are now a store owner.',
+      'errorPrefix': 'Error: ',
+      'ok': 'OK',
+      'item': 'item',
+      'items': 'items',
+      'noCheckoutDataFound': 'No checkout data found',
+      'pending': 'Pending',
+      'unknownStore': 'Unknown Store',
+      'deliveryInformation': 'Delivery Information',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بكم في CloudeStorez — حيث يتألق متجركم!',
       'welcomeSubtitle1': 'من مصر إلى مصر: نحن شريككم في النمو!',
       'welcomeSubtitle2': 'منصة موحدة سريعة وسهلة الاستخدام',
-      'welcomeSignUp': "مرحبًا بك في Cloude Storez",
+      'welcomeSignUp': 'مرحبًا بك في Cloude Storez',
       'loginAsCustomer': 'جاري تسجيل الدخول كعميل...',
       'loginAsStore': 'جاري تسجيل الدخول كصاحب متجر...',
       'customerButton': 'عميل',
@@ -163,6 +272,7 @@ class AppLocalizations {
       'dismiss': 'إغلاق',
       'error': 'خطأ',
       'errorLoading': 'خطأ في تحميل المحادثات',
+      'errorLoadingNotifications': 'خطأ في تحميل الإشعارات',
       'myCart': 'سلة المشتريات',
       'storeName': 'اسم المتجر',
       'currency': 'ج.م',
@@ -178,11 +288,254 @@ class AppLocalizations {
       'tryAgain': 'حاول مرة أخرى',
       'loading': 'جارٍ التحميل...',
       'distance': '{distance} كم',
-      "activeLife": "الحياة النشطة",
-      "artEntertainment": "الفن والترفيه",
-      "beautySpas": "الجمال والمنتجعات",
-      "favouredProducts": "المنتجات المفضلة",
-      "favouredStores": "المتجر المفضلة",
+      'activeLife': 'الحياة النشطة',
+      'artEntertainment': 'الفن والترفيه',
+      'beautySpas': 'الجمال والمنتجعات الصحية',
+      'favouredProducts': 'المنتجات المفضلة',
+      'favouredStores': 'المتاجر المفضلة',
+      'notifications': 'الإشعارات',
+      'markAllAsRead': 'تحديد كل مقروء',
+      'filters': 'المرشحات',
+      'settings': 'الإعدادات',
+      'notificationSettings': 'إعدادات الإشعارات',
+      'notificationTypes': 'أنواع الإشعارات',
+      'notificationPreferences': 'تفضيلات الإشعارات',
+      'newOrdersSubtitle': 'احصل على إشعارات عند قيام العملاء بوضع طلبات جديدة',
+      'newMessagesSubtitle': 'احصل على إشعارات عند إرسال العملاء رسائل',
+      'orderStatusUpdatesSubtitle': 'احصل على إشعارات عند تغيير حالة الطلب',
+      'dailySummarySubtitle': 'احصل على ملخص يومي للطلبات والرسائل',
+      'sound': 'الصوت',
+      'soundSubtitle': 'تشغيل الصوت للإشعارات',
+      'vibration': 'الاهتزاز',
+      'vibrationSubtitle': 'اهتزاز للإشعارات',
+      'newOrderReceived': 'تم استلام طلب جديد',
+      'newMessageFrom': 'رسالة جديدة من {senderName}',
+      'orderStatusUpdated': 'تم تحديث حالة الطلب',
+      'dailySummaryTitle': 'الملخص اليومي',
+      'orderNumber': 'الطلب #{orderNumber}',
+      'noOrdersYet': 'لا توجد طلبات حتى الآن',
+      'processing': 'قيد المعالجة',
+      'shipped': 'تم الشحن',
+      'delivered': 'تم التوصيل',
+      'cancelled': 'تم الإلغاء',
+      'from': 'من: {storeName}',
+      'shoppingFeed': 'تغذية التسوق',
+      'productDiscovery': 'اكتشاف المنتجات',
+      'selectDeliveryLocation': 'اختر موقع التوصيل',
+      'selectedLocation': 'الموقع المحدد',
+      'storeLocation': 'موقع المتجر',
+      'editProducts': 'تعديل المنتجات',
+      'myOrders': 'طلباتي',
+      'commentFeatureComingSoon': 'ميزة التعليقات قادمة قريباً!',
+      'shareFeatureComingSoon': 'ميزة المشاركة قادمة قريباً!',
+      'comingSoon': 'قادم قريباً',
+      'comingSoonMessage': 'قادم قريباً في التحديث القادم',
+      'editPost': 'تعديل المنشور',
+      'savePost': 'حفظ المنشور',
+      'deletePost': 'حذف المنشور',
+      'done': 'تم',
+      'profileError': 'خطأ في الملف الشخصي',
+      'selectProductCategory': 'اختر فئة المنتج',
+      'noDataAvailable': 'لا توجد بيانات متاحة',
+      'privacyPolicy': 'سياسة الخصوصية',
+      'signInCancelled': 'تم إلغاء تسجيل الدخول',
+      'signInFailed': 'فشل تسجيل الدخول: لم يتم استلام معرف المستخدم',
+      'welcomeUser': 'مرحباً، {userName}!',
+      'signInError': 'خطأ في تسجيل الدخول: {error}',
+      'noProductsAvailable': 'لا توجد منتجات متاحة',
+      'imageUploadFailed': 'فشل تحميل الصورة. يرجى المحاولة مرة أخرى.',
+      'nameRequired': 'الاسم مطلوب.',
+      'priceRequired': 'السعر مطلوب.',
+      'priceValidNumber': 'يجب أن يكون السعر رقماً صحيحاً.',
+      'quantityValidInteger': 'يجب أن تكون الكمية رقماً صحيحاً.',
+      'noProductDataFound': 'لم يتم العثور على بيانات المنتج.',
+      'fillMissingInfo': 'املأ المعلومات المفقودة',
+      'storeUpdatedSuccessfully': 'تم تحديث المتجر بنجاح!',
+      'noChangesToUpdate': 'لا توجد تغييرات للتحديث.',
+      'savingBusinessDetails': 'جاري حفظ تفاصيل عملك...',
+      'businessSavedSuccessfully': 'تم حفظ العمل بنجاح!',
+      'signedOutSuccessfully': 'تم تسجيل الخروج بنجاح',
+      'errorSigningOut': 'خطأ في تسجيل الخروج: {error}',
+      'noPostsFound': 'لم يتم العثور على منشورات.',
+      'unableToLoadProducts': 'غير قادر على تحميل المنتجات',
+      'notificationTest': 'اختبار الإشعارات',
+      'manageYourBusiness': 'إدارة عملك ومنتجاتك',
+      'discoverAndShop': 'اكتشف وتسوق منتجات مذهلة',
+      'orderFrom': 'طلب من {customerName}: {productSummary}',
+      'orderStatusBody': 'طلبك #{orderId} من {storeName} أصبح الآن {status}',
+      'dailySummaryBody':
+          'لقد تلقيت {totalOrders} طلبات جديدة و {totalMessages} رسائل جديدة اليوم',
+      'navigateToOrder': 'انتقل إلى الطلب',
+      'navigateToChat': 'انتقل إلى المحادثة',
+      'allNotificationsMarkedAsRead': 'تم تحديد جميع الإشعارات كمقروءة',
+      'orderNotifications': 'إشعارات الطلبات',
+      'communication': 'التواصل',
+      'summaryNotifications': 'إشعارات الملخص',
+      'resetToDefaults': 'إعادة تعيين إلى الافتراضي',
+      'noNotificationsYet': 'لا توجد إشعارات حتى الآن',
+      'markAsRead': 'تحديد كمقروء',
+      'delete': 'حذف',
+      'mark_read': 'تحديد كمقروء',
+      'justNow': 'الآن',
+      'minutesAgo': 'منذ {minutes} دقيقة',
+      'hoursAgo': 'منذ {hours} ساعة',
+      'daysAgo': 'منذ {days} يوم',
+      'retry': 'حاول مرة أخرى',
+      'testNotification': 'اختبار الإشعارات',
+      'pleaseLogInToTestNotifications': 'الرجاء تسجيل الدخول لاختبار الإشعارات',
+      'testNotificationSent': 'تم إرسال الإشعار بنجاح! يرجى التحقق من جهازك.',
+      'errorSendingTestNotification': 'فشل إرسال الإشعار: {error}',
+      'testFCMNotification': 'اختبار الإشعارات FCM',
+      'somethingWentWrong': 'حدث خطأ ما',
+      'noData': 'لا توجد بيانات',
+      'updateAddress': 'تحديث العنوان',
+      'noProductsFound': 'لم يتم العثور على منتجات',
+      'deleteProduct': 'حذف المنتج',
+      'areYouSureYouWantToDeleteThisProduct':
+          'هل أنت متأكد من أنك تريد حذف هذا المنتج؟',
+      'back': 'رجوع',
+      'productAlreadyInCart': 'هذا المنتج موجود بالفعل في سلة التسوق.',
+      'signOut': 'تسجيل الخروج',
+      'userNotAuthenticated': 'المستخدم غير مصرح به',
+      'itemRemovedFromCart': 'تم إزالة العنصر من سلة التسوق',
+      'failedToRemoveItem': 'فشل في إزالة العنصر من سلة التسوق',
+      'cartEmpty': 'سلة التسوق فارغة',
+      'remove': 'إزالة',
+      'totalItems': 'إجمالي العناصر:',
+      'totalPrice': 'إجمالي السعر:',
+      'errorView': 'عرض الخطأ',
+      'errorLoadingProfile': 'خطأ في تحميل الملف الشخصي',
+      'noAboutInfoAvailable': 'لا توجد معلومات عن المتجر',
+      'noStoreDataAvailable': 'لا توجد بيانات متاحة للمتجر.',
+      'share': 'مشاركة',
+      'orderSummary': 'ملخص الطلب',
+      'errorLoadingProductPrice': 'خطأ في تحميل سعر المنتج',
+      'proceedToConfirm': 'استمر في التأكيد',
+      'orderPlacedSuccessfully': 'تم وضع الطلب بنجاح',
+      'orderNumberPlacedSuccessfully': 'تم وضع الطلب #{orderNumber} بنجاح!',
+      'noStoresAvailable': 'لا توجد متاجر متاحة',
+      'view': 'عرض',
+      'close': 'إغلاق',
+      'reset': 'إعادة تعيين',
+      'filterNotifications': 'تصفية الإشعارات',
+      'markAllRead': 'تحديد كل مقروء',
+      'noNotifications': 'لا توجد إشعارات',
+      'noNotificationsMessage':
+          'سترى الإشعارات هنا عند استلام طلبات جديدة أو رسائل',
+      'unreadNotification': 'إشعار واحد غير مقروء',
+      'unreadNotifications': '{count} إشعارات غير مقروءة',
+      'addSomeProductsToGetStarted': 'أضف بعض المنتجات للبدء!',
+      'unreadNotificationCount':
+          '{count} إشعار غير مقروء{count == 1 ? "" : "s"}',
+      'date': 'التاريخ: {date}',
+      'totalOrders': 'إجمالي الطلبات: {count}',
+      'totalMessages': 'إجمالي الرسائل: {count}',
+      'newOrders': 'طلبات جديدة',
+      'newMessages': 'رسائل جديدة',
+      'orderStatusUpdates': 'تحديثات حالة الطلب',
+      'dailySummaries': 'الملخصات اليومية',
+      'readNotifications': 'الإشعارات المقروءة',
+      'addressNotFound': 'العنوان غير موجود',
+      'noName': 'لا يوجد اسم',
+      'noPrice': 'لا يوجد سعر',
+      'noDescription': 'لا يوجد وصف',
+      'noInfo': 'لا يوجد معلومات',
+      'egp': 'ج.م',
+      'missingRequiredChatData': 'البيانات المطلوبة للمحادثة مفقودة',
+      'user': 'المستخدم',
+      'localNotificationSystemTest': 'اختبار نظام الإشعارات المحلي',
+      'loggedInAs': 'تم تسجيل الدخول كـ: {email}',
+      'testNewOrderNotification': 'اختبار إشعار طلب جديد',
+      'testNewMessageNotification': 'اختبار إشعار رسالة جديدة',
+      'testOrderStatusUpdate': 'اختبار تحديث حالة الطلب',
+      'testDailySummaryNotification': 'اختبار إشعار ملخص يومي',
+      'newOrder': 'طلب جديد',
+      'orderStatus': 'حالة الطلب',
+      'newMessage': 'رسالة جديدة',
+      'dailySummary': 'ملخص يومي',
+      'instructions': 'التعليمات:',
+      'tapAnyTestButton': '1. اضغط على أي زر اختبار لإرسال إشعار',
+      'checkDeviceForNotification': '2. تحقق من جهازك للإشعار',
+      'tapNotificationToTestNavigation': '3. اضغط على الإشعار لاختبار التنقل',
+      'notificationsSavedToFirestore':
+          '4. يتم حفظ الإشعارات في Firestore للاستمرارية',
+      'newOrderNotificationSent': 'تم إرسال إشعار طلب جديد!',
+      'newMessageNotificationSent': 'تم إرسال إشعار رسالة جديدة!',
+      'orderStatusUpdateNotificationSent': 'تم إرسال إشعار تحديث حالة الطلب!',
+      'welcomeToClowdStores': 'مرحباً بكم في ClowdStores',
+      'shopWorldsBestBrands':
+          'تسوق أفضل العلامات التجارية والعروض والتجارب في العالم.',
+      'searchForProductsBrandsCategories':
+          'ابحث عن المنتجات والعلامات التجارية والفئات...',
+      'enterYourName': 'أدخل اسمك',
+      'nameIsRequired': 'الاسم مطلوب',
+      'name': 'الاسم',
+      'pleaseEnterYourName': 'يرجى إدخال اسمك',
+      'enterYourPhoneNumber': 'أدخل رقم هاتفك',
+      'enterYourDeliveryAddress': 'أدخل عنوان التوصيل الخاص بك',
+      'enterYourCompleteAddress': 'أدخل عنوانك الكامل',
+      'defaultCity': 'المدينة الافتراضية',
+      'clearAddress': 'مسح العنوان',
+      'useCurrentLocation': 'استخدم الموقع الحالي',
+      'pleaseEnterYourAddress': 'يرجى إدخال عنوانك',
+      'confirmOrder': 'تأكيد الطلب',
+      'feed': 'التغذية',
+      'products': 'المنتجات',
+      'dashboard': 'لوحة التحكم',
+      'phoneNumber': 'رقم الهاتف',
+      'checkOut': 'الدفع',
+      'confirm': 'تأكيد',
+      'featured': 'مميز',
+      'featuredProduct': 'المنتج المميز {index}',
+      'amazingDealOnTopBrands': 'صفقة مذهلة على أفضل العلامات التجارية!',
+      'pleaseCompleteFollowingSteps': 'يرجى إكمال الخطوات التالية:',
+      'productPrice': 'سعر المنتج',
+      'deliveryFee': 'رسوم التوصيل',
+      'totalAmount': 'المبلغ الإجمالي',
+      'viewAllComments': 'عرض جميع التعليقات {count}',
+      'timeAgo': 'منذ {time}',
+      'order': 'الطلب',
+      'deliveryTo': 'التوصيل إلى',
+      'cardHolderName': 'اسم حامل البطاقة',
+      'pleaseEnterCardHolderName': 'يرجى إدخال اسم حامل البطاقة',
+      'cardNumber': 'رقم البطاقة',
+      'pleaseEnterCardNumber': 'يرجى إدخال رقم البطاقة',
+      'validUntil': 'صالح حتى',
+      'pleaseEnterExpiryDate': 'يرجى إدخال تاريخ انتهاء الصلاحية',
+      'cvc': 'رمز التحقق من البطاقة',
+      'pleaseEnterCvc': 'يرجى إدخال رمز التحقق من البطاقة',
+      'saveCardDataForFuturePayments':
+          'احفظ بيانات البطاقة للمدفوعات المستقبلية',
+      'personalInformation': 'المعلومات الشخصية',
+      'fullName': 'الاسم الكامل',
+      'pleaseEnterYourPhoneNumber': 'يرجى إدخال رقم هاتفك',
+      'pleaseEnterYourDeliveryAddress': 'يرجى إدخال عنوان التوصيل الخاص بك',
+      'deliveryAddress': 'عنوان التوصيل',
+      'viewOnMap': 'عرض على الخريطة',
+      'confirmedAddress': 'العنوان المؤكد',
+      'estimatedDistance': 'المسافة المقدرة',
+      'active': 'نشط',
+      'noProductStreamAvailable': 'لا يوجد تدفق منتجات متاح',
+      'tryAdjustingYourSearch': 'حاول تعديل بحثك',
+      'addProducts': 'إضافة منتجات',
+      'editProfile': 'تعديل الملف الشخصي',
+      'post': 'منشور',
+      'signIn': 'تسجيل الدخول',
+      'manageYourBusinessAndProducts': 'إدارة عملك ومنتجاتك',
+      'discoverAndShopAmazingProducts': 'اكتشف وتسوق منتجات مذهلة',
+      'authenticationRequired': 'المصادقة مطلوبة. يرجى تسجيل الدخول أولاً.',
+      'settingUpCustomerAccount': 'جاري إعداد حساب العميل...',
+      'settingUpStoreAccount': 'جاري إعداد حساب صاحب المتجر...',
+      'welcomeCustomer': 'مرحباً! أنت الآن عميل.',
+      'welcomeStoreOwner': 'مرحباً! أنت الآن صاحب متجر.',
+      'errorPrefix': 'خطأ: ',
+      'ok': 'موافق',
+      'item': 'عنصر',
+      'items': 'عناصر',
+      'noCheckoutDataFound': 'لم يتم العثور على بيانات الدفع',
+      'pending': 'قيد الانتظار',
+      'unknownStore': 'متجر غير معروف',
+      'deliveryInformation': 'معلومات التوصيل',
     }
   };
 
@@ -253,6 +606,8 @@ class AppLocalizations {
   String get dismiss => _translate('dismiss');
   String get error => _translate('error');
   String get errorLoading => _translate('errorLoading');
+  String get errorLoadingNotifications =>
+      _translate('errorLoadingNotifications');
   String get myCart => _translate('myCart');
   String get storeName => _translate('storeName');
   String get currency => _translate('currency');
@@ -273,6 +628,321 @@ class AppLocalizations {
   String get noProductFound => _translate('noProductFound');
   String get favouredProducts => _translate('favouredProducts');
   String get favouredStores => _translate('favouredStores');
+  // Notifications
+  String get notifications => _translate('notifications');
+  String get markAllAsRead => _translate('markAllAsRead');
+  String get filters => _translate('filters');
+  String get settings => _translate('settings');
+  String get notificationSettings => _translate('notificationSettings');
+  String get notificationTypes => _translate('notificationTypes');
+  String get notificationPreferences => _translate('notificationPreferences');
+  String get newOrders => _translate('newOrders');
+  String get newOrdersSubtitle => _translate('newOrdersSubtitle');
+  String get newMessages => _translate('newMessages');
+  String get newMessagesSubtitle => _translate('newMessagesSubtitle');
+  String get orderStatusUpdates => _translate('orderStatusUpdates');
+  String get orderStatusUpdatesSubtitle =>
+      _translate('orderStatusUpdatesSubtitle');
+  String get dailySummaries => _translate('dailySummaries');
+  String get dailySummary => _translate('dailySummary');
+  String get readNotifications => _translate('readNotifications');
+  String get dailySummarySubtitle => _translate('dailySummarySubtitle');
+  String get sound => _translate('sound');
+  String get soundSubtitle => _translate('soundSubtitle');
+  String get vibration => _translate('vibration');
+  String get vibrationSubtitle => _translate('vibrationSubtitle');
+  String get newOrderReceived => _translate('newOrderReceived');
+  String get newMessageFrom => _translate('newMessageFrom');
+  String get orderStatusUpdated => _translate('orderStatusUpdated');
+  String get dailySummaryTitle => _translate('dailySummaryTitle');
+  String get orderNumber => _translate('orderNumber');
+  String get noOrdersYet => _translate('noOrdersYet');
+  String get processing => _translate('processing');
+  String get shipped => _translate('shipped');
+  String get delivered => _translate('delivered');
+  String get cancelled => _translate('cancelled');
+  String get from => _translate('from');
+  String get shoppingFeed => _translate('shoppingFeed');
+  String get productDiscovery => _translate('productDiscovery');
+  String get selectDeliveryLocation => _translate('selectDeliveryLocation');
+  String get selectedLocation => _translate('selectedLocation');
+  String get storeLocation => _translate('storeLocation');
+  String get editProducts => _translate('editProducts');
+  String get myOrders => _translate('myOrders');
+  String get commentFeatureComingSoon => _translate('commentFeatureComingSoon');
+  String get shareFeatureComingSoon => _translate('shareFeatureComingSoon');
+  String get comingSoon => _translate('comingSoon');
+  String get comingSoonMessage => _translate('comingSoonMessage');
+  String get editPost => _translate('editPost');
+  String get savePost => _translate('savePost');
+  String get deletePost => _translate('deletePost');
+  String get done => _translate('done');
+  String get profileError => _translate('profileError');
+  String get selectProductCategory => _translate('selectProductCategory');
+  String get noDataAvailable => _translate('noDataAvailable');
+  String get privacyPolicy => _translate('privacyPolicy');
+  String get signInCancelled => _translate('signInCancelled');
+  String get signInFailed => _translate('signInFailed');
+  String get welcomeUser => _translate('welcomeUser');
+  String get signInError => _translate('signInError');
+  String get noProductsAvailable => _translate('noProductsAvailable');
+  String get imageUploadFailed => _translate('imageUploadFailed');
+  String get nameRequired => _translate('nameRequired');
+  String get priceRequired => _translate('priceRequired');
+  String get priceValidNumber => _translate('priceValidNumber');
+  String get quantityValidInteger => _translate('quantityValidInteger');
+  String get noProductDataFound => _translate('noProductDataFound');
+  String get fillMissingInfo => _translate('fillMissingInfo');
+  String get storeUpdatedSuccessfully => _translate('storeUpdatedSuccessfully');
+  String get noChangesToUpdate => _translate('noChangesToUpdate');
+  String get savingBusinessDetails => _translate('savingBusinessDetails');
+  String get businessSavedSuccessfully =>
+      _translate('businessSavedSuccessfully');
+  String get signedOutSuccessfully => _translate('signedOutSuccessfully');
+  String get errorSigningOut => _translate('errorSigningOut');
+  String get noPostsFound => _translate('noPostsFound');
+  String get unableToLoadProducts => _translate('unableToLoadProducts');
+  String get notificationTest => _translate('notificationTest');
+  String get manageYourBusiness => _translate('manageYourBusiness');
+  String get discoverAndShop => _translate('discoverAndShop');
+  String get orderFrom => _translate('orderFrom');
+  String get orderStatusBody => _translate('orderStatusBody');
+  String get dailySummaryBody => _translate('dailySummaryBody');
+  String get navigateToOrder => _translate('navigateToOrder');
+  String get navigateToChat => _translate('navigateToChat');
+  String get allNotificationsMarkedAsRead =>
+      _translate('allNotificationsMarkedAsRead');
+  // Additional notification getters
+  String get orderNotifications => _translate('orderNotifications');
+  String get communication => _translate('communication');
+  String get summaryNotifications => _translate('summaryNotifications');
+  String get resetToDefaults => _translate('resetToDefaults');
+  String get noNotificationsYet => _translate('noNotificationsYet');
+  String get markAsRead => _translate('markAsRead');
+  String get delete => _translate('delete');
+  String get mark_read => _translate('mark_read');
+  String get justNow => _translate('justNow');
+  String get minutesAgo => _translate('minutesAgo');
+  String get hoursAgo => _translate('hoursAgo');
+  String get daysAgo => _translate('daysAgo');
+  String get retry => _translate('retry');
+  // Additional common UI strings
+  String get testNotification => _translate('testNotification');
+  String get pleaseLogInToTestNotifications =>
+      _translate('pleaseLogInToTestNotifications');
+  String get testNotificationSent => _translate('testNotificationSent');
+  String get errorSendingTestNotification =>
+      _translate('errorSendingTestNotification');
+  String get testFCMNotification => _translate('testFCMNotification');
+  String get somethingWentWrong => _translate('somethingWentWrong');
+  String get noData => _translate('noData');
+  String get updateAddress => _translate('updateAddress');
+  String get noProductsFound => _translate('noProductsFound');
+  String get deleteProduct => _translate('deleteProduct');
+  String get areYouSureYouWantToDeleteThisProduct =>
+      _translate('areYouSureYouWantToDeleteThisProduct');
+  String get back => _translate('back');
+  String get productAlreadyInCart => _translate('productAlreadyInCart');
+  String get signOut => _translate('signOut');
+  String get userNotAuthenticated => _translate('userNotAuthenticated');
+  String get itemRemovedFromCart => _translate('itemRemovedFromCart');
+  String get failedToRemoveItem => _translate('failedToRemoveItem');
+  String get cartEmpty => _translate('cartEmpty');
+  String get remove => _translate('remove');
+  String get totalItems => _translate('totalItems');
+  String get totalPrice => _translate('totalPrice');
+  String get errorView => _translate('errorView');
+  String get errorLoadingProfile => _translate('errorLoadingProfile');
+  String get noAboutInfoAvailable => _translate('noAboutInfoAvailable');
+  String get noStoreDataAvailable => _translate('noStoreDataAvailable');
+  String get orderSummary => _translate('orderSummary');
+  String get errorLoadingProductPrice => _translate('errorLoadingProductPrice');
+  String get proceedToConfirm => _translate('proceedToConfirm');
+  String get orderPlacedSuccessfully => _translate('orderPlacedSuccessfully');
+  String get orderNumberPlacedSuccessfully =>
+      _translate('orderNumberPlacedSuccessfully');
+  String get noStoresAvailable => _translate('noStoresAvailable');
+  String get filterNotifications => _translate('filterNotifications');
+  String get markAllRead => _translate('markAllRead');
+  String get noNotifications => _translate('noNotifications');
+  String get noNotificationsMessage => _translate('noNotificationsMessage');
+  String get unreadNotificationCount => _translate('unreadNotificationCount');
+  String get date => _translate('date');
+  String get totalOrders => _translate('totalOrders');
+  String get totalMessages => _translate('totalMessages');
+  String get addressNotFound => _translate('addressNotFound');
+  String get noName => _translate('noName');
+  String get noPrice => _translate('noPrice');
+  String get noDescription => _translate('noDescription');
+  String get noInfo => _translate('noInfo');
+  String get egp => _translate('egp');
+  String get missingRequiredChatData => _translate('missingRequiredChatData');
+  String get user => _translate('user');
+  String get localNotificationSystemTest =>
+      _translate('localNotificationSystemTest');
+  String get loggedInAs => _translate('loggedInAs');
+  String get testNewOrderNotification => _translate('testNewOrderNotification');
+  String get testNewMessageNotification =>
+      _translate('testNewMessageNotification');
+  String get testOrderStatusUpdate => _translate('testOrderStatusUpdate');
+  String get testDailySummaryNotification =>
+      _translate('testDailySummaryNotification');
+  String get newOrder => _translate('newOrder');
+  String get orderStatus => _translate('orderStatus');
+  String get newMessage => _translate('newMessage');
+  String get newOrderNotificationSent => _translate('newOrderNotificationSent');
+  String get welcomeToClowdStores => _translate('welcomeToClowdStores');
+  String get shopWorldsBestBrands => _translate('shopWorldsBestBrands');
+  String get searchForProductsBrandsCategories =>
+      _translate('searchForProductsBrandsCategories');
+  String get featured => _translate('featured');
+  String get featuredProduct => _translate('featuredProduct');
+  String get amazingDealOnTopBrands => _translate('amazingDealOnTopBrands');
+  String get pleaseCompleteFollowingSteps =>
+      _translate('pleaseCompleteFollowingSteps');
+  String get productPrice => _translate('productPrice');
+  String get deliveryFee => _translate('deliveryFee');
+  String get totalAmount => _translate('totalAmount');
+  String get viewAllComments => _translate('viewAllComments');
+  String get timeAgo => _translate('timeAgo');
+  String get view => _translate('view');
+  String get close => _translate('close');
+  String get reset => _translate('reset');
+  String get enterYourName => _translate('enterYourName');
+  String get nameIsRequired => _translate('nameIsRequired');
+  String get name => _translate('name');
+  String get pleaseEnterYourName => _translate('pleaseEnterYourName');
+  String get enterYourPhoneNumber => _translate('enterYourPhoneNumber');
+  String get phoneNumber => _translate('phoneNumber');
+  String get enterYourDeliveryAddress => _translate('enterYourDeliveryAddress');
+  String get enterYourCompleteAddress => _translate('enterYourCompleteAddress');
+  String get defaultCity => _translate('defaultCity');
+  String get clearAddress => _translate('clearAddress');
+  String get useCurrentLocation => _translate('useCurrentLocation');
+  String get pleaseEnterYourAddress => _translate('pleaseEnterYourAddress');
+  String get checkOut => _translate('checkOut');
+  String get products => _translate('products');
+  String get dashboard => _translate('dashboard');
+  String get share => _translate('share');
+  String get confirm => _translate('confirm');
+  String get confirmOrder => _translate('confirmOrder');
+  String get feed => _translate('feed');
+  // String get productDiscovery => _translate('productDiscovery');
+  // String get unableToLoadProducts => _translate('unableToLoadProducts');
+  // String get searcProducthHint => _translate('searcProducthHint');
+  // String get filters => _translate('filters');
+  // String get noProductStreamAvailable => _translate('noProductStreamAvailable');
+  // String get noProductFound => _translate('noProductFound');
+  // String get tryAdjustingYourSearch => _translate('tryAdjustingYourSearch');
+  // String get refresh => _translate('refresh');
+  // String get signOut => _translate('signOut');
+  // String get recentActivity => _translate('recentActivity');
+  // String get noMessages => _translate('noMessages');
+  // String get loading => _translate('loading');
+  // String get back => _translate('back');
+  // String get error => _translate('error');
+  // String get productAlreadyInCart => _translate('productAlreadyInCart');
+  // String get defaultCity => _translate('defaultCity');
+  // String get somethingWentWrong => _translate('somethingWentWrong');
+  // String get comingSoon => _translate('comingSoon');
+  String get weAreWorkingHard => _translate('weAreWorkingHard');
+  String get stayTuned => _translate('stayTuned');
+  // String get editPost => _translate('editPost');
+  // String get savePost => _translate('savePost');
+  // String get deletePost => _translate('deletePost');
+  // String get done => _translate('done');
+  String get pleaseEnterValidBusinessName =>
+      _translate('pleaseEnterValidBusinessName');
+  String get pleaseEnterValidPhoneNumber =>
+      _translate('pleaseEnterValidPhoneNumber');
+  String get pleaseEnterValidBusinessAddress =>
+      _translate('pleaseEnterValidBusinessAddress');
+  String get pleaseEnterValidCityName => _translate('pleaseEnterValidCityName');
+  String get pleaseEnterValidWorkingHours =>
+      _translate('pleaseEnterValidWorkingHours');
+  String get pleaseUploadBusinessPhoto =>
+      _translate('pleaseUploadBusinessPhoto');
+  String get pleaseEnterValidWebsiteURL =>
+      _translate('pleaseEnterValidWebsiteURL');
+  String get pleaseFillAllRequiredFieldsCorrectly =>
+      _translate('pleaseFillAllRequiredFieldsCorrectly');
+  // String get businessPhone => _translate('businessPhone');
+  // String get enterPhone => _translate('enterPhone');
+  // String get businessAddress => _translate('businessAddress');
+  // String get enterAddress => _translate('enterAddress');
+  // String get enterCity => _translate('enterCity');
+  // String get workingHours => _translate('workingHours');
+  // String get enterHours => _translate('enterHours');
+  String unreadNotificationsCount(int count) {
+    if (count == 1) {
+      return _translate('unreadNotification');
+    } else {
+      return _translate('unreadNotifications')
+          .replaceAll('{count}', count.toString());
+    }
+  }
+
+  String get addSomeProductsToGetStarted =>
+      _translate('addSomeProductsToGetStarted');
+  String get order => _translate('order');
+  String get deliveryTo => _translate('deliveryTo');
+  String get cardHolderName => _translate('cardHolderName');
+  String get pleaseEnterCardHolderName =>
+      _translate('pleaseEnterCardHolderName');
+  String get cardNumber => _translate('cardNumber');
+  String get pleaseEnterCardNumber => _translate('pleaseEnterCardNumber');
+  String get validUntil => _translate('validUntil');
+  String get pleaseEnterExpiryDate => _translate('pleaseEnterExpiryDate');
+  String get cvc => _translate('cvc');
+  String get pleaseEnterCvc => _translate('pleaseEnterCvc');
+  String get saveCardDataForFuturePayments =>
+      _translate('saveCardDataForFuturePayments');
+  String get personalInformation => _translate('personalInformation');
+  String get fullName => _translate('fullName');
+  String get pleaseEnterYourPhoneNumber =>
+      _translate('pleaseEnterYourPhoneNumber');
+  String get pleaseEnterYourDeliveryAddress =>
+      _translate('pleaseEnterYourDeliveryAddress');
+  String get deliveryAddress => _translate('deliveryAddress');
+  String get viewOnMap => _translate('viewOnMap');
+  String get confirmedAddress => _translate('confirmedAddress');
+  String get estimatedDistance => _translate('estimatedDistance');
+  String get active => _translate('active');
+  String get noProductStreamAvailable => _translate('noProductStreamAvailable');
+  String get tryAdjustingYourSearch => _translate('tryAdjustingYourSearch');
+  String get addProducts => _translate('addProducts');
+  String get editProfile => _translate('editProfile');
+  String get post => _translate('post');
+  String get signIn => _translate('signIn');
+  String get manageYourBusinessAndProducts =>
+      _translate('manageYourBusinessAndProducts');
+  String get discoverAndShopAmazingProducts =>
+      _translate('discoverAndShopAmazingProducts');
+  String get authenticationRequired => _translate('authenticationRequired');
+  String get settingUpCustomerAccount => _translate('settingUpCustomerAccount');
+  String get settingUpStoreAccount => _translate('settingUpStoreAccount');
+  String get welcomeCustomer => _translate('welcomeCustomer');
+  String get welcomeStoreOwner => _translate('welcomeStoreOwner');
+  String get errorPrefix => _translate('errorPrefix');
+  String get ok => _translate('ok');
+  String get item => _translate('item');
+  String get items => _translate('items');
+  String get noCheckoutDataFound => _translate('noCheckoutDataFound');
+  String get pending => _translate('pending');
+  String get unknownStore => _translate('unknownStore');
+  String get deliveryInformation => _translate('deliveryInformation');
+  String get instructions => _translate('instructions');
+  String get tapAnyTestButton => _translate('tapAnyTestButton');
+  String get checkDeviceForNotification =>
+      _translate('checkDeviceForNotification');
+  String get tapNotificationToTestNavigation =>
+      _translate('tapNotificationToTestNavigation');
+  String get notificationsSavedToFirestore =>
+      _translate('notificationsSavedToFirestore');
+  String get newMessageNotificationSent =>
+      _translate('newMessageNotificationSent');
+  String get orderStatusUpdateNotificationSent =>
+      _translate('orderStatusUpdateNotificationSent');
 }
 
 class _AppLocalizationsDelegate

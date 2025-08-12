@@ -7,6 +7,7 @@ import 'package:location/location.dart';
 
 import '../Data/fire_store_streams.dart';
 import '../Models/store.dart';
+import '../helpers/app_logger.dart';
 import '../helpers/change_notifiiers.dart';
 
 class StoreProvider extends ChangeNotifier {
@@ -136,7 +137,7 @@ class StoreProvider extends ChangeNotifier {
           }
           return false;
         } catch (e) {
-          debugPrint('Web location error: $e');
+          AppLogger.debug('Web location error: $e');
           return false;
         }
       }
@@ -146,7 +147,7 @@ class StoreProvider extends ChangeNotifier {
       if (!serviceEnabled) {
         serviceEnabled = await location.requestService();
         if (!serviceEnabled) {
-          debugPrint('Location services are disabled');
+          AppLogger.debug('Location services are disabled');
           return false;
         }
       }
@@ -155,7 +156,7 @@ class StoreProvider extends ChangeNotifier {
       if (permission == PermissionStatus.denied) {
         permission = await location.requestPermission();
         if (permission != PermissionStatus.granted) {
-          debugPrint('Location permissions are denied');
+          AppLogger.debug('Location permissions are denied');
           return false;
         }
       }
@@ -184,7 +185,7 @@ class StoreProvider extends ChangeNotifier {
       _locationSubscription?.cancel();
       _locationSubscription = location.onLocationChanged
           .handleError((error) {
-            debugPrint('Location subscription error: $error');
+            AppLogger.debug('Location subscription error: $error');
             _locationSubscription?.cancel();
           })
           .timeout(
@@ -198,13 +199,13 @@ class StoreProvider extends ChangeNotifier {
               }
             },
             onError: (error) {
-              debugPrint('Location listen error: $error');
+              AppLogger.debug('Location listen error: $error');
             },
           );
 
       return true;
     } catch (e) {
-      debugPrint('Location error: $e');
+      AppLogger.debug('Location error: $e');
       return false;
     } finally {
       _isUpdatingLocation = false;
@@ -223,12 +224,12 @@ class StoreProvider extends ChangeNotifier {
   Future<Uri?> buildDynamicLinks(
       String title, String image, String docId, String routeName) async {
     try {
-      const String url = "http://clowd.page.link";
+      const String url = 'http://clowd.page.link';
       final parameters = DynamicLinkParameters(
         uriPrefix: url,
         link: Uri.parse('$url/?link=https://clowdstores.com/$routeName/$docId'),
         androidParameters: const AndroidParameters(
-          packageName: "com.dotcoder.dynamic_link_example",
+          packageName: 'com.dotcoder.dynamic_link_example',
           minimumVersion: 0,
         ),
         socialMetaTagParameters: SocialMetaTagParameters(
@@ -245,7 +246,7 @@ class StoreProvider extends ChangeNotifier {
 
       return shortLink.shortUrl;
     } catch (e) {
-      debugPrint('Dynamic link error: $e');
+      AppLogger.debug('Dynamic link error: $e');
       return null;
     }
   }
@@ -274,7 +275,7 @@ class StoreProvider extends ChangeNotifier {
       await firestoreService.saveStore(newStore);
       return true;
     } catch (e) {
-      debugPrint('Store save error: $e');
+      AppLogger.debug('Store save error: $e');
       return false;
     }
   }
@@ -286,3 +287,5 @@ class StoreProvider extends ChangeNotifier {
     super.dispose();
   }
 }
+
+

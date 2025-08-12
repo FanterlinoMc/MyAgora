@@ -4,19 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../Widgets/adaptive_appbar.dart';
-import '../../Widgets/text-styles.dart';
+import '../../Widgets/text_styles.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/streams_providers.dart';
-import '../../l10n/app_localizations.dart';
+import '../../helpers/localization_helper.dart';
 
-class ChatList extends StatelessWidget {
+class ChatList extends ConsumerWidget {
   final dynamic senderInfo;
   const ChatList({super.key, this.senderInfo});
 
   @override
-  Widget build(BuildContext context) {
-    final localizations = AppLocalizations('ar'); // Default to Arabic
-
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       backgroundColor: Colors.white,
       body: Consumer(builder: (context, ref, child) {
@@ -27,42 +25,44 @@ class ChatList extends StatelessWidget {
             return CustomScrollView(
               slivers: [
                 AdaptiveSliverAppBar(
-                  title: Text(localizations.chatList),
+                  title: Text(ref.l((localizations) => localizations.chatList ?? 'Chat List')),
                 ),
                 SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (BuildContext context, int index) {
                       return ListTile(
                         onTap: () async {
-                          route.chanageRoomId(value.docs[index]["roomId"]);
-                          route.chanageName(value.docs[index]["name"]);
-                          route.chanageSenderId(value.docs[index]["senderId"]);
-                          route.chanageIsMe(value.docs[index]["isMe"]);
-                          route.chanageUserId(value.docs[index]["userId"]);
+                          route.chanageRoomId(value.docs[index]['roomId']);
+                          route.chanageName(value.docs[index]['name']);
+                          route.chanageSenderId(value.docs[index]['senderId']);
+                          route.chanageIsMe(value.docs[index]['isMe']);
+                          route.chanageUserId(value.docs[index]['userId']);
                           route.routeSates();
-                          context.push("/ChatPage",
-                              extra: value.docs[index]["name"]);
+                          if (context.mounted) {
+                            context.push('/ChatPage',
+                                extra: value.docs[index]['name']);
+                          }
                         },
                         leading: CircleAvatar(
                           maxRadius: 20,
                           minRadius: 15,
                           backgroundImage: NetworkImage(
-                            value.docs[index]["isMe"]
-                                ? value.docs[index]["photoUrl"]
-                                : value.docs[index]["photoUrl"],
+                            value.docs[index]['isMe']
+                                ? value.docs[index]['photoUrl']
+                                : value.docs[index]['photoUrl'],
                           ),
                         ),
                         title: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              value.docs[index]["isMe"]
-                                  ? value.docs[index]["name"]
-                                  : value.docs[index]["name"],
+                              value.docs[index]['isMe']
+                                  ? value.docs[index]['name']
+                                  : value.docs[index]['name'],
                               style: bodyLarge,
                             ),
                             Text(
-                              value.docs[index]["message"],
+                              value.docs[index]['message'],
                               style: bodyMedium,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -78,7 +78,7 @@ class ChatList extends StatelessWidget {
           },
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (value, stack) => Center(
-            child: Text(localizations.errorLoading, style: headingMedium),
+            child: Text(ref.l((localizations) => localizations.errorLoading ?? 'Error loading chats'), style: headingMedium),
           ),
         );
       }),

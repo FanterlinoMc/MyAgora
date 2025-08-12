@@ -103,15 +103,15 @@ class _ResponsiveCardState extends State<ResponsiveCard> {
             boxShadow: [
               BoxShadow(
                 color: isDark
-                    ? Colors.black.withOpacity(_hovering ? 0.18 : 0.10)
-                    : Colors.grey.withOpacity(_hovering ? 0.18 : 0.10),
+                    ? Colors.black.withValues(alpha: _hovering ? 0.18 : 0.10)
+                    : Colors.grey.withValues(alpha: _hovering ? 0.18 : 0.10),
                 blurRadius: _hovering ? 18 : 8,
                 offset: const Offset(0, 4),
               ),
             ],
             border: Border.all(
               color: _hovering
-                  ? theme.colorScheme.primary.withOpacity(0.18)
+                  ? theme.colorScheme.primary.withValues(alpha: 0.18)
                   : Colors.transparent,
               width: 1.5,
             ),
@@ -121,7 +121,7 @@ class _ResponsiveCardState extends State<ResponsiveCard> {
             color: Colors.transparent,
             child: InkWell(
               borderRadius: BorderRadius.circular(18),
-              splashColor: theme.colorScheme.primary.withOpacity(0.08),
+              splashColor: theme.colorScheme.primary.withValues(alpha: 0.08),
               highlightColor: Colors.transparent,
               onTap: () {}, // Provide your onTap logic here
               child: Padding(
@@ -139,10 +139,10 @@ class _ResponsiveCardState extends State<ResponsiveCard> {
 }
 
 class ProductRowView extends StatefulWidget {
-  Function()? onRefresh;
+  final Function()? onRefresh;
   final bool? actionType;
   final String? productProfile;
-  ProductRowView({
+  const ProductRowView({
     this.actionType,
     super.key,
     this.productProfile,
@@ -157,7 +157,7 @@ class _ProductRowViewState extends State<ProductRowView>
     with SingleTickerProviderStateMixin {
   TabController? _tabController;
   int _currentTabIndex = 0;
-  List<String> _productTypes = ["Type 1", "Type 2", "Type 3"];
+  List<String> _productTypes = ['Type 1', 'Type 2', 'Type 3'];
   String? _storeId;
 
   void _updateTabController(int tabCount) {
@@ -198,18 +198,18 @@ class _ProductRowViewState extends State<ProductRowView>
           if (val.docs.isEmpty) {
             return Center(
               child: CloudButton(
-                name: "add Product",
+                name: 'add Product',
                 isPrimary: true,
-                onPressed: () => context.push("/ProductType"),
+                onPressed: () => context.push('/ProductType'),
               ),
             );
           }
 
-          _storeId = val.docs[0]["storeId"];
+          _storeId = val.docs[0]['storeId'];
           _productTypes = [
-            val.docs[0]["productType0"] ?? "Type 1",
-            val.docs[0]["productType1"] ?? "Type 2",
-            val.docs[0]["productType2"] ?? "Type 3",
+            val.docs[0]['productType0'] ?? 'Type 1',
+            val.docs[0]['productType1'] ?? 'Type 2',
+            val.docs[0]['productType2'] ?? 'Type 3',
           ]
               .where((e) => e != null && e.toString().isNotEmpty)
               .map((e) => e.toString())
@@ -265,7 +265,7 @@ class _ProductRowViewState extends State<ProductRowView>
           );
         },
         loading: () => const Center(child: SizedBox()),
-        error: (val, stack) => const Center(child: Text("Erorr")),
+        error: (val, stack) => const Center(child: Text('Erorr')),
       );
     });
   }
@@ -295,11 +295,13 @@ class _ProductTypeGrid extends ConsumerWidget {
             return InkWell(
               onTap: () {
                 final router = ref.read(cacheState.notifier);
-                router.chanageCollectionName(data["storeId"]);
-                router.chanageDocId(data["productId"]);
+                router.chanageCollectionName(data['storeId']);
+                router.chanageDocId(data['productId']);
                 router.routeSates();
                 ref.invalidate(getProductDetail);
-                context.push('/DetaliPage');
+                if (context.mounted) {
+                  context.push('/DetaliPage');
+                }
               },
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -361,8 +363,16 @@ class _ProductTypeGrid extends ConsumerWidget {
           }),
         );
       },
+
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, stack) => Center(child: Text('Error: $error')),
     );
   }
 }
+
+
+
+
+
+
+

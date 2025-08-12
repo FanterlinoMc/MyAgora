@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clowdstores/Widgets/adaptive_appbar.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../helpers/app_logger.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
@@ -12,7 +13,7 @@ import '../../helpers/streams_providers.dart';
 import '../../providers/validator_provider.dart';
 import '../button.dart';
 import '../product_drop.dart';
-import '../text-styles.dart';
+import '../text_styles.dart';
 import '../text_filed.dart';
 
 class AddProduct extends StatefulWidget {
@@ -92,7 +93,7 @@ class _ProductState extends State<AddProduct> {
           return productType.when(
             data: (QuerySnapshot value) {
               if (value.docs.isEmpty) {
-                return const Text("No products available");
+                return const Text('No products available');
               }
 
               return Center(
@@ -110,14 +111,14 @@ class _ProductState extends State<AddProduct> {
                   child: CustomScrollView(
                     slivers: [
                       const AdaptiveSliverAppBar(
-                        title: Text("Add Product"),
+                        title: Text('Add Product'),
                       ),
                       SliverList(
                         delegate: SliverChildListDelegate([
                           Column(
                             children: <Widget>[
                               Text(
-                                "Add Product",
+                                'Add Product',
                                 style: headingLarge.copyWith(
                                   color: kIsWeb ? appBarColor : Colors.white,
                                 ),
@@ -130,8 +131,8 @@ class _ProductState extends State<AddProduct> {
                                 validator: (value) =>
                                     validators.validateProductName(value!),
                                 maxLength: 30,
-                                labelText: "Name",
-                                hintText: "Name",
+                                labelText: 'Name',
+                                hintText: 'Name',
                                 controller: _name,
                                 onChanged: (value) => product.changeName(value),
                               ),
@@ -141,8 +142,8 @@ class _ProductState extends State<AddProduct> {
                                     : appBarColor,
                                 validator: (value) =>
                                     validators.validateDescription(value!),
-                                labelText: "Description",
-                                hintText: "Enter product description",
+                                labelText: 'Description',
+                                hintText: 'Enter product description',
                                 controller: _description,
                                 onChanged: (value) =>
                                     product.changeDescription(value),
@@ -157,8 +158,8 @@ class _ProductState extends State<AddProduct> {
                                 controller: _price,
                                 onChanged: (value) =>
                                     product.changePrice(value),
-                                labelText: "Price",
-                                hintText: "Enter price",
+                                labelText: 'Price',
+                                hintText: 'Enter price',
                               ),
                               MyTextfiled(
                                 color: validators.isQuantityValid
@@ -170,8 +171,8 @@ class _ProductState extends State<AddProduct> {
                                 controller: _quantity,
                                 onChanged: (value) =>
                                     product.changeQuantity(value),
-                                labelText: "Quantity",
-                                hintText: "Enter quantity",
+                                labelText: 'Quantity',
+                                hintText: 'Enter quantity',
                               ),
                               const ProDrop(),
                               const SizedBox(height: 20),
@@ -210,7 +211,7 @@ class _ProductState extends State<AddProduct> {
                                           boxShadow: [
                                             BoxShadow(
                                               color:
-                                                  Colors.black.withOpacity(0.1),
+                                                  Colors.black.withValues(alpha: 0.1),
                                               blurRadius: 8,
                                               offset: const Offset(0, 2),
                                             ),
@@ -248,7 +249,7 @@ class _ProductState extends State<AddProduct> {
                                 // color: _validateForm(validators)
                                 // ? Colors.green
                                 // : appBarColor,
-                                name: _isLoading ? "Saving..." : "Save Product",
+                                name: _isLoading ? 'Saving...' : 'Save Product',
                                 onPressed: _isLoading
                                     ? null
                                     : () async {
@@ -261,12 +262,12 @@ class _ProductState extends State<AddProduct> {
                                           try {
                                             await _handleSubmit(product);
                                             _showFeedback(
-                                                "Product saved successfully!",
+                                                'Product saved successfully!',
                                                 true);
                                             _clearForm();
                                           } catch (e) {
                                             _showFeedback(
-                                                "Error saving product: ${e.toString()}",
+                                                'Error saving product: ${e.toString()}',
                                                 false);
                                           } finally {
                                             setState(() {
@@ -275,7 +276,7 @@ class _ProductState extends State<AddProduct> {
                                           }
                                         } else {
                                           _showFeedback(
-                                              "Please fill all required fields correctly",
+                                              'Please fill all required fields correctly',
                                               false);
                                         }
                                       },
@@ -288,7 +289,7 @@ class _ProductState extends State<AddProduct> {
                                       const CircularProgressIndicator(),
                                       const SizedBox(height: 8),
                                       Text(
-                                        "Saving product...",
+                                        'Saving product...',
                                         style: TextStyle(
                                           color: Theme.of(context).primaryColor,
                                         ),
@@ -320,7 +321,7 @@ class _ProductState extends State<AddProduct> {
             },
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (_, __) =>
-                const Center(child: Text("Error loading products")),
+                const Center(child: Text('Error loading products')),
           );
         },
       ),
@@ -336,12 +337,12 @@ class _ProductState extends State<AddProduct> {
   }
 
   Future<void> _handleSubmit(dynamic product) async {
-    product.changeCity(await ReadCache.getString(key: "city") ?? '');
-    product.changeStoreName(await ReadCache.getString(key: "name") ?? '');
-    product.changeLat(await ReadCache.getDouble(key: "lat") ?? 0.0);
-    product.changeLon(await ReadCache.getDouble(key: "lng") ?? 0.0);
+    product.changeCity(await ReadCache.getString(key: 'city') ?? '');
+    product.changeStoreName(await ReadCache.getString(key: 'name') ?? '');
+    product.changeLat(await ReadCache.getDouble(key: 'lat') ?? 0.0);
+    product.changeLon(await ReadCache.getDouble(key: 'lng') ?? 0.0);
     product
-        .changeStorePhotoUrl(await ReadCache.getString(key: "photoUrl") ?? '');
+        .changeStorePhotoUrl(await ReadCache.getString(key: 'photoUrl') ?? '');
 
     if (_uploadedImageUrl == null &&
         _cachedMediaPath != null &&
@@ -359,7 +360,7 @@ class _ProductState extends State<AddProduct> {
           },
         );
       } catch (e) {
-        debugPrint('Upload failed: $e');
+        AppLogger.debug('Upload failed: $e');
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
               content: Text('Image upload failed. Please try again.')),
@@ -390,3 +391,11 @@ class _ProductState extends State<AddProduct> {
     });
   }
 }
+
+
+
+
+
+
+
+

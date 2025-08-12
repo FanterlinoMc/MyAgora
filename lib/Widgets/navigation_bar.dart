@@ -3,10 +3,11 @@ import 'package:clowdstores/ui/pages/shopping_feed.dart';
 import 'package:flutter/material.dart';
 
 import '../providers/deep_link.dart';
+import '../ui/pages/discovery/discovery_page.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
 import '../ui/pages/search_page.dart';
-import 'text-styles.dart';
+import 'text_styles.dart';
 import 'users.dart';
 
 class NaviBar extends StatefulWidget {
@@ -32,7 +33,7 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
   // Cache the pages to improve performance
   final List<Widget> _pageView = const [
     UserState(),
-    SearchScreen(),
+    DiscoveryPage(),
     ShoppingFeed(),
     NearMe(),
     More(),
@@ -76,7 +77,7 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
           color: Colors.white,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.1),
+              color: Colors.black.withValues(alpha: 0.1),
               blurRadius: 10,
               offset: const Offset(0, -5),
             ),
@@ -90,11 +91,11 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
             selectedIndex: _selectedPage,
             onItemSelected: _onItemSelected,
             items: [
-              _buildNavItem(Icons.account_circle_outlined, "Me"),
-              _buildNavItem(Icons.search_outlined, "Search"),
-              _buildNavItem(Icons.home_outlined, "Shopping"),
-              _buildNavItem(Icons.near_me_outlined, "Near Me"),
-              _buildNavItem(Icons.menu_outlined, "More"),
+              _buildNavItem(Icons.account_circle_outlined, 'Me'),
+              _buildNavItem(Icons.search_outlined, 'Search'),
+              _buildNavItem(Icons.home_outlined, 'Shopping'),
+              _buildNavItem(Icons.near_me_outlined, 'Near Me'),
+              _buildNavItem(Icons.menu_outlined, 'More'),
             ],
           ),
         ),
@@ -121,3 +122,10 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
     );
   }
 }
+
+
+
+
+
+
+

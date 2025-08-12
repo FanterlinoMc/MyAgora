@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../helpers/streams_providers.dart';
-import '../ui/WebUI/web_Profile.dart';
-import 'Froms/sgingIn_page.dart';
+import '../ui/WebUI/web_profile.dart';
+import 'Froms/sign_in_page.dart';
 
 class UserState extends ConsumerWidget {
   const UserState({super.key});
@@ -22,7 +22,9 @@ class UserState extends ConsumerWidget {
         body: Center(child: CircularProgressIndicator()),
       );
     }, error: (stack, erorr) {
-      return const Center(child: Text("Profile Error"));
+      return const Center(child: Text('Profile Error'));
     });
   }
 }
+
+

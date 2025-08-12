@@ -6,7 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../../Models/shopping_feedModel.dart';
+import '../../../Models/shopping_feed_model.dart';
+import '../../../helpers/app_logger.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
 import 'feed.dart' show videoPlaybackStateProvider, VideoPlaybackState;
@@ -117,7 +118,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
       [VideoPlaybackState? playbackState]) async {
     if (_controllers[index] != null) return;
 
-    final controller = VideoPlayerController.network(url);
+    final controller = VideoPlayerController.networkUrl(Uri.parse(url));
     // Set initial properties like in feed.dart
     controller.setLooping(true);
     controller.setVolume(0.0); // Start muted like feed
@@ -135,7 +136,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
     _controllerListeners[index] = listener;
 
     // Trigger UI update immediately
-    if (mounted) setState(() {});
+    if (context.mounted) setState(() {});
 
     // Initialize asynchronously like feed.dart
     controller.initialize().then((_) {
@@ -159,10 +160,10 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
         controller.play();
       }
 
-      if (mounted) setState(() {});
+      if (context.mounted) setState(() {});
     }).catchError((error) {
-      print('Error initializing video controller: $error');
-      if (mounted) setState(() {});
+      AppLogger.debug('Error initializing video controller: $error');
+      if (context.mounted) setState(() {});
     });
   }
 
@@ -178,9 +179,9 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
       }
     } catch (e) {
       // Fallback to a default color if extraction fails
-      if (mounted) {
+      if (context.mounted) {
         ref.read(dominantColorProvider.notifier).state =
-            Colors.black.withOpacity(0.3);
+            Colors.black.withValues(alpha: 0.3);
       }
     }
   }
@@ -205,7 +206,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
         return HSVColor.fromAHSV(1.0, hue.toDouble(), 0.8, 0.6).toColor();
       }
     } catch (e) {
-      print('Error extracting dominant color: $e');
+      AppLogger.debug('Error extracting dominant color: $e');
     }
     return null;
   }
@@ -282,7 +283,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
     );
 
     Future.delayed(const Duration(milliseconds: 800), () {
-      if (mounted) Navigator.of(context).pop();
+      if (context.mounted) Navigator.of(context).pop();
     });
   }
 
@@ -549,10 +550,10 @@ class _ReelItemState extends ConsumerState<ReelItem>
                           width: 80,
                           height: 80,
                           decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.6),
+                            color: Colors.black.withValues(alpha: 0.6),
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: Colors.white.withOpacity(0.3),
+                              color: Colors.white.withValues(alpha: 0.3),
                               width: 2,
                             ),
                           ),
@@ -633,7 +634,9 @@ class _ReelItemState extends ConsumerState<ReelItem>
                       widget.post.userpostId,
                     );
                     router.routeSates();
-                    context.push('/ProfileView');
+                    if (context.mounted) {
+                      context.push('/ProfileView');
+                    }
                   },
                   child: Row(
                     children: [
@@ -723,7 +726,7 @@ class _ActionButton extends StatelessWidget {
         width: 50,
         height: 50,
         decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.3),
+          color: Colors.black.withValues(alpha: 0.3),
           shape: BoxShape.circle,
         ),
         child: Icon(
@@ -768,7 +771,7 @@ class VideoProgressBar extends StatelessWidget {
           height: 3,
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [Colors.white, Colors.white.withOpacity(0.5)],
+              colors: [Colors.white, Colors.white.withValues(alpha: 0.5)],
               stops: [progress, progress],
             ),
           ),
@@ -838,3 +841,5 @@ class _HeartAnimationState extends State<HeartAnimation>
     );
   }
 }
+
+

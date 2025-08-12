@@ -1,8 +1,9 @@
 import 'package:cache_manager/cache_manager.dart';
-import "package:cloud_firestore/cloud_firestore.dart";
+import 'package:cloud_firestore/cloud_firestore.dart';
 // import 'package:provider/provider.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 
 FirebaseAuth auth = FirebaseAuth.instance;
 
@@ -29,73 +30,73 @@ class CloudStreams {
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getUserPost() async* {
-    String? randomString = await ReadCache.getString(key: "randomString");
+    // String? randomString = await ReadCache.getString(key: 'randomString');
 
     yield* _firestore
         .collectionGroup('Post')
-        .where("userpostId", isEqualTo: uid)
+        .where('userpostId', isEqualTo: uid)
         .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getStore() async* {
     yield* _firestore
         .collection('Stores')
-        .where("userId", isEqualTo: uid)
+        .where('userId', isEqualTo: uid)
         .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> productRow() async* {
     yield* _firestore
-        .collection("product")
-        .where("storeId", isEqualTo: uid)
+        .collection('product')
+        .where('storeId', isEqualTo: uid)
 
-        //   .orderBy("onCreated", descending: true)
+        //   .orderBy('onCreated', descending: true)
         .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getProductSuggtion() async* {
     yield* _firestore
-        .collection("product")
+        .collection('product')
 
-        //   .orderBy("onCreated", descending: true)
+        //   .orderBy('onCreated', descending: true)
         .snapshots();
   }
 
 //**View Streams */
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getUserPostView() async* {
-    String? randomString = await ReadCache.getString(key: "randomString");
+    String? randomString = await ReadCache.getString(key: 'randomString');
 
     yield* _firestore
         .collectionGroup('Post')
-        .where("userpostId", isEqualTo: randomString)
+        .where('userpostId', isEqualTo: randomString)
         .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getStoreView() async* {
-    String? randomString = await ReadCache.getString(key: "randomString");
+    String? randomString = await ReadCache.getString(key: 'randomString');
     yield* _firestore
         .collection('Stores')
-        .where("userId", isEqualTo: randomString)
+        .where('userId', isEqualTo: randomString)
         .snapshots();
   }
 
   Future<QuerySnapshot<Map<String, dynamic>>> productRowView() async {
-    String? randomString = await ReadCache.getString(key: "randomString");
+    String? randomString = await ReadCache.getString(key: 'randomString');
     return _firestore
-        .collection("product")
-        .where("storeId", isEqualTo: randomString)
+        .collection('product')
+        .where('storeId', isEqualTo: randomString)
 
-        //   .orderBy("onCreated", descending: true)
+        //   .orderBy('onCreated', descending: true)
         .get();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getRandomProduct() async* {
-    var proType = await ReadCache.getString(key: "proType");
+    var proType = await ReadCache.getString(key: 'proType');
     // Use a Set to track unique product IDs and filter duplicates
     await for (var snapshot in _firestore
-        .collectionGroup("product")
-        .where("productType", isEqualTo: proType ?? "Phones")
+        .collectionGroup('product')
+        .where('productType', isEqualTo: proType ?? 'Phones')
         .snapshots()) {
       // Remove duplicate documents by productId
       final seen = <dynamic>{};
@@ -126,19 +127,19 @@ class CloudStreams {
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getProductDetail() async* {
-    String? collectionId = await ReadCache.getString(key: "collectionId");
-    String? docId = await ReadCache.getString(key: "docId");
+    String? collectionId = await ReadCache.getString(key: 'collectionId');
+    String? docId = await ReadCache.getString(key: 'docId');
     yield* _firestore
-        .collection("product")
+        .collection('product')
         .doc(collectionId)
-        .collection("product")
-        .where("productId", isEqualTo: docId)
+        .collection('product')
+        .where('productId', isEqualTo: docId)
         .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getCheckOut() async* {
-    String? collectionId = await ReadCache.getString(key: "collectionId");
-    String? docId = await ReadCache.getString(key: "docId");
+    String? collectionId = await ReadCache.getString(key: 'collectionId');
+    String? docId = await ReadCache.getString(key: 'docId');
     if (collectionId == null ||
         collectionId.isEmpty ||
         docId == null ||
@@ -148,38 +149,38 @@ class CloudStreams {
       return;
     }
     yield* _firestore
-        .collection("product")
+        .collection('product')
         .doc(collectionId)
-        .collection("product")
-        .where("productId", isEqualTo: docId)
+        .collection('product')
+        .where('productId', isEqualTo: docId)
         .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getCategroise() async* {
-    String? randomString = await ReadCache.getString(key: "randomString");
+    String? randomString = await ReadCache.getString(key: 'randomString');
 
     yield* _firestore
         .collection('Stores')
-        .where("categories", isEqualTo: randomString)
+        .where('categories', isEqualTo: randomString)
         .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> storeMap() async* {
-    String? randomMap = await ReadCache.getString(key: "randomMap");
+    String? randomMap = await ReadCache.getString(key: 'randomMap');
     yield* _firestore
         .collection('Stores')
-        .where("businessName", isGreaterThanOrEqualTo: randomMap)
+        .where('businessName', isGreaterThanOrEqualTo: randomMap)
 
-        //  .where("businessName", isEqualTo: randomMap)
+        //  .where('businessName', isEqualTo: randomMap)
         .snapshots();
   }
 
   // Stream<QuerySnapshot<Map<String, dynamic>>> storeMapCat() async* {
-  // String? randomMap = await ReadCache.getString(key: "randomMap");
+  // String? randomMap = await ReadCache.getString(key: 'randomMap');
   // yield* _firestore
   // .collection('Stores')
-  // .where("categories", isEqualTo: randomMap)
-  //.where("businessName", isEqualTo: randomMap)
+  // .where('categories', isEqualTo: randomMap)
+  //.where('businessName', isEqualTo: randomMap)
   // .snapshots();
   // }
 
@@ -189,31 +190,31 @@ class CloudStreams {
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getUserOrders() async* {
     yield* _firestore
-        .collection("UserOrder")
+        .collection('UserOrders')
         .doc(uid)
-        .collection("UserOrder")
+        .collection('UserOrders')
         .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getStoreOrders() async* {
-    String? randomString = await ReadCache.getString(key: "randomString");
+    String? randomString = await ReadCache.getString(key: 'randomString');
     yield* _firestore
-        .collection("StoreOrder")
+        .collection('StoreOrders')
         .doc(uid)
-        .collection("StoreOrder")
-        .where("orderStatus", isEqualTo: randomString)
+        .collection('StoreOrders')
+        .where('orderStatus', isEqualTo: randomString)
         .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getProduct() async* {
-    String? routecId = await ReadCache.getString(key: "routeId");
-    String? subRouteId = await ReadCache.getString(key: "subRouteId");
+    String? routecId = await ReadCache.getString(key: 'routeId');
+    String? subRouteId = await ReadCache.getString(key: 'subRouteId');
     yield* _firestore
-        .collection("product")
+        .collection('product')
         .doc(routecId)
-        .collection("product")
-        //   .orderBy("onCreated", descending: true)
-        .where("productType", isEqualTo: subRouteId)
+        .collection('product')
+        //   .orderBy('onCreated', descending: true)
+        .where('productType', isEqualTo: subRouteId)
         .snapshots();
   }
 
@@ -221,64 +222,110 @@ class CloudStreams {
     return _firestore
         .collection('Cart')
         .doc(uid)
-        .collection("Cart")
+        .collection('Cart')
         .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> messageList() {
     return _firestore
-        .collection("ChatList")
+        .collection('ChatList')
         .doc(uid)
-        .collection("Messages")
+        .collection('Messages')
         .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> chatRoom() async* {
-    String? id = await ReadCache.getString(key: "roomId");
+    String? id = await ReadCache.getString(key: 'roomId');
     yield* _firestore
-        .collection("ChatRoom")
+        .collection('ChatRoom')
         .doc(id)
-        .collection("Messages")
+        .collection('Messages')
         .doc(id)
-        .collection("Messages")
-        .orderBy("newMassage", descending: true)
+        .collection('Messages')
+        .orderBy('newMassage', descending: true)
         .snapshots();
   }
 
   static Stream<QuerySnapshot<Map<String, dynamic>>> searchProduct(
       String productName) {
     return _firestore
-        .collectionGroup("product")
-        //.where("name", isGreaterThanOrEqualTo: productName)
-        .where("name", isLessThanOrEqualTo: productName)
+        .collectionGroup('product')
+        //.where('name', isGreaterThanOrEqualTo: productName)
+        .where('name', isLessThanOrEqualTo: productName)
         .snapshots();
   }
 
   static Stream<QuerySnapshot<Map<String, dynamic>>> searchStores(
       String productName) {
     return _firestore
-        .collection("Stores")
-        .where("businessName",
+        .collection('Stores')
+        .where('businessName',
             isGreaterThanOrEqualTo: productName.toUpperCase())
-        .where("businessName", isLessThan: '${productName.toLowerCase()}z')
+        .where('businessName', isLessThan: '${productName.toLowerCase()}z')
         .snapshots();
   }
 
+  // Filter functions for discovery page
+  static Stream<QuerySnapshot<Map<String, dynamic>>> getFilteredProducts({
+    String? category,
+    RangeValues? priceRange,
+    String? location,
+    String? searchQuery,
+  }) {
+    Query<Map<String, dynamic>> query = _firestore.collectionGroup('product');
+
+    // Apply category filter
+    if (category != null && category != 'All') {
+      query = query.where('productType', isEqualTo: category);
+    }
+
+    // Apply search query
+    if (searchQuery != null && searchQuery.isNotEmpty) {
+      query = query.where('name', isLessThanOrEqualTo: searchQuery);
+    }
+
+    // Note: Firestore has limitations on compound queries
+    // Price range and location filters are applied client-side for now
+    return query.snapshots();
+  }
+
+  // Get all products for discovery page
+  static Stream<QuerySnapshot<Map<String, dynamic>>> getAllProducts() {
+    return _firestore.collectionGroup('product').snapshots();
+  }
+
+  // Get all categories from products
+  static Stream<QuerySnapshot<Map<String, dynamic>>> getProductCategories() {
+    return _firestore.collectionGroup('product').snapshots();
+  }
+
+  // Get all locations from stores
+  static Stream<QuerySnapshot<Map<String, dynamic>>> getStoreLocations() {
+    return _firestore.collection('Stores').snapshots();
+  }
+
   Stream<QuerySnapshot<Map<String, dynamic>>> reviewStream() async* {
-    String? randomString = await ReadCache.getString(key: "randomString");
+    String? randomString = await ReadCache.getString(key: 'randomString');
     yield* _firestore
         .collection('Reviews')
         .doc(randomString)
-        .collection("Reviews")
+        .collection('Reviews')
         .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getLikes() async* {
-    String? randomMap = await ReadCache.getString(key: "randomMap");
+    String? randomMap = await ReadCache.getString(key: 'randomMap');
     yield* _firestore
-        .collection("Like")
+        .collection('Like')
         .doc(randomMap)
-        .collection("Like")
+        .collection('Like')
         .snapshots();
   }
 }
+
+
+
+
+
+
+

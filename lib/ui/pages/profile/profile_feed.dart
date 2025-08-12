@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../Models/shopping_feedModel.dart';
+import '../../../Models/shopping_feed_model.dart';
+import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../categroise/views/feed.dart';
 
@@ -11,7 +12,6 @@ class ProfileFeed extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final store = ref.watch(getUserPost);
-    // final likeProviders = ref.watch(likeProvider.notifier); // Not used here
 
     return store.when(
       data: (value) {
@@ -19,7 +19,9 @@ class ProfileFeed extends ConsumerWidget {
             .map((doc) => ShoppingFeedModel.fromMap(doc.data()))
             .toList();
         if (posts.isEmpty) {
-        return const SliverToBoxAdapter(child: Text('No posts found'));
+          return SliverToBoxAdapter(
+              child: Text(ref.l((localizations) =>
+                  localizations.noPostsFound ?? 'No posts found')));
         }
         return SliverList(
           delegate: SliverChildBuilderDelegate(
@@ -32,9 +34,15 @@ class ProfileFeed extends ConsumerWidget {
           ),
         );
       },
-      loading: () => const SliverToBoxAdapter(child: Text('Loading...')),
+      loading: () => SliverToBoxAdapter(
+          child: Text(
+              ref.l((localizations) => localizations.loading ?? 'Loading...'))),
       error: (error, _) => SliverToBoxAdapter(
-        child: Text('Error: $error', style: const TextStyle(color: Colors.red)),
+        child: Text(
+            ref
+                .l((localizations) => localizations.error ?? 'Error')
+                .replaceAll('{error}', error.toString()),
+            style: const TextStyle(color: Colors.red)),
       ),
     );
   }

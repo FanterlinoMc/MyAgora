@@ -4,14 +4,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../Widgets/coming_soon.dart';
 import '../../helpers/change_notifiiers.dart';
-import '../../l10n/app_localizations.dart';
+import '../../helpers/localization_helper.dart';
 
-class HomeColumnView extends StatelessWidget {
+class HomeColumnView extends ConsumerWidget {
   const HomeColumnView({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final localizations = AppLocalizations('ar');
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     return Consumer(builder: (context, ref, _) {
       final router = ref.read(cacheState.notifier);
@@ -49,7 +48,7 @@ class HomeColumnView extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Welcome to ClowdStores',
+                                ref.l((localizations) => localizations.welcomeToClowdStores ?? 'Welcome to ClowdStores'),
                                 style: theme.textTheme.headlineMedium?.copyWith(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,
@@ -57,7 +56,7 @@ class HomeColumnView extends StatelessWidget {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                'Shop the world\'s best brands, deals, and experiences.',
+                                ref.l((localizations) => localizations.shopWorldsBestBrands ?? 'Shop the world\'s best brands'),
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   color: Colors.white70,
                                 ),
@@ -79,7 +78,7 @@ class HomeColumnView extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
                 child: TextField(
                   decoration: InputDecoration(
-                    hintText: 'Search for products, brands, or categories',
+                    hintText: ref.l((localizations) => localizations.searchForProductsBrandsCategories ?? 'Search for products, brands, categories...'),
                     prefixIcon: const Icon(Icons.search),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -95,7 +94,7 @@ class HomeColumnView extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               child: Text(
-                'Categories',
+                ref.l((localizations) => localizations.categories ?? 'Categories'),
                 style: theme.textTheme.titleLarge
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
@@ -108,7 +107,7 @@ class HomeColumnView extends StatelessWidget {
                 children: [
                   _CategoryCard(
                     icon: Icons.pets_outlined,
-                    label: localizations.pets,
+                    label: ref.l((localizations) => localizations.pets ?? 'Pets'),
                     color: Colors.tealAccent,
                     onTap: () {
                       showDialog(
@@ -119,7 +118,7 @@ class HomeColumnView extends StatelessWidget {
                   ),
                   _CategoryCard(
                     icon: Icons.local_offer_outlined,
-                    label: localizations.hotAndNew,
+                    label: ref.l((localizations) => localizations.hotAndNew ?? 'Hot & New'),
                     color: Colors.greenAccent,
                     onTap: () {
                       showDialog(
@@ -130,32 +129,38 @@ class HomeColumnView extends StatelessWidget {
                   ),
                   _CategoryCard(
                     icon: Icons.checkroom_outlined,
-                    label: localizations.fashion,
+                    label: ref.l((localizations) => localizations.fashion ?? 'Fashion'),
                     color: Colors.pinkAccent,
                     onTap: () {
-                      router.chanageRandomString("Fashion");
+                      router.chanageRandomString(ref.l((localizations) => localizations.fashion ?? 'Fashion'));
                       router.routeSates();
-                      context.push('/Categories');
+                      if (context.mounted) {
+                        context.push('/Categories');
+                      }
                     },
                   ),
                   _CategoryCard(
                     icon: Icons.phone_android_outlined,
-                    label: localizations.techStores,
+                    label: ref.l((localizations) => localizations.techStores ?? 'Tech Stores'),
                     color: Colors.blueAccent,
                     onTap: () {
-                      router.chanageRandomString("Tech Stores");
+                      router.chanageRandomString(ref.l((localizations) => localizations.techStores ?? 'Tech Stores'));
                       router.routeSates();
-                      context.push('/Categories', extra: "Tech Stores");
+                      if (context.mounted) {
+                        context.push('/Categories', extra: 'Tech Stores');
+                      }
                     },
                   ),
                   _CategoryCard(
                     icon: Icons.local_movies_outlined,
-                    label: localizations.cinema,
+                    label: ref.l((localizations) => localizations.cinema ?? 'Cinema'),
                     color: Colors.amber,
                     onTap: () {
-                      router.chanageRandomString("Cinema");
+                      router.chanageRandomString(ref.l((localizations) => localizations.cinema ?? 'Cinema'));
                       router.routeSates();
-                      context.push('/Categories', extra: "Cinema");
+                      if (context.mounted) {
+                        context.push('/Categories', extra: 'Cinema');
+                      }
                     },
                   ),
                 ],
@@ -168,7 +173,7 @@ class HomeColumnView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Featured',
+                    ref.l((localizations) => localizations.featured ?? 'Featured'),
                     style: theme.textTheme.titleLarge
                         ?.copyWith(fontWeight: FontWeight.bold),
                   ),
@@ -195,10 +200,10 @@ class HomeColumnView extends StatelessWidget {
                                     borderRadius: BorderRadius.circular(20),
                                     gradient: LinearGradient(
                                       colors: [
-                                        theme.colorScheme.primary
-                                            .withOpacity(0.1 * (index + 1)),
-                                        theme.colorScheme.secondary
-                                            .withOpacity(0.15 * (index + 1)),
+                                        theme.colorScheme.primary.withValues(
+                                            alpha: 0.1 * (index + 1)),
+                                        theme.colorScheme.secondary.withValues(
+                                            alpha: 0.15 * (index + 1)),
                                       ],
                                       begin: Alignment.topLeft,
                                       end: Alignment.bottomRight,
@@ -213,7 +218,9 @@ class HomeColumnView extends StatelessWidget {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Featured Product ${index + 1}',
+                                        ref.l((localizations) => localizations.featuredProduct ?? 'Featured Product')
+                                            .replaceAll(
+                                                '{index}', '${index + 1}'),
                                         style: theme.textTheme.titleMedium
                                             ?.copyWith(
                                           fontWeight: FontWeight.bold,
@@ -221,7 +228,7 @@ class HomeColumnView extends StatelessWidget {
                                       ),
                                       const SizedBox(height: 8),
                                       Text(
-                                        'Amazing deal on top brands!',
+                                        ref.l((localizations) => localizations.amazingDealOnTopBrands ?? 'Amazing deal on top brands'),
                                         style: theme.textTheme.bodyMedium,
                                       ),
                                     ],
@@ -274,7 +281,10 @@ class _CategoryCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             gradient: LinearGradient(
-              colors: [color.withOpacity(0.15), color.withOpacity(0.35)],
+              colors: [
+                color.withValues(alpha: 0.15),
+                color.withValues(alpha: 0.35)
+              ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),

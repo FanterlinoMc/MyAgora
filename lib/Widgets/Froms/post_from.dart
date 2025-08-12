@@ -9,8 +9,8 @@ import '../../helpers/media_uploader.dart';
 import '../button.dart';
 import '../card.dart';
 import '../coming_soon.dart';
-import '../text-styles.dart';
 import '../text_filed.dart';
+import '../text_styles.dart';
 
 class AddPost extends StatefulWidget {
   final dynamic storeInfo;
@@ -96,8 +96,8 @@ class _ProductState extends State<AddPost> {
               child: CustomScrollView(
                 slivers: [
                   ClowdSliverAppBar(
-                    title: const Text(
-                      "Add Post",
+                    title: Text(
+                      'Add Post',
                       style: TextStyle(
                         fontSize: 25,
                         color: kIsWeb ? appBarColor : Colors.white,
@@ -116,7 +116,7 @@ class _ProductState extends State<AddPost> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   // const Text(
-                                  // "Upload Media",
+                                  // 'Upload Media',
                                   // style: TextStyle(
                                   // fontSize: 18,
                                   // fontWeight: FontWeight.bold,
@@ -125,7 +125,7 @@ class _ProductState extends State<AddPost> {
                                   // ),
                                   // const SizedBox(height: 12),
                                   // const Text(
-                                  // "Upload images or videos to your post",
+                                  // 'Upload images or videos to your post',
                                   // style: TextStyle(
                                   // fontSize: 14,
                                   // color: Colors.grey,
@@ -169,7 +169,7 @@ class _ProductState extends State<AddPost> {
                                   : appBarColor,
                               validator: (value) =>
                                   validators.validateDescription(value!),
-                              labelText: "Description *",
+                              labelText: 'Description *',
                               hintText: "What's on your mind?",
                               maxLines: 3,
                               controller: _description,
@@ -184,7 +184,7 @@ class _ProductState extends State<AddPost> {
                               CloudCard(
                                 // height: 400,
                                 // margin:
-                                    // const EdgeInsets.symmetric(horizontal: 16),
+                                // const EdgeInsets.symmetric(horizontal: 16),
                                 child: Padding(
                                   padding: const EdgeInsets.all(16),
                                   child: Column(
@@ -192,7 +192,7 @@ class _ProductState extends State<AddPost> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       const Text(
-                                        "Preview",
+                                        'Preview',
                                         style: TextStyle(
                                           fontSize: 18,
                                           fontWeight: FontWeight.bold,
@@ -295,7 +295,8 @@ class _ProductState extends State<AddPost> {
                                                         decoration:
                                                             BoxDecoration(
                                                           color: Colors.white
-                                                              .withOpacity(0.2),
+                                                              .withValues(
+                                                                  alpha: 0.2),
                                                           shape:
                                                               BoxShape.circle,
                                                         ),
@@ -341,7 +342,7 @@ class _ProductState extends State<AddPost> {
                             else
                               CloudButton(
                                 isPrimary: false,
-                                name: "Post",
+                                name: 'Post',
                                 onPressed: () async {
                                   if (!validators.isDescriptionValid) {
                                     _showFeedback(
@@ -384,17 +385,17 @@ class _ProductState extends State<AddPost> {
                                     }
 
                                     post.changeStoreName(
-                                      await ReadCache.getString(key: "name") ??
+                                      await ReadCache.getString(key: 'name') ??
                                           '',
                                     );
                                     post.changeStoreProfile(
                                       await ReadCache.getString(
-                                              key: "photoUrl") ??
+                                              key: 'photoUrl') ??
                                           '',
                                     );
                                     post.changePostCategory(
                                       await ReadCache.getString(
-                                              key: "routeId") ??
+                                              key: 'routeId') ??
                                           '',
                                     );
                                     post.changePostImage(
@@ -424,7 +425,7 @@ class _ProductState extends State<AddPost> {
                                       false,
                                     );
                                   } finally {
-                                    if (mounted) {
+                                    if (context.mounted) {
                                       setState(() => _isLoading = false);
                                     }
                                   }

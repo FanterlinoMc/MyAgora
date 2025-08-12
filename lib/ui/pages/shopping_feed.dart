@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../Models/shopping_feedModel.dart';
-import '../../Widgets/text-styles.dart';
+import '../../Models/shopping_feed_model.dart';
+import '../../Widgets/text_styles.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/streams_providers.dart';
 import '../categroise/views/feed.dart';
@@ -15,7 +15,7 @@ class ShoppingFeed extends StatelessWidget {
     return Scaffold(
       // Remove the appBar from Scaffold
       // appBar:  const AdaptiveAppBar(
-      //   title: Text("Shopping Feed"),
+      //   title: Text('Shopping Feed'),
       // ),
       body: Consumer(
         builder: (context, ref, _) {
@@ -37,7 +37,7 @@ class ShoppingFeed extends StatelessWidget {
                     pinned: false,
                     elevation: 0,
                     centerTitle: true,
-                    title: Text("Shopping Feed", style: headingSmall),
+                    title: Text('Shopping Feed', style: headingSmall),
                   ),
                   SliverList(
                     delegate: SliverChildBuilderDelegate(
@@ -53,7 +53,7 @@ class ShoppingFeed extends StatelessWidget {
               );
             },
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, __) => const Center(child: Text("_ErrorView")),
+            error: (_, __) => const Center(child: Text('_ErrorView')),
           );
         },
       ),
@@ -163,19 +163,19 @@ class ShoppingFeed extends StatelessWidget {
         // child: CircleAvatar(
           // radius: 24,
           // backgroundImage: ExtendedNetworkImageProvider(
-            // post["storeProfile"],
+            // post['storeProfile'],
             // cache: true,
           // ),
         // ),
       // ),
       // title: Text(
-        // post["storeName"],
+        // post['storeName'],
         // style: textStyle.copyWith(
           // fontWeight: FontWeight.bold,
         // ),
       // ),
       // subtitle: Text(
-        // post["postCategory"],
+        // post['postCategory'],
         // style: const TextStyle(
           // color: appBarColor,
           // fontSize: 13,
@@ -234,8 +234,8 @@ class ShoppingFeed extends StatelessWidget {
   // Future<void> _handleLike(WidgetRef ref, String postId) async {
     // final router = ref.read(cacheState.notifier);
     // final isLiked = ref.read(likeProvider).currentPostId == postId;
-    // router.chanageRandomMap(post["userpostId"]);
-    // likeProviders.setCurrentUser(post["userpostId"]);
+    // router.chanageRandomMap(post['userpostId']);
+    // likeProviders.setCurrentUser(post['userpostId']);
     // likeProviders.setCurrentPost(postId);
 //
     // if (!isLiked) {
@@ -263,7 +263,7 @@ class ShoppingFeed extends StatelessWidget {
   // @override
   // Widget build(BuildContext context) {
     // return const Center(
-      // child: Text("An error occurred. Please try again."),
+      // child: Text('An error occurred. Please try again.'),
     // );
   // }
 // }
@@ -280,21 +280,21 @@ class ShoppingFeed extends StatelessWidget {
         // children: [
           // _OptionTile(
             // icon: Icons.edit,
-            // text: "Edit Post",
+            // text: 'Edit Post',
             // onTap: () {
             //  Handle edit post action
             // },
           // ),
           // _OptionTile(
             // icon: Icons.delete,
-            // text: "Delete Post",
+            // text: 'Delete Post',
             // onTap: () {
             //  Handle delete post action
             // },
           // ),
           // _OptionTile(
             // icon: Icons.report,
-            // text: "Report Post",
+            // text: 'Report Post',
             // onTap: () {
             //  Handle report post action
             // },
@@ -401,7 +401,7 @@ class ShoppingFeed extends StatelessWidget {
     // return Padding(
       // padding: const EdgeInsets.all(12),
       // child: Text(
-        // post["postContent"],
+        // post['postContent'],
         // style: textStyle,
       // ),
     // );
@@ -448,7 +448,7 @@ class ShoppingFeed extends StatelessWidget {
   // Widget build(BuildContext context) {
     // return Row(
       // children: [
-        // Text("Share", style: subTextStyle),
+        // Text('Share', style: subTextStyle),
         // IconButton(
           // icon: const Icon(Icons.share_outlined, size: 25),
           // onPressed: () {
@@ -544,3 +544,10 @@ class ShoppingFeed extends StatelessWidget {
   // }
 // }
 //
+
+
+
+
+
+
+

@@ -2,10 +2,10 @@ import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 
-class _StoreImage extends StatelessWidget {
-  final String? url;
+class StoreImage extends StatelessWidget {
+  final String url;
 
-  const _StoreImage({this.url});
+  const StoreImage({super.key, required this.url});
 
   @override
   Widget build(BuildContext context) {
@@ -14,7 +14,7 @@ class _StoreImage extends StatelessWidget {
       child: Hero(
         tag: 'store-$url',
         child: ExtendedImage.network(
-          url ?? "No Info",
+          url,
           fit: BoxFit.cover,
           cache: true,
           loadStateChanged: (state) {
@@ -33,8 +33,8 @@ class _StoreImage extends StatelessWidget {
   }
 }
 
-class _EmptyStores extends StatelessWidget {
-  const _EmptyStores();
+class EmptyStores extends StatelessWidget {
+  const EmptyStores({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -58,8 +58,8 @@ class _EmptyStores extends StatelessWidget {
   }
 }
 
-class _LoadingStores extends StatelessWidget {
-  const _LoadingStores();
+class LoadingStores extends StatelessWidget {
+  const LoadingStores({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -84,3 +84,8 @@ class _LoadingStores extends StatelessWidget {
     );
   }
 }
+
+
+
+
+

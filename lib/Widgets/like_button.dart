@@ -1,20 +1,13 @@
 import 'dart:async';
 import 'dart:collection';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:chewie/chewie.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:extended_image/extended_image.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:shimmer/shimmer.dart';
 import 'package:video_player/video_player.dart';
+
+import '../../helpers/app_logger.dart';
 
 // =============================================================================
 // SCALABLE DATA MANAGEMENT ARCHITECTURE
@@ -86,7 +79,7 @@ class FeedDataManager {
         }
       }
     } catch (e) {
-      print('Error preloading posts: $e');
+      AppLogger.error('Error preloading posts: $e');
       _consecutiveErrors++;
     } finally {
       _isLoading = false;
@@ -222,7 +215,7 @@ class VideoManager {
         // Use safe disposal method
         wrapper.safeDispose();
       } catch (e) {
-        print('Error disposing controller for $key: $e');
+        AppLogger.error('Error disposing controller for $key: $e');
       } finally {
         // Always clean up references even if disposal fails
         _controllers.remove(key);
@@ -255,7 +248,7 @@ class VideoManager {
       _lastAccess[videoUrl] = DateTime.now();
       return newWrapper;
     } catch (e) {
-      print('Error creating controller for $videoUrl: $e');
+      AppLogger.error('Error creating controller for $videoUrl: $e');
       return null;
     }
   }
@@ -286,7 +279,7 @@ class VideoManager {
       try {
         _currentPlayingWrapper!.pause();
       } catch (e) {
-        print('Error pausing current video: $e');
+        AppLogger.error('Error pausing current video: $e');
       }
     }
 
@@ -340,7 +333,7 @@ class VideoManager {
     try {
       dispose();
     } catch (e) {
-      print('Error in VideoManager disposal: $e');
+      AppLogger.error('Error in VideoManager disposal: $e');
       // Force cleanup even if disposal fails
       _controllers.clear();
       _lastAccess.clear();
@@ -422,7 +415,7 @@ class VideoControllerWrapper {
           try {
             await _controller!.seekTo(_savedPosition);
           } catch (e) {
-            print('Error seeking to saved position: $e');
+            AppLogger.error('Error seeking to saved position: $e');
           }
         }
 
@@ -467,7 +460,7 @@ class VideoControllerWrapper {
       if (!_isDisposed && !_isDisposing) {
         _error = 'Failed to load video: $e';
         _isLoading = false;
-        print('Video initialization error for $videoUrl: $e');
+        AppLogger.error('Video initialization error for $videoUrl: $e');
       }
     }
   }
@@ -480,7 +473,7 @@ class VideoControllerWrapper {
       _isPlaying = value.isPlaying;
       _savedPosition = value.position;
     } catch (e) {
-      print('Error updating controller state: $e');
+      AppLogger.error('Error updating controller state: $e');
     }
   }
 
@@ -491,7 +484,7 @@ class VideoControllerWrapper {
       await _controller!.play();
       _isPlaying = true;
     } catch (e) {
-      print('Error playing video: $e');
+      AppLogger.error('Error playing video: $e');
       _isPlaying = false;
     }
   }
@@ -503,7 +496,7 @@ class VideoControllerWrapper {
       await _controller!.pause();
       _isPlaying = false;
     } catch (e) {
-      print('Error pausing video: $e');
+      AppLogger.error('Error pausing video: $e');
     }
   }
 
@@ -514,7 +507,7 @@ class VideoControllerWrapper {
       await _controller!.seekTo(position);
       _savedPosition = position;
     } catch (e) {
-      print('Error seeking video: $e');
+      AppLogger.error('Error seeking video: $e');
     }
   }
 
@@ -539,7 +532,7 @@ class VideoControllerWrapper {
       _controller?.dispose();
       _controller = null;
     } catch (e) {
-      print('Error disposing video controller: $e');
+      AppLogger.error('Error disposing video controller: $e');
     }
   }
 
@@ -548,3 +541,10 @@ class VideoControllerWrapper {
     dispose();
   }
 }
+
+
+
+
+
+
+

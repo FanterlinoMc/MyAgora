@@ -78,3 +78,10 @@ enum GridType {
   compact, // More items per row
   wide, // Fewer items per row, wider items
 }
+
+
+
+
+
+
+

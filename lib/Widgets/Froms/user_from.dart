@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:sign_in_button/sign_in_button.dart';
 
 import '../../helpers/change_notifiiers.dart';
-import '../text-styles.dart';
+import '../text_styles.dart';
 
 class UserLogIn extends StatefulWidget {
   const UserLogIn({
@@ -33,16 +33,14 @@ class _UserLogInState extends State<UserLogIn> {
         //   return ref.refresh(authStateStraem);
         // }
 
-        final isUser = ref.read(isUserNotifer);
         final userSignIn = ref.read(signIn);
-        final changeUserNotifer = ref.read(isChangeUserNotifer);
         return Center(
           child: SingleChildScrollView(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.start,
               children: <Widget>[
                 // const Text(
-                //   "Welcome to clowd stores",
+                //   'Welcome to clowd stores',
                 //   style: TextStyle(fontSize: 25, color: Colors.white),
                 // ),
                 Image.asset(
@@ -58,11 +56,11 @@ class _UserLogInState extends State<UserLogIn> {
                   ),
                 ),
                 const Text(
-                  "Shop Smart, Shop Local",
+                  'Shop Smart, Shop Local',
                   style: TextStyle(fontSize: 30, color: Colors.white),
                 ),
                 // const Text(
-                //   "Sign In as customer",
+                //   'Sign In as customer',
                 //   style: TextStyle(fontSize: 25, color: Colors.white),
                 // ),
                 const SizedBox(
@@ -70,20 +68,22 @@ class _UserLogInState extends State<UserLogIn> {
                 ),
                 SignInButton(
                   Buttons.google,
-                  text: "Sign up with Google",
+                  text: 'Sign up with Google',
                   onPressed: () async {
                     //  user.changeStoreToken();
 
                     await userSignIn.signInWithGoogle();
 
-                    //  context.replace("/");
+                    //  context.replace('/');
                     // : const CircularProgressIndicator();
                   },
                 ),
                 TextButton(
-                  child: const Text("Privacy Policy"),
+                  child: const Text('Privacy Policy'),
                   onPressed: () {
-                    context.go("/Privacy");
+                    if (context.mounted) {
+                      context.go('/Privacy');
+                    }
                   },
                 )
               ],
@@ -94,3 +94,5 @@ class _UserLogInState extends State<UserLogIn> {
     );
   }
 }
+
+

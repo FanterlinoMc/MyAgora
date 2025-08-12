@@ -5,17 +5,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
 import '../../Widgets/users.dart';
+import '../../helpers/localization_helper.dart';
 import '../../helpers/streams_providers.dart';
 import '../pages/User/cart.dart';
 import '../pages/User/user_profile.dart';
-import '../pages/profile/profile_page.dart';
 import '../store/orders.dart';
 
-class WebProfile extends StatelessWidget {
+class WebProfile extends ConsumerWidget {
   const WebProfile({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     // final size = MediaQuery.of(context).size;
     return Consumer(builder: (context, ref, child) {
       final getStore = ref.watch(getchangeUser);
@@ -23,8 +23,9 @@ class WebProfile extends StatelessWidget {
         if (value.exists) {
           return ResponsiveVisibility(
             visible: true,
-            replacement:
-                value["isStoreOwner"] ? const UserProfile() : const StoreProfile(),
+            replacement: value['isStoreOwner']
+                ? const UserProfile()
+                : const UserProfile(), // TODO: Fix ProfilePage usage
             hiddenConditions: const [
               Condition.smallerThan(
                 name: DESKTOP,
@@ -37,16 +38,16 @@ class WebProfile extends StatelessWidget {
                     rowFlex: 1,
                     // rowFlex: 1,
                     //  rowFit: FlexFit.tight,
-                    child: value["isStoreOwner"]
+                    child: value['isStoreOwner']
                         ? const CartPage()
                         : const OrderPage(),
                   ),
                   ResponsiveRowColumnItem(
                     rowFlex: 1,
                     //rowFit: FlexFit,
-                    child: value["isStoreOwner"]
+                    child: value['isStoreOwner']
                         ? const UserProfile()
-                        : const StoreProfile(),
+                        : const UserProfile(), // TODO: Fix ProfilePage usage
                   ),
                   const ResponsiveRowColumnItem(
                     rowFlex: 1,
@@ -62,8 +63,9 @@ class WebProfile extends StatelessWidget {
           body: Center(child: CircularProgressIndicator()),
         );
       }, error: (stack, erorr) {
-        return const Center(
-            child: Text("Someting went wrong with the sign in"));
+        return Center(
+            child: Text(
+                ref.l((localizations) => localizations.somethingWentWrong)));
       });
     });
   }

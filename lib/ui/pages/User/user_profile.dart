@@ -1,25 +1,37 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/Widgets/adaptive_appbar.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../Widgets/adaptive_appbar.dart';
 import '../../../Widgets/button.dart';
 import '../../../Widgets/coming_soon.dart';
-import '../../../Widgets/text-styles.dart';
+import '../../../Widgets/text_styles.dart';
 import '../../../helpers/change_notifiiers.dart';
-import '../../../helpers/responsive.dart';
+import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
-import '../../../l10n/app_localizations.dart';
 
-class UserProfile extends StatelessWidget {
+// Simple ResponsiveHelper class
+class ResponsiveHelper {
+  static double responsiveValue(
+      BuildContext context, double small, double large) {
+    final width = MediaQuery.of(context).size.width;
+    return width <= 600 ? small : large;
+  }
+
+  static double fontSize(BuildContext context, double small, double large) {
+    final width = MediaQuery.of(context).size.width;
+    return width <= 600 ? small : large;
+  }
+}
+
+class UserProfile extends ConsumerWidget {
   const UserProfile({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final localizations = AppLocalizations('ar');
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -28,7 +40,7 @@ class UserProfile extends StatelessWidget {
 
         return user.when(
           data: (DocumentSnapshot value) {
-            return _buildProfileContent(context, value, theme, localizations);
+            return _buildProfileContent(context, value, theme, ref);
           },
           loading: () => const Center(
             child: CircularProgressIndicator(
@@ -38,7 +50,7 @@ class UserProfile extends StatelessWidget {
           error: (error, stack) => Center(
             child: CloudButton(
               isPrimary: false,
-              name: localizations.refresh,
+              name: ref.l((localizations) => localizations.refresh),
               onPressed: () => ref.refresh(getUserInfo),
             ),
           ),
@@ -48,7 +60,7 @@ class UserProfile extends StatelessWidget {
   }
 
   Widget _buildProfileContent(BuildContext context, DocumentSnapshot value,
-      ThemeData theme, AppLocalizations localizations) {
+      ThemeData theme, WidgetRef ref) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -66,10 +78,9 @@ class UserProfile extends StatelessWidget {
                       SizedBox(height: isSmall ? 16 : 32),
                       _buildProfileHeader(context, value, theme, isSmall),
                       SizedBox(height: isSmall ? 16 : 32),
-                      _buildActionButtons(context, localizations, isSmall),
+                      _buildActionButtons(context, ref, isSmall),
                       SizedBox(height: isSmall ? 16 : 32),
-                      _buildActivitySection(
-                          context, theme, localizations, isSmall),
+                      _buildActivitySection(context, theme, ref, isSmall),
                       SizedBox(height: isSmall ? 10 : 20),
                       // Sign Out Button
                       Consumer(
@@ -86,9 +97,11 @@ class UserProfile extends StatelessWidget {
                                 ),
                               ),
                               icon: const Icon(Icons.logout),
-                              label: const Text('Sign Out',
-                                  style:
-                                      TextStyle(fontWeight: FontWeight.bold)),
+                              label: Text(
+                                ref.l((localizations) => localizations.signOut),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold),
+                              ),
                               onPressed: () async {
                                 final signInProvider =
                                     ref.read(signInWithGoogleProvider);
@@ -122,7 +135,7 @@ class UserProfile extends StatelessWidget {
         borderRadius: BorderRadius.circular(isSmall ? 14 : 24),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: isSmall ? 10 : 20,
             offset: const Offset(0, 8),
             spreadRadius: 0,
@@ -140,7 +153,7 @@ class UserProfile extends StatelessWidget {
               ),
               boxShadow: [
                 BoxShadow(
-                  color: lightGreenBackground.withOpacity(0.3),
+                  color: lightGreenBackground.withValues(alpha: 0.3),
                   blurRadius: isSmall ? 10 : 20,
                   offset: const Offset(0, 8),
                 ),
@@ -148,7 +161,7 @@ class UserProfile extends StatelessWidget {
             ),
             child: ClipOval(
               child: ExtendedImage.network(
-                value["photoUrl"],
+                value['photoUrl'],
                 width: ResponsiveHelper.responsiveValue(context, 60, 100),
                 height: ResponsiveHelper.responsiveValue(context, 60, 100),
                 fit: BoxFit.cover,
@@ -179,7 +192,7 @@ class UserProfile extends StatelessWidget {
           ),
           SizedBox(height: isSmall ? 8 : 16),
           Text(
-            value["userName"],
+            value['userName'],
             style: headingLarge.copyWith(
               fontSize: ResponsiveHelper.fontSize(context, 16, 24),
               fontWeight: FontWeight.w700,
@@ -197,7 +210,7 @@ class UserProfile extends StatelessWidget {
               borderRadius: BorderRadius.circular(isSmall ? 12 : 20),
             ),
             child: Text(
-              value["email"],
+              value['email'],
               style: bodyLarge.copyWith(
                 color: const Color(0xFF6B7280),
                 fontSize: ResponsiveHelper.fontSize(context, 10, 14),
@@ -213,7 +226,7 @@ class UserProfile extends StatelessWidget {
   }
 
   Widget _buildActionButtons(
-      BuildContext context, AppLocalizations localizations, bool isSmall) {
+      BuildContext context, WidgetRef ref, bool isSmall) {
     return Container(
       padding: EdgeInsets.all(isSmall ? 10 : 20),
       decoration: BoxDecoration(
@@ -221,7 +234,7 @@ class UserProfile extends StatelessWidget {
         borderRadius: BorderRadius.circular(isSmall ? 10 : 20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: isSmall ? 5 : 10,
             offset: const Offset(0, 4),
           ),
@@ -237,30 +250,30 @@ class UserProfile extends StatelessWidget {
               _ActionButton(
                 context: context,
                 icon: Icons.favorite_outline,
-                label: localizations.favorite,
+                label: ref.l((localizations) => localizations.favorite),
                 color: const Color(0xFFEF4444),
                 onTap: () => _showComingSoon(context),
               ),
               _ActionButton(
                 context: context,
                 icon: Icons.shopping_bag_outlined,
-                label: localizations.orders,
+                label: ref.l((localizations) => localizations.orders),
                 color: const Color(0xFF6366F1),
-                onTap: () => context.push("/UserOrders"),
+                onTap: () => context.push('/UserOrders'),
               ),
               _ActionButton(
                 context: context,
                 icon: Icons.shopping_cart_outlined,
-                label: localizations.cart,
+                label: ref.l((localizations) => localizations.cart),
                 color: const Color(0xFFF59E0B),
-                onTap: () => context.push("/CartPage"),
+                onTap: () => context.push('/CartPage'),
               ),
               _ActionButton(
                 context: context,
                 icon: Icons.chat_bubble_outline,
-                label: localizations.chats,
+                label: ref.l((localizations) => localizations.chats),
                 color: const Color(0xFF10B981),
-                onTap: () => context.go("/ChatList"),
+                onTap: () => context.go('/ChatList'),
               ),
             ],
           ),
@@ -276,15 +289,15 @@ class UserProfile extends StatelessWidget {
     );
   }
 
-  Widget _buildActivitySection(BuildContext context, ThemeData theme,
-      AppLocalizations localizations, bool isSmall) {
+  Widget _buildActivitySection(
+      BuildContext context, ThemeData theme, WidgetRef ref, bool isSmall) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(isSmall ? 10 : 20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withValues(alpha: 0.05),
             blurRadius: isSmall ? 5 : 10,
             offset: const Offset(0, 4),
           ),
@@ -300,7 +313,7 @@ class UserProfile extends StatelessWidget {
                 Container(
                   padding: EdgeInsets.all(isSmall ? 4 : 8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF6366F1).withOpacity(0.1),
+                    color: const Color(0xFF6366F1).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(isSmall ? 6 : 12),
                   ),
                   child: Icon(
@@ -313,7 +326,7 @@ class UserProfile extends StatelessWidget {
                     width: ResponsiveHelper.responsiveValue(context, 6, 12)),
                 Flexible(
                   child: Text(
-                    localizations.recentActivity,
+                    ref.l((localizations) => localizations.recentActivity),
                     style: headingMedium.copyWith(
                       fontSize: ResponsiveHelper.fontSize(context, 13, 18),
                       fontWeight: FontWeight.w600,
@@ -346,7 +359,7 @@ class UserProfile extends StatelessWidget {
                   SizedBox(
                       height: ResponsiveHelper.responsiveValue(context, 8, 16)),
                   Text(
-                    localizations.noMessages,
+                    ref.l((localizations) => localizations.noMessages),
                     style: bodyLarge.copyWith(
                       color: const Color(0xFF6B7280),
                       fontSize: ResponsiveHelper.fontSize(context, 11, 16),
@@ -356,7 +369,7 @@ class UserProfile extends StatelessWidget {
                   SizedBox(
                       height: ResponsiveHelper.responsiveValue(context, 4, 8)),
                   Text(
-                    localizations.loading,
+                    ref.l((localizations) => localizations.loading),
                     style: bodySmall.copyWith(
                       color: const Color(0xFF9CA3AF),
                       fontSize: ResponsiveHelper.fontSize(context, 9, 14),
@@ -444,13 +457,13 @@ class _ActionButtonState extends State<_ActionButton>
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [
-                        widget.color.withOpacity(0.1),
-                        widget.color.withOpacity(0.2),
+                        widget.color.withValues(alpha: 0.1),
+                        widget.color.withValues(alpha: 0.2),
                       ],
                     ),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: widget.color.withOpacity(0.2),
+                      color: widget.color.withValues(alpha: 0.2),
                       width: 1,
                     ),
                   ),

@@ -6,17 +6,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
+import '../../helpers/app_logger.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/media_uploader.dart';
-import '../../l10n/app_localizations.dart';
+import '../../helpers/localization_helper.dart';
 import '../../providers/validator_provider.dart';
 import '../adaptive_appbar.dart';
 import '../button.dart';
 import '../drop_down.dart';
-import '../text-styles.dart';
 import '../text_filed.dart';
+import '../text_styles.dart';
 
-class AddBusiness extends StatefulWidget {
+class AddBusiness extends ConsumerStatefulWidget {
   final StoreModel? storeModel;
   final DocumentSnapshot? storeInfo;
   const AddBusiness({
@@ -26,10 +27,10 @@ class AddBusiness extends StatefulWidget {
   });
 
   @override
-  State<AddBusiness> createState() => _AddBusinessState();
+  ConsumerState<AddBusiness> createState() => _AddBusinessState();
 }
 
-class _AddBusinessState extends State<AddBusiness> {
+class _AddBusinessState extends ConsumerState<AddBusiness> {
   final TextEditingController _businessName = TextEditingController();
   final TextEditingController _city = TextEditingController();
   final TextEditingController _businessPhone = TextEditingController();
@@ -40,7 +41,6 @@ class _AddBusinessState extends State<AddBusiness> {
   final TextEditingController _productTypeController1 = TextEditingController();
   final TextEditingController _productTypeController2 = TextEditingController();
 
-  late final AppLocalizations localizations;
   bool _isSubmitting = false;
   bool _hasPhotoUploaded = false;
   String? _photoUrl;
@@ -51,7 +51,6 @@ class _AddBusinessState extends State<AddBusiness> {
   @override
   void initState() {
     super.initState();
-    localizations = AppLocalizations('ar');
   }
 
   @override
@@ -84,27 +83,27 @@ class _AddBusinessState extends State<AddBusiness> {
   // Get validation error messages
   String _getValidationErrorMessage(ValidatorProvider validators) {
     if (!validators.isNameValid) {
-      return 'Please enter a valid business name (minimum 3 characters)';
+      return ref.l((localizations) => localizations.pleaseEnterValidBusinessName ?? 'Please enter a valid business name (minimum 3 characters)');
     }
     if (!validators.isPhoneValid) {
-      return 'Please enter a valid phone number';
+      return ref.l((localizations) => localizations.pleaseEnterValidPhoneNumber ?? 'Please enter a valid phone number');
     }
     if (!validators.isAddressValid) {
-      return 'Please enter a valid business address';
+      return ref.l((localizations) => localizations.pleaseEnterValidBusinessAddress ?? 'Please enter a valid business address');
     }
     if (!validators.isCityValid) {
-      return 'Please enter a valid city name';
+      return ref.l((localizations) => localizations.pleaseEnterValidCityName ?? 'Please enter a valid city name');
     }
     if (!validators.isHoursValid) {
-      return 'Please enter valid working hours';
+      return ref.l((localizations) => localizations.pleaseEnterValidWorkingHours ?? 'Please enter valid working hours');
     }
     if (!_hasPhotoUploaded) {
-      return 'Please upload a business photo';
+      return ref.l((localizations) => localizations.pleaseUploadBusinessPhoto ?? 'Please upload a business photo');
     }
     if (_webAdress.text.isNotEmpty && !validators.isWebValid) {
-      return 'Please enter a valid website URL';
+      return ref.l((localizations) => localizations.pleaseEnterValidWebsiteURL ?? 'Please enter a valid website URL');
     }
-    return 'Please fill in all required fields correctly';
+    return ref.l((localizations) => localizations.pleaseFillAllRequiredFieldsCorrectly ?? 'Please fill in all required fields correctly');
   }
 
   bool isImageFile(String fileName) {
@@ -135,13 +134,10 @@ class _AddBusinessState extends State<AddBusiness> {
       // Only upload if a photo is selected and not yet uploaded
 
       String? downloadUrl;
-  if (_cachedMediaPath != null &&
-      _cachedFileName != null &&
-      isImageFile(_cachedFileName!) &&
-      !_isVideo) {
-
-
-
+      if (_cachedMediaPath != null &&
+          _cachedFileName != null &&
+          isImageFile(_cachedFileName!) &&
+          !_isVideo) {
         try {
           downloadUrl = await MediaUploaderHelper.uploadToFirebaseStorage(
             localPath: _cachedMediaPath!,
@@ -151,14 +147,16 @@ class _AddBusinessState extends State<AddBusiness> {
             onProgress: (progress) {},
           );
         } catch (e) {
-          debugPrint('Upload failed: $e');
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-                content: Text('Image upload failed. Please try again.')),
-          );
-          setState(() {
-            _isSubmitting = false;
-          });
+          AppLogger.debug('Upload failed: $e');
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                  content: Text('Image upload failed. Please try again.')),
+            );
+            setState(() {
+              _isSubmitting = false;
+            });
+          }
           return;
         }
         if (downloadUrl.isEmpty) {
@@ -184,16 +182,15 @@ class _AddBusinessState extends State<AddBusiness> {
       _showSuccessFeedback();
 
       // Navigate after success
-      if (mounted) {
-        await Future.delayed(
-            const Duration(seconds: 2)); // Show success message
+      await Future.delayed(const Duration(seconds: 2)); // Show success message
+      if (context.mounted) {
         context.go('/ProductType');
       }
     } catch (e) {
-      debugPrint('Error saving business: $e');
+      AppLogger.debug('Error saving business: $e');
       _showErrorFeedback('Failed to save business: ${e.toString()}');
     } finally {
-      if (mounted) {
+      if (context.mounted) {
         setState(() {
           _isSubmitting = false;
         });
@@ -317,8 +314,8 @@ class _AddBusinessState extends State<AddBusiness> {
                               color: validators.isNameValid
                                   ? Colors.green
                                   : appBarColor,
-                              labelText: localizations.productName,
-                              hintText: localizations.productName,
+                              labelText: ref.l((localizations) => localizations.productName),
+                              hintText: ref.l((localizations) => localizations.productName),
                               onChanged: (value) {
                                 store.changeBusinessName(
                                     value[0].toUpperCase() +
@@ -337,8 +334,8 @@ class _AddBusinessState extends State<AddBusiness> {
                                   : appBarColor,
                               validator: (value) =>
                                   validators.validateBusinessPhone(value!),
-                              labelText: localizations.businessPhone,
-                              hintText: localizations.enterPhone,
+                              labelText: ref.l((localizations) => localizations.businessPhone),
+                              hintText: ref.l((localizations) => localizations.enterPhone),
                               keyboardType: TextInputType.phone,
                               onChanged: (value) {
                                 store.changeBusinessPhone(value);
@@ -354,8 +351,8 @@ class _AddBusinessState extends State<AddBusiness> {
                               color: validators.isAddressValid
                                   ? Colors.green
                                   : appBarColor,
-                              labelText: localizations.businessAddress,
-                              hintText: localizations.enterAddress,
+                              labelText: ref.l((localizations) => localizations.businessAddress),
+                              hintText: ref.l((localizations) => localizations.enterAddress),
                               onChanged: (value) {
                                 store.cahangeBusinessAdress(value);
                                 validators.validateBusinessAddress(value);
@@ -377,8 +374,8 @@ class _AddBusinessState extends State<AddBusiness> {
                                   : appBarColor,
                               validator: (value) =>
                                   validators.validateBusinessCity(value!),
-                              labelText: localizations.city,
-                              hintText: localizations.enterCity,
+                              labelText: ref.l((localizations) => localizations.city),
+                              hintText: ref.l((localizations) => localizations.enterCity),
                               onChanged: (value) {
                                 store.changeCity(value);
                                 validators.validateBusinessCity(value);
@@ -393,8 +390,8 @@ class _AddBusinessState extends State<AddBusiness> {
                                   : appBarColor,
                               validator: (value) =>
                                   validators.validateWorkingHours(value!),
-                              labelText: localizations.workingHours,
-                              hintText: localizations.enterHours,
+                              labelText: ref.l((localizations) => localizations.workingHours),
+                              hintText: ref.l((localizations) => localizations.enterHours),
                               onChanged: (value) {
                                 store.changeWorkingHours(value);
                                 validators.validateWorkingHours(value);
@@ -492,7 +489,7 @@ class _AddBusinessState extends State<AddBusiness> {
                               child: CloudButton(
                                 margin: const EdgeInsets.all(15),
                                 isPrimary: true,
-                                name: _isSubmitting ? "Saving..." : "Confirm",
+                                name: _isSubmitting ? 'Saving...' : 'Confirm',
                                 onPressed: _isSubmitting
                                     ? null
                                     : () => _handleSubmit(
@@ -506,7 +503,7 @@ class _AddBusinessState extends State<AddBusiness> {
                                 margin: const EdgeInsets.all(16),
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: Colors.orange.withOpacity(0.1),
+                                  color: Colors.orange.withValues(alpha: 0.1),
                                   border: Border.all(color: Colors.orange),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
@@ -544,7 +541,7 @@ class _AddBusinessState extends State<AddBusiness> {
       child: Padding(
         padding: EdgeInsets.all(15.0),
         child: Text(
-          "Enter your Business Details",
+          'Enter your Business Details',
           style: TextStyle(
             fontSize: 25,
             color: appBarColor,

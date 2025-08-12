@@ -2,10 +2,11 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import '../../helpers/app_logger.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../../Models/shopping_feedModel.dart';
+import '../../../Models/shopping_feed_model.dart';
 import '../../../helpers/streams_providers.dart';
 
 // State management for video player
@@ -85,7 +86,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
   Future<void> _initController(int index, String url) async {
     if (_controllers[index] != null) return;
 
-    final controller = VideoPlayerController.network(url);
+    final controller = VideoPlayerController.networkUrl(Uri.parse(url));
     await controller.initialize();
     controller.setLooping(true);
 
@@ -97,7 +98,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
 
     // Listen to position changes for progress bar and color extraction
     controller.addListener(() {
-      if (mounted) {
+      if (context.mounted) {
         setState(() {});
         // Extract dominant color periodically
         if (controller.value.isPlaying &&
@@ -127,7 +128,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
     } catch (e) {
       // Fallback to a default color if extraction fails
       ref.read(dominantColorProvider.notifier).state =
-          Colors.black.withOpacity(0.3);
+          Colors.black.withValues(alpha: 0.3);
     }
   }
 
@@ -151,7 +152,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
         return HSVColor.fromAHSV(1.0, hue.toDouble(), 0.8, 0.6).toColor();
       }
     } catch (e) {
-      print('Error extracting dominant color: $e');
+      AppLogger.debug('Error extracting dominant color: $e');
     }
     return null;
   }
@@ -199,7 +200,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
         return Color.fromARGB(255, avgR, avgG, avgB);
       }
     } catch (e) {
-      print('Error extracting dominant color: $e');
+      AppLogger.debug('Error extracting dominant color: $e');
     }
     return null;
   }
@@ -220,7 +221,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
         return Color.fromARGB(255, r, g, b);
       }
     } catch (e) {
-      print('Error getting pixel color: $e');
+      AppLogger.debug('Error getting pixel color: $e');
     }
     return null;
   }
@@ -288,7 +289,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
     );
 
     Future.delayed(const Duration(milliseconds: 800), () {
-      if (mounted) Navigator.of(context).pop();
+      if (context.mounted) Navigator.of(context).pop();
     });
   }
 
@@ -489,7 +490,7 @@ class _ReelItemState extends ConsumerState<ReelItem>
                                     Container(
                                       width: width,
                                       height: height,
-                                      color: Colors.black.withOpacity(0.35),
+                                      color: Colors.black.withValues(alpha: 0.35),
                                       child: const Center(
                                         child: Column(
                                           mainAxisAlignment:
@@ -534,10 +535,10 @@ class _ReelItemState extends ConsumerState<ReelItem>
                                   width: 80,
                                   height: 80,
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withOpacity(0.6),
+                                    color: Colors.black.withValues(alpha: 0.6),
                                     shape: BoxShape.circle,
                                     border: Border.all(
-                                      color: Colors.white.withOpacity(0.3),
+                                      color: Colors.white.withValues(alpha: 0.3),
                                       width: 2,
                                     ),
                                   ),
@@ -714,7 +715,7 @@ class _ActionButton extends StatelessWidget {
         width: 50,
         height: 50,
         decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.3),
+          color: Colors.black.withValues(alpha: 0.3),
           shape: BoxShape.circle,
         ),
         child: Icon(
@@ -759,7 +760,7 @@ class VideoProgressBar extends StatelessWidget {
           height: 3,
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [Colors.white, Colors.white.withOpacity(0.5)],
+              colors: [Colors.white, Colors.white.withValues(alpha: 0.5)],
               stops: [progress, progress],
             ),
           ),
@@ -829,3 +830,11 @@ class _HeartAnimationState extends State<HeartAnimation>
     );
   }
 }
+
+
+
+
+
+
+
+

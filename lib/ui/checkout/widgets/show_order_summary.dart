@@ -1,8 +1,10 @@
-import 'package:clowdstores/Widgets/text-styles.dart';
+import 'package:clowdstores/Widgets/text_styles.dart';
 import 'package:clowdstores/helpers/streams_providers.dart';
 import 'package:clowdstores/providers/delivery_fee.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../helpers/app_logger.dart';
 
 class ShowOrderSummary extends ConsumerWidget {
   const ShowOrderSummary({super.key});
@@ -85,7 +87,7 @@ class ShowOrderSummary extends ConsumerWidget {
               ElevatedButton(
                 onPressed: () {
                   // Implement order confirmation logic here
-                  print('Proceeding to Confirm/Place Order');
+                  AppLogger.debug('Proceeding to Confirm/Place Order');
                 },
                 child: const Text('PROCEED TO CONFIRM'),
               ),
@@ -96,3 +98,5 @@ class ShowOrderSummary extends ConsumerWidget {
     );
   }
 }
+
+

@@ -1,0 +1,53 @@
+import 'package:flutter/foundation.dart';
+
+class AppConfig {
+  // App Information
+  static const String appName = 'Clowd Stores';
+  static const String appVersion = '1.0.0';
+
+  // Environment Configuration
+  static bool get isProduction => kReleaseMode;
+  static bool get isDevelopment => kDebugMode;
+  static bool get isProfile => kProfileMode;
+
+  // API Configuration
+  static String get baseUrl {
+    if (isProduction) {
+      return 'https://api.clowdstores.com';
+    } else {
+      return 'https://dev-api.clowdstores.com';
+    }
+  }
+
+  // Firebase Configuration
+  static bool get enableAnalytics => isProduction;
+  static bool get enableCrashlytics => isProduction;
+
+  // Feature Flags
+  static bool get enableLogging => !isProduction;
+  static bool get enableDebugBanner => isDevelopment;
+
+  // Performance Settings
+  static int get cacheMaxSize => isProduction ? 100 : 50; // MB
+  static Duration get networkTimeout => const Duration(seconds: 30);
+  static int get maxRetryAttempts => 3;
+
+  // UI Configuration
+  static double get animationDuration => 300.0; // milliseconds
+  static bool get enableHapticFeedback => true;
+
+  // Security Settings
+  static bool get enableNetworkSecurity => isProduction;
+  static bool get enableCertificatePinning => isProduction;
+
+  // Development Only Settings
+  static bool get showPerformanceOverlay => isDevelopment && false;
+  static bool get showSemanticsDebugger => isDevelopment && false;
+}
+
+
+
+
+
+
+

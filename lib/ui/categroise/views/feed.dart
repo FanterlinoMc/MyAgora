@@ -8,7 +8,7 @@ import 'package:shimmer/shimmer.dart';
 import 'package:video_player/video_player.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
-import '../../../Models/shopping_feedModel.dart';
+import '../../../Models/shopping_feed_model.dart';
 import '../../../helpers/change_notifiiers.dart';
 import 'content_main_screen.dart';
 
@@ -46,12 +46,13 @@ class _FeedPostState extends ConsumerState<FeedPost> {
   void initState() {
     super.initState();
     if (widget.post.postVideo.isNotEmpty) {
-      _videoController = VideoPlayerController.network(widget.post.postVideo)
-        ..setLooping(true)
-        ..setVolume(1.0)
-        ..initialize().then((_) {
-          if (mounted) setState(() {});
-        });
+      _videoController =
+          VideoPlayerController.networkUrl(Uri.parse(widget.post.postVideo))
+            ..setLooping(true)
+            ..setVolume(1.0)
+            ..initialize().then((_) {
+              if (context.mounted) setState(() {});
+            });
     }
   }
 
@@ -73,14 +74,14 @@ class _FeedPostState extends ConsumerState<FeedPost> {
     } else if (!isVisible && _videoController!.value.isPlaying) {
       _videoController!.pause();
     }
-    if (mounted) setState(() => _isVideoVisible = isVisible);
+    if (context.mounted) setState(() => _isVideoVisible = isVisible);
   }
 
   void _onDoubleTapLike() {
     //  ref.read(likeProvider(widget.post.postId).notifier).state = true;
-    if (mounted) setState(() => _showHeart = true);
+    if (context.mounted) setState(() => _showHeart = true);
     Future.delayed(const Duration(milliseconds: 800), () {
-      if (mounted) setState(() => _showHeart = false);
+      if (context.mounted) setState(() => _showHeart = false);
     });
   }
 
@@ -98,7 +99,7 @@ class _FeedPostState extends ConsumerState<FeedPost> {
         // borderRadius: BorderRadius.circular(16),
         // gradient: LinearGradient(
         // colors: [
-        // lightGreenBackground.withOpacity(0.05),
+        // lightGreenBackground.withValues(alpha: 0.05),
         // Colors.white,
         // ],
         // begin: Alignment.topLeft,
@@ -107,7 +108,7 @@ class _FeedPostState extends ConsumerState<FeedPost> {
         // border: Border.all(color: lightGreenBackground, width: 1),
         // boxShadow: [
         // BoxShadow(
-        // color: Colors.black.withOpacity(0.04),
+        // color: Colors.black.withValues(alpha: 0.04),
         // blurRadius: 8,
         // offset: const Offset(0, 2),
         // ),
@@ -127,7 +128,11 @@ class _FeedPostState extends ConsumerState<FeedPost> {
                     widget.post.userpostId,
                   );
                   router.routeSates();
-                  context.push('/ProfileView');
+                  if (context.mounted) {
+
+                    context.push('/ProfileView');
+
+                  }
                   _videoController!.pause();
                 },
                 child: Hero(
@@ -240,7 +245,7 @@ class _FeedPostState extends ConsumerState<FeedPost> {
                             _videoController!.value.isInitialized) {
                           final isMuted = _videoController!.value.volume == 0.0;
                           _videoController!.setVolume(isMuted ? 1.0 : 0.0);
-                          if (mounted) setState(() {});
+                          if (context.mounted) setState(() {});
                         }
                       },
                     ),
@@ -357,7 +362,7 @@ class _ExpandableTextState extends State<ExpandableText> {
         if (isOverflow)
           GestureDetector(
             onTap: () {
-              if (mounted) setState(() => expanded = !expanded);
+              if (context.mounted) setState(() => expanded = !expanded);
             },
             child: Text(
               expanded ? 'See less' : 'See more',
@@ -369,3 +374,10 @@ class _ExpandableTextState extends State<ExpandableText> {
     );
   }
 }
+
+
+
+
+
+
+

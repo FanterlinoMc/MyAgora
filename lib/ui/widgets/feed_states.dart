@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shimmer/shimmer.dart';
 
-class _LoadingFeed extends StatelessWidget {
-  const _LoadingFeed();
+import '../../helpers/localization_helper.dart';
+
+class LoadingFeed extends StatelessWidget {
+  const LoadingFeed({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -11,13 +14,14 @@ class _LoadingFeed extends StatelessWidget {
       highlightColor: Colors.grey[100]!,
       child: ListView.builder(
         itemCount: 5,
-        itemBuilder: (_, __) => _LoadingCard(),
+        itemBuilder: (_, __) => const LoadingCard(),
       ),
     );
   }
 }
 
-class _LoadingCard extends StatelessWidget {
+class LoadingCard extends StatelessWidget {
+  const LoadingCard({super.key});
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -33,11 +37,11 @@ class _LoadingCard extends StatelessWidget {
   }
 }
 
-class _ErrorView extends StatelessWidget {
-  const _ErrorView();
+class ErrorView extends ConsumerWidget {
+  const ErrorView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -49,14 +53,14 @@ class _ErrorView extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            'Something went wrong',
+            ref.l((localizations) => localizations.somethingWentWrong ?? 'Something went wrong'),
             style: Theme.of(context).textTheme.titleLarge,
           ),
           TextButton(
             onPressed: () {
               // Add refresh logic here
             },
-            child: const Text('Try Again'),
+            child: Text(ref.l((localizations) => localizations.tryAgain ?? 'Try Again')),
           ),
         ],
       ),

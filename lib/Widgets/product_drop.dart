@@ -10,7 +10,7 @@ class ProDrop extends StatefulWidget {
   final String pro;
   const ProDrop({
     super.key,
-    this.pro = "Selcet",
+    this.pro = 'Selcet',
     //  required this.storeId,
   });
 
@@ -30,9 +30,9 @@ class _ProDropState extends State<ProDrop> {
         return productT.when(
             data: (QuerySnapshot value) {
               List productTypeList = [
-                value.docs[0]["productType0"],
-                value.docs[0]["productType1"],
-                value.docs[0]["productType2"],
+                value.docs[0]['productType0'],
+                value.docs[0]['productType1'],
+                value.docs[0]['productType2'],
               ];
               return Padding(
                 padding: const EdgeInsets.only(
@@ -59,12 +59,12 @@ class _ProDropState extends State<ProDrop> {
                       setState(() {
                         selectedType = selectedtype;
                         WriteCache.setString(
-                            key: "proType", value: selectedType);
+                            key: 'proType', value: selectedType);
                         productTypeChange.changeProductType(selectedType);
                       });
                     },
                     value: selectedType,
-                    hint: const Center(child: Text("Selcet Product Category")),
+                    hint: const Center(child: Text('Selcet Product Category')),
                   ),
                 ),
               );
@@ -72,10 +72,17 @@ class _ProDropState extends State<ProDrop> {
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (value, erorr) {
               return const Center(
-                child: Text("Erorr"),
+                child: Text('Erorr'),
               );
             });
       }),
     );
   }
 }
+
+
+
+
+
+
+

@@ -3,18 +3,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../Widgets/card.dart';
-import '../../Widgets/text-styles.dart';
+import '../../Widgets/text_styles.dart';
+import '../../helpers/localization_helper.dart';
 import '../../helpers/streams_providers.dart';
 
-class OrderPage extends StatelessWidget {
+class OrderPage extends ConsumerWidget {
   const OrderPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AdaptiveAppBar(
-        title: Text("My Orders", style: appBarTitle),
+        title: Text(
+            ref.l((localizations) => localizations.myOrders ?? 'My Orders'),
+            style: appBarTitle),
       ),
       body: Consumer(
         builder: (context, ref, child) {
@@ -24,7 +27,8 @@ class OrderPage extends StatelessWidget {
               if (value.docs.isEmpty) {
                 return Center(
                   child: Text(
-                    'No orders yet',
+                    ref.l((localizations) =>
+                        localizations.noOrdersYet ?? 'No orders yet'),
                     style: bodyLarge,
                   ),
                 );
@@ -33,18 +37,18 @@ class OrderPage extends StatelessWidget {
                 itemCount: value.docs.length,
                 itemBuilder: (context, index) {
                   final order = value.docs[index];
-                  final orderStatus = order["orderStatus"] ?? "Processing";
+                  final orderStatus = order['orderStatus'] ?? 'Processing';
                   final screenWidth = MediaQuery.of(context).size.width;
                   final isMobile = screenWidth < 600;
                   // final orderDate =
-                  // order["orderDate"]?.toDate() ?? DateTime.now().toString();
+                  // order['orderDate']?.toDate() ?? DateTime.now().toString();
 
                   return Center(
                     child: CloudCard(
                       // height: double.infinity,
                       // width: isMobile ? double.infinity : 600,
                       // margin:
-                        //  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      //  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -52,8 +56,9 @@ class OrderPage extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color:
-                                  Theme.of(context).primaryColor.withOpacity(0.1),
+                              color: Theme.of(context)
+                                  .primaryColor
+                                  .withValues(alpha: 0.1),
                               borderRadius: const BorderRadius.only(
                                 topLeft: Radius.circular(4),
                                 topRight: Radius.circular(4),
@@ -63,7 +68,7 @@ class OrderPage extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  'Order #${order["orderNumber"] ?? "N/A"}',
+                                  '${ref.l((localizations) => localizations.order ?? 'Order')} #${order['orderNumber'] ?? 'N/A'}',
                                   style: bodyMedium.copyWith(
                                       fontWeight: FontWeight.bold),
                                 ),
@@ -82,15 +87,16 @@ class OrderPage extends StatelessWidget {
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    if (order["photoUrl"] != null)
+                                    if (order['photoUrl'] != null)
                                       ClipRRect(
                                         borderRadius: BorderRadius.circular(8),
                                         child: Image.network(
-                                          order["photoUrl"],
+                                          order['photoUrl'],
                                           width: 80,
                                           height: 80,
                                           fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) => Container(
+                                          errorBuilder: (_, __, ___) =>
+                                              Container(
                                             width: 80,
                                             height: 80,
                                             color: Colors.grey[200],
@@ -105,18 +111,18 @@ class OrderPage extends StatelessWidget {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          Text(order["name"], style: cardTitle),
+                                          Text(order['name'], style: cardTitle),
                                           const SizedBox(height: 4),
                                           Text(
-                                            'From: ${order["store"]}',
+                                            '${ref.l((localizations) => localizations.from ?? 'From')}: ${order['store']}',
                                             style: bodyMedium,
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
-                                            '${order["price"]} EGP',
+                                            '${order['price']} EGP',
                                             style: headingMedium.copyWith(
-                                              color:
-                                                  Theme.of(context).primaryColor,
+                                              color: Theme.of(context)
+                                                  .primaryColor,
                                             ),
                                           ),
                                         ],
@@ -128,8 +134,8 @@ class OrderPage extends StatelessWidget {
 
                                 // Delivery info
                                 _buildInfoRow(
-                                  'Delivery To:',
-                                  '${order["userName"]}\n${order["userPhone"]}\n${order["useraddress"]}',
+                                  '${ref.l((localizations) => localizations.deliveryTo ?? 'Delivery To')}:',
+                                  '${order['userName']}\n${order['userPhone']}\n${order['useraddress']}',
                                 ),
                                 const SizedBox(height: 12),
                                 // _buildInfoRow(
@@ -151,7 +157,9 @@ class OrderPage extends StatelessWidget {
                                     // TODO: Implement order tracking
                                   },
                                   icon: const Icon(Icons.location_on_outlined),
-                                  label: const Text('Track Order'),
+                                  label: Text(ref.l((localizations) =>
+                                      localizations.trackOrder ??
+                                      'Track Order')),
                                 ),
                                 const SizedBox(width: 8),
                                 TextButton.icon(
@@ -159,7 +167,8 @@ class OrderPage extends StatelessWidget {
                                     // TODO: Implement order details
                                   },
                                   icon: const Icon(Icons.receipt_long),
-                                  label: const Text('Details'),
+                                  label: Text(ref.l((localizations) =>
+                                      localizations.details ?? 'Details')),
                                 ),
                               ],
                             ),
@@ -213,7 +222,7 @@ class OrderPage extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: chipColor.withOpacity(0.1),
+        color: chipColor.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: chipColor),
       ),

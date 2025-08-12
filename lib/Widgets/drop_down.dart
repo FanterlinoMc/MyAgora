@@ -4,7 +4,7 @@ import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 
 import '../helpers/change_notifiiers.dart';
 import '../helpers/streams_providers.dart';
-import 'text-styles.dart';
+import 'text_styles.dart';
 
 class DropDown extends StatefulWidget {
   const DropDown({super.key});
@@ -16,36 +16,36 @@ class DropDown extends StatefulWidget {
 class _DropDownState extends State<DropDown> {
   dynamic selectedCateroy;
   final List<dynamic> _categoirseListEn = [
-    "Active Life ",
-    "Art & Entertainment",
-    "Beauty & Spa",
-    "Cinema",
-    "Event Planning & Services",
-    "Food",
-    "Fashion",
-    "Health & Medical",
-    "Home Services",
-    "Hoteles & Travel",
-    "Local & Flavor",
-    "Pets",
-    "shopping",
-    "Tech Stores",
+    'Active Life ',
+    'Art & Entertainment',
+    'Beauty & Spa',
+    'Cinema',
+    'Event Planning & Services',
+    'Food',
+    'Fashion',
+    'Health & Medical',
+    'Home Services',
+    'Hoteles & Travel',
+    'Local & Flavor',
+    'Pets',
+    'shopping',
+    'Tech Stores',
   ];
   final List<dynamic> _categoirseListAr = [
-    "حياة نشطة",
-    "الفن والترفيه",
-    "الجمال والمنتجعات الصحية",
-    "السينما",
-    "تنظيم الفعاليات والخدمات",
-    "الطعام",
-    "الموضة",
-    "الصحة والطب",
-    "الخدمات المنزلية",
-    "الفنادق والسفر",
-    "المأكولات المحلية والنكهات",
-    "الحيوانات الأليفة",
-    "التسوق",
-    "متاجر التكنولوجيا",
+    'حياة نشطة',
+    'الفن والترفيه',
+    'الجمال والمنتجعات الصحية',
+    'السينما',
+    'تنظيم الفعاليات والخدمات',
+    'الطعام',
+    'الموضة',
+    'الصحة والطب',
+    'الخدمات المنزلية',
+    'الفنادق والسفر',
+    'المأكولات المحلية والنكهات',
+    'الحيوانات الأليفة',
+    'التسوق',
+    'متاجر التكنولوجيا',
   ];
 
   @override
@@ -53,7 +53,7 @@ class _DropDownState extends State<DropDown> {
     return LayoutBuilder(builder: (context, constraints) {
       //  final deviceLanguage = ui.PlatformDispatcher.instance.locale.languageCode;
       // final listLan =
-      // deviceLanguage == "en" ? _categoirseListEn : _categoirseListAr;
+      // deviceLanguage == 'en' ? _categoirseListEn : _categoirseListAr;
       return Consumer(
         builder: (context, ref, child) {
           final store = ref.watch(storeNotifer);
@@ -92,7 +92,7 @@ class _DropDownState extends State<DropDown> {
                   });
                 },
                 value: selectedCateroy,
-                hint: const Center(child: Text("Selcet a Category")),
+                hint: const Center(child: Text('Selcet a Category')),
               ),
             ),
           );
@@ -116,36 +116,36 @@ class MapListOption extends StatefulWidget {
 class _MapListOption extends State<MapListOption> {
   dynamic selectedCateroy;
   final List<dynamic> _categoirseListEn = [
-    "Active Life ",
-    "Art & Entertainment",
-    "Beauty & Spa",
-    "Cinema",
-    "Event Planning & Services",
-    "Food",
-    "Fashion",
-    "Health & Medical",
-    "Home Services",
-    "Hoteles & Travel",
-    "Local & Flavor",
-    "Pets",
-    "shopping",
-    "Tech Stores",
+    'Active Life ',
+    'Art & Entertainment',
+    'Beauty & Spa',
+    'Cinema',
+    'Event Planning & Services',
+    'Food',
+    'Fashion',
+    'Health & Medical',
+    'Home Services',
+    'Hoteles & Travel',
+    'Local & Flavor',
+    'Pets',
+    'shopping',
+    'Tech Stores',
   ];
   final List<dynamic> _categoirseListAr = [
-    "حياة نشطة",
-    "الفن والترفيه",
-    "الجمال والمنتجعات الصحية",
-    "السينما",
-    "تنظيم الفعاليات والخدمات",
-    "الطعام",
-    "الموضة",
-    "الصحة والطب",
-    "الخدمات المنزلية",
-    "الفنادق والسفر",
-    "المأكولات المحلية والنكهات",
-    "الحيوانات الأليفة",
-    "التسوق",
-    "متاجر التكنولوجيا",
+    'حياة نشطة',
+    'الفن والترفيه',
+    'الجمال والمنتجعات الصحية',
+    'السينما',
+    'تنظيم الفعاليات والخدمات',
+    'الطعام',
+    'الموضة',
+    'الصحة والطب',
+    'الخدمات المنزلية',
+    'الفنادق والسفر',
+    'المأكولات المحلية والنكهات',
+    'الحيوانات الأليفة',
+    'التسوق',
+    'متاجر التكنولوجيا',
   ];
 
   @override
@@ -156,7 +156,7 @@ class _MapListOption extends State<MapListOption> {
           // final deviceLanguage =
           // ui.PlatformDispatcher.instance.locale.languageCode;
           // final listLan =
-          // deviceLanguage == "en" ? _categoirseListEn : _categoirseListAr;
+          // deviceLanguage == 'en' ? _categoirseListEn : _categoirseListAr;
           //    final store = ref.watch(storeNotifer);
           final router = ref.read(cacheState);
           return AnimationLimiter(
@@ -177,7 +177,7 @@ class _MapListOption extends State<MapListOption> {
                         router.routeSates();
                         ref.refresh(storeMap).isRefreshing;
                       },
-                      side: BorderSide(color: accentColor.withOpacity(0.2)),
+                      side: BorderSide(color: accentColor.withValues(alpha: 0.2)),
                     ),
                   );
                 }),
@@ -187,3 +187,10 @@ class _MapListOption extends State<MapListOption> {
     });
   }
 }
+
+
+
+
+
+
+

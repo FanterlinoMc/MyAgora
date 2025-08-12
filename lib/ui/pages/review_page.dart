@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../Widgets/text-styles.dart';
+import '../../Widgets/text_styles.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/streams_providers.dart';
 
@@ -54,13 +54,13 @@ class ReviewPage extends StatelessWidget {
                                     padding: const EdgeInsets.all(8.0),
                                     child: CircleAvatar(
                                       backgroundImage: NetworkImage(
-                                          value.docs[index]["userPic"] ??
-                                              "no Info to show"),
+                                          value.docs[index]['userPic'] ??
+                                              'no Info to show'),
                                     ),
                                   ),
                                   Text(
-                                    value.docs[index]["nmae"] ??
-                                        "No User Name to show",
+                                    value.docs[index]['nmae'] ??
+                                        'No User Name to show',
                                     style: const TextStyle(
                                         fontSize: 15, color: Colors.white),
                                   ),
@@ -69,7 +69,7 @@ class ReviewPage extends StatelessWidget {
                               Padding(
                                 padding: const EdgeInsets.all(8.0),
                                 child: Text(
-                                  value.docs[index]["review"] ?? "No Review ",
+                                  value.docs[index]['review'] ?? 'No Review ',
                                   style: const TextStyle(
                                       fontSize: 17, color: Colors.white),
                                 ),
@@ -91,7 +91,7 @@ class ReviewPage extends StatelessWidget {
                                 onChanged: (value) =>
                                     review.changeReview(value),
                                 decoration: InputDecoration(
-                                  hintText: "write your review",
+                                  hintText: 'write your review',
                                   hintStyle:
                                       const TextStyle(color: appBarColor),
                                   focusColor: Colors.blueGrey,
@@ -110,9 +110,9 @@ class ReviewPage extends StatelessWidget {
                               onPressed: () async {
                                 _name.clear();
                                 review.changeStoerId(await ReadCache.getString(
-                                    key: "randomString"));
+                                    key: 'randomString'));
                                 review.saveReview(await ReadCache.getString(
-                                    key: "randomString"));
+                                    key: 'randomString'));
                               }),
                         ],
                       ),
@@ -133,7 +133,7 @@ class ReviewPage extends StatelessWidget {
                             controller: _name,
                             onChanged: (value) => review.changeReview(value),
                             decoration: InputDecoration(
-                              hintText: "write your review",
+                              hintText: 'write your review',
                               hintStyle: const TextStyle(color: Colors.blue),
                               focusColor: Colors.blueGrey,
                               focusedBorder: const OutlineInputBorder(
@@ -150,9 +150,9 @@ class ReviewPage extends StatelessWidget {
                         onPressed: () async {
                           _name.clear();
                           review.changeStoerId(
-                              await ReadCache.getString(key: "randomString"));
+                              await ReadCache.getString(key: 'randomString'));
                           review.saveReview(
-                              await ReadCache.getString(key: "randomString"));
+                              await ReadCache.getString(key: 'randomString'));
                         },
                       ),
                     ],
@@ -165,10 +165,17 @@ class ReviewPage extends StatelessWidget {
             return const Center(child: CircularProgressIndicator());
           },
           error: (value, stack) => Center(
-            child: Text("$stack"),
+            child: Text('$stack'),
           ),
         );
       }),
     );
   }
 }
+
+
+
+
+
+
+

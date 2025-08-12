@@ -4,6 +4,7 @@ import 'package:clowdstores/Widgets/coming_soon.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../helpers/app_logger.dart';
 import 'package:uuid/uuid.dart';
 
 import '../Data/fire_store_streams.dart';
@@ -14,18 +15,18 @@ class ProductProvider with ChangeNotifier {
   final auth = FirebaseAuth.instance.currentUser;
   final uuid = const Uuid();
 
-  late String _name = "";
-  late String _city = "";
-  late String _store = "";
+  late String _name = '';
+  late String _city = '';
+  late String _store = '';
 
-  late String _description = "";
+  late String _description = '';
   late double _price = 0;
-  dynamic _photoUrl = "";
-  late String _storephotoUrl = "";
-  late String _productType = "";
+  dynamic _photoUrl = '';
+  late String _storephotoUrl = '';
+  late String _productType = '';
 
-  late final String _storeId = "";
-  late final String _productId = "";
+  late final String _storeId = '';
+  late final String _productId = '';
 
   late double _quantity = 0;
   late double _latitude = 0;
@@ -114,9 +115,9 @@ class ProductProvider with ChangeNotifier {
         _price.isNaN &&
         _photoUrl.isEmpty) {
       ClowdSliverAppBar()
-          .showSnackBar(message: "Please enter complete product details");
+          .showSnackBar(message: 'Please enter complete product details');
     } else {
-      ClowdSliverAppBar().showSnackBar(message: "Product added successfully");
+      ClowdSliverAppBar().showSnackBar(message: 'Product added successfully');
     }
   }
 
@@ -135,26 +136,26 @@ class ProductProvider with ChangeNotifier {
         price: price,
         quantity: quantity,
         productType: productType,
-        photoUrl: photoUrl ?? "",
+        photoUrl: photoUrl ?? '',
         onCreated: Timestamp.now(),
       );
-      WriteCache.setString(key: "city", value: city);
-      WriteCache.setDouble(key: "latitude", value: latitude);
-      WriteCache.setDouble(key: "longitude", value: longitude);
-      WriteCache.setString(key: "storeName", value: storeName);
+      WriteCache.setString(key: 'city', value: city);
+      WriteCache.setDouble(key: 'latitude', value: latitude);
+      WriteCache.setDouble(key: 'longitude', value: longitude);
+      WriteCache.setString(key: 'storeName', value: storeName);
 
-      WriteCache.setString(key: "storephotoUrl", value: storephotoUrl);
+      WriteCache.setString(key: 'storephotoUrl', value: storephotoUrl);
       firestoreService.saveProduct(newProduct);
     } catch (e) {
       throw Exption(
         erorr: e.toString(),
       );
-      //  print(e);
+      //  AppLogger.debug(e);
     }
 
     // .whenComplete(() =>
     //     ClowdSliverAppBar()
-    //         .showSnackBar(message: "Product added successfully"));
+    //         .showSnackBar(message: 'Product added successfully'));
   }
 
   updateProduct(
@@ -227,3 +228,11 @@ class ProductProducttypProvider with ChangeNotifier {
     firestoreService.createProduct(newType);
   }
 }
+
+
+
+
+
+
+
+

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../Models/shopping_feedModel.dart';
-import '../../../Widgets/text-styles.dart';
+import '../../../Models/shopping_feed_model.dart';
+import '../../../Widgets/text_styles.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../categroise/views/feed.dart';
 
@@ -54,3 +54,10 @@ class ProfileFeedView extends StatelessWidget {
     return const SizedBox(); // No-op, use ProfileFeedSliver instead
   }
 }
+
+
+
+
+
+
+

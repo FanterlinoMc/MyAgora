@@ -4,24 +4,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../Widgets/adaptive_appbar.dart';
-import '../../Widgets/text-styles.dart';
+import '../../Widgets/text_styles.dart';
 import '../../helpers/change_notifiiers.dart';
+import '../../helpers/localization_helper.dart';
 import '../../helpers/responsive.dart';
-import '../../l10n/app_localizations.dart';
 
-class More extends StatelessWidget {
+class More extends ConsumerWidget {
   const More({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       extendBodyBehindAppBar: true,
       body: CustomScrollView(
         slivers: [
           AdaptiveSliverAppBar(
-            title: Text(
-              AppLocalizations('ar').more,
-            ),
+            title: Text(ref.l((localizations) => localizations.more)),
           ),
           SliverList(
             delegate: SliverChildListDelegate(
@@ -36,178 +34,160 @@ class More extends StatelessWidget {
   }
 }
 
-class MoreColumn extends StatelessWidget {
+class MoreColumn extends ConsumerWidget {
   const MoreColumn({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final localizations = AppLocalizations('ar');
-
-    return Consumer(builder: (context, ref, _) {
-      final router = ref.read(cacheState.notifier);
-      return Column(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          // Active Life
-          _buildMenuItem(
-            context: context,
-            icon: Icons.local_activity_outlined,
-            iconColor: Colors.brown,
-            title: localizations.activeLife,
-            onTap: () {
-              router.chanageRandomString("Active Life");
-              router.routeSates();
-              context.push('/Categories');
-            },
-          ),
-          // Art & Entertainment
-          _buildMenuItem(
-            context: context,
-            icon: Icons.music_note,
-            iconColor: Colors.red,
-            title: localizations.artEntertainment,
-            onTap: () {
-              router.chanageRandomString("Art & Entertainment");
-              router.routeSates();
-              context.push('/Categories');
-            },
-          ),
-          // Beauty & Spas
-          _buildMenuItem(
-            context: context,
-            icon: Icons.brush_outlined,
-            iconColor: Colors.purple,
-            title: localizations.beautySpas,
-            onTap: () {
-              router.chanageRandomString("Beauty & Spas");
-              router.routeSates();
-              context.push('/Categories');
-            },
-          ),
-          // Cinema
-          _buildMenuItem(
-            context: context,
-            icon: Icons.local_movies_outlined,
-            iconColor: Colors.black,
-            title: localizations.cinema,
-            onTap: () {
-              router.chanageRandomString("Cinema");
-              router.routeSates();
-              context.push('/Categories');
-            },
-          ),
-          // Event Planning & Services
-          _buildMenuItem(
-            context: context,
-            icon: Icons.event,
-            iconColor: Colors.blue,
-            title: localizations.eventPlanning,
-            onTap: () {
-              router.chanageRandomString("Event Planning & Services");
-              router.routeSates();
-              context.push('/Categories');
-            },
-          ),
-          // Restaurant
-          _buildMenuItem(
-            context: context,
-            icon: Icons.restaurant_menu_outlined,
-            iconColor: Colors.orange,
-            title: localizations.restaurant,
-            onTap: () {
-              router.chanageRandomString("Restaurant");
-              router.routeSates();
-              context.push('/Categories');
-            },
-          ),
-
-          // Fashion
-          _buildMenuItem(
-            context: context,
-            icon: Icons.checkroom_outlined,
-            iconColor: Colors.pink,
-            title: localizations.fashion,
-            onTap: () {
-              router.chanageRandomString("Fashion");
-              router.routeSates();
-              context.push('/Categories');
-            },
-          ),
-          // Health & Medical
-          _buildMenuItem(
-            context: context,
-            icon: Icons.local_hospital_outlined,
-            iconColor: Colors.blueGrey,
-            title: localizations.healthMedical,
-            onTap: () {
-              router.chanageRandomString("Health & Medical");
-              router.routeSates();
-              context.push('/Categories');
-            },
-          ),
-          // Home Repair & Services
-          _buildMenuItem(
-            context: context,
-            icon: Icons.home_repair_service_outlined,
-            iconColor: Colors.cyanAccent,
-            title: localizations.homeRepair,
-            onTap: () {
-              router.chanageRandomString("Home Repair & Services");
-              router.routeSates();
-              context.push('/Categories');
-            },
-          ),
-          // Hotel & Travel
-          _buildMenuItem(
-            context: context,
-            icon: Icons.hotel_outlined,
-            iconColor: Colors.teal,
-            title: localizations.hotelTravel,
-            onTap: () {
-              router.chanageRandomString("Hotel & Travel");
-              router.routeSates();
-              context.push('/Categories');
-            },
-          ),
-          // Local Flavor
-          _buildMenuItem(
-            context: context,
-            icon: Icons.local_cafe_outlined,
-            iconColor: Colors.yellow,
-            title: localizations.localFlavor,
-            onTap: () {
-              router.chanageRandomString("Local Flavor");
-              router.routeSates();
-              context.push('/Categories');
-            },
-          ),
-          // Pets
-          _buildMenuItem(
-            context: context,
-            icon: Icons.pets_outlined,
-            iconColor: Colors.tealAccent,
-            title: localizations.pets,
-            onTap: () {
-              router.chanageRandomString("Pets");
-              router.routeSates();
-              context.push('/Categories');
-            },
-          ),
-          // Tech Stores
-          _buildMenuItem(
-            context: context,
-            icon: Icons.phone_android_sharp,
-            iconColor: Colors.indigoAccent,
-            title: localizations.techStores,
-            onTap: () {
-              router.chanageRandomString("Tech Stores");
-              router.routeSates();
-              context.push('/Categories');
-            },
-          ),
-        ],
-      );
-    });
+  Widget build(BuildContext context, WidgetRef ref) {
+    final router = ref.read(cacheState.notifier);
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [
+        _buildMenuItem(
+          context: context,
+          icon: Icons.local_activity_outlined,
+          iconColor: Colors.brown,
+          title: ref.l((l) => l.activeLife),
+          onTap: () {
+            router.chanageRandomString('Active Life');
+            router.routeSates();
+            context.push('/Categories');
+          },
+        ),
+        _buildMenuItem(
+          context: context,
+          icon: Icons.music_note,
+          iconColor: Colors.red,
+          title: ref.l((l) => l.artEntertainment),
+          onTap: () {
+            router.chanageRandomString('Art & Entertainment');
+            router.routeSates();
+            context.push('/Categories');
+          },
+        ),
+        _buildMenuItem(
+          context: context,
+          icon: Icons.brush_outlined,
+          iconColor: Colors.purple,
+          title: ref.l((l) => l.beautySpas),
+          onTap: () {
+            router.chanageRandomString('Beauty & Spas');
+            router.routeSates();
+            context.push('/Categories');
+          },
+        ),
+        _buildMenuItem(
+          context: context,
+          icon: Icons.local_movies_outlined,
+          iconColor: Colors.black,
+          title: ref.l((l) => l.cinema),
+          onTap: () {
+            router.chanageRandomString('Cinema');
+            router.routeSates();
+            context.push('/Categories');
+          },
+        ),
+        _buildMenuItem(
+          context: context,
+          icon: Icons.event,
+          iconColor: Colors.blue,
+          title: ref.l((l) => l.eventPlanning),
+          onTap: () {
+            router.chanageRandomString('Event Planning & Services');
+            router.routeSates();
+            context.push('/Categories');
+          },
+        ),
+        _buildMenuItem(
+          context: context,
+          icon: Icons.restaurant_menu_outlined,
+          iconColor: Colors.orange,
+          title: ref.l((l) => l.restaurant),
+          onTap: () {
+            router.chanageRandomString('Restaurant');
+            router.routeSates();
+            context.push('/Categories');
+          },
+        ),
+        _buildMenuItem(
+          context: context,
+          icon: Icons.checkroom_outlined,
+          iconColor: Colors.pink,
+          title: ref.l((l) => l.fashion),
+          onTap: () {
+            router.chanageRandomString('Fashion');
+            router.routeSates();
+            context.push('/Categories');
+          },
+        ),
+        _buildMenuItem(
+          context: context,
+          icon: Icons.local_hospital_outlined,
+          iconColor: Colors.blueGrey,
+          title: ref.l((l) => l.healthMedical),
+          onTap: () {
+            router.chanageRandomString('Health & Medical');
+            router.routeSates();
+            context.push('/Categories');
+          },
+        ),
+        _buildMenuItem(
+          context: context,
+          icon: Icons.home_repair_service_outlined,
+          iconColor: Colors.cyanAccent,
+          title: ref.l((l) => l.homeRepair),
+          onTap: () {
+            router.chanageRandomString('Home Repair & Services');
+            router.routeSates();
+            context.push('/Categories');
+          },
+        ),
+        _buildMenuItem(
+          context: context,
+          icon: Icons.hotel_outlined,
+          iconColor: Colors.teal,
+          title: ref.l((l) => l.hotelTravel),
+          onTap: () {
+            router.chanageRandomString('Hotel & Travel');
+            router.routeSates();
+            context.push('/Categories');
+          },
+        ),
+        _buildMenuItem(
+          context: context,
+          icon: Icons.local_cafe_outlined,
+          iconColor: Colors.yellow,
+          title: ref.l((l) => l.localFlavor),
+          onTap: () {
+            router.chanageRandomString('Local Flavor');
+            router.routeSates();
+            context.push('/Categories');
+          },
+        ),
+        _buildMenuItem(
+          context: context,
+          icon: Icons.pets_outlined,
+          iconColor: Colors.tealAccent,
+          title: ref.l((l) => l.pets),
+          onTap: () {
+            router.chanageRandomString('Pets');
+            router.routeSates();
+            context.push('/Categories');
+          },
+        ),
+        _buildMenuItem(
+          context: context,
+          icon: Icons.phone_android_sharp,
+          iconColor: Colors.indigoAccent,
+          title: ref.l((l) => l.techStores),
+          onTap: () {
+            router.chanageRandomString('Tech Stores');
+            router.routeSates();
+            context.push('/Categories');
+          },
+        ),
+      ],
+    );
   }
 
   Widget _buildMenuItem({
@@ -228,7 +208,7 @@ class MoreColumn extends StatelessWidget {
           child: ListTile(
             leading: Icon(icon, color: iconColor),
             title: Text(title,
-                style: headingSmallAr.copyWith(
+                style: headingSmall.copyWith(
                     fontSize: ResponsiveHelper.fontSize(context, 14, 20))),
             trailing: const Icon(Icons.arrow_forward_ios, size: 16),
             onTap: onTap,

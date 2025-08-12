@@ -1,14 +1,17 @@
-import 'package:clowdstores/Widgets/text-styles.dart';
+import 'package:clowdstores/Widgets/text_styles.dart';
 import 'package:clowdstores/l10n/app_localizations.dart';
-import 'package:firebase_core/firebase_core.dart';
+import 'package:clowdstores/services/firebase_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
-import 'firebase_options.dart';
+import 'Data/local_notification_service.dart';
+import 'config/app_config.dart';
+import 'helpers/error_handler.dart';
 import 'helpers/router.dart';
+import 'providers/language_provider.dart';
 import 'scroll_behavior.dart';
 
 Future<void> main() async {
@@ -18,27 +21,40 @@ Future<void> main() async {
 
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Check if Firebase is already initialized
-  if (Firebase.apps.isEmpty) {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-  }
+  // Initialize error handling for production
+  ErrorHandler.initialize();
+
+  // Initialize Firebase using the service
+  debugPrint('Starting Firebase initialization...');
+  await FirebaseService.initialize();
+  debugPrint(
+      'Firebase initialization completed. Status: ${FirebaseService.isInitialized}');
+
+  // Initialize local notification service
+  await LocalNotificationService().initialize();
 
   runApp(const ProviderScope(child: MyApp()));
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends ConsumerWidget {
   const MyApp({super.key});
 
-  // This widget is the root of your application.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Watch for language changes
+    final currentLocale = ref.watch(languageProvider);
+
     return MaterialApp.router(
-      title: "Cloude Stores",
-      debugShowCheckedModeBanner: false,
+      title: AppConfig.appName,
+      // debugShowCheckedModeBanner: AppConfig.enableDebugBanner,
       scrollBehavior: MyCustomScrollBehavior(),
-      theme: ThemeData(useMaterial3: true, colorSchemeSeed: appBarColor),
+      locale: currentLocale, // Use the current locale from provider
+      theme: ThemeData(
+        useMaterial3: true,
+        colorSchemeSeed: appBarColor,
+        // Production optimizations
+        visualDensity: VisualDensity.adaptivePlatformDensity,
+      ),
       routerConfig: clowdRouter,
       localizationsDelegates: const [
         AppLocalizations.delegate,
@@ -50,16 +66,26 @@ class MyApp extends StatelessWidget {
         Locale('en'), // English
         Locale('ar'), // Arabic
       ],
-      //  locale: const Locale(), // Default to Arabic
-      builder: (context, child) => ResponsiveBreakpoints.builder(
-        child: child!,
-        breakpoints: const [
-          Breakpoint(start: 0, end: 450, name: MOBILE),
-          Breakpoint(start: 451, end: 800, name: TABLET),
-          Breakpoint(start: 801, end: 1920, name: DESKTOP),
-          Breakpoint(start: 1921, end: double.infinity, name: '4K'),
-        ],
-      ),
+      // Production-ready builder with error handling
+      builder: (context, child) {
+        // Handle errors at the widget level
+        ErrorWidget.builder = (FlutterErrorDetails details) {
+          return ErrorHandler.errorWidget(details.toString());
+        };
+
+        return ResponsiveBreakpoints.builder(
+          child: child!,
+          breakpoints: const [
+            Breakpoint(start: 0, end: 450, name: MOBILE),
+            Breakpoint(start: 451, end: 800, name: TABLET),
+            Breakpoint(start: 801, end: 1920, name: DESKTOP),
+            Breakpoint(start: 1921, end: double.infinity, name: '4K'),
+          ],
+        );
+      },
+      // Performance settings
+      showPerformanceOverlay: AppConfig.showPerformanceOverlay,
+      // showSemanticsDebugger: AppConfig.showSemanticsDebugger,
     );
   }
 }

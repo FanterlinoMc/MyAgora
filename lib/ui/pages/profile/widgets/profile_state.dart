@@ -2,6 +2,7 @@
 // import 'package:cloud_firestore/cloud_firestore.dart';
 // import 'package:flutter/foundation.dart';
 // import 'package:flutter/material.dart';
+// import '../../helpers/app_logger.dart';
 // import 'package:flutter_riverpod/flutter_riverpod.dart';
 // import 'package:go_router/go_router.dart';
 // import 'package:responsive_framework/responsive_framework.dart';
@@ -10,10 +11,10 @@
 // import '../../../../Widgets/Froms/add_business_from.dart';
 // import '../../../../Widgets/adaptive_appbar.dart';
 // import '../../../../Widgets/button.dart';
-// import '../../../../Widgets/text-styles.dart';
+// import '../../../../Widgets/text_styles.dart';
 // import '../../../../helpers/change_notifiiers.dart';
 // import '../../../../helpers/streams_providers.dart';
-// import '../../../../providers/cacheProvider.dart';
+// import '../../../../providers/cache_provider.dart';
 // import '../../../../providers/deep_link.dart';
 // import '../product_row.dart';
 // import '../profile_textrow.dart';
@@ -45,7 +46,7 @@
 //                     //  physics: const AlwaysScrollingScrollPhysics(),
 //                     slivers: [
 //                       AdaptiveSliverAppBar(
-//                         title: Text(storeData["businessName"] ?? ''),
+//                         title: Text(storeData['businessName'] ?? ''),
 //                       ),
 //                       SliverToBoxAdapter(
 //                         child: Padding(
@@ -65,7 +66,7 @@
 //                             crossAxisAlignment: CrossAxisAlignment.start,
 //                             children: [
 //                               ProfileImage(
-//                                 imageUrl: storeData["photoUrl"] ?? '',
+//                                 imageUrl: storeData['photoUrl'] ?? '',
 //                                 screenSize: size,
 //                               ),
 //                               const SizedBox(height: 13),
@@ -103,13 +104,13 @@
 //       child: Column(
 //         crossAxisAlignment: CrossAxisAlignment.start,
 //         children: [
-//           Text("About", style: headingLarge),
+//           Text('About', style: headingLarge),
 //           const SizedBox(height: 5),
-//           Text(storeData["categories"] ?? '', style: textStyle),
+//           Text(storeData['categories'] ?? '', style: textStyle),
 //           const SizedBox(height: 5),
-//           Text(storeData["city"] ?? '', style: textStyle),
+//           Text(storeData['city'] ?? '', style: textStyle),
 //           const SizedBox(height: 5),
-//           _buildWebLink(storeData["webAddress"] ?? ''),
+//           _buildWebLink(storeData['webAddress'] ?? ''),
 //           const SizedBox(height: 10),
 //           _buildActionButtons(context, storeData, cacheRoute, clowdLinks),
 //         ],
@@ -137,11 +138,11 @@
 //       mainAxisAlignment: MainAxisAlignment.center,
 //       children: [
 //         CloudButton(
-//             name: "Dashboard",
+//             name: 'Dashboard',
 //             onPressed: () {
 //               _handleDashboardNavigation(context, storeData, cacheRoute);
-//               print(
-//                   ";;;;;;;;;;;;;;;;;;;;;;;;;Dashboard pressed with store data;;;;;;;;;;;;;;;;;;;;;: $storeData");
+//               AppLogger.debug(
+//                   ';;;;;;;;;;;;;;;;;;;;;;;;;Dashboard pressed with store data;;;;;;;;;;;;;;;;;;;;;: $storeData');
 //             }),
 //         if (!kIsWeb) ...[
 //           const SizedBox(width: 10),
@@ -161,10 +162,10 @@
 //         children: [
 //           Icon(Icons.error_outline, size: 48, color: Colors.red[300]),
 //           const SizedBox(height: 16),
-//           Text("Error loading profile", style: headingMedium),
+//           Text('Error loading profile', style: headingMedium),
 //           TextButton(
 //             onPressed: () => ref.refresh(getStore),
-//             child: const Text("Try Again"),
+//             child: const Text('Try Again'),
 //           ),
 //         ],
 //       ),
@@ -177,24 +178,34 @@
 //     CacheProvider cacheRoute,
 //   ) {
 //     cacheRoute
-//       ..chanagePhotoUrl(storeData["photoUrl"] ?? '')
-//       ..chanagecity(storeData["city"] ?? '')
-//       ..chanageRouterId(storeData["categories"] ?? '')
-//       ..chanageName(storeData["businessName"] ?? '')
-//       ..chanageLat(storeData["latitude"] ?? 0.0)
-//       ..chanageLng(storeData["longitude"] ?? 0.0)
+//       ..chanagePhotoUrl(storeData['photoUrl'] ?? '')
+//       ..chanagecity(storeData['city'] ?? '')
+//       ..chanageRouterId(storeData['categories'] ?? '')
+//       ..chanageName(storeData['businessName'] ?? '')
+//       ..chanageLat(storeData['latitude'] ?? 0.0)
+//       ..chanageLng(storeData['longitude'] ?? 0.0)
 //       ..routeSates();
 
-//     context.push('/dashboard', extra: storeData);
-//     print("Navigating to dashboard with store data: $storeData");
+//     if (context.mounted) {
+       // context.push('/dashboard', extra: storeData);
+    // }
+//     AppLogger.debug('Navigating to dashboard with store data: $storeData');
 //   }
 
 //   void _handleSharePress(DocumentSnapshot storeData, ClowdLink clowdLink) {
 //     clowdLink
-//       ..changeUserId(storeData["userId"] ?? '')
-//       ..changeDescription(storeData["categories"] ?? '')
-//       ..changeImage(storeData["photoUrl"] ?? '')
-//       ..changeTitle(storeData["businessName"] ?? '')
+//       ..changeUserId(storeData['userId'] ?? '')
+//       ..changeDescription(storeData['categories'] ?? '')
+//       ..changeImage(storeData['photoUrl'] ?? '')
+//       ..changeTitle(storeData['businessName'] ?? '')
 //       ..createStoreLink();
 //   }
 // }
+
+
+
+
+
+
+
+

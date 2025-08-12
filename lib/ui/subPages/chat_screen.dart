@@ -5,10 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../Widgets/adaptive_appbar.dart';
 import '../../Widgets/button.dart';
-import '../../Widgets/text-styles.dart';
+import '../../Widgets/text_styles.dart';
 import '../../helpers/change_notifiiers.dart';
+import '../../helpers/localization_helper.dart';
 import '../../helpers/streams_providers.dart';
-import '../../l10n/app_localizations.dart';
 import '../../providers/messages_pro.dart';
 
 class ChatPage extends ConsumerStatefulWidget {
@@ -28,12 +28,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   final ScrollController _scrollController = ScrollController();
   static const _messagePadding = EdgeInsets.all(8.0);
   bool _isLoading = false;
-  late final AppLocalizations localizations;
 
   @override
   void initState() {
     super.initState();
-    localizations = AppLocalizations('ar'); // Default to Arabic
   }
 
   @override
@@ -97,7 +95,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             if (value.docs.isEmpty) {
               return Center(
                 child: Text(
-                  localizations.noMessages,
+                  ref.l((localizations) =>
+                      localizations.noMessages ?? 'No messages'),
                   style: bodyLarge.copyWith(color: Colors.grey),
                 ),
               );
@@ -110,7 +109,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               itemBuilder: (context, index) {
                 final doc = value.docs[index];
                 return _buildMessageBubble(
-                  message: doc["message"] as String,
+                  message: doc['message'] as String,
                   isMe: doc['isMe'] as bool,
                   timestamp: doc['newMassage'] as Timestamp,
                 );
@@ -121,7 +120,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           error: (error, stackTrace) => Center(
             child: CloudButton(
               isPrimary: false,
-              name: localizations.refresh,
+              name:
+                  ref.l((localizations) => localizations.refresh ?? 'Refresh'),
               onPressed: () => ref.refresh(getMessages),
             ),
           ),
@@ -197,7 +197,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           BoxShadow(
             offset: const Offset(0, -2),
             blurRadius: 4,
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
           ),
         ],
       ),
@@ -211,7 +211,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               enabled: !_isLoading,
               textDirection: TextDirection.rtl, // Support RTL for Arabic
               decoration: InputDecoration(
-                hintText: localizations.typeMessage,
+                hintText: ref.l((localizations) =>
+                    localizations.typeMessage ?? 'Type message'),
                 hintTextDirection: TextDirection.ltr, // RTL hint text
                 filled: true,
                 fillColor: Colors.grey[100],
@@ -250,13 +251,15 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     setState(() => _isLoading = true);
 
     try {
-      final name = await ReadCache.getString(key: "name");
-      final senderId = await ReadCache.getString(key: "senderId");
-      final userId = await ReadCache.getString(key: "userId");
-      final roomId = await ReadCache.getString(key: "roomId");
+      final name = await ReadCache.getString(key: 'name');
+      final senderId = await ReadCache.getString(key: 'senderId');
+      final userId = await ReadCache.getString(key: 'userId');
+      final roomId = await ReadCache.getString(key: 'roomId');
 
       if (roomId == null || senderId == null || userId == null) {
-        throw Exception('Missing required chat data');
+        throw Exception(ref.l((localizations) =>
+            localizations.missingRequiredChatData ??
+            'Missing required chat data'));
       }
 
       messagePro.updateMessageDetails(
@@ -274,17 +277,29 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         senderId: senderId,
         message: _messageController.text.trim(),
       );
+
+      // Trigger notification for the recipient
+      // final notificationService = LocalNotificationService();
+      // await notificationService.triggerNewMessageNotification(
+      // recipientId:
+      // senderId, // senderId is actually the recipient in this context
+      // senderId: userId, // userId is the actual sender
+      // senderName: name ?? 'User',
+      // messageId: '${userId}_${DateTime.now().millisecondsSinceEpoch}',
+      //    );
+
       _messageController.clear();
       _scrollToBottom();
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${localizations.error}: ${e.toString()}'),
+          content: Text(
+              '${ref.l((localizations) => localizations.error ?? 'Error')}: ${e.toString()}'),
           backgroundColor: Colors.red,
         ),
       );
     } finally {
-      if (mounted) {
+      if (context.mounted) {
         setState(() => _isLoading = false);
       }
     }

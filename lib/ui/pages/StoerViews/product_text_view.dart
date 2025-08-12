@@ -1,0 +1,217 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../Widgets/card.dart';
+import '../../../Widgets/coming_soon.dart';
+import '../../../Widgets/text_styles.dart';
+import '../../../helpers/app_logger.dart';
+import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/localization_helper.dart';
+import '../../../helpers/streams_providers.dart';
+
+class ProductTextView extends ConsumerWidget {
+  final Map<String, dynamic>? searchInfo;
+
+  const ProductTextView({super.key, this.searchInfo});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Consumer(builder: (context, ref, child) {
+      final saveRoom = ref.watch(sendMessageNotifer);
+      final router = ref.read(cacheState);
+
+      return Row(
+        children: [
+          _buildActionCard(
+            context: context,
+            icon: const Icon(Icons.favorite_outline_outlined,
+                size: 15, color: Colors.red),
+            label: ref.l((localizations) => localizations.favorite),
+            onTap: () => _showComingSoon(context),
+          ),
+          _buildActionCard(
+            context: context,
+            icon: const Icon(Icons.reviews_outlined,
+                size: 15, color: Colors.indigo),
+            label: ref.l((localizations) => localizations.review),
+            onTap: () => _handleReviewTap(router, context, ref),
+          ),
+          _buildActionCard(
+            context: context,
+            icon:
+                const Icon(Icons.location_pin, size: 15, color: Colors.orange),
+            label: ref.l((localizations) => localizations.location),
+            onTap: () => _handleLocationTap(router, context),
+          ),
+          _buildActionCard(
+            context: context,
+            icon: const Icon(Icons.message_outlined,
+                size: 15, color: Colors.blue),
+            label: ref.l((localizations) => localizations.chats),
+            onTap: () => _handleChatTap(saveRoom, context, ref),
+          ),
+        ],
+      );
+    });
+  }
+
+  Widget _buildActionCard({
+    required BuildContext context,
+    required Icon icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: CloudCard(
+        // padding: const EdgeInsets.only(top: 0, bottom: 0),
+        // margin: const EdgeInsets.only(top: 10, bottom: 10),
+        // outlined: true,
+        // height: 40,
+        // width: 40,
+        child: InkWell(
+          onTap: onTap,
+          child: Chip(
+            label:
+                Text(textAlign: TextAlign.center, label, style: rowTextStyle),
+            avatar: icon,
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showComingSoon(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (_) => const ComingSoon(),
+    );
+  }
+
+  void _handleReviewTap(dynamic router, BuildContext context, WidgetRef ref) {
+    final authState = ref.read(authStateStraem);
+    //  final addTOCart = ref.read(cartNotifer);
+    authState.when(
+      data: (user) async {
+        if (user == null) {
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title:
+                  Text(ref.l((localizations) => localizations.loginRequired)),
+              content:
+                  Text(ref.l((localizations) => localizations.loginMessage)),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                  },
+                  child: Text(ref.l((localizations) => localizations.cancel)),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    if (context.mounted) {
+                      context.push('/SignInPage');
+                    }
+                  },
+                  child:
+                      Text(ref.l((localizations) => localizations.loginSignUp)),
+                ),
+              ],
+            ),
+          );
+        } else {
+          try {
+            router.chanageRandomString(searchInfo!['userId']);
+            router.routeSates();
+            if (context.mounted) {
+              context.push('/ReviewPage');
+            }
+          } catch (e) {
+            AppLogger.debug('Error navigating to review page: $e');
+          }
+        }
+      },
+      loading: () {},
+      error: (e, s) {},
+    );
+  }
+
+  void _handleLocationTap(dynamic router, BuildContext context) {
+    try {
+      router
+        ..chanageLat(searchInfo!['latitude'])
+        ..chanageLng(searchInfo!['longitude'])
+        ..chanageRandomMap(searchInfo!['categories'])
+        ..routeSates();
+      if (context.mounted) {
+        context.push('/NearMe');
+      }
+    } catch (e) {
+      AppLogger.debug('Error navigating to location: $e');
+    }
+  }
+
+  void _handleChatTap(saveRoom, BuildContext context, WidgetRef ref) {
+    final authState = ref.read(authStateStraem);
+    //  final addTOCart = ref.read(cartNotifer);
+    authState.when(
+      data: (user) async {
+        if (user == null) {
+          showDialog(
+            context: context,
+            builder: (context) => AlertDialog(
+              title:
+                  Text(ref.l((localizations) => localizations.loginRequired)),
+              content:
+                  Text(ref.l((localizations) => localizations.loginMessage)),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                  },
+                  child: Text(ref.l((localizations) => localizations.cancel)),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    if (context.mounted) {
+                      context.push('/SignInPage');
+                    }
+                  },
+                  child:
+                      Text(ref.l((localizations) => localizations.loginSignUp)),
+                ),
+              ],
+            ),
+          );
+        } else {
+          try {
+            saveRoom.updateMessageDetails(
+              photoUrl: searchInfo!['photoUrl'],
+            );
+
+            saveRoom.determineMessageSender(searchInfo!['userId']);
+            saveRoom.generateNewRoomId();
+            saveRoom.saveRoom(
+              senderId: searchInfo!['userId'],
+              roomId: searchInfo!['userId'],
+              photoUrl: searchInfo!['photoUrl'],
+              userName: saveRoom.name,
+              storeName: searchInfo!['businessName'],
+            );
+
+            if (context.mounted) {
+              context.push('/ChatList');
+            }
+          } catch (e) {
+            AppLogger.debug('Error starting chat: $e');
+          }
+        }
+      },
+      loading: () {},
+      error: (e, s) {},
+    );
+  }
+}

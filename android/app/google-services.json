@@ -7,12 +7,20 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:282936097128:android:b0c9365237f01a1cb63edd",
+        "mobilesdk_app_id": "1:282936097128:android:c7e7cbd4a4e8b3bcb63edd",
         "android_client_info": {
           "package_name": "com.believers.cloudestores"
         }
       },
       "oauth_client": [
+        {
+          "client_id": "282936097128-82bqug4cpjet7n27o1vlmogpavv6rr8e.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.believers.cloudestores",
+            "certificate_hash": "466637a8e1ff8d729c50d375acad91b68a9352f2"
+          }
+        },
         {
           "client_id": "282936097128-4l1fid3ck7t4pq1f39csj4no2du78tfn.apps.googleusercontent.com",
           "client_type": 3
@@ -20,7 +28,7 @@
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyDFp-tZ5sdaXljW9jseAX7AC3pvueAB_6I"
+          "current_key": "AIzaSyCB1vEsnLr6OnlI0xJsX2L57Cj3WvvHAX4"
         }
       ],
       "services": {
@@ -31,10 +39,46 @@
               "client_type": 3
             },
             {
-              "client_id": "282936097128-q2dlcff52larq5u8uac5vrbv1q98scvv.apps.googleusercontent.com",
+              "client_id": "282936097128-d3skcrhk2fj9li26dobsspl86vq4k68p.apps.googleusercontent.com",
               "client_type": 2,
               "ios_info": {
-                "bundle_id": "com.believers.cloudestores"
+                "bundle_id": "com.believerz.cloudDelivery"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:282936097128:android:8a0e5a860980c902b63edd",
+        "android_client_info": {
+          "package_name": "com.believerz.cloud_delivery"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "282936097128-4l1fid3ck7t4pq1f39csj4no2du78tfn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCB1vEsnLr6OnlI0xJsX2L57Cj3WvvHAX4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "282936097128-4l1fid3ck7t4pq1f39csj4no2du78tfn.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "282936097128-d3skcrhk2fj9li26dobsspl86vq4k68p.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.believerz.cloudDelivery"
               }
             }
           ]

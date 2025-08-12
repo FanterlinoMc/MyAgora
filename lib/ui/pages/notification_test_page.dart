@@ -1,0 +1,232 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../helpers/localization_helper.dart';
+import '../../providers/local_notification_provider.dart';
+import '../widgets/test_notification_button.dart';
+
+class NotificationTestPage extends ConsumerWidget {
+  const NotificationTestPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = FirebaseAuth.instance.currentUser;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(ref.l((localizations) =>
+            localizations.notificationTest ?? 'Notification Test')),
+        backgroundColor: Colors.blue,
+        foregroundColor: Colors.white,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              ref.l((localizations) =>
+                  localizations.localNotificationSystemTest ??
+                  'Local Notification System Test'),
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 20),
+            if (user != null) ...[
+              Text(
+                ref
+                    .l((localizations) =>
+                        localizations.loggedInAs ?? 'Logged in as')
+                    .replaceAll('{email}', user.email ?? ''),
+                style: const TextStyle(fontSize: 16),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+            ],
+            const TestNotificationButton(),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: () => _testNewOrderNotification(context, ref),
+              icon: const Icon(Icons.shopping_cart),
+              label: Text(ref.l((localizations) =>
+                  localizations.testNewOrderNotification ??
+                  'Test New Order Notification')),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green,
+                foregroundColor: Colors.white,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              ),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: () => _testNewMessageNotification(context, ref),
+              icon: const Icon(Icons.message),
+              label: Text(ref.l((localizations) =>
+                  localizations.testNewMessageNotification ??
+                  'Test New Message Notification')),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.orange,
+                foregroundColor: Colors.white,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              ),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: () => _testOrderStatusUpdateNotification(context, ref),
+              icon: const Icon(Icons.update),
+              label: Text(ref.l((localizations) =>
+                  localizations.testOrderStatusUpdate ??
+                  'Test Order Status Update')),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.purple,
+                foregroundColor: Colors.white,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              ref.l((localizations) =>
+                  localizations.instructions ?? 'Instructions'),
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${ref.l((localizations) => localizations.tapAnyTestButton ?? 'Tap any test button')}\n'
+              '${ref.l((localizations) => localizations.checkDeviceForNotification ?? 'Check device for notification')}\n'
+              '${ref.l((localizations) => localizations.tapNotificationToTestNavigation ?? 'Tap notification to test navigation')}\n'
+              '${ref.l((localizations) => localizations.notificationsSavedToFirestore ?? 'Notifications saved to Firestore')}',
+              style: const TextStyle(fontSize: 14),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _testNewOrderNotification(
+      BuildContext context, WidgetRef ref) async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      _showErrorSnackBar(
+          context,
+          ref.l((localizations) =>
+              localizations.pleaseLogInToTestNotifications ??
+              'Please log in to test notifications'));
+      return;
+    }
+
+    try {
+      final notificationActions = ref.read(notificationActionsProvider);
+      await notificationActions.sendNewOrderNotification(
+        storeId: user.uid,
+        customerName: 'John Doe',
+        orderNumber: 'ORD-${DateTime.now().millisecondsSinceEpoch}',
+        totalAmount: 99.99,
+      );
+
+      _showSuccessSnackBar(
+          context,
+          ref.l((localizations) =>
+              localizations.newOrderNotificationSent ??
+              'New order notification sent'));
+    } catch (e) {
+      _showErrorSnackBar(context,
+          '${ref.l((localizations) => localizations.error ?? 'Error')}: $e');
+    }
+  }
+
+  Future<void> _testNewMessageNotification(
+      BuildContext context, WidgetRef ref) async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      _showErrorSnackBar(
+          context,
+          ref.l((localizations) =>
+              localizations.pleaseLogInToTestNotifications ??
+              'Please log in to test notifications'));
+      return;
+    }
+
+    try {
+      final notificationActions = ref.read(notificationActionsProvider);
+      await notificationActions.sendNewMessageNotification(
+        recipientId: user.uid,
+        senderId: 'sender123',
+        senderName: 'Jane Smith',
+        messageId: 'MSG-${DateTime.now().millisecondsSinceEpoch}',
+      );
+
+      _showSuccessSnackBar(
+          context,
+          ref.l((localizations) =>
+              localizations.newMessageNotificationSent ??
+              'New message notification sent'));
+    } catch (e) {
+      _showErrorSnackBar(context,
+          '${ref.l((localizations) => localizations.error ?? 'Error')}: $e');
+    }
+  }
+
+  Future<void> _testOrderStatusUpdateNotification(
+      BuildContext context, WidgetRef ref) async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      _showErrorSnackBar(
+          context,
+          ref.l((localizations) =>
+              localizations.pleaseLogInToTestNotifications ??
+              'Please log in to test notifications'));
+      return;
+    }
+
+    try {
+      final notificationActions = ref.read(notificationActionsProvider);
+      await notificationActions.sendOrderStatusUpdateNotification(
+        customerId: user.uid,
+        orderNumber: 'ORD-${DateTime.now().millisecondsSinceEpoch}',
+        status: 'Shipped',
+        orderId: 'order123',
+      );
+
+      _showSuccessSnackBar(
+          context,
+          ref.l((localizations) =>
+              localizations.orderStatusUpdateNotificationSent ??
+              'Order status update notification sent'));
+    } catch (e) {
+      _showErrorSnackBar(context,
+          '${ref.l((localizations) => localizations.error ?? 'Error')}: $e');
+    }
+  }
+
+  void _showSuccessSnackBar(BuildContext context, String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.green,
+      ),
+    );
+  }
+
+  void _showErrorSnackBar(BuildContext context, String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Colors.red,
+      ),
+    );
+  }
+}

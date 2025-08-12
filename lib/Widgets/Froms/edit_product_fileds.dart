@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
+import '../../helpers/app_logger.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/streams_providers.dart';
 import '../button.dart';
@@ -97,15 +98,15 @@ class _EditProductFieldsState extends State<EditProductFields> {
               }
               final data = value.docs[0];
               final originalData = (data.data() as Map<String, dynamic>? ?? {});
-              _name.text = originalData["name"] ?? "";
-              _description.text = originalData["description"] ?? "";
-              _price.text = originalData["price"] != null
-                  ? originalData["price"].toString()
-                  : "";
-              _quantity.text = originalData["quantity"] != null
-                  ? originalData["quantity"].toString()
-                  : "";
-              _productTypeController.text = originalData["productType"] ?? "";
+              _name.text = originalData['name'] ?? '';
+              _description.text = originalData['description'] ?? '';
+              _price.text = originalData['price'] != null
+                  ? originalData['price'].toString()
+                  : '';
+              _quantity.text = originalData['quantity'] != null
+                  ? originalData['quantity'].toString()
+                  : '';
+              _productTypeController.text = originalData['productType'] ?? '';
 
               final requiredFields = [
                 'name',
@@ -147,10 +148,12 @@ class _EditProductFieldsState extends State<EditProductFields> {
                       const SizedBox(height: 8),
                       ElevatedButton(
                         onPressed: () {
-                          router.chanageCollectionName(data["storeId"]);
-                          router.chanageDocId(data["productId"]);
+                          router.chanageCollectionName(data['storeId']);
+                          router.chanageDocId(data['productId']);
                           router.routeSates();
-                          context.push('/EditProductFields', extra: data);
+                          if (context.mounted) {
+                            context.push('/EditProductFields', extra: data);
+                          }
                         },
                         child: const Text('Fill Missing Info'),
                       ),
@@ -177,14 +180,14 @@ class _EditProductFieldsState extends State<EditProductFields> {
                             children: <Widget>[
                               MyTextfiled(
                                 maxLength: 15,
-                                labelText: "Name",
-                                hintText: "Name",
+                                labelText: 'Name',
+                                hintText: 'Name',
                                 controller: _name,
                                 onChanged: (value) => product.changeName(value),
                               ),
                               MyTextfiled(
-                                labelText: "description",
-                                hintText: "description",
+                                labelText: 'description',
+                                hintText: 'description',
                                 controller: _description,
                                 onChanged: (value) =>
                                     product.changeDescription(value),
@@ -195,8 +198,8 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                 controller: _price,
                                 onChanged: (value) =>
                                     product.changePrice(value),
-                                labelText: "price",
-                                hintText: "price",
+                                labelText: 'price',
+                                hintText: 'price',
                               ),
                               const SizedBox(
                                 height: 30,
@@ -206,13 +209,13 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                 controller: _quantity,
                                 onChanged: (value) =>
                                     product.changeQuantity(value),
-                                labelText: "quantity",
-                                hintText: "quantity",
+                                labelText: 'quantity',
+                                hintText: 'quantity',
                               ),
                               const ProDrop(),
                               Container(height: 20),
                               MediaUploader(
-                                updateUpload: data["photoUrl"],
+                                updateUpload: data['photoUrl'],
                                 storageFolder: 'products',
                                 onMediaSelected: (String localPath,
                                     String fileName, bool isVideo) {
@@ -224,7 +227,7 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                 },
                                 onUploadSuccess: (String url) {
                                   // Optionally handle the download URL
-                                  debugPrint('File uploaded: $url');
+                                  AppLogger.debug('File uploaded: $url');
                                 },
                                 maxFileSizeMB: 10.0,
                                 allowedExtensions: const [
@@ -241,42 +244,42 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                     ? const CircularProgressIndicator()
                                     : CloudButton(
                                         isPrimary: false,
-                                        name: "Save Product",
+                                        name: 'Save Product',
                                         onPressed: () async {
                                           if (!_validateFields(context)) return;
                                           setState(() => _isSaving = true);
                                           Map<String, dynamic> updateData = {};
 
                                           if (_name.text !=
-                                              (originalData["name"] ?? "")) {
-                                            updateData["name"] = _name.text;
+                                              (originalData['name'] ?? '')) {
+                                            updateData['name'] = _name.text;
                                           }
                                           if (_description.text !=
-                                              (originalData["description"] ??
-                                                  "")) {
-                                            updateData["description"] =
+                                              (originalData['description'] ??
+                                                  '')) {
+                                            updateData['description'] =
                                                 _description.text;
                                           }
                                           if (_price.text !=
-                                              (originalData["price"]
+                                              (originalData['price']
                                                       ?.toString() ??
-                                                  "")) {
-                                            updateData["price"] =
+                                                  '')) {
+                                            updateData['price'] =
                                                 double.tryParse(_price.text) ??
                                                     _price.text;
                                           }
                                           if (_quantity.text !=
-                                              (originalData["quantity"]
+                                              (originalData['quantity']
                                                       ?.toString() ??
-                                                  "")) {
-                                            updateData["quantity"] =
+                                                  '')) {
+                                            updateData['quantity'] =
                                                 int.tryParse(_quantity.text) ??
                                                     _quantity.text;
                                           }
                                           if (_productTypeController.text !=
-                                              (originalData["productType"] ??
-                                                  "")) {
-                                            updateData["productType"] =
+                                              (originalData['productType'] ??
+                                                  '')) {
+                                            updateData['productType'] =
                                                 _productTypeController.text;
                                           }
 
@@ -295,7 +298,8 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                                 onProgress: (progress) {},
                                               );
                                             } catch (e) {
-                                              debugPrint('Upload failed: $e');
+                                              AppLogger.debug(
+                                                  'Upload failed: $e');
                                               if (context.mounted) {
                                                 ScaffoldMessenger.of(context)
                                                     .showSnackBar(
@@ -308,7 +312,7 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                               return;
                                             }
                                             if (downloadUrl.isNotEmpty) {
-                                              updateData["photoUrl"] =
+                                              updateData['photoUrl'] =
                                                   downloadUrl;
                                             }
                                           }
@@ -316,10 +320,10 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                           if (updateData.isNotEmpty) {
                                             try {
                                               await FirebaseFirestore.instance
-                                                  .collection("product")
-                                                  .doc(data["storeId"])
-                                                  .collection("product")
-                                                  .doc(data["productId"])
+                                                  .collection('product')
+                                                  .doc(data['storeId'])
+                                                  .collection('product')
+                                                  .doc(data['productId'])
                                                   .update(updateData);
 
                                               if (context.mounted) {
@@ -372,7 +376,7 @@ class _EditProductFieldsState extends State<EditProductFields> {
               );
             },
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (value, stack) => const Center(child: Text("Error")),
+            error: (value, stack) => const Center(child: Text('Error')),
           );
         },
       ),

@@ -1,0 +1,74 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../l10n/app_localizations.dart';
+import '../providers/language_provider.dart';
+
+/// Helper class for easy localization access
+class LocalizationHelper {
+  /// Get localized string using current language
+  static String getString(
+      WidgetRef ref, String Function(AppLocalizations) getter) {
+    final currentLanguage = ref.watch(currentLanguageProvider);
+    final localizations = AppLocalizations(currentLanguage);
+    return getter(localizations);
+  }
+
+  /// Get localized string with fallback
+  static String getStringWithFallback(
+    WidgetRef ref,
+    String Function(AppLocalizations) getter,
+    String fallback,
+  ) {
+    try {
+      return getString(ref, getter);
+    } catch (e) {
+      return fallback;
+    }
+  }
+
+  /// Get current language code
+  static String getCurrentLanguage(WidgetRef ref) {
+    return ref.watch(currentLanguageProvider);
+  }
+
+  /// Check if current language is Arabic
+  static bool isArabic(WidgetRef ref) {
+    return getCurrentLanguage(ref) == 'ar';
+  }
+
+  /// Check if current language is English
+  static bool isEnglish(WidgetRef ref) {
+    return getCurrentLanguage(ref) == 'en';
+  }
+
+  /// Get localized string for specific language
+  static String getStringForLanguage(
+    String languageCode,
+    String Function(AppLocalizations) getter,
+  ) {
+    final localizations = AppLocalizations(languageCode);
+    return getter(localizations);
+  }
+}
+
+/// Extension on WidgetRef for easier localization access
+extension LocalizationExtension on WidgetRef {
+  /// Get localized string using current language
+  String l(String Function(AppLocalizations) getter) {
+    return LocalizationHelper.getString(this, getter);
+  }
+
+  /// Get localized string with fallback
+  String lf(String Function(AppLocalizations) getter, String fallback) {
+    return LocalizationHelper.getStringWithFallback(this, getter, fallback);
+  }
+
+  /// Get current language code
+  String get currentLanguage => LocalizationHelper.getCurrentLanguage(this);
+
+  /// Check if current language is Arabic
+  bool get isArabic => LocalizationHelper.isArabic(this);
+
+  /// Check if current language is English
+  bool get isEnglish => LocalizationHelper.isEnglish(this);
+}

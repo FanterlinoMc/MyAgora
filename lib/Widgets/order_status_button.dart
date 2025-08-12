@@ -18,25 +18,25 @@ class OrderStatusButton extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           children: [
             CloudButton(isPrimary: false,
-              name: "pending",
+              name: 'pending',
               onPressed: () {
-                statusState.chanageRandomString("pending");
+                statusState.chanageRandomString('pending');
                 statusState.routeSates();
                 ref.invalidate(getStoreOrders);
               },
             ),
             CloudButton(isPrimary: false,
-              name: "picked Up",
+              name: 'picked Up',
               onPressed: () {
-                statusState.chanageRandomString("pickedUp");
+                statusState.chanageRandomString('pickedUp');
                 statusState.routeSates();
                 ref.invalidate(getStoreOrders);
               },
             ),
             CloudButton(isPrimary: false,
-              name: "Complated",
+              name: 'Complated',
               onPressed: () {
-                statusState.chanageRandomString("Complated");
+                statusState.chanageRandomString('Complated');
                 statusState.routeSates();
                 ref.invalidate(getStoreOrders);
               },
@@ -47,3 +47,10 @@ class OrderStatusButton extends StatelessWidget {
     });
   }
 }
+
+
+
+
+
+
+

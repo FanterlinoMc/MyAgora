@@ -78,3 +78,10 @@ class StoreModel {
   factory StoreModel.fromJson(String source) =>
       StoreModel.fromMap(json.decode(source));
 }
+
+
+
+
+
+
+

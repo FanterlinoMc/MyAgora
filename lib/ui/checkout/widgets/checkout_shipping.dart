@@ -1,10 +1,11 @@
-import 'package:clowdstores/Widgets/text-styles.dart';
+import 'package:clowdstores/Widgets/text_styles.dart';
 import 'package:clowdstores/providers/delivery_fee.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/localization_helper.dart';
 import '../../store/products/map_dialog.dart';
 
 class CheckoutShipping extends ConsumerWidget {
@@ -25,19 +26,27 @@ class CheckoutShipping extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Personal Information', style: headingMedium),
+              Text(
+                  ref.l((localizations) =>
+                      localizations.personalInformation ??
+                      'Personal Information'),
+                  style: headingMedium),
               const SizedBox(height: 16),
               TextFormField(
                 controller: checkout.nameController,
                 decoration: InputDecoration(
-                  labelText: 'Full Name',
+                  labelText: ref.l(
+                      (localizations) => localizations.fullName ?? 'Full Name'),
                   prefixIcon: const Icon(Icons.person),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
                 validator: (value) {
-                  if (value?.isEmpty ?? true) return 'Please enter your name';
+                  if (value?.isEmpty ?? true)
+                    return ref.l((localizations) =>
+                        localizations.pleaseEnterYourName ??
+                        'Please enter your name');
                   return null;
                 },
               ),
@@ -45,7 +54,8 @@ class CheckoutShipping extends ConsumerWidget {
               TextFormField(
                 controller: checkout.phoneController,
                 decoration: InputDecoration(
-                  labelText: 'Phone Number',
+                  labelText: ref.l((localizations) =>
+                      localizations.phoneNumber ?? 'Phone Number'),
                   prefixIcon: const Icon(Icons.phone),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
@@ -54,7 +64,9 @@ class CheckoutShipping extends ConsumerWidget {
                 keyboardType: TextInputType.phone,
                 validator: (value) {
                   if (value?.isEmpty ?? true)
-                    return 'Please enter your phone number';
+                    return ref.l((localizations) =>
+                        localizations.pleaseEnterYourPhoneNumber ??
+                        'Please enter your phone number');
                   return null;
                 },
               ),
@@ -69,12 +81,17 @@ class CheckoutShipping extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Delivery Address', style: headingMedium),
+              Text(
+                  ref.l((localizations) =>
+                      localizations.deliveryAddress ?? 'Delivery Address'),
+                  style: headingMedium),
               const SizedBox(height: 16),
               TextFormField(
                 controller: checkout.addressController,
                 decoration: InputDecoration(
-                  hintText: 'Enter your complete address',
+                  hintText: ref.l((localizations) =>
+                      localizations.enterYourCompleteAddress ??
+                      'Enter your complete address'),
                   prefixIcon: const Icon(Icons.location_on),
                   suffixIcon: deliveryNotifier.isLoading
                       ? const SizedBox(
@@ -129,7 +146,9 @@ class CheckoutShipping extends ConsumerWidget {
                 // },
                 validator: (value) {
                   if (value?.isEmpty ?? true)
-                    return 'Please enter your address';
+                    return ref.l((localizations) =>
+                        localizations.pleaseEnterYourAddress ??
+                        'Please enter your address');
                   return null;
                 },
               ),
@@ -154,7 +173,8 @@ class CheckoutShipping extends ConsumerWidget {
                     },
                   );
                 },
-                child: const Text('View on Map'),
+                child: Text(ref.l((localizations) =>
+                    localizations.viewOnMap ?? 'View on Map')),
               ),
 
               // Address Confirmation
@@ -174,7 +194,9 @@ class CheckoutShipping extends ConsumerWidget {
                                   color: Colors.green),
                               const SizedBox(width: 8),
                               Text(
-                                'Confirmed Address',
+                                ref.l((localizations) =>
+                                    localizations.confirmedAddress ??
+                                    'Confirmed Address'),
                                 style:
                                     headingMedium.copyWith(color: Colors.green),
                               ),
@@ -189,7 +211,11 @@ class CheckoutShipping extends ConsumerWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('Estimated Distance:', style: bodyMedium),
+                              Text(
+                                  ref.l((localizations) =>
+                                      localizations.estimatedDistance ??
+                                      'Estimated Distance'),
+                                  style: bodyMedium),
                               Text(
                                 '${deliveryNotifier.distanceKm.toStringAsFixed(1)} km',
                                 style: bodyLarge.copyWith(
@@ -201,7 +227,11 @@ class CheckoutShipping extends ConsumerWidget {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('Delivery Fee:', style: bodyMedium),
+                              Text(
+                                  ref.l((localizations) =>
+                                      localizations.deliveryFee ??
+                                      'Delivery Fee'),
+                                  style: bodyMedium),
                               Text(
                                 deliveryNotifier.formattedDeliveryFee,
                                 style: bodyLarge.copyWith(

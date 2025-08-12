@@ -1,13 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/providers/cart_checkout_provider.dart';
 import 'package:clowdstores/providers/store_porvider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../Data/fire_store_streams.dart';
-import '../ui/pages/profile/profile_page.dart';
 
 final getStreams = Provider<CloudStreams>((ref) => CloudStreams());
-final getStrea = Provider<StoreProfile>((ref) => const StoreProfile());
+// Removed getStrea provider as it was using undefined StoreProfile class
 //final getProductRow = Provider<ProductRow>((ref) =>  ProductRow());
 
 final storeProvider = Provider<StoreProvider>((ref) => StoreProvider());
@@ -152,6 +152,12 @@ final getCheckOut =
   return streams.getCheckOut();
 });
 
+final cartCheckoutProvider =
+    StateNotifierProvider<CartCheckoutProvider, List<Map<String, dynamic>>>(
+        (ref) {
+  return CartCheckoutProvider();
+});
+
 final getLikes =
     StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
   final streams = ref.watch(getStreams);
@@ -164,6 +170,13 @@ final getLikes =
 //
 //
 //
+
+
+
+
+
+
+
 
 
 

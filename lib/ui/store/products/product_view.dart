@@ -6,17 +6,16 @@ import 'package:go_router/go_router.dart';
 
 import '../../../Widgets/adaptive_appbar.dart';
 import '../../../Widgets/card.dart';
-import '../../../Widgets/text-styles.dart';
+import '../../../Widgets/text_styles.dart';
 import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
-import '../../../l10n/app_localizations.dart';
 
 class ProductView extends ConsumerWidget {
   const ProductView({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final localizations = AppLocalizations('ar');
     final products = ref.watch(getProducts);
 
     return Scaffold(
@@ -24,7 +23,8 @@ class ProductView extends ConsumerWidget {
         slivers: [
           AdaptiveAppBar(
             isSliver: true,
-            title: Text(localizations.shopSmart),
+            title: Text(ref
+                .l((localizations) => localizations.shopSmart ?? 'Shop Smart')),
           ),
           products.when(
             data: (QuerySnapshot value) {
@@ -34,11 +34,12 @@ class ProductView extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       const SizedBox(height: 250),
-                      Text(localizations.noStores),
+                      Text(ref.l((localizations) =>
+                          localizations.noStores ?? 'No stores')),
                       // CloudButton(
-                      // name: "add Product",
+                      // name: 'add Product',
                       // isPrimary: true,
-                      // onPressed: () => context.push("/AddProduct"),
+                      // onPressed: () => context.push('/AddProduct'),
                       // ),
                     ],
                   ),
@@ -73,7 +74,7 @@ class ProductView extends ConsumerWidget {
             error: (error, stack) => SliverToBoxAdapter(
               child: Center(
                 child: Text(
-                  localizations.error,
+                  ref.l((localizations) => localizations.error ?? 'Error'),
                   style: headingMedium.copyWith(color: Colors.red),
                 ),
               ),
@@ -130,7 +131,7 @@ class _ProductCard extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(
-                      document["name"],
+                      document['name'],
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: cardTitle.copyWith(
@@ -140,7 +141,7 @@ class _ProductCard extends ConsumerWidget {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '${document["price"]} EGP',
+                      '${document['price']} ${ref.l((localizations) => localizations.egp ?? 'EGP')}',
                       overflow: TextOverflow.fade,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: theme.primaryColor,
@@ -159,11 +160,13 @@ class _ProductCard extends ConsumerWidget {
 
   void _handleTap(BuildContext context, WidgetRef ref) {
     final router = ref.read(cacheState.notifier);
-    router.chanageCollectionName(document["storeId"]);
-    router.chanageDocId(document["productId"]);
+    router.chanageCollectionName(document['storeId']);
+    router.chanageDocId(document['productId']);
     router.routeSates();
 
     ref.invalidate(getProductDetail);
-    context.push('/DetaliPage');
+    if (context.mounted) {
+      context.push('/DetaliPage');
+    }
   }
 }

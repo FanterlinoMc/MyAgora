@@ -2,17 +2,18 @@ import 'package:cache_manager/cache_manager.dart';
 import 'package:firebase_dynamic_links/firebase_dynamic_links.dart';
 import 'package:flutter/material.dart';
 
+import '../../helpers/app_logger.dart';
 import '../ui/pages/StoerViews/peowfile_view.dart';
 import '../ui/store/products/detail_page.dart';
 
 class ClowdLink with ChangeNotifier {
   FirebaseDynamicLinks dynamicLinks = FirebaseDynamicLinks.instance;
-  late String? _userId = "";
-  late String? _productId = "";
+  late String? _userId = '';
+  late String? _productId = '';
   late dynamic _image;
-  late String? _description = "";
-  late String? _title = "";
-  late String? _price = "";
+  late String? _description = '';
+  late String? _title = '';
+  late String? _price = '';
 
 //geters
 
@@ -61,7 +62,7 @@ class ClowdLink with ChangeNotifier {
       link: Uri.parse('https://clowdstores.com?userId=$_userId'),
       androidParameters: AndroidParameters(
         packageName: 'com.believers.cloudestores',
-        fallbackUrl: Uri.parse("https://clowdstores.com"),
+        fallbackUrl: Uri.parse('https://clowdstores.com'),
         minimumVersion: 0,
       ),
       socialMetaTagParameters: SocialMetaTagParameters(
@@ -74,9 +75,9 @@ class ClowdLink with ChangeNotifier {
       ),
     );
     final userLink = await dynamicLinks.buildShortLink(parameters);
-    print(userLink.shortUrl);
+    AppLogger.debug(userLink.shortUrl.toString());
     final link = userLink.shortUrl;
-    //  await Share.share("$link");
+    //  await Share.share('$link');
     return userLink.shortUrl.toString();
   }
 
@@ -88,7 +89,7 @@ class ClowdLink with ChangeNotifier {
           'https://clowdstores.com?docsId=$_userId&ProductId=$_productId'),
       androidParameters: AndroidParameters(
         packageName: 'com.believers.cloudestores',
-        fallbackUrl: Uri.parse("https://clowdstores.com"),
+        fallbackUrl: Uri.parse('https://clowdstores.com'),
         minimumVersion: 0,
       ),
       socialMetaTagParameters: SocialMetaTagParameters(
@@ -101,9 +102,9 @@ class ClowdLink with ChangeNotifier {
       ),
     );
     final userLink = await dynamicLinks.buildShortLink(parameters);
-    print(userLink.shortUrl);
+    AppLogger.debug(userLink.shortUrl.toString());
     final link = userLink.shortUrl;
-    //await Share.share("$link");
+    //await Share.share('$link');
     return userLink.shortUrl.toString();
   }
 
@@ -112,22 +113,27 @@ class ClowdLink with ChangeNotifier {
 //  final Uri userUri = userLink.link;
       Map result = event.link.queryParameters;
 
-      if (result.containsKey("userId")) {
-        String userId = result["userId"];
-        //  context.push("/Profile");
-        WriteCache.setString(key: "randomString", value: userId);
+      if (result.containsKey('userId')) {
+        String userId = result['userId'];
+        if (context.mounted) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const ProfileView()),
+          );
+        }
+        WriteCache.setString(key: 'randomString', value: userId ?? '');
         Navigator.push(
           context,
           MaterialPageRoute(builder: (context) => const ProfileView()),
         );
-      } else if (result.containsKey("ProductId")) {
-        String userId = result["docsId"];
-        String productId = result["ProductId"];
-        WriteCache.setString(key: "collectionId", value: userId);
-        WriteCache.setString(key: "docId", value: productId);
+      } else if (result.containsKey('ProductId')) {
+        String userId = result['docsId'];
+        String productId = result['ProductId'];
+        WriteCache.setString(key: 'collectionId', value: userId);
+        WriteCache.setString(key: 'docId', value: productId);
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (context) => const DetaliPage()),
+          MaterialPageRoute(builder: (context) => const DetailPage()),
         );
       }
     });

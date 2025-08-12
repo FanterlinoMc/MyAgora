@@ -3,42 +3,77 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clowdstores/Models/like_model.dart';
 import 'package:clowdstores/Models/user.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 
+import '../../helpers/app_logger.dart';
 import '../Models/delivery_model.dart';
 import '../Models/messages_model.dart';
+// import '../Models/multi_order_model.dart'; // Using DeliveryModel instead
+import '../Models/notification_model.dart';
 import '../Models/order.dart';
 import '../Models/product.dart';
 import '../Models/review_model.dart';
-import '../Models/shopping_feedModel.dart';
+import '../Models/shopping_feed_model.dart';
 import '../Models/store.dart';
 import '../Widgets/coming_soon.dart';
-import 'fire_store_streams.dart';
+import 'local_notification_service.dart';
 
 class FirestoreService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
   FirebaseAuth auth = FirebaseAuth.instance;
+  final LocalNotificationService _notificationService =
+      LocalNotificationService();
+
+  // Get current user uid dynamically
+  String? get uid => auth.currentUser?.uid;
 
   Future storeOrders(DeliveryModel orderModel, String storeId) async {
     var id = orderModel.orderNumber;
-    return await _db
-        .collection("StoreOrder")
+    final result = await _db
+        .collection('StoreOrders')
         .doc(storeId)
-        .collection("StoreOrder")
+        .collection('StoreOrders')
         .doc(id)
         .set(orderModel.toMap());
+
+    // Trigger local notification for store owner with duplicate prevention
+    await _notificationService.triggerNewOrderNotification(
+      storeId: storeId,
+      customerName: orderModel.userName,
+      orderNumber: orderModel.orderNumber,
+      totalAmount: (orderModel.price as num).toDouble(),
+    );
+
+    return result;
   }
 
   Future userOrders(
     DeliveryModel orderModel,
   ) async {
     var id = orderModel.orderNumber;
-    return await _db
-        .collection("UserOrder")
+    final result = await _db
+        .collection('UserOrders')
         .doc(uid)
-        .collection("UserOrder")
+        .collection('UserOrders')
         .doc(id)
         .set(orderModel.toMap());
+
+    // Trigger local notification for customer with duplicate prevention
+    if (uid != null) {
+      await _notificationService.sendNotification(
+        recipientId: uid!,
+        title: 'Order Placed Successfully',
+        body: 'Your order #${orderModel.orderNumber} has been placed',
+        type: NotificationType.newOrder,
+        data: {
+          'orderId': id,
+          'orderNumber': orderModel.orderNumber,
+          'totalAmount': (orderModel.price as num).toDouble(),
+          'type': 'orderPlaced',
+        },
+      );
+    }
+
+    return result;
   }
 
   /// Checks if an order already exists for a given user, store, and product
@@ -49,26 +84,26 @@ class FirestoreService {
   }) async {
     // Check in UserOrder
     final userOrderSnap = await _db
-        .collection("UserOrder")
+        .collection('UserOrders')
         .doc(uid)
-        .collection("UserOrder")
-        .where("productId", isEqualTo: productId)
+        .collection('UserOrders')
+        .where('productId', isEqualTo: productId)
         .get();
     if (userOrderSnap.docs.isNotEmpty) return true;
 
     // Check in StoreOrder
     final storeOrderSnap = await _db
-        .collection("StoreOrder")
+        .collection('StoreOrders')
         .doc(storeId)
-        .collection("StoreOrder")
-        .where("productId", isEqualTo: productId)
+        .collection('StoreOrders')
+        .where('productId', isEqualTo: productId)
         .get();
     if (storeOrderSnap.docs.isNotEmpty) return true;
 
-    // Check in Deliverys
+    // Check in Deliveries
     final deliverySnap = await _db
-        .collection("Deliverys")
-        .where("productId", isEqualTo: productId)
+        .collection('Deliveries')
+        .where('productId', isEqualTo: productId)
         .get();
     if (deliverySnap.docs.isNotEmpty) return true;
 
@@ -81,21 +116,40 @@ class FirestoreService {
     required String productId,
   }) async {
     final cartSnap = await _db
-        .collection("Cart")
+        .collection('Cart')
         .doc(userId)
-        .collection("Cart")
-        .where("productId", isEqualTo: productId)
+        .collection('Cart')
+        .where('productId', isEqualTo: productId)
         .limit(1)
         .get();
     return cartSnap.docs.isNotEmpty;
   }
 
+  /// Removes a product from the user's cart
+  Future<bool> removeFromCart({
+    required String userId,
+    required String cartDocId,
+  }) async {
+    try {
+      await _db
+          .collection('Cart')
+          .doc(userId)
+          .collection('Cart')
+          .doc(cartDocId)
+          .delete();
+      return true;
+    } catch (e) {
+      AppLogger.debug('Error removing from cart: $e');
+      return false;
+    }
+  }
+
   Future savepost(ShoppingFeedModel savePost) async {
     var id = savePost.postId;
     return await _db
-        .collection("Post")
+        .collection('Post')
         .doc(uid)
-        .collection("Post")
+        .collection('Post')
         .doc(id)
         .set(savePost.toMap());
   }
@@ -103,9 +157,9 @@ class FirestoreService {
   Future userCart(CartModel cartModel) async {
     var id = cartModel.cartId;
     return await _db
-        .collection("Cart")
+        .collection('Cart')
         .doc(uid)
-        .collection("Cart")
+        .collection('Cart')
         .doc(id)
         .set(cartModel.toMap());
   }
@@ -114,37 +168,54 @@ class FirestoreService {
   ///
   ///
   createProduct(ProductModelT productModelT) async {
-    return await _db.collection("product").doc(uid).set(productModelT.toMap());
+    return await _db.collection('product').doc(uid).set(productModelT.toMap());
   }
 
   Future saveProduct(ProductModel productModel) async {
     var id = productModel.productId;
     try {
-      return await _db
-          .collection("product")
+      final result = await _db
+          .collection('product')
           .doc(uid)
-          .collection("product")
+          .collection('product')
           .doc(id)
           .set(productModel.toMap())
           .whenComplete(
-              () => const Exption(erorr: "Product added successfully"));
+              () => const Exption(erorr: 'Product added successfully'));
+
+      // Trigger notification for store owner about new product
+      if (uid != null) {
+        await _notificationService.sendNotification(
+          recipientId: uid!,
+          title: 'Product Added',
+          body: 'Product ${productModel.name} has been added successfully',
+          type: NotificationType.newOrder, // Using newOrder as closest type
+          data: {
+            'productId': id,
+            'productName': productModel.name,
+            'type': 'productAdded',
+          },
+        );
+      }
+
+      return result;
     } catch (e) {
-      // print(e);
+      // AppLogger.debug(e);
     }
   }
 
   updatProduct(ProductModelT productModelT) async {
     return await _db
-        .collection("product")
+        .collection('product')
         .doc(uid)
         .update(productModelT.toMap());
   }
 
   Future updateProduct({ProductModel? productModel, String? id}) async {
     return await _db
-        .collection("product")
+        .collection('product')
         .doc(uid)
-        .collection("product")
+        .collection('product')
         .doc(id)
         .update(productModel!.toMap());
 
@@ -155,11 +226,26 @@ class FirestoreService {
   ///
   ///
   addReview(ReviewModel reviewModel, String storeId) async {
-    return await _db
-        .collection("Reviews")
+    final result = await _db
+        .collection('Reviews')
         .doc(storeId)
-        .collection("Reviews")
+        .collection('Reviews')
         .add(reviewModel.toMap());
+
+    // Trigger notification for store owner about new review
+    await _notificationService.sendNotification(
+      recipientId: storeId,
+      title: 'New Review Received',
+      body: 'You received a new review',
+      type: NotificationType.newOrder, // Using newOrder as closest type
+      data: {
+        'reviewId': result.id,
+        'storeId': storeId,
+        'type': 'newReview',
+      },
+    );
+
+    return result;
   }
 
   ///* Messages Collecion
@@ -169,25 +255,42 @@ class FirestoreService {
   Future chatList({ChatRoomModel? chatRoomModel}) async {
     var senderId = chatRoomModel!.senderId;
     final docRef = _db
-        .collection("ChatList")
+        .collection('ChatList')
         .doc(senderId)
-        .collection("Messages")
+        .collection('Messages')
         .doc(senderId);
     final docSnapshot = await docRef.get();
     if (docSnapshot.exists) {
       // Document exists, update it
-      return docRef.update(chatRoomModel.updateToMap());
+      final result = await docRef.update(chatRoomModel.updateToMap());
+
+      // Trigger local notification for recipient with duplicate prevention
+      // if (senderId != null && uid != null) {
+      // await _notificationService.triggerNewMessageNotification(
+      // recipientId: senderId,
+      // senderId: uid!,
+      // senderName: chatRoomModel.name ?? 'User',
+      // messageId: senderId ?? '',
+      // );
+      // }
+
+      return result;
     } else {
       // Document does not exist, handle the error or create a new
-      return docRef.set(chatRoomModel.toMap());
-    }
+      final result = await docRef.set(chatRoomModel.toMap());
 
-    // return _db
-    // .collection("ChatList")
-    // .doc(senderId)
-    // .collection("Messages")
-    // .doc(id)
-    // .set(chatRoomModel.toMap());
+      // Trigger local notification for recipient with duplicate prevention
+      // if (senderId != null && uid != null) {
+      // await _notificationService.triggerNewMessageNotification(
+      // recipientId: senderId,
+      // senderId: uid!,
+      // senderName: chatRoomModel.name ?? 'User',
+      // messageId: senderId ?? '',
+      // );
+      // }
+
+      return result;
+    }
   }
 
   Future chatListUid({
@@ -196,33 +299,56 @@ class FirestoreService {
     var senderId = chatRoomModel!.senderId;
 
     final docRef = _db
-        .collection("ChatList")
+        .collection('ChatList')
         .doc(uid)
-        .collection("Messages")
+        .collection('Messages')
         .doc(senderId);
     final docSnapshot = await docRef.get();
     if (docSnapshot.exists) {
       // Document exists, update it
-      return docRef.update(chatRoomModel.updateToMap());
+      final result = await docRef.update(chatRoomModel.updateToMap());
+
+      // Trigger local notification for sender with duplicate prevention
+      // if (senderId != null && uid != null) {
+      // await _notificationService.triggerNewMessageNotification(
+      // recipientId: senderId,
+      // senderId: uid!,
+      // senderName: chatRoomModel.name ?? 'User',
+      // messageId: senderId ?? '',
+      // );
+      //}
+
+      return result;
     } else {
       // Document does not exist, handle the error or create a new
-      return docRef.set(chatRoomModel.toMap());
+      final result = await docRef.set(chatRoomModel.toMap());
+
+      // Trigger local notification for sender with duplicate prevention
+      // if (senderId != null && uid != null) {
+      // await _notificationService.triggerNewMessageNotification(
+      // recipientId: senderId,
+      // senderId: uid!,
+      // senderName: chatRoomModel.name ?? 'User',
+      // messageId: senderId ?? '',
+      // );
+      // }
+
+      return result;
     }
     // return _db
-    // .collection("ChatList")
+    // .collection('ChatList')
     // .doc(uid)
-    // .collection("Messages")
+    // .collection('Messages')
     // .doc(id)
     // .set(chatRoomModel.toMap());
   }
 
-  ///? update Chat Room
   // Future updateRoom(
   // UpdateMessagesModel? chatRoomModel, String? senderId) async {
   // final docRef = _db
-  // .collection("ChatList")
+  // .collection('ChatList')
   // .doc(senderId)
-  // .collection("Messages")
+  // .collection('Messages')
   // .doc(senderId);
   // final docSnapshot = await docRef.get();
   // if (docSnapshot.exists) {
@@ -237,9 +363,9 @@ class FirestoreService {
   // Future updateRoomUid(
   // UpdateMessagesModel chatRoomModel, String? senderId) async {
   // return _db
-  // .collection("ChatList")
+  // .collection('ChatList')
   // .doc(uid)
-  // .collection("Messages")
+  // .collection('Messages')
   // .doc(senderId)
   // .update(chatRoomModel.toMapUpdate());
   // }
@@ -248,26 +374,38 @@ class FirestoreService {
       {required MessagesModel messagesModel, String? senderId}) async {
     // var messages = messagesModel.messagesId;
     CollectionReference chatRoom = FirebaseFirestore.instance
-        .collection("ChatRoom")
+        .collection('ChatRoom')
         .doc(senderId)
-        .collection("Messages");
+        .collection('Messages');
 
-    return chatRoom
+    final result = await chatRoom
         .doc(senderId)
-        .collection("Messages")
+        .collection('Messages')
         .add(messagesModel.toMap());
+
+    // Trigger local notification for recipient with duplicate prevention
+    if (senderId != null && uid != null) {
+      await _notificationService.triggerNewMessageNotification(
+        recipientId: senderId,
+        senderId: uid!,
+        senderName: 'User', // We don't have sender name in this context
+        messageId: result.id,
+      );
+    }
+
+    return result;
   }
 
 //* Users Collection
 
   Future saveUser(UserModel userModel) async {
     final String userId = userModel.userId;
-    return _db.collection("User").doc(userId).set(userModel.toMap());
+    return _db.collection('User').doc(userId).set(userModel.toMap());
   }
 
   Future changeUser(ChangeUseModel userModel) async {
     final id = userModel.userId;
-    return _db.collection("ChangeUser").doc(id).set(userModel.toMap());
+    return _db.collection('ChangeUser').doc(id).set(userModel.toMap());
   }
 
   Future updateChangeuser(
@@ -275,47 +413,204 @@ class FirestoreService {
     bool isUser,
   ) async {
 //    final id = userModel.userId;
-    String? userId = await ReadCache.getString(key: "uid");
+    String? userId = await ReadCache.getString(key: 'uid');
     return _db
-        .collection("ChangeUser")
+        .collection('ChangeUser')
         .doc(userId)
         .update({'isStoreOwner': isUser});
   }
 
   Future saveStore(StoreModel userStore) async {
-    return _db.collection("Stores").doc(uid).set(userStore.toMap());
+    final result =
+        await _db.collection('Stores').doc(uid).set(userStore.toMap());
+
+    // Trigger notification for store owner
+    // if (uid != null) {
+    // await _notificationService.sendNotification(
+    // recipientId: uid!,
+    // title: 'Store Created',
+    // body:
+    // 'Your store '${userStore.businessName}' has been created successfully',
+    // type: NotificationType.newOrder, // Using newOrder as closest type
+    // data: {
+    // 'storeId': uid,
+    // 'storeName': userStore.businessName,
+    // 'type': 'storeCreated',
+    // },
+    // );
+    // }
+
+    return result;
   }
 
   Future setDelivery(DeliveryModel deliveryModel) {
     final String orderId = deliveryModel.orderNumber;
-    return _db.collection("Deliverys").doc(orderId).set(deliveryModel.toMap());
+    return _db.collection('Deliveries').doc(orderId).set(deliveryModel.toMap());
+  }
+
+  /// Places a multi-product order as a single order document using DeliveryModel
+  Future<bool> placeMultiOrder(DeliveryModel orderModel) async {
+    try {
+      // Debug logging
+      AppLogger.debug('DEBUG: placeMultiOrder called with:');
+      AppLogger.debug('  uid: $uid');
+      AppLogger.debug('  orderNumber: ${orderModel.orderNumber}');
+      AppLogger.debug('  storeIds: ${orderModel.storeIds}');
+      AppLogger.debug('  items count: ${orderModel.items?.length ?? 0}');
+
+      // Validate required fields
+      if (uid == null || uid!.isEmpty) {
+        AppLogger.debug('Error: userId is empty');
+        return false;
+      }
+      if (orderModel.orderNumber.isEmpty) {
+        AppLogger.debug('Error: orderNumber is empty');
+        return false;
+      }
+      if (orderModel.storeIds.isEmpty) {
+        AppLogger.debug('Error: no store IDs found');
+        return false;
+      }
+
+      // Validate all store IDs are not empty
+      for (String storeId in orderModel.storeIds) {
+        if (storeId.isEmpty) {
+          AppLogger.debug('Error: storeId is empty');
+          return false;
+        }
+      }
+
+      final batch = _db.batch();
+
+      // Store in UserOrders collection
+      final userOrderRef = _db
+          .collection('UserOrders')
+          .doc(uid)
+          .collection('UserOrders')
+          .doc(orderModel.orderNumber);
+      batch.set(userOrderRef, orderModel.toMap());
+
+      // Store in Deliveries collection
+      final deliveryRef =
+          _db.collection('Deliveries').doc(orderModel.orderNumber);
+      batch.set(deliveryRef, orderModel.toMap());
+
+      // Store in StoreOrders collection for each store
+      for (String storeId in orderModel.storeIds) {
+        final storeItems = orderModel.getItemsByStore(storeId);
+        final storeOrderData = {
+          ...orderModel.toMap(),
+          'items': storeItems.map((item) => item.toMap()).toList(),
+          'storeSpecificTotal': orderModel.getTotalForStore(storeId),
+        };
+
+        final storeOrderRef = _db
+            .collection('StoreOrders')
+            .doc(storeId)
+            .collection('StoreOrders')
+            .doc(orderModel.orderNumber);
+        batch.set(storeOrderRef, storeOrderData);
+      }
+
+      // Commit all writes atomically
+      await batch.commit();
+
+      // Send notifications for each store
+      for (String storeId in orderModel.storeIds) {
+        await _notificationService.triggerNewOrderNotification(
+          storeId: storeId,
+          customerName: orderModel.userName,
+          orderNumber: orderModel.orderNumber,
+          totalAmount: orderModel.getTotalForStore(storeId),
+        );
+      }
+
+      // Send notification to customer
+      await _notificationService.sendNotification(
+        recipientId: uid!,
+        title: 'Order Placed Successfully',
+        body:
+            'Your order #${orderModel.orderNumber} with ${orderModel.items?.length ?? 1} items has been placed',
+        type: NotificationType.newOrder,
+        data: {
+          'orderId': orderModel.orderNumber,
+          'orderNumber': orderModel.orderNumber,
+          'totalAmount': orderModel.totalAmount,
+          'itemCount': orderModel.items?.length ?? 1,
+          'type': 'multiOrderPlaced',
+        },
+      );
+
+      return true;
+    } catch (e) {
+      AppLogger.debug('Error placing multi-order: $e');
+      return false;
+    }
+  }
+
+  /// Checks if any product in the list already has an order
+  Future<List<String>> getExistingProductOrders(
+    String userId,
+    List<String> productIds,
+  ) async {
+    final List<String> existingProducts = [];
+
+    for (String productId in productIds) {
+      final exists = await orderExists(
+        userId: userId,
+        storeId: '', // We'll check across all stores
+        productId: productId,
+      );
+      if (exists) {
+        existingProducts.add(productId);
+      }
+    }
+
+    return existingProducts;
   }
 
   Future<void> removeLike(String postId, String userId) async {
     try {
-      _db
+      await _db
           .collection('Likes')
           .doc(userId)
-          .collection("Likes")
+          .collection('Likes')
           .doc(postId)
           .delete();
 
       // for (var doc in querySnapshot.docs) {
-      // await _db.collection("Likes").doc(doc.id).delete();
+      // await _db.collection('Likes').doc(doc.id).delete();
       // }
     } catch (e) {
-      debugPrint('Error removing like: $e');
+      AppLogger.debug('Error removing like: $e');
       rethrow;
     }
   }
 
   Future addLike(String postId, String posterId, LikeModel likeModel) async {
-    return await _db
+    final result = await _db
         .collection('Likes')
         .doc(posterId)
-        .collection("Likes")
+        .collection('Likes')
         .doc(postId)
         .set(likeModel.toMap());
+
+    // Trigger notification for post owner about new like
+    if (uid != null) {
+      await _notificationService.sendNotification(
+        recipientId: posterId,
+        title: 'New Like',
+        body: 'Someone liked your post',
+        type: NotificationType.newOrder, // Using newOrder as closest type
+        data: {
+          'postId': postId,
+          'likerId': uid,
+          'type': 'newLike',
+        },
+      );
+    }
+
+    return result;
   }
 
   // Future<void> updateLikeCount(
@@ -325,18 +620,18 @@ class FirestoreService {
   // final postSnapshot = await _db
   // .collection('Post')
   // .doc(posterId)
-  // .collection("Post")
+  // .collection('Post')
   // .doc(postId)
   // .update({'likeCount': increment - 1});
   // } catch (e) {
-  // debugPrint('Error updating like count: $e');
+  // AppLogger.debug('Error updating like count: $e');
   // rethrow;
   // }
 
   // Stream<QuerySnapshot> getUser(String userName, String cate) {
   //   return FirebaseFirestore.instance
-  //       .collection("User")
-  //       .where("Name", isLessThanOrEqualTo: userName)
+  //       .collection('User')
+  //       .where('Name', isLessThanOrEqualTo: userName)
   //       .snapshots();
   // }
 
@@ -344,8 +639,8 @@ class FirestoreService {
 
   // static Future<QuerySnapshot> searchUsers(String name) async {
   //   Future<QuerySnapshot> users = FirebaseFirestore.instance
-  //       .collection("Stores")
-  //       .where("businessName", isGreaterThanOrEqualTo: name)
+  //       .collection('Stores')
+  //       .where('businessName', isGreaterThanOrEqualTo: name)
   //       .get();
 
   //   return users;
@@ -355,7 +650,7 @@ class FirestoreService {
   //   return FirebaseFirestore.instance
   //       .collection('Reviews')
   //       .doc(userId)
-  //       .collection("Reviews")
+  //       .collection('Reviews')
   //       .snapshots();
   // }
 }

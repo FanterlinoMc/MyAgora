@@ -1,18 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geocoding/geocoding.dart';
-
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:provider/provider.dart';
 
-import '../../../Widgets/text-styles.dart';
-import '../../../providers/checkout_provider.dart';
+import '../../../Widgets/text_styles.dart';
+import '../../../helpers/app_logger.dart';
+import '../../../helpers/localization_helper.dart';
 import '../../../providers/delivery_fee.dart';
 
-
-
-
-
-class MapDialog extends StatefulWidget {
+class MapDialog extends ConsumerStatefulWidget {
   final DeliveryFeeNotifier deliveryNotifier;
   final GlobalKey mapKey;
   final Function(double, double, String) onAddressUpdated;
@@ -25,12 +21,13 @@ class MapDialog extends StatefulWidget {
   });
 
   @override
-  _MapDialogState createState() => _MapDialogState();
+  ConsumerState<MapDialog> createState() => _MapDialogState();
 }
 
-class _MapDialogState extends State<MapDialog> {
+class _MapDialogState extends ConsumerState<MapDialog> {
   LatLng? _selectedLocation;
   String _selectedAddress = '';
+  bool _isViewReady = false;
 
   @override
   void initState() {
@@ -39,7 +36,14 @@ class _MapDialogState extends State<MapDialog> {
       widget.deliveryNotifier.customerLat,
       widget.deliveryNotifier.customerLng,
     );
-    _getAddressFromLatLng(_selectedLocation!);
+    // Ensure the platform view is attached before creating the GoogleMap on web
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        setState(() {
+          _isViewReady = true;
+        });
+      }
+    });
   }
 
   Future<void> _getAddressFromLatLng(LatLng latLng) async {
@@ -56,11 +60,17 @@ class _MapDialogState extends State<MapDialog> {
           _selectedAddress =
               '${place.street}, ${place.subLocality}, ${place.locality}, ${place.administrativeArea}, ${place.country}';
         });
+      } else {
+        setState(() {
+          _selectedAddress = ref.l((localizations) =>
+              localizations.addressNotFound ?? 'Address not found');
+        });
       }
     } catch (e) {
-      print('Error getting address: $e');
+      AppLogger.debug('Error getting address: $e');
       setState(() {
-        _selectedAddress = 'Address not found';
+        _selectedAddress = ref.l((localizations) =>
+            localizations.addressNotFound ?? 'Address not found');
       });
     }
   }
@@ -68,7 +78,8 @@ class _MapDialogState extends State<MapDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Select Delivery Location'),
+      title: Text(ref.l((localizations) =>
+          localizations.selectDeliveryLocation ?? 'Select Delivery Location')),
       content: SizedBox(
         width: MediaQuery.of(context).size.width,
         height: MediaQuery.of(context).size.height,
@@ -76,45 +87,60 @@ class _MapDialogState extends State<MapDialog> {
           children: [
             Expanded(
               flex: 2,
-              child: GoogleMap(
-                key: widget.mapKey,
-                initialCameraPosition: CameraPosition(
-                  target: _selectedLocation ??
-                      LatLng(
-                        widget.deliveryNotifier.customerLat,
-                        widget.deliveryNotifier.customerLng,
+              child: !_isViewReady
+                  ? const Center(child: CircularProgressIndicator())
+                  : GoogleMap(
+                      key: widget.mapKey,
+                      initialCameraPosition: CameraPosition(
+                        target: _selectedLocation ??
+                            LatLng(
+                              widget.deliveryNotifier.customerLat,
+                              widget.deliveryNotifier.customerLng,
+                            ),
+                        zoom: 17,
                       ),
-                  zoom: 17,
-                ),
-                markers: {
-                  Marker(
-                    markerId: const MarkerId('selectedLocation'),
-                    position: _selectedLocation ??
-                        LatLng(
-                          widget.deliveryNotifier.customerLat,
-                          widget.deliveryNotifier.customerLng,
+                      onMapCreated: (GoogleMapController controller) {
+                        // Delay address fetching until the map view is created to avoid
+                        // web plugin assertions about buildView/controller null.
+                        if (_selectedLocation != null) {
+                          _getAddressFromLatLng(_selectedLocation!);
+                        }
+                      },
+                      markers: {
+                        Marker(
+                          markerId: const MarkerId('selectedLocation'),
+                          position: _selectedLocation ??
+                              LatLng(
+                                widget.deliveryNotifier.customerLat,
+                                widget.deliveryNotifier.customerLng,
+                              ),
+                          infoWindow: InfoWindow(
+                              title: ref.l((localizations) =>
+                                  localizations.selectedLocation ??
+                                  'Selected Location')),
                         ),
-                    infoWindow: const InfoWindow(title: 'Selected Location'),
-                  ),
-                  Marker(
-                    markerId: const MarkerId('store'),
-                    position: LatLng(
-                      widget.deliveryNotifier.storeLat,
-                      widget.deliveryNotifier.storeLng,
+                        Marker(
+                          markerId: const MarkerId('store'),
+                          position: LatLng(
+                            widget.deliveryNotifier.storeLat,
+                            widget.deliveryNotifier.storeLng,
+                          ),
+                          infoWindow: InfoWindow(
+                              title: ref.l((localizations) =>
+                                  localizations.storeLocation ??
+                                  'Store Location')),
+                          icon: BitmapDescriptor.defaultMarkerWithHue(
+                            BitmapDescriptor.hueGreen,
+                          ),
+                        ),
+                      },
+                      onTap: (LatLng latLng) {
+                        setState(() {
+                          _selectedLocation = latLng;
+                        });
+                        _getAddressFromLatLng(latLng);
+                      },
                     ),
-                    infoWindow: const InfoWindow(title: 'Store Location'),
-                    icon: BitmapDescriptor.defaultMarkerWithHue(
-                      BitmapDescriptor.hueGreen,
-                    ),
-                  ),
-                },
-                onTap: (LatLng latLng) {
-                  setState(() {
-                    _selectedLocation = latLng;
-                  });
-                  _getAddressFromLatLng(latLng);
-                },
-              ),
             ),
             const SizedBox(height: 16),
             Text(
@@ -129,7 +155,8 @@ class _MapDialogState extends State<MapDialog> {
           onPressed: () {
             Navigator.of(context).pop();
           },
-          child: const Text('Cancel'),
+          child:
+              Text(ref.l((localizations) => localizations.cancel ?? 'Cancel')),
         ),
         ElevatedButton(
           onPressed: () {
@@ -142,68 +169,10 @@ class _MapDialogState extends State<MapDialog> {
             }
             Navigator.of(context).pop();
           },
-          child: const Text('Update Address'),
+          child: Text(ref.l((localizations) =>
+              localizations.updateAddress ?? 'Update Address')),
         ),
       ],
     );
   }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

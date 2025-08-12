@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' as intl;
 
-import '../../../Widgets/text-styles.dart';
+import '../../../Widgets/text_styles.dart';
 import '../../../helpers/streams_providers.dart';
 
 class ProductWidget extends StatelessWidget {
@@ -18,7 +18,7 @@ class ProductWidget extends StatelessWidget {
         return checkOut.when(
           data: (QuerySnapshot value) {
             final productPrice =
-                value.docs.isNotEmpty ? value.docs[0]["price"] : "";
+                value.docs.isNotEmpty ? value.docs[0]['price'] : '';
             final formattedPrice =
                 intl.NumberFormat.currency(symbol: 'EGP', decimalDigits: 2)
                     .format(productPrice);
@@ -40,7 +40,7 @@ class ProductWidget extends StatelessWidget {
                               width: 180,
                               height: 180,
                               child: ExtendedImage.network(
-                                value.docs[0]["photoUrl"],
+                                value.docs[0]['photoUrl'],
                                 fit: BoxFit.cover,
                                 loadStateChanged: (state) {
                                   if (state.extendedImageLoadState ==
@@ -102,3 +102,10 @@ class ProductWidget extends StatelessWidget {
     );
   }
 }
+
+
+
+
+
+
+

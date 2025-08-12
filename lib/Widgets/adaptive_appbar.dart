@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'text-styles.dart';
+import 'text_styles.dart';
 
 class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
   final Widget? title;
@@ -93,3 +93,10 @@ class AdaptiveSliverAppBar extends AdaptiveAppBar {
     super.elevation,
   }) : super(isSliver: true);
 }
+
+
+
+
+
+
+

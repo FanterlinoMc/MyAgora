@@ -89,15 +89,20 @@ import '../helpers/change_notifiiers.dart';
 
 class CartProvider extends ChangeNotifier {
   final uuid = const Uuid();
-  late String _productName;
-  late String _productPrice;
-  late String _productPhotoUrl;
-  late String _storeId;
-  late String _cartId;
-  // late String _storeNumber;
-  late String _storeName;
-  late String _productId;
-  late String _productType;
+  String _productName = '';
+  String _productPrice = '';
+  String _productPhotoUrl = '';
+  String _storeId = '';
+  final String _cartId = '';
+  String _storeName = '';
+  String _productId = '';
+  String _productType = '';
+  String _city = 'Cairo'; // Default city
+  String _description = '';
+  double _quantity = 1.0; // Default quantity
+  String _storephotoUrl = '';
+  double _latitude = 0.0;
+  double _longitude = 0.0;
 //
   ///? getters
 //
@@ -110,61 +115,113 @@ class CartProvider extends ChangeNotifier {
   String get storeName => _storeName;
   String get productId => _productId;
   String get productType => _productType;
+  String get city => _city;
+  String get description => _description;
+  double get quantity => _quantity;
+  String get storephotoUrl => _storephotoUrl;
+  double get latitude => _latitude;
+  double get longitude => _longitude;
 //
   ///?Setters
 //
   chnageProductName(String value) {
-    _productName = (value);
+    _productName = value;
+    notifyListeners();
   }
 
-//
   chnageProductPrice(String value) {
-    _productPrice = (value);
+    _productPrice = value;
+    notifyListeners();
   }
 
-//
   chnageProductPhotoUrl(String value) {
-    _productPhotoUrl = (value);
+    _productPhotoUrl = value;
+    notifyListeners();
   }
 
-//
   chnagestoreId(String value) {
-    _storeId = (value);
+    _storeId = value;
+    notifyListeners();
   }
 
-//
   chnageStoreName(String? value) {
-    _storeName = (value)!;
+    _storeName = value ?? '';
+    notifyListeners();
   }
 
-//
-
-
-
-//
   chnageProductId(String value) {
-    _productId = (value);
+    _productId = value;
+    notifyListeners();
   }
 
 //
   chnageProductType(String value) {
     _productType = (value);
+    notifyListeners();
+  }
+
+  changeCity(String value) {
+    _city = value.isNotEmpty ? value : 'Cairo';
+    notifyListeners();
+  }
+
+  changeDescription(String value) {
+    _description = value;
+    notifyListeners();
+  }
+
+  changeQuantity(double value) {
+    _quantity = value > 0 ? value : 1.0;
+    notifyListeners();
+  }
+
+  changeStorephotoUrl(String value) {
+    _storephotoUrl = value;
+    notifyListeners();
+  }
+
+  changeCoordinates(double lat, double lng) {
+    _latitude = lat;
+    _longitude = lng;
+    notifyListeners();
   }
 
 //
   saveCart() {
+    // Validate price format
+    double price;
+    try {
+      price = double.parse(_productPrice);
+    } catch (e) {
+      price = 0.0;
+    }
+
     var saveCartr = CartModel(
       productPhotoUrl: productPhotoUrl,
       productName: productName,
-      productPrice: productPrice,
+      productPrice: price,
       storeId: storeId,
       cartId: uuid.v4(),
-      // storeNumber: storeNumber,
       storeName: storeName,
       productId: productId,
       productType: productType,
+      city: city,
+      description: description,
+      quantity: quantity,
+      storephotoUrl: storephotoUrl,
+      latitude: latitude,
+      longitude: longitude,
+      createdAt: DateTime.now(),
     );
     firestoreService.userCart(saveCartr);
+    notifyListeners();
   }
 }
 //
+
+
+
+
+
+
+

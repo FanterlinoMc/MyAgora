@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../Data/fire_store_streams.dart';
-import '../Models/shopping_feedModel.dart';
+import '../Models/shopping_feed_model.dart';
 import '../helpers/change_notifiiers.dart';
 
 class ShoppingFeedProvider with ChangeNotifier {
@@ -80,3 +80,10 @@ class ShoppingFeedProvider with ChangeNotifier {
     firestoreService.savepost(savePost);
   }
 }
+
+
+
+
+
+
+

@@ -1,10 +1,11 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import '../helpers/app_logger.dart';
 
 import '../Models/user.dart';
 import '../helpers/change_notifiiers.dart';
-import '../providers/cacheProvider.dart';
+import '../providers/cache_provider.dart';
 
 class SignInWithGoogle extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -38,7 +39,7 @@ class SignInWithGoogle extends ChangeNotifier {
 
       // Return null if sign in was cancelled
       if (googleUser == null) {
-        debugPrint('Google Sign In cancelled by user');
+        AppLogger.debug('Google Sign In cancelled by user');
         return null;
       }
 
@@ -67,7 +68,7 @@ class SignInWithGoogle extends ChangeNotifier {
       notifyListeners();
       return userCredential;
     } catch (e) {
-      debugPrint(
+      AppLogger.debug(
           'Error during Google Sign In -------------------------------------: $e');
       rethrow;
     }
@@ -82,7 +83,7 @@ class SignInWithGoogle extends ChangeNotifier {
       ]);
       notifyListeners();
     } catch (e) {
-      debugPrint('Error during sign out: $e');
+      AppLogger.debug('Error during sign out: $e');
       rethrow;
     }
   }
@@ -93,3 +94,11 @@ class SignInWithGoogle extends ChangeNotifier {
   /// Get current user
   User? get currentUser => _auth.currentUser;
 }
+
+
+
+
+
+
+
+

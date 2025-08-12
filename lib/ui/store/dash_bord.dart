@@ -1,19 +1,21 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../Data/sign_In_google.dart';
 import '../../Widgets/adaptive_appbar.dart';
 import '../../Widgets/button.dart';
+import '../../helpers/localization_helper.dart';
 
-class DashBrod extends StatelessWidget {
+class DashBrod extends ConsumerWidget {
   final dynamic storeInfo;
   DashBrod({super.key, this.storeInfo});
 
   final googleUser = SignInWithGoogle();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       body: CustomScrollView(slivers: [
         AdaptiveSliverAppBar(
@@ -23,7 +25,9 @@ class DashBrod extends StatelessWidget {
               icon: const Icon(Icons.logout_sharp),
               onPressed: () {
                 googleUser.signOut();
-                context.go('/');
+                if (context.mounted) {
+                  context.go('/');
+                }
                 //  ref.invalidate(authStateStraem);
               },
             ),
@@ -39,20 +43,26 @@ class DashBrod extends StatelessWidget {
                     padding: const EdgeInsets.all(8.0),
                     child: CloudButton(
                       isPrimary: false,
-                      name: "add Products",
+                      name: ref.l((localizations) =>
+                          localizations.addProducts ?? 'Add Products'),
                       onPressed: () async {
-                        context.push(
-                          '/EditProduct',
-                          extra: storeInfo,
-                        );
+                        if (context.mounted) {
+                          context.push(
+                            '/EditProduct',
+                            extra: storeInfo,
+                          );
+                        }
                       },
                     ),
                   ),
                   CloudButton(
                     isPrimary: false,
-                    name: "Edite Profile",
+                    name: ref.l((localizations) =>
+                        localizations.editProfile ?? 'Edit Profile'),
                     onPressed: () {
-                      context.push('/EditStore', extra: storeInfo);
+                      if (context.mounted) {
+                        context.push('/EditStore', extra: storeInfo);
+                      }
                     },
                   ),
                 ],
@@ -64,20 +74,26 @@ class DashBrod extends StatelessWidget {
                   children: [
                     CloudButton(
                         isPrimary: false,
-                        name: "Orders",
+                        name: ref.l((localizations) =>
+                            localizations.orders ?? 'Orders'),
                         onPressed: () {
-                          context.push('/OrderPage');
+                          if (context.mounted) {
+                            context.push('/OrderPage');
+                          }
                         }),
                     CloudButton(
                         isPrimary: false,
-                        name: "Post",
+                        name: ref
+                            .l((localizations) => localizations.post ?? 'Post'),
                         onPressed: () {
-                          context.push('/AddPost');
+                          if (context.mounted) {
+                            context.push('/AddPost');
+                          }
                         }),
                     // Consumer(builder: (build, ref, context) {
                     // final router = ref.read(cacheState.notifier);
                     // return CloudButton(
-                    // name: "change language", onPressed: () {});
+                    // name: 'change language', onPressed: () {});
                     // }),
                   ],
                 ),

@@ -4,23 +4,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../Data/fire_store_streams.dart';
 import '../../../Data/firestore_service.dart';
 import '../../../Widgets/button.dart';
 import '../../../Widgets/card.dart';
-import '../../../Widgets/shimmer_loading.dart';
-import '../../../Widgets/text-styles.dart';
+import '../../../Widgets/text_styles.dart';
+// import '../../../helpers/cache_helper.dart'; // File doesn't exist
 import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../providers/cacheProvider.dart';
 
-class DetaliPage extends StatelessWidget {
-  const DetaliPage({super.key});
+class DetailPage extends ConsumerWidget {
+  const DetailPage({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final localizations = AppLocalizations('ar'); // Default to Arabic
+  Widget build(BuildContext context, WidgetRef ref) {
     final size = MediaQuery.of(context).size;
     final isSmallScreen = size.width < 600;
 
@@ -28,7 +26,7 @@ class DetaliPage extends StatelessWidget {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Consumer(
         builder: (context, ref, _) {
-          final cart = ref.read(cartNotifer);
+          // final cart = ref.read(cartNotifer);
           final productDetail = ref.watch(getProductDetail);
           final router = ref.read(cacheState);
 
@@ -51,7 +49,7 @@ class DetaliPage extends StatelessWidget {
                                 const SizedBox(height: 16),
                                 // Product Info Card
                                 _buildProductInfoCard(
-                                    doc, isSmallScreen, context, localizations),
+                                    doc, isSmallScreen, context, ref),
                                 const SizedBox(height: 16),
                                 // Store Info Card
                                 _buildStoreInfoCard(
@@ -60,8 +58,7 @@ class DetaliPage extends StatelessWidget {
                                 Padding(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 16, vertical: 0),
-                                  child: _buildActionButtons(
-                                      context, doc, ref, localizations),
+                                  child: _buildActionButtons(context, doc, ref),
                                 ),
                                 const SizedBox(height: 50),
                               ],
@@ -89,7 +86,7 @@ class DetaliPage extends StatelessWidget {
               );
             },
             loading: () => _buildLoadingState(context, isSmallScreen),
-            error: (error, stack) => _buildErrorState(localizations, context),
+            error: (error, stack) => _buildErrorState(context, ref),
           );
         },
       ),
@@ -106,9 +103,9 @@ class DetaliPage extends StatelessWidget {
         child: Material(
           elevation: 4,
           child: Hero(
-            tag: doc["photoUrl"],
+            tag: doc['photoUrl'],
             child: ExtendedImage.network(
-              doc["photoUrl"],
+              doc['photoUrl'],
               width: double.infinity,
               height: MediaQuery.of(context).size.height * 0.55,
               fit: BoxFit.fitHeight,
@@ -122,11 +119,11 @@ class DetaliPage extends StatelessWidget {
 
   // --- PRODUCT INFO CARD ---
   Widget _buildProductInfoCard(DocumentSnapshot doc, bool isSmallScreen,
-      BuildContext context, AppLocalizations localizations) {
+      BuildContext context, WidgetRef ref) {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
       child: CloudCard(
-      //  height: 180, width: double.infinity,
+        //  height: 180, width: double.infinity,
         // elevation: 2,
         // shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         child: Padding(
@@ -135,19 +132,19 @@ class DetaliPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                doc["name"],
+                doc['name'],
                 style: bodySmall.copyWith(fontSize: isSmallScreen ? 16 : 18),
               ),
               const SizedBox(height: 8),
               Row(
                 children: [
                   Text(
-                    "${localizations.price}: ",
+                    '${ref.l((localizations) => localizations.price)}: ',
                     style:
                         bodyLarge.copyWith(fontSize: isSmallScreen ? 14 : 16),
                   ),
                   Text(
-                    "${doc['price']} EGP",
+                    '${doc['price']} EGP',
                     style: headingSmall.copyWith(
                       color: Theme.of(context).primaryColor,
                       fontSize: isSmallScreen ? 14 : 16,
@@ -157,19 +154,19 @@ class DetaliPage extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                doc["description"],
+                doc['description'],
                 style: bodyLarge.copyWith(
                   color: Colors.grey[700],
                   fontSize: isSmallScreen ? 13 : 15,
                 ),
               ),
-              if (doc["productType"] != null &&
-                  doc["productType"].toString().isNotEmpty) ...[
+              if (doc['productType'] != null &&
+                  doc['productType'].toString().isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Chip(
-                  label: Text(doc["productType"] ?? ""),
+                  label: Text(doc['productType'] ?? ''),
                   backgroundColor:
-                      Theme.of(context).primaryColor.withOpacity(0.1),
+                      Theme.of(context).primaryColor.withValues(alpha: 0.1),
                 ),
               ],
             ],
@@ -180,9 +177,8 @@ class DetaliPage extends StatelessWidget {
   }
 
   // --- STORE INFO CARD ---
-  Widget _buildStoreInfoCard(CacheProvider router, BuildContext context,
+  Widget _buildStoreInfoCard(dynamic router, BuildContext context,
       DocumentSnapshot doc, bool isSmallScreen) {
-    final localizations = AppLocalizations('ar');
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
       child: CloudCard(
@@ -200,7 +196,7 @@ class DetaliPage extends StatelessWidget {
                 CircleAvatar(
                   radius: 28,
                   backgroundImage: ExtendedNetworkImageProvider(
-                    doc["storephotoUrl"],
+                    doc['storephotoUrl'],
                     cache: true,
                   ),
                 ),
@@ -210,12 +206,12 @@ class DetaliPage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        doc["storeName"],
+                        doc['storeName'],
                         style: bodyLarge.copyWith(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        localizations.visitStore,
+                        'Visit Store',
                         style: bodyMedium.copyWith(
                           color: Theme.of(context).primaryColor,
                         ),
@@ -234,37 +230,42 @@ class DetaliPage extends StatelessWidget {
   }
 
   // --- ACTION BUTTONS ---
-  Widget _buildActionButtons(BuildContext context, DocumentSnapshot doc,
-      WidgetRef ref, AppLocalizations localizations) {
-    return Row(
+  Widget _buildActionButtons(
+      BuildContext context, DocumentSnapshot doc, WidgetRef ref) {
+    return Column(
       children: [
-        Expanded(
-          child: CloudButton(
-            isPrimary: true,
-            name: localizations.addToCart,
-            onPressed: () => _handleAddToCart(context, doc, ref),
-            height: 48,
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: CloudButton(
-            isPrimary: false,
-            name: localizations.checkout,
-            onPressed: () => _handleCheckout(context, doc, ref),
-            height: 48,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: CloudButton(
+                isPrimary: true,
+                name: ref.l((localizations) => localizations.addToCart),
+                onPressed: () => _handleAddToCart(context, doc, ref),
+                height: 48,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: CloudButton(
+                isPrimary: false,
+                name: ref.l((localizations) => localizations.checkout),
+                onPressed: () =>
+                    _handleCheckout(context, doc, ref, AppLocalizations('en')),
+                height: 48,
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 
-  // --- BACK BUTTON ---
-  // Widget _buildBackButton(BuildContext context) {
-  // return Material(
-  // color: Colors.black.withOpacity(0.3),
-  // shape: const CircleBorder(),
-  // child: IconButton(
+  // --- BACK BU
+  // Widget _bui
+  // return Mate
+  // color: Colo
+  // shape: cons
+  // child: Icon
   // icon: const Icon(Icons.arrow_back, color: Colors.white),
   // onPressed: () => Navigator.of(context).maybePop(),
   // ),
@@ -274,7 +275,7 @@ class DetaliPage extends StatelessWidget {
   // --- FAVORITE BUTTON ---
   Widget _buildFavoriteButton() {
     return Material(
-      color: Colors.black.withOpacity(0.3),
+      color: Colors.black.withValues(alpha: 0.3),
       shape: const CircleBorder(),
       child: IconButton(
         icon: const Icon(Icons.favorite_border, color: Colors.white),
@@ -293,37 +294,43 @@ class DetaliPage extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
-              child: ShimmerProductCard(
+              child: Container(
                 width: double.infinity,
                 height: MediaQuery.of(context).size.height * 0.38,
+                color: Colors.grey[300],
+                child: const Center(child: CircularProgressIndicator()),
               ),
             ),
             Padding(
               padding:
                   EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
-              child: const ShimmerProductCard(
+              child: Container(
                 width: double.infinity,
                 height: 120,
+                color: Colors.grey[300],
+                child: const Center(child: CircularProgressIndicator()),
               ),
             ),
             const SizedBox(height: 16),
             Padding(
               padding:
                   EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
-              child: const ShimmerProductCard(
+              child: Container(
                 width: double.infinity,
                 height: 80,
+                color: Colors.grey[300],
+                child: const Center(child: CircularProgressIndicator()),
               ),
             ),
             const SizedBox(height: 32),
             Padding(
               padding:
                   EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
-              child: const ShimmerProductGrid(
-                scrollDirection: Axis.horizontal,
-                itemCount: 2,
+              child: Container(
                 width: 140,
                 height: 48,
+                color: Colors.grey[300],
+                child: const Center(child: CircularProgressIndicator()),
               ),
             ),
           ],
@@ -333,19 +340,19 @@ class DetaliPage extends StatelessWidget {
   }
 
   // --- ERROR STATE ---
-  Widget _buildErrorState(
-      AppLocalizations localizations, BuildContext context) {
+  Widget _buildErrorState(BuildContext context, WidgetRef ref) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const Icon(Icons.error_outline, color: Colors.red, size: 48),
           const SizedBox(height: 16),
-          Text(localizations.error, style: headingMedium),
+          Text(ref.l((localizations) => localizations.error),
+              style: headingMedium),
           const SizedBox(height: 8),
           ElevatedButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            child: const Text('Back'),
+            child: Text(ref.l((localizations) => localizations.back)),
           ),
         ],
       ),
@@ -354,9 +361,9 @@ class DetaliPage extends StatelessWidget {
 
   // Widget _buildProductImage(BuildContext context, DocumentSnapshot doc) {
   // return Hero(
-  // tag: doc["photoUrl"],
+  // tag: doc['photoUrl'],
   // child: ExtendedImage.network(
-  // doc["photoUrl"],
+  // doc['photoUrl'],
   // width: double.infinity,
   // height: MediaQuery.of(context).size.height * 0.1,
   // fit: BoxFit.cover,
@@ -367,7 +374,7 @@ class DetaliPage extends StatelessWidget {
 
   // Widget _buildStoreInfo(CacheProvider router, BuildContext context,
   // DocumentSnapshot doc, bool isSmallScreen) {
-  // final localizations = AppLocalizations('ar');
+  // final localizations = AppLocalizations('');
   // return CloudCard(
   // outlined: true,
   // height: 80,
@@ -382,7 +389,7 @@ class DetaliPage extends StatelessWidget {
   // CircleAvatar(
   // radius: 30,
   // backgroundImage: ExtendedNetworkImageProvider(
-  // doc["storephotoUrl"],
+  // doc['storephotoUrl'],
   // cache: true,
   // ),
   // ),
@@ -392,7 +399,7 @@ class DetaliPage extends StatelessWidget {
   // crossAxisAlignment: CrossAxisAlignment.start,
   // children: [
   // Text(
-  // doc["storeName"],
+  // doc['storeName'],
   // style: bodyLarge,
   // ),
   // const SizedBox(height: 4),
@@ -425,14 +432,14 @@ class DetaliPage extends StatelessWidget {
   // crossAxisAlignment: CrossAxisAlignment.start,
   // children: [
   // Text(
-  // doc["name"],
+  // doc['name'],
   // style: headingMedium.copyWith(
   // fontSize: isSmallScreen ? 17 : 19,
   // ),
   // ),
   // const SizedBox(height: 16),
   // Text(
-  // doc["description"],
+  // doc['description'],
   // style: bodyLarge.copyWith(
   // color: Colors.grey[600],
   // fontSize: isSmallScreen ? 16 : 18,
@@ -442,13 +449,13 @@ class DetaliPage extends StatelessWidget {
   // Row(
   // children: [
   // Text(
-  // "${localizations.price}: ",
+  // '${localizations.price}: ',
   // style: bodyLarge.copyWith(
   // fontSize: isSmallScreen ? 15 : 18,
   // ),
   // ),
   // Text(
-  // "${doc['price']} EGP",
+  // '${doc['price']} EGP',
   // style: headingSmall.copyWith(
   // color: Theme.of(context).primaryColor,
   // fontSize: isSmallScreen ? 17 : 19,
@@ -462,17 +469,19 @@ class DetaliPage extends StatelessWidget {
   // }
 //
   void _handleStoreTap(
-      CacheProvider router, DocumentSnapshot doc, BuildContext context) {
+      dynamic router, DocumentSnapshot doc, BuildContext context) {
     router.chanageRandomString(
-      doc["storeId"],
+      doc['storeId'],
     );
     router.routeSates();
-    context.push('/ProfileView');
+    if (context.mounted) {
+      context.push('/ProfileView');
+    }
   }
 
   // void _handleShare(DocumentSnapshot doc) {
-  // clowdlink.changeDescription(doc["description"]);
-  // clowdlink.changeImage(doc["photoUrl"]);
+  // clowdlink.changeDescription(doc['description']);
+  // clowdlink.changeImage(doc['photoUrl']);
   // }
 //
   void _handleAddToCart(
@@ -485,29 +494,33 @@ class DetaliPage extends StatelessWidget {
           showDialog(
             context: context,
             builder: (context) => AlertDialog(
-              title: const Text('Login Required'),
-              content: const Text(
-                  'You need to log in or sign up to continue to checkout.'),
+              title:
+                  Text(ref.l((localizations) => localizations.loginRequired)),
+              content:
+                  Text(ref.l((localizations) => localizations.loginMessage)),
               actions: [
                 TextButton(
                   onPressed: () {
                     Navigator.of(context).pop();
                   },
-                  child: const Text('Cancel'),
+                  child: Text(ref.l((localizations) => localizations.cancel)),
                 ),
                 ElevatedButton(
                   onPressed: () {
                     Navigator.of(context).pop();
-                    context.push('/SgingInPage');
+                    if (context.mounted) {
+                      context.push('/SignInPage');
+                    }
                   },
-                  child: const Text('Login / Sign Up'),
+                  child:
+                      Text(ref.l((localizations) => localizations.loginSignUp)),
                 ),
               ],
             ),
           );
         } else {
-          final productId = doc['productId'] ?? "";
-          final userId = uid ?? "";
+          final productId = doc['productId'] ?? '';
+          final userId = ''; // TODO: Get user ID from auth state
           final firestoreService = FirestoreService();
           final alreadyInCart = await firestoreService.cartContainsProduct(
             userId: userId,
@@ -515,35 +528,58 @@ class DetaliPage extends StatelessWidget {
           );
           if (alreadyInCart) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('This product is already in your cart.'),
+              SnackBar(
+                content: Text(ref
+                    .l((localizations) => localizations.productAlreadyInCart)),
                 backgroundColor: Colors.orange,
               ),
             );
             return;
           }
 
-          addTOCart.chnageProductName(doc["name"]);
-          addTOCart.chnageProductPrice(doc["price"].toString()).toString();
+          // Convert price to double
+          double price = 0.0;
+          if (doc['price'] != null) {
+            if (doc['price'] is String) {
+              price = double.tryParse(doc['price']) ?? 0.0;
+            } else if (doc['price'] is num) {
+              price = (doc['price'] as num).toDouble();
+            }
+          }
 
-          addTOCart.chnageProductPhotoUrl(doc["photoUrl"]);
-          addTOCart
-              .chnageStoreName(
-                doc["storeName"],
-              )
-              .toString();
-          // addTOCart.chnageStoreNumber(
-          //     value.docs[index]["storeNumber"]);
-          addTOCart.chnagestoreId(doc["storeId"]);
-          addTOCart.chnageProductId(doc["productId"]);
-          addTOCart.chnageProductType(doc["productType"]);
+          // Convert coordinates
+          double lat = (doc['lattitude'] is num)
+              ? (doc['lattitude'] as num).toDouble()
+              : 0.0;
+          double lng = (doc['longitude'] is num)
+              ? (doc['longitude'] as num).toDouble()
+              : 0.0;
+
+          // Update cart with proper type handling
+          addTOCart.chnageProductName(doc['name'] ?? '');
+          addTOCart.chnageProductPrice(price.toString());
+          addTOCart.chnageProductPhotoUrl(doc['photoUrl'] ?? '');
+          addTOCart.chnageStoreName(doc['storeName'] ?? '');
+          addTOCart.chnagestoreId(doc['storeId'] ?? '');
+          addTOCart.chnageProductId(doc['productId'] ?? '');
+          addTOCart.chnageProductType(doc['productType'] ?? '');
+          addTOCart.changeCity(doc['city'] ??
+              ref.l((localizations) => localizations.defaultCity));
+          addTOCart.changeDescription(doc['description'] ?? '');
+          addTOCart.changeQuantity((doc['quantity'] is num)
+              ? (doc['quantity'] as num).toDouble()
+              : 1.0);
+          addTOCart.changeStorephotoUrl(doc['storephotoUrl'] ?? '');
+          addTOCart.changeCoordinates(lat, lng);
           addTOCart.saveCart();
 
           // final router = ref.read(cacheState);
-          // router.chanageCollectionName(doc["storeId"]);
-          // router.chanageDocId(doc["productId"]);
+          // router.chanageCollectionName(doc['storeId']);
+          // router.chanageDocId(doc['productId']);
           // router.routeSates();
-          context.push('/CartPage');
+          if (context.mounted) {
+            context.push('/CartPage');
+          }
         }
       },
       loading: () {},
@@ -552,8 +588,8 @@ class DetaliPage extends StatelessWidget {
   }
 }
 
-void _handleCheckout(
-    BuildContext context, DocumentSnapshot doc, WidgetRef ref) {
+void _handleCheckout(BuildContext context, DocumentSnapshot doc, WidgetRef ref,
+    AppLocalizations localizations) {
   final authState = ref.read(authStateStraem);
   authState.when(
     data: (user) {
@@ -561,32 +597,35 @@ void _handleCheckout(
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Login Required'),
-            content: const Text(
-                'You need to log in or sign up to continue to checkout.'),
+            title: Text(localizations.loginRequired),
+            content: Text(localizations.loginMessage),
             actions: [
               TextButton(
                 onPressed: () {
                   Navigator.of(context).pop();
                 },
-                child: const Text('Cancel'),
+                child: Text(localizations.cancel),
               ),
               ElevatedButton(
                 onPressed: () {
                   Navigator.of(context).pop();
-                  context.push('/SgingInPage');
+                  if (context.mounted) {
+                    context.push('/SignInPage');
+                  }
                 },
-                child: const Text('Login / Sign Up'),
+                child: Text(localizations.loginSignUp),
               ),
             ],
           ),
         );
       } else {
         final router = ref.read(cacheState);
-        router.chanageCollectionName(doc["storeId"]);
-        router.chanageDocId(doc["productId"]);
+        router.chanageCollectionName(doc['storeId']);
+        router.chanageDocId(doc['productId']);
         router.routeSates();
-        context.push('/CheckOut');
+        if (context.mounted) {
+          context.push('/CheckOut');
+        }
       }
     },
     loading: () {},

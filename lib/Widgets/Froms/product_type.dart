@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../providers/validator_provider.dart';
 import '../button.dart';
-import '../text-styles.dart';
+import '../text_styles.dart';
 import '../text_filed.dart';
 
 class ProductType extends StatefulWidget {
@@ -78,7 +78,7 @@ class _ProductTypeState extends State<ProductType> {
         appBar: AppBar(
           centerTitle: true,
           title: const Text(
-            "Add Products Categories",
+            'Add Products Categories',
             style: TextStyle(
               fontSize: 25,
               color: Colors.white,
@@ -95,7 +95,7 @@ class _ProductTypeState extends State<ProductType> {
                 const Padding(
                   padding: EdgeInsets.all(15.0),
                   child: Text(
-                    "Add your product Categories",
+                    'Add your product Categories',
                     style: TextStyle(
                       fontSize: 25,
                       color: appBarColor,
@@ -103,7 +103,7 @@ class _ProductTypeState extends State<ProductType> {
                   ),
                 ),
                 const Text(
-                  "Enter at least one category to organize your products",
+                  'Enter at least one category to organize your products',
                   style: TextStyle(
                     fontSize: 14,
                     color: Colors.grey,
@@ -119,8 +119,8 @@ class _ProductTypeState extends State<ProductType> {
                       validators.validateProductType(value!, 0),
                   controller: _productTypeController0,
                   onChanged: (value) => product.changeProductType0(value),
-                  labelText: "First Product category *",
-                  hintText: "Ex: SmartPhones",
+                  labelText: 'First Product category *',
+                  hintText: 'Ex: SmartPhones',
                 ),
                 MyTextfiled(
                   width: 400,
@@ -131,8 +131,8 @@ class _ProductTypeState extends State<ProductType> {
                       validators.validateProductType(value!, 1),
                   controller: _productTypeController1,
                   onChanged: (value) => product.changeProductType1(value),
-                  labelText: "Second Product category (Optional)",
-                  hintText: "Ex: Accessories",
+                  labelText: 'Second Product category (Optional)',
+                  hintText: 'Ex: Accessories',
                 ),
                 MyTextfiled(
                   width: 400,
@@ -143,8 +143,8 @@ class _ProductTypeState extends State<ProductType> {
                       validators.validateProductType(value!, 2),
                   controller: _productTypeController2,
                   onChanged: (value) => product.changeProductType2(value),
-                  labelText: "Third Product category (Optional)",
-                  hintText: "Ex: Laptops",
+                  labelText: 'Third Product category (Optional)',
+                  hintText: 'Ex: Laptops',
                 ),
                 const SizedBox(height: 20),
                 if (_isLoading)
@@ -155,7 +155,7 @@ class _ProductTypeState extends State<ProductType> {
                 else
                   CloudButton(
                     isPrimary: false,
-                    name: "Save Categories",
+                    name: 'Save Categories',
                     // color:
                     // _validateForm(validators) ? Colors.green : appBarColor,
                     onPressed: () async {
@@ -165,29 +165,33 @@ class _ProductTypeState extends State<ProductType> {
                           await product.createProductType();
                           _showFeedback(
                             context,
-                            "Categories saved successfully!",
+                            'Categories saved successfully!',
                             true,
                           );
                           _clearForm();
-                          if (mounted) {
+                          if (context.mounted) {
                             ref.invalidate(productRow);
-                            context.go("/Profile");
+                            if (context.mounted) {
+
+                              context.go('/Profile');
+
+                            }
                           }
                         } catch (e) {
                           _showFeedback(
                             context,
-                            "Error saving categories: ${e.toString()}",
+                            'Error saving categories: ${e.toString()}',
                             false,
                           );
                         } finally {
-                          if (mounted) {
+                          if (context.mounted) {
                             setState(() => _isLoading = false);
                           }
                         }
                       } else {
                         _showFeedback(
                           context,
-                          "Please enter at least one category",
+                          'Please enter at least one category',
                           false,
                         );
                       }
@@ -207,3 +211,10 @@ class _ProductTypeState extends State<ProductType> {
         validators.isProductType2Valid;
   }
 }
+
+
+
+
+
+
+

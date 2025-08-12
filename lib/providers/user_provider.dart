@@ -56,7 +56,7 @@ class ChangeUserPro extends ChangeNotifier {
   bool get isUser => _isUser!;
   chageUser(bool value) async {
     // final prefs = await SharedPreferences.getInstance();
-    // bool? isUser = await prefs.getBool("isUser");
+    // bool? isUser = await prefs.getBool('isUser');
     return _isUser = value;
   }
 
@@ -93,3 +93,10 @@ class ChangeUserPro extends ChangeNotifier {
     );
   }
 }
+
+
+
+
+
+
+

@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geocoding/geocoding.dart' as geocoding;
 import 'package:location/location.dart';
 
+import '../helpers/app_logger.dart';
+
 class DeliveryFeeNotifier extends ChangeNotifier {
   double? _storeLat;
   double? _storeLng;
@@ -113,7 +115,7 @@ class DeliveryFeeNotifier extends ChangeNotifier {
           notifyListeners();
           return false;
         } catch (e) {
-          debugPrint('Web location error: $e');
+          AppLogger.debug('Web location error: $e');
           _error = 'فشل في الحصول على الموقع';
           _isLoading = false;
           notifyListeners();
@@ -126,7 +128,7 @@ class DeliveryFeeNotifier extends ChangeNotifier {
       if (!serviceEnabled) {
         serviceEnabled = await location.requestService();
         if (!serviceEnabled) {
-          debugPrint('Location services are disabled');
+          AppLogger.debug('Location services are disabled');
           _error = 'خدمات الموقع معطلة';
           _isLoading = false;
           notifyListeners();
@@ -138,7 +140,7 @@ class DeliveryFeeNotifier extends ChangeNotifier {
       if (permission == PermissionStatus.denied) {
         permission = await location.requestPermission();
         if (permission != PermissionStatus.granted) {
-          debugPrint('Location permissions are denied');
+          AppLogger.debug('Location permissions are denied');
           _error = 'تم رفض إذن الموقع';
           _isLoading = false;
           notifyListeners();
@@ -165,7 +167,7 @@ class DeliveryFeeNotifier extends ChangeNotifier {
       _locationSubscription?.cancel();
       _locationSubscription = location.onLocationChanged
           .handleError((error) {
-            debugPrint('Location subscription error: $error');
+            AppLogger.debug('Location subscription error: $error');
             _locationSubscription?.cancel();
           })
           .timeout(
@@ -179,7 +181,7 @@ class DeliveryFeeNotifier extends ChangeNotifier {
               }
             },
             onError: (error) {
-              debugPrint('Location listen error: $error');
+              AppLogger.debug('Location listen error: $error');
             },
           );
 
@@ -187,7 +189,7 @@ class DeliveryFeeNotifier extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      debugPrint('Location error: $e');
+      AppLogger.debug('Location error: $e');
       _error = 'حدث خطأ في الحصول على الموقع';
       _isLoading = false;
       notifyListeners();
@@ -305,3 +307,5 @@ Future<String> getArabicAddress(double lat, double lng) async {
 final deliveryFeeProvider = ChangeNotifierProvider<DeliveryFeeNotifier>((ref) {
   return DeliveryFeeNotifier();
 });
+
+

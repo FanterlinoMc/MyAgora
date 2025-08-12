@@ -52,8 +52,8 @@ class ProductModel {
       'productType': productType,
       'photoUrl': photoUrl,
       'onCreated': onCreated,
-      "lattitude": latitude,
-      "longitude": longitude,
+      'latitude': latitude,
+      'longitude': longitude,
     };
   }
 
@@ -68,11 +68,11 @@ class ProductModel {
       productId: map['productId'] ?? '',
       price: map['price']?.toDouble() ?? 0.0,
       quantity: map['quantity']?.toDouble() ?? 0.0,
-      productType: map['productType'] ?? " no Info",
-      photoUrl: map['photoUrl'] ?? "",
-      onCreated: map['onCreated'] ?? "",
-      latitude: map["latitude"] ?? "",
-      longitude: map["longitude"] ?? "",
+      productType: map['productType'] ?? ' no Info',
+      photoUrl: map['photoUrl'] ?? '',
+      onCreated: map['onCreated'] ?? '',
+      latitude: map['latitude'] ?? '',
+      longitude: map['longitude'] ?? '',
     );
   }
 
@@ -100,8 +100,8 @@ class ProductModelT {
 
   Map<String, dynamic> toMap() {
     return {
-      'productType0': productType0 ?? "",
-      'productType1': productType1 ?? "",
+      'productType0': productType0 ?? '',
+      'productType1': productType1 ?? '',
       'productType2': productType2,
       'storeId': storeId,
       'onCreated': onCreated,
@@ -110,11 +110,11 @@ class ProductModelT {
 
   factory ProductModelT.fromMap(Map<String, dynamic> map) {
     return ProductModelT(
-      onCreated: map['onCreated'] ?? "",
-      storeId: map['storeId'] ?? "",
-      productType0: map["productType0"] ?? '',
-      productType1: map["productType1"] ?? '',
-      productType2: map["productType2"] ?? '',
+      onCreated: map['onCreated'] ?? '',
+      storeId: map['storeId'] ?? '',
+      productType0: map['productType0'] ?? '',
+      productType1: map['productType1'] ?? '',
+      productType2: map['productType2'] ?? '',
     );
   }
 
@@ -123,3 +123,10 @@ class ProductModelT {
   factory ProductModelT.fromJson(String source) =>
       ProductModelT.fromMap(json.decode(source));
 }
+
+
+
+
+
+
+

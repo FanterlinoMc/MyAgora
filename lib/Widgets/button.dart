@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'card.dart';
-import 'text-styles.dart';
+import 'text_styles.dart';
 
 class CloudButton extends StatelessWidget {
   final String name;
@@ -11,9 +11,9 @@ class CloudButton extends StatelessWidget {
   final EdgeInsetsGeometry? margin;
   final EdgeInsetsGeometry? padding;
   final BorderRadius? borderRadius;
-  late bool isPrimary = false;
+  final bool isPrimary;
 
-  CloudButton({
+  const CloudButton({
     super.key,
     required this.name,
     required this.onPressed,
@@ -22,7 +22,7 @@ class CloudButton extends StatelessWidget {
     this.margin,
     this.padding,
     this.borderRadius = const BorderRadius.all(Radius.circular(12)),
-    required this.isPrimary,
+    this.isPrimary = false,
   });
 
   @override
@@ -45,10 +45,11 @@ class CloudButton extends StatelessWidget {
                   : const BorderSide(color: lightGreenBackground, width: 2),
             ),
             elevation: isPrimary ? 5 : 0,
-            shadowColor: primaryColor.withOpacity(0.3),
+            shadowColor: primaryColor.withValues(alpha: 0.3),
           ),
           child: Text(name,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              style:
+                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         ),
       ),
     );
@@ -135,3 +136,10 @@ class CloudButton extends StatelessWidget {
   // }
 // }
 //
+
+
+
+
+
+
+

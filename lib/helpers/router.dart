@@ -1,7 +1,9 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clowdstores/Widgets/Froms/post_from.dart';
 import 'package:clowdstores/ui/store/dash_bord.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../Widgets/Froms/add_business_from.dart';
@@ -9,7 +11,7 @@ import '../Widgets/Froms/edit_product_fileds.dart';
 import '../Widgets/Froms/edit_store.dart';
 import '../Widgets/Froms/product.dart';
 import '../Widgets/Froms/product_type.dart';
-import '../Widgets/Froms/sgingIn_page.dart';
+import '../Widgets/Froms/sign_in_page.dart';
 import '../Widgets/Froms/user_from.dart';
 import '../Widgets/navigation_bar.dart';
 import '../Widgets/tab.dart';
@@ -22,6 +24,8 @@ import '../ui/pages/User/user_profile.dart';
 import '../ui/pages/chat_list.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
+import '../ui/pages/notification_test_page.dart';
+import '../ui/pages/notifications_page.dart';
 import '../ui/pages/profile/profile_page.dart';
 import '../ui/pages/review_page.dart';
 import '../ui/pages/search_page.dart';
@@ -31,8 +35,9 @@ import '../ui/store/products/detail_page.dart';
 import '../ui/store/products/edit_product.dart';
 import '../ui/store/products/product_view.dart';
 import '../ui/subPages/chat_screen.dart';
-import 'privacy _policy .dart';
+import 'privacy_policy.dart';
 import 'splash_screen.dart';
+import 'streams_providers.dart';
 
 final GoRouter clowdRouter = GoRouter(
   routes: <GoRoute>[
@@ -44,7 +49,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/chatPage',
-      name: "chatPage",
+      name: 'chatPage',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -67,12 +72,24 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/Profile',
-      name: "Profile",
+      name: 'Profile',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
           // transitionDuration: Duration(milliseconds: 100),
-          child: const StoreProfile(),
+          child: Consumer(
+            builder: (context, ref, _) {
+              final storeData = ref.watch(getStore);
+              return storeData.when(
+                data: (data) => ProfilePage(
+                    storeData: data as QuerySnapshot<Map<String, dynamic>>),
+                loading: () => const Scaffold(
+                    body: Center(child: CircularProgressIndicator())),
+                error: (_, __) => const Scaffold(
+                    body: Center(child: Text('Error loading profile'))),
+              );
+            },
+          ),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             // Change the opacity of the screen using a Curve based on the the animation's
             // value
@@ -90,7 +107,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/CartPage',
-      name: "CartPage",
+      name: 'CartPage',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -113,7 +130,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/FreeUser',
-      name: "FreeUser",
+      name: 'FreeUser',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -136,7 +153,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/ChatList',
-      name: "ChatList",
+      name: 'ChatList',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -164,7 +181,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     // GoRoute(
     // path: '/Home',
-    // name: "Home",
+    // name: 'Home',
     // pageBuilder: (context, state) {
     // return CustomTransitionPage(
     // key: state.pageKey,
@@ -187,7 +204,7 @@ final GoRouter clowdRouter = GoRouter(
     // ),
     GoRoute(
       path: '/Moer',
-      name: "Moer",
+      name: 'Moer',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -210,7 +227,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/NearMe',
-      name: "NearMe",
+      name: 'NearMe',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -233,7 +250,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/ReviewPage',
-      name: "ReviewPage",
+      name: 'ReviewPage',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -258,7 +275,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/SearchScreen',
-      name: "SearchScreen",
+      name: 'SearchScreen',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -281,12 +298,12 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/OpeningView',
-      name: "OpeningView",
+      name: 'OpeningView',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
           // transitionDuration: Duration(milliseconds: 100),
-          child: const OpeningView(),
+          child: const WelcomePage(),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             // Change the opacity of the screen using a Curve based on the the animation's
             // value
@@ -304,12 +321,12 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/DetaliPage',
-      name: "DetaliPage",
+      name: 'DetaliPage',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
           // transitionDuration: Duration(milliseconds: 100),
-          child: const DetaliPage(),
+          child: const DetailPage(),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             // Change the opacity of the screen using a Curve based on the the animation's
             // value
@@ -327,7 +344,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     // GoRoute(
     //   path: '/UserState',
-    //   name: "UserState",
+    //   name: 'UserState',
     //   pageBuilder: (context, state) {
     //     return CustomTransitionPage(
     //       key: state.pageKey,
@@ -349,8 +366,8 @@ final GoRouter clowdRouter = GoRouter(
     //   },
     // ),
     GoRoute(
-      path: '/SgingInPage',
-      name: "SgingInPage",
+      path: '/SignInPage',
+      name: 'SgingInPage',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -373,7 +390,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/UserLogIn',
-      name: "UserLogIn",
+      name: 'UserLogIn',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -396,7 +413,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/AddBusiness',
-      name: "AddBusiness",
+      name: 'AddBusiness',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -419,7 +436,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/NaviBar',
-      name: "NaviBar",
+      name: 'NaviBar',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -442,7 +459,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/Categories',
-      name: "Categories",
+      name: 'Categories',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -465,7 +482,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/OrderPage',
-      name: "OrderPage",
+      name: 'OrderPage',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -488,7 +505,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/AddProduct',
-      name: "AddProduct",
+      name: 'AddProduct',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -511,7 +528,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/EditProductFields',
-      name: "EditProductFields",
+      name: 'EditProductFields',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -534,7 +551,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/ProductView',
-      name: "ProductView",
+      name: 'ProductView',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -557,7 +574,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/DashBrod',
-      name: "DashBrod",
+      name: 'DashBrod',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -582,7 +599,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/ProfileView',
-      name: "ProfileView",
+      name: 'ProfileView',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -607,7 +624,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/ProductType',
-      name: "ProductType",
+      name: 'ProductType',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -630,7 +647,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/Privacy',
-      name: "Privacy",
+      name: 'Privacy',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -653,7 +670,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/AddPost',
-      name: "AddPost",
+      name: 'AddPost',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -676,7 +693,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/CheckOut',
-      name: "CheckOut",
+      name: 'CheckOut',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -699,7 +716,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/UserOrders',
-      name: "UserOrders",
+      name: 'UserOrders',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -722,7 +739,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/EditProduct',
-      name: "EditProduct",
+      name: 'EditProduct',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -745,7 +762,7 @@ final GoRouter clowdRouter = GoRouter(
     ),
     GoRoute(
       path: '/EditStore',
-      name: "EditStore",
+      name: 'EditStore',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
           key: state.pageKey,
@@ -756,6 +773,49 @@ final GoRouter clowdRouter = GoRouter(
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             // Change the opacity of the screen using a Curve based on the the animation's
             // value
+            return ScaleTransition(
+              alignment: Alignment.bottomCenter,
+              scale: animation,
+              child: FadeTransition(
+                opacity: animation,
+                child: child,
+              ),
+            );
+          },
+        );
+      },
+    ),
+    GoRoute(
+      path: '/Notifications',
+      name: 'Notifications',
+      pageBuilder: (context, state) {
+        return CustomTransitionPage(
+          key: state.pageKey,
+          // transitionDuration: Duration(milliseconds: 100),
+          child: NotificationsPage(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            // Change the opacity of the screen using a Curve based on the the animation's
+            // value
+            return ScaleTransition(
+              alignment: Alignment.bottomCenter,
+              scale: animation,
+              child: FadeTransition(
+                opacity: animation,
+                child: child,
+              ),
+            );
+          },
+        );
+      },
+    ),
+    GoRoute(
+      path: '/NotificationTest',
+      name: 'NotificationTest',
+      pageBuilder: (context, state) {
+        return CustomTransitionPage(
+          key: state.pageKey,
+          child: const NotificationTestPage(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
             return ScaleTransition(
               alignment: Alignment.bottomCenter,
               scale: animation,

@@ -1,8 +1,8 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/localization_helper.dart';
 
 class CheckoutPayment extends ConsumerWidget {
   const CheckoutPayment({super.key});
@@ -34,10 +34,14 @@ class CheckoutPayment extends ConsumerWidget {
         const SizedBox(height: 24),
         TextFormField(
           controller: checkout.nameController,
-          decoration: const InputDecoration(labelText: 'Card Holder Name'),
+          decoration: InputDecoration(
+              labelText: ref.l((localizations) =>
+                  localizations.cardHolderName ?? 'Card Holder Name')),
           validator: (value) {
             if (value == null || value.isEmpty) {
-              return 'Please enter the card holder\'s name';
+              return ref.l((localizations) =>
+                  localizations.pleaseEnterCardHolderName ??
+                  'Please enter card holder name');
             }
             return null;
           },
@@ -45,11 +49,15 @@ class CheckoutPayment extends ConsumerWidget {
         const SizedBox(height: 16),
         TextFormField(
           controller: checkout.cardNumberController,
-          decoration: const InputDecoration(labelText: 'Card Number'),
+          decoration: InputDecoration(
+              labelText: ref.l((localizations) =>
+                  localizations.cardNumber ?? 'Card Number')),
           keyboardType: TextInputType.number,
           validator: (value) {
             if (value == null || value.isEmpty) {
-              return 'Please enter your card number';
+              return ref.l((localizations) =>
+                  localizations.pleaseEnterCardNumber ??
+                  'Please enter card number');
             }
             return null;
           },
@@ -60,12 +68,15 @@ class CheckoutPayment extends ConsumerWidget {
             Expanded(
               child: TextFormField(
                 controller: checkout.expiryDateController,
-                decoration:
-                    const InputDecoration(labelText: 'Valid Until (MM/YY)'),
+                decoration: InputDecoration(
+                    labelText: ref.l((localizations) =>
+                        localizations.validUntil ?? 'Valid Until')),
                 keyboardType: TextInputType.datetime,
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return 'Please enter the expiry date';
+                    return ref.l((localizations) =>
+                        localizations.pleaseEnterExpiryDate ??
+                        'Please enter expiry date');
                   }
                   return null;
                 },
@@ -75,11 +86,14 @@ class CheckoutPayment extends ConsumerWidget {
             Expanded(
               child: TextFormField(
                 controller: checkout.cvcController,
-                decoration: const InputDecoration(labelText: 'CVC'),
+                decoration: InputDecoration(
+                    labelText:
+                        ref.l((localizations) => localizations.cvc ?? 'CVC')),
                 keyboardType: TextInputType.number,
                 validator: (value) {
                   if (value == null || value.isEmpty) {
-                    return 'Please enter the CVC';
+                    return ref.l((localizations) =>
+                        localizations.pleaseEnterCvc ?? 'Please enter CVC');
                   }
                   return null;
                 },
@@ -91,7 +105,9 @@ class CheckoutPayment extends ConsumerWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Save card data for future payments'),
+            Text(ref.l((localizations) =>
+                localizations.saveCardDataForFuturePayments ??
+                'Save card data for future payments')),
             Switch(
               value: checkout.saveCardData,
               onChanged: (bool value) => checkout.setSaveCardData(value),

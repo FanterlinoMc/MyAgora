@@ -17,21 +17,28 @@ class ReviewModel {
   final auth = FirebaseAuth.instance.currentUser;
   Map<String, dynamic> messageMap() {
     return {
-      "nmae": auth!.displayName,
-      "review": review,
-      "userPic": auth!.photoURL,
-      "storeId": storeId,
-      "reviewID": reviewID,
+      'nmae': auth!.displayName,
+      'review': review,
+      'userPic': auth!.photoURL,
+      'storeId': storeId,
+      'reviewID': reviewID,
     };
   }
 
   Map<String, dynamic> toMap() {
     return {
-      "nmae": auth!.displayName,
-      "review": review,
-      "userPic": auth!.photoURL,
-      "storeId": storeId,
-      "reviewID": reviewID,
+      'nmae': auth!.displayName,
+      'review': review,
+      'userPic': auth!.photoURL,
+      'storeId': storeId,
+      'reviewID': reviewID,
     };
   }
 }
+
+
+
+
+
+
+

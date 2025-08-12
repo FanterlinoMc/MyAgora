@@ -3,17 +3,20 @@ import 'package:clowdstores/helpers/streams_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../Widgets/text-styles.dart';
+import '../../../Widgets/text_styles.dart';
+import '../../../helpers/localization_helper.dart';
 
-class UserOrders extends StatelessWidget {
+class UserOrders extends ConsumerWidget {
   const UserOrders({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AdaptiveAppBar(
-        title: Text("My Orders", style: appBarTitle),
+        title: Text(
+            ref.l((localizations) => localizations.myOrders ?? 'My Orders'),
+            style: appBarTitle),
       ),
       body: Consumer(
         builder: (context, ref, child) {
@@ -23,7 +26,8 @@ class UserOrders extends StatelessWidget {
               if (value.docs.isEmpty) {
                 return Center(
                   child: Text(
-                    'No orders yet',
+                    ref.l((localizations) =>
+                        localizations.noOrdersYet ?? 'No orders yet'),
                     style: bodyLarge,
                   ),
                 );
@@ -32,9 +36,9 @@ class UserOrders extends StatelessWidget {
                 itemCount: value.docs.length,
                 itemBuilder: (context, index) {
                   final order = value.docs[index];
-                  final orderStatus = order["orderStatus"] ?? "Processing";
+                  final orderStatus = order['orderStatus'] ?? 'Processing';
                   // final orderDate =
-                  // order["orderDate"]?.toDate() ?? DateTime.now().toString();
+                  // order['orderDate']?.toDate() ?? DateTime.now().toString();
 
                   return Card(
                     elevation: 3,
@@ -47,8 +51,9 @@ class UserOrders extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color:
-                                Theme.of(context).primaryColor.withOpacity(0.1),
+                            color: Theme.of(context)
+                                .primaryColor
+                                .withValues(alpha: 0.1),
                             borderRadius: const BorderRadius.only(
                               topLeft: Radius.circular(4),
                               topRight: Radius.circular(4),
@@ -58,7 +63,7 @@ class UserOrders extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                'Order #${order["orderNumber"] ?? "N/A"}',
+                                '${ref.l((localizations) => localizations.order ?? 'Order')} #${order['orderNumber'] ?? 'N/A'}',
                                 style: bodyMedium.copyWith(
                                     fontWeight: FontWeight.bold),
                               ),
@@ -77,11 +82,11 @@ class UserOrders extends StatelessWidget {
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  if (order["photoUrl"] != null)
+                                  if (order['photoUrl'] != null)
                                     ClipRRect(
                                       borderRadius: BorderRadius.circular(8),
                                       child: Image.network(
-                                        order["photoUrl"],
+                                        order['photoUrl'],
                                         width: 80,
                                         height: 80,
                                         fit: BoxFit.cover,
@@ -100,15 +105,15 @@ class UserOrders extends StatelessWidget {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Text(order["name"], style: cardTitle),
+                                        Text(order['name'], style: cardTitle),
                                         const SizedBox(height: 4),
                                         Text(
-                                          'From: ${order["store"]}',
+                                          '${ref.l((localizations) => localizations.from ?? 'From')}: ${order['store']}',
                                           style: bodyMedium,
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          '${order["price"]} EGP',
+                                          '${order['price']} EGP',
                                           style: headingMedium.copyWith(
                                             color:
                                                 Theme.of(context).primaryColor,
@@ -123,8 +128,9 @@ class UserOrders extends StatelessWidget {
 
                               // Delivery info
                               _buildInfoRow(
-                                'Delivery To:',
-                                '${order["userName"]}\n${order["userPhone"]}\n${order["useraddress"]}',
+                                ref.l((localizations) =>
+                                    localizations.deliveryTo ?? 'Delivery To'),
+                                '${order['userName']}\n${order['userPhone']}\n${order['useraddress']}',
                               ),
                               const SizedBox(height: 12),
                               // _buildInfoRow(
@@ -146,7 +152,8 @@ class UserOrders extends StatelessWidget {
                                   // TODO: Implement order tracking
                                 },
                                 icon: const Icon(Icons.location_on_outlined),
-                                label: const Text('Track Order'),
+                                label: Text(ref.l((localizations) =>
+                                    localizations.trackOrder ?? 'Track Order')),
                               ),
                               const SizedBox(width: 8),
                               TextButton.icon(
@@ -154,7 +161,8 @@ class UserOrders extends StatelessWidget {
                                   // TODO: Implement order details
                                 },
                                 icon: const Icon(Icons.receipt_long),
-                                label: const Text('Details'),
+                                label: Text(ref.l((localizations) =>
+                                    localizations.details ?? 'Details')),
                               ),
                             ],
                           ),
@@ -207,7 +215,7 @@ class UserOrders extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: chipColor.withOpacity(0.1),
+        color: chipColor.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: chipColor),
       ),

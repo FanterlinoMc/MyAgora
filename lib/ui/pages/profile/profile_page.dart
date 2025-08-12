@@ -1,66 +1,37 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/ui/pages/profile/profile_radio.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../../Widgets/Froms/add_business_from.dart';
-import '../../../helpers/change_notifiiers.dart';
-import '../../../helpers/streams_providers.dart';
+import '../../../helpers/localization_helper.dart';
 import 'product_row.dart';
 import 'profile_feed.dart';
+import 'profile_radio.dart';
 import 'profile_textrow.dart';
 
-class StoreProfile extends StatelessWidget {
-  final String? storeIdProfile;
+class ProfilePage extends ConsumerStatefulWidget {
+  final QuerySnapshot<Map<String, dynamic>> storeData;
 
-  const StoreProfile({super.key, this.storeIdProfile});
-
-  @override
-  Widget build(BuildContext context) {
-    return Consumer(builder: (context, ref, child) {
-      final store = ref.watch(getStore);
-      final clowdlink = ref.read(clowdLink);
-
-      return store.when(
-        data: (value) {
-          if (value.docs.isEmpty) {
-            return const AddBusiness(); // Replace with your actual AddBusiness widget
-          }
-          return _ProfileContent(
-            storeData: value,
-            clowdlink: clowdlink,
-          );
-        },
-        loading: () => const _LoadingProfile(),
-        error: (_, __) => const _ErrorProfile(),
-      );
-    });
-  }
-}
-
-class _ProfileContent extends StatefulWidget {
-  final QuerySnapshot storeData;
-  final dynamic clowdlink;
-
-  const _ProfileContent({
+  const ProfilePage({
+    super.key,
     required this.storeData,
-    required this.clowdlink,
   });
 
   @override
-  State<_ProfileContent> createState() => _ProfileContentState();
+  ConsumerState<ProfilePage> createState() => _ProfilePageState();
 }
 
-class _ProfileContentState extends State<_ProfileContent>
-    with SingleTickerProviderStateMixin {
+class _ProfilePageState extends ConsumerState<ProfilePage>
+    with TickerProviderStateMixin {
   late TabController _tabController;
-  final ScrollController _scrollController = ScrollController();
+  late ScrollController _scrollController;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this); // Feed, Products
+    _tabController = TabController(length: 2, vsync: this);
+    _scrollController = ScrollController();
   }
 
   @override
@@ -75,46 +46,49 @@ class _ProfileContentState extends State<_ProfileContent>
     final size = MediaQuery.of(context).size;
     final isSmallScreen = size.width <= 600;
     final isDesktop = size.width > 1200;
+
     if (widget.storeData.docs.isEmpty) {
-      return const Center(child: Text('No store data available.'));
+      return Center(
+          child: Text(ref.l((localizations) =>
+              localizations.noStoreDataAvailable ??
+              'No store data available')));
     }
-    final store = widget.storeData.docs[0].data() as Map<String, dynamic>;
+
+    final store = widget.storeData.docs[0].data();
+
     return Scaffold(
       floatingActionButton: const ProfileRadio(),
       body: Center(
         child: SizedBox(
           height: double.infinity,
           width: isDesktop ? 500 : double.infinity,
-          // floatingActionButton: FloatingActionButton(
-          // heroTag: 'scrollToTop',
-          // onPressed: () {
-          // _scrollController.animateTo(
-          // 0,
-          // duration: const Duration(milliseconds: 500),
-          // curve: Curves.easeInOut,
-          // );
-          // },
-          // tooltip: 'Scroll to top',
-          // child: const Icon(Icons.arrow_upward),
-          // ),
           child: NestedScrollView(
             controller: _scrollController,
             physics: const BouncingScrollPhysics(),
             headerSliverBuilder: (context, innerBoxIsScrolled) => [
               SliverAppBar(
+                actions: [
+                  IconButton(
+                    onPressed: () {
+                      if (context.mounted) {
+                        context.push('/Notifications');
+                      }
+                    },
+                    icon: const Icon(Icons.notifications, size: 30),
+                  ),
+                ],
                 pinned: true,
                 expandedHeight:
-                    isSmallScreen ? size.height / 2.4 : size.height * 0.58,
+                    isSmallScreen ? size.height / 2.3 : size.height * 0.58,
                 flexibleSpace: FlexibleSpaceBar(
                   background: Column(
-                    //  alignment: WrapAlignment.spaceBetween,
                     children: [
                       _buildHeroImage(size, isSmallScreen),
                       Expanded(child: TextProRow(searchInfo: store)),
                     ],
                   ),
                 ),
-                title: Text(store["businessName"]),
+                title: Text(store['businessName']),
                 centerTitle: true,
                 forceElevated: innerBoxIsScrolled,
                 backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -124,9 +98,11 @@ class _ProfileContentState extends State<_ProfileContent>
                 delegate: _TabBarDelegate(
                   TabBar(
                     controller: _tabController,
-                    tabs: const [
-                      Tab(text: 'Feed'),
-                      Tab(text: 'Products'),
+                    tabs: [
+                      Tab(text: ref.l((localizations) => localizations.feed)),
+                      Tab(
+                          text:
+                              ref.l((localizations) => localizations.products)),
                     ],
                     labelColor: Theme.of(context).primaryColor,
                     unselectedLabelColor: Colors.grey,
@@ -157,17 +133,25 @@ class _ProfileContentState extends State<_ProfileContent>
 
   Widget _buildHeroImage(Size size, bool isSmallScreen) {
     return Hero(
-      tag: 'store-${widget.storeData.docs[0]["photoUrl"]}',
+      tag: 'store-${widget.storeData.docs[0]['photoUrl']}',
       child: ExtendedImage.network(
-        widget.storeData.docs[0]["photoUrl"],
+        widget.storeData.docs[0]['photoUrl'],
         fit: BoxFit.cover,
-        cache: true,
-        shape: BoxShape.rectangle,
-        height: isSmallScreen ? size.height / 2.8 : size.height * 0.5,
-        width: isSmallScreen ? size.width / 1 : size.width,
-        borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(isSmallScreen ? 10 : 32),
-        ),
+        width: double.infinity,
+        height: isSmallScreen ? size.height / 2.3 : size.height * 0.58,
+        loadStateChanged: (state) {
+          if (state.extendedImageLoadState == LoadState.loading) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
+          if (state.extendedImageLoadState == LoadState.failed) {
+            return const Center(
+              child: Icon(Icons.error),
+            );
+          }
+          return null;
+        },
       ),
     );
   }
@@ -175,16 +159,21 @@ class _ProfileContentState extends State<_ProfileContent>
 
 class _TabBarDelegate extends SliverPersistentHeaderDelegate {
   final TabBar _tabBar;
+
   _TabBarDelegate(this._tabBar);
 
   @override
   double get minExtent => _tabBar.preferredSize.height;
+
   @override
   double get maxExtent => _tabBar.preferredSize.height;
 
   @override
   Widget build(
-      BuildContext context, double shrinkOffset, bool overlapsContent) {
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
     return Container(
       color: Theme.of(context).scaffoldBackgroundColor,
       child: _tabBar,
@@ -192,25 +181,7 @@ class _TabBarDelegate extends SliverPersistentHeaderDelegate {
   }
 
   @override
-  bool shouldRebuild(_TabBarDelegate oldDelegate) {
+  bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) {
     return false;
-  }
-}
-
-class _LoadingProfile extends StatelessWidget {
-  const _LoadingProfile();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Center(child: CircularProgressIndicator());
-  }
-}
-
-class _ErrorProfile extends StatelessWidget {
-  const _ErrorProfile();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Center(child: Text("Error loading profile"));
   }
 }

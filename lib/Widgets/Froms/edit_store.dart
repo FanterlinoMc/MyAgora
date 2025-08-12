@@ -6,17 +6,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
+import '../../helpers/app_logger.dart';
 import '../../helpers/change_notifiiers.dart';
+import '../../helpers/localization_helper.dart';
 import '../../helpers/media_uploader.dart';
 import '../../helpers/streams_providers.dart';
-import '../../l10n/app_localizations.dart';
 import '../../providers/validator_provider.dart';
 import '../button.dart';
 import '../drop_down.dart';
-import '../text-styles.dart';
 import '../text_filed.dart';
+import '../text_styles.dart';
 
-class EditStore extends StatefulWidget {
+class EditStore extends ConsumerStatefulWidget {
   final StoreModel? storeModel;
   final dynamic storeInfo;
   const EditStore({
@@ -26,10 +27,10 @@ class EditStore extends StatefulWidget {
   });
 
   @override
-  State<EditStore> createState() => _EditStoreState();
+  ConsumerState<EditStore> createState() => _EditStoreState();
 }
 
-class _EditStoreState extends State<EditStore> {
+class _EditStoreState extends ConsumerState<EditStore> {
   final TextEditingController _businessName = TextEditingController();
 
   final TextEditingController _city = TextEditingController();
@@ -44,27 +45,26 @@ class _EditStoreState extends State<EditStore> {
   final TextEditingController _productTypeController0 = TextEditingController();
   final TextEditingController _productTypeController1 = TextEditingController();
   final TextEditingController _productTypeController2 = TextEditingController();
-  late final AppLocalizations localizations;
+
   @override
   void initState() {
     super.initState();
-    localizations = AppLocalizations('ar');
+  }
 
-    @override
-    void dispose() {
-      _businessName.dispose();
-      _city.dispose();
-      _businessPhone.dispose();
-      _businessAdress.dispose();
+  @override
+  void dispose() {
+    _businessName.dispose();
+    _city.dispose();
+    _businessPhone.dispose();
+    _businessAdress.dispose();
 
-      _webAdress.dispose();
-      _businessName.dispose();
-      _workingHours.dispose();
-      _productTypeController0.dispose();
-      _productTypeController1.dispose();
-      _productTypeController2.dispose();
-      super.dispose();
-    }
+    _webAdress.dispose();
+    _businessName.dispose();
+    _workingHours.dispose();
+    _productTypeController0.dispose();
+    _productTypeController1.dispose();
+    _productTypeController2.dispose();
+    super.dispose();
   }
 
   String? _cachedMediaPath;
@@ -80,7 +80,6 @@ class _EditStoreState extends State<EditStore> {
           body: Consumer(
             builder: (context, ref, child) {
               final store = ref.watch(storeNotifer.notifier);
-              final validators = ref.read(validatorProvider);
               final getStoreData = ref.watch(getStore);
 
               return getStoreData.when(
@@ -88,13 +87,13 @@ class _EditStoreState extends State<EditStore> {
                   final data = value.docs[0];
                   final docId = data.id;
                   final originalData = data.data() as Map<String, dynamic>;
-                  _businessName.text = originalData["businessName"] ?? "";
-                  _businessPhone.text = originalData["businessPhone"] ?? "";
-                  _businessAdress.text = originalData["businesaddress"] ?? "";
-                  _city.text = originalData["city"] ?? "";
-                  _workingHours.text = originalData["workingHours"] ?? "";
+                  _businessName.text = originalData['businessName'] ?? '';
+                  _businessPhone.text = originalData['businessPhone'] ?? '';
+                  _businessAdress.text = originalData['businesaddress'] ?? '';
+                  _city.text = originalData['city'] ?? '';
+                  _workingHours.text = originalData['workingHours'] ?? '';
 
-                  _webAdress.text = originalData["businessEmail"] ?? "";
+                  _webAdress.text = originalData['businessEmail'] ?? '';
                   return Center(
                     child: SizedBox(
                       width: _getResponsiveWidth(context),
@@ -108,24 +107,32 @@ class _EditStoreState extends State<EditStore> {
                               <Widget>[
                                 _buildHeader(),
                                 MyTextfiled(
-                                  labelText: originalData["businessName"],
-                                  hintText: originalData["businessName"],
+                                  labelText: originalData['businessName'],
+                                  hintText: originalData['businessName'],
                                   onChanged: (value) =>
                                       store.changeBusinessName(value),
                                   controller: _businessName,
                                 ),
                                 MyTextfiled(
                                   maxLength: 11,
-                                  labelText: localizations.businessPhone,
-                                  hintText: localizations.enterPhone,
+                                  labelText: ref.l((localizations) =>
+                                      localizations.businessPhone ??
+                                      'Business Phone'),
+                                  hintText: ref.l((localizations) =>
+                                      localizations.enterPhone ??
+                                      'Enter phone number'),
                                   keyboardType: TextInputType.phone,
                                   onChanged: (value) =>
                                       store.changeBusinessPhone(value),
                                   controller: _businessPhone,
                                 ),
                                 MyTextfiled(
-                                  labelText: localizations.businessAddress,
-                                  hintText: localizations.enterAddress,
+                                  labelText: ref.l((localizations) =>
+                                      localizations.businessAddress ??
+                                      'Business Address'),
+                                  hintText: ref.l((localizations) =>
+                                      localizations.enterAddress ??
+                                      'Enter address'),
                                   onChanged: (value) =>
                                       store.cahangeBusinessAdress(value),
                                   controller: _businessAdress,
@@ -136,14 +143,20 @@ class _EditStoreState extends State<EditStore> {
                                   child: DropDown(),
                                 ),
                                 MyTextfiled(
-                                  labelText: localizations.city,
-                                  hintText: localizations.enterCity,
+                                  labelText: ref.l((localizations) =>
+                                      localizations.city ?? 'City'),
+                                  hintText: ref.l((localizations) =>
+                                      localizations.enterCity ?? 'Enter city'),
                                   onChanged: (value) => store.changeCity(value),
                                   controller: _city,
                                 ),
                                 MyTextfiled(
-                                  labelText: localizations.workingHours,
-                                  hintText: localizations.enterHours,
+                                  labelText: ref.l((localizations) =>
+                                      localizations.workingHours ??
+                                      'Working Hours'),
+                                  hintText: ref.l((localizations) =>
+                                      localizations.enterHours ??
+                                      'Enter working hours'),
                                   onChanged: (value) =>
                                       store.changeWorkingHours(value),
                                   controller: _workingHours,
@@ -151,7 +164,7 @@ class _EditStoreState extends State<EditStore> {
 
                                 // Example usage in a widget
                                 MediaUploader(
-                                  updateUpload: originalData["photoUrl"],
+                                  updateUpload: originalData['photoUrl'],
                                   storageFolder: 'business',
                                   onMediaSelected: (String localPath,
                                       String fileName, bool isVideo) {
@@ -164,7 +177,7 @@ class _EditStoreState extends State<EditStore> {
                                   onUploadSuccess: (String url) {
                                     // store.upoadPhoto(url); // This line is removed
                                     // Handle the download URL
-                                    print('File uploaded: $url');
+                                    AppLogger.debug('File uploaded: $url');
                                   },
                                   maxFileSizeMB: 10.0,
                                   allowedExtensions: const [
@@ -181,7 +194,7 @@ class _EditStoreState extends State<EditStore> {
                                   child: CloudButton(
                                       width: 60,
                                       isPrimary: false,
-                                      name: "Update Store",
+                                      name: 'Update Store',
                                       onPressed: () async {
                                         String? downloadUrl;
                                         if (_cachedMediaPath != null &&
@@ -201,7 +214,8 @@ class _EditStoreState extends State<EditStore> {
                                               },
                                             );
                                           } catch (e) {
-                                            debugPrint('Upload failed: $e');
+                                            AppLogger.debug(
+                                                'Upload failed: $e');
                                             ScaffoldMessenger.of(context)
                                                 .showSnackBar(
                                               const SnackBar(
@@ -221,21 +235,21 @@ class _EditStoreState extends State<EditStore> {
                                               downloadUrl;
                                         }
                                         if (_businessName.text.isNotEmpty)
-                                          updatedFields["businessName"] =
+                                          updatedFields['businessName'] =
                                               _businessName.text;
                                         if (_businessPhone.text.isNotEmpty)
-                                          updatedFields["businessPhone"] =
+                                          updatedFields['businessPhone'] =
                                               _businessPhone.text;
                                         if (_businessAdress.text.isNotEmpty)
-                                          updatedFields["businesaddress"] =
+                                          updatedFields['businesaddress'] =
                                               _businessAdress.text;
                                         if (_city.text.isNotEmpty)
-                                          updatedFields["city"] = _city.text;
+                                          updatedFields['city'] = _city.text;
                                         if (_workingHours.text.isNotEmpty)
-                                          updatedFields["workingHours"] =
+                                          updatedFields['workingHours'] =
                                               _workingHours.text;
                                         if (_webAdress.text.isNotEmpty)
-                                          updatedFields["webAddress"] =
+                                          updatedFields['webAddress'] =
                                               _webAdress.text;
 
                                         // Update Firestore
@@ -244,7 +258,7 @@ class _EditStoreState extends State<EditStore> {
                                               .collection('Stores')
                                               .doc(docId)
                                               .update(updatedFields);
-                                          if (mounted) {
+                                          if (context.mounted) {
                                             ScaffoldMessenger.of(context)
                                                 .showSnackBar(
                                               const SnackBar(
@@ -253,7 +267,7 @@ class _EditStoreState extends State<EditStore> {
                                             );
                                           }
                                         } else {
-                                          if (mounted) {
+                                          if (context.mounted) {
                                             ScaffoldMessenger.of(context)
                                                 .showSnackBar(
                                               const SnackBar(
@@ -273,7 +287,7 @@ class _EditStoreState extends State<EditStore> {
                   );
                 },
                 error: (error, stack) {
-                  return const Text("something went wrong");
+                  return const Text('something went wrong');
                 },
                 loading: () => const Center(
                   child: CircularProgressIndicator(),
@@ -310,34 +324,34 @@ class _EditStoreState extends State<EditStore> {
   // try {
   // await store.getLocationPro();
   // await store.saveUserBusiness();
-  // if (mounted) {
-  // context.go('/ProductType');
+  // if (context.mounted) {
+  //   context.go('/ProductType');
   // }
   // } catch (e) {
-  // debugPrint('Error saving business: $e');
+  // AppLogger.debug('Error saving business: $e');
   // }
   // }
 
   void _handleDynamicUpdate(
       String docId, Map<String, dynamic> originalData) async {
     final Map<String, dynamic> updatedFields = {};
-    if (_businessName.text != (originalData["businessName"] ?? "")) {
-      updatedFields["businessName"] = _businessName.text;
+    if (_businessName.text != (originalData['businessName'] ?? '')) {
+      updatedFields['businessName'] = _businessName.text;
     }
-    if (_businessPhone.text != (originalData["businessPhone"] ?? "")) {
-      updatedFields["businessPhone"] = _businessPhone.text;
+    if (_businessPhone.text != (originalData['businessPhone'] ?? '')) {
+      updatedFields['businessPhone'] = _businessPhone.text;
     }
-    if (_businessAdress.text != (originalData["businesaddress"] ?? "")) {
-      updatedFields["businesaddress"] = _businessAdress.text;
+    if (_businessAdress.text != (originalData['businesaddress'] ?? '')) {
+      updatedFields['businesaddress'] = _businessAdress.text;
     }
-    if (_city.text != (originalData["city"] ?? "")) {
-      updatedFields["city"] = _city.text;
+    if (_city.text != (originalData['city'] ?? '')) {
+      updatedFields['city'] = _city.text;
     }
-    if (_workingHours.text != (originalData["workingHours"] ?? "")) {
-      updatedFields["workingHours"] = _workingHours.text;
+    if (_workingHours.text != (originalData['workingHours'] ?? '')) {
+      updatedFields['workingHours'] = _workingHours.text;
     }
-    if (_webAdress.text != (originalData["webAddress"] ?? "")) {
-      updatedFields["webAddress"] = _webAdress.text;
+    if (_webAdress.text != (originalData['webAddress'] ?? '')) {
+      updatedFields['webAddress'] = _webAdress.text;
     }
 
     // Add more fields as needed
@@ -346,13 +360,13 @@ class _EditStoreState extends State<EditStore> {
           .collection('Stores')
           .doc(docId)
           .update(updatedFields);
-      if (mounted) {
+      if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Store updated successfully!')),
         );
       }
     } else {
-      if (mounted) {
+      if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('No changes to update.')),
         );
@@ -365,7 +379,7 @@ class _EditStoreState extends State<EditStore> {
       child: Padding(
         padding: EdgeInsets.all(15.0),
         child: Text(
-          "Edite your Business Details",
+          'Edite your Business Details',
           style: TextStyle(
             fontSize: 25,
             color: appBarColor,
@@ -447,3 +461,11 @@ bool isImageFile(String fileName) {
   // }
 // }
 //
+
+
+
+
+
+
+
+

@@ -45,15 +45,15 @@ class _CloudCardState extends State<CloudCard> {
             boxShadow: [
               BoxShadow(
                 color: isDark
-                    ? Colors.black.withOpacity(_hovering ? 0.18 : 0.10)
-                    : Colors.grey.withOpacity(_hovering ? 0.18 : 0.10),
+                    ? Colors.black.withValues(alpha: _hovering ? 0.18 : 0.10)
+                    : Colors.grey.withValues(alpha: _hovering ? 0.18 : 0.10),
                 blurRadius: _hovering ? 18 : 8,
                 offset: const Offset(0, 4),
               ),
             ],
             border: Border.all(
               color: _hovering
-                  ? theme.colorScheme.primary.withOpacity(0.18)
+                  ? theme.colorScheme.primary.withValues(alpha: 0.18)
                   : Colors.transparent,
               width: 2.5,
             ),
@@ -63,7 +63,7 @@ class _CloudCardState extends State<CloudCard> {
             color: Colors.transparent,
             child: InkWell(
               borderRadius: BorderRadius.circular(25),
-              splashColor: theme.colorScheme.primary.withOpacity(0.08),
+              splashColor: theme.colorScheme.primary.withValues(alpha: 0.08),
               highlightColor: Colors.transparent,
               // onTap: () {}, // Provide your onTap logic here
               child: IntrinsicHeight(
@@ -130,7 +130,7 @@ class _CloudCardState extends State<CloudCard> {
           // borderRadius: effectiveRadius,
           // gradient: LinearGradient(
             // colors: [
-              // lightGreenBackground.withOpacity(0.05),
+              // lightGreenBackground.withValues(alpha: 0.05),
               // Colors.white,
             // ],
             // begin: Alignment.topLeft,
@@ -142,7 +142,7 @@ class _CloudCardState extends State<CloudCard> {
           // boxShadow: boxShadow ??
               // [
                 // BoxShadow(
-                  // color: Colors.black.withOpacity(0.04),
+                  // color: Colors.black.withValues(alpha: 0.04),
                   // blurRadius: 8,
                   // offset: const Offset(0, 2),
                 // ),
@@ -154,3 +154,10 @@ class _CloudCardState extends State<CloudCard> {
   // }
 // }
 //
+
+
+
+
+
+
+

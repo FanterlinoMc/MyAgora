@@ -18,10 +18,17 @@ class _CheckFromState extends State<CheckFrom> {
     return Column(
       children: <Widget>[
         MyTextfiled(
-            labelText: "addrees", hintText: 'Addrees', controller: addrees),
-        MyTextfiled(labelText: "name", hintText: 'name', controller: name ),
-        MyTextfiled(labelText: "phone", hintText: 'phone', controller: phone  ),
+            labelText: 'addrees', hintText: 'Addrees', controller: addrees),
+        MyTextfiled(labelText: 'name', hintText: 'name', controller: name ),
+        MyTextfiled(labelText: 'phone', hintText: 'phone', controller: phone  ),
       ],
     );
   }
 }
+
+
+
+
+
+
+

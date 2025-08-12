@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clowdstores/Widgets/card.dart';
 import 'package:clowdstores/Widgets/grid_delegate.dart';
-import 'package:clowdstores/Widgets/text-styles.dart';
+import 'package:clowdstores/Widgets/text_styles.dart';
 import 'package:clowdstores/helpers/change_notifiiers.dart';
 import 'package:clowdstores/helpers/streams_providers.dart';
 import 'package:extended_image/extended_image.dart';
@@ -104,7 +104,7 @@ class _StoreCard extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _StoreImage(
-                    url: store["photoUrl"],
+                    url: store['photoUrl'],
                     height: isSmallScreen ? 130 : 130,
                     width: isSmallScreen ? 130 : 160,
                   ),
@@ -114,14 +114,14 @@ class _StoreCard extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          store["businessName"],
+                          store['businessName'],
                           style: cardTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          store["categories"],
+                          store['categories'],
                           style: bodyMedium.copyWith(
                             color: Colors.grey[600],
                           ),
@@ -139,7 +139,7 @@ class _StoreCard extends ConsumerWidget {
                             const SizedBox(width: 4),
                             Expanded(
                               child: Text(
-                                store["businesaddress"],
+                                store['businesaddress'],
                                 style: bodySmall,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -161,9 +161,13 @@ class _StoreCard extends ConsumerWidget {
 
   void _handleStoreTap(BuildContext context, WidgetRef ref) {
     final router = ref.read(cacheState.notifier);
-    router.chanageRandomString(store["userId"]);
+    router.chanageRandomString(store['userId']);
     router.routeSates();
-    context.push('/ProfileView');
+    if (context.mounted) {
+
+      context.push('/ProfileView');
+
+    }
     ref.refresh(getProductDetail);
   }
 }
@@ -212,7 +216,7 @@ class _ErrorView extends StatelessWidget {
     return Center(
       child: TextButton(
         onPressed: onRefresh,
-        child: const Text("Refresh"),
+        child: const Text('Refresh'),
       ),
     );
   }
@@ -255,3 +259,10 @@ class _StoreImage extends StatelessWidget {
     );
   }
 }
+
+
+
+
+
+
+

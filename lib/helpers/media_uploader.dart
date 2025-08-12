@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cache_manager/cache_manager.dart';
-import 'package:clowdstores/Widgets/text-styles.dart';
+import 'package:clowdstores/Widgets/text_styles.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
@@ -310,7 +310,7 @@ class _MediaUploaderState extends State<MediaUploader> {
       _currentOperation = '';
     });
     // Show error feedback
-    if (mounted) {
+    if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(message),
@@ -321,7 +321,7 @@ class _MediaUploaderState extends State<MediaUploader> {
   }
 
   void _showSuccess(String message) {
-    if (mounted) {
+    if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(message),
@@ -341,34 +341,7 @@ class _MediaUploaderState extends State<MediaUploader> {
     });
   }
 
-  Future<void> _uploadSelectedMedia() async {
-    if (_selectedMediaPath == null || _selectedFileName == null) return;
-    setState(() {
-      _currentOperation = 'Uploading to cloud...';
-      _progress = 0;
-    });
-    try {
-      final downloadUrl = await MediaUploaderHelper.uploadToFirebaseStorage(
-        localPath: _selectedMediaPath!,
-        fileName: _selectedFileName!,
-        storageFolder: widget.storageFolder,
-        isVideo: _isVideo,
-        onProgress: (progress) {
-          setState(() {
-            _progress = progress;
-          });
-        },
-      );
-      setState(() {
-        _currentOperation = '';
-        _progress = 100;
-      });
-      widget.onUploadSuccess(downloadUrl);
-      _showSuccess('Upload successful!');
-    } catch (e) {
-      _showError('Upload failed: $e');
-    }
-  }
+  // Removed unused _uploadSelectedMedia method
 
   @override
   Widget build(BuildContext context) {

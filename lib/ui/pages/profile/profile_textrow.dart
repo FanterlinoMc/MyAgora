@@ -4,21 +4,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../Widgets/card.dart';
-import '../../../Widgets/text-styles.dart';
+import '../../../Widgets/text_styles.dart';
+import '../../../helpers/app_logger.dart';
 import '../../../helpers/change_notifiiers.dart';
-import '../../../l10n/app_localizations.dart';
+import '../../../helpers/localization_helper.dart';
 
 // ignore: must_be_immutable
-class TextProRow extends StatelessWidget {
+class TextProRow extends ConsumerWidget {
   late dynamic searchInfo;
   TextProRow({super.key, this.searchInfo});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Consumer(builder: (context, ref, child) {
       // final saveRoom = ref.watch(sendMessageNotifer);
       // final review = ref(addReview);
-      final localizations = AppLocalizations('ar'); // Default to Arabic
       final router = ref.read(cacheState);
       return LayoutBuilder(builder: (context, constraints) {
         return Row(
@@ -27,28 +27,28 @@ class TextProRow extends StatelessWidget {
               context: context,
               icon: const Icon(Icons.favorite_outline_outlined,
                   size: 15, color: Colors.red),
-              label: localizations.favorite,
+              label: ref.l((localizations) => localizations.favorite ?? 'Favorite'),
               onTap: () => _showComingSoon(context),
             ),
             _buildActionCard(
               context: context,
               icon: const Icon(Icons.reviews_outlined,
                   size: 15, color: Colors.indigo),
-              label: localizations.review,
+              label: ref.l((localizations) => localizations.review ?? 'Review'),
               onTap: () => _handleReviewTap(router, context),
             ),
             _buildActionCard(
               context: context,
               icon: const Icon(Icons.location_pin,
                   size: 15, color: Colors.orange),
-              label: localizations.location,
+              label: ref.l((localizations) => localizations.location ?? 'Location'),
               onTap: () => _handleLocationTap(router, context),
             ),
             _buildActionCard(
               context: context,
               icon: const Icon(Icons.message_outlined,
                   size: 15, color: Colors.blue),
-              label: localizations.chats,
+              label: ref.l((localizations) => localizations.chats ?? 'Chats'),
               onTap: () => _handleChatTap(context),
             ),
           ],
@@ -91,19 +91,15 @@ class TextProRow extends StatelessWidget {
     );
   }
 
-
-
   void _handleReviewTap(dynamic router, BuildContext context) {
-
-
-
-
     try {
       router.chanageRandomString(searchInfo!['userId']);
       router.routeSates();
-      context.push("/ReviewPage");
+      if (context.mounted) {
+        context.push('/ReviewPage');
+      }
     } catch (e) {
-      debugPrint('Error navigating to review page: $e');
+      AppLogger.debug('Error navigating to review page: $e');
     }
   }
 
@@ -114,13 +110,17 @@ class TextProRow extends StatelessWidget {
         ..chanageLng(searchInfo!['longitude'])
         ..chanageRandomMap(searchInfo!['categories'])
         ..routeSates();
-      context.push("/NearMe");
+      if (context.mounted) {
+        context.push('/NearMe');
+      }
     } catch (e) {
-      debugPrint('Error navigating to location: $e');
+      AppLogger.debug('Error navigating to location: $e');
     }
   }
 
   void _handleChatTap(BuildContext context) {
-    context.push("/ChatList");
+    if (context.mounted) {
+      context.push('/ChatList');
+    }
   }
 }

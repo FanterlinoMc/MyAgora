@@ -1,12 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clowdstores/Widgets/card.dart';
-import 'package:clowdstores/Widgets/text-styles.dart';
+import 'package:clowdstores/Widgets/text_styles.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/localization_helper.dart';
 import '../../../helpers/responsive.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../pages/profile/product_row.dart';
@@ -53,15 +54,18 @@ class _EditProductState extends ConsumerState<EditProduct> {
     final isSmall = MediaQuery.of(context).size.width <= 350;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Edit Products'),
+        title: Text(ref.l(
+            (localizations) => localizations.editProducts ?? 'Edit Products')),
         leading: const SizedBox.shrink(),
         centerTitle: true,
         actions: [
           IconButton(
             onPressed: () {
-              context.push(
-                '/AddProduct',
-              );
+              if (context.mounted) {
+                context.push(
+                  '/AddProduct',
+                );
+              }
             },
             icon: const Icon(Icons.add),
             iconSize: 30,
@@ -83,37 +87,45 @@ class _EditProductState extends ConsumerState<EditProduct> {
             child: products.when(
               data: (QuerySnapshot value) {
                 if (value.docs.isEmpty) {
-                  return const Center(child: Text('No products found'));
+                  return Center(
+                      child: Text(ref.l((localizations) =>
+                          localizations.noProductsFound ??
+                          'No products found')));
                 }
                 return GridView.builder(
                   padding: ResponsiveHelper.responsivePadding(context,
                       small: 6, large: 16),
                   gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent:
-                        MediaQuery.of(context).size.width < 400 ? 180 : 200.0,
+                        MediaQuery.of(context).size.width < 400 ? 210 : 220.0,
                     mainAxisSpacing:
                         MediaQuery.of(context).size.width < 400 ? 4 : 10.0,
                     crossAxisSpacing:
                         MediaQuery.of(context).size.width < 400 ? 4 : 10.0,
                     childAspectRatio:
-                        MediaQuery.of(context).size.width < 400 ? 0.55 : 0.55,
+                        MediaQuery.of(context).size.width < 400 ? 0.53 : 0.55,
                   ),
                   itemCount: value.docs.length,
                   itemBuilder: (context, index) {
                     final doc = value.docs[index];
                     final data = doc.data() as Map<String, dynamic>? ?? {};
                     final photoUrl = data['photoUrl'] as String? ?? '';
-                    final name = data['name'] as String? ?? 'No Name';
-                    final price = data['price'].toString() ?? "no price";
-                    final description =
-                        data['description'] as String? ?? 'No Description';
+                    final name = data['name'] as String? ??
+                        ref.l((localizations) =>
+                            localizations.noName ?? 'No Name');
+                    final price = data['price'].toString() ??
+                        ref.l((localizations) =>
+                            localizations.noPrice ?? 'No Price');
+                    final description = data['description'] as String? ??
+                        ref.l((localizations) =>
+                            localizations.noDescription ?? 'No Description');
                     final storeId = data['storeId'] as String?;
                     final productId = data['productId'] as String?;
                     return CloudCard(
                       // width:
-                          // ResponsiveHelper.responsiveValue(context, 120, 175),
+                      // ResponsiveHelper.responsiveValue(context, 120, 175),
                       // height:
-                          // ResponsiveHelper.responsiveValue(context, 180, 250),
+                      // ResponsiveHelper.responsiveValue(context, 180, 250),
                       child: Padding(
                         padding: EdgeInsets.all(isSmall ? 6.0 : 12.0),
                         child: Column(
@@ -190,8 +202,10 @@ class _EditProductState extends ConsumerState<EditProduct> {
                                                 .chanageCollectionName(storeId);
                                             router.chanageDocId(productId);
                                             router.routeSates();
-                                            context.push('/EditProductFields',
-                                                extra: doc);
+                                            if (context.mounted) {
+                                              context.push('/EditProductFields',
+                                                  extra: doc);
+                                            }
                                           }
                                         : null,
                                   ),
@@ -211,22 +225,35 @@ class _EditProductState extends ConsumerState<EditProduct> {
                                                 await showDialog<bool>(
                                               context: context,
                                               builder: (context) => AlertDialog(
-                                                title: const Text(
-                                                    'Delete Product'),
-                                                content: const Text(
-                                                    'Are you sure you want to delete this product?'),
+                                                title: Text(ref.l(
+                                                    (localizations) =>
+                                                        localizations
+                                                            .deleteProduct ??
+                                                        'Delete Product')),
+                                                content: Text(ref.l((localizations) =>
+                                                    localizations
+                                                        .areYouSureYouWantToDeleteThisProduct ??
+                                                    'Are you sure you want to delete this product?')),
                                                 actions: [
                                                   TextButton(
                                                     onPressed: () =>
                                                         Navigator.of(context)
                                                             .pop(false),
-                                                    child: const Text('Cancel'),
+                                                    child: Text(ref.l(
+                                                        (localizations) =>
+                                                            localizations
+                                                                .cancel ??
+                                                            'Cancel')),
                                                   ),
                                                   TextButton(
                                                     onPressed: () =>
                                                         Navigator.of(context)
                                                             .pop(true),
-                                                    child: const Text('Delete',
+                                                    child: Text(
+                                                        ref.l((localizations) =>
+                                                            localizations
+                                                                .delete ??
+                                                            'Delete'),
                                                         style: TextStyle(
                                                             color: Colors.red)),
                                                   ),
@@ -245,7 +272,7 @@ class _EditProductState extends ConsumerState<EditProduct> {
                                                     .delete();
                                                 ref.refresh(getProducts);
                                               } catch (e) {
-                                                if (mounted) {
+                                                if (context.mounted) {
                                                   ScaffoldMessenger.of(context)
                                                       .showSnackBar(
                                                     SnackBar(

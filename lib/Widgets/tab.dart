@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../ui/WebUI/shopping_feed_web.dart';
+import '../ui/pages/discovery/discovery_page.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
 import '../ui/pages/search_page.dart';
-import 'text-styles.dart';
+import 'text_styles.dart';
 import 'users.dart';
 
 class MyTab extends StatefulWidget {
@@ -17,11 +18,11 @@ class MyTab extends StatefulWidget {
 class _MyTabState extends State<MyTab> with SingleTickerProviderStateMixin {
   late TabController tabController;
   final List<TabItem> _tabs = [
-    const TabItem(icon: Icons.person_outline, label: "Me"),
-    const TabItem(icon: Icons.search, label: "Search"),
-    const TabItem(icon: Icons.home_outlined, label: "Feed"),
-    const TabItem(icon: Icons.location_on_outlined, label: "Near Me"),
-    const TabItem(icon: Icons.menu, label: "More"),
+    const TabItem(icon: Icons.person_outline, label: 'Me'),
+    const TabItem(icon: Icons.search, label: 'Search'),
+    const TabItem(icon: Icons.home_outlined, label: 'Feed'),
+    const TabItem(icon: Icons.location_on_outlined, label: 'Near Me'),
+    const TabItem(icon: Icons.menu, label: 'More'),
   ];
 
   @override
@@ -52,14 +53,14 @@ class _MyTabState extends State<MyTab> with SingleTickerProviderStateMixin {
               color: primaryColor,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
+                  color: Colors.black.withValues(alpha: 0.05),
                   blurRadius: 10,
                   offset: const Offset(0, 2),
                 ),
               ],
             ),
             child: TabBar(
-              unselectedLabelColor: Colors.white.withOpacity(0.7),
+              unselectedLabelColor: Colors.white.withValues(alpha: 0.7),
               labelColor: Colors.white,
               indicatorColor: Colors.white,
               indicatorWeight: 3,
@@ -75,7 +76,7 @@ class _MyTabState extends State<MyTab> with SingleTickerProviderStateMixin {
               controller: tabController,
               children: const [
                 UserState(),
-                SearchScreen(),
+                DiscoveryPage(),
                 ShoppingFeedWeb(),
                 NearMe(),
                 More(),
@@ -121,3 +122,10 @@ class TabItem {
     required this.label,
   });
 }
+
+
+
+
+
+
+
