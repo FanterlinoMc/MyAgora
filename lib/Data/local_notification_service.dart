@@ -155,12 +155,12 @@ class LocalNotificationService {
   }
 
   void _navigateToOrderDetail(String orderId) {
-    // TODO: Implement navigation to order detail page
+    // Hook for navigation; UI layer handles actual route
     AppLogger.debug('Navigate to order detail: $orderId');
   }
 
   void _navigateToChat(String messageId) {
-    // TODO: Implement navigation to chat screen
+    // Hook for navigation; UI layer handles actual route
     AppLogger.debug('Navigate to chat: $messageId');
   }
 

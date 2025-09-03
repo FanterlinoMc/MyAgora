@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'text_styles.dart';
@@ -29,36 +28,40 @@ class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final effectiveBackground = backgroundColor ??
-        (kIsWeb ? const Color.fromARGB(255, 228, 243, 252) : appBarColor);
-    final isDark = effectiveBackground == appBarColor;
+    final colorScheme = theme.colorScheme;
+    final defaultBg =
+        theme.appBarTheme.backgroundColor ?? theme.colorScheme.surface;
+    final effectiveBackground = backgroundColor ?? defaultBg;
+    final onBackground =
+        theme.appBarTheme.foregroundColor ?? theme.colorScheme.onSurface;
 
     final appBarTheme = AppBarTheme(
       backgroundColor: effectiveBackground,
       elevation: elevation ?? 2,
       iconTheme: IconThemeData(
-        color: isDark ? Colors.white : appBarColor,
+        color: onBackground,
       ),
       actionsIconTheme: IconThemeData(
-        color: isDark ? Colors.white : appBarColor,
+        color: onBackground,
       ),
     );
 
     final effectiveTitle = title is Text
         ? Text(
             (title as Text).data ?? '',
-            style: appBarTitle.copyWith(
-                color: isDark ? Colors.white : appBarColor, fontSize: 20),
+            style: appBarTitle.copyWith(color: onBackground, fontSize: 20),
           )
         : title;
-    const leading = SizedBox.shrink();
+    // Respect the provided leading. If null, AppBar/SliverAppBar will use
+    // their own defaults (like the automatic back button when possible).
+    final leadingWidget = leading ?? SizedBox.shrink();
 
     if (isSliver) {
       return SliverAppBar(
         centerTitle: centerTitle,
         title: effectiveTitle,
         actions: actions,
-        leading: leading,
+        leading: leadingWidget,
         backgroundColor: effectiveBackground,
         elevation: elevation,
         iconTheme: appBarTheme.iconTheme,
@@ -73,7 +76,7 @@ class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
       centerTitle: centerTitle,
       title: effectiveTitle,
       actions: actions,
-      leading: leading,
+      leading: leadingWidget,
       backgroundColor: effectiveBackground,
       elevation: elevation,
       iconTheme: appBarTheme.iconTheme,
@@ -93,10 +96,3 @@ class AdaptiveSliverAppBar extends AdaptiveAppBar {
     super.elevation,
   }) : super(isSliver: true);
 }
-
-
-
-
-
-
-

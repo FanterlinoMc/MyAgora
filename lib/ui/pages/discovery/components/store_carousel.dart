@@ -37,8 +37,11 @@ class StoreCarousel extends ConsumerWidget {
       },
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (_, __) => Center(
-          child: Text(ref.l((localizations) =>
-              localizations.errorOccurred ?? 'Error occurred'))),
+          child: Text(
+        ref.l(
+            (localizations) => localizations.errorOccurred ?? 'Error occurred'),
+        style: TextStyle(color: Theme.of(context).colorScheme.error),
+      )),
     );
   }
 }
@@ -102,7 +105,10 @@ class StoreCard extends ConsumerWidget {
                         localizations.noDescription ??
                         'Quality products at great prices'),
                 style: bodySmall.copyWith(
-                  color: lightText,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.6),
                   fontSize: 11,
                 ),
                 textAlign: TextAlign.center,
@@ -122,8 +128,8 @@ class StoreCard extends ConsumerWidget {
                   }
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: appBarColor,
-                  foregroundColor: Colors.white,
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   minimumSize: const Size(0, 28),
@@ -131,9 +137,13 @@ class StoreCard extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(6),
                   ),
                 ),
-                child: const Text(
+                child: Text(
                   'Visit Store',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: Theme.of(context).colorScheme.onPrimary,
+                  ),
                 ),
               ),
             ],

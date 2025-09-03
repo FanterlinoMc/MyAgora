@@ -94,7 +94,7 @@ class _MyCustomSplashScreenState extends State<MyCustomSplashScreen>
     final size = MediaQuery.of(context).size;
 
     return Scaffold(
-      backgroundColor: appBarColor,
+backgroundColor: Theme.of(context).colorScheme.surface,
       body: Stack(
         children: [
           _buildAnimatedText(size),

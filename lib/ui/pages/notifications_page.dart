@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../Models/notification_model.dart';
 import '../../helpers/localization_helper.dart';
@@ -19,7 +20,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     final notificationsAsync = ref.watch(filteredNotificationsProvider);
     final unreadCountAsync = ref.watch(unreadNotificationsCountProvider);
 
-    return Scaffold(
+    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         title: Text(ref.l((localizations) => localizations.notifications)),
         actions: [
@@ -112,7 +113,8 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, size: 64, color: Colors.red),
+              Icon(Icons.error_outline,
+                  size: 64, color: Theme.of(context).colorScheme.error),
               const SizedBox(height: 16),
               Text(
                   '${ref.l((localizations) => localizations.errorLoadingNotifications)}: $error'),
@@ -131,6 +133,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   }
 
   Widget _buildEmptyState() {
+    final theme = Theme.of(context);
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -138,7 +141,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
           Icon(
             Icons.notifications_none,
             size: 64,
-            color: Colors.grey[400],
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
           ),
           const SizedBox(height: 16),
           Text(
@@ -146,7 +149,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: Colors.grey[600],
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
             ),
           ),
           const SizedBox(height: 8),
@@ -154,7 +157,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
             ref.l((localizations) => localizations.noNotificationsMessage),
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: Colors.grey[500],
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
             ),
           ),
         ],
@@ -167,22 +170,24 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       data: (count) {
         if (count == 0) return const SizedBox.shrink();
 
+        final theme = Theme.of(context);
+        final cs = theme.colorScheme;
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          color: Colors.blue.withValues(alpha: 0.1),
+          color: cs.primary.withValues(alpha: 0.1),
           child: Row(
             children: [
               Icon(
                 Icons.mark_email_unread,
                 size: 16,
-                color: Colors.blue[700],
+                color: cs.primary,
               ),
               const SizedBox(width: 8),
               Text(
                 ref.l((localizations) =>
                     localizations.unreadNotificationsCount(count)),
                 style: TextStyle(
-                  color: Colors.blue[700],
+                  color: cs.primary,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -192,7 +197,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                 child: Text(
                   ref.l((localizations) => localizations.markAllAsRead),
                   style: TextStyle(
-                    color: Colors.blue[700],
+                    color: cs.primary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -235,21 +240,17 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   }
 
   void _navigateToOrderDetail(String orderId) {
-    // TODO: Implement navigation to order detail page
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-          content: Text(
-              '${ref.l((localizations) => localizations.navigateToOrder)}: $orderId')),
-    );
+    // Navigate to the orders page; filter by orderId can be added later
+    if (mounted) {
+      context.push('/OrderDetail', extra: orderId);
+    }
   }
 
   void _navigateToChat(String messageId) {
-    // TODO: Implement navigation to chat screen
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-          content: Text(
-              '${ref.l((localizations) => localizations.navigateToChat)}: $messageId')),
-    );
+    // Navigate to chat list, passing messageId as extra if needed later
+    if (mounted) {
+      context.push('/ChatList', extra: messageId);
+    }
   }
 
   void _showDailySummaryDetails(NotificationModel notification) {
@@ -323,7 +324,7 @@ class NotificationSettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settingsAsync = ref.watch(notificationSettingsProvider);
 
-    return Scaffold(
+    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         title:
             Text(ref.l((localizations) => localizations.notificationSettings)),
@@ -349,7 +350,9 @@ class NotificationSettingsPage extends ConsumerWidget {
           subtitle: ref.l((localizations) => localizations.newOrdersSubtitle),
           value: settings.newOrderNotifications,
           onChanged: (value) {
-            // TODO: Implement toggle
+            ref
+                .read(notificationSettingsProvider.notifier)
+                .toggleNotificationType('newOrder', value);
           },
         ),
         _buildSwitchTile(
@@ -357,7 +360,9 @@ class NotificationSettingsPage extends ConsumerWidget {
           subtitle: ref.l((localizations) => localizations.newMessagesSubtitle),
           value: settings.newMessageNotifications,
           onChanged: (value) {
-            // TODO: Implement toggle
+            ref
+                .read(notificationSettingsProvider.notifier)
+                .toggleNotificationType('newMessage', value);
           },
         ),
         _buildSwitchTile(
@@ -366,7 +371,9 @@ class NotificationSettingsPage extends ConsumerWidget {
               .l((localizations) => localizations.orderStatusUpdatesSubtitle),
           value: settings.orderStatusNotifications,
           onChanged: (value) {
-            // TODO: Implement toggle
+            ref
+                .read(notificationSettingsProvider.notifier)
+                .toggleNotificationType('orderStatus', value);
           },
         ),
         _buildSwitchTile(
@@ -375,7 +382,9 @@ class NotificationSettingsPage extends ConsumerWidget {
               ref.l((localizations) => localizations.dailySummarySubtitle),
           value: settings.dailySummaryNotifications,
           onChanged: (value) {
-            // TODO: Implement toggle
+            ref
+                .read(notificationSettingsProvider.notifier)
+                .toggleNotificationType('dailySummary', value);
           },
         ),
         const SizedBox(height: 24),
@@ -386,7 +395,7 @@ class NotificationSettingsPage extends ConsumerWidget {
           subtitle: ref.l((localizations) => localizations.soundSubtitle),
           value: settings.soundEnabled,
           onChanged: (value) {
-            // TODO: Implement sound toggle
+            ref.read(notificationSettingsProvider.notifier).toggleSound(value);
           },
         ),
         _buildSwitchTile(
@@ -394,7 +403,9 @@ class NotificationSettingsPage extends ConsumerWidget {
           subtitle: ref.l((localizations) => localizations.vibrationSubtitle),
           value: settings.vibrationEnabled,
           onChanged: (value) {
-            // TODO: Implement vibration toggle
+            ref
+                .read(notificationSettingsProvider.notifier)
+                .toggleVibration(value);
           },
         ),
       ],

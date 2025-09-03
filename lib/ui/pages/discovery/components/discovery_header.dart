@@ -24,7 +24,7 @@ class DiscoveryHeader extends ConsumerWidget {
               Text(
                 'Discover Amazing Products',
                 style: headingLarge.copyWith(
-                  color: darkText,
+                  color: Theme.of(context).colorScheme.onSurface,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -32,7 +32,7 @@ class DiscoveryHeader extends ConsumerWidget {
               Text(
                 'Find the best deals from trusted stores',
                 style: bodyMedium.copyWith(
-                  color: lightText,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],
@@ -42,14 +42,14 @@ class DiscoveryHeader extends ConsumerWidget {
             icon: const Icon(Icons.explore_outlined, size: 18),
             label: Text(
               'Explore All',
-              style: buttonStyle.copyWith(color: Colors.white),
+              style: buttonStyle.copyWith(fontWeight: FontWeight.w600),
             ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: appBarColor,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(12),
               ),
               elevation: 2,
             ),
@@ -59,10 +59,3 @@ class DiscoveryHeader extends ConsumerWidget {
     );
   }
 }
-
-
-
-
-
-
-

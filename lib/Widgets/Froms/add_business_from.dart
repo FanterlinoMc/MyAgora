@@ -8,8 +8,8 @@ import 'package:responsive_framework/responsive_framework.dart';
 
 import '../../helpers/app_logger.dart';
 import '../../helpers/change_notifiiers.dart';
-import '../../helpers/media_uploader.dart';
 import '../../helpers/localization_helper.dart';
+import '../../helpers/media_uploader.dart';
 import '../../providers/validator_provider.dart';
 import '../adaptive_appbar.dart';
 import '../button.dart';
@@ -83,27 +83,43 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   // Get validation error messages
   String _getValidationErrorMessage(ValidatorProvider validators) {
     if (!validators.isNameValid) {
-      return ref.l((localizations) => localizations.pleaseEnterValidBusinessName ?? 'Please enter a valid business name (minimum 3 characters)');
+      return ref.l((localizations) =>
+          localizations.pleaseEnterValidBusinessName ??
+          'Please enter a valid business name (minimum 3 characters)');
     }
     if (!validators.isPhoneValid) {
-      return ref.l((localizations) => localizations.pleaseEnterValidPhoneNumber ?? 'Please enter a valid phone number');
+      return ref.l((localizations) =>
+          localizations.pleaseEnterValidPhoneNumber ??
+          'Please enter a valid phone number');
     }
     if (!validators.isAddressValid) {
-      return ref.l((localizations) => localizations.pleaseEnterValidBusinessAddress ?? 'Please enter a valid business address');
+      return ref.l((localizations) =>
+          localizations.pleaseEnterValidBusinessAddress ??
+          'Please enter a valid business address');
     }
     if (!validators.isCityValid) {
-      return ref.l((localizations) => localizations.pleaseEnterValidCityName ?? 'Please enter a valid city name');
+      return ref.l((localizations) =>
+          localizations.pleaseEnterValidCityName ??
+          'Please enter a valid city name');
     }
     if (!validators.isHoursValid) {
-      return ref.l((localizations) => localizations.pleaseEnterValidWorkingHours ?? 'Please enter valid working hours');
+      return ref.l((localizations) =>
+          localizations.pleaseEnterValidWorkingHours ??
+          'Please enter valid working hours');
     }
     if (!_hasPhotoUploaded) {
-      return ref.l((localizations) => localizations.pleaseUploadBusinessPhoto ?? 'Please upload a business photo');
+      return ref.l((localizations) =>
+          localizations.pleaseUploadBusinessPhoto ??
+          'Please upload a business photo');
     }
     if (_webAdress.text.isNotEmpty && !validators.isWebValid) {
-      return ref.l((localizations) => localizations.pleaseEnterValidWebsiteURL ?? 'Please enter a valid website URL');
+      return ref.l((localizations) =>
+          localizations.pleaseEnterValidWebsiteURL ??
+          'Please enter a valid website URL');
     }
-    return ref.l((localizations) => localizations.pleaseFillAllRequiredFieldsCorrectly ?? 'Please fill in all required fields correctly');
+    return ref.l((localizations) =>
+        localizations.pleaseFillAllRequiredFieldsCorrectly ??
+        'Please fill in all required fields correctly');
   }
 
   bool isImageFile(String fileName) {
@@ -150,8 +166,10 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           AppLogger.debug('Upload failed: $e');
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                  content: Text('Image upload failed. Please try again.')),
+              SnackBar(
+                  content: Text('Image upload failed. Please try again.',
+                      style: bodySmall.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface))),
             );
             setState(() {
               _isSubmitting = false;
@@ -204,16 +222,17 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.warning_amber_rounded, color: Colors.white),
+            Icon(Icons.warning_amber_rounded,
+                color: Theme.of(context).colorScheme.onSurface),
             const SizedBox(width: 16),
             Expanded(child: Text(message)),
           ],
         ),
-        backgroundColor: Colors.orange,
+        backgroundColor: Theme.of(context).colorScheme.primary,
         duration: const Duration(seconds: 4),
         action: SnackBarAction(
           label: 'OK',
-          textColor: Colors.white,
+          textColor: Theme.of(context).colorScheme.onSurface,
           onPressed: () {
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
           },
@@ -225,17 +244,20 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   // Show loading feedback
   void _showLoadingFeedback() {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Row(
           children: [
             CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+              valueColor: AlwaysStoppedAnimation<Color>(
+                  Theme.of(context).colorScheme.onSurface),
             ),
             SizedBox(width: 16),
-            Text('Saving your business details...'),
+            Text('Saving your business details...',
+                style: bodySmall.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface)),
           ],
         ),
-        backgroundColor: Colors.blue,
+        backgroundColor: Theme.of(context).colorScheme.primary,
         duration: Duration(seconds: 10), // Long duration for loading
       ),
     );
@@ -245,15 +267,21 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   void _showSuccessFeedback() {
     ScaffoldMessenger.of(context).hideCurrentSnackBar(); // Hide loading
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Row(
           children: [
-            Icon(Icons.check_circle, color: Colors.white),
+            Icon(Icons.check_circle,
+                color: Theme.of(context).colorScheme.onSurface),
             SizedBox(width: 16),
-            Text('Business saved successfully!'),
+            Text(
+                ref.l((localizations) =>
+                    localizations.businessSavedSuccessfully ??
+                    'Business saved successfully!'),
+                style: bodySmall.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface)),
           ],
         ),
-        backgroundColor: Colors.green,
+        backgroundColor: Theme.of(context).colorScheme.primary,
         duration: Duration(seconds: 3),
       ),
     );
@@ -266,16 +294,17 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.error_outline, color: Colors.white),
+            Icon(Icons.error_outline,
+                color: Theme.of(context).colorScheme.onSurface),
             const SizedBox(width: 16),
             Expanded(child: Text(message)),
           ],
         ),
-        backgroundColor: Colors.red,
+        backgroundColor: Theme.of(context).colorScheme.error,
         duration: const Duration(seconds: 5),
         action: SnackBarAction(
           label: 'Retry',
-          textColor: Colors.white,
+          textColor: Theme.of(context).colorScheme.onSurface,
           onPressed: () {
             // Could implement retry logic here
           },
@@ -288,9 +317,10 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        final isSmallScreen = MediaQuery.of(context).size.width < 600;
         return Scaffold(
           appBar: const AdaptiveAppBar(),
-          backgroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.surface,
           body: Consumer(
             builder: (context, ref, child) {
               final store = ref.watch(storeNotifer.notifier);
@@ -298,7 +328,9 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
 
               return Center(
                 child: SizedBox(
-                  width: _getResponsiveWidth(context),
+                  width: isSmallScreen
+                      ? double.infinity
+                      : _getResponsiveWidth(context),
                   child: CustomScrollView(
                     slivers: <Widget>[
                       _buildAppBar(context),
@@ -312,10 +344,12 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                               validator: (value) =>
                                   validators.validateBusinessName(value!),
                               color: validators.isNameValid
-                                  ? Colors.green
-                                  : appBarColor,
-                              labelText: ref.l((localizations) => localizations.productName),
-                              hintText: ref.l((localizations) => localizations.productName),
+                                  ? Theme.of(context).colorScheme.secondary
+                                  : Theme.of(context).colorScheme.error,
+                              labelText: ref.l(
+                                  (localizations) => localizations.productName),
+                              hintText: ref.l(
+                                  (localizations) => localizations.productName),
                               onChanged: (value) {
                                 store.changeBusinessName(
                                     value[0].toUpperCase() +
@@ -330,12 +364,14 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                             MyTextfiled(
                               maxLength: 11,
                               color: validators.isPhoneValid
-                                  ? Colors.green
-                                  : appBarColor,
+                                  ? Theme.of(context).colorScheme.secondary
+                                  : Theme.of(context).colorScheme.error,
                               validator: (value) =>
                                   validators.validateBusinessPhone(value!),
-                              labelText: ref.l((localizations) => localizations.businessPhone),
-                              hintText: ref.l((localizations) => localizations.enterPhone),
+                              labelText: ref.l((localizations) =>
+                                  localizations.businessPhone),
+                              hintText: ref.l(
+                                  (localizations) => localizations.enterPhone),
                               keyboardType: TextInputType.phone,
                               onChanged: (value) {
                                 store.changeBusinessPhone(value);
@@ -349,10 +385,12 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                               validator: (value) =>
                                   validators.validateBusinessAddress(value!),
                               color: validators.isAddressValid
-                                  ? Colors.green
-                                  : appBarColor,
-                              labelText: ref.l((localizations) => localizations.businessAddress),
-                              hintText: ref.l((localizations) => localizations.enterAddress),
+                                  ? Theme.of(context).colorScheme.secondary
+                                  : Theme.of(context).colorScheme.error,
+                              labelText: ref.l((localizations) =>
+                                  localizations.businessAddress),
+                              hintText: ref.l((localizations) =>
+                                  localizations.enterAddress),
                               onChanged: (value) {
                                 store.cahangeBusinessAdress(value);
                                 validators.validateBusinessAddress(value);
@@ -370,12 +408,14 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                             // City Field
                             MyTextfiled(
                               color: validators.isCityValid
-                                  ? Colors.green
-                                  : appBarColor,
+                                  ? Theme.of(context).colorScheme.secondary
+                                  : Theme.of(context).colorScheme.error,
                               validator: (value) =>
                                   validators.validateBusinessCity(value!),
-                              labelText: ref.l((localizations) => localizations.city),
-                              hintText: ref.l((localizations) => localizations.enterCity),
+                              labelText:
+                                  ref.l((localizations) => localizations.city),
+                              hintText: ref.l(
+                                  (localizations) => localizations.enterCity),
                               onChanged: (value) {
                                 store.changeCity(value);
                                 validators.validateBusinessCity(value);
@@ -386,12 +426,14 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                             // Working Hours Field
                             MyTextfiled(
                               color: validators.isHoursValid
-                                  ? Colors.green
-                                  : appBarColor,
+                                  ? Theme.of(context).colorScheme.secondary
+                                  : Theme.of(context).colorScheme.error,
                               validator: (value) =>
                                   validators.validateWorkingHours(value!),
-                              labelText: ref.l((localizations) => localizations.workingHours),
-                              hintText: ref.l((localizations) => localizations.enterHours),
+                              labelText: ref.l((localizations) =>
+                                  localizations.workingHours),
+                              hintText: ref.l(
+                                  (localizations) => localizations.enterHours),
                               onChanged: (value) {
                                 store.changeWorkingHours(value);
                                 validators.validateWorkingHours(value);
@@ -407,8 +449,8 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                               decoration: BoxDecoration(
                                 border: Border.all(
                                   color: _hasPhotoUploaded
-                                      ? Colors.green
-                                      : Colors.grey,
+                                      ? Theme.of(context).colorScheme.secondary
+                                      : Theme.of(context).dividerColor,
                                   width: 2,
                                 ),
                                 borderRadius: BorderRadius.circular(8),
@@ -423,8 +465,13 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                                             ? Icons.check_circle
                                             : Icons.photo_camera,
                                         color: _hasPhotoUploaded
-                                            ? Colors.green
-                                            : Colors.grey,
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .secondary
+                                            : Theme.of(context)
+                                                .colorScheme
+                                                .onSurface
+                                                .withValues(alpha: 0.5),
                                       ),
                                       const SizedBox(width: 8),
                                       Text(
@@ -432,8 +479,13 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                                         style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           color: _hasPhotoUploaded
-                                              ? Colors.green
-                                              : Colors.grey,
+                                              ? Theme.of(context)
+                                                  .colorScheme
+                                                  .secondary
+                                              : Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurface
+                                                  .withValues(alpha: 0.6),
                                         ),
                                       ),
                                     ],
@@ -537,14 +589,13 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   }
 
   Widget _buildHeader() {
-    return const Center(
+    return Center(
       child: Padding(
-        padding: EdgeInsets.all(15.0),
+        padding: const EdgeInsets.all(15.0),
         child: Text(
           'Enter your Business Details',
-          style: TextStyle(
-            fontSize: 25,
-            color: appBarColor,
+          style: headingSmall.copyWith(
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
       ),
@@ -566,8 +617,8 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   }
 
   Widget _buildAppBar(BuildContext context) {
-    return const SliverAppBar(
-      backgroundColor: Colors.white,
+    return SliverAppBar(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       elevation: 0,
       pinned: true,
       expandedHeight: 50,
@@ -584,16 +635,16 @@ class SignOutButton extends ConsumerWidget {
 
     return ElevatedButton(
       style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.red,
+        backgroundColor: Theme.of(context).colorScheme.error,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       ),
       onPressed: () async {
         try {
           await signInProvider.signOut();
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text('Signed out successfully'),
-              backgroundColor: Colors.green,
+              backgroundColor: Theme.of(context).colorScheme.primary,
             ),
           );
           // Navigate to the login screen or home page
@@ -602,14 +653,15 @@ class SignOutButton extends ConsumerWidget {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Error signing out: $e'),
-              backgroundColor: Colors.red,
+              backgroundColor: Theme.of(context).colorScheme.error,
             ),
           );
         }
       },
       child: Text(
         'Sign Out',
-        style: bodyLarge.copyWith(color: Colors.white),
+        style:
+            bodyLarge.copyWith(color: Theme.of(context).colorScheme.onSurface),
       ),
     );
   }

@@ -123,17 +123,18 @@ class _CheckOutState extends ConsumerState<CheckOut> {
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.error_outline, color: Colors.white),
+            Icon(Icons.error_outline,
+                color: Theme.of(context).colorScheme.onError),
             const SizedBox(width: 8),
             Expanded(child: Text(message)),
           ],
         ),
-        backgroundColor: Colors.red,
+        backgroundColor: Theme.of(context).colorScheme.error,
         behavior: SnackBarBehavior.floating,
         action: SnackBarAction(
           label: ref?.l((localizations) => localizations.ok) ?? 'OK',
           onPressed: () => ScaffoldMessenger.of(context).hideCurrentSnackBar(),
-          textColor: Colors.white,
+          textColor: Theme.of(context).colorScheme.onError,
         ),
       ),
     );
@@ -152,15 +153,20 @@ class _CheckOutState extends ConsumerState<CheckOut> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.check_circle_outline,
-                size: 48, color: Colors.green),
+            Icon(Icons.check_circle_outline,
+                size: 48, color: Theme.of(context).colorScheme.secondary),
             const SizedBox(height: 16),
-            Text('Order #$orderNumber placed successfully!'),
+            Text(ref
+                .l((localizations) =>
+                    localizations.orderPlacedSuccessfullyWithNumber)
+                .replaceAll('{orderNumber}', orderNumber)),
             const SizedBox(height: 8),
             Text(
                 '$itemCount ${itemCount == 1 ? ref.l((localizations) => localizations.item) : ref.l((localizations) => localizations.items)}'),
             const SizedBox(height: 8),
-            Text('Total Amount: ${totalAmount.toStringAsFixed(2)} EGP'),
+            Text(ref
+                .l((localizations) => localizations.totalAmountEGP)
+                .replaceAll('{amount}', totalAmount.toStringAsFixed(2))),
           ],
         ),
         actions: [
@@ -234,7 +240,8 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     );
 
     if (exists) {
-      _showErrorSnackBar('You have already placed an order for this product.');
+      _showErrorSnackBar(ref.l((localizations) =>
+          localizations.youHaveAlreadyPlacedOrderForProduct));
       return;
     }
 
@@ -258,7 +265,8 @@ class _CheckOutState extends ConsumerState<CheckOut> {
       final totalAmount = double.tryParse(delivery.price) ?? 0.0;
       _showSuccessDialog(delivery.orderNumber, 1, totalAmount, ref);
     } else {
-      _showErrorSnackBar('Failed to place order. Please try again.');
+      _showErrorSnackBar(
+          ref.l((localizations) => localizations.failedToPlaceOrder));
     }
   }
 
@@ -362,11 +370,13 @@ class _CheckOutState extends ConsumerState<CheckOut> {
         _showSuccessDialog(
             sharedOrderNumber, validProducts.length, totalAmount, ref);
       } else {
-        _showErrorSnackBar('Failed to place order. Please try again.');
+        _showErrorSnackBar(
+            ref.l((localizations) => localizations.failedToPlaceOrder));
       }
     } catch (e) {
       AppLogger.debug('Error placing multi-order: $e');
-      _showErrorSnackBar('Error placing order. Please try again.');
+      _showErrorSnackBar(
+          ref.l((localizations) => localizations.errorPlacingOrder));
     }
   }
 
@@ -382,126 +392,140 @@ class _CheckOutState extends ConsumerState<CheckOut> {
 
   Widget _buildLocationIcon(DeliveryFeeNotifier deliveryNotifier) {
     if (deliveryNotifier.error != null) {
-      return const Icon(Icons.error, color: Colors.red);
+      return Icon(Icons.error, color: Theme.of(context).colorScheme.error);
     } else if (deliveryNotifier.customerAddressAr != null) {
-      return const Icon(Icons.check_circle, color: Colors.green);
+      return Icon(Icons.check_circle,
+          color: Theme.of(context).colorScheme.secondary);
     } else {
-      return const Icon(Icons.my_location);
+      return Icon(Icons.my_location,
+          color: Theme.of(context).colorScheme.primary);
     }
   }
 
   Future<void> _handleLocationRequest(
-      DeliveryFeeNotifier deliveryNotifier) async {
+      DeliveryFeeNotifier deliveryNotifier, WidgetRef ref) async {
     try {
-      _showLocationLoadingSnackBar();
+      _showLocationLoadingSnackBar(ref);
 
       final success = await deliveryNotifier.getCurrentLocation();
 
       if (success && deliveryNotifier.customerAddressAr != null) {
         addressController.text = deliveryNotifier.customerAddressAr!;
-        _showLocationSuccessSnackBar(deliveryNotifier.customerAddressAr!);
+        _showLocationSuccessSnackBar(deliveryNotifier.customerAddressAr!, ref);
       } else {
-        _showLocationErrorSnackBar(deliveryNotifier.error);
+        _showLocationErrorSnackBar(deliveryNotifier.error, ref);
       }
     } catch (e) {
-      _showLocationErrorSnackBar('Error getting location: ${e.toString()}');
+      _showLocationErrorSnackBar(
+          'Error getting location: ${e.toString()}', ref);
     }
   }
 
-  void _showLocationLoadingSnackBar() {
+  void _showLocationLoadingSnackBar(WidgetRef ref) {
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Row(
           children: [
-            SizedBox(
+            const SizedBox(
               width: 16,
               height: 16,
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
-            SizedBox(width: 8),
-            Text('Getting your current location...'),
+            const SizedBox(width: 8),
+            Text(
+                ref.l((localizations) => localizations.gettingCurrentLocation)),
           ],
         ),
-        duration: Duration(seconds: 2),
+        duration: const Duration(seconds: 2),
       ),
     );
   }
 
-  void _showLocationSuccessSnackBar(String address) {
+  void _showLocationSuccessSnackBar(String address, WidgetRef ref) {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.check_circle, color: Colors.white),
+            Icon(Icons.check_circle,
+                color: Theme.of(context).colorScheme.onSecondary),
             const SizedBox(width: 8),
-            Expanded(child: Text('Location found: $address')),
+            Expanded(
+                child: Text(ref
+                    .l((localizations) => localizations.locationFound)
+                    .replaceAll('{address}', address))),
           ],
         ),
-        backgroundColor: Colors.green,
+        backgroundColor: Theme.of(context).colorScheme.secondary,
         duration: const Duration(seconds: 3),
       ),
     );
   }
 
-  void _showLocationErrorSnackBar(String? error) {
+  void _showLocationErrorSnackBar(String? error, WidgetRef ref) {
     if (!mounted) return;
 
     final errorMessage =
-        error ?? 'Failed to get location. Please enter address manually.';
+        error ?? ref.l((localizations) => localizations.failedToGetLocation);
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
           children: [
-            const Icon(Icons.error_outline, color: Colors.white),
+            Icon(Icons.error_outline,
+                color: Theme.of(context).colorScheme.onError),
             const SizedBox(width: 8),
             Expanded(child: Text(errorMessage)),
           ],
         ),
-        backgroundColor: Colors.red,
+        backgroundColor: Theme.of(context).colorScheme.error,
         duration: const Duration(seconds: 4),
         action: SnackBarAction(
-          label: 'OK',
+          label: ref.l((localizations) => localizations.ok),
           onPressed: () => ScaffoldMessenger.of(context).hideCurrentSnackBar(),
-          textColor: Colors.white,
+          textColor: Theme.of(context).colorScheme.onError,
         ),
       ),
     );
   }
 
-  Widget _buildDeliveryInfoCard(DeliveryFeeNotifier deliveryNotifier) {
+  Widget _buildDeliveryInfoCard(
+      DeliveryFeeNotifier deliveryNotifier, WidgetRef ref) {
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.blue.withValues(alpha: 0.1),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
+        border: Border.all(
+            color:
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.local_shipping, size: 16, color: Colors.blue),
+              Icon(Icons.local_shipping,
+                  size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 4),
               Text(
-                'Delivery Information',
+                ref.l((localizations) => localizations.deliveryInformation),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Colors.blue[700],
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 4),
-          _buildDeliveryInfoRow('Distance:',
+          _buildDeliveryInfoRow(
+              ref.l((localizations) => localizations.distanceLabel),
               '${deliveryNotifier.distanceKm.toStringAsFixed(1)} km'),
           _buildDeliveryInfoRow(
-            'Delivery Fee:',
+            ref.l((localizations) => localizations.deliveryFeeLabel),
             deliveryNotifier.formattedDeliveryFee,
             isHighlighted: true,
           ),
@@ -517,14 +541,21 @@ class _CheckOutState extends ConsumerState<CheckOut> {
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+          style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context)
+                  .colorScheme
+                  .onSurface
+                  .withValues(alpha: 0.6)),
         ),
         Text(
           value,
           style: TextStyle(
             fontSize: 12,
             fontWeight: isHighlighted ? FontWeight.w600 : FontWeight.w500,
-            color: isHighlighted ? Colors.blue[700] : null,
+            color: isHighlighted
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).colorScheme.onSurface,
           ),
         ),
       ],
@@ -568,8 +599,10 @@ class _CheckOutState extends ConsumerState<CheckOut> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const AdaptiveAppBar(
-        title: Text('CheckOut'),
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      appBar: AdaptiveAppBar(
+        leading: SizedBox.shrink(),
+        title: Text(ref.l((localizations) => localizations.checkOutTitle)),
         elevation: 0,
       ),
       resizeToAvoidBottomInset: true,
@@ -581,46 +614,52 @@ class _CheckOutState extends ConsumerState<CheckOut> {
           final contentWidth = isMobile ? double.infinity : 500.0;
 
           return Center(
-            child: CloudCard(
-              // height: double.infinity,
-              // width: isMobile ? double.infinity : 600,
-              child: SingleChildScrollView(
-                padding: ResponsiveHelper.responsivePadding(context,
-                    small: 6, large: 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Product Step
-                    Text(ref.l((localizations) => localizations.products),
-                        style: headingMedium),
-                    const SizedBox(height: 8),
-                    Consumer(
-                      builder: (context, ref, child) {
-                        final cartItems = ref.watch(cartCheckoutProvider);
-                        if (cartItems.isNotEmpty) {
-                          return const CartProductWidget();
-                        } else {
-                          return const ProductWidget();
-                        }
-                      },
-                    ),
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: SizedBox(
+                width: isMobile ? double.infinity : 600,
+                child: CloudCard(
+                  // height: double.infinity,
+                  // width: isMobile ? double.infinity : 600,
+                  child: SingleChildScrollView(
+                    padding: ResponsiveHelper.responsivePadding(context,
+                        small: 12, large: 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Product Step
+                        Text(ref.l((localizations) => localizations.products),
+                            style: headingMedium),
+                        const SizedBox(height: 8),
+                        Consumer(
+                          builder: (context, ref, child) {
+                            final cartItems = ref.watch(cartCheckoutProvider);
+                            if (cartItems.isNotEmpty) {
+                              return const CartProductWidget();
+                            } else {
+                              return const ProductWidget();
+                            }
+                          },
+                        ),
 
-                    Text(ref.l((localizations) => localizations.confirm),
-                        style: headingMedium),
-                    const SizedBox(height: 8),
-                    _buildConfirmStep(deliveryNotifier, ref),
-                    const SizedBox(height: 16),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 50, right: 50),
-                      child: CloudButton(
-                        width: 150,
-                        isPrimary: true,
-                        name: ref
-                            .l((localizations) => localizations.confirmOrder),
-                        onPressed: () => _handleOrderConfirmation(ref),
-                      ),
+                        Text(ref.l((localizations) => localizations.confirm),
+                            style: headingMedium),
+                        const SizedBox(height: 8),
+                        _buildConfirmStep(deliveryNotifier, ref),
+                        const SizedBox(height: 16),
+                        Padding(
+                          padding: const EdgeInsets.only(left: 50, right: 50),
+                          child: CloudButton(
+                            width: 150,
+                            isPrimary: true,
+                            name: ref.l(
+                                (localizations) => localizations.confirmOrder),
+                            onPressed: () => _handleOrderConfirmation(ref),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -659,9 +698,12 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     // Order summary
     String orderSummary;
     if (cartItems.isNotEmpty) {
-      orderSummary = '1 order with ${cartItems.length} items';
+      orderSummary = ref
+          .l((localizations) => localizations.itemsOrder)
+          .replaceAll('{count}', '1')
+          .replaceAll('{itemCount}', '${cartItems.length}');
     } else {
-      orderSummary = '1 order with 1 item';
+      orderSummary = ref.l((localizations) => localizations.singleItemOrder);
     }
 
     // Checklist items
@@ -711,7 +753,7 @@ class _CheckOutState extends ConsumerState<CheckOut> {
                       IconButton(
                         icon: _buildLocationIcon(deliveryNotifier),
                         onPressed: () =>
-                            _handleLocationRequest(deliveryNotifier),
+                            _handleLocationRequest(deliveryNotifier, ref),
                         tooltip: ref.l((localizations) =>
                             localizations.useCurrentLocation),
                       ),
@@ -753,7 +795,7 @@ class _CheckOutState extends ConsumerState<CheckOut> {
             // Show delivery fee information
             if (deliveryNotifier.customerAddressAr != null ||
                 deliveryNotifier.distanceKm > 0)
-              _buildDeliveryInfoCard(deliveryNotifier),
+              _buildDeliveryInfoCard(deliveryNotifier, ref),
           ],
         ),
       ),
@@ -764,7 +806,8 @@ class _CheckOutState extends ConsumerState<CheckOut> {
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(
             children: [
-              const Icon(Icons.shopping_bag, color: Colors.green),
+              Icon(Icons.shopping_bag,
+                  color: Theme.of(context).colorScheme.secondary),
               const SizedBox(width: 8),
               Text(orderSummary,
                   style: const TextStyle(fontWeight: FontWeight.w500)),
@@ -773,15 +816,21 @@ class _CheckOutState extends ConsumerState<CheckOut> {
         ),
       ),
       _ChecklistItem(
-        label: 'Total Amount: ${totalAmount.toStringAsFixed(2)} EGP',
+        label: ref
+            .l((localizations) => localizations.totalAmountEGP)
+            .replaceAll('{amount}', totalAmount.toStringAsFixed(2)),
         isComplete: true,
         input: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(
             children: [
-              const Icon(Icons.payment, color: Colors.green),
+              Icon(Icons.payment,
+                  color: Theme.of(context).colorScheme.secondary),
               const SizedBox(width: 8),
-              Text('Total Amount: ${totalAmount.toStringAsFixed(2)} EGP',
+              Text(
+                  ref
+                      .l((localizations) => localizations.totalAmountEGP)
+                      .replaceAll('{amount}', totalAmount.toStringAsFixed(2)),
                   style: const TextStyle(
                       fontWeight: FontWeight.bold, fontSize: 16)),
             ],
@@ -796,28 +845,37 @@ class _CheckOutState extends ConsumerState<CheckOut> {
         Text(
             ref.l(
                 (localizations) => localizations.pleaseCompleteFollowingSteps),
-            style: headingMedium),
+            style: headingMedium.copyWith(
+                color: Theme.of(context).colorScheme.onSurface)),
         const SizedBox(height: 8),
         ...checklist.map((item) => _ChecklistTile(item: item)),
         const SizedBox(height: 16),
         Text(ref.l((localizations) => localizations.orderSummary),
-            style: headingMedium),
+            style: headingMedium.copyWith(
+                color: Theme.of(context).colorScheme.onSurface)),
         const Divider(),
         checkoutData.when(
           data: (value) => _buildSummaryRow(
+              context,
               ref.l((localizations) => localizations.productPrice),
-              '${value.docs[0]['price'].toStringAsFixed(2)} EGP'),
+              '${value.docs[0]['price'].toStringAsFixed(2)} ${ref.l((localizations) => localizations.egp)}'),
           loading: () => const CircularProgressIndicator(),
           error: (_, __) => const Text('Error loading product price'),
         ),
-        _buildSummaryRow(ref.l((localizations) => localizations.deliveryFee),
-            deliveryNotifier.formattedDeliveryFee),
-        _buildSummaryRow(ref.l((localizations) => localizations.distance),
+        _buildSummaryRow(
+            context,
+            ref.l((localizations) => localizations.deliveryFee),
+            deliveryNotifier.formattedDeliveryFee.replaceAll(
+                'EGP', ref.l((localizations) => localizations.egp))),
+        _buildSummaryRow(
+            context,
+            ref.l((localizations) => localizations.distance),
             '${deliveryNotifier.distanceKm.toStringAsFixed(1)} km'),
         const Divider(),
         _buildSummaryRow(
+          context,
           ref.l((localizations) => localizations.totalAmount),
-          '${totalAmount.toStringAsFixed(2)} EGP',
+          '${totalAmount.toStringAsFixed(2)} ${ref.l((localizations) => localizations.egp)}',
           isTotal: true,
         ),
       ],
@@ -852,13 +910,20 @@ class _ChecklistTile extends StatelessWidget {
               item.isComplete
                   ? Icons.check_circle
                   : Icons.radio_button_unchecked,
-              color: item.isComplete ? Colors.green : Colors.grey,
+              color: item.isComplete
+                  ? Theme.of(context).colorScheme.secondary
+                  : Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.5),
               size: 20,
             ),
             const SizedBox(width: 8),
             Text(item.label,
                 style: TextStyle(
-                  color: item.isComplete ? Colors.green : Colors.black,
+                  color: item.isComplete
+                      ? Theme.of(context).colorScheme.secondary
+                      : Theme.of(context).colorScheme.onSurface,
                   fontWeight: FontWeight.w500,
                 )),
           ],
@@ -872,7 +937,8 @@ class _ChecklistTile extends StatelessWidget {
             padding: const EdgeInsets.only(left: 28.0, bottom: 8),
             child: Text(
               item.errorText!,
-              style: const TextStyle(color: Colors.red, fontSize: 12),
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.error, fontSize: 12),
             ),
           ),
       ],
@@ -880,17 +946,26 @@ class _ChecklistTile extends StatelessWidget {
   }
 }
 
-Widget _buildSummaryRow(String label, String value, {bool isTotal = false}) {
+Widget _buildSummaryRow(BuildContext context, String label, String value,
+    {bool isTotal = false}) {
   return Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: isTotal ? headingMedium : bodyMedium),
+        Text(label,
+            style: isTotal
+                ? headingMedium.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface)
+                : bodyMedium.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface)),
         Text(
           value,
-          style:
-              isTotal ? headingMedium.copyWith(color: primaryColor) : bodyLarge,
+          style: isTotal
+              ? headingMedium.copyWith(
+                  color: Theme.of(context).colorScheme.surface)
+              : bodyLarge.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface),
         ),
       ],
     ),

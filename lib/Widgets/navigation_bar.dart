@@ -6,8 +6,6 @@ import '../providers/deep_link.dart';
 import '../ui/pages/discovery/discovery_page.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
-import '../ui/pages/search_page.dart';
-import 'text_styles.dart';
 import 'users.dart';
 
 class NaviBar extends StatefulWidget {
@@ -65,7 +63,7 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
     super.build(context);
     final theme = Theme.of(context);
 
-    return Scaffold(
+    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
       body: PageView(
         controller: _pageController,
         onPageChanged: _onPageChanged,
@@ -74,10 +72,10 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: theme.colorScheme.surface,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
+              color: theme.shadowColor.withValues(alpha: 0.08),
               blurRadius: 10,
               offset: const Offset(0, -5),
             ),
@@ -85,7 +83,7 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
         ),
         child: SafeArea(
           child: BottomNavyBar(
-            backgroundColor: primaryColor,
+            backgroundColor: theme.colorScheme.surface,
             curve: Curves.easeInOut,
             animationDuration: const Duration(milliseconds: 200),
             selectedIndex: _selectedPage,
@@ -108,24 +106,18 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
       icon: Icon(
         icon,
         size: 24,
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.primary,
       ),
       title: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,
+          color: Theme.of(context).colorScheme.onSurface,
         ),
       ),
-      activeColor: Colors.white,
+      activeColor: Theme.of(context).colorScheme.primary,
       textAlign: TextAlign.center,
     );
   }
 }
-
-
-
-
-
-
-

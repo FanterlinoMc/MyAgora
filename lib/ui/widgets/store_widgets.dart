@@ -1,6 +1,7 @@
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
-import 'package:shimmer/shimmer.dart';
+
+import '../../Widgets/shimmer_loading.dart';
 
 class StoreImage extends StatelessWidget {
   final String url;
@@ -19,10 +20,10 @@ class StoreImage extends StatelessWidget {
           cache: true,
           loadStateChanged: (state) {
             if (state.extendedImageLoadState == LoadState.loading) {
-              return Shimmer.fromColors(
-                baseColor: Colors.grey[300]!,
-                highlightColor: Colors.grey[100]!,
-                child: Container(color: Colors.white),
+              return ThemedShimmer(
+                child: Container(
+                  color: Theme.of(context).colorScheme.surfaceVariant,
+                ),
               );
             }
             return null;
@@ -45,12 +46,14 @@ class EmptyStores extends StatelessWidget {
           Icon(
             Icons.store_outlined,
             size: 64,
-            color: Colors.grey[400],
+            color: Theme.of(context).colorScheme.outline,
           ),
           const SizedBox(height: 16),
           Text(
             'No Stores Available',
-            style: Theme.of(context).textTheme.titleLarge,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
           ),
         ],
       ),
@@ -63,29 +66,23 @@ class LoadingStores extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Shimmer.fromColors(
-      baseColor: Colors.grey[300]!,
-      highlightColor: Colors.grey[100]!,
+    return ThemedShimmer(
       child: GridView.builder(
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.all(16),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,
           childAspectRatio: 0.7,
-          crossAxisSpacing: 8,
-          mainAxisSpacing: 8,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
         ),
         itemCount: 6,
-        itemBuilder: (_, __) => Card(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+        itemBuilder: (context, index) => Container(
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceVariant,
+            borderRadius: BorderRadius.circular(16),
           ),
         ),
       ),
     );
   }
 }
-
-
-
-
-

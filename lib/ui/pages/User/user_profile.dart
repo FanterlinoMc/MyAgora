@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Widgets/card.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,7 +9,6 @@ import '../../../Widgets/adaptive_appbar.dart';
 import '../../../Widgets/button.dart';
 import '../../../Widgets/coming_soon.dart';
 import '../../../Widgets/text_styles.dart';
-import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
 
@@ -34,7 +34,7 @@ class UserProfile extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: Consumer(builder: (context, ref, child) {
         final user = ref.watch(getUserInfo);
 
@@ -42,11 +42,7 @@ class UserProfile extends ConsumerWidget {
           data: (DocumentSnapshot value) {
             return _buildProfileContent(context, value, theme, ref);
           },
-          loading: () => const Center(
-            child: CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF6366F1)),
-            ),
-          ),
+          loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, stack) => Center(
             child: CloudButton(
               isPrimary: false,
@@ -67,15 +63,28 @@ class UserProfile extends ConsumerWidget {
         final isSmall = width <= 350;
         return CustomScrollView(
           slivers: [
-            const AdaptiveSliverAppBar(),
+            AdaptiveSliverAppBar(
+              actions: [
+                IconButton(
+                  onPressed: () {
+                    context.push('/Settings');
+                  },
+                  icon: Icon(Icons.settings),
+                )
+              ],
+            ),
             SliverToBoxAdapter(
               child: Transform.translate(
                 offset: const Offset(0, -60),
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: isSmall ? 6 : 20),
+                  padding: EdgeInsets.symmetric(
+                      horizontal: isSmall ? 6 : 20,
+                      vertical: isSmall ? 30 : 35),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      SizedBox(height: isSmall ? 16 : 32),
+                      SizedBox(height: isSmall ? 10 : 20),
                       _buildProfileHeader(context, value, theme, isSmall),
                       SizedBox(height: isSmall ? 16 : 32),
                       _buildActionButtons(context, ref, isSmall),
@@ -83,38 +92,6 @@ class UserProfile extends ConsumerWidget {
                       _buildActivitySection(context, theme, ref, isSmall),
                       SizedBox(height: isSmall ? 10 : 20),
                       // Sign Out Button
-                      Consumer(
-                        builder: (context, ref, _) {
-                          return Padding(
-                            padding: EdgeInsets.only(top: isSmall ? 12 : 24.0),
-                            child: ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.redAccent,
-                                foregroundColor: Colors.white,
-                                minimumSize: Size.fromHeight(isSmall ? 36 : 48),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                              ),
-                              icon: const Icon(Icons.logout),
-                              label: Text(
-                                ref.l((localizations) => localizations.signOut),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.bold),
-                              ),
-                              onPressed: () async {
-                                final signInProvider =
-                                    ref.read(signInWithGoogleProvider);
-                                await signInProvider.signOut();
-                                if (context.mounted) {
-                                  Navigator.of(context).pushNamedAndRemoveUntil(
-                                      '/', (route) => false);
-                                }
-                              },
-                            ),
-                          );
-                        },
-                      ),
                     ],
                   ),
                 ),
@@ -128,38 +105,14 @@ class UserProfile extends ConsumerWidget {
 
   Widget _buildProfileHeader(BuildContext context, DocumentSnapshot value,
       ThemeData theme, bool isSmall) {
-    return Container(
-      padding: EdgeInsets.all(isSmall ? 12 : 24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(isSmall ? 14 : 24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: isSmall ? 10 : 20,
-            offset: const Offset(0, 8),
-            spreadRadius: 0,
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Container(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: Colors.white,
-                width: isSmall ? 2 : 4,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: lightGreenBackground.withValues(alpha: 0.3),
-                  blurRadius: isSmall ? 10 : 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: ClipOval(
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return CloudCard(
+      child: Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: Column(
+          children: [
+            ClipOval(
               child: ExtendedImage.network(
                 value['photoUrl'],
                 width: ResponsiveHelper.responsiveValue(context, 60, 100),
@@ -173,111 +126,99 @@ class UserProfile extends ConsumerWidget {
                       height:
                           ResponsiveHelper.responsiveValue(context, 60, 100),
                       decoration: BoxDecoration(
-                        color: Colors.grey[200],
+                        color: theme.colorScheme.surfaceVariant,
                         shape: BoxShape.circle,
                       ),
                       child: const Center(
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(Color(0xFF6366F1)),
-                        ),
-                      ),
+                          child: CircularProgressIndicator(strokeWidth: 2)),
                     );
                   }
                   return null;
                 },
               ),
             ),
-          ),
-          SizedBox(height: isSmall ? 8 : 16),
-          Text(
-            value['userName'],
-            style: headingLarge.copyWith(
-              fontSize: ResponsiveHelper.fontSize(context, 16, 24),
-              fontWeight: FontWeight.w700,
-              color: const Color(0xFF1F2937),
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          SizedBox(height: isSmall ? 4 : 8),
-          Container(
-            padding: EdgeInsets.symmetric(
-                horizontal: isSmall ? 8 : 12, vertical: isSmall ? 3 : 6),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF3F4F6),
-              borderRadius: BorderRadius.circular(isSmall ? 12 : 20),
-            ),
-            child: Text(
-              value['email'],
-              style: bodyLarge.copyWith(
-                color: const Color(0xFF6B7280),
-                fontSize: ResponsiveHelper.fontSize(context, 10, 14),
+            SizedBox(height: isSmall ? 8 : 16),
+            Text(
+              value['userName'],
+              style: headingLarge.copyWith(
+                fontSize: ResponsiveHelper.fontSize(context, 16, 24),
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.onSurface,
               ),
-              textDirection: TextDirection.ltr,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-          ),
-        ],
+            SizedBox(height: isSmall ? 4 : 8),
+            Container(
+              padding: EdgeInsets.symmetric(
+                  horizontal: isSmall ? 8 : 12, vertical: isSmall ? 3 : 6),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceVariant,
+                borderRadius: BorderRadius.circular(isSmall ? 12 : 20),
+              ),
+              child: Text(
+                value['email'],
+                style: bodyLarge.copyWith(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                  fontSize: ResponsiveHelper.fontSize(context, 10, 14),
+                ),
+                textDirection: TextDirection.ltr,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildActionButtons(
       BuildContext context, WidgetRef ref, bool isSmall) {
-    return Container(
-      padding: EdgeInsets.all(isSmall ? 10 : 20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(isSmall ? 10 : 20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: isSmall ? 5 : 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: isSmall ? 8 : 16,
-            runSpacing: isSmall ? 8 : 16,
-            children: [
-              _ActionButton(
-                context: context,
-                icon: Icons.favorite_outline,
-                label: ref.l((localizations) => localizations.favorite),
-                color: const Color(0xFFEF4444),
-                onTap: () => _showComingSoon(context),
-              ),
-              _ActionButton(
-                context: context,
-                icon: Icons.shopping_bag_outlined,
-                label: ref.l((localizations) => localizations.orders),
-                color: const Color(0xFF6366F1),
-                onTap: () => context.push('/UserOrders'),
-              ),
-              _ActionButton(
-                context: context,
-                icon: Icons.shopping_cart_outlined,
-                label: ref.l((localizations) => localizations.cart),
-                color: const Color(0xFFF59E0B),
-                onTap: () => context.push('/CartPage'),
-              ),
-              _ActionButton(
-                context: context,
-                icon: Icons.chat_bubble_outline,
-                label: ref.l((localizations) => localizations.chats),
-                color: const Color(0xFF10B981),
-                onTap: () => context.go('/ChatList'),
-              ),
-            ],
-          ),
-        ],
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return CloudCard(
+      child: Padding(
+        padding: const EdgeInsets.all(10.0),
+        child: Column(
+          children: [
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: isSmall ? 8 : 16,
+              runSpacing: isSmall ? 8 : 16,
+              children: [
+                _ActionButton(
+                  context: context,
+                  icon: Icons.favorite_outline,
+                  label: ref.l((localizations) => localizations.favorite),
+                  color: cs.error,
+                  onTap: () => context.push('/FavoritePage'),
+                ),
+                _ActionButton(
+                  context: context,
+                  icon: Icons.shopping_bag_outlined,
+                  label: ref.l((localizations) => localizations.orders),
+                  color: cs.primary,
+                  onTap: () => context.push('/UserOrders'),
+                ),
+                _ActionButton(
+                  context: context,
+                  icon: Icons.shopping_cart_outlined,
+                  label: ref.l((localizations) => localizations.cart),
+                  color: cs.tertiary,
+                  onTap: () => context.push('/CartPage'),
+                ),
+                _ActionButton(
+                  context: context,
+                  icon: Icons.chat_bubble_outline,
+                  label: ref.l((localizations) => localizations.chats),
+                  color: cs.secondary,
+                  onTap: () => context.go('/ChatList'),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -291,34 +232,26 @@ class UserProfile extends ConsumerWidget {
 
   Widget _buildActivitySection(
       BuildContext context, ThemeData theme, WidgetRef ref, bool isSmall) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(isSmall ? 10 : 20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: isSmall ? 5 : 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return CloudCard(
       child: Padding(
         padding: EdgeInsets.all(isSmall ? 12 : 24),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Row(
               children: [
                 Container(
                   padding: EdgeInsets.all(isSmall ? 4 : 8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                    color: cs.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(isSmall ? 6 : 12),
                   ),
                   child: Icon(
                     Icons.history,
-                    color: const Color(0xFF6366F1),
+                    color: cs.primary,
                     size: ResponsiveHelper.responsiveValue(context, 14, 20),
                   ),
                 ),
@@ -330,7 +263,7 @@ class UserProfile extends ConsumerWidget {
                     style: headingMedium.copyWith(
                       fontSize: ResponsiveHelper.fontSize(context, 13, 18),
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF1F2937),
+                      color: theme.colorScheme.onSurface,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -342,10 +275,10 @@ class UserProfile extends ConsumerWidget {
             Container(
               padding: EdgeInsets.all(isSmall ? 16 : 32),
               decoration: BoxDecoration(
-                color: const Color(0xFFF9FAFB),
+                color: theme.colorScheme.surface,
                 borderRadius: BorderRadius.circular(isSmall ? 8 : 16),
                 border: Border.all(
-                  color: const Color(0xFFE5E7EB),
+                  color: theme.dividerColor,
                   width: 1,
                 ),
               ),
@@ -354,14 +287,14 @@ class UserProfile extends ConsumerWidget {
                   Icon(
                     Icons.inbox_outlined,
                     size: ResponsiveHelper.responsiveValue(context, 28, 48),
-                    color: Colors.grey[400],
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                   ),
                   SizedBox(
                       height: ResponsiveHelper.responsiveValue(context, 8, 16)),
                   Text(
                     ref.l((localizations) => localizations.noMessages),
                     style: bodyLarge.copyWith(
-                      color: const Color(0xFF6B7280),
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
                       fontSize: ResponsiveHelper.fontSize(context, 11, 16),
                     ),
                     textAlign: TextAlign.center,
@@ -371,7 +304,7 @@ class UserProfile extends ConsumerWidget {
                   Text(
                     ref.l((localizations) => localizations.loading),
                     style: bodySmall.copyWith(
-                      color: const Color(0xFF9CA3AF),
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                       fontSize: ResponsiveHelper.fontSize(context, 9, 14),
                     ),
                     textAlign: TextAlign.center,

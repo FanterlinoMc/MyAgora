@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'card.dart';
-import 'text_styles.dart';
 
 class CloudButton extends StatelessWidget {
   final String name;
@@ -27,30 +26,56 @@ class CloudButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Size size = MediaQuery.of(context).size;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
 
     return Padding(
       padding: const EdgeInsets.only(right: 5, left: 5),
       child: CloudCard(
-        child: ElevatedButton(
-          onPressed: onPressed,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: isPrimary ? primaryColor : cardColor,
-            foregroundColor: isPrimary ? Colors.white : primaryColor,
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 32),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(30),
-              side: isPrimary
-                  ? BorderSide.none
-                  : const BorderSide(color: lightGreenBackground, width: 2),
+        child: OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              backgroundColor:
+                  isPrimary ? colorScheme.primary : colorScheme.surface,
+              foregroundColor:
+                  isPrimary ? colorScheme.onPrimary : colorScheme.primary,
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 32),
+              shape: RoundedRectangleBorder(
+                borderRadius: borderRadius ?? BorderRadius.circular(0),
+                side: isPrimary
+                    ? BorderSide.none
+                    : BorderSide(
+                        color: colorScheme.primary.withValues(alpha: 0.25),
+                        width: 2),
+              ),
+              elevation: isPrimary ? 2 : 0,
             ),
-            elevation: isPrimary ? 5 : 0,
-            shadowColor: primaryColor.withValues(alpha: 0.3),
-          ),
-          child: Text(name,
-              style:
-                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        ),
+            onPressed: onPressed,
+            child: Text(name)),
+        // child: ElevatedButton(
+        // onPressed: onPressed,
+        // style: ElevatedButton.styleFrom(
+        // backgroundColor:
+        // isPrimary ? colorScheme.primary : colorScheme.surface,
+        // foregroundColor:
+        // isPrimary ? colorScheme.onPrimary : colorScheme.primary,
+        // padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 32),
+        // shape: RoundedRectangleBorder(
+        // borderRadius: BorderRadius.circular(30),
+        // side: isPrimary
+        // ? BorderSide.none
+        // : BorderSide(
+        // color: colorScheme.primary.withValues(alpha: 0.25),
+        // width: 2,
+        // ),
+        // ),
+        // elevation: isPrimary ? 2 : 0,
+        // shadowColor: colorScheme.primary.withValues(alpha: 0.2),
+        // ),
+        // child: Text(name,
+        // style: theme.textTheme.labelLarge?.copyWith(
+        // fontWeight: FontWeight.bold,
+        // )),
+        // ),
       ),
     );
   }

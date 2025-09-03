@@ -1,10 +1,11 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:clowdstores/Widgets/card.dart';
+import 'package:clowdstores/Widgets/shimmer_loading.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:lottie/lottie.dart';
-import 'package:shimmer/shimmer.dart';
 import 'package:video_player/video_player.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
@@ -129,11 +130,13 @@ class _FeedPostState extends ConsumerState<FeedPost> {
                   );
                   router.routeSates();
                   if (context.mounted) {
-
                     context.push('/ProfileView');
-
                   }
-                  _videoController!.pause();
+                  // Safely pause video controller if it exists and is initialized
+                  if (_videoController != null &&
+                      _videoController!.value.isInitialized) {
+                    _videoController!.pause();
+                  }
                 },
                 child: Hero(
                   tag: 'profile-${widget.post.postId}',
@@ -143,11 +146,28 @@ class _FeedPostState extends ConsumerState<FeedPost> {
                   ),
                 ),
               ),
-              title: Text(widget.post.storeName,
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: const Text('2h ago'), // TODO: Format timestamp
+              title: Text(
+                widget.post.storeName,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
+              subtitle: Text(
+                DateFormat('MMM d, yyyy')
+                    .format(widget.post.onCreated.toDate()),
+                style: TextStyle(
+                  color:
+                      Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                ),
+              ),
               trailing: IconButton(
-                  icon: const Icon(Icons.more_horiz), onPressed: () {}),
+                icon: Icon(
+                  Icons.more_horiz,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+                onPressed: () {},
+              ),
             ),
             // Media
             Stack(
@@ -189,10 +209,14 @@ class _FeedPostState extends ConsumerState<FeedPost> {
                               child: (_videoController != null &&
                                       _videoController!.value.isInitialized)
                                   ? VideoPlayer(_videoController!)
-                                  : Shimmer.fromColors(
-                                      baseColor: Colors.grey[300]!,
-                                      highlightColor: Colors.grey[100]!,
-                                      child: Container(color: Colors.grey[300]),
+                                  : ThemedShimmer(
+                                      child: Container(
+                                        width: double.infinity,
+                                        height: double.infinity,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .surfaceVariant,
+                                      ),
                                     ),
                             ),
                           ),
@@ -206,11 +230,14 @@ class _FeedPostState extends ConsumerState<FeedPost> {
                           child: CachedNetworkImage(
                             imageUrl: widget.post.postImage,
                             fit: BoxFit.cover,
-                            placeholder: (context, url) => Shimmer.fromColors(
-                              baseColor: Colors.grey[300]!,
-                              highlightColor: Colors.grey[100]!,
+                            placeholder: (context, url) => ThemedShimmer(
                               child: Container(
-                                  height: 400, color: Colors.grey[300]),
+                                width: double.infinity,
+                                height: size.height / 1.5,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .surfaceVariant,
+                              ),
                             ),
                             errorWidget: (context, url, error) =>
                                 const Icon(Icons.broken_image),
@@ -238,7 +265,7 @@ class _FeedPostState extends ConsumerState<FeedPost> {
                                 _videoController!.value.volume == 0.0)
                             ? Icons.volume_off
                             : Icons.volume_up,
-                        color: Colors.black,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                       onPressed: () {
                         if (_videoController != null &&
@@ -263,27 +290,35 @@ class _FeedPostState extends ConsumerState<FeedPost> {
               child: Row(
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.favorite_border, color: Colors.red),
+                    icon: Icon(Icons.favorite_border,
+                        color: Theme.of(context).colorScheme.error),
                     onPressed: () {
                       // ref.read(likeProvider(widget.post.postId).notifier).
                       // !isLiked;
                     },
                   ),
                   IconButton(
-                    icon: const Icon(Icons.comment_outlined),
+                    icon: Icon(Icons.comment_outlined,
+                        color: Theme.of(context).colorScheme.onSurface),
                     onPressed: () {
-                      // TODO: Open comments
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Comments coming soon')),
+                      );
                     },
                   ),
                   IconButton(
-                    icon: const Icon(Icons.send_outlined),
+                    icon: Icon(Icons.send_outlined,
+                        color: Theme.of(context).colorScheme.onSurface),
                     onPressed: () {
-                      // TODO: Share
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Share coming soon')),
+                      );
                     },
                   ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.bookmark),
+                    icon: Icon(Icons.bookmark,
+                        color: Theme.of(context).colorScheme.onSurface),
                     onPressed: () {
                       // ref.read(saveProvider(widget.post.postId).notifier).
                       // !isSaved;
@@ -297,7 +332,11 @@ class _FeedPostState extends ConsumerState<FeedPost> {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text('Liked by 123 people',
                     style: TextStyle(
-                        color: Colors.grey[700], fontWeight: FontWeight.w500))),
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: 0.7),
+                        fontWeight: FontWeight.w500))),
             // Caption
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -311,17 +350,28 @@ class _FeedPostState extends ConsumerState<FeedPost> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: GestureDetector(
                 onTap: () {
-                  // TODO: Open all comments
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('All comments coming soon')),
+                  );
                 },
                 child: Text('View all 12 comments',
-                    style: TextStyle(color: Colors.grey[600])),
+                    style: TextStyle(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: 0.6))),
               ),
             ),
             // Timestamp
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Text('2 hours ago',
-                  style: TextStyle(color: Colors.grey[500], fontSize: 12)),
+                  style: TextStyle(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: 0.5),
+                      fontSize: 12)),
             ),
           ],
         ),
@@ -345,11 +395,12 @@ class _ExpandableTextState extends State<ExpandableText> {
   @override
   Widget build(BuildContext context) {
     final textSpan = TextSpan(
-        text: widget.text, style: const TextStyle(color: Colors.black));
+        text: widget.text,
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurface));
     final tp = TextPainter(
       text: textSpan,
       maxLines: widget.maxLines,
-      textDirection: TextDirection.ltr,
+      textDirection: Directionality.of(context),
     )..layout(maxWidth: MediaQuery.of(context).size.width - 32);
     final isOverflow = tp.didExceedMaxLines;
 
@@ -366,18 +417,12 @@ class _ExpandableTextState extends State<ExpandableText> {
             },
             child: Text(
               expanded ? 'See less' : 'See more',
-              style: const TextStyle(
-                  color: Colors.blue, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.bold),
             ),
           ),
       ],
     );
   }
 }
-
-
-
-
-
-
-

@@ -321,11 +321,13 @@ class CloudStreams {
         .collection('Like')
         .snapshots();
   }
+
+  // Favorites for current user
+  Stream<QuerySnapshot<Map<String, dynamic>>> getFavorites() async* {
+    yield* _firestore
+        .collection('Favorites')
+        .doc(uid)
+        .collection('Products')
+        .snapshots();
+  }
 }
-
-
-
-
-
-
-

@@ -35,7 +35,7 @@ class NotificationBadge extends ConsumerWidget {
               child: Container(
                 padding: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
-                  color: color ?? Colors.red,
+                  color: color ?? Theme.of(context).colorScheme.error,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 constraints: const BoxConstraints(
@@ -44,8 +44,8 @@ class NotificationBadge extends ConsumerWidget {
                 ),
                 child: Text(
                   count > 99 ? '99+' : count.toString(),
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onError,
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                   ),
@@ -61,10 +61,3 @@ class NotificationBadge extends ConsumerWidget {
     );
   }
 }
-
-
-
-
-
-
-

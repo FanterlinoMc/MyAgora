@@ -14,11 +14,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "282936097128-82bqug4cpjet7n27o1vlmogpavv6rr8e.apps.googleusercontent.com",
+          "client_id": "282936097128-p3t7ovsk8qieul1hrku0ad3co4fto4cg.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.believers.cloudestores",
-            "certificate_hash": "466637a8e1ff8d729c50d375acad91b68a9352f2"
+            "certificate_hash": "de7fdaf96ce4a21f9a27d29a5ecd1d54eec5dbaf"
           }
         },
         {

@@ -48,7 +48,9 @@ class HomeColumnView extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                ref.l((localizations) => localizations.welcomeToClowdStores ?? 'Welcome to ClowdStores'),
+                                ref.l((localizations) =>
+                                    localizations.welcomeToClowdStores ??
+                                    'Welcome to ClowdStores'),
                                 style: theme.textTheme.headlineMedium?.copyWith(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,
@@ -56,7 +58,9 @@ class HomeColumnView extends ConsumerWidget {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                ref.l((localizations) => localizations.shopWorldsBestBrands ?? 'Shop the world\'s best brands'),
+                                ref.l((localizations) =>
+                                    localizations.shopWorldsBestBrands ??
+                                    'Shop the world\'s best brands'),
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   color: Colors.white70,
                                 ),
@@ -78,7 +82,9 @@ class HomeColumnView extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(16),
                 child: TextField(
                   decoration: InputDecoration(
-                    hintText: ref.l((localizations) => localizations.searchForProductsBrandsCategories ?? 'Search for products, brands, categories...'),
+                    hintText: ref.l((localizations) =>
+                        localizations.searchForProductsBrandsCategories ??
+                        'Search for products, brands, categories...'),
                     prefixIcon: const Icon(Icons.search),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -94,7 +100,8 @@ class HomeColumnView extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               child: Text(
-                ref.l((localizations) => localizations.categories ?? 'Categories'),
+                ref.l((localizations) =>
+                    localizations.categories ?? 'Categories'),
                 style: theme.textTheme.titleLarge
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
@@ -107,8 +114,9 @@ class HomeColumnView extends ConsumerWidget {
                 children: [
                   _CategoryCard(
                     icon: Icons.pets_outlined,
-                    label: ref.l((localizations) => localizations.pets ?? 'Pets'),
-                    color: Colors.tealAccent,
+                    label:
+                        ref.l((localizations) => localizations.pets ?? 'Pets'),
+                    color: Theme.of(context).colorScheme.tertiary,
                     onTap: () {
                       showDialog(
                         context: context,
@@ -118,8 +126,9 @@ class HomeColumnView extends ConsumerWidget {
                   ),
                   _CategoryCard(
                     icon: Icons.local_offer_outlined,
-                    label: ref.l((localizations) => localizations.hotAndNew ?? 'Hot & New'),
-                    color: Colors.greenAccent,
+                    label: ref.l((localizations) =>
+                        localizations.hotAndNew ?? 'Hot & New'),
+                    color: Theme.of(context).colorScheme.secondary,
                     onTap: () {
                       showDialog(
                         context: context,
@@ -129,10 +138,12 @@ class HomeColumnView extends ConsumerWidget {
                   ),
                   _CategoryCard(
                     icon: Icons.checkroom_outlined,
-                    label: ref.l((localizations) => localizations.fashion ?? 'Fashion'),
-                    color: Colors.pinkAccent,
+                    label: ref.l(
+                        (localizations) => localizations.fashion ?? 'Fashion'),
+                    color: Theme.of(context).colorScheme.primary,
                     onTap: () {
-                      router.chanageRandomString(ref.l((localizations) => localizations.fashion ?? 'Fashion'));
+                      router.chanageRandomString(ref.l((localizations) =>
+                          localizations.fashion ?? 'Fashion'));
                       router.routeSates();
                       if (context.mounted) {
                         context.push('/Categories');
@@ -141,10 +152,12 @@ class HomeColumnView extends ConsumerWidget {
                   ),
                   _CategoryCard(
                     icon: Icons.phone_android_outlined,
-                    label: ref.l((localizations) => localizations.techStores ?? 'Tech Stores'),
-                    color: Colors.blueAccent,
+                    label: ref.l((localizations) =>
+                        localizations.techStores ?? 'Tech Stores'),
+                    color: Theme.of(context).colorScheme.primary,
                     onTap: () {
-                      router.chanageRandomString(ref.l((localizations) => localizations.techStores ?? 'Tech Stores'));
+                      router.chanageRandomString(ref.l((localizations) =>
+                          localizations.techStores ?? 'Tech Stores'));
                       router.routeSates();
                       if (context.mounted) {
                         context.push('/Categories', extra: 'Tech Stores');
@@ -153,10 +166,12 @@ class HomeColumnView extends ConsumerWidget {
                   ),
                   _CategoryCard(
                     icon: Icons.local_movies_outlined,
-                    label: ref.l((localizations) => localizations.cinema ?? 'Cinema'),
-                    color: Colors.amber,
+                    label: ref
+                        .l((localizations) => localizations.cinema ?? 'Cinema'),
+                    color: Theme.of(context).colorScheme.tertiary,
                     onTap: () {
-                      router.chanageRandomString(ref.l((localizations) => localizations.cinema ?? 'Cinema'));
+                      router.chanageRandomString(ref.l(
+                          (localizations) => localizations.cinema ?? 'Cinema'));
                       router.routeSates();
                       if (context.mounted) {
                         context.push('/Categories', extra: 'Cinema');
@@ -173,7 +188,8 @@ class HomeColumnView extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    ref.l((localizations) => localizations.featured ?? 'Featured'),
+                    ref.l((localizations) =>
+                        localizations.featured ?? 'Featured'),
                     style: theme.textTheme.titleLarge
                         ?.copyWith(fontWeight: FontWeight.bold),
                   ),
@@ -218,7 +234,10 @@ class HomeColumnView extends ConsumerWidget {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        ref.l((localizations) => localizations.featuredProduct ?? 'Featured Product')
+                                        ref
+                                            .l((localizations) =>
+                                                localizations.featuredProduct ??
+                                                'Featured Product')
                                             .replaceAll(
                                                 '{index}', '${index + 1}'),
                                         style: theme.textTheme.titleMedium
@@ -228,7 +247,10 @@ class HomeColumnView extends ConsumerWidget {
                                       ),
                                       const SizedBox(height: 8),
                                       Text(
-                                        ref.l((localizations) => localizations.amazingDealOnTopBrands ?? 'Amazing deal on top brands'),
+                                        ref.l((localizations) =>
+                                            localizations
+                                                .amazingDealOnTopBrands ??
+                                            'Amazing deal on top brands'),
                                         style: theme.textTheme.bodyMedium,
                                       ),
                                     ],

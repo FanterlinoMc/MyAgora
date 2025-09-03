@@ -22,7 +22,7 @@ class ProfileRadio extends ConsumerWidget {
       data: (value) => SpeedDial(
         icon: Icons.menu,
         activeIcon: Icons.close,
-        backgroundColor: Theme.of(context).primaryColor,
+        backgroundColor: Theme.of(context).colorScheme.primary,
         children: [
           SpeedDialChild(
             child: const Icon(Icons.dashboard),

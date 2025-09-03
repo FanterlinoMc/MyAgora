@@ -6,11 +6,86 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../Data/fire_store_streams.dart';
 import '../../../../Data/firestore_service.dart';
-import '../../../../Widgets/card.dart';
 import '../../../../Widgets/text_styles.dart';
 import '../../../../helpers/change_notifiiers.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../helpers/streams_providers.dart';
+
+class ResponsiveCard extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+
+  const ResponsiveCard({super.key, required this.child, this.onTap});
+
+  @override
+  State<ResponsiveCard> createState() => _ResponsiveCardState();
+}
+
+class _ResponsiveCardState extends State<ResponsiveCard> {
+  bool _hovering = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    Matrix4 transformValue;
+    if (_pressed) {
+      transformValue = Matrix4.identity()..scale(0.98);
+    } else if (_hovering) {
+      transformValue = Matrix4.identity()..scale(1.02);
+    } else {
+      transformValue = Matrix4.identity();
+    }
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovering = true),
+      onExit: (_) => setState(() => _hovering = false),
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: theme.colorScheme.shadow.withOpacity(0.1),
+                blurRadius: _hovering ? 18 : 8,
+                offset: const Offset(0, 4),
+              ),
+            ],
+            border: Border.all(
+              color: _hovering
+                  ? theme.colorScheme.primary.withOpacity(0.3)
+                  : theme.colorScheme.outline.withOpacity(0.1),
+              width: 1.5,
+            ),
+          ),
+          transform: transformValue,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              splashColor: theme.colorScheme.primary.withOpacity(0.1),
+              highlightColor: Colors.transparent,
+              onTap: widget.onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(12.0),
+                child: IntrinsicHeight(
+                  child: widget.child,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class ProductGrid extends ConsumerWidget {
   final List<DocumentSnapshot> products;
@@ -50,12 +125,18 @@ class ProductGrid extends ConsumerWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.search_off_outlined, size: 48, color: Colors.grey),
+            Icon(
+              Icons.search_off_outlined,
+              size: 64,
+              color: Theme.of(context).colorScheme.outline,
+            ),
             const SizedBox(height: 16),
             Text(
               ref.l((localizations) =>
                   localizations.noProductsFound ?? 'No valid products found'),
-              style: const TextStyle(fontSize: 16, color: Colors.grey),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
             ),
           ],
         ),
@@ -74,10 +155,10 @@ class ProductGrid extends ConsumerWidget {
             shrinkWrap: false,
             physics: const AlwaysScrollableScrollPhysics(),
             gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-              maxCrossAxisExtent: size.width < 400 ? 250 : 220,
-              mainAxisSpacing: size.width < 400 ? 15 : 12.0,
-              crossAxisSpacing: size.width < 400 ? 15 : 12.0,
-              childAspectRatio: size.width < 400 ? 0.51 : 0.70,
+              maxCrossAxisExtent: _getMaxCrossAxisExtent(size.width),
+              mainAxisSpacing: _getMainAxisSpacing(size.width),
+              crossAxisSpacing: _getCrossAxisSpacing(size.width),
+              childAspectRatio: _getChildAspectRatio(size.width),
             ),
             itemCount: validProducts.length,
             itemBuilder: (context, index) =>
@@ -103,263 +184,421 @@ class ProductGrid extends ConsumerWidget {
     // Create unique hero tag by combining photoUrl and productId
     final uniqueHeroTag = '${photoUrl}_${productId}_${doc.id}';
 
-    return CloudCard(
-      child: InkWell(
-        onTap: () {
-          final router = ref.read(cacheState);
-          router.chanageCollectionName(storeId);
-          router.chanageDocId(productId);
-          router.routeSates();
-          if (context.mounted) {
-            context.push('/DetaliPage');
-          }
-        },
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // Product Image
-            Expanded(
-              flex: size.width < 400 ? 6 : 8,
-              child: Hero(
-                tag: uniqueHeroTag,
-                child: Container(
-                  height: 200,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    borderRadius:
-                        const BorderRadius.vertical(top: Radius.circular(12)),
-                    image: DecorationImage(
-                      image: ExtendedNetworkImageProvider(
-                        photoUrl,
-                        cache: true,
-                      ),
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            // const Spacer(),
-            // Product Details
-            Expanded(
-              flex: 3,
-              child: Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // Product Name
-                    Text(
-                      productName,
-                      style: cardTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Store Name
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.store_outlined,
-                          size: 12,
-                          color: Colors.blue,
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          flex: 2,
-                          child: Text(
-                            storeName,
-                            style: bodySmall.copyWith(color: Colors.blue),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    //    const Spacer(),
-
-                    // Price and Add to Cart
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          flex: 2,
-                          child: Text(
-                            '$price EGP',
-                            style: bodyMedium.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: appBarColor,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        ElevatedButton(
-                          onPressed: () {
-                            _handleAddToCart(context, doc, ref);
-                            // Add to cart functionality
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: appBarColor,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 4),
-                            minimumSize: const Size(0, 28),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          child: const Text(
-                            'Add to Cart',
-                            style: TextStyle(fontSize: 10),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // Helper method to safely convert any value to string
-  String _convertToString(dynamic value) {
-    if (value == null) return '';
-    if (value is String) return value;
-    if (value is int) return value.toString();
-    if (value is double) return value.toString();
-    return value.toString();
-  }
-
-  Widget _buildCartSummary(BuildContext context, WidgetRef ref) {
-    return Consumer(
-      builder: (context, ref, child) {
-        final cartNotifier = ref.watch(cartNotifer);
-
-        // Check if cart has items by looking at the cart state
-        final hasItems = cartNotifier.productName.isNotEmpty;
-
-        if (!hasItems) {
-          return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final onSurface = theme.colorScheme.onSurface;
+    return ResponsiveCard(
+      onTap: () {
+        final router = ref.read(cacheState);
+        router.chanageCollectionName(storeId);
+        router.chanageDocId(productId);
+        router.routeSates();
+        if (context.mounted) {
+          context.push('/DetaliPage');
         }
-
-        return Container(
-          margin: const EdgeInsets.all(16),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: appBarColor,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.1),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              // Cart icon with count
-              Stack(
-                children: [
-                  const Icon(
-                    Icons.shopping_cart,
-                    color: Colors.white,
-                    size: 24,
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // Product Image
+          Expanded(
+            flex: _getImageFlex(size.width),
+            child: Hero(
+              tag: uniqueHeroTag,
+              child: Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(12)),
+                  image: DecorationImage(
+                    image: ExtendedNetworkImageProvider(
+                      photoUrl,
+                      cache: true,
+                    ),
+                    fit: BoxFit.cover,
                   ),
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: Container(
-                      padding: const EdgeInsets.all(2),
-                      decoration: BoxDecoration(
-                        color: Colors.red,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      constraints: const BoxConstraints(
-                        minWidth: 16,
-                        minHeight: 16,
-                      ),
-                      child: const Text(
-                        '1',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+          // const Spacer(),
+          // Product Details
+          Expanded(
+            flex: _getContentFlex(size.width),
+            child: Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.max,
+                children: [
+                  // Product Name - Wrapped with Expanded
+                  Expanded(
+                    flex: 2,
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: Text(
+                        productName,
+                        style: cardTitle.copyWith(
+                          color: onSurface,
+                          fontSize: _getProductNameFontSize(size.width),
                         ),
-                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+
+                  // Store Name - Wrapped with Expanded
+                  Expanded(
+                    flex: 2,
+                    child: Padding(
+                      padding: const EdgeInsets.all(4.0),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.store_outlined,
+                            size: _getIconSize(size.width),
+                            color: theme.colorScheme.secondary,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              textAlign: TextAlign.left,
+                              storeName,
+                              style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(
+                                        color: theme.colorScheme.secondary,
+                                        fontWeight: FontWeight.w500,
+                                        fontSize:
+                                            _getStoreNameFontSize(size.width),
+                                      ) ??
+                                  bodySmall.copyWith(
+                                    color: theme.colorScheme.secondary,
+                                    fontSize: _getStoreNameFontSize(size.width),
+                                  ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // Price and Add to Cart - Wrapped with Expanded
+                  Expanded(
+                    flex: 3,
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '$price ${ref.l((localizations) => localizations.egp ?? 'EGP')}',
+                              style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: theme.colorScheme.primary,
+                                        fontSize: _getPriceFontSize(size.width),
+                                      ) ??
+                                  bodyMedium.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: theme.colorScheme.primary,
+                                    fontSize: _getPriceFontSize(size.width),
+                                  ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          SizedBox(
+                            height: _getButtonHeight(size.width),
+                            child: ElevatedButton(
+                              onPressed: () {
+                                _handleAddToCart(context, doc, ref);
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: theme.colorScheme.primary,
+                                foregroundColor: theme.colorScheme.onPrimary,
+                                padding: EdgeInsets.symmetric(
+                                  horizontal:
+                                      _getButtonHorizontalPadding(size.width),
+                                  vertical: 4,
+                                ),
+                                minimumSize: Size.zero,
+                                elevation: 2,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                              ),
+                              child: Text(
+                                ref.l((localizations) =>
+                                    localizations.addToCart ?? 'Add'),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: theme.colorScheme.onPrimary,
+                                      fontSize: _getButtonFontSize(size.width),
+                                    ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(width: 12),
-
-              // Cart info
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Item added to cart',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
-                    Text(
-                      cartNotifier.productName,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-
-              // Checkout button
-              ElevatedButton(
-                onPressed: () {
-                  if (context.mounted) {
-                    context.push('/CartPage');
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: appBarColor,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                child: const Text(
-                  'Checkout',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-        );
-      },
+        ],
+      ),
     );
   }
+}
+
+// Helper method to safely convert any value to string
+String _convertToString(dynamic value) {
+  if (value == null) return '';
+  if (value is String) return value;
+  if (value is int) return value.toString();
+  if (value is double) return value.toString();
+  return value.toString();
+}
+
+Widget _buildCartSummary(BuildContext context, WidgetRef ref) {
+  return Consumer(
+    builder: (context, ref, child) {
+      final cartNotifier = ref.watch(cartNotifer);
+
+      // Check if cart has items by looking at the cart state
+      final hasItems = cartNotifier.productName.isNotEmpty;
+
+      if (!hasItems) {
+        return const SizedBox.shrink();
+      }
+
+      final theme = Theme.of(context);
+      return Container(
+        margin: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.primary,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: theme.colorScheme.shadow.withOpacity(0.2),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            // Cart icon with count
+            Stack(
+              children: [
+                Icon(
+                  Icons.shopping_cart,
+                  color: theme.colorScheme.onPrimary,
+                  size: 24,
+                ),
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  child: Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.error,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    constraints: const BoxConstraints(
+                      minWidth: 16,
+                      minHeight: 16,
+                    ),
+                    child: Text(
+                      '1',
+                      style: TextStyle(
+                        color: theme.colorScheme.onError,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(width: 12),
+
+            // Cart info
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Item added to cart',
+                    style: TextStyle(
+                      color: theme.colorScheme.onPrimary,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                  ),
+                  Text(
+                    cartNotifier.productName,
+                    style: TextStyle(
+                      color: theme.colorScheme.onPrimary.withOpacity(0.8),
+                      fontSize: 12,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+
+            // Remove button
+            IconButton(
+              onPressed: () => _showClearCartDialog(context, ref),
+              icon: Icon(
+                Icons.close,
+                color: theme.colorScheme.onPrimary,
+                size: 20,
+              ),
+              style: IconButton.styleFrom(
+                backgroundColor: theme.colorScheme.error.withOpacity(0.1),
+                minimumSize: const Size(32, 32),
+              ),
+              tooltip: 'Remove from cart',
+            ),
+
+            const SizedBox(width: 8),
+
+            // Checkout button
+            ElevatedButton(
+              onPressed: () {
+                if (context.mounted) {
+                  context.push('/CartPage');
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: theme.colorScheme.surface,
+                foregroundColor: theme.colorScheme.primary,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                elevation: 2,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: const Text(
+                'Checkout',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+void _showClearCartDialog(BuildContext context, WidgetRef ref) {
+  final theme = Theme.of(context);
+  showDialog(
+    context: context,
+    builder: (BuildContext context) {
+      return AlertDialog(
+        backgroundColor: theme.colorScheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: Row(
+          children: [
+            Icon(
+              Icons.remove_shopping_cart,
+              color: theme.colorScheme.error,
+              size: 24,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              'Clear Cart?',
+              style: TextStyle(
+                color: theme.colorScheme.onSurface,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Are you sure you want to remove the item from your cart? You can start over and add new items.',
+          style: TextStyle(
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+            },
+            child: Text(
+              'Cancel',
+              style: TextStyle(
+                color: theme.colorScheme.outline,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              // Clear the cart
+              final cartNotifier = ref.read(cartNotifer);
+              cartNotifier.clearCart();
+
+              Navigator.of(context).pop();
+
+              // Show confirmation message
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Row(
+                    children: [
+                      Icon(
+                        Icons.check_circle,
+                        color: theme.colorScheme.onPrimary,
+                      ),
+                      const SizedBox(width: 8),
+                      const Text('Cart cleared successfully'),
+                    ],
+                  ),
+                  backgroundColor: theme.colorScheme.primary,
+                  duration: const Duration(seconds: 2),
+                  behavior: SnackBarBehavior.floating,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              );
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: theme.colorScheme.error,
+              foregroundColor: theme.colorScheme.onError,
+            ),
+            child: const Text('Clear Cart'),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 void _handleAddToCart(
@@ -372,15 +611,34 @@ void _handleAddToCart(
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Login Required'),
-            content: const Text(
-                'You need to log in or sign up to continue to checkout.'),
+            backgroundColor: Theme.of(context).colorScheme.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: Text(
+              'Login Required',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+            content: Text(
+              'You need to log in or sign up to continue to checkout.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+            ),
             actions: [
               TextButton(
                 onPressed: () {
                   Navigator.of(context).pop();
                 },
-                child: const Text('Cancel'),
+                child: Text(
+                  'Cancel',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.outline,
+                  ),
+                ),
               ),
               ElevatedButton(
                 onPressed: () {
@@ -389,6 +647,10 @@ void _handleAddToCart(
                     context.push('/SignInPage');
                   }
                 },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                ),
                 child: const Text('Login / Sign Up'),
               ),
             ],
@@ -404,9 +666,30 @@ void _handleAddToCart(
         );
         if (alreadyInCart) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('This product is already in your cart.'),
-              backgroundColor: Colors.orange,
+            SnackBar(
+              content: Row(
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    color: Theme.of(context).colorScheme.onSecondaryContainer,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'This product is already in your cart.',
+                      style: TextStyle(
+                        color:
+                            Theme.of(context).colorScheme.onSecondaryContainer,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
           );
           return;
@@ -453,18 +736,30 @@ void _handleAddToCart(
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle, color: Colors.white),
+                Icon(
+                  Icons.check_circle,
+                  color: Theme.of(context).colorScheme.onPrimary,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text('${doc['name']} added to cart'),
+                  child: Text(
+                    '${doc['name']} added to cart',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onPrimary,
+                    ),
+                  ),
                 ),
               ],
             ),
-            backgroundColor: Colors.green,
+            backgroundColor: Theme.of(context).colorScheme.primary,
             duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
             action: SnackBarAction(
               label: 'View Cart',
-              textColor: Colors.white,
+              textColor: Theme.of(context).colorScheme.onPrimary,
               onPressed: () {
                 if (context.mounted) {
                   context.push('/CartPage');
@@ -477,19 +772,230 @@ void _handleAddToCart(
     },
     loading: () {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Loading...'),
-          backgroundColor: Colors.blue,
+        SnackBar(
+          content: Row(
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Theme.of(context).colorScheme.onPrimary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Text(
+                'Loading...',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onPrimary,
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: Theme.of(context).colorScheme.primary,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       );
     },
     error: (e, s) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error: ${e.toString()}'),
-          backgroundColor: Colors.red,
+          content: Row(
+            children: [
+              Icon(
+                Icons.error_outline,
+                color: Theme.of(context).colorScheme.onError,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Error: ${e.toString()}',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onError,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: Theme.of(context).colorScheme.error,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       );
     },
   );
+}
+
+// Helper methods for responsive grid configuration
+double _getMaxCrossAxisExtent(double screenWidth) {
+  if (screenWidth < 400) {
+    return 220; // Very small screens
+  } else if (screenWidth < 600) {
+    return 240; // Medium phones
+  } else if (screenWidth < 900) {
+    return 250; // Large phones/small tablets
+  } else if (screenWidth < 1200) {
+    return 250; // Tablets
+  } else {
+    return 250; // Desktop
+  }
+}
+
+double _getMainAxisSpacing(double screenWidth) {
+  if (screenWidth < 400) {
+    return 12.0;
+  } else if (screenWidth < 600) {
+    return 14.0;
+  } else if (screenWidth < 900) {
+    return 16.0;
+  } else {
+    return 18.0;
+  }
+}
+
+double _getCrossAxisSpacing(double screenWidth) {
+  if (screenWidth < 400) {
+    return 10.0;
+  } else if (screenWidth < 600) {
+    return 12.0;
+  } else if (screenWidth < 900) {
+    return 14.0;
+  } else {
+    return 16.0;
+  }
+}
+
+double _getChildAspectRatio(double screenWidth) {
+  if (screenWidth < 400) {
+    return 0.58; // More vertical space for small screens
+  } else if (screenWidth < 600) {
+    return 0.58; // Medium phones
+  } else if (screenWidth < 900) {
+    return 0.68; // Large phones/small tablets
+  } else if (screenWidth < 1200) {
+    return 0.68; // Tablets
+  } else {
+    return 0.68; // Desktop - more horizontal space
+  }
+}
+
+// Helper methods for responsive typography and sizing
+double _getProductNameFontSize(double screenWidth) {
+  if (screenWidth < 400) {
+    return 12.0;
+  } else if (screenWidth < 600) {
+    return 13.0;
+  } else if (screenWidth < 900) {
+    return 14.0;
+  } else {
+    return 15.0;
+  }
+}
+
+double _getStoreNameFontSize(double screenWidth) {
+  if (screenWidth < 400) {
+    return 10.0;
+  } else if (screenWidth < 600) {
+    return 11.0;
+  } else if (screenWidth < 900) {
+    return 12.0;
+  } else {
+    return 12.0;
+  }
+}
+
+double _getPriceFontSize(double screenWidth) {
+  if (screenWidth < 400) {
+    return 13.0;
+  } else if (screenWidth < 600) {
+    return 14.0;
+  } else if (screenWidth < 900) {
+    return 15.0;
+  } else {
+    return 16.0;
+  }
+}
+
+double _getButtonFontSize(double screenWidth) {
+  if (screenWidth < 400) {
+    return 9.0;
+  } else if (screenWidth < 600) {
+    return 10.0;
+  } else if (screenWidth < 900) {
+    return 11.0;
+  } else {
+    return 12.0;
+  }
+}
+
+double _getVerticalSpacing(double screenWidth) {
+  if (screenWidth < 400) {
+    return 4.0;
+  } else if (screenWidth < 600) {
+    return 6.0;
+  } else {
+    return 8.0;
+  }
+}
+
+double _getIconSize(double screenWidth) {
+  if (screenWidth < 400) {
+    return 12.0;
+  } else if (screenWidth < 600) {
+    return 13.0;
+  } else {
+    return 14.0;
+  }
+}
+
+double _getButtonHeight(double screenWidth) {
+  if (screenWidth < 400) {
+    return 26.0;
+  } else if (screenWidth < 600) {
+    return 28.0;
+  } else if (screenWidth < 900) {
+    return 30.0;
+  } else {
+    return 32.0;
+  }
+}
+
+double _getButtonHorizontalPadding(double screenWidth) {
+  if (screenWidth < 400) {
+    return 6.0;
+  } else if (screenWidth < 600) {
+    return 8.0;
+  } else {
+    return 10.0;
+  }
+}
+
+// Helper methods for flex values
+int _getImageFlex(double screenWidth) {
+  if (screenWidth < 400) {
+    return 7; // More space for image on small screens
+  } else if (screenWidth < 600) {
+    return 6;
+  } else if (screenWidth < 900) {
+    return 6;
+  } else {
+    return 7; // More space for image on larger screens
+  }
+}
+
+int _getContentFlex(double screenWidth) {
+  if (screenWidth < 400) {
+    return 4; // Less space for content on small screens
+  } else if (screenWidth < 600) {
+    return 4;
+  } else if (screenWidth < 900) {
+    return 3;
+  } else {
+    return 3; // Consistent content space
+  }
 }

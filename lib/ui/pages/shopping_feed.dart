@@ -12,7 +12,7 @@ class ShoppingFeed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
       // Remove the appBar from Scaffold
       // appBar:  const AdaptiveAppBar(
       //   title: Text('Shopping Feed'),
@@ -30,7 +30,7 @@ class ShoppingFeed extends StatelessWidget {
               return CustomScrollView(
                 slivers: [
                   SliverAppBar(
-                    backgroundColor: Colors.white,
+                    backgroundColor: Theme.of(context).colorScheme.surface,
                     // expandedHeight: 80,
                     floating: true,
                     snap: true,

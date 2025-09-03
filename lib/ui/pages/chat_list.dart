@@ -6,8 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../Widgets/adaptive_appbar.dart';
 import '../../Widgets/text_styles.dart';
 import '../../helpers/change_notifiiers.dart';
-import '../../helpers/streams_providers.dart';
 import '../../helpers/localization_helper.dart';
+import '../../helpers/streams_providers.dart';
 
 class ChatList extends ConsumerWidget {
   final dynamic senderInfo;
@@ -16,7 +16,7 @@ class ChatList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: Consumer(builder: (context, ref, child) {
         final chat = ref.watch(messageList);
         final route = ref.read(cacheState);
@@ -25,7 +25,8 @@ class ChatList extends ConsumerWidget {
             return CustomScrollView(
               slivers: [
                 AdaptiveSliverAppBar(
-                  title: Text(ref.l((localizations) => localizations.chatList ?? 'Chat List')),
+                  title: Text(ref.l((localizations) =>
+                      localizations.chatList ?? 'Chat List')),
                 ),
                 SliverList(
                   delegate: SliverChildBuilderDelegate(
@@ -59,11 +60,15 @@ class ChatList extends ConsumerWidget {
                               value.docs[index]['isMe']
                                   ? value.docs[index]['name']
                                   : value.docs[index]['name'],
-                              style: bodyLarge,
+                              style: bodyLarge.copyWith(
+                                  color:
+                                      Theme.of(context).colorScheme.onSurface),
                             ),
                             Text(
                               value.docs[index]['message'],
-                              style: bodyMedium,
+                              style: bodyMedium.copyWith(
+                                  color:
+                                      Theme.of(context).colorScheme.onSurface),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ],
@@ -78,7 +83,10 @@ class ChatList extends ConsumerWidget {
           },
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (value, stack) => Center(
-            child: Text(ref.l((localizations) => localizations.errorLoading ?? 'Error loading chats'), style: headingMedium),
+            child: Text(
+                ref.l((localizations) =>
+                    localizations.errorLoading ?? 'Error loading chats'),
+                style: headingMedium),
           ),
         );
       }),

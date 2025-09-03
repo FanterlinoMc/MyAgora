@@ -1,5 +1,6 @@
 import 'package:cache_manager/cache_manager.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Models/favorite_model.dart';
 import 'package:clowdstores/Models/like_model.dart';
 import 'package:clowdstores/Models/user.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -420,6 +421,16 @@ class FirestoreService {
         .update({'isStoreOwner': isUser});
   }
 
+  /// Gets existing user data for validation and role switching
+  Future<Map<String, dynamic>?> getChangeUserData(String userId) async {
+    try {
+      final doc = await _db.collection('ChangeUser').doc(userId).get();
+      return doc.exists ? doc.data() : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   Future saveStore(StoreModel userStore) async {
     final result =
         await _db.collection('Stores').doc(uid).set(userStore.toMap());
@@ -611,6 +622,61 @@ class FirestoreService {
     }
 
     return result;
+  }
+
+  /// Favorites API
+  Future<void> addFavorite({
+    required String userId,
+    required FavoriteModel favorite,
+  }) async {
+    await _db
+        .collection('Favorites')
+        .doc(userId)
+        .collection('Products')
+        .doc(favorite.productId)
+        .set(favorite.toMap());
+  }
+
+  Future<void> removeFavorite({
+    required String userId,
+    required String productId,
+  }) async {
+    await _db
+        .collection('Favorites')
+        .doc(userId)
+        .collection('Products')
+        .doc(productId)
+        .delete();
+  }
+
+  Future<bool> isFavorite({
+    required String userId,
+    required String productId,
+  }) async {
+    final doc = await _db
+        .collection('Favorites')
+        .doc(userId)
+        .collection('Products')
+        .doc(productId)
+        .get();
+    return doc.exists;
+  }
+
+  Future<bool> toggleFavorite({
+    required String userId,
+    required FavoriteModel favorite,
+  }) async {
+    final already = await isFavorite(
+      userId: userId,
+      productId: favorite.productId,
+    );
+    if (already) {
+      await removeFavorite(userId: userId, productId: favorite.productId);
+      return false;
+    } else {
+      await addFavorite(userId: userId, favorite: favorite);
+      return true;
+    }
   }
 
   // Future<void> updateLikeCount(

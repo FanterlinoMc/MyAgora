@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clowdstores/Widgets/Froms/post_from.dart';
 import 'package:clowdstores/ui/store/dash_bord.dart';
 import 'package:flutter/foundation.dart';
@@ -19,7 +18,9 @@ import '../ui/categroise/categroise.dart';
 import '../ui/checkout/checkout.dart';
 import '../ui/pages/StoerViews/peowfile_view.dart';
 import '../ui/pages/User/cart.dart';
+import '../ui/pages/User/favorite.dart';
 import '../ui/pages/User/orders.dart';
+import '../ui/pages/User/settings_page.dart';
 import '../ui/pages/User/user_profile.dart';
 import '../ui/pages/chat_list.dart';
 import '../ui/pages/more.dart';
@@ -30,6 +31,7 @@ import '../ui/pages/profile/profile_page.dart';
 import '../ui/pages/review_page.dart';
 import '../ui/pages/search_page.dart';
 import '../ui/pages/welcome_page.dart';
+import '../ui/store/order_detail.dart';
 import '../ui/store/orders.dart';
 import '../ui/store/products/detail_page.dart';
 import '../ui/store/products/edit_product.dart';
@@ -81,8 +83,9 @@ final GoRouter clowdRouter = GoRouter(
             builder: (context, ref, _) {
               final storeData = ref.watch(getStore);
               return storeData.when(
-                data: (data) => ProfilePage(
-                    storeData: data as QuerySnapshot<Map<String, dynamic>>),
+                data: (data) => StoreProfile(
+                    // storeData: data as QuerySnapshot<Map<String, dynamic>>),
+                    ),
                 loading: () => const Scaffold(
                     body: Center(child: CircularProgressIndicator())),
                 error: (_, __) => const Scaffold(
@@ -504,6 +507,26 @@ final GoRouter clowdRouter = GoRouter(
       },
     ),
     GoRoute(
+      path: '/OrderDetail',
+      name: 'OrderDetail',
+      pageBuilder: (context, state) {
+        return CustomTransitionPage(
+          key: state.pageKey,
+          child: OrderDetailPage(orderId: state.extra as String?),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            return ScaleTransition(
+              alignment: Alignment.bottomCenter,
+              scale: animation,
+              child: FadeTransition(
+                opacity: animation,
+                child: child,
+              ),
+            );
+          },
+        );
+      },
+    ),
+    GoRoute(
       path: '/AddProduct',
       name: 'AddProduct',
       pageBuilder: (context, state) {
@@ -605,8 +628,8 @@ final GoRouter clowdRouter = GoRouter(
           key: state.pageKey,
           // transitionDuration: Duration(milliseconds: 100),
           child: ProfileView(
-            storeIdProfile: state.name,
-          ),
+              // storeIdProfile: state.name,
+              ),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             // Change the opacity of the screen using a Curve based on the the animation's
             // value
@@ -815,6 +838,46 @@ final GoRouter clowdRouter = GoRouter(
         return CustomTransitionPage(
           key: state.pageKey,
           child: const NotificationTestPage(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            return ScaleTransition(
+              alignment: Alignment.bottomCenter,
+              scale: animation,
+              child: FadeTransition(
+                opacity: animation,
+                child: child,
+              ),
+            );
+          },
+        );
+      },
+    ),
+    GoRoute(
+      path: '/FavoritePage',
+      name: 'FavoritePage',
+      pageBuilder: (context, state) {
+        return CustomTransitionPage(
+          key: state.pageKey,
+          child: const FavoritePage(),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            return ScaleTransition(
+              alignment: Alignment.bottomCenter,
+              scale: animation,
+              child: FadeTransition(
+                opacity: animation,
+                child: child,
+              ),
+            );
+          },
+        );
+      },
+    ),
+    GoRoute(
+      path: '/Settings',
+      name: 'Settings',
+      pageBuilder: (context, state) {
+        return CustomTransitionPage(
+          key: state.pageKey,
+          child: const SettingsPage(),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             return ScaleTransition(
               alignment: Alignment.bottomCenter,

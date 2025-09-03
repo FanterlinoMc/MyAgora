@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../Data/fire_store_streams.dart';
 import '../../../Data/firestore_service.dart';
+import '../../../Widgets/adaptive_appbar.dart';
 import '../../../Widgets/button.dart';
 import '../../../Widgets/card.dart';
 import '../../../Widgets/text_styles.dart';
@@ -22,7 +23,7 @@ class CartPage extends ConsumerWidget {
     return Consumer(builder: (context, ref, child) {
       final getCartPro = ref.watch(getCart);
       return Scaffold(
-        backgroundColor: backgroundColor,
+        backgroundColor: Theme.of(context).colorScheme.surface,
         body: getCartPro.when(
             data: (QuerySnapshot value) {
               if (value.docs.isEmpty) {
@@ -30,20 +31,25 @@ class CartPage extends ConsumerWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.shopping_cart_outlined,
-                          size: 64, color: Colors.grey[400]),
+                      Icon(
+                        Icons.shopping_cart_outlined,
+                        size: 64,
+                        color: Theme.of(context).colorScheme.outline,
+                      ),
                       const SizedBox(height: 16),
                       Text(
                         ref.l((localizations) =>
                             localizations.cartEmpty ?? 'Your cart is empty'),
-                        style: headingMedium.copyWith(color: Colors.grey[600]),
+                        style: headingMedium.copyWith(
+                            color: Theme.of(context).colorScheme.onSurface),
                       ),
                       const SizedBox(height: 8),
                       Text(
                         ref.l((localizations) =>
                             localizations.addSomeProductsToGetStarted ??
                             'Add some products to get started'),
-                        style: bodyMedium.copyWith(color: Colors.grey[500]),
+                        style: bodyMedium.copyWith(
+                            color: Theme.of(context).colorScheme.onSurface),
                       ),
                     ],
                   ),
@@ -52,43 +58,24 @@ class CartPage extends ConsumerWidget {
 
               return CustomScrollView(
                 slivers: [
-                  SliverAppBar(
-                    expandedHeight: 120,
-                    floating: false,
-                    pinned: true,
-                    backgroundColor: appBarColor,
-                    foregroundColor: Colors.white,
-                    flexibleSpace: FlexibleSpaceBar(
-                      title: Text(
-                        ref.l((localizations) =>
-                            localizations.myCart ?? 'My Cart'),
-                        style: headingMedium.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      background: Container(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              appBarColor,
-                              appBarColor.withValues(alpha: 0.8),
-                            ],
+                  AdaptiveSliverAppBar(
+                    backgroundColor: Theme.of(context).colorScheme.surface,
+                    title: Text(
+                      'My Cart',
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            color: Theme.of(context).colorScheme.onSurface,
+                            fontWeight: FontWeight.bold,
                           ),
-                        ),
-                      ),
                     ),
                   ),
                   SliverPadding(
                     padding: const EdgeInsets.all(16),
                     sliver: SliverGrid(
                       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                        maxCrossAxisExtent: size.width < 400 ? 300 : 320,
-                        mainAxisSpacing: 16,
-                        crossAxisSpacing: 16,
-                        childAspectRatio: 0.57,
+                        maxCrossAxisExtent: size.width < 400 ? 250 : 280,
+                        mainAxisSpacing: size.width < 400 ? 15 : 12.0,
+                        crossAxisSpacing: size.width < 400 ? 14 : 11.0,
+                        childAspectRatio: size.width < 400 ? 0.50 : 0.65,
                       ),
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
@@ -107,24 +94,34 @@ class CartPage extends ConsumerWidget {
                 ],
               );
             },
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => Center(
+                  child: CircularProgressIndicator(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
             error: (value, stack) {
               return Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
+                    Icon(
+                      Icons.error_outline,
+                      size: 64,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                     const SizedBox(height: 16),
                     Text(
                       ref.l((localizations) => localizations.error ?? 'Error'),
-                      style: headingMedium.copyWith(color: Colors.red[600]),
+                      style: headingMedium.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       ref.l((localizations) =>
                           localizations.somethingWentWrong ??
                           'Something went wrong'),
-                      style: bodyMedium.copyWith(color: Colors.grey[600]),
+                      style: bodyMedium.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface),
                     ),
                     const SizedBox(height: 16),
                     CloudButton(
@@ -147,27 +144,21 @@ class CartPage extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Product Image
-          Hero(
-            tag: 'cart_${data['productId'] ?? docId}',
-            child: Container(
-              height: 160,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(12)),
-                image: DecorationImage(
-                  image: ExtendedNetworkImageProvider(
-                    data['productPhotoUrl'] ?? data['photoUrl'] ?? '',
-                    cache: true,
-                  ),
-                  fit: BoxFit.cover,
-                ),
+          // Product Image - Wrapped with Expanded
+          Expanded(
+            flex: 3,
+            child: Hero(
+              tag: 'cart_${data['productId'] ?? docId}',
+              child: ExtendedImage.network(
+                data['productPhotoUrl'] ?? data['photoUrl'] ?? '',
+                cache: true,
+                fit: BoxFit.cover,
+                width: double.infinity,
               ),
             ),
           ),
 
-          // Product Details
+          // Product Details - Wrapped with Expanded
           Expanded(
             flex: 2,
             child: Padding(
@@ -175,96 +166,122 @@ class CartPage extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Product Name
-                  Text(
-                    data['productName'] ??
-                        data['name'] ??
-                        ref.l((localizations) =>
-                            localizations.noName ?? 'No Name'),
-                    style: cardTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-
-                  // Product Type
-                  if (data['productType'] != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: appBarColor.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        data['productType'],
-                        style: bodySmall.copyWith(
-                          color: appBarColor,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 4),
-
-                  // Store Name
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.store_outlined,
-                        size: 12,
-                        color: Colors.blue,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          data['storeName'] ?? '',
-                          style: bodySmall.copyWith(color: Colors.blue),
+                  // Product Name and Type - Wrapped with Expanded
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          data['productName'] ??
+                              data['name'] ??
+                              ref.l((localizations) =>
+                                  localizations.noName ?? 'No Name'),
+                          style: cardTitle.copyWith(
+                              color: Theme.of(context).colorScheme.onSurface),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+
+                        // Product Type
+                        if (data['productType'] != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.primary,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              data['productType'],
+                              style: bodySmall.copyWith(
+                                color: Theme.of(context).colorScheme.onPrimary,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 10,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
 
-                  const Spacer(),
+                  // Store Name - Wrapped with Expanded
+                  Expanded(
+                    flex: 1,
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.store_outlined,
+                          size: 14,
+                          color: Theme.of(context).colorScheme.secondary,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            data['storeName'] ?? '',
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .secondary,
+                                          fontWeight: FontWeight.w500,
+                                        ) ??
+                                    bodySmall.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .secondary,
+                                    ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
 
-                  // Price and Remove Button
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${data['productPrice'] ?? data['price'] ?? '0'} ${ref.l((localizations) => localizations.egp ?? 'EGP')}',
-                          style: bodyLarge.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: appBarColor,
+                  // Price and Remove Button - Wrapped with Expanded
+                  Expanded(
+                    flex: 2,
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${data['productPrice'] ?? data['price'] ?? '0'} ${ref.l((localizations) => localizations.egp ?? 'EGP')}',
+                              style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                      ) ??
+                                  headingSmall.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
+                                  ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      ElevatedButton(
-                        onPressed: () {
-                          _removeFromCart(context, docId, ref);
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 4),
-                          minimumSize: const Size(0, 28),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(6),
+                          const SizedBox(width: 8),
+                          CloudButton(
+                            name: ref.l((localizations) =>
+                                localizations.remove ?? 'Delete'),
+                            isPrimary: true,
+                            onPressed: () {
+                              _removeFromCart(context, docId, ref);
+                            },
+                            // color: Theme.of(context).colorScheme.error,
                           ),
-                        ),
-                        child: Text(
-                          ref.l((localizations) =>
-                              localizations.remove ?? 'Remove'),
-                          style: TextStyle(fontSize: 10),
-                        ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ],
               ),
@@ -287,15 +304,20 @@ class CartPage extends ConsumerWidget {
       totalPrice += price;
     }
 
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     return Container(
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: appBarColor,
+        color: colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: colorScheme.outline.withOpacity(0.2),
+        ),
         boxShadow: [
           BoxShadow(
-            color: appBarColor.withValues(alpha: 0.3),
+            color: colorScheme.shadow.withOpacity(0.1),
             blurRadius: 12,
             offset: const Offset(0, 4),
           ),
@@ -314,16 +336,20 @@ class CartPage extends ConsumerWidget {
                     ref.l((localizations) =>
                         localizations.totalItems ?? 'Total Items'),
                     style: bodyMedium.copyWith(
-                      color: Colors.white70,
+                      color: colorScheme.onSurface,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
                   Text(
                     '${docs.length}',
-                    style: headingSmall.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              color: colorScheme.primary,
+                              fontWeight: FontWeight.bold,
+                            ) ??
+                        headingSmall.copyWith(
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
                   ),
                 ],
               ),
@@ -334,16 +360,20 @@ class CartPage extends ConsumerWidget {
                     ref.l((localizations) =>
                         localizations.totalPrice ?? 'Total Price'),
                     style: bodyMedium.copyWith(
-                      color: Colors.white70,
+                      color: colorScheme.onSurface,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
                   Text(
                     '${totalPrice.toStringAsFixed(2)} ${ref.l((localizations) => localizations.egp ?? 'EGP')}',
-                    style: headingSmall.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              color: colorScheme.primary,
+                              fontWeight: FontWeight.bold,
+                            ) ??
+                        headingSmall.copyWith(
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.bold,
+                        ),
                   ),
                 ],
               ),
@@ -359,24 +389,35 @@ class CartPage extends ConsumerWidget {
                 _proceedToCheckout(context, docs, ref);
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: appBarColor,
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                backgroundColor: colorScheme.primary,
+                foregroundColor: colorScheme.onPrimary,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                elevation: 2,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.shopping_cart_checkout, size: 16),
+                  Icon(
+                    Icons.shopping_cart_checkout,
+                    size: 18,
+                    color: colorScheme.onPrimary,
+                  ),
                   const SizedBox(width: 6),
                   Text(
                     '${ref.l((localizations) => localizations.checkout ?? 'Checkout')} (${totalPrice.toStringAsFixed(2)} ${ref.l((localizations) => localizations.egp ?? 'EGP')})',
-                    style: bodyMedium.copyWith(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: colorScheme.onPrimary,
+                            ) ??
+                        bodyMedium.copyWith(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                          color: colorScheme.onPrimary,
+                        ),
                   ),
                 ],
               ),
@@ -397,7 +438,7 @@ class CartPage extends ConsumerWidget {
         SnackBar(
           content: Text(ref.l((localizations) =>
               localizations.userNotAuthenticated ?? 'User not authenticated')),
-          backgroundColor: Colors.red,
+          backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
       return;
@@ -418,13 +459,17 @@ class CartPage extends ConsumerWidget {
                 const Icon(Icons.check_circle, color: Colors.white),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(ref.l((localizations) =>
-                      localizations.itemRemovedFromCart ??
-                      'Item removed from cart')),
+                  child: Text(
+                    ref.l((localizations) =>
+                        localizations.itemRemovedFromCart ??
+                        'Item removed from cart'),
+                    style: bodySmall.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface),
+                  ),
                 ),
               ],
             ),
-            backgroundColor: Colors.green,
+            backgroundColor: Theme.of(context).colorScheme.primary,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(8),
@@ -434,9 +479,13 @@ class CartPage extends ConsumerWidget {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(ref.l((localizations) =>
-                localizations.failedToRemoveItem ?? 'Failed to remove item')),
-            backgroundColor: Colors.red,
+            content: Text(
+              ref.l((localizations) =>
+                  localizations.failedToRemoveItem ?? 'Failed to remove item'),
+              style: bodySmall.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface),
+            ),
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -444,8 +493,11 @@ class CartPage extends ConsumerWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-              '${ref.l((localizations) => localizations.error ?? 'Error')}: ${e.toString()}'),
-          backgroundColor: Colors.red,
+            '${ref.l((localizations) => localizations.error ?? 'Error')}: ${e.toString()}',
+            style: bodySmall.copyWith(
+                color: Theme.of(context).colorScheme.onSurface),
+          ),
+          backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
     }
@@ -461,12 +513,16 @@ class CartPage extends ConsumerWidget {
               const Icon(Icons.error_outline, color: Colors.white),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(ref.l((localizations) =>
-                    localizations.cartEmpty ?? 'Cart is empty')),
+                child: Text(
+                  ref.l((localizations) =>
+                      localizations.cartEmpty ?? 'Cart is empty'),
+                  style: bodySmall.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface),
+                ),
               ),
             ],
           ),
-          backgroundColor: Colors.red,
+          backgroundColor: Theme.of(context).colorScheme.error,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),

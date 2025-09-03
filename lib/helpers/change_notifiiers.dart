@@ -8,6 +8,7 @@ import '../providers/checkout_provider.dart';
 import '../providers/deep_link.dart';
 import '../providers/delivery_fee.dart';
 import '../providers/delivery_provider.dart';
+import '../providers/favorites_provider.dart';
 import '../providers/like_provider.dart';
 import '../providers/messages_pro.dart';
 import '../providers/order.dart';
@@ -65,15 +66,12 @@ final likeProvider = ChangeNotifierProvider<LikeProvider>((ref) {
   return LikeProvider();
 });
 
+final favoritesProvider = ChangeNotifierProvider<FavoritesProvider>((ref) {
+  return FavoritesProvider();
+});
+
 /// Riverpod ChangeNotifierProvider for DeliveryFeeNotifier
 final deliveryFeeNotifierProvider =
     ChangeNotifierProvider<DeliveryFeeNotifier>((ref) {
   return DeliveryFeeNotifier();
 });
-
-
-
-
-
-
-

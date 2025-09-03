@@ -12,12 +12,13 @@ import 'config/app_config.dart';
 import 'helpers/error_handler.dart';
 import 'helpers/router.dart';
 import 'providers/language_provider.dart';
+import 'providers/theme_provider.dart';
 import 'scroll_behavior.dart';
 
 Future<void> main() async {
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
       statusBarIconBrightness: Brightness.dark,
-      statusBarColor: Colors.transparent));
+      statusBarColor: Color(0x00000000))); // Transparent
 
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -43,18 +44,47 @@ class MyApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Watch for language changes
     final currentLocale = ref.watch(languageProvider);
+    final themeMode = ref.watch(themeProvider);
 
     return MaterialApp.router(
       title: AppConfig.appName,
-      // debugShowCheckedModeBanner: AppConfig.enableDebugBanner,
+      debugShowCheckedModeBanner: false,
       scrollBehavior: MyCustomScrollBehavior(),
       locale: currentLocale, // Use the current locale from provider
       theme: ThemeData(
         useMaterial3: true,
         colorSchemeSeed: appBarColor,
-        // Production optimizations
+        brightness: Brightness.light,
+        appBarTheme: const AppBarTheme(centerTitle: true),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+          ),
+        ),
+        textTheme: const TextTheme(),
         visualDensity: VisualDensity.adaptivePlatformDensity,
       ),
+      darkTheme: ThemeData(
+        brightness: Brightness.dark,
+        useMaterial3: true,
+        colorSchemeSeed: appBarColor,
+        appBarTheme: const AppBarTheme(centerTitle: true),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+          ),
+        ),
+        scaffoldBackgroundColor: const Color(0xFF121212),
+        cardColor: const Color(0xFF1E1E1E),
+        textTheme: const TextTheme().apply(
+          bodyColor: Colors.white,
+          displayColor: Colors.white,
+        ),
+        visualDensity: VisualDensity.adaptivePlatformDensity,
+      ),
+      themeMode: themeMode,
       routerConfig: clowdRouter,
       localizationsDelegates: const [
         AppLocalizations.delegate,

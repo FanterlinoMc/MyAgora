@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shimmer/shimmer.dart';
 
+import '../../Widgets/shimmer_loading.dart';
 import '../../helpers/localization_helper.dart';
 
 class LoadingFeed extends StatelessWidget {
@@ -9,13 +9,10 @@ class LoadingFeed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Shimmer.fromColors(
-      baseColor: Colors.grey[300]!,
-      highlightColor: Colors.grey[100]!,
-      child: ListView.builder(
-        itemCount: 5,
-        itemBuilder: (_, __) => const LoadingCard(),
-      ),
+    return ListView.builder(
+      itemCount: 5,
+      padding: const EdgeInsets.all(16),
+      itemBuilder: (_, __) => const ShimmerFeedPost(),
     );
   }
 }
@@ -26,11 +23,13 @@ class LoadingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.all(8.0),
-      child: Container(
-        height: 100,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
+      child: ThemedShimmer(
+        child: Container(
+          height: 100,
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceVariant,
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
       ),
     );
@@ -49,18 +48,20 @@ class ErrorView extends ConsumerWidget {
           Icon(
             Icons.error_outline,
             size: 48,
-            color: Colors.red[300],
+            color: Theme.of(context).colorScheme.error,
           ),
           const SizedBox(height: 16),
           Text(
-            ref.l((localizations) => localizations.somethingWentWrong ?? 'Something went wrong'),
+            ref.l((localizations) =>
+                localizations.somethingWentWrong ?? 'Something went wrong'),
             style: Theme.of(context).textTheme.titleLarge,
           ),
           TextButton(
             onPressed: () {
               // Add refresh logic here
             },
-            child: Text(ref.l((localizations) => localizations.tryAgain ?? 'Try Again')),
+            child: Text(ref
+                .l((localizations) => localizations.tryAgain ?? 'Try Again')),
           ),
         ],
       ),

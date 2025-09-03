@@ -1,6 +1,5 @@
 import 'package:cache_manager/cache_manager.dart';
 import 'package:clowdstores/helpers/change_notifiiers.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
@@ -10,7 +9,6 @@ import '../button.dart';
 import '../card.dart';
 import '../coming_soon.dart';
 import '../text_filed.dart';
-import '../text_styles.dart';
 
 class AddPost extends StatefulWidget {
   final dynamic storeInfo;
@@ -43,7 +41,9 @@ class _ProductState extends State<AddPost> {
             Expanded(child: Text(message)),
           ],
         ),
-        backgroundColor: isSuccess ? Colors.green : Colors.red,
+        backgroundColor: isSuccess
+            ? Theme.of(context).colorScheme.secondary
+            : Theme.of(context).colorScheme.error,
         duration: const Duration(seconds: 3),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(16),
@@ -79,6 +79,7 @@ class _ProductState extends State<AddPost> {
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: Consumer(
         builder: (BuildContext context, ref, child) {
           final post = ref.read(postNotifire);
@@ -100,7 +101,7 @@ class _ProductState extends State<AddPost> {
                       'Add Post',
                       style: TextStyle(
                         fontSize: 25,
-                        color: kIsWeb ? appBarColor : Colors.white,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                   ),
@@ -115,24 +116,6 @@ class _ProductState extends State<AddPost> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  // const Text(
-                                  // 'Upload Media',
-                                  // style: TextStyle(
-                                  // fontSize: 18,
-                                  // fontWeight: FontWeight.bold,
-                                  // color: appBarColor,
-                                  // ),
-                                  // ),
-                                  // const SizedBox(height: 12),
-                                  // const Text(
-                                  // 'Upload images or videos to your post',
-                                  // style: TextStyle(
-                                  // fontSize: 14,
-                                  // color: Colors.grey,
-                                  // ),
-                                  // ),
-                                  //  const SizedBox(height: 16),
-                                  // MediaUploader for uploading images and videos
                                   MediaUploader(
                                     storageFolder: 'Posts',
                                     onUploadSuccess:
@@ -165,8 +148,8 @@ class _ProductState extends State<AddPost> {
                             ),
                             MyTextfiled(
                               color: validators.isDescriptionValid
-                                  ? Colors.green
-                                  : appBarColor,
+                                  ? Theme.of(context).colorScheme.secondary
+                                  : Theme.of(context).colorScheme.error,
                               validator: (value) =>
                                   validators.validateDescription(value!),
                               labelText: 'Description *',
@@ -191,21 +174,25 @@ class _ProductState extends State<AddPost> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
+                                      Text(
                                         'Preview',
                                         style: TextStyle(
                                           fontSize: 18,
                                           fontWeight: FontWeight.bold,
-                                          color: appBarColor,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
                                         ),
                                       ),
                                       const SizedBox(height: 12),
                                       if (_description.text.isNotEmpty)
                                         Text(
                                           _description.text,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 16,
-                                            color: Colors.black87,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurface,
                                           ),
                                         ),
                                       if (_uploadedImageUrl != null) ...[
@@ -260,7 +247,9 @@ class _ProductState extends State<AddPost> {
                                                     Container(
                                                       width: double.infinity,
                                                       height: 200,
-                                                      color: Colors.black87,
+                                                      color: Theme.of(context)
+                                                          .colorScheme
+                                                          .onSurface,
                                                       child: const Column(
                                                         mainAxisAlignment:
                                                             MainAxisAlignment
@@ -294,9 +283,13 @@ class _ProductState extends State<AddPost> {
                                                         height: 60,
                                                         decoration:
                                                             BoxDecoration(
-                                                          color: Colors.white
-                                                              .withValues(
-                                                                  alpha: 0.2),
+                                                          color:
+                                                              Theme.of(context)
+                                                                  .colorScheme
+                                                                  .surface
+                                                                  .withValues(
+                                                                      alpha:
+                                                                          0.2),
                                                           shape:
                                                               BoxShape.circle,
                                                         ),

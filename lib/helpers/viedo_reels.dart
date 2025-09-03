@@ -315,7 +315,7 @@ class _VideoReelsPlayerState extends ConsumerState<VideoReelsPlayer>
     super.build(context);
 
     return Scaffold(
-      backgroundColor: Colors.black,
+backgroundColor: Theme.of(context).colorScheme.surface,
       body: SafeArea(
         child: Stack(
           children: [

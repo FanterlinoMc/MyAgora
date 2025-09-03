@@ -16,8 +16,24 @@ class CartProductWidget extends StatelessWidget {
         final cartItems = ref.watch(cartCheckoutProvider);
 
         if (cartItems.isEmpty) {
-          return const Center(
-            child: Text('No items in cart'),
+          return Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.shopping_cart_outlined,
+                  size: 64,
+                  color: Theme.of(context).colorScheme.outline,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'No items in cart',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
+                ),
+              ],
+            ),
           );
         }
 
@@ -47,7 +63,10 @@ class CartProductWidget extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: appBarColor.withValues(alpha: 0.1),
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
@@ -55,16 +74,33 @@ class CartProductWidget extends StatelessWidget {
                       children: [
                         Text(
                           'Total (${cartItems.length} items):',
-                          style: headingSmall.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color:
+                                        Theme.of(context).colorScheme.onSurface,
+                                  ) ??
+                              headingSmall.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
                         ),
                         Text(
                           '${totalPrice.toStringAsFixed(2)} EGP',
-                          style: headingSmall.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: appBarColor,
-                          ),
+                          style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color:
+                                        Theme.of(context).colorScheme.primary,
+                                  ) ??
+                              headingSmall.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
                         ),
                       ],
                     ),
@@ -91,9 +127,18 @@ class CartProductWidget extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Theme.of(context).colorScheme.shadow.withOpacity(0.1),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -109,8 +154,10 @@ class CartProductWidget extends StatelessWidget {
                 fit: BoxFit.cover,
                 loadStateChanged: (state) {
                   if (state.extendedImageLoadState == LoadState.loading) {
-                    return const Center(
-                      child: CircularProgressIndicator(),
+                    return Center(
+                      child: CircularProgressIndicator(
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                     );
                   }
                   return null;
@@ -127,7 +174,15 @@ class CartProductWidget extends StatelessWidget {
               children: [
                 Text(
                   item['productName'] ?? item['name'] ?? 'No Name',
-                  style: cardTitle.copyWith(fontSize: 16),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ) ??
+                      cardTitle.copyWith(
+                        fontSize: 16,
+                        color: Theme.of(context).colorScheme.onSurface,
+                      ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -135,16 +190,26 @@ class CartProductWidget extends StatelessWidget {
                 if (item['storeName'] != null)
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.store_outlined,
-                        size: 12,
-                        color: Colors.blue,
+                        size: 14,
+                        color: Theme.of(context).colorScheme.secondary,
                       ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
                           item['storeName'],
-                          style: bodySmall.copyWith(color: Colors.blue),
+                          style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(
+                                    color:
+                                        Theme.of(context).colorScheme.secondary,
+                                    fontWeight: FontWeight.w500,
+                                  ) ??
+                              bodySmall.copyWith(
+                                color: Theme.of(context).colorScheme.secondary,
+                              ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -154,11 +219,16 @@ class CartProductWidget extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   formattedPrice,
-                  style: bodyLarge.copyWith(
-                    fontSize: 16,
-                    color: appBarColor,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontSize: 16,
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.bold,
+                          ) ??
+                      bodyLarge.copyWith(
+                        fontSize: 16,
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
                 ),
               ],
             ),
@@ -168,10 +238,3 @@ class CartProductWidget extends StatelessWidget {
     );
   }
 }
-
-
-
-
-
-
-

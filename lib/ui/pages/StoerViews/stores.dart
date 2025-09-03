@@ -103,51 +103,70 @@ class _StoreCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _StoreImage(
-                    url: store['photoUrl'],
-                    height: isSmallScreen ? 130 : 130,
-                    width: isSmallScreen ? 130 : 160,
+                  // Store Image - Wrapped with Expanded
+                  Expanded(
+                    flex: 3,
+                    child: _StoreImage(
+                      url: store['photoUrl'],
+                      height: isSmallScreen ? 130 : 130,
+                      width: isSmallScreen ? 130 : 160,
+                    ),
                   ),
-                  Padding(
-                    padding: EdgeInsets.all(isSmallScreen ? 8 : 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          store['businessName'],
-                          style: cardTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          store['categories'],
-                          style: bodyMedium.copyWith(
-                            color: Colors.grey[600],
+
+                  // Store Details - Wrapped with Expanded
+                  Expanded(
+                    flex: 2,
+                    child: Padding(
+                      padding: EdgeInsets.all(isSmallScreen ? 8 : 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          // Store Name
+                          Expanded(
+                            child: Text(
+                              store['businessName'],
+                              style: cardTitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.location_on_outlined,
-                              size: isSmallScreen ? 12 : 14,
-                              color: Theme.of(context).primaryColor,
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                store['businesaddress'],
-                                style: bodySmall,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+
+                          // Categories
+                          Expanded(
+                            child: Text(
+                              store['categories'],
+                              style: bodyMedium.copyWith(
+                                color: Colors.grey[600],
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                          ],
-                        ),
-                      ],
+                          ),
+
+                          // Address
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.location_on_outlined,
+                                  size: isSmallScreen ? 12 : 14,
+                                  color: Theme.of(context).primaryColor,
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    store['businesaddress'],
+                                    style: bodySmall,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -164,9 +183,7 @@ class _StoreCard extends ConsumerWidget {
     router.chanageRandomString(store['userId']);
     router.routeSates();
     if (context.mounted) {
-
       context.push('/ProfileView');
-
     }
     ref.refresh(getProductDetail);
   }
@@ -259,10 +276,3 @@ class _StoreImage extends StatelessWidget {
     );
   }
 }
-
-
-
-
-
-
-

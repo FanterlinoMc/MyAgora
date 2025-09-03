@@ -1,20 +1,19 @@
 import 'package:cache_manager/cache_manager.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clowdstores/Widgets/adaptive_appbar.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../../helpers/app_logger.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
+import '../../helpers/app_logger.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/media_uploader.dart';
 import '../../helpers/streams_providers.dart';
 import '../../providers/validator_provider.dart';
 import '../button.dart';
 import '../product_drop.dart';
-import '../text_styles.dart';
 import '../text_filed.dart';
+import '../text_styles.dart';
 
 class AddProduct extends StatefulWidget {
   final dynamic storeInfo;
@@ -62,7 +61,9 @@ class _ProductState extends State<AddProduct> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: isSuccess ? Colors.green : Colors.red,
+        backgroundColor: isSuccess
+            ? Theme.of(context).colorScheme.secondary
+            : Theme.of(context).colorScheme.error,
         duration: const Duration(seconds: 3),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(16),
@@ -83,7 +84,7 @@ class _ProductState extends State<AddProduct> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
-    return Scaffold(
+    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
       body: Consumer(
         builder: (BuildContext context, ref, child) {
           final product = ref.read(productPro);
@@ -120,14 +121,14 @@ class _ProductState extends State<AddProduct> {
                               Text(
                                 'Add Product',
                                 style: headingLarge.copyWith(
-                                  color: kIsWeb ? appBarColor : Colors.white,
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
                               ),
                               const SizedBox(height: 15),
                               MyTextfiled(
                                 color: validators.isProductNameValid
-                                    ? Colors.green
-                                    : appBarColor,
+                                    ? Theme.of(context).colorScheme.secondary
+                                    : Theme.of(context).colorScheme.error,
                                 validator: (value) =>
                                     validators.validateProductName(value!),
                                 maxLength: 30,
@@ -138,8 +139,8 @@ class _ProductState extends State<AddProduct> {
                               ),
                               MyTextfiled(
                                 color: validators.isDescriptionValid
-                                    ? Colors.green
-                                    : appBarColor,
+                                    ? Theme.of(context).colorScheme.secondary
+                                    : Theme.of(context).colorScheme.error,
                                 validator: (value) =>
                                     validators.validateDescription(value!),
                                 labelText: 'Description',
@@ -150,8 +151,8 @@ class _ProductState extends State<AddProduct> {
                               ),
                               MyTextfiled(
                                 color: validators.isPriceValid
-                                    ? Colors.green
-                                    : appBarColor,
+                                    ? Theme.of(context).colorScheme.secondary
+                                    : Theme.of(context).colorScheme.error,
                                 validator: (value) =>
                                     validators.validatePrice(value!),
                                 keyboardType: TextInputType.number,
@@ -163,8 +164,8 @@ class _ProductState extends State<AddProduct> {
                               ),
                               MyTextfiled(
                                 color: validators.isQuantityValid
-                                    ? Colors.green
-                                    : appBarColor,
+                                    ? Theme.of(context).colorScheme.secondary
+                                    : Theme.of(context).colorScheme.error,
                                 validator: (value) =>
                                     validators.validateQuantity(value!),
                                 keyboardType: TextInputType.number,
@@ -210,8 +211,9 @@ class _ProductState extends State<AddProduct> {
                                               BorderRadius.circular(12),
                                           boxShadow: [
                                             BoxShadow(
-                                              color:
-                                                  Colors.black.withValues(alpha: 0.1),
+                                              color: Theme.of(context)
+                                                  .shadowColor
+                                                  .withValues(alpha: 0.1),
                                               blurRadius: 8,
                                               offset: const Offset(0, 2),
                                             ),
@@ -233,11 +235,16 @@ class _ProductState extends State<AddProduct> {
                                             product.uploadPhoto('');
                                           });
                                         },
-                                        icon: const Icon(Icons.delete_outline,
-                                            color: Colors.red),
-                                        label: const Text(
+                                        icon: Icon(Icons.delete_outline,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .error),
+                                        label: Text(
                                           'Remove Image',
-                                          style: TextStyle(color: Colors.red),
+                                          style: TextStyle(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .error),
                                         ),
                                       ),
                                     ],
@@ -291,7 +298,9 @@ class _ProductState extends State<AddProduct> {
                                       Text(
                                         'Saving product...',
                                         style: TextStyle(
-                                          color: Theme.of(context).primaryColor,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
                                         ),
                                       ),
                                     ],
@@ -304,8 +313,10 @@ class _ProductState extends State<AddProduct> {
                                     _feedbackMessage!,
                                     style: TextStyle(
                                       color: _isSuccess
-                                          ? Colors.green
-                                          : Colors.red,
+                                          ? Theme.of(context)
+                                              .colorScheme
+                                              .secondary
+                                          : Theme.of(context).colorScheme.error,
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
@@ -391,11 +402,3 @@ class _ProductState extends State<AddProduct> {
     });
   }
 }
-
-
-
-
-
-
-
-

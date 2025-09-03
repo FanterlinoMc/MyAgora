@@ -10,9 +10,11 @@ import 'product_text_view.dart' as text_view;
 import 'profile_feed_view.dart';
 
 class ProfileView extends StatelessWidget {
-  final String? storeIdProfile;
+//  f//inal String? storeIdProfile;
 
-  const ProfileView({super.key, this.storeIdProfile});
+  const ProfileView({
+    super.key,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -25,8 +27,8 @@ class ProfileView extends StatelessWidget {
           storeData: value,
           clowdlink: clowdlink,
         ),
-        loading: () => const _LoadingProfile(),
-        error: (_, __) => const _ErrorProfile(),
+        loading: () => _LoadingProfile(),
+        error: (_, __) => _ErrorProfile(),
       );
     });
   }
@@ -70,6 +72,7 @@ class _ProfileContentState extends State<_ProfileContent>
     final isDesktop = size.width > 1200;
     final store = widget.storeData.docs[0].data() as Map<String, dynamic>;
     return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: Center(
         child: SizedBox(
           height: double.infinity,
@@ -91,7 +94,7 @@ class _ProfileContentState extends State<_ProfileContent>
             physics: const BouncingScrollPhysics(),
             headerSliverBuilder: (context, innerBoxIsScrolled) => [
               SliverAppBar(
-                leading: SizedBox.shrink(),
+                leading: const SizedBox.shrink(),
                 pinned: true,
                 expandedHeight:
                     isSmallScreen ? size.height / 2.4 : size.height * 0.55,
@@ -105,23 +108,56 @@ class _ProfileContentState extends State<_ProfileContent>
                     ],
                   ),
                 ),
-                title: Text(store['businessName']),
+                title: Text(
+                  store['businessName'],
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
                 centerTitle: true,
                 forceElevated: innerBoxIsScrolled,
-                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                backgroundColor: Theme.of(context).colorScheme.surface,
+                foregroundColor: Theme.of(context).colorScheme.onSurface,
               ),
               SliverPersistentHeader(
                 pinned: true,
                 delegate: _TabBarDelegate(
                   TabBar(
                     controller: _tabController,
-                    tabs: const [
-                      Tab(text: 'Feed'),
-                      Tab(text: 'Products'),
+                    tabs: [
+                      Tab(
+                        child: Text(
+                          'Feed',
+                          style:
+                              Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                        ),
+                      ),
+                      Tab(
+                        child: Text(
+                          'Products',
+                          style:
+                              Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                        ),
+                      ),
                     ],
-                    labelColor: Theme.of(context).primaryColor,
-                    unselectedLabelColor: Colors.grey,
-                    indicatorColor: Theme.of(context).primaryColor,
+                    labelColor: Theme.of(context).colorScheme.primary,
+                    unselectedLabelColor: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withOpacity(0.6),
+                    indicatorColor: Theme.of(context).colorScheme.primary,
+                    indicatorWeight: 3,
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    dividerColor:
+                        Theme.of(context).colorScheme.outline.withOpacity(0.2),
+                    overlayColor: WidgetStateProperty.all(
+                      Theme.of(context).colorScheme.primary.withOpacity(0.1),
+                    ),
                   ),
                 ),
               ),
@@ -181,7 +217,15 @@ class _TabBarDelegate extends SliverPersistentHeaderDelegate {
   Widget build(
       BuildContext context, double shrinkOffset, bool overlapsContent) {
     return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        border: Border(
+          bottom: BorderSide(
+            color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
+            width: 1,
+          ),
+        ),
+      ),
       child: _tabBar,
     );
   }
@@ -197,7 +241,26 @@ class _LoadingProfile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(child: CircularProgressIndicator());
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CircularProgressIndicator(
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Loading profile...',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -206,6 +269,38 @@ class _ErrorProfile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(child: Text('Error loading profile'));
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.error_outline,
+              size: 64,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Error loading profile',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Please try again later',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withOpacity(0.7),
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

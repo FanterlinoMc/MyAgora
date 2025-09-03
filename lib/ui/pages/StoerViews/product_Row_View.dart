@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clowdstores/Widgets/button.dart';
+import 'package:clowdstores/Widgets/card.dart';
 import 'package:clowdstores/helpers/change_notifiiers.dart';
+import 'package:clowdstores/helpers/localization_helper.dart';
 import 'package:clowdstores/helpers/streams_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,7 +50,7 @@ class ResponsiveCardGrid extends StatelessWidget {
                       MediaQuery.of(context).size.width < 400 ? 0.55 : 0.70,
                 ),
                 delegate: SliverChildBuilderDelegate(
-                  (context, index) => ResponsiveCard(
+                  (context, index) => CloudCard(
                     child: cards[index],
                   ),
                   childCount: cards.length,
@@ -103,8 +105,8 @@ class _ResponsiveCardState extends State<ResponsiveCard> {
             boxShadow: [
               BoxShadow(
                 color: isDark
-                    ? Colors.black.withValues(alpha: _hovering ? 0.18 : 0.10)
-                    : Colors.grey.withValues(alpha: _hovering ? 0.18 : 0.10),
+                    ? theme.colorScheme.onSurface.withValues(alpha: 0.10)
+                    : theme.colorScheme.onSurface.withValues(alpha: 0.10),
                 blurRadius: _hovering ? 18 : 8,
                 offset: const Offset(0, 4),
               ),
@@ -112,17 +114,18 @@ class _ResponsiveCardState extends State<ResponsiveCard> {
             border: Border.all(
               color: _hovering
                   ? theme.colorScheme.primary.withValues(alpha: 0.18)
-                  : Colors.transparent,
+                  : theme.colorScheme.onSurface.withValues(alpha: 0.10),
               width: 1.5,
             ),
           ),
           transform: transformValue,
           child: Material(
-            color: Colors.transparent,
+            color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.0),
             child: InkWell(
               borderRadius: BorderRadius.circular(18),
               splashColor: theme.colorScheme.primary.withValues(alpha: 0.08),
-              highlightColor: Colors.transparent,
+              highlightColor:
+                  Theme.of(context).colorScheme.surface.withValues(alpha: 0.0),
               onTap: () {}, // Provide your onTap logic here
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
@@ -245,9 +248,10 @@ class _ProductRowViewState extends State<ProductRowView>
                 tabs: [
                   for (final type in _productTypes) Tab(text: type),
                 ],
-                labelColor: Theme.of(context).primaryColor,
-                unselectedLabelColor: Colors.grey,
-                indicatorColor: Theme.of(context).primaryColor,
+                labelColor: Theme.of(context).colorScheme.onSurface,
+                unselectedLabelColor: Theme.of(context).colorScheme.onSurface,
+                indicatorColor: Theme.of(context).colorScheme.primary,
+                indicatorWeight: 2,
               ),
               Expanded(
                 child: TabBarView(
@@ -303,76 +307,71 @@ class _ProductTypeGrid extends ConsumerWidget {
                   context.push('/DetaliPage');
                 }
               },
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    flex: 10,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: data['photoUrl'] != null
-                          ? Image.network(
-                              data['photoUrl'],
-                              fit: BoxFit.cover,
-                              width: double.infinity,
-                              height: 190,
-                            )
-                          : Container(
-                              color: Colors.grey[200],
-                              child: const Icon(Icons.image,
-                                  size: 48, color: Colors.grey),
-                            ),
+              child: Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: 10,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: data['photoUrl'] != null
+                            ? Image.network(
+                                data['photoUrl'],
+                                fit: BoxFit.cover,
+                                width: double.infinity,
+                                height: 190,
+                              )
+                            : Container(
+                                color: Colors.grey[200],
+                                child: const Icon(Icons.image,
+                                    size: 48, color: Colors.grey),
+                              ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: Text(
-                      data['name'] ?? 'No Name',
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: Text(
+                        data['name'] ?? 'No Name',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).colorScheme.onSurface),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Expanded(
-                    child: Text(
-                      data['description'] ?? '',
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.copyWith(color: Colors.grey[700]),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    const SizedBox(height: 4),
+                    Expanded(
+                      child: Text(
+                        data['description'] ?? '',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).colorScheme.onSurface),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Expanded(
-                    child: Text(
-                      data['price'] != null ? '${data['price']} EGP' : '',
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: Theme.of(context).primaryColor,
-                          fontWeight: FontWeight.bold),
+                    const SizedBox(height: 4),
+                    Expanded(
+                      child: Text(
+                        data['price'] != null
+                            ? '${data['price']} ${ref.l((localizations) => localizations.egp ?? 'EGP')}'
+                            : ref.l((localizations) =>
+                                localizations.noPrice ?? 'No Price'),
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.bold),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           }),
         );
       },
-
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, stack) => Center(child: Text('Error: $error')),
     );
   }
 }
-
-
-
-
-
-
-

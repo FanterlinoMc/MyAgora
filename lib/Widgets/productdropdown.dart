@@ -56,12 +56,16 @@ class _ProductSuggestonPro extends State<ProductSuggestonPro> {
               // Get unique product types
               List<String> uniqueProductTypes = getUniqueProductTypes(value);
 
-              return ListView.builder(
+              return SizedBox(
+                height: 50, // Fixed height constraint for horizontal ListView
+                child: ListView.builder(
                   scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
                   itemCount: uniqueProductTypes.length,
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
                   itemBuilder: (BuildContext context, int index) {
                     return Padding(
-                      padding: const EdgeInsets.symmetric( horizontal: 4.0,),
+                      padding: const EdgeInsets.symmetric(horizontal: 4.0),
                       child: CloudButton(
                         isPrimary: false,
                         name: uniqueProductTypes[index],
@@ -74,22 +78,32 @@ class _ProductSuggestonPro extends State<ProductSuggestonPro> {
                         },
                       ),
                     );
-                  });
+                  },
+                ),
+              );
             },
-            loading: () => const SizedBox.shrink(),
-            error: (value, erorr) {
-              return const Center(
-                child: Text('No data available'),
+            loading: () => SizedBox(
+                  height: 50,
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
+                ),
+            error: (value, error) {
+              return SizedBox(
+                height: 50,
+                child: Center(
+                  child: Text(
+                    'No data available',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                  ),
+                ),
               );
             });
       }),
     );
   }
 }
-
-
-
-
-
-
-

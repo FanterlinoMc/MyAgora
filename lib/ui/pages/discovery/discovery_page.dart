@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../Data/fire_store_streams.dart';
+import '../../../Widgets/adaptive_appbar.dart';
 import '../../../Widgets/text_styles.dart';
 import '../../../helpers/app_logger.dart';
 import '../../../helpers/localization_helper.dart';
@@ -123,11 +124,9 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
         'DiscoveryPage build - isSearching: $isSearching, productStream: ${_productStream != null}');
 
     return Scaffold(
-      backgroundColor: backgroundColor,
-      appBar: AppBar(
-        title: Text(ref.l((localizations) => localizations.productDiscovery)),
-        backgroundColor: appBarColor,
-        foregroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      appBar: AdaptiveAppBar(
+        title: Text(ref.l((localizations) => localizations.products)),
       ),
       body: Column(
         children: [
@@ -143,8 +142,7 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
           // Products - Now scrollable
           Expanded(
             child: _productStream == null
-                ? _buildErrorState(ref
-                    .l((localizations) => localizations.unableToLoadProducts))
+                ? _buildErrorState('Unable to load products')
                 : (isSearching ? _buildSearchResults() : _buildAllProducts()),
           ),
         ],
@@ -153,36 +151,43 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
   }
 
   Widget _buildSearchField() {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     return TextField(
       controller: _searchController,
-      cursorColor: appBarColor,
-      style: bodyMedium,
+      cursorColor: colorScheme.primary,
+      style: bodyMedium.copyWith(color: colorScheme.onSurface),
       decoration: InputDecoration(
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        hintText: ref.l((localizations) => localizations.searcProducthHint),
-        hintStyle: bodyMedium.copyWith(color: priceCardColor),
-        prefixIcon: const Icon(Icons.search_outlined, color: appBarColor),
+        hintText: ref.l(
+            (localizations) => localizations.searchForProductsBrandsCategories),
+        hintStyle: bodyMedium.copyWith(color: colorScheme.onSurfaceVariant),
+        prefixIcon: Icon(Icons.search_outlined, color: colorScheme.primary),
         suffixIcon: _searchController.text.isNotEmpty
             ? IconButton(
-                icon: const Icon(Icons.clear, color: appBarColor),
+                icon: Icon(Icons.clear, color: colorScheme.onSurfaceVariant),
                 onPressed: _clearSearch,
               )
             : null,
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: lightGreenBackground),
+          borderSide: BorderSide(color: colorScheme.outline),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: appBarColor),
+          borderSide: BorderSide(color: colorScheme.primary, width: 2),
         ),
+        filled: true,
+        fillColor: colorScheme.surface,
       ),
       onChanged: _onSearchChanged,
     );
   }
 
   Widget _buildExpandableFilters() {
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     return ExpansionTile(
       initiallyExpanded: _filtersExpanded,
       onExpansionChanged: (expanded) {
@@ -192,13 +197,13 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
       },
       title: Row(
         children: [
-          Icon(Icons.filter_list, color: appBarColor),
+          Icon(Icons.filter_list, color: colorScheme.primary),
           const SizedBox(width: 8),
           Text(
-            ref.l((localizations) => localizations.filters),
+            'Filters',
             style: headingSmall.copyWith(
               fontWeight: FontWeight.bold,
-              color: darkText,
+              color: colorScheme.onSurface,
             ),
           ),
           const Spacer(),
@@ -206,13 +211,13 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: appBarColor,
+                color: colorScheme.primary,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
                 ref.l((localizations) => localizations.active),
                 style: bodySmall.copyWith(
-                  color: Colors.white,
+                  color: colorScheme.onPrimary,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -236,8 +241,7 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
     return Consumer(
       builder: (context, ref, _) {
         if (_productStream == null) {
-          return _buildErrorState(
-              ref.l((localizations) => localizations.noProductStreamAvailable));
+          return _buildErrorState('No product stream available');
         }
 
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -246,7 +250,7 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
             if (snapshot.hasError) {
               AppLogger.debug('Search StreamBuilder error: ${snapshot.error}');
               return _buildErrorState(
-                  ref.l((localizations) => localizations.errorOccurred));
+                  ref.l((localizations) => localizations.error));
             }
 
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -271,8 +275,7 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
     return Consumer(
       builder: (context, ref, _) {
         if (_productStream == null) {
-          return _buildErrorState(
-              ref.l((localizations) => localizations.noProductStreamAvailable));
+          return _buildErrorState('No product stream available');
         }
 
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
@@ -281,7 +284,7 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
             if (snapshot.hasError) {
               AppLogger.debug('StreamBuilder error: ${snapshot.error}');
               return _buildErrorState(
-                  ref.l((localizations) => localizations.errorOccurred));
+                  ref.l((localizations) => localizations.error));
             }
 
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -303,15 +306,18 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
   }
 
   Widget _buildErrorState(String message) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.error_outline, size: 48, color: Colors.red[300]),
+          Icon(Icons.error_outline, size: 48, color: colorScheme.error),
           const SizedBox(height: 16),
           Text(
             message,
-            style: headingMedium,
+            style: headingMedium.copyWith(
+              color: colorScheme.onSurface,
+            ),
             textAlign: TextAlign.center,
           ),
         ],
@@ -320,20 +326,22 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
   }
 
   Widget _buildEmptyState() {
+    final colorScheme = Theme.of(context).colorScheme;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.search_off_outlined, size: 48, color: Colors.grey[400]),
+          Icon(Icons.search_off_outlined,
+              size: 48, color: colorScheme.onSurfaceVariant),
           const SizedBox(height: 16),
           Text(
-            ref.l((localizations) => localizations.noProductFound),
-            style: headingMedium.copyWith(color: Colors.grey[600]),
+            'No products found',
+            style: headingMedium.copyWith(color: colorScheme.onSurface),
           ),
           const SizedBox(height: 8),
           Text(
-            ref.l((localizations) => localizations.tryAdjustingYourSearch),
-            style: bodyMedium.copyWith(color: Colors.grey[500]),
+            'Try adjusting your search or filters',
+            style: bodyMedium.copyWith(color: colorScheme.onSurfaceVariant),
           ),
         ],
       ),

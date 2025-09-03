@@ -11,7 +11,6 @@ import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../Widgets/drop_down.dart';
-import '../../Widgets/text_styles.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/streams_providers.dart';
 import '../../providers/store_porvider.dart';
@@ -36,6 +35,8 @@ class _NearMeState extends ConsumerState<NearMe>
   late final AnimationController _bottomSheetController;
   late final TextEditingController _searchController;
   final _controller = Completer<GoogleMapController>();
+  GoogleMapController? _mapController;
+  bool _mapReady = false;
 
   // Use ValueNotifier for reactive state management
   final ValueNotifier<double> _currentHeight = ValueNotifier(_kMinHeight);
@@ -88,14 +89,15 @@ class _NearMeState extends ConsumerState<NearMe>
   }
 
   Future<void> _moveToInitialLocation() async {
-    if (!_controller.isCompleted) return;
+    if (!_controller.isCompleted || !_mapReady || _mapController == null)
+      return;
 
     final lat =
         await ReadCache.getDouble(key: 'lat') ?? _kInitialPosition.latitude;
     final lng =
         await ReadCache.getDouble(key: 'lng') ?? _kInitialPosition.longitude;
 
-    final controller = await _controller.future;
+    final controller = _mapController!;
     final position = CameraPosition(
       target: LatLng(lat, lng),
       tilt: 20,
@@ -103,7 +105,9 @@ class _NearMeState extends ConsumerState<NearMe>
       zoom: 14.4746,
     );
 
-    await controller.moveCamera(CameraUpdate.newCameraPosition(position));
+    try {
+      await controller.moveCamera(CameraUpdate.newCameraPosition(position));
+    } catch (_) {}
   }
 
   // Removed unused _moveToLocation method
@@ -124,6 +128,7 @@ class _NearMeState extends ConsumerState<NearMe>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: Stack(
         children: [
           _buildMapConsumer(),
@@ -142,16 +147,16 @@ class _NearMeState extends ConsumerState<NearMe>
       right: 16,
       child: Card(
         elevation: 4,
-        shadowColor: Colors.black26,
+        shadowColor: Theme.of(context).shadowColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         child: TextField(
           controller: _searchController,
-          cursorColor: theme.primaryColor,
+          cursorColor: theme.colorScheme.primary,
           decoration: InputDecoration(
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             hintText: ref.l((localizations) => localizations.searchHint),
-            prefixIcon: Icon(Icons.search, color: theme.primaryColor),
+            prefixIcon: Icon(Icons.search, color: theme.colorScheme.primary),
             suffixIcon: _searchController.text.isNotEmpty
                 ? IconButton(
                     icon: const Icon(Icons.clear),
@@ -193,12 +198,12 @@ class _NearMeState extends ConsumerState<NearMe>
               duration: Duration(milliseconds: _isDragging.value ? 0 : 300),
               curve: Curves.easeInOut,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: Theme.of(context).scaffoldBackgroundColor,
                 borderRadius:
                     const BorderRadius.vertical(top: Radius.circular(20)),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.1),
+                    color: Theme.of(context).shadowColor.withValues(alpha: 0.1),
                     blurRadius: 10,
                     offset: const Offset(0, -5),
                   ),
@@ -263,14 +268,17 @@ class _NearMeState extends ConsumerState<NearMe>
                   data: (snapshot) => Text(
                     ref.l((localizations) => localizations.noStoresFound),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Colors.grey[600],
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: 0.6),
                         ),
                   ),
                   loading: () => const SizedBox.shrink(),
                   error: (_, __) => Text(
                     ref.l((localizations) => localizations.errorLoading),
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Colors.red,
+                          color: Theme.of(context).colorScheme.error,
                         ),
                   ),
                 );
@@ -287,7 +295,7 @@ class _NearMeState extends ConsumerState<NearMe>
       height: 4,
       margin: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.grey[300],
+        color: Theme.of(context).scaffoldBackgroundColor,
         borderRadius: BorderRadius.circular(2),
       ),
     );
@@ -397,7 +405,12 @@ class _NearMeState extends ConsumerState<NearMe>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.store_outlined, size: 30, color: Colors.grey[400]),
+          Icon(Icons.store_outlined,
+              size: 30,
+              color: Theme.of(context)
+                  .colorScheme
+                  .onSurface
+                  .withValues(alpha: 0.4)),
           const SizedBox(height: 2),
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: _searchController,
@@ -407,7 +420,10 @@ class _NearMeState extends ConsumerState<NearMe>
                     ? ref.l((localizations) => localizations.noStores)
                     : ref.l((localizations) => localizations.noStoresFound),
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: Colors.grey[600],
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: 0.6),
                       fontSize: 16,
                     ),
               ),
@@ -438,10 +454,12 @@ class _NearMeState extends ConsumerState<NearMe>
       zoom: 18, // Slightly zoomed out for better context
     );
 
-    final controller = await _controller.future;
-    await controller.animateCamera(
-      CameraUpdate.newCameraPosition(storeLocation),
-    );
+    if (!_mapReady || _mapController == null) return;
+    try {
+      await _mapController!.animateCamera(
+        CameraUpdate.newCameraPosition(storeLocation),
+      );
+    } catch (_) {}
   }
 
   void _clearSelection() {
@@ -501,32 +519,28 @@ class _NearMeState extends ConsumerState<NearMe>
 
   Widget _buildGoogleMap(Set<Marker> markers) {
     return GoogleMap(
-      mapType: MapType.normal,
+      // mapType: MapType.normal,
       initialCameraPosition: const CameraPosition(
         target: _kInitialPosition,
         tilt: 20,
         bearing: 20,
         zoom: _kInitialZoom,
       ),
-      zoomControlsEnabled: false,
-      zoomGesturesEnabled: true,
-      scrollGesturesEnabled: true,
-      compassEnabled: true,
-      rotateGesturesEnabled: true,
-      mapToolbarEnabled: true,
-      tiltGesturesEnabled: true,
+
       myLocationEnabled: true,
+      myLocationButtonEnabled: false,
+      zoomControlsEnabled: false,
+      mapToolbarEnabled: false,
+      compassEnabled: true,
+
       minMaxZoomPreference: MinMaxZoomPreference.unbounded,
       onCameraMove: (position) {},
       onMapCreated: (GoogleMapController controller) async {
         if (!_controller.isCompleted) {
           _controller.complete(controller);
         }
-        // if (context.mounted) {
-        // setState(() {
-        // _mapLoaded = true;
-        // });
-        // }
+        _mapController = controller;
+        _mapReady = true;
       },
       markers: markers,
     );
@@ -537,8 +551,9 @@ class _NearMeState extends ConsumerState<NearMe>
       right: 16,
       bottom: _currentHeight.value + 16,
       child: FloatingActionButton(
-        backgroundColor: Colors.white,
-        child: const Icon(Icons.my_location, color: appBarColor),
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        child: Icon(Icons.my_location,
+            color: Theme.of(context).colorScheme.primary),
         onPressed: () => _moveToCurrentLocation(
             ProviderScope.containerOf(context).read(storeProvider)),
       ),
@@ -633,7 +648,9 @@ class _StoreListItem extends StatelessWidget {
       doc['businessName'],
       style: TextStyle(
         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        color: isSelected ? Theme.of(context).primaryColor : null,
+        color: isSelected
+            ? Theme.of(context).colorScheme.primary
+            : Theme.of(context).colorScheme.onSurface,
       ),
     );
   }
@@ -649,8 +666,11 @@ class _StoreListItem extends StatelessWidget {
             Icon(Icons.location_on,
                 size: 16,
                 color: isSelected
-                    ? Theme.of(context).primaryColor
-                    : Colors.grey[600]),
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withValues(alpha: 0.6)),
             const SizedBox(width: 4),
             Text(
               'To DO ',
@@ -658,8 +678,11 @@ class _StoreListItem extends StatelessWidget {
               //! to DO: Implement distance Translation
               style: TextStyle(
                   color: isSelected
-                      ? Theme.of(context).primaryColor
-                      : Colors.grey[600]),
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: 0.6)),
             ),
           ],
         ),
@@ -671,7 +694,9 @@ class _StoreListItem extends StatelessWidget {
     return Icon(
       Icons.arrow_forward_ios,
       size: 16,
-      color: isSelected ? Theme.of(context).primaryColor : Colors.grey[600],
+      color: isSelected
+          ? Theme.of(context).colorScheme.primary
+          : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
     );
   }
 }

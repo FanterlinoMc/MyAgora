@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shimmer/shimmer.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../Models/shopping_feed_model.dart';
+import '../../../Widgets/shimmer_loading.dart';
 import '../../../helpers/app_logger.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
@@ -181,7 +181,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
       // Fallback to a default color if extraction fails
       if (context.mounted) {
         ref.read(dominantColorProvider.notifier).state =
-            Colors.black.withValues(alpha: 0.3);
+            Theme.of(context).colorScheme.surface.withValues(alpha: 0.3);
       }
     }
   }
@@ -319,6 +319,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
         }
 
         return Scaffold(
+          backgroundColor: Theme.of(context).colorScheme.surface,
           body: Center(
             child: SizedBox(
               width: desktop ? double.infinity : 600,
@@ -359,14 +360,20 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
                         .read(likedPostsProvider.notifier)
                         .toggleLike(post.postId),
                     onComment: () {
-                      // TODO: Implement comment functionality
+                      // Open comments placeholder
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Comments coming soon')),
+                      );
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                             content: Text('Comment feature coming soon!')),
                       );
                     },
                     onShare: () {
-                      // TODO: Implement share functionality
+                      // Share placeholder
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Share coming soon')),
+                      );
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                             content: Text('Share feature coming soon!')),
@@ -472,7 +479,7 @@ class _ReelItemState extends ConsumerState<ReelItem>
     final router = ref.read(cacheState);
 
     return Container(
-      color: Colors.black,
+      color: Theme.of(context).colorScheme.surface,
       child: Stack(
         children: [
           // Video/Image Content
@@ -489,12 +496,13 @@ class _ReelItemState extends ConsumerState<ReelItem>
                           !widget.controller!.value.isInitialized) {
                         // Show a loading indicator or fallback UI
                         return Center(
-                          child: Shimmer.fromColors(
-                            baseColor: const Color.fromARGB(255, 119, 119, 119),
-                            highlightColor:
-                                const Color.fromARGB(255, 94, 93, 93),
+                          child: ThemedShimmer(
                             child: Container(
-                                color: const Color.fromARGB(255, 95, 95, 95)),
+                              width: double.infinity,
+                              height: double.infinity,
+                              color:
+                                  Theme.of(context).colorScheme.surfaceVariant,
+                            ),
                           ),
                         );
                       }
@@ -510,18 +518,23 @@ class _ReelItemState extends ConsumerState<ReelItem>
                                 width: width,
                                 height: height,
                                 child: widget.controller!.value.hasError
-                                    ? const Center(
+                                    ? Center(
                                         child: Column(
                                           mainAxisAlignment:
                                               MainAxisAlignment.center,
                                           children: [
                                             Icon(Icons.error,
-                                                color: Colors.red, size: 48),
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .error,
+                                                size: 48),
                                             SizedBox(height: 8),
                                             Text(
                                               'Video failed to play',
                                               style: TextStyle(
-                                                  color: Colors.white),
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurface),
                                             ),
                                           ],
                                         ),
@@ -550,16 +563,22 @@ class _ReelItemState extends ConsumerState<ReelItem>
                           width: 80,
                           height: 80,
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.6),
+                            color: Theme.of(context)
+                                .colorScheme
+                                .surface
+                                .withValues(alpha: 0.6),
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.3),
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurface
+                                  .withValues(alpha: 0.3),
                               width: 2,
                             ),
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.play_arrow,
-                            color: Colors.white,
+                            color: Theme.of(context).colorScheme.onSurface,
                             size: 40,
                           ),
                         ),
@@ -578,7 +597,9 @@ class _ReelItemState extends ConsumerState<ReelItem>
                 // Like Button
                 _ActionButton(
                   icon: isLiked ? Icons.favorite : Icons.favorite_border,
-                  color: isLiked ? Colors.red : Colors.white,
+                  color: isLiked
+                      ? Theme.of(context).colorScheme.error
+                      : Theme.of(context).colorScheme.onSurface,
                   onTap: () {
                     widget.onLike();
                     _likeAnimationController.forward().then((_) {
@@ -658,10 +679,13 @@ class _ReelItemState extends ConsumerState<ReelItem>
                                 fontSize: 16,
                               ),
                             ),
-                            const Text(
+                            Text(
                               'Follow',
                               style: TextStyle(
-                                color: Colors.white70,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurface
+                                    .withValues(alpha: 0.7),
                                 fontSize: 14,
                               ),
                             ),
@@ -686,13 +710,17 @@ class _ReelItemState extends ConsumerState<ReelItem>
                 const SizedBox(height: 8),
 
                 // Music Info
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.music_note, color: Colors.white, size: 16),
+                    Icon(Icons.music_note,
+                        color: Theme.of(context).colorScheme.onSurface,
+                        size: 16),
                     SizedBox(width: 8),
                     Text(
                       'Original Audio',
-                      style: TextStyle(color: Colors.white, fontSize: 12),
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface,
+                          fontSize: 12),
                     ),
                   ],
                 ),
@@ -726,12 +754,12 @@ class _ActionButton extends StatelessWidget {
         width: 50,
         height: 50,
         decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.3),
+          color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.3),
           shape: BoxShape.circle,
         ),
         child: Icon(
           icon,
-          color: color ?? Colors.white,
+          color: color ?? Theme.of(context).colorScheme.onSurface,
           size: 24,
         ),
       ),
@@ -841,5 +869,3 @@ class _HeartAnimationState extends State<HeartAnimation>
     );
   }
 }
-
-

@@ -8,12 +8,14 @@ import 'package:responsive_framework/responsive_framework.dart';
 
 import '../../helpers/app_logger.dart';
 import '../../helpers/change_notifiiers.dart';
+import '../../helpers/localization_helper.dart';
 import '../../helpers/streams_providers.dart';
 import '../button.dart';
 import '../card.dart';
 import '../coming_soon.dart';
 import '../product_drop.dart';
 import '../text_filed.dart';
+import '../text_styles.dart';
 
 class EditProductFields extends StatefulWidget {
   final dynamic updateProduct;
@@ -52,29 +54,39 @@ class _EditProductFieldsState extends State<EditProductFields> {
         ext.endsWith('.gif');
   }
 
-  bool _validateFields(BuildContext context) {
+  bool _validateFields(BuildContext context, WidgetRef ref) {
     if (_name.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Name is required.')),
+        SnackBar(
+            content: Text(ref.l((localizations) =>
+                localizations.nameIsRequired ?? 'Name is required.'))),
       );
       return false;
     }
     if (_price.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Price is required.')),
+        SnackBar(
+            content: Text(ref.l((localizations) =>
+                localizations.priceRequired ?? 'Price is required.'))),
       );
       return false;
     }
     if (double.tryParse(_price.text.trim()) == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Price must be a valid number.')),
+        SnackBar(
+            content: Text(ref.l((localizations) =>
+                localizations.priceValidNumber ??
+                'Price must be a valid number.'))),
       );
       return false;
     }
     if (_quantity.text.trim().isNotEmpty &&
         int.tryParse(_quantity.text.trim()) == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Quantity must be a valid integer.')),
+        SnackBar(
+            content: Text(ref.l((localizations) =>
+                localizations.quantityValidInteger ??
+                'Quantity must be a valid integer.'))),
       );
       return false;
     }
@@ -83,7 +95,7 @@ class _EditProductFieldsState extends State<EditProductFields> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: const AdaptiveAppBar(),
       body: Consumer(
         builder: (BuildContext context, ref, child) {
@@ -132,17 +144,20 @@ class _EditProductFieldsState extends State<EditProductFields> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.warning, color: Colors.red, size: 40),
+                      Icon(Icons.warning,
+                          color: Theme.of(context).colorScheme.error, size: 40),
                       const SizedBox(height: 8),
-                      const Text(
+                      Text(
                         'Incomplete product data!',
                         style: TextStyle(
-                            color: Colors.red, fontWeight: FontWeight.bold),
+                            color: Theme.of(context).colorScheme.error,
+                            fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 8),
                       Text(
                         'Missing: ${missingFields.join(', ')}',
-                        style: const TextStyle(color: Colors.red),
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error),
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 8),
@@ -246,7 +261,8 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                         isPrimary: false,
                                         name: 'Save Product',
                                         onPressed: () async {
-                                          if (!_validateFields(context)) return;
+                                          if (!_validateFields(context, ref))
+                                            return;
                                           setState(() => _isSaving = true);
                                           Map<String, dynamic> updateData = {};
 
@@ -329,11 +345,22 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                               if (context.mounted) {
                                                 ScaffoldMessenger.of(context)
                                                     .showSnackBar(
-                                                  const SnackBar(
+                                                  SnackBar(
                                                     content: Text(
-                                                        'Product updated successfully!'),
+                                                        ref.l((localizations) =>
+                                                            localizations
+                                                                .storeUpdatedSuccessfully ??
+                                                            'Product updated successfully!'),
+                                                        style:
+                                                            bodySmall.copyWith(
+                                                                color: Theme.of(
+                                                                        context)
+                                                                    .colorScheme
+                                                                    .onSurface)),
                                                     backgroundColor:
-                                                        Colors.green,
+                                                        Theme.of(context)
+                                                            .colorScheme
+                                                            .secondary,
                                                   ),
                                                 );
                                               }
@@ -344,7 +371,10 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                                   SnackBar(
                                                     content: Text(
                                                         'Failed to update product: $e'),
-                                                    backgroundColor: Colors.red,
+                                                    backgroundColor:
+                                                        Theme.of(context)
+                                                            .colorScheme
+                                                            .error,
                                                   ),
                                                 );
                                               }
@@ -353,11 +383,13 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                             if (context.mounted) {
                                               ScaffoldMessenger.of(context)
                                                   .showSnackBar(
-                                                const SnackBar(
-                                                  content: Text(
+                                                SnackBar(
+                                                  content: const Text(
                                                       'No changes to update.'),
                                                   backgroundColor:
-                                                      Colors.orange,
+                                                      Theme.of(context)
+                                                          .colorScheme
+                                                          .tertiary,
                                                 ),
                                               );
                                             }
@@ -376,7 +408,12 @@ class _EditProductFieldsState extends State<EditProductFields> {
               );
             },
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (value, stack) => const Center(child: Text('Error')),
+            error: (value, stack) => Center(
+              child: Text(
+                'Error',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
           );
         },
       ),

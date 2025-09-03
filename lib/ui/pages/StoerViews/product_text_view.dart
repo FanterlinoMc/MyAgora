@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../Widgets/card.dart';
 import '../../../Widgets/coming_soon.dart';
 import '../../../Widgets/text_styles.dart';
 import '../../../helpers/app_logger.dart';
@@ -25,29 +24,29 @@ class ProductTextView extends ConsumerWidget {
         children: [
           _buildActionCard(
             context: context,
-            icon: const Icon(Icons.favorite_outline_outlined,
-                size: 15, color: Colors.red),
+            icon: Icon(Icons.favorite_outline_outlined,
+                size: 15, color: Theme.of(context).colorScheme.primary),
             label: ref.l((localizations) => localizations.favorite),
             onTap: () => _showComingSoon(context),
           ),
           _buildActionCard(
             context: context,
-            icon: const Icon(Icons.reviews_outlined,
-                size: 15, color: Colors.indigo),
+            icon: Icon(Icons.reviews_outlined,
+                size: 15, color: Theme.of(context).colorScheme.primary),
             label: ref.l((localizations) => localizations.review),
             onTap: () => _handleReviewTap(router, context, ref),
           ),
           _buildActionCard(
             context: context,
-            icon:
-                const Icon(Icons.location_pin, size: 15, color: Colors.orange),
+            icon: Icon(Icons.location_pin,
+                size: 15, color: Theme.of(context).colorScheme.primary),
             label: ref.l((localizations) => localizations.location),
             onTap: () => _handleLocationTap(router, context),
           ),
           _buildActionCard(
             context: context,
-            icon: const Icon(Icons.message_outlined,
-                size: 15, color: Colors.blue),
+            icon: Icon(Icons.message_outlined,
+                size: 15, color: Theme.of(context).colorScheme.primary),
             label: ref.l((localizations) => localizations.chats),
             onTap: () => _handleChatTap(saveRoom, context, ref),
           ),
@@ -63,19 +62,25 @@ class ProductTextView extends ConsumerWidget {
     required VoidCallback onTap,
   }) {
     return Expanded(
-      child: CloudCard(
-        // padding: const EdgeInsets.only(top: 0, bottom: 0),
-        // margin: const EdgeInsets.only(top: 10, bottom: 10),
-        // outlined: true,
-        // height: 40,
-        // width: 40,
-        child: InkWell(
-          onTap: onTap,
-          child: Chip(
-            label:
-                Text(textAlign: TextAlign.center, label, style: rowTextStyle),
-            avatar: icon,
+      child: InkWell(
+        onTap: onTap,
+        child: Chip(
+          labelStyle: rowTextStyle.copyWith(
+              color: Theme.of(context).colorScheme.onSurface),
+          shadowColor: Theme.of(context).colorScheme.shadow.withOpacity(0.1),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(
+              color: Theme.of(context).colorScheme.outline.withOpacity(0.1),
+              width: 1.5,
+            ),
           ),
+          label: Text(
+              textAlign: TextAlign.center,
+              label,
+              style: rowTextStyle.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface)),
+          avatar: icon,
         ),
       ),
     );
@@ -97,16 +102,16 @@ class ProductTextView extends ConsumerWidget {
           showDialog(
             context: context,
             builder: (context) => AlertDialog(
-              title:
-                  Text(ref.l((localizations) => localizations.loginRequired)),
-              content:
-                  Text(ref.l((localizations) => localizations.loginMessage)),
+              title: Text(ref
+                  .l((localizations) => localizations.authenticationRequired)),
+              content: Text(ref
+                  .l((localizations) => localizations.authenticationRequired)),
               actions: [
                 TextButton(
                   onPressed: () {
                     Navigator.of(context).pop();
                   },
-                  child: Text(ref.l((localizations) => localizations.cancel)),
+                  child: Text(ref.l((localizations) => localizations.dismiss)),
                 ),
                 ElevatedButton(
                   onPressed: () {
@@ -115,8 +120,7 @@ class ProductTextView extends ConsumerWidget {
                       context.push('/SignInPage');
                     }
                   },
-                  child:
-                      Text(ref.l((localizations) => localizations.loginSignUp)),
+                  child: Text(ref.l((localizations) => localizations.signIn)),
                 ),
               ],
             ),
@@ -162,16 +166,16 @@ class ProductTextView extends ConsumerWidget {
           showDialog(
             context: context,
             builder: (context) => AlertDialog(
-              title:
-                  Text(ref.l((localizations) => localizations.loginRequired)),
-              content:
-                  Text(ref.l((localizations) => localizations.loginMessage)),
+              title: Text(ref
+                  .l((localizations) => localizations.authenticationRequired)),
+              content: Text(ref
+                  .l((localizations) => localizations.authenticationRequired)),
               actions: [
                 TextButton(
                   onPressed: () {
                     Navigator.of(context).pop();
                   },
-                  child: Text(ref.l((localizations) => localizations.cancel)),
+                  child: Text(ref.l((localizations) => localizations.dismiss)),
                 ),
                 ElevatedButton(
                   onPressed: () {
@@ -180,8 +184,7 @@ class ProductTextView extends ConsumerWidget {
                       context.push('/SignInPage');
                     }
                   },
-                  child:
-                      Text(ref.l((localizations) => localizations.loginSignUp)),
+                  child: Text(ref.l((localizations) => localizations.signIn)),
                 ),
               ],
             ),

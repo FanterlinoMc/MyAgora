@@ -4,8 +4,6 @@ import '../ui/WebUI/shopping_feed_web.dart';
 import '../ui/pages/discovery/discovery_page.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
-import '../ui/pages/search_page.dart';
-import 'text_styles.dart';
 import 'users.dart';
 
 class MyTab extends StatefulWidget {
@@ -44,25 +42,26 @@ class _MyTabState extends State<MyTab> with SingleTickerProviderStateMixin {
     final size = MediaQuery.of(context).size;
     final isDesktop = size.width > 1200;
 
-    return Scaffold(
+    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
       body: Column(
         children: [
           Container(
             height: 70,
             decoration: BoxDecoration(
-              color: primaryColor,
+              color: theme.colorScheme.surface,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
+                  color: theme.shadowColor.withValues(alpha: 0.08),
                   blurRadius: 10,
                   offset: const Offset(0, 2),
                 ),
               ],
             ),
             child: TabBar(
-              unselectedLabelColor: Colors.white.withValues(alpha: 0.7),
-              labelColor: Colors.white,
-              indicatorColor: Colors.white,
+              unselectedLabelColor:
+                  theme.colorScheme.onSurface.withValues(alpha: 0.6),
+              labelColor: theme.colorScheme.primary,
+              indicatorColor: theme.colorScheme.primary,
               indicatorWeight: 3,
               indicatorSize: TabBarIndicatorSize.label,
               labelPadding: const EdgeInsets.symmetric(horizontal: 4),
@@ -97,6 +96,7 @@ class _MyTabState extends State<MyTab> with SingleTickerProviderStateMixin {
           Icon(
             tab.icon,
             size: isDesktop ? 24 : 20,
+            color: Theme.of(context).colorScheme.primary,
           ),
           const SizedBox(height: 4),
           Text(
@@ -105,6 +105,7 @@ class _MyTabState extends State<MyTab> with SingleTickerProviderStateMixin {
               fontSize: isDesktop ? 14 : 12,
               fontWeight: FontWeight.w500,
               letterSpacing: 0.3,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
         ],
@@ -122,10 +123,3 @@ class TabItem {
     required this.label,
   });
 }
-
-
-
-
-
-
-

@@ -54,23 +54,32 @@ class _MyTextfiledState extends State<MyTextfiled> {
               decoration: InputDecoration(
                 labelText: widget.labelText,
                 hintText: widget.hintText,
-                errorStyle: bodySmall.copyWith(color: widget.color),
-                labelStyle: labelStyle,
+                errorStyle: bodySmall.copyWith(
+                    color: widget.color ?? Theme.of(context).colorScheme.error),
+                labelStyle: labelStyle.copyWith(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withValues(alpha: 0.7)),
                 errorBorder: OutlineInputBorder(
                   borderSide: BorderSide(
-                      color: widget.color ?? appBarColor, width: 1.0),
+                      color:
+                          widget.color ?? Theme.of(context).colorScheme.error,
+                      width: 1.0),
                 ),
                 focusedErrorBorder: OutlineInputBorder(
                   borderSide: BorderSide(
-                      color: widget.color ?? appBarColor, width: 1.0),
+                      color:
+                          widget.color ?? Theme.of(context).colorScheme.error,
+                      width: 1.0),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderSide: BorderSide(
-                      color: widget.color ?? appBarColor, width: 1.0),
+                      color: Theme.of(context).colorScheme.primary, width: 1.0),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderSide: BorderSide(
-                      color: widget.color ?? appBarColor, width: 1.0),
+                      color: Theme.of(context).dividerColor, width: 1.0),
                 ),
               ),
             ),
@@ -80,10 +89,3 @@ class _MyTextfiledState extends State<MyTextfiled> {
     );
   }
 }
-
-
-
-
-
-
-

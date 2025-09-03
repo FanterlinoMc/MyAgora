@@ -75,42 +75,42 @@ class ProfileImage extends StatelessWidget {
   }
 
   Widget _buildPlaceholder() {
-    return Container(
-      height: 220.0,
-      width: 400.0,
-      decoration: BoxDecoration(
-        color: Colors.grey[200],
-        borderRadius: BorderRadius.circular(kIsWeb ? 8 : 12),
-      ),
-      child: const Center(
-        child: CircularProgressIndicator(),
+    return Builder(
+      builder: (context) => Container(
+        height: 220.0,
+        width: 400.0,
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceVariant,
+          borderRadius: BorderRadius.circular(kIsWeb ? 8 : 12),
+        ),
+        child: const Center(
+          child: CircularProgressIndicator(),
+        ),
       ),
     );
   }
 
   Widget _buildErrorWidget() {
-    return Container(
-      height: 220.0,
-      width: 400.0,
-      decoration: BoxDecoration(
-        color: Colors.grey[100],
-        borderRadius: BorderRadius.circular(kIsWeb ? 8 : 12),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.error_outline, size: 40, color: Colors.red[300]),
-          const SizedBox(height: 8),
-          const Text('Failed to load image'),
-        ],
+    return Builder(
+      builder: (context) => Container(
+        height: 220.0,
+        width: 400.0,
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface,
+          borderRadius: BorderRadius.circular(kIsWeb ? 8 : 12),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.error_outline,
+                size: 40, color: Theme.of(context).colorScheme.error),
+            const SizedBox(height: 8),
+            Text('Failed to load image',
+                style:
+                    TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+          ],
+        ),
       ),
     );
   }
 }
-
-
-
-
-
-
-

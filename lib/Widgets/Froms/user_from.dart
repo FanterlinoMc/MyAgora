@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:sign_in_button/sign_in_button.dart';
 
 import '../../helpers/change_notifiiers.dart';
-import '../text_styles.dart';
 
 class UserLogIn extends StatefulWidget {
   const UserLogIn({
@@ -27,7 +26,7 @@ class _UserLogInState extends State<UserLogIn> {
     Size size = MediaQuery.of(context).size;
 
     return Scaffold(
-      backgroundColor: appBarColor,
+    backgroundColor: Theme.of(context).colorScheme.surface,
       body: Consumer(builder: (context, ref, child) {
         // refresh() {
         //   return ref.refresh(authStateStraem);
@@ -50,14 +49,16 @@ class _UserLogInState extends State<UserLogIn> {
                 ),
                 SizedBox(
                   width: size.width / 1.2,
-                  child: const Divider(
+                  child: Divider(
                     //    height: size.height * 0.01,
-                    color: Colors.white,
+                    color: Theme.of(context).colorScheme.onPrimary,
                   ),
                 ),
-                const Text(
+                Text(
                   'Shop Smart, Shop Local',
-                  style: TextStyle(fontSize: 30, color: Colors.white),
+                  style: TextStyle(
+                      fontSize: 30,
+                      color: Theme.of(context).colorScheme.onPrimary),
                 ),
                 // const Text(
                 //   'Sign In as customer',
@@ -79,7 +80,11 @@ class _UserLogInState extends State<UserLogIn> {
                   },
                 ),
                 TextButton(
-                  child: const Text('Privacy Policy'),
+                  child: Text(
+                    'Privacy Policy',
+                    style: TextStyle(
+                        color: Theme.of(context).colorScheme.onPrimary),
+                  ),
                   onPressed: () {
                     if (context.mounted) {
                       context.go('/Privacy');
@@ -94,5 +99,3 @@ class _UserLogInState extends State<UserLogIn> {
     );
   }
 }
-
-

@@ -15,7 +15,6 @@ import '../../providers/validator_provider.dart';
 import '../button.dart';
 import '../drop_down.dart';
 import '../text_filed.dart';
-import '../text_styles.dart';
 
 class EditStore extends ConsumerStatefulWidget {
   final StoreModel? storeModel;
@@ -74,9 +73,10 @@ class _EditStoreState extends ConsumerState<EditStore> {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
+     final isSmallScreen = MediaQuery.of(context).size.width < 600;
       return Scaffold(
           appBar: const AdaptiveAppBar(),
-          backgroundColor: Colors.white,
+          backgroundColor: Theme.of(context).colorScheme.surface,
           body: Consumer(
             builder: (context, ref, child) {
               final store = ref.watch(storeNotifer.notifier);
@@ -96,7 +96,7 @@ class _EditStoreState extends ConsumerState<EditStore> {
                   _webAdress.text = originalData['businessEmail'] ?? '';
                   return Center(
                     child: SizedBox(
-                      width: _getResponsiveWidth(context),
+                      width: isSmallScreen ? double.infinity : _getResponsiveWidth(context),
                       child: CustomScrollView(
                         slivers: <Widget>[
                           const AdaptiveAppBar(
@@ -287,7 +287,11 @@ class _EditStoreState extends ConsumerState<EditStore> {
                   );
                 },
                 error: (error, stack) {
-                  return const Text('something went wrong');
+                  return Text(
+                    'something went wrong',
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error),
+                  );
                 },
                 loading: () => const Center(
                   child: CircularProgressIndicator(),
@@ -375,14 +379,14 @@ class _EditStoreState extends ConsumerState<EditStore> {
   }
 
   Widget _buildHeader() {
-    return const Center(
+    return Center(
       child: Padding(
-        padding: EdgeInsets.all(15.0),
+        padding: const EdgeInsets.all(15.0),
         child: Text(
           'Edite your Business Details',
           style: TextStyle(
             fontSize: 25,
-            color: appBarColor,
+            color: Theme.of(context).colorScheme.primary,
           ),
         ),
       ),
@@ -404,8 +408,8 @@ class _EditStoreState extends ConsumerState<EditStore> {
   }
 
   Widget _buildAppBar(BuildContext context) {
-    return const SliverAppBar(
-      backgroundColor: Colors.white,
+    return SliverAppBar(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       elevation: 0,
       pinned: true,
       expandedHeight: 50,

@@ -74,13 +74,14 @@ class ChangeUserPro extends ChangeNotifier {
     );
 
     firestoreService.changeUser(newUser);
+    notifyListeners();
   }
 
   updateChanageUser(
     bool isUser,
   ) async {
     var newUser = ChangeUseModel(
-      isUser: _isUser!,
+      isUser: isUser,
 
       // email: fUserE!,
       // userName: fUserN!,
@@ -91,12 +92,7 @@ class ChangeUserPro extends ChangeNotifier {
       newUser,
       isUser,
     );
+    _isUser = isUser;
+    notifyListeners();
   }
 }
-
-
-
-
-
-
-

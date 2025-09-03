@@ -1,6 +1,7 @@
 import 'package:clowdstores/Widgets/adaptive_appbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../Widgets/card.dart';
 import '../../Widgets/text_styles.dart';
@@ -13,7 +14,7 @@ class OrderPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AdaptiveAppBar(
         title: Text(
             ref.l((localizations) => localizations.myOrders ?? 'My Orders'),
@@ -37,7 +38,9 @@ class OrderPage extends ConsumerWidget {
                 itemCount: value.docs.length,
                 itemBuilder: (context, index) {
                   final order = value.docs[index];
-                  final orderStatus = order['orderStatus'] ?? 'Processing';
+                  final orderData = (order.data() as Map<String, dynamic>?) ??
+                      <String, dynamic>{};
+                  final orderStatus = orderData['orderStatus'] ?? 'Processing';
                   final screenWidth = MediaQuery.of(context).size.width;
                   final isMobile = screenWidth < 600;
                   // final orderDate =
@@ -68,7 +71,7 @@ class OrderPage extends ConsumerWidget {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  '${ref.l((localizations) => localizations.order ?? 'Order')} #${order['orderNumber'] ?? 'N/A'}',
+                                  '${ref.l((localizations) => localizations.order ?? 'Order')} #${orderData['orderNumber'] ?? 'N/A'}',
                                   style: bodyMedium.copyWith(
                                       fontWeight: FontWeight.bold),
                                 ),
@@ -87,11 +90,11 @@ class OrderPage extends ConsumerWidget {
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    if (order['photoUrl'] != null)
+                                    if (orderData['photoUrl'] != null)
                                       ClipRRect(
                                         borderRadius: BorderRadius.circular(8),
                                         child: Image.network(
-                                          order['photoUrl'],
+                                          orderData['photoUrl'] ?? '',
                                           width: 80,
                                           height: 80,
                                           fit: BoxFit.cover,
@@ -111,15 +114,18 @@ class OrderPage extends ConsumerWidget {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          Text(order['name'], style: cardTitle),
+                                          Text(
+                                              orderData['name'] ??
+                                                  'Unknown Product',
+                                              style: cardTitle),
                                           const SizedBox(height: 4),
                                           Text(
-                                            '${ref.l((localizations) => localizations.from ?? 'From')}: ${order['store']}',
+                                            '${ref.l((localizations) => localizations.from ?? 'From')}: ${orderData['store'] ?? 'Unknown Store'}',
                                             style: bodyMedium,
                                           ),
                                           const SizedBox(height: 4),
                                           Text(
-                                            '${order['price']} EGP',
+                                            '${orderData['price'] ?? '0'} EGP',
                                             style: headingMedium.copyWith(
                                               color: Theme.of(context)
                                                   .primaryColor,
@@ -135,7 +141,7 @@ class OrderPage extends ConsumerWidget {
                                 // Delivery info
                                 _buildInfoRow(
                                   '${ref.l((localizations) => localizations.deliveryTo ?? 'Delivery To')}:',
-                                  '${order['userName']}\n${order['userPhone']}\n${order['useraddress']}',
+                                  '${orderData['userName'] ?? 'Unknown'}\n${orderData['userPhone'] ?? 'No phone'}\n${orderData['useraddress'] ?? orderData['userAddress'] ?? orderData['address'] ?? 'No address provided'}',
                                 ),
                                 const SizedBox(height: 12),
                                 // _buildInfoRow(
@@ -154,7 +160,10 @@ class OrderPage extends ConsumerWidget {
                               children: [
                                 TextButton.icon(
                                   onPressed: () {
-                                    // TODO: Implement order tracking
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                            content: Text(
+                                                'Order tracking coming soon')));
                                   },
                                   icon: const Icon(Icons.location_on_outlined),
                                   label: Text(ref.l((localizations) =>
@@ -164,7 +173,13 @@ class OrderPage extends ConsumerWidget {
                                 const SizedBox(width: 8),
                                 TextButton.icon(
                                   onPressed: () {
-                                    // TODO: Implement order details
+                                    final orderId =
+                                        orderData['orderNumber'] ?? '';
+                                    if (orderId is String &&
+                                        orderId.isNotEmpty) {
+                                      context.push('/OrderDetail',
+                                          extra: orderId);
+                                    }
                                   },
                                   icon: const Icon(Icons.receipt_long),
                                   label: Text(ref.l((localizations) =>

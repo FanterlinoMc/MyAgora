@@ -132,7 +132,7 @@ class _NotificationOverlayState extends ConsumerState<NotificationOverlay>
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
+              color: Theme.of(context).shadowColor.withValues(alpha: 0.1),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -238,13 +238,13 @@ class _NotificationOverlayState extends ConsumerState<NotificationOverlay>
   Color _getNotificationColor(NotificationType type) {
     switch (type) {
       case NotificationType.newOrder:
-        return Colors.green;
+        return Theme.of(context).colorScheme.secondary;
       case NotificationType.newMessage:
-        return Colors.blue;
+        return Theme.of(context).colorScheme.primary;
       case NotificationType.orderStatusUpdate:
-        return Colors.orange;
+        return Theme.of(context).colorScheme.tertiary;
       case NotificationType.dailySummary:
-        return Colors.purple;
+        return Theme.of(context).colorScheme.primary;
     }
   }
 
@@ -304,7 +304,7 @@ class NotificationOverlayService {
             borderRadius: BorderRadius.circular(12),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.1),
+                color: Theme.of(context).shadowColor.withValues(alpha: 0.1),
                 blurRadius: 10,
                 offset: const Offset(0, 4),
               ),
@@ -409,13 +409,13 @@ class NotificationOverlayService {
   static Color _getNotificationColor(NotificationType type) {
     switch (type) {
       case NotificationType.newOrder:
-        return Colors.green;
+        return const Color(0xFF4CAF50); // Green - theme-independent
       case NotificationType.newMessage:
-        return Colors.blue;
+        return const Color(0xFF2196F3); // Blue - theme-independent
       case NotificationType.orderStatusUpdate:
-        return Colors.orange;
+        return const Color(0xFFFF9800); // Orange - theme-independent
       case NotificationType.dailySummary:
-        return Colors.purple;
+        return const Color(0xFF9C27B0); // Purple - theme-independent
     }
   }
 }

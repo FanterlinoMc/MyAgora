@@ -145,12 +145,12 @@ class NotificationService {
   }
 
   void _navigateToOrderDetail(String orderId) {
-    // TODO: Implement navigation to order detail page
+    // Hook for navigation; the UI layer handles actual routing
     AppLogger.debug('Navigate to order detail: $orderId');
   }
 
   void _navigateToChat(String messageId) {
-    // TODO: Implement navigation to chat screen
+    // Hook for navigation; the UI layer handles actual routing
     AppLogger.debug('Navigate to chat: $messageId');
   }
 

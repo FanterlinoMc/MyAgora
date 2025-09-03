@@ -12,7 +12,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
      <application
-        android:label="CloudeStores"
+        android:label="cloudestores"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -47,11 +47,23 @@
                   <!-- Deep linking -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="true" />
             <intent-filter android:autoVerify="true">
+             <action android:name="android.intent.action.VIEW" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <category android:name="android.intent.category.BROWSABLE" />
+    <data android:scheme="com.believers.cloudestores" />
+
+
+
+                <data android:scheme="http" android:host="https://clowdstore.page.link" />
+                <data android:scheme="https" />
+            </intent-filter>
+
+            <!-- Google Sign-In OAuth -->
+            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="http" android:host="https://clowdstore.page.link" />
-                <data android:scheme="https" />
+                <data android:scheme="com.believers.cloudestores" />
             </intent-filter>
         </activity>
         <activity

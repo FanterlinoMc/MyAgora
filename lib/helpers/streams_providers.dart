@@ -163,6 +163,12 @@ final getLikes =
   final streams = ref.watch(getStreams);
   return streams.getLikes();
 });
+
+final getFavorites =
+    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+  final streams = ref.watch(getStreams);
+  return streams.getFavorites();
+});
 // final likeProviders = ChangeNotifierProvider<LikeProvider>((ref) {
   // return LikeProvider();
 // });

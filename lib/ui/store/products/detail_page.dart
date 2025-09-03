@@ -1,18 +1,20 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:extended_image/extended_image.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../Data/firestore_service.dart';
+import '../../../Models/favorite_model.dart';
 import '../../../Widgets/button.dart';
 import '../../../Widgets/card.dart';
+import '../../../Widgets/shimmer_loading.dart';
 import '../../../Widgets/text_styles.dart';
 // import '../../../helpers/cache_helper.dart'; // File doesn't exist
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
-import '../../../l10n/app_localizations.dart';
 
 class DetailPage extends ConsumerWidget {
   const DetailPage({super.key});
@@ -23,7 +25,7 @@ class DetailPage extends ConsumerWidget {
     final isSmallScreen = size.width < 600;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: Consumer(
         builder: (context, ref, _) {
           // final cart = ref.read(cartNotifer);
@@ -32,57 +34,52 @@ class DetailPage extends ConsumerWidget {
 
           return productDetail.when(
             data: (QuerySnapshot value) {
+              if (value.docs.isEmpty) {
+                return _buildErrorState(context, ref);
+              }
               final doc = value.docs.first;
-              return Stack(
-                children: [
-                  Center(
-                    child: SizedBox(
-                      width: isSmallScreen ? size.width : 600,
-                      height: size.height,
-                      child: CustomScrollView(
-                        slivers: [
-                          SliverList(
-                            delegate: SliverChildListDelegate(
-                              [
-                                _buildHeroImageWithOverlay(
-                                    context, doc, isSmallScreen),
-                                const SizedBox(height: 16),
-                                // Product Info Card
-                                _buildProductInfoCard(
-                                    doc, isSmallScreen, context, ref),
-                                const SizedBox(height: 16),
-                                // Store Info Card
-                                _buildStoreInfoCard(
-                                    router, context, doc, isSmallScreen),
-                                const SizedBox(height: 25),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 0),
-                                  child: _buildActionButtons(context, doc, ref),
-                                ),
-                                const SizedBox(height: 50),
-                              ],
-                            ),
-                          )
+              return Center(
+                child: SizedBox(
+                  width: isSmallScreen ? double.infinity : 600,
+                  child: CustomScrollView(
+                    slivers: [
+                      SliverAppBar(
+                        leading: SizedBox.shrink(),
+                        pinned: true,
+                        expandedHeight:
+                            MediaQuery.of(context).size.height * 0.40,
+                        flexibleSpace: FlexibleSpaceBar(
+                          background: _buildHeroImageWithOverlay(
+                              context, doc, isSmallScreen),
+                        ),
+                        actions: [
+                          _buildFavoriteButton(context, doc, ref),
                         ],
                       ),
-                    ),
+                      SliverToBoxAdapter(
+                        // padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 16),
+                            _buildProductInfoCard(
+                                doc, isSmallScreen, context, ref),
+                            const SizedBox(height: 16),
+                            _buildStoreInfoCard(
+                                router, context, doc, isSmallScreen, ref),
+                            const SizedBox(height: 25),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 16, vertical: 0),
+                              child: _buildActionButtons(context, doc, ref),
+                            ),
+                            const SizedBox(height: 50),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  // Action Buttons at the bottom
-
-                  // Back button (top left)
-                  // Positioned(
-                  // top: MediaQuery.of(context).padding.top + 12,
-                  // left: 12,
-                  // child: _buildBackButton(context),
-                  // ),
-                  // Favorite button (top right)
-                  Positioned(
-                    top: MediaQuery.of(context).padding.top + 12,
-                    right: 12,
-                    child: _buildFavoriteButton(),
-                  ),
-                ],
+                ),
               );
             },
             loading: () => _buildLoadingState(context, isSmallScreen),
@@ -133,20 +130,23 @@ class DetailPage extends ConsumerWidget {
             children: [
               Text(
                 doc['name'],
-                style: bodySmall.copyWith(fontSize: isSmallScreen ? 16 : 18),
+                style: bodySmall.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontSize: isSmallScreen ? 16 : 18),
               ),
               const SizedBox(height: 8),
               Row(
                 children: [
                   Text(
                     '${ref.l((localizations) => localizations.price)}: ',
-                    style:
-                        bodyLarge.copyWith(fontSize: isSmallScreen ? 14 : 16),
+                    style: bodyLarge.copyWith(
+                        fontSize: isSmallScreen ? 14 : 16,
+                        color: Theme.of(context).colorScheme.onSurface),
                   ),
                   Text(
-                    '${doc['price']} EGP',
+                    '${doc['price']} ${ref.l((localizations) => localizations.egp)}',
                     style: headingSmall.copyWith(
-                      color: Theme.of(context).primaryColor,
+                      color: Theme.of(context).colorScheme.onSurface,
                       fontSize: isSmallScreen ? 14 : 16,
                     ),
                   ),
@@ -156,7 +156,8 @@ class DetailPage extends ConsumerWidget {
               Text(
                 doc['description'],
                 style: bodyLarge.copyWith(
-                  color: Colors.grey[700],
+                  color:
+                      Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
                   fontSize: isSmallScreen ? 13 : 15,
                 ),
               ),
@@ -178,7 +179,7 @@ class DetailPage extends ConsumerWidget {
 
   // --- STORE INFO CARD ---
   Widget _buildStoreInfoCard(dynamic router, BuildContext context,
-      DocumentSnapshot doc, bool isSmallScreen) {
+      DocumentSnapshot doc, bool isSmallScreen, WidgetRef ref) {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
       child: CloudCard(
@@ -207,20 +208,22 @@ class DetailPage extends ConsumerWidget {
                     children: [
                       Text(
                         doc['storeName'],
-                        style: bodyLarge.copyWith(fontWeight: FontWeight.bold),
+                        style: bodyLarge.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).colorScheme.primary),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Visit Store',
+                        ref.l((localizations) => localizations.visitStore),
                         style: bodyMedium.copyWith(
-                          color: Theme.of(context).primaryColor,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ],
                   ),
                 ),
                 Icon(Icons.chevron_right,
-                    color: Theme.of(context).primaryColor),
+                    color: Theme.of(context).colorScheme.primary),
               ],
             ),
           ),
@@ -249,8 +252,7 @@ class DetailPage extends ConsumerWidget {
               child: CloudButton(
                 isPrimary: false,
                 name: ref.l((localizations) => localizations.checkout),
-                onPressed: () =>
-                    _handleCheckout(context, doc, ref, AppLocalizations('en')),
+                onPressed: () => _handleCheckout(context, doc, ref),
                 height: 48,
               ),
             ),
@@ -273,68 +275,171 @@ class DetailPage extends ConsumerWidget {
   // }
 
   // --- FAVORITE BUTTON ---
-  Widget _buildFavoriteButton() {
+  Widget _buildFavoriteButton(
+      BuildContext context, DocumentSnapshot doc, WidgetRef ref) {
     return Material(
       color: Colors.black.withValues(alpha: 0.3),
       shape: const CircleBorder(),
       child: IconButton(
-        icon: const Icon(Icons.favorite_border, color: Colors.white),
-        onPressed: () {}, // TODO: Implement favorite logic
+        icon: Builder(builder: (_) {
+          final user = FirebaseAuth.instance.currentUser;
+          final productId = (doc['productId'] ?? '') as String;
+          bool isAdded = false;
+          if (user != null) {
+            final favs = ref.watch(getFavorites);
+            favs.when(
+              data: (snapshot) {
+                isAdded = snapshot.docs
+                    .any((d) => (d.data()['productId'] ?? d.id) == productId);
+              },
+              loading: () {},
+              error: (e, s) {},
+            );
+          }
+          return Icon(
+            isAdded ? Icons.favorite : Icons.favorite_border,
+            color: isAdded
+                ? Theme.of(context).colorScheme.onSurface
+                : Theme.of(context).colorScheme.onSurfaceVariant,
+          );
+        }),
+        onPressed: () async {
+          final messenger = ScaffoldMessenger.of(context);
+          final user = FirebaseAuth.instance.currentUser;
+          if (user == null) {
+            messenger.showSnackBar(
+              const SnackBar(content: Text('Please sign in to favorite')),
+            );
+            return;
+          }
+          try {
+            final productId = (doc['productId'] ?? '').toString();
+            final name = (doc['name'] ?? '').toString();
+            final price = (doc['price'] is num)
+                ? (doc['price'] as num)
+                : num.tryParse(doc['price']?.toString() ?? '0') ?? 0;
+            final photoUrl = (doc['photoUrl'] ?? '').toString();
+            final storeId = (doc['storeId'] ?? '').toString();
+
+            // Optimistic UI by toggling locally through provider if available
+            // Persist via service
+            await FirestoreService().toggleFavorite(
+              userId: user.uid,
+              favorite: FavoriteModel(
+                favoriteId: productId,
+                productId: productId,
+                userId: user.uid,
+                name: name,
+                price: price,
+                photoUrl: photoUrl,
+                storeId: storeId,
+                createdAt: Timestamp.now(),
+              ),
+            );
+          } catch (_) {
+            messenger.showSnackBar(
+              const SnackBar(content: Text('Failed to update favorites')),
+            );
+          }
+        },
       ),
     );
   }
 
   // --- LOADING STATE ---
   Widget _buildLoadingState(BuildContext context, bool isSmallScreen) {
-    return Center(
-      child: SizedBox(
-        width: isSmallScreen ? 600 : 600,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Container(
-                width: double.infinity,
-                height: MediaQuery.of(context).size.height * 0.38,
-                color: Colors.grey[300],
-                child: const Center(child: CircularProgressIndicator()),
+    final size = MediaQuery.of(context).size;
+    return SingleChildScrollView(
+      padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Hero image shimmer
+          ThemedShimmer(
+            child: Container(
+              height: size.height * 0.4,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceVariant,
+                borderRadius: BorderRadius.circular(24),
               ),
             ),
-            Padding(
-              padding:
-                  EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
-              child: Container(
-                width: double.infinity,
-                height: 120,
-                color: Colors.grey[300],
-                child: const Center(child: CircularProgressIndicator()),
+          ),
+          const SizedBox(height: 16),
+          // Product info card shimmer
+          ThemedShimmer(
+            child: Container(
+              height: 180,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceVariant,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    height: 20,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    height: 16,
+                    width: 120,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    height: 14,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    height: 14,
+                    width: 200,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surface,
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 16),
-            Padding(
-              padding:
-                  EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
-              child: Container(
-                width: double.infinity,
-                height: 80,
-                color: Colors.grey[300],
-                child: const Center(child: CircularProgressIndicator()),
+          ),
+          const SizedBox(height: 16),
+          // Store info card shimmer
+          ThemedShimmer(
+            child: Container(
+              height: 100,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceVariant,
+                borderRadius: BorderRadius.circular(16),
               ),
             ),
-            const SizedBox(height: 32),
-            Padding(
-              padding:
-                  EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
-              child: Container(
-                width: 140,
-                height: 48,
-                color: Colors.grey[300],
-                child: const Center(child: CircularProgressIndicator()),
+          ),
+          const SizedBox(height: 32),
+          // Action buttons shimmer
+          ThemedShimmer(
+            child: Container(
+              height: 48,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceVariant,
+                borderRadius: BorderRadius.circular(24),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -345,10 +450,18 @@ class DetailPage extends ConsumerWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.error_outline, color: Colors.red, size: 48),
+          Icon(
+            Icons.error_outline,
+            color: Theme.of(context).colorScheme.error,
+            size: 48,
+          ),
           const SizedBox(height: 16),
-          Text(ref.l((localizations) => localizations.error),
-              style: headingMedium),
+          Text(
+            ref.l((localizations) => localizations.error),
+            style: headingMedium.copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
           const SizedBox(height: 8),
           ElevatedButton(
             onPressed: () => Navigator.of(context).maybePop(),
@@ -491,36 +604,119 @@ class DetailPage extends ConsumerWidget {
     authState.when(
       data: (user) async {
         if (user == null) {
-          showDialog(
+          showModalBottomSheet(
             context: context,
-            builder: (context) => AlertDialog(
-              title:
-                  Text(ref.l((localizations) => localizations.loginRequired)),
-              content:
-                  Text(ref.l((localizations) => localizations.loginMessage)),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                  },
-                  child: Text(ref.l((localizations) => localizations.cancel)),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    if (context.mounted) {
-                      context.push('/SignInPage');
-                    }
-                  },
-                  child:
-                      Text(ref.l((localizations) => localizations.loginSignUp)),
-                ),
-              ],
+            isScrollControlled: true,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            builder: (context) => Container(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Handle bar
+                  Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 24),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.outline,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  // Icon
+                  Container(
+                    width: 64,
+                    height: 64,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.login,
+                      size: 32,
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                    ),
+                  ),
+                  // Title
+                  Text(
+                    'Authentication Required',
+                    style: headingLarge.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  // Content
+                  Text(
+                    ref.l((localizations) =>
+                        localizations.authenticationRequired),
+                    style: bodyLarge.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 32),
+                  // Actions
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                          },
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: Text(
+                            ref.l((localizations) => localizations.dismiss),
+                            style: bodyMedium.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            if (context.mounted) {
+                              context.push('/SignInPage');
+                            }
+                          },
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          child: Text(
+                            ref.l((localizations) => localizations.signIn),
+                            style: bodyMedium.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  // Bottom padding for safe area
+                  SizedBox(height: MediaQuery.of(context).padding.bottom + 16),
+                ],
+              ),
             ),
           );
         } else {
           final productId = doc['productId'] ?? '';
-          final userId = ''; // TODO: Get user ID from auth state
+          final userId = user.uid; // Use authenticated user ID
           final firestoreService = FirestoreService();
           final alreadyInCart = await firestoreService.cartContainsProduct(
             userId: userId,
@@ -529,9 +725,12 @@ class DetailPage extends ConsumerWidget {
           if (alreadyInCart) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(ref
-                    .l((localizations) => localizations.productAlreadyInCart)),
-                backgroundColor: Colors.orange,
+                content: Text(
+                    ref.l(
+                        (localizations) => localizations.productAlreadyInCart),
+                    style: bodySmall.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface)),
+                backgroundColor: Theme.of(context).colorScheme.secondary,
               ),
             );
             return;
@@ -588,34 +787,119 @@ class DetailPage extends ConsumerWidget {
   }
 }
 
-void _handleCheckout(BuildContext context, DocumentSnapshot doc, WidgetRef ref,
-    AppLocalizations localizations) {
+void _handleCheckout(
+    BuildContext context, DocumentSnapshot doc, WidgetRef ref) {
   final authState = ref.read(authStateStraem);
   authState.when(
     data: (user) {
       if (user == null) {
-        showDialog(
+        showModalBottomSheet(
           context: context,
-          builder: (context) => AlertDialog(
-            title: Text(localizations.loginRequired),
-            content: Text(localizations.loginMessage),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                },
-                child: Text(localizations.cancel),
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  if (context.mounted) {
-                    context.push('/SignInPage');
-                  }
-                },
-                child: Text(localizations.loginSignUp),
-              ),
-            ],
+          isScrollControlled: true,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          builder: (context) => Container(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Handle bar
+                Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 24),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.outline,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                // Icon
+                Container(
+                  width: 64,
+                  height: 64,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.secondaryContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.shopping_cart_checkout,
+                    size: 32,
+                    color: Theme.of(context).colorScheme.onSecondaryContainer,
+                  ),
+                ),
+                // Title
+                Text(
+                  'Authentication Required',
+                  style: headingLarge.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                // Content
+                Text(
+                  ref.l((l) => l.authenticationRequired),
+                  style: bodyLarge.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 32),
+                // Actions
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                        },
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Text(
+                          ref.l((l) => l.dismiss),
+                          style: bodyMedium.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          if (context.mounted) {
+                            context.push('/SignInPage');
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Text(
+                          ref.l((l) => l.signIn),
+                          style: bodyMedium.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                // Bottom padding for safe area
+                SizedBox(height: MediaQuery.of(context).padding.bottom + 16),
+              ],
+            ),
           ),
         );
       } else {

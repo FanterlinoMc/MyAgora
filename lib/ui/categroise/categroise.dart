@@ -79,13 +79,16 @@ class Categories extends StatelessWidget {
       final isSmall = size.width < 400;
 
       return Scaffold(
+        backgroundColor: Theme.of(context).colorScheme.surface,
         body: getCategroy.when(
             data: (QuerySnapshot value) {
               if (value.docs.isEmpty) {
                 return Center(
                   child: Text(
                     "there's no stores in this category yet",
-                    style: bodyMedium,
+                    style: bodyMedium.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
                   ),
                 );
               } else {
@@ -130,7 +133,11 @@ class Categories extends StatelessWidget {
                                 style: Theme.of(context)
                                     .textTheme
                                     .bodySmall
-                                    ?.copyWith(color: Colors.grey[700]),
+                                    ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface
+                                            .withValues(alpha: 0.6)),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -162,7 +169,7 @@ class _ErrorView extends StatelessWidget {
           Icon(
             Icons.error_outline,
             size: 48,
-            color: Colors.red[300],
+            color: Theme.of(context).colorScheme.error,
           ),
           const SizedBox(height: 16),
           Text(
@@ -180,5 +187,3 @@ class _ErrorView extends StatelessWidget {
     );
   }
 }
-
-

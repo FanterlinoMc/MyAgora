@@ -53,9 +53,13 @@ class _EditProductState extends ConsumerState<EditProduct> {
     final router = ref.read(cacheState.notifier);
     final isSmall = MediaQuery.of(context).size.width <= 350;
     return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        title: Text(ref.l(
-            (localizations) => localizations.editProducts ?? 'Edit Products')),
+        title: Text(
+            ref.l((localizations) =>
+                localizations.editProduct ?? 'Edit Products'),
+            style: appBarTitle.copyWith(
+                color: Theme.of(context).colorScheme.onSurface)),
         leading: const SizedBox.shrink(),
         centerTitle: true,
         actions: [
@@ -69,7 +73,7 @@ class _EditProductState extends ConsumerState<EditProduct> {
             },
             icon: const Icon(Icons.add),
             iconSize: 30,
-            color: primaryColor,
+            color: Theme.of(context).colorScheme.primary,
           ),
         ],
       ),
@@ -88,9 +92,12 @@ class _EditProductState extends ConsumerState<EditProduct> {
               data: (QuerySnapshot value) {
                 if (value.docs.isEmpty) {
                   return Center(
-                      child: Text(ref.l((localizations) =>
-                          localizations.noProductsFound ??
-                          'No products found')));
+                      child: Text(
+                          ref.l((localizations) =>
+                              localizations.noProductsFound ??
+                              'No products found'),
+                          style: bodySmall.copyWith(
+                              color: Theme.of(context).colorScheme.onSurface)));
                 }
                 return GridView.builder(
                   padding: ResponsiveHelper.responsivePadding(context,
@@ -129,60 +136,80 @@ class _EditProductState extends ConsumerState<EditProduct> {
                       child: Padding(
                         padding: EdgeInsets.all(isSmall ? 6.0 : 12.0),
                         child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.vertical(
-                                  top: Radius.circular(isSmall ? 8 : 12)),
-                              child: photoUrl.isNotEmpty
-                                  ? ExtendedImage.network(
-                                      photoUrl,
-                                      fit: BoxFit.cover,
-                                      cache: true,
-                                      height: ResponsiveHelper.responsiveValue(
-                                          context, 90, 180),
-                                      width: ResponsiveHelper.responsiveValue(
-                                          context, 120, 175),
-                                      loadStateChanged: (state) {
-                                        if (state.extendedImageLoadState ==
-                                            LoadState.failed) {
-                                          return const Icon(Icons.broken_image,
-                                              size: 48, color: Colors.grey);
-                                        }
-                                        return null;
-                                      },
-                                    )
-                                  : const Icon(Icons.image_not_supported,
-                                      size: 48, color: Colors.grey),
+                            // Product Image - Wrapped with Expanded
+                            Expanded(
+                              flex: 3,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.vertical(
+                                    top: Radius.circular(isSmall ? 8 : 12)),
+                                child: photoUrl.isNotEmpty
+                                    ? ExtendedImage.network(
+                                        photoUrl,
+                                        fit: BoxFit.cover,
+                                        cache: true,
+                                        width: double.infinity,
+                                        loadStateChanged: (state) {
+                                          if (state.extendedImageLoadState ==
+                                              LoadState.failed) {
+                                            return Icon(Icons.broken_image,
+                                                size: 48,
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurface);
+                                          }
+                                          return null;
+                                        },
+                                      )
+                                    : Icon(Icons.image_not_supported,
+                                        size: 48,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurface),
+                              ),
                             ),
-                            SizedBox(height: isSmall ? 4 : 8),
-                            Text(
-                              name,
-                              style: bodyMedium.copyWith(
-                                  fontSize: ResponsiveHelper.fontSize(
-                                      context, 12, 14)),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+
+                            // Product Details - Wrapped with Expanded
+                            Expanded(
+                              flex: 2,
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(
+                                    vertical: isSmall ? 4 : 8),
+                                child: Column(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceEvenly,
+                                  children: [
+                                    Text(
+                                      name,
+                                      style: bodyMedium.copyWith(
+                                          fontSize: ResponsiveHelper.fontSize(
+                                              context, 12, 14)),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      price,
+                                      style: bodyMedium.copyWith(
+                                          fontSize: ResponsiveHelper.fontSize(
+                                              context, 12, 14)),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      description,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: bodySmall.copyWith(
+                                          fontSize: ResponsiveHelper.fontSize(
+                                              context, 10, 12)),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                            SizedBox(height: isSmall ? 4 : 7),
-                            Text(
-                              price,
-                              style: bodyMedium.copyWith(
-                                  fontSize: ResponsiveHelper.fontSize(
-                                      context, 12, 14)),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            Text(
-                              description,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: bodySmall.copyWith(
-                                  fontSize: ResponsiveHelper.fontSize(
-                                      context, 10, 12)),
-                            ),
-                            const Spacer(),
+
+                            // Action Buttons - Fixed height section
                             Wrap(
                               alignment: WrapAlignment.spaceAround,
                               runAlignment: WrapAlignment.spaceBetween,
@@ -192,7 +219,9 @@ class _EditProductState extends ConsumerState<EditProduct> {
                                   padding: const EdgeInsets.only(right: 12.0),
                                   child: IconButton(
                                     icon: Icon(Icons.edit,
-                                        color: Colors.blue,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
                                         size: ResponsiveHelper.responsiveValue(
                                             context, 18, 24)),
                                     onPressed: (storeId != null &&
@@ -214,7 +243,8 @@ class _EditProductState extends ConsumerState<EditProduct> {
                                   padding: const EdgeInsets.only(left: 15.0),
                                   child: IconButton(
                                     icon: Icon(Icons.delete,
-                                        color: Colors.red,
+                                        color:
+                                            Theme.of(context).colorScheme.error,
                                         size: ResponsiveHelper.responsiveValue(
                                             context, 18, 24)),
                                     onPressed: (storeId != null &&
@@ -225,25 +255,40 @@ class _EditProductState extends ConsumerState<EditProduct> {
                                                 await showDialog<bool>(
                                               context: context,
                                               builder: (context) => AlertDialog(
-                                                title: Text(ref.l(
-                                                    (localizations) =>
+                                                title: Text(
+                                                    ref.l((localizations) =>
                                                         localizations
                                                             .deleteProduct ??
-                                                        'Delete Product')),
-                                                content: Text(ref.l((localizations) =>
-                                                    localizations
-                                                        .areYouSureYouWantToDeleteThisProduct ??
-                                                    'Are you sure you want to delete this product?')),
+                                                        'Delete Product'),
+                                                    style: bodySmall.copyWith(
+                                                        color: Theme.of(context)
+                                                            .colorScheme
+                                                            .onSurface)),
+                                                content: Text(
+                                                    ref.l((localizations) =>
+                                                        localizations
+                                                            .areYouSureYouWantToDeleteThisProduct ??
+                                                        'Are you sure you want to delete this product?'),
+                                                    style: bodySmall.copyWith(
+                                                        color: Theme.of(context)
+                                                            .colorScheme
+                                                            .onSurface)),
                                                 actions: [
                                                   TextButton(
                                                     onPressed: () =>
                                                         Navigator.of(context)
                                                             .pop(false),
-                                                    child: Text(ref.l(
-                                                        (localizations) =>
-                                                            localizations
-                                                                .cancel ??
-                                                            'Cancel')),
+                                                    child: Text(
+                                                        ref.l((localizations) =>
+                                                                localizations
+                                                                    .dismiss) ??
+                                                            'Cancel',
+                                                        style:
+                                                            bodySmall.copyWith(
+                                                                color: Theme.of(
+                                                                        context)
+                                                                    .colorScheme
+                                                                    .onSurface)),
                                                   ),
                                                   TextButton(
                                                     onPressed: () =>
@@ -254,8 +299,12 @@ class _EditProductState extends ConsumerState<EditProduct> {
                                                             localizations
                                                                 .delete ??
                                                             'Delete'),
-                                                        style: TextStyle(
-                                                            color: Colors.red)),
+                                                        style:
+                                                            bodySmall.copyWith(
+                                                                color: Theme.of(
+                                                                        context)
+                                                                    .colorScheme
+                                                                    .error)),
                                                   ),
                                                 ],
                                               ),
@@ -277,9 +326,16 @@ class _EditProductState extends ConsumerState<EditProduct> {
                                                       .showSnackBar(
                                                     SnackBar(
                                                         content: Text(
-                                                            'Failed to delete product: $e'),
+                                                            'Failed to delete product: $e',
+                                                            style: bodySmall.copyWith(
+                                                                color: Theme.of(
+                                                                        context)
+                                                                    .colorScheme
+                                                                    .onSurface)),
                                                         backgroundColor:
-                                                            Colors.red),
+                                                            Theme.of(context)
+                                                                .colorScheme
+                                                                .error),
                                                   );
                                                 }
                                               }
@@ -300,7 +356,10 @@ class _EditProductState extends ConsumerState<EditProduct> {
                 );
               },
               loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, stack) => Center(child: Text('Error: $error')),
+              error: (error, stack) => Center(
+                  child: Text('Error: $error',
+                      style: bodySmall.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface))),
             ),
           ),
         ],

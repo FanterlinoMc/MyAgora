@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../../Widgets/grid_delegate.dart';
 import '../../../Widgets/productdropdown.dart';
 import '../../../Widgets/shimmer_loading.dart';
+import '../../../Widgets/text_styles.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
@@ -42,12 +43,29 @@ class ProductSuggestion extends ConsumerWidget {
       ),
       loading: () => ShimmerProductGrid(
         scrollDirection: scrollDirection ?? Axis.vertical,
-        width: scrollDirection == Axis.horizontal ? 120 : kFixedCardWidth,
-        height: scrollDirection == Axis.horizontal ? 180 : kFixedCardHeight,
+        cardWidth: scrollDirection == Axis.horizontal ? 120 : kFixedCardWidth,
+        cardHeight: scrollDirection == Axis.horizontal ? 180 : kFixedCardHeight,
+        isCompact: scrollDirection == Axis.horizontal,
       ),
       error: (_, __) => Center(
-          child: Text(
-              ref.l((localizations) => localizations.noData ?? 'No data'))),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.error_outline,
+              size: 48,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              ref.l((localizations) => localizations.noData ?? 'No data'),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -195,9 +213,12 @@ class _ProductCard extends ConsumerWidget {
                             },
                             child: buildProductImage(ref)),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.all(10),
-                        child: buildProductInfo(context, isSmall, ref),
+                      Expanded(
+                        flex: 1,
+                        child: Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: buildProductInfo(context, isSmall, ref),
+                        ),
                       ),
                     ],
                   ),
@@ -249,23 +270,36 @@ class _ProductCard extends ConsumerWidget {
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      mainAxisSize: MainAxisSize.max,
       children: [
-        Text(
-          document['name'],
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontSize: titleSize,
-            fontWeight: FontWeight.w500,
+        Expanded(
+          flex: 2,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: Text(
+              document['name'],
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: bodyMedium.copyWith(
+                fontSize: titleSize,
+                fontWeight: FontWeight.w500,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
           ),
         ),
-        Text(
-          '${document['price']} ${ref.l((localizations) => localizations.egp ?? 'EGP')}',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontSize: priceSize,
-            color: theme.primaryColor,
-            fontWeight: FontWeight.w600,
+        Expanded(
+          flex: 1,
+          child: Align(
+            alignment: Alignment.bottomLeft,
+            child: Text(
+              '${document['price']} ${ref.l((localizations) => localizations.egp ?? 'EGP')}',
+              style: bodyMedium.copyWith(
+                fontSize: priceSize,
+                color: theme.colorScheme.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ),
       ],

@@ -15,6 +15,7 @@ class More extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       extendBodyBehindAppBar: true,
       body: CustomScrollView(
         slivers: [
@@ -46,7 +47,7 @@ class MoreColumn extends ConsumerWidget {
         _buildMenuItem(
           context: context,
           icon: Icons.local_activity_outlined,
-          iconColor: Colors.brown,
+          iconColor: Theme.of(context).colorScheme.tertiary,
           title: ref.l((l) => l.activeLife),
           onTap: () {
             router.chanageRandomString('Active Life');
@@ -57,7 +58,7 @@ class MoreColumn extends ConsumerWidget {
         _buildMenuItem(
           context: context,
           icon: Icons.music_note,
-          iconColor: Colors.red,
+          iconColor: Theme.of(context).colorScheme.error,
           title: ref.l((l) => l.artEntertainment),
           onTap: () {
             router.chanageRandomString('Art & Entertainment');
@@ -68,7 +69,7 @@ class MoreColumn extends ConsumerWidget {
         _buildMenuItem(
           context: context,
           icon: Icons.brush_outlined,
-          iconColor: Colors.purple,
+          iconColor: Theme.of(context).colorScheme.primary,
           title: ref.l((l) => l.beautySpas),
           onTap: () {
             router.chanageRandomString('Beauty & Spas');
@@ -79,7 +80,7 @@ class MoreColumn extends ConsumerWidget {
         _buildMenuItem(
           context: context,
           icon: Icons.local_movies_outlined,
-          iconColor: Colors.black,
+          iconColor: Theme.of(context).colorScheme.onSurface,
           title: ref.l((l) => l.cinema),
           onTap: () {
             router.chanageRandomString('Cinema');
@@ -90,7 +91,7 @@ class MoreColumn extends ConsumerWidget {
         _buildMenuItem(
           context: context,
           icon: Icons.event,
-          iconColor: Colors.blue,
+          iconColor: Theme.of(context).colorScheme.primary,
           title: ref.l((l) => l.eventPlanning),
           onTap: () {
             router.chanageRandomString('Event Planning & Services');
@@ -101,7 +102,7 @@ class MoreColumn extends ConsumerWidget {
         _buildMenuItem(
           context: context,
           icon: Icons.restaurant_menu_outlined,
-          iconColor: Colors.orange,
+          iconColor: Theme.of(context).colorScheme.tertiary,
           title: ref.l((l) => l.restaurant),
           onTap: () {
             router.chanageRandomString('Restaurant');
@@ -200,7 +201,7 @@ class MoreColumn extends ConsumerWidget {
     return Padding(
       padding: ResponsiveHelper.responsivePadding(context, small: 2, large: 10),
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.all(10.0),
         child: CloudCard(
           // height: ResponsiveHelper.responsiveValue(context, 60, 70),
           // width: double.infinity,
@@ -209,6 +210,7 @@ class MoreColumn extends ConsumerWidget {
             leading: Icon(icon, color: iconColor),
             title: Text(title,
                 style: headingSmall.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontSize: ResponsiveHelper.fontSize(context, 14, 20))),
             trailing: const Icon(Icons.arrow_forward_ios, size: 16),
             onTap: onTap,

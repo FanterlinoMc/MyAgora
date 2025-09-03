@@ -24,11 +24,10 @@ class _CloudCardState extends State<CloudCard> {
     if (_pressed) {
       transformValue = Matrix4.identity()..scale(0.98);
     } else if (_hovering) {
-      transformValue = Matrix4.identity()..scale(.95);
+      transformValue = Matrix4.identity()..scale(1.02);
     } else {
       transformValue = Matrix4.identity();
     }
-
     return MouseRegion(
       onEnter: (_) => setState(() => _hovering = true),
       onExit: (_) => setState(() => _hovering = false),
@@ -40,42 +39,94 @@ class _CloudCardState extends State<CloudCard> {
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOut,
           decoration: BoxDecoration(
-            color: theme.cardColor,
-            borderRadius: BorderRadius.circular(25),
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(18),
             boxShadow: [
               BoxShadow(
-                color: isDark
-                    ? Colors.black.withValues(alpha: _hovering ? 0.18 : 0.10)
-                    : Colors.grey.withValues(alpha: _hovering ? 0.18 : 0.10),
+                color: theme.colorScheme.shadow.withOpacity(0.1),
                 blurRadius: _hovering ? 18 : 8,
                 offset: const Offset(0, 4),
               ),
             ],
             border: Border.all(
               color: _hovering
-                  ? theme.colorScheme.primary.withValues(alpha: 0.18)
-                  : Colors.transparent,
-              width: 2.5,
+                  ? theme.colorScheme.primary.withOpacity(0.3)
+                  : theme.colorScheme.outline.withOpacity(0.1),
+              width: 1.5,
             ),
           ),
           transform: transformValue,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(25),
-              splashColor: theme.colorScheme.primary.withValues(alpha: 0.08),
-              highlightColor: Colors.transparent,
-              // onTap: () {}, // Provide your onTap logic here
-              child: IntrinsicHeight(
-                child: widget.child,
-              ),
-            ),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            splashColor: theme.colorScheme.onSurface,
+            highlightColor: theme.colorScheme.surface,
+            // onTap: widget.onTap,
+            child: widget.child,
           ),
         ),
       ),
     );
   }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /// A responsive card widget for consistent, production-ready UI.
 /// - Automatically adapts width, height, borderRadius, and padding to screen size if not provided.
 /// - Use [width] and [height] for explicit sizing, or let it scale responsively.

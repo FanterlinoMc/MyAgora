@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:clowdstores/Widgets/button.dart';
+import 'package:clowdstores/Widgets/card.dart';
 import 'package:clowdstores/helpers/change_notifiiers.dart';
 import 'package:clowdstores/helpers/streams_providers.dart';
 import 'package:flutter/material.dart';
@@ -50,7 +51,7 @@ class ResponsiveCardGrid extends StatelessWidget {
                       MediaQuery.of(context).size.width < 400 ? 0.58 : 0.65,
                 ),
                 delegate: SliverChildBuilderDelegate(
-                  (context, index) => ResponsiveCard(
+                  (context, index) => CloudCard(
                     child: cards[index],
                   ),
                   childCount: cards.length,
@@ -248,9 +249,12 @@ class _ProductRowState extends ConsumerState<ProductRow>
                 tabs: [
                   for (final type in _productTypes) Tab(text: type),
                 ],
-                labelColor: Theme.of(context).primaryColor,
-                unselectedLabelColor: Colors.grey,
-                indicatorColor: Theme.of(context).primaryColor,
+                labelColor: Theme.of(context).colorScheme.onSurface,
+                unselectedLabelColor: Theme.of(context)
+                    .colorScheme
+                    .onSurface
+                    .withValues(alpha: 0.6),
+                indicatorColor: Theme.of(context).colorScheme.primary,
               ),
               Expanded(
                 child: TabBarView(
@@ -308,68 +312,76 @@ class _ProductTypeGrid extends ConsumerWidget {
                   context.push('/DetaliPage');
                 }
               },
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    flex: 10,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: data['photoUrl'] != null
-                          ? Image.network(
-                              data['photoUrl'],
-                              fit: BoxFit.cover,
-                              width: double.infinity,
-                              height: 200,
-                            )
-                          : Container(
-                              color: Colors.grey[200],
-                              child: const Icon(Icons.image,
-                                  size: 48, color: Colors.grey),
-                            ),
+              child: Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      flex: 10,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: data['photoUrl'] != null
+                            ? Image.network(
+                                data['photoUrl'],
+                                fit: BoxFit.cover,
+                                width: double.infinity,
+                                height: 200,
+                              )
+                            : Container(
+                                color:
+                                    Theme.of(context).colorScheme.surfaceVariant,
+                                child: Icon(Icons.image,
+                                    size: 48,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant),
+                              ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: Text(
-                      data['name'] ??
-                          ref.l((localizations) =>
-                              localizations.noName ?? 'No Name'),
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: Text(
+                        data['name'] ??
+                            ref.l((localizations) =>
+                                localizations.noName ?? 'No Name'),
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Expanded(
-                    child: Text(
-                      data['description'] ??
-                          ref.l((localizations) =>
-                              localizations.noDescription ?? 'No Description'),
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.copyWith(color: Colors.grey[700]),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    const SizedBox(height: 4),
+                    Expanded(
+                      child: Text(
+                        data['description'] ??
+                            ref.l((localizations) =>
+                                localizations.noDescription ?? 'No Description'),
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurface
+                                .withValues(alpha: 0.7)),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Expanded(
-                    child: Text(
-                      data['price'] != null
-                          ? '${data['price']} ${ref.l((localizations) => localizations.egp ?? 'EGP')}'
-                          : ref.l((localizations) =>
-                              localizations.noPrice ?? 'No Price'),
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: Theme.of(context).primaryColor,
-                          fontWeight: FontWeight.bold),
+                    const SizedBox(height: 4),
+                    Expanded(
+                      child: Text(
+                        data['price'] != null
+                            ? '${data['price']} ${ref.l((localizations) => localizations.egp ?? 'EGP')}'
+                            : ref.l((localizations) =>
+                                localizations.noPrice ?? 'No Price'),
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                            color: Theme.of(context).colorScheme.primary,
+                            fontWeight: FontWeight.bold),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           }),

@@ -12,11 +12,12 @@ class UserOrders extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AdaptiveAppBar(
         title: Text(
             ref.l((localizations) => localizations.myOrders ?? 'My Orders'),
-            style: appBarTitle),
+            style: appBarTitle.copyWith(
+                color: Theme.of(context).colorScheme.onSurface)),
       ),
       body: Consumer(
         builder: (context, ref, child) {
@@ -28,7 +29,8 @@ class UserOrders extends ConsumerWidget {
                   child: Text(
                     ref.l((localizations) =>
                         localizations.noOrdersYet ?? 'No orders yet'),
-                    style: bodyLarge,
+                    style: bodyLarge.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface),
                   ),
                 );
               }
@@ -36,7 +38,9 @@ class UserOrders extends ConsumerWidget {
                 itemCount: value.docs.length,
                 itemBuilder: (context, index) {
                   final order = value.docs[index];
-                  final orderStatus = order['orderStatus'] ?? 'Processing';
+                  final orderData = (order.data() as Map<String, dynamic>?) ??
+                      <String, dynamic>{};
+                  final orderStatus = orderData['orderStatus'] ?? 'Processing';
                   // final orderDate =
                   // order['orderDate']?.toDate() ?? DateTime.now().toString();
 
@@ -52,7 +56,8 @@ class UserOrders extends ConsumerWidget {
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: Theme.of(context)
-                                .primaryColor
+                                .colorScheme
+                                .primary
                                 .withValues(alpha: 0.1),
                             borderRadius: const BorderRadius.only(
                               topLeft: Radius.circular(4),
@@ -63,11 +68,14 @@ class UserOrders extends ConsumerWidget {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Text(
-                                '${ref.l((localizations) => localizations.order ?? 'Order')} #${order['orderNumber'] ?? 'N/A'}',
+                                '${ref.l((localizations) => localizations.order ?? 'Order')} #${orderData['orderNumber'] ?? 'N/A'}',
                                 style: bodyMedium.copyWith(
-                                    fontWeight: FontWeight.bold),
+                                    fontWeight: FontWeight.bold,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface),
                               ),
-                              _buildStatusChip(orderStatus),
+                              _buildStatusChip(orderStatus, context),
                             ],
                           ),
                         ),
@@ -82,20 +90,25 @@ class UserOrders extends ConsumerWidget {
                               Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  if (order['photoUrl'] != null)
+                                  if (orderData['photoUrl'] != null)
                                     ClipRRect(
                                       borderRadius: BorderRadius.circular(8),
                                       child: Image.network(
-                                        order['photoUrl'],
+                                        orderData['photoUrl'] ?? '',
                                         width: 80,
                                         height: 80,
                                         fit: BoxFit.cover,
                                         errorBuilder: (_, __, ___) => Container(
                                           width: 80,
                                           height: 80,
-                                          color: Colors.grey[200],
-                                          child: const Icon(
-                                              Icons.image_not_supported),
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface
+                                              .withValues(alpha: 0.1),
+                                          child: Icon(Icons.image_not_supported,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurface),
                                         ),
                                       ),
                                     ),
@@ -105,18 +118,28 @@ class UserOrders extends ConsumerWidget {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Text(order['name'], style: cardTitle),
+                                        Text(
+                                            orderData['name'] ??
+                                                'Unknown Product',
+                                            style: cardTitle.copyWith(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurface)),
                                         const SizedBox(height: 4),
                                         Text(
-                                          '${ref.l((localizations) => localizations.from ?? 'From')}: ${order['store']}',
-                                          style: bodyMedium,
+                                          '${ref.l((localizations) => localizations.from ?? 'From')}: ${orderData['store'] ?? 'Unknown Store'}',
+                                          style: bodyMedium.copyWith(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .onSurface),
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          '${order['price']} EGP',
+                                          '${orderData['price'] ?? '0'} EGP',
                                           style: headingMedium.copyWith(
-                                            color:
-                                                Theme.of(context).primaryColor,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
                                           ),
                                         ),
                                       ],
@@ -130,7 +153,8 @@ class UserOrders extends ConsumerWidget {
                               _buildInfoRow(
                                 ref.l((localizations) =>
                                     localizations.deliveryTo ?? 'Delivery To'),
-                                '${order['userName']}\n${order['userPhone']}\n${order['useraddress']}',
+                                '${orderData['userName'] ?? 'Unknown'}\n${orderData['userPhone'] ?? 'No phone'}\n${orderData['userAddress'] ?? orderData['address'] ?? 'No address provided'}',
+                                context,
                               ),
                               const SizedBox(height: 12),
                               // _buildInfoRow(
@@ -149,7 +173,16 @@ class UserOrders extends ConsumerWidget {
                             children: [
                               TextButton.icon(
                                 onPressed: () {
-                                  // TODO: Implement order tracking
+                                  // Navigate to order tracking placeholder
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                        content: Text(
+                                            'Order tracking coming soon',
+                                            style: bodySmall.copyWith(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurface))),
+                                  );
                                 },
                                 icon: const Icon(Icons.location_on_outlined),
                                 label: Text(ref.l((localizations) =>
@@ -158,11 +191,28 @@ class UserOrders extends ConsumerWidget {
                               const SizedBox(width: 8),
                               TextButton.icon(
                                 onPressed: () {
-                                  // TODO: Implement order details
+                                  // Navigate to order details placeholder
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                        content: Text(
+                                            'Order details coming soon',
+                                            style: bodySmall.copyWith(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .onSurface))),
+                                  );
                                 },
                                 icon: const Icon(Icons.receipt_long),
-                                label: Text(ref.l((localizations) =>
-                                    localizations.details ?? 'Details')),
+                                label: Text(
+                                  ref.l(
+                                    (localizations) =>
+                                        localizations.details ?? 'Details',
+                                  ),
+                                  style: bodySmall.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface),
+                                ),
                               ),
                             ],
                           ),
@@ -177,7 +227,8 @@ class UserOrders extends ConsumerWidget {
             error: (_, __) => Center(
               child: Text(
                 'Error loading orders',
-                style: bodyLarge.copyWith(color: Colors.red),
+                style: bodyLarge.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface),
               ),
             ),
           );
@@ -186,29 +237,29 @@ class UserOrders extends ConsumerWidget {
     );
   }
 
-  Widget _buildStatusChip(String status) {
+  Widget _buildStatusChip(String status, BuildContext context) {
     Color chipColor;
     IconData iconData;
 
     switch (status.toLowerCase()) {
       case 'pending':
-        chipColor = Colors.orange;
+        chipColor = Theme.of(context).colorScheme.primary;
         iconData = Icons.pending_outlined;
         break;
       case 'confirmed':
-        chipColor = Colors.blue;
+        chipColor = Theme.of(context).colorScheme.primary;
         iconData = Icons.check_circle_outline;
         break;
       case 'delivered':
-        chipColor = Colors.green;
+        chipColor = Theme.of(context).colorScheme.primary;
         iconData = Icons.done_all;
         break;
       case 'cancelled':
-        chipColor = Colors.red;
+        chipColor = Theme.of(context).colorScheme.error;
         iconData = Icons.cancel_outlined;
         break;
       default:
-        chipColor = Colors.grey;
+        chipColor = Theme.of(context).colorScheme.onSurface;
         iconData = Icons.info_outline;
     }
 
@@ -217,29 +268,34 @@ class UserOrders extends ConsumerWidget {
       decoration: BoxDecoration(
         color: chipColor.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: chipColor),
+        border: Border.all(color: chipColor.withValues(alpha: 0.5)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(iconData, size: 16, color: chipColor),
+          Icon(iconData, size: 16, color: chipColor.withValues(alpha: 0.5)),
           const SizedBox(width: 4),
           Text(
             status,
-            style: bodyMedium.copyWith(color: chipColor),
+            style: bodyMedium.copyWith(
+                color: Theme.of(context).colorScheme.onSurface),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildInfoRow(String label, String value) {
+  Widget _buildInfoRow(String label, String value, BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: bodyMedium.copyWith(color: Colors.grey[600])),
+        Text(label,
+            style: bodyMedium.copyWith(
+                color: Theme.of(context).colorScheme.onSurface)),
         const SizedBox(height: 4),
-        Text(value, style: bodyLarge),
+        Text(value,
+            style: bodyLarge.copyWith(
+                color: Theme.of(context).colorScheme.onSurface)),
       ],
     );
   }

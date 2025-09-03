@@ -1,5 +1,4 @@
 import 'package:clowdstores/helpers/streams_providers.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../providers/validator_provider.dart';
 import '../button.dart';
-import '../text_styles.dart';
 import '../text_filed.dart';
 
 class ProductType extends StatefulWidget {
@@ -36,7 +34,9 @@ class _ProductTypeState extends State<ProductType> {
             Expanded(child: Text(message)),
           ],
         ),
-        backgroundColor: isSuccess ? Colors.green : Colors.red,
+        backgroundColor: isSuccess
+            ? Theme.of(context).colorScheme.secondary
+            : Theme.of(context).colorScheme.error,
         duration: const Duration(seconds: 3),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(16),
@@ -74,17 +74,17 @@ class _ProductTypeState extends State<ProductType> {
       final product = ref.watch(productTypePro);
       final validators = ref.read(validatorProvider);
 
-      return Scaffold(
+      return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
         appBar: AppBar(
           centerTitle: true,
-          title: const Text(
+          title: Text(
             'Add Products Categories',
             style: TextStyle(
               fontSize: 25,
-              color: Colors.white,
+              color: Theme.of(context).colorScheme.onPrimary,
             ),
           ),
-          backgroundColor: kIsWeb ? Colors.white : appBarColor,
+          backgroundColor: Theme.of(context).colorScheme.primary,
         ),
         body: Center(
           child: SingleChildScrollView(
@@ -92,29 +92,32 @@ class _ProductTypeState extends State<ProductType> {
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                const Padding(
-                  padding: EdgeInsets.all(15.0),
+                Padding(
+                  padding: const EdgeInsets.all(15.0),
                   child: Text(
                     'Add your product Categories',
                     style: TextStyle(
                       fontSize: 25,
-                      color: appBarColor,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ),
-                const Text(
+                Text(
                   'Enter at least one category to organize your products',
                   style: TextStyle(
                     fontSize: 14,
-                    color: Colors.grey,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withValues(alpha: 0.6),
                   ),
                 ),
                 const SizedBox(height: 20),
                 MyTextfiled(
                   width: 400,
                   color: validators.isProductType0Valid
-                      ? Colors.green
-                      : appBarColor,
+                      ? Theme.of(context).colorScheme.secondary
+                      : Theme.of(context).colorScheme.error,
                   validator: (value) =>
                       validators.validateProductType(value!, 0),
                   controller: _productTypeController0,
@@ -125,8 +128,8 @@ class _ProductTypeState extends State<ProductType> {
                 MyTextfiled(
                   width: 400,
                   color: validators.isProductType1Valid
-                      ? Colors.green
-                      : appBarColor,
+                      ? Theme.of(context).colorScheme.secondary
+                      : Theme.of(context).colorScheme.error,
                   validator: (value) =>
                       validators.validateProductType(value!, 1),
                   controller: _productTypeController1,
@@ -137,8 +140,8 @@ class _ProductTypeState extends State<ProductType> {
                 MyTextfiled(
                   width: 400,
                   color: validators.isProductType2Valid
-                      ? Colors.green
-                      : appBarColor,
+                      ? Theme.of(context).colorScheme.secondary
+                      : Theme.of(context).colorScheme.error,
                   validator: (value) =>
                       validators.validateProductType(value!, 2),
                   controller: _productTypeController2,
@@ -172,9 +175,7 @@ class _ProductTypeState extends State<ProductType> {
                           if (context.mounted) {
                             ref.invalidate(productRow);
                             if (context.mounted) {
-
                               context.go('/Profile');
-
                             }
                           }
                         } catch (e) {
@@ -211,10 +212,3 @@ class _ProductTypeState extends State<ProductType> {
         validators.isProductType2Valid;
   }
 }
-
-
-
-
-
-
-

@@ -13,7 +13,7 @@ class NotificationTestPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = FirebaseAuth.instance.currentUser;
 
-    return Scaffold(
+    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         title: Text(ref.l((localizations) =>
             localizations.notificationTest ?? 'Notification Test')),

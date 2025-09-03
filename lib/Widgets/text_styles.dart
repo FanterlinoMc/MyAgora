@@ -12,16 +12,20 @@ const Color conanierText = Color(0xFFe6f6ff);
 const Color lightText = Color(0xFF6C757D);
 const Color lightGreenBackground = Color(0xFFccedff);
 const Color priceCardColor = Color(0xFF66b6d2);
+// bool isDarkMode = false;
+final isDarkMode = ThemeMode.system == ThemeMode.dark;
 
 // English Base TextStyle
-const _baseTextStyle = TextStyle(
+final _baseTextStyle = TextStyle(
+  color: isDarkMode ? Colors.black : Colors.white,
   fontFamily: 'Roboto',
   letterSpacing: 0.2,
   height: 1.2,
 );
 
 // Arabic Base TextStyle
-const _arabicBaseTextStyle = TextStyle(
+final _arabicBaseTextStyle = TextStyle(
+  color: isDarkMode ? Colors.black : Colors.white,
   fontFamily: 'Alexandria',
   letterSpacing: 0.2,
   height: 1.2,
@@ -38,11 +42,11 @@ final TextStyle headingLarge = _baseTextStyle.copyWith(
   fontSize: kIsWeb ? 24 : 18,
   fontWeight: FontWeight.w500,
   letterSpacing: -0.5,
-  color: Colors.white,
   leadingDistribution: TextLeadingDistribution.even,
 );
 
 final TextStyle headingMedium = _baseTextStyle.copyWith(
+  
   fontSize: kIsWeb ? 20 : 18,
   fontWeight: FontWeight.w200,
   leadingDistribution: TextLeadingDistribution.even,
@@ -58,6 +62,7 @@ final TextStyle bodyLarge = _baseTextStyle.copyWith(
   fontSize: kIsWeb ? 16 : 15,
   fontWeight: FontWeight.normal,
   leadingDistribution: TextLeadingDistribution.even,
+  // color intentionally omitted to inherit theme
 );
 
 final TextStyle bodyMedium = _baseTextStyle.copyWith(
@@ -79,7 +84,6 @@ final TextStyle buttonStyle = _baseTextStyle.copyWith(
 final TextStyle labelStyle = _baseTextStyle.copyWith(
   fontSize: kIsWeb ? 14 : 12,
   fontWeight: FontWeight.w500,
-  color: Colors.grey[600],
   leadingDistribution: TextLeadingDistribution.even,
 );
 
@@ -104,7 +108,6 @@ final TextStyle appBarTitle = _baseTextStyle.copyWith(
 final TextStyle subTextStyle = _baseTextStyle.copyWith(
   fontSize: kIsWeb ? 12 : 10,
   fontWeight: FontWeight.w300,
-  color: Colors.grey[600],
   leadingDistribution: TextLeadingDistribution.even,
 );
 
@@ -135,10 +138,3 @@ final TextStyle textStyle = bodyLarge;
 
 @Deprecated('Use buttonStyle instead')
 final TextStyle rowStyle = buttonStyle.copyWith(color: Colors.white);
-
-
-
-
-
-
-

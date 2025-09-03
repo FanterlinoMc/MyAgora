@@ -17,7 +17,7 @@ class ShoppingFeedWeb extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final Size size = MediaQuery.of(context).size;
     bool isScreenWide = MediaQuery.of(context).size.width >= 1200;
-    return Scaffold(
+    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         toolbarHeight: 0,
         backgroundColor: isScreenWide ? Colors.white : primaryColor,

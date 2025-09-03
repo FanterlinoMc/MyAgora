@@ -58,17 +58,23 @@ class _DropDownState extends State<DropDown> {
         builder: (context, ref, child) {
           final store = ref.watch(storeNotifer);
           final router = ref.read(cacheState);
+          final theme = Theme.of(context);
+          final cs = theme.colorScheme;
           return Container(
             width: constraints.maxWidth,
             height: 50,
-            decoration:
-                BoxDecoration(border: Border.all(color: Colors.blueGrey)),
+            decoration: BoxDecoration(
+              border: Border.all(color: theme.dividerColor),
+            ),
             child: Align(
               child: DropdownButton(
                 //    dropdownColor: appBarColor,
                 underline: const SizedBox(),
                 isExpanded: true,
-                style: const TextStyle(color: Colors.black, fontSize: 20),
+                style: TextStyle(
+                  color: theme.textTheme.bodyLarge?.color,
+                  fontSize: 20,
+                ),
                 items: _categoirseListEn
                     .map(
                       (value) => DropdownMenuItem(
@@ -92,7 +98,11 @@ class _DropDownState extends State<DropDown> {
                   });
                 },
                 value: selectedCateroy,
-                hint: const Center(child: Text('Selcet a Category')),
+                hint: Center(
+                    child: Text(
+                  'Selcet a Category',
+                  style: TextStyle(color: theme.hintColor),
+                )),
               ),
             ),
           );
@@ -177,7 +187,8 @@ class _MapListOption extends State<MapListOption> {
                         router.routeSates();
                         ref.refresh(storeMap).isRefreshing;
                       },
-                      side: BorderSide(color: accentColor.withValues(alpha: 0.2)),
+                      side:
+                          BorderSide(color: accentColor.withValues(alpha: 0.2)),
                     ),
                   );
                 }),
@@ -187,10 +198,3 @@ class _MapListOption extends State<MapListOption> {
     });
   }
 }
-
-
-
-
-
-
-

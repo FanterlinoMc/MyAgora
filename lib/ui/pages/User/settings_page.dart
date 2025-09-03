@@ -1,0 +1,110 @@
+import 'package:clowdstores/Widgets/button.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../helpers/change_notifiiers.dart';
+import '../../../providers/language_provider.dart';
+import '../../../providers/theme_provider.dart';
+
+class SettingsPage extends ConsumerWidget {
+  const SettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeMode = ref.watch(themeProvider);
+    final languageCode = ref.watch(currentLanguageProvider);
+    final themeNotifier = ref.read(themeProvider.notifier);
+    final languageNotifier = ref.read(languageProviderInstance);
+
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      appBar: AppBar(title: const Text('Settings')),
+      body: ListView(
+        children: [
+          const SizedBox(height: 8),
+          ListTile(
+            title: const Text('Theme'),
+            subtitle: Text(_themeModeLabel(themeMode)),
+            trailing: DropdownButton<ThemeMode>(
+              value: themeMode,
+              onChanged: (mode) {
+                if (mode != null) themeNotifier.setThemeMode(mode);
+              },
+              items: const [
+                DropdownMenuItem(
+                  value: ThemeMode.system,
+                  child: Text('System'),
+                ),
+                DropdownMenuItem(
+                  value: ThemeMode.light,
+                  child: Text('Light'),
+                ),
+                DropdownMenuItem(
+                  value: ThemeMode.dark,
+                  child: Text('Dark'),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 0),
+          ListTile(
+            title: const Text('Language'),
+            subtitle: Text(
+                LanguageProvider.languageNames[languageCode] ?? languageCode),
+            trailing: DropdownButton<String>(
+              value: languageCode,
+              onChanged: (code) {
+                if (code != null) languageNotifier.changeLanguage(code);
+              },
+              items: [
+                ...LanguageProvider.supportedLanguages.map((code) =>
+                    DropdownMenuItem(
+                      value: code,
+                      child: Text(LanguageProvider.languageNames[code] ?? code),
+                    )),
+              ],
+            ),
+          ),
+          const Divider(height: 0),
+          ListTile(
+            title: const Text('Reset Language to Device'),
+            trailing: ElevatedButton(
+              onPressed: () => languageNotifier.resetToDeviceLanguage(),
+              child: const Text('Reset'),
+            ),
+          ),
+          Consumer(
+            builder: (context, ref, _) {
+              final signInProvider = ref.read(signInWithGoogleProvider);
+              return Padding(
+                padding: EdgeInsets.only(top: 24.0, left: 16, right: 16),
+                child: CloudButton(
+                  name: 'Sign Out',
+                  onPressed: () async {
+                    await signInProvider.signOut();
+                    if (context.mounted) {
+                      Navigator.of(context)
+                          .pushNamedAndRemoveUntil('/', (route) => false);
+                    }
+                  },
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _themeModeLabel(ThemeMode mode) {
+    switch (mode) {
+      case ThemeMode.light:
+        return 'Light';
+      case ThemeMode.dark:
+        return 'Dark';
+      case ThemeMode.system:
+      default:
+        return 'System';
+    }
+  }
+}

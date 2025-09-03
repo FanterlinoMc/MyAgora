@@ -13,7 +13,7 @@ class NotificationSettingsScreen extends ConsumerWidget {
     final settings = ref.watch(notificationSettingsProvider);
     final preferences = ref.watch(notificationPreferencesProvider);
 
-    return Scaffold(
+    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         title: Text(ref.l((localizations) =>
             localizations.notificationSettings ?? 'Notification Settings')),

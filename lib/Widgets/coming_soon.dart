@@ -10,12 +10,12 @@ class ComingSoon extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         title: Text(ref.l((localizations) => localizations.comingSoon)),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
       ),
       body: Center(
         child: Column(
@@ -24,48 +24,45 @@ class ComingSoon extends ConsumerWidget {
             Icon(
               Icons.construction,
               size: 100,
-              color: Colors.orange[400],
+              color: cs.tertiary,
             ),
             const SizedBox(height: 24),
             Text(
               ref.l((localizations) => localizations.comingSoon),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 32,
                 fontWeight: FontWeight.bold,
-                color: Colors.blue,
+                color: cs.primary,
               ),
             ),
             const SizedBox(height: 16),
             Text(
               ref.l((localizations) => localizations.weAreWorkingHard),
-              style: TextStyle(
-                fontSize: 18,
-                color: Colors.grey[600],
-              ),
+              style: theme.textTheme.bodyLarge,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 32),
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.blue[50],
+                color: cs.primary.withValues(alpha: 0.06),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.blue[200]!),
+                border: Border.all(color: cs.primary.withValues(alpha: 0.3)),
               ),
               child: Column(
                 children: [
                   Icon(
                     Icons.info_outline,
                     size: 48,
-                    color: Colors.blue[600],
+                    color: cs.primary,
                   ),
                   const SizedBox(height: 16),
                   Text(
                     ref.l((localizations) => localizations.stayTuned),
-                    style: TextStyle(
+                    style: theme.textTheme.bodyMedium?.copyWith(
                       fontSize: 16,
                       fontWeight: FontWeight.w500,
-                      color: Colors.blue[700],
+                      color: cs.primary,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -88,16 +85,17 @@ class Exption extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     return AlertDialog(
-      backgroundColor: Colors.blue,
+      backgroundColor: cs.primary,
       title: Text(
         ref.l((localizations) => localizations.somethingWentWrong),
-        style:
-            const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        style: TextStyle(color: cs.onPrimary, fontWeight: FontWeight.bold),
       ),
       content: Text(
         erorr,
-        style: const TextStyle(color: Colors.white),
+        style: TextStyle(color: cs.onPrimary),
       ),
     );
   }
@@ -123,8 +121,10 @@ class _PostOptionState extends ConsumerState<PostOption> {
     return Consumer(builder: (context, ref, child) {
       //  final order = ref.read(orderNotifer);
       // final isUser = ref.read(orderNotifer);
+      final theme = Theme.of(context);
+      final cs = theme.colorScheme;
       return Dialog(
-        backgroundColor: Colors.white,
+        backgroundColor: theme.cardColor,
         // title: Text(
         //   'Enter your Phone number',
         //   style: TextStyle(color: Colors.white),
@@ -137,15 +137,15 @@ class _PostOptionState extends ConsumerState<PostOption> {
             children: [
               Text(
                 ref.l((localizations) => localizations.editPost),
-                style: headingMedium.copyWith(color: appBarColor),
+                style: headingMedium.copyWith(color: cs.primary),
               ),
               Text(
                 ref.l((localizations) => localizations.savePost),
-                style: headingMedium.copyWith(color: appBarColor),
+                style: headingMedium.copyWith(color: cs.primary),
               ),
               Text(
                 ref.l((localizations) => localizations.deletePost),
-                style: headingMedium.copyWith(color: appBarColor),
+                style: headingMedium.copyWith(color: cs.primary),
               ),
               CloudButton(
                   isPrimary: false,

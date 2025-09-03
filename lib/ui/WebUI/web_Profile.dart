@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
-import '../../Widgets/users.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/streams_providers.dart';
 import '../pages/User/cart.dart';
 import '../pages/User/user_profile.dart';
+import '../pages/profile/profile_page.dart';
+import '../pages/welcome_page.dart';
 import '../store/orders.dart';
 
 class WebProfile extends ConsumerWidget {
@@ -24,8 +25,8 @@ class WebProfile extends ConsumerWidget {
           return ResponsiveVisibility(
             visible: true,
             replacement: value['isStoreOwner']
-                ? const UserProfile()
-                : const UserProfile(), // TODO: Fix ProfilePage usage
+                ? const StoreProfile()
+                : const UserProfile(),
             hiddenConditions: const [
               Condition.smallerThan(
                 name: DESKTOP,
@@ -39,15 +40,15 @@ class WebProfile extends ConsumerWidget {
                     // rowFlex: 1,
                     //  rowFit: FlexFit.tight,
                     child: value['isStoreOwner']
-                        ? const CartPage()
-                        : const OrderPage(),
+                        ? const OrderPage()
+                        : const CartPage(),
                   ),
                   ResponsiveRowColumnItem(
                     rowFlex: 1,
                     //rowFit: FlexFit,
                     child: value['isStoreOwner']
-                        ? const UserProfile()
-                        : const UserProfile(), // TODO: Fix ProfilePage usage
+                        ? const StoreProfile()
+                        : const UserProfile(),
                   ),
                   const ResponsiveRowColumnItem(
                     rowFlex: 1,
@@ -56,7 +57,8 @@ class WebProfile extends ConsumerWidget {
                 ]),
           );
         } else {
-          return const UserState();
+          // Avoid recursion to UserState → WebProfile → UserState loop
+          return const WelcomePage();
         }
       }, loading: () {
         return const Scaffold(

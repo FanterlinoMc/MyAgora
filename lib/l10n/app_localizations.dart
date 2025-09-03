@@ -8,17 +8,22 @@ class AppLocalizations {
 
   AppLocalizations(this.deviceLanguage);
 
-  String get loginRequired =>
-      _localizedValues[deviceLanguage]!['loginRequired']!;
-  String get loginMessage => _localizedValues[deviceLanguage]!['loginMessage']!;
-  String get cancel => _localizedValues[deviceLanguage]!['cancel']!;
-  String get loginSignUp => _localizedValues[deviceLanguage]!['loginSignUp']!;
+  String get loginRequired => _translate('loginRequired');
+  String get loginMessage => _translate('loginMessage');
+  String get cancel => _translate('cancel');
+  String get loginSignUp => _translate('loginSignUp');
 
   static final _localizedValues = {
     'en': {
       'welcomeTitle': 'Welcome to CloudeStorez — Where Your Store Shines!',
       'welcomeSubtitle1': 'From Egypt to Egypt: We\'re Your Growth Partner!',
       'welcomeSubtitle2': 'A unified platform that\'s fast and easy to use',
+      'customer': 'Customer',
+      'customerDesc': 'Shop, explore offers, and checkout faster.',
+      'storeOwner': 'Store Owner',
+      'storeOwnerDesc':
+          'List products, manage orders, and reach more customers.',
+      'choose': 'Choose',
       'welcomeSignUp': 'Welcome to Cloude Storez',
       'loginAsCustomer': 'Logging in as customer...',
       'loginAsStore': 'Logging in as store owner...',
@@ -205,11 +210,55 @@ class AppLocalizations {
       'pending': 'Pending',
       'unknownStore': 'Unknown Store',
       'deliveryInformation': 'Delivery Information',
+      // Missing English translations added
+      'loginRequired': 'Login Required',
+      'loginMessage': 'Please sign in to continue',
+      'cancel': 'Cancel',
+      'loginSignUp': 'Login / Sign Up',
+      'filters': 'Filters',
+      'selectDeliveryLocation': 'Select Delivery Location',
+      'noProductsFound': 'No products found',
+      'signOut': 'Sign Out',
+      'notifications': 'Notifications',
+      'dailySummaryTitle': 'Daily Summary',
+      'noNotifications': 'No notifications',
+      'noNotificationsMessage':
+          'You will see notifications here when you receive new orders or messages',
+      'allNotificationsMarkedAsRead': 'All notifications marked as read',
+      'close': 'Close',
+      'notificationSettings': 'Notification Settings',
+      // Checkout-related missing translations
+      'youHaveAlreadyPlacedOrderForProduct':
+          'You have already placed an order for this product.',
+      'failedToPlaceOrder': 'Failed to place order. Please try again.',
+      'errorPlacingOrder': 'Error placing order. Please try again.',
+      'gettingCurrentLocation': 'Getting your current location...',
+      'locationFound': 'Location found: {address}',
+      'failedToGetLocation':
+          'Failed to get location. Please enter address manually.',
+
+      'itemsOrder': '{count} order with {itemCount} items',
+      'singleItemOrder': '1 order with 1 item',
+      'checkOutTitle': 'Checkout',
+      'distanceLabel': 'Distance:',
+      'deliveryFeeLabel': 'Delivery Fee:',
+      'orderPlacedSuccessfullyWithNumber':
+          'Order #{orderNumber} placed successfully!',
+      'totalAmountEGP': 'Total Amount: {amount} EGP',
+      'productPriceLabel': 'Product Price',
+      'notificationTypes': 'Notification Types',
+      'remove': 'Remove',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بكم في CloudeStorez — حيث يتألق متجركم!',
       'welcomeSubtitle1': 'من مصر إلى مصر: نحن شريككم في النمو!',
       'welcomeSubtitle2': 'منصة موحدة سريعة وسهلة الاستخدام',
+      'customer': 'عميل',
+      'customerDesc': 'تسوق، اكتشف العروض، وادفع بسهولة.',
+      'storeOwner': 'صاحب متجر',
+      'storeOwnerDesc':
+          'أضف المنتجات، أدِر الطلبات، ووصل إلى المزيد من العملاء.',
+      'choose': 'اختيار',
       'welcomeSignUp': 'مرحبًا بك في Cloude Storez',
       'loginAsCustomer': 'جاري تسجيل الدخول كعميل...',
       'loginAsStore': 'جاري تسجيل الدخول كصاحب متجر...',
@@ -287,7 +336,7 @@ class AppLocalizations {
       'errorOccurred': 'حدث خطأ',
       'tryAgain': 'حاول مرة أخرى',
       'loading': 'جارٍ التحميل...',
-      'distance': '{distance} كم',
+      'distance': 'المسافة',
       'activeLife': 'الحياة النشطة',
       'artEntertainment': 'الفن والترفيه',
       'beautySpas': 'الجمال والمنتجعات الصحية',
@@ -536,14 +585,39 @@ class AppLocalizations {
       'pending': 'قيد الانتظار',
       'unknownStore': 'متجر غير معروف',
       'deliveryInformation': 'معلومات التوصيل',
+      // Checkout-related missing translations
+      'youHaveAlreadyPlacedOrderForProduct': 'لقد قمت بالفعل بطلب هذا المنتج.',
+      'failedToPlaceOrder': 'فشل في تقديم الطلب. يرجى المحاولة مرة أخرى.',
+      'errorPlacingOrder': 'خطأ في تقديم الطلب. يرجى المحاولة مرة أخرى.',
+      'gettingCurrentLocation': 'جاري الحصول على موقعك الحالي...',
+      'locationFound': 'تم العثور على الموقع: {address}',
+      'failedToGetLocation':
+          'فشل في الحصول على الموقع. يرجى إدخال العنوان يدوياً.',
+
+      'itemsOrder': '{count} طلب مع {itemCount} عناصر',
+      'singleItemOrder': 'طلب واحد مع عنصر واحد',
+      'checkOutTitle': 'الدفع',
+      'distanceLabel': 'المسافة:',
+      'deliveryFeeLabel': 'رسوم التوصيل:',
+      'orderPlacedSuccessfullyWithNumber': 'تم وضع الطلب #{orderNumber} بنجاح!',
+      'totalAmountEGP': 'المبلغ الإجمالي: {amount} جنيه',
+      'productPriceLabel': 'سعر المنتج',
     }
   };
 
-  String _translate(String key) => _localizedValues[deviceLanguage]?[key] ?? '';
+  String _translate(String key) {
+    final langMap = _localizedValues[deviceLanguage] ?? _localizedValues['en'];
+    return langMap?[key] ?? '';
+  }
 
   String get welcomeTitle => _translate('welcomeTitle');
   String get welcomeSubtitle1 => _translate('welcomeSubtitle1');
   String get welcomeSubtitle2 => _translate('welcomeSubtitle2');
+  String get customer => _translate('customer');
+  String get customerDesc => _translate('customerDesc');
+  String get storeOwner => _translate('storeOwner');
+  String get storeOwnerDesc => _translate('storeOwnerDesc');
+  String get choose => _translate('choose');
   String get welcomeSignUp => _translate('welcomeSignUp');
   String get loginAsCustomer => _translate('loginAsCustomer');
   String get loginAsStore => _translate('loginAsStore');
@@ -943,6 +1017,24 @@ class AppLocalizations {
       _translate('newMessageNotificationSent');
   String get orderStatusUpdateNotificationSent =>
       _translate('orderStatusUpdateNotificationSent');
+
+  // Checkout-related getters
+  String get youHaveAlreadyPlacedOrderForProduct =>
+      _translate('youHaveAlreadyPlacedOrderForProduct');
+  String get failedToPlaceOrder => _translate('failedToPlaceOrder');
+  String get errorPlacingOrder => _translate('errorPlacingOrder');
+  String get gettingCurrentLocation => _translate('gettingCurrentLocation');
+  String get locationFound => _translate('locationFound');
+  String get failedToGetLocation => _translate('failedToGetLocation');
+  String get itemsOrder => _translate('itemsOrder');
+  String get singleItemOrder => _translate('singleItemOrder');
+  String get checkOutTitle => _translate('checkOutTitle');
+  String get distanceLabel => _translate('distanceLabel');
+  String get deliveryFeeLabel => _translate('deliveryFeeLabel');
+  String get orderPlacedSuccessfullyWithNumber =>
+      _translate('orderPlacedSuccessfullyWithNumber');
+  String get totalAmountEGP => _translate('totalAmountEGP');
+  String get productPriceLabel => _translate('productPriceLabel');
 }
 
 class _AppLocalizationsDelegate

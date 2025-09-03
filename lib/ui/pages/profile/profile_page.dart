@@ -2,36 +2,61 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../helpers/localization_helper.dart';
+import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/streams_providers.dart';
 import 'product_row.dart';
 import 'profile_feed.dart';
 import 'profile_radio.dart';
 import 'profile_textrow.dart';
 
-class ProfilePage extends ConsumerStatefulWidget {
-  final QuerySnapshot<Map<String, dynamic>> storeData;
+class StoreProfile extends StatelessWidget {
+//  f//inal String? storeIdSto;
 
-  const ProfilePage({
+  const StoreProfile({
     super.key,
-    required this.storeData,
   });
 
   @override
-  ConsumerState<ProfilePage> createState() => _ProfilePageState();
+  Widget build(BuildContext context) {
+    return Consumer(builder: (context, ref, child) {
+      final store = ref.watch(getStore);
+      final clowdlink = ref.read(clowdLink);
+
+      return store.when(
+        data: (value) => _ProfileContent(
+          storeData: value,
+          clowdlink: clowdlink,
+        ),
+        loading: () => _LoadingProfile(),
+        error: (_, __) => _ErrorProfile(),
+      );
+    });
+  }
 }
 
-class _ProfilePageState extends ConsumerState<ProfilePage>
-    with TickerProviderStateMixin {
+class _ProfileContent extends StatefulWidget {
+  final QuerySnapshot storeData;
+  final dynamic clowdlink;
+
+  const _ProfileContent({
+    required this.storeData,
+    required this.clowdlink,
+  });
+
+  @override
+  State<_ProfileContent> createState() => _ProfileContentState();
+}
+
+class _ProfileContentState extends State<_ProfileContent>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
-  late ScrollController _scrollController;
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-    _scrollController = ScrollController();
+    _tabController = TabController(length: 2, vsync: this); // Feed, Products
   }
 
   @override
@@ -46,52 +71,56 @@ class _ProfilePageState extends ConsumerState<ProfilePage>
     final size = MediaQuery.of(context).size;
     final isSmallScreen = size.width <= 600;
     final isDesktop = size.width > 1200;
-
-    if (widget.storeData.docs.isEmpty) {
-      return Center(
-          child: Text(ref.l((localizations) =>
-              localizations.noStoreDataAvailable ??
-              'No store data available')));
-    }
-
-    final store = widget.storeData.docs[0].data();
-
+    final store = widget.storeData.docs[0].data() as Map<String, dynamic>;
     return Scaffold(
-      floatingActionButton: const ProfileRadio(),
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      floatingActionButton: ProfileRadio(),
       body: Center(
         child: SizedBox(
           height: double.infinity,
           width: isDesktop ? 500 : double.infinity,
+          // floatingActionButton: FloatingActionButton(
+          // heroTag: 'scrollToTop',
+          // onPressed: () {
+          // _scrollController.animateTo(
+          // 0,
+          // duration: const Duration(milliseconds: 500),
+          // curve: Curves.easeInOut,
+          // );
+          // },
+          // tooltip: 'Scroll to top',
+          // child: const Icon(Icons.arrow_upward),
+          // ),
           child: NestedScrollView(
             controller: _scrollController,
             physics: const BouncingScrollPhysics(),
             headerSliverBuilder: (context, innerBoxIsScrolled) => [
               SliverAppBar(
-                actions: [
-                  IconButton(
-                    onPressed: () {
-                      if (context.mounted) {
-                        context.push('/Notifications');
-                      }
-                    },
-                    icon: const Icon(Icons.notifications, size: 30),
-                  ),
-                ],
+                leading: const SizedBox.shrink(),
                 pinned: true,
                 expandedHeight:
-                    isSmallScreen ? size.height / 2.3 : size.height * 0.58,
+                    isSmallScreen ? size.height / 2.4 : size.height * 0.55,
                 flexibleSpace: FlexibleSpaceBar(
                   background: Column(
+                    //  alignment: WrapAlignment.spaceBetween,
                     children: [
                       _buildHeroImage(size, isSmallScreen),
                       Expanded(child: TextProRow(searchInfo: store)),
                     ],
                   ),
                 ),
-                title: Text(store['businessName']),
+                title: Text(
+                  store['businessName'],
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
                 centerTitle: true,
                 forceElevated: innerBoxIsScrolled,
-                backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                backgroundColor: Theme.of(context).colorScheme.surface,
+                foregroundColor: Theme.of(context).colorScheme.onSurface,
               ),
               SliverPersistentHeader(
                 pinned: true,
@@ -99,14 +128,38 @@ class _ProfilePageState extends ConsumerState<ProfilePage>
                   TabBar(
                     controller: _tabController,
                     tabs: [
-                      Tab(text: ref.l((localizations) => localizations.feed)),
                       Tab(
-                          text:
-                              ref.l((localizations) => localizations.products)),
+                        child: Text(
+                          'Feed',
+                          style:
+                              Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                        ),
+                      ),
+                      Tab(
+                        child: Text(
+                          'Products',
+                          style:
+                              Theme.of(context).textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                        ),
+                      ),
                     ],
-                    labelColor: Theme.of(context).primaryColor,
-                    unselectedLabelColor: Colors.grey,
-                    indicatorColor: Theme.of(context).primaryColor,
+                    labelColor: Theme.of(context).colorScheme.primary,
+                    unselectedLabelColor: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withOpacity(0.6),
+                    indicatorColor: Theme.of(context).colorScheme.primary,
+                    indicatorWeight: 3,
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    dividerColor:
+                        Theme.of(context).colorScheme.outline.withOpacity(0.2),
+                    overlayColor: WidgetStateProperty.all(
+                      Theme.of(context).colorScheme.primary.withOpacity(0.1),
+                    ),
                   ),
                 ),
               ),
@@ -118,6 +171,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage>
                 const CustomScrollView(
                   physics: BouncingScrollPhysics(),
                   slivers: [
+                    // Padding(
+                    // padding: EdgeInsets.all(isSmallScreen ? 10 : 15),
+                    // child: TextProRowView(searchInfo: store),
+                    // ),
                     ProfileFeed(),
                   ],
                 ),
@@ -137,21 +194,13 @@ class _ProfilePageState extends ConsumerState<ProfilePage>
       child: ExtendedImage.network(
         widget.storeData.docs[0]['photoUrl'],
         fit: BoxFit.cover,
-        width: double.infinity,
-        height: isSmallScreen ? size.height / 2.3 : size.height * 0.58,
-        loadStateChanged: (state) {
-          if (state.extendedImageLoadState == LoadState.loading) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
-          }
-          if (state.extendedImageLoadState == LoadState.failed) {
-            return const Center(
-              child: Icon(Icons.error),
-            );
-          }
-          return null;
-        },
+        cache: true,
+        shape: BoxShape.rectangle,
+        height: isSmallScreen ? size.height / 2.8 : size.height * 0.5,
+        width: isSmallScreen ? size.width / 1 : size.width,
+        borderRadius: BorderRadius.vertical(
+          bottom: Radius.circular(isSmallScreen ? 5 : 20),
+        ),
       ),
     );
   }
@@ -159,29 +208,101 @@ class _ProfilePageState extends ConsumerState<ProfilePage>
 
 class _TabBarDelegate extends SliverPersistentHeaderDelegate {
   final TabBar _tabBar;
-
   _TabBarDelegate(this._tabBar);
 
   @override
   double get minExtent => _tabBar.preferredSize.height;
-
   @override
   double get maxExtent => _tabBar.preferredSize.height;
 
   @override
   Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
+      BuildContext context, double shrinkOffset, bool overlapsContent) {
     return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        border: Border(
+          bottom: BorderSide(
+            color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
+            width: 1,
+          ),
+        ),
+      ),
       child: _tabBar,
     );
   }
 
   @override
-  bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) {
+  bool shouldRebuild(_TabBarDelegate oldDelegate) {
     return false;
+  }
+}
+
+class _LoadingProfile extends StatelessWidget {
+  const _LoadingProfile();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CircularProgressIndicator(
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Loading profile...',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorProfile extends StatelessWidget {
+  const _ErrorProfile();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.error_outline,
+              size: 64,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Error loading profile',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Please try again later',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withOpacity(0.7),
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

@@ -145,7 +145,8 @@ class _MapDialogState extends ConsumerState<MapDialog> {
             const SizedBox(height: 16),
             Text(
               'Selected Address: $_selectedAddress',
-              style: bodyMedium,
+              style: bodyMedium.copyWith(
+                  color: Theme.of(context).colorScheme.onSurface),
             ),
           ],
         ),
@@ -156,7 +157,7 @@ class _MapDialogState extends ConsumerState<MapDialog> {
             Navigator.of(context).pop();
           },
           child:
-              Text(ref.l((localizations) => localizations.cancel ?? 'Cancel')),
+              Text(ref.l((localizations) => localizations.dismiss) ?? 'Cancel'),
         ),
         ElevatedButton(
           onPressed: () {
@@ -169,8 +170,7 @@ class _MapDialogState extends ConsumerState<MapDialog> {
             }
             Navigator.of(context).pop();
           },
-          child: Text(ref.l((localizations) =>
-              localizations.updateAddress ?? 'Update Address')),
+          child: Text('Update Address'),
         ),
       ],
     );

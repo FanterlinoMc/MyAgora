@@ -16,7 +16,7 @@ class DashBrod extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(
+    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
       body: CustomScrollView(slivers: [
         AdaptiveSliverAppBar(
           leading: kIsWeb ? null : const BackButton(),

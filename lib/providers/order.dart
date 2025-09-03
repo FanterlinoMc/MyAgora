@@ -216,12 +216,23 @@ class CartProvider extends ChangeNotifier {
     firestoreService.userCart(saveCartr);
     notifyListeners();
   }
+
+  // Clear all cart data
+  clearCart() {
+    _productName = '';
+    _productPrice = '';
+    _productPhotoUrl = '';
+    _storeId = '';
+    _storeName = '';
+    _productId = '';
+    _productType = '';
+    _city = 'Cairo';
+    _description = '';
+    _quantity = 1.0;
+    _storephotoUrl = '';
+    _latitude = 0.0;
+    _longitude = 0.0;
+    notifyListeners();
+  }
 }
 //
-
-
-
-
-
-
-

@@ -49,7 +49,7 @@ class ProductProvider with ChangeNotifier {
 
   double get quantity => _quantity;
   double get latitude => _latitude;
-  double get longitude => _longitude;
+  double get longitude => _longitude;   
 
 //Setters
   changeName(String value) {

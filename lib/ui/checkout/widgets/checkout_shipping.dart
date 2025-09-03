@@ -182,7 +182,10 @@ class CheckoutShipping extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 16.0),
                   child: Card(
-                    color: Colors.green.shade50,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .secondary
+                        .withValues(alpha: 0.1),
                     child: Padding(
                       padding: const EdgeInsets.all(16.0),
                       child: Column(
@@ -190,15 +193,18 @@ class CheckoutShipping extends ConsumerWidget {
                         children: [
                           Row(
                             children: [
-                              const Icon(Icons.check_circle,
-                                  color: Colors.green),
+                              Icon(Icons.check_circle,
+                                  color:
+                                      Theme.of(context).colorScheme.secondary),
                               const SizedBox(width: 8),
                               Text(
                                 ref.l((localizations) =>
                                     localizations.confirmedAddress ??
                                     'Confirmed Address'),
-                                style:
-                                    headingMedium.copyWith(color: Colors.green),
+                                style: headingMedium.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .secondary),
                               ),
                             ],
                           ),
@@ -236,7 +242,7 @@ class CheckoutShipping extends ConsumerWidget {
                                 deliveryNotifier.formattedDeliveryFee,
                                 style: bodyLarge.copyWith(
                                   fontWeight: FontWeight.bold,
-                                  color: Theme.of(context).primaryColor,
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
                               ),
                             ],
@@ -251,17 +257,22 @@ class CheckoutShipping extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 16.0),
                   child: Card(
-                    color: Colors.red.shade50,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .error
+                        .withValues(alpha: 0.1),
                     child: Padding(
                       padding: const EdgeInsets.all(16.0),
                       child: Row(
                         children: [
-                          const Icon(Icons.error_outline, color: Colors.red),
+                          Icon(Icons.error_outline,
+                              color: Theme.of(context).colorScheme.error),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               deliveryNotifier.error!,
-                              style: bodyMedium.copyWith(color: Colors.red),
+                              style: bodyMedium.copyWith(
+                                  color: Theme.of(context).colorScheme.error),
                             ),
                           ),
                         ],

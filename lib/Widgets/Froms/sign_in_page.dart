@@ -81,21 +81,22 @@ class _SignInPageState extends ConsumerState<SignInPage>
     final size = MediaQuery.of(context).size;
     final isSmallScreen = size.width < 600;
 
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              appBarColor,
-              const Color(0xFF015380),
-              const Color.fromARGB(255, 3, 65, 99),
-              //  #015380
-              const Color.fromARGB(255, 4, 48, 71).withValues(alpha: 0.8),
-              // lightGreenBackground,
+              cs.primary,
+              cs.primary.withValues(alpha: 0.9),
+              cs.primaryContainer.withValues(alpha: 0.8),
+              cs.surfaceTint.withValues(alpha: 0.2),
             ],
-            stops: const [0.0, 0.3, 0.7, 1.0],
+            stops: const [0.0, 0.3, 1, 1.0],
           ),
         ),
         child: SafeArea(
@@ -129,20 +130,20 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                         shape: BoxShape.circle,
                                         gradient: LinearGradient(
                                           colors: [
-                                            Colors.white.withValues(alpha: 0.2),
-                                            Colors.white.withValues(alpha: 0.1),
+                                            cs.onPrimary.withValues(alpha: 0.2),
+                                            cs.onPrimary.withValues(alpha: 0.1),
                                           ],
                                         ),
                                         border: Border.all(
-                                          color: Colors.white
+                                          color: cs.onPrimary
                                               .withValues(alpha: 0.3),
                                           width: 2,
                                         ),
                                       ),
-                                      child: const Icon(
+                                      child: Icon(
                                         Icons.shopping_bag,
                                         size: 60,
-                                        color: Colors.white,
+                                        color: cs.onPrimary,
                                       ),
                                     ),
                                   );
@@ -155,7 +156,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                 ref.l((localizations) =>
                                     localizations.welcomeTitle),
                                 style: headingLarge.copyWith(
-                                  color: Colors.white,
+                                  color: cs.onPrimary,
                                   fontSize: isSmallScreen ? 32 : 40,
                                   fontWeight: FontWeight.bold,
                                   letterSpacing: 1.2,
@@ -168,7 +169,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                 ref.l((localizations) =>
                                     localizations.welcomeSubtitle1),
                                 style: headingMedium.copyWith(
-                                  color: Colors.white.withValues(alpha: 0.9),
+                                  color: cs.onPrimary.withValues(alpha: 0.9),
                                   fontSize: isSmallScreen ? 18 : 22,
                                   fontWeight: FontWeight.w500,
                                 ),
@@ -180,7 +181,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                 ref.l((localizations) =>
                                     localizations.welcomeSubtitle2),
                                 style: bodyLarge.copyWith(
-                                  color: Colors.white.withValues(alpha: 0.8),
+                                  color: cs.onPrimary.withValues(alpha: 0.8),
                                   fontSize: isSmallScreen ? 16 : 18,
                                 ),
                                 textAlign: TextAlign.center,
@@ -204,7 +205,8 @@ class _SignInPageState extends ConsumerState<SignInPage>
                               borderRadius: BorderRadius.circular(28),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.2),
+                                  color:
+                                      theme.shadowColor.withValues(alpha: 0.2),
                                   blurRadius: 20,
                                   offset: const Offset(0, 10),
                                 ),
@@ -215,8 +217,8 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                   ? null
                                   : () => _handleSignIn(context, ref),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: const Color(0xFF667eea),
+                                backgroundColor: cs.onPrimary,
+                                foregroundColor: cs.primary,
                                 elevation: 0,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(28),
@@ -232,7 +234,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                         strokeWidth: 2,
                                         valueColor:
                                             AlwaysStoppedAnimation<Color>(
-                                          accentColor,
+                                          Colors.transparent,
                                         ),
                                       ),
                                     )
@@ -243,15 +245,15 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                         Container(
                                           padding: const EdgeInsets.all(8),
                                           decoration: BoxDecoration(
-                                            color: accentColor.withValues(
-                                                alpha: 0.1),
+                                            color: cs.primary
+                                                .withValues(alpha: 0.1),
                                             borderRadius:
                                                 BorderRadius.circular(12),
                                           ),
-                                          child: const Icon(
+                                          child: Icon(
                                             Icons.login,
                                             size: 20,
-                                            color: accentColor,
+                                            color: cs.primary,
                                           ),
                                         ),
                                         const SizedBox(width: 12),
@@ -260,7 +262,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                           style: TextStyle(
                                             fontSize: isSmallScreen ? 16 : 18,
                                             fontWeight: FontWeight.w600,
-                                            color: accentColor,
+                                            color: cs.primary,
                                           ),
                                         ),
                                       ],
@@ -279,7 +281,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
                           onPressed: () => context.go('/Privacy'),
                           style: TextButton.styleFrom(
                             foregroundColor:
-                                Colors.white.withValues(alpha: 0.8),
+                                cs.onPrimary.withValues(alpha: 0.8),
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16, vertical: 8),
                           ),
@@ -289,14 +291,14 @@ class _SignInPageState extends ConsumerState<SignInPage>
                               Icon(
                                 Icons.privacy_tip_outlined,
                                 size: 16,
-                                color: Colors.white.withValues(alpha: 0.8),
+                                color: cs.onPrimary.withValues(alpha: 0.8),
                               ),
                               const SizedBox(width: 8),
                               Text(
                                 'Privacy Policy',
                                 style: TextStyle(
                                   fontSize: 14,
-                                  color: Colors.white.withValues(alpha: 0.8),
+                                  color: cs.onPrimary.withValues(alpha: 0.8),
                                   decoration: TextDecoration.underline,
                                 ),
                               ),
@@ -321,7 +323,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
                                       color:
-                                          Colors.white.withValues(alpha: 0.3),
+                                          cs.onPrimary.withValues(alpha: 0.3),
                                     ),
                                   )),
                         ),

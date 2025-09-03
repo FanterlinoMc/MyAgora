@@ -1,15 +1,20 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import '../helpers/app_logger.dart';
 
 import '../Models/user.dart';
+import '../helpers/app_logger.dart';
 import '../helpers/change_notifiiers.dart';
 import '../providers/cache_provider.dart';
 
 class SignInWithGoogle extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final GoogleSignIn _googleSignIn = GoogleSignIn();
+  final GoogleSignIn _googleSignIn = GoogleSignIn(
+    scopes: ['email', 'profile'],
+    // Use the web client ID from your google-services.json for better compatibility
+    clientId:
+        '282936097128-4l1fid3ck7t4pq1f39csj4no2du78tfn.apps.googleusercontent.com',
+  );
 
   /// Stream of auth state changes
   Stream<User?> get authStateChanges => _auth.authStateChanges();
@@ -32,10 +37,9 @@ class SignInWithGoogle extends ChangeNotifier {
   Future<UserCredential?> signInWithGoogle() async {
     try {
       // Trigger the authentication flow
-      final GoogleSignInAccount? googleUser =
-          await _googleSignIn.signIn().whenComplete(
-                () => _googleSignIn.signInSilently(),
-              );
+      final GoogleSignInAccount? googleUser = await _googleSignIn
+          .signIn()
+          .whenComplete(() => _googleSignIn.signInSilently());
 
       // Return null if sign in was cancelled
       if (googleUser == null) {
@@ -57,10 +61,11 @@ class SignInWithGoogle extends ChangeNotifier {
       final userCredential = await _auth.signInWithCredential(credential);
 
       var newUser = UserModel(
-          userName: userCredential.user!.displayName!,
-          userId: userCredential.user!.uid,
-          email: userCredential.user!.email!,
-          photoUrl: userCredential.user!.photoURL!);
+        userName: userCredential.user!.displayName!,
+        userId: userCredential.user!.uid,
+        email: userCredential.user!.email!,
+        photoUrl: userCredential.user!.photoURL!,
+      );
       firestoreService.saveUser(newUser);
       route.chanageUid(userCredential.user!.uid);
       route.routeSates();
@@ -69,7 +74,8 @@ class SignInWithGoogle extends ChangeNotifier {
       return userCredential;
     } catch (e) {
       AppLogger.debug(
-          'Error during Google Sign In -------------------------------------: $e');
+        'Error during Google Sign In -------------------------------------: $e',
+      );
       rethrow;
     }
   }
@@ -77,10 +83,7 @@ class SignInWithGoogle extends ChangeNotifier {
   /// Sign out from both Firebase and Google
   Future<void> signOut() async {
     try {
-      await Future.wait([
-        _auth.signOut(),
-        _googleSignIn.signOut(),
-      ]);
+      await Future.wait([_auth.signOut(), _googleSignIn.signOut()]);
       notifyListeners();
     } catch (e) {
       AppLogger.debug('Error during sign out: $e');
@@ -94,11 +97,3 @@ class SignInWithGoogle extends ChangeNotifier {
   /// Get current user
   User? get currentUser => _auth.currentUser;
 }
-
-
-
-
-
-
-
-

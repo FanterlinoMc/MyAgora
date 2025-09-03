@@ -5,20 +5,31 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../helpers/app_logger.dart';
+import '../../../helpers/localization_helper.dart';
 
 class ShowOrderSummary extends ConsumerWidget {
   const ShowOrderSummary({super.key});
 
-  Widget _buildSummaryRow(String label, String value, {bool isTotal = false}) {
+  Widget _buildSummaryRow(BuildContext context, String label, String value,
+      {bool isTotal = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: isTotal ? headingMedium : bodyMedium),
+          Text(label,
+              style: isTotal
+                  ? headingMedium.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface)
+                  : bodyMedium.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface)),
           Text(
             value,
-            style: isTotal ? headingMedium : bodyLarge,
+            style: isTotal
+                ? headingMedium.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface)
+                : bodyLarge.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface),
           ),
         ],
       ),
@@ -49,7 +60,9 @@ class ShowOrderSummary extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              Text('Order Summary', style: headingMedium),
+              Text(ref.l((localizations) => localizations.orderSummary),
+                  style: headingMedium.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface)),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
@@ -62,22 +75,37 @@ class ShowOrderSummary extends ConsumerWidget {
                               deliveryNotifier.deliveryFee;
                           return Column(
                             children: [
-                              _buildSummaryRow('Product Price',
-                                  '${value.docs[0]['price'].toStringAsFixed(2)} EGP'),
-                              _buildSummaryRow('Delivery Fee',
-                                  deliveryNotifier.formattedDeliveryFee),
-                              const Divider(),
                               _buildSummaryRow(
-                                'Total Amount',
+                                  context,
+                                  ref.l((localizations) =>
+                                      localizations.productPriceLabel),
+                                  '${value.docs[0]['price'].toStringAsFixed(2)} EGP'),
+                              _buildSummaryRow(
+                                  context,
+                                  ref.l((localizations) =>
+                                      localizations.deliveryFee),
+                                  deliveryNotifier.formattedDeliveryFee),
+                              Divider(
+                                  color:
+                                      Theme.of(context).colorScheme.onSurface),
+                              _buildSummaryRow(
+                                context,
+                                ref.l((localizations) =>
+                                    localizations.totalAmount),
                                 '${totalAmount.toStringAsFixed(2)} EGP',
                                 isTotal: true,
                               ),
                             ],
                           );
                         },
-                        loading: () => const CircularProgressIndicator(),
-                        error: (_, __) =>
-                            const Text('Error loading product price'),
+                        loading: () => CircularProgressIndicator(
+                            color: Theme.of(context).colorScheme.onSurface),
+                        error: (_, __) => Text(
+                            ref.l((localizations) =>
+                                localizations.errorLoadingProductPrice),
+                            style: bodyMedium.copyWith(
+                                color:
+                                    Theme.of(context).colorScheme.onSurface)),
                       ),
                     ],
                   ),
@@ -89,7 +117,10 @@ class ShowOrderSummary extends ConsumerWidget {
                   // Implement order confirmation logic here
                   AppLogger.debug('Proceeding to Confirm/Place Order');
                 },
-                child: const Text('PROCEED TO CONFIRM'),
+                child: Text(
+                    ref.l((localizations) => localizations.proceedToConfirm),
+                    style: bodyMedium.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface)),
               ),
             ],
           ),
@@ -98,5 +129,3 @@ class ShowOrderSummary extends ConsumerWidget {
     );
   }
 }
-
-

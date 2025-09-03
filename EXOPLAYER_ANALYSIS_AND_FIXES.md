@@ -298,7 +298,7 @@ Future<void> _loadCurrentVideo() async {
 @override
 Widget build(BuildContext context) {
   return Scaffold(
-    backgroundColor: Colors.black,
+    backgroundColor: backgroundColor: Theme.of(context).colorScheme.surface,
     body: SafeArea(
       child: Stack(
         children: [

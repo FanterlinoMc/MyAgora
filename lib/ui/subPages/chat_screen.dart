@@ -53,11 +53,17 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isSmallScreen = MediaQuery.of(context).size.width < 600;
     final messagePro = ref.watch(sendMessageNotifer.notifier);
 
     return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: _buildAppBar(),
-      body: _buildChatBody(messagePro),
+      body: Center(
+        child: SizedBox(
+            width: isSmallScreen ? double.infinity : 600,
+            child: _buildChatBody(messagePro)),
+      ),
     );
   }
 
@@ -97,7 +103,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 child: Text(
                   ref.l((localizations) =>
                       localizations.noMessages ?? 'No messages'),
-                  style: bodyLarge.copyWith(color: Colors.grey),
+                  style: bodyLarge.copyWith(
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: 0.6)),
                 ),
               );
             }
@@ -146,7 +156,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               maxWidth: MediaQuery.of(context).size.width * 0.7,
             ),
             decoration: BoxDecoration(
-              color: isMe ? appBarColor : Colors.blue[100],
+              color: isMe
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.primaryContainer,
               borderRadius: _getBubbleRadius(isMe),
             ),
             padding: _messagePadding,
@@ -156,14 +168,24 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 Text(
                   message,
                   style: bodyLarge.copyWith(
-                    color: isMe ? Colors.white : Colors.black87,
+                    color: isMe
+                        ? Theme.of(context).colorScheme.onPrimary
+                        : Theme.of(context).colorScheme.onPrimaryContainer,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   _formatTimestamp(timestamp),
                   style: bodySmall.copyWith(
-                    color: isMe ? Colors.white70 : Colors.black54,
+                    color: isMe
+                        ? Theme.of(context)
+                            .colorScheme
+                            .onPrimary
+                            .withValues(alpha: 0.7)
+                        : Theme.of(context)
+                            .colorScheme
+                            .onPrimaryContainer
+                            .withValues(alpha: 0.7),
                   ),
                 ),
               ],
@@ -192,12 +214,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).scaffoldBackgroundColor,
         boxShadow: [
           BoxShadow(
             offset: const Offset(0, -2),
             blurRadius: 4,
-            color: Colors.black.withValues(alpha: 0.1),
+            color: Theme.of(context).shadowColor.withValues(alpha: 0.1),
           ),
         ],
       ),
@@ -215,7 +237,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                     localizations.typeMessage ?? 'Type message'),
                 hintTextDirection: TextDirection.ltr, // RTL hint text
                 filled: true,
-                fillColor: Colors.grey[100],
+                fillColor: Theme.of(context).colorScheme.surfaceVariant,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(20),
                   borderSide: BorderSide.none,
@@ -237,7 +259,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                     height: 24,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.send_rounded, color: appBarColor),
+                : Icon(Icons.send_rounded,
+                    color: Theme.of(context).colorScheme.primary),
             onPressed: _isLoading ? null : () => _handleSendMessage(messagePro),
           ),
         ],
@@ -295,7 +318,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         SnackBar(
           content: Text(
               '${ref.l((localizations) => localizations.error ?? 'Error')}: ${e.toString()}'),
-          backgroundColor: Colors.red,
+          backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
     } finally {

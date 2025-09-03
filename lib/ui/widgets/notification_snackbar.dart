@@ -19,10 +19,11 @@ class NotificationSnackBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final cs = Theme.of(context).colorScheme;
     return SnackBar(
       content: Row(
         children: [
-          _buildNotificationIcon(),
+          _buildNotificationIcon(context),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -31,16 +32,16 @@ class NotificationSnackBar extends ConsumerWidget {
               children: [
                 Text(
                   notification.title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                    color: cs.onPrimary,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   notification.body,
-                  style: const TextStyle(
-                    color: Colors.white70,
+                  style: TextStyle(
+                    color: cs.onPrimary.withValues(alpha: 0.8),
                     fontSize: 12,
                   ),
                   maxLines: 2,
@@ -51,11 +52,11 @@ class NotificationSnackBar extends ConsumerWidget {
           ),
         ],
       ),
-      backgroundColor: _getNotificationColor(),
+      backgroundColor: _getNotificationColor(context),
       duration: const Duration(seconds: 4),
       action: SnackBarAction(
         label: ref.l((localizations) => localizations.view ?? 'View'),
-        textColor: Colors.white,
+        textColor: cs.onPrimary,
         onPressed: () {
           onTap?.call();
         },
@@ -68,26 +69,26 @@ class NotificationSnackBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildNotificationIcon() {
+  Widget _buildNotificationIcon(BuildContext context) {
     IconData iconData;
     Color iconColor;
 
     switch (notification.type) {
       case NotificationType.newOrder:
         iconData = Icons.shopping_cart;
-        iconColor = Colors.white;
+        iconColor = Theme.of(context).colorScheme.onPrimary;
         break;
       case NotificationType.newMessage:
         iconData = Icons.message;
-        iconColor = Colors.white;
+        iconColor = Theme.of(context).colorScheme.onPrimary;
         break;
       case NotificationType.orderStatusUpdate:
         iconData = Icons.update;
-        iconColor = Colors.white;
+        iconColor = Theme.of(context).colorScheme.onPrimary;
         break;
       case NotificationType.dailySummary:
         iconData = Icons.summarize;
-        iconColor = Colors.white;
+        iconColor = Theme.of(context).colorScheme.onPrimary;
         break;
     }
 
@@ -98,16 +99,17 @@ class NotificationSnackBar extends ConsumerWidget {
     );
   }
 
-  Color _getNotificationColor() {
+  Color _getNotificationColor(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     switch (notification.type) {
       case NotificationType.newOrder:
-        return Colors.green;
+        return cs.secondary;
       case NotificationType.newMessage:
-        return Colors.blue;
+        return cs.primary;
       case NotificationType.orderStatusUpdate:
-        return Colors.orange;
+        return cs.tertiary;
       case NotificationType.dailySummary:
-        return Colors.purple;
+        return cs.surfaceTint;
     }
   }
 }
@@ -118,13 +120,14 @@ class NotificationSnackBarService {
     NotificationModel notification, {
     VoidCallback? onTap,
   }) {
+    final cs = Theme.of(context).colorScheme;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
           children: [
             Icon(
               _getNotificationIcon(notification.type),
-              color: Colors.white,
+              color: cs.onPrimary,
               size: 20,
             ),
             const SizedBox(width: 12),
@@ -135,16 +138,16 @@ class NotificationSnackBarService {
                 children: [
                   Text(
                     notification.title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
+                      color: cs.onPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     notification.body,
-                    style: const TextStyle(
-                      color: Colors.white70,
+                    style: TextStyle(
+                      color: cs.onPrimary.withValues(alpha: 0.8),
                       fontSize: 12,
                     ),
                     maxLines: 2,
@@ -155,11 +158,11 @@ class NotificationSnackBarService {
             ),
           ],
         ),
-        backgroundColor: _getNotificationColor(notification.type),
+        backgroundColor: _getNotificationColor(context, notification.type),
         duration: const Duration(seconds: 4),
         action: SnackBarAction(
           label: 'View',
-          textColor: Colors.white,
+          textColor: cs.onPrimary,
           onPressed: () {
             onTap?.call();
           },
@@ -206,16 +209,18 @@ class NotificationSnackBarService {
     }
   }
 
-  static Color _getNotificationColor(NotificationType type) {
+  static Color _getNotificationColor(
+      BuildContext context, NotificationType type) {
+    final cs = Theme.of(context).colorScheme;
     switch (type) {
       case NotificationType.newOrder:
-        return Colors.green;
+        return cs.secondary;
       case NotificationType.newMessage:
-        return Colors.blue;
+        return cs.primary;
       case NotificationType.orderStatusUpdate:
-        return Colors.orange;
+        return cs.tertiary;
       case NotificationType.dailySummary:
-        return Colors.purple;
+        return cs.surfaceTint;
     }
   }
 }

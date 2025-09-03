@@ -31,34 +31,41 @@ class DiscoveryFilters extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Category Filter
-          _buildCategoryFilter(),
+          _buildCategoryFilter(context),
           const SizedBox(height: 16),
 
           // Price Range Filter
-          _buildPriceRangeFilter(),
+          _buildPriceRangeFilter(context),
           const SizedBox(height: 16),
 
           // Location Filter
-          _buildLocationFilter(),
+          _buildLocationFilter(context),
         ],
       ),
     );
   }
 
-  Widget _buildCategoryFilter() {
+  Widget _buildCategoryFilter(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Product Type',
-          style: labelStyle.copyWith(fontWeight: FontWeight.w600),
+          style: labelStyle.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: CloudStreams.getProductCategories(),
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return const Text('Error loading categories');
+              return Text(
+                'Error loading categories',
+                style: bodyMedium.copyWith(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              );
             }
 
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -79,16 +86,20 @@ class DiscoveryFilters extends ConsumerWidget {
 
             final categoryList = categories.toList()..sort();
 
+            final theme = Theme.of(context);
+            final cs = theme.colorScheme;
             return Wrap(
               spacing: 8,
               runSpacing: 8,
               children: categoryList.map((category) {
                 final isSelected = selectedCategory == category;
-                return FilterChip(
+                return ChoiceChip(
                   label: Text(
                     category,
                     style: bodySmall.copyWith(
-                      color: isSelected ? Colors.white : darkText,
+                      color: isSelected ? cs.onPrimary : cs.onSurface,
+                      fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.normal,
                     ),
                   ),
                   selected: isSelected,
@@ -97,12 +108,14 @@ class DiscoveryFilters extends ConsumerWidget {
                       onCategoryChanged(category);
                     }
                   },
-                  backgroundColor: Colors.grey[100],
-                  selectedColor: appBarColor,
-                  checkmarkColor: Colors.white,
+                  backgroundColor: cs.surfaceContainerHighest,
+                  selectedColor: cs.primary,
                   side: BorderSide(
-                    color: isSelected ? appBarColor : Colors.grey[300]!,
+                    color: isSelected ? cs.primary : cs.outline,
                   ),
+                  shape: const StadiumBorder(),
+                  elevation: isSelected ? 2 : 0,
+                  pressElevation: 4,
                 );
               }).toList(),
             );
@@ -112,38 +125,49 @@ class DiscoveryFilters extends ConsumerWidget {
     );
   }
 
-  Widget _buildPriceRangeFilter() {
+  Widget _buildPriceRangeFilter(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Price Range',
-          style: labelStyle.copyWith(fontWeight: FontWeight.w600),
+          style: labelStyle.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
-        RangeSlider(
-          values: priceRange,
-          min: 0,
-          max: 10000,
-          divisions: 100,
-          labels: RangeLabels(
-            '${priceRange.start.round()} EGP',
-            '${priceRange.end.round()} EGP',
-          ),
-          onChanged: onPriceRangeChanged,
-          activeColor: appBarColor,
-          inactiveColor: Colors.grey[300],
-        ),
+        Builder(builder: (context) {
+          return RangeSlider(
+            values: priceRange,
+            min: 0,
+            max: 10000,
+            divisions: 100,
+            labels: RangeLabels(
+              '${priceRange.start.round()} EGP',
+              '${priceRange.end.round()} EGP',
+            ),
+            onChanged: onPriceRangeChanged,
+            activeColor: cs.primary,
+            inactiveColor: cs.outline,
+          );
+        }),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
               '${priceRange.start.round()} EGP',
-              style: bodySmall.copyWith(color: lightText),
+              style: bodySmall.copyWith(color: cs.onSurface),
+              textAlign: TextAlign.center,
+              textDirection: TextDirection.rtl,
+              textScaleFactor: 1.0,
             ),
             Text(
               '${priceRange.end.round()} EGP',
-              style: bodySmall.copyWith(color: lightText),
+              style: bodySmall.copyWith(color: cs.onSurface),
+              textAlign: TextAlign.center,
+              textDirection: TextDirection.rtl,
+              textScaleFactor: 1.0,
             ),
           ],
         ),
@@ -151,20 +175,27 @@ class DiscoveryFilters extends ConsumerWidget {
     );
   }
 
-  Widget _buildLocationFilter() {
+  Widget _buildLocationFilter(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Location',
-          style: labelStyle.copyWith(fontWeight: FontWeight.w600),
+          style: labelStyle.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: CloudStreams.getStoreLocations(),
           builder: (context, snapshot) {
             if (snapshot.hasError) {
-              return const Text('Error loading locations');
+              return Text(
+                'Error loading locations',
+                style: bodyMedium.copyWith(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              );
             }
 
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -185,30 +216,34 @@ class DiscoveryFilters extends ConsumerWidget {
 
             final locationList = locations.toList()..sort();
 
+            final theme = Theme.of(context);
+            final cs = theme.colorScheme;
             return DropdownButtonFormField<String>(
               value: selectedLocation,
               decoration: InputDecoration(
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: Colors.grey),
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: cs.outline),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: BorderSide(color: Colors.grey[300]!),
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: cs.outline),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: appBarColor),
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: cs.primary, width: 2),
                 ),
+                filled: true,
+                fillColor: cs.surface,
               ),
               items: locationList.map((location) {
                 return DropdownMenuItem(
                   value: location,
                   child: Text(
                     location,
-                    style: bodyMedium,
+                    style: bodyMedium.copyWith(color: cs.onSurface),
                   ),
                 );
               }).toList(),
@@ -224,10 +259,3 @@ class DiscoveryFilters extends ConsumerWidget {
     );
   }
 }
-
-
-
-
-
-
-

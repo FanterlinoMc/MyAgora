@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../Widgets/card.dart';
 import '../../../Widgets/text_styles.dart';
 import '../../../helpers/app_logger.dart';
 import '../../../helpers/change_notifiiers.dart';
@@ -21,33 +20,37 @@ class TextProRow extends ConsumerWidget {
       // final review = ref(addReview);
       final router = ref.read(cacheState);
       return LayoutBuilder(builder: (context, constraints) {
-        return Row(
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
             _buildActionCard(
               context: context,
-              icon: const Icon(Icons.favorite_outline_outlined,
-                  size: 15, color: Colors.red),
-              label: ref.l((localizations) => localizations.favorite ?? 'Favorite'),
-              onTap: () => _showComingSoon(context),
+              icon: Icon(Icons.favorite_outline_outlined,
+                  size: 15, color: Theme.of(context).colorScheme.error),
+              label: ref
+                  .l((localizations) => localizations.favorite ?? 'Favorite'),
+              onTap: () => _handleFavoriteTap(context),
             ),
             _buildActionCard(
               context: context,
-              icon: const Icon(Icons.reviews_outlined,
-                  size: 15, color: Colors.indigo),
+              icon: Icon(Icons.reviews_outlined,
+                  size: 15, color: Theme.of(context).colorScheme.primary),
               label: ref.l((localizations) => localizations.review ?? 'Review'),
               onTap: () => _handleReviewTap(router, context),
             ),
             _buildActionCard(
               context: context,
-              icon: const Icon(Icons.location_pin,
-                  size: 15, color: Colors.orange),
-              label: ref.l((localizations) => localizations.location ?? 'Location'),
+              icon: Icon(Icons.location_pin,
+                  size: 15, color: Theme.of(context).colorScheme.primary),
+              label: ref
+                  .l((localizations) => localizations.location ?? 'Location'),
               onTap: () => _handleLocationTap(router, context),
             ),
             _buildActionCard(
               context: context,
-              icon: const Icon(Icons.message_outlined,
-                  size: 15, color: Colors.blue),
+              icon: Icon(Icons.message_outlined,
+                  size: 15, color: Theme.of(context).colorScheme.primary),
               label: ref.l((localizations) => localizations.chats ?? 'Chats'),
               onTap: () => _handleChatTap(context),
             ),
@@ -64,22 +67,25 @@ class TextProRow extends ConsumerWidget {
     required VoidCallback onTap,
   }) {
     final size = MediaQuery.of(context).size;
-    return Expanded(
-      flex: 1,
-      child: CloudCard(
-        // margin: const EdgeInsets.all(2),
-        // outlined: true,
-        // height: 40,
-        // width: 40,
-
-        child: InkWell(
-          onTap: onTap,
-          child: Chip(
-            label:
-                Text(textAlign: TextAlign.center, label, style: rowTextStyle),
-            avatar: icon,
+    return InkWell(
+      onTap: onTap,
+      child: Chip(
+        labelStyle: rowTextStyle.copyWith(
+            color: Theme.of(context).colorScheme.onSurface),
+        shadowColor: Theme.of(context).colorScheme.shadow.withOpacity(0.1),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(
+            color: Theme.of(context).colorScheme.outline.withOpacity(0.1),
+            width: 1.5,
           ),
         ),
+        label: Text(
+            textAlign: TextAlign.center,
+            label,
+            style: rowTextStyle.copyWith(
+                color: Theme.of(context).colorScheme.onSurface)),
+        avatar: icon,
       ),
     );
   }
@@ -121,6 +127,12 @@ class TextProRow extends ConsumerWidget {
   void _handleChatTap(BuildContext context) {
     if (context.mounted) {
       context.push('/ChatList');
+    }
+  }
+
+  void _handleFavoriteTap(BuildContext context) {
+    if (context.mounted) {
+      context.push('/FavoritePage');
     }
   }
 }

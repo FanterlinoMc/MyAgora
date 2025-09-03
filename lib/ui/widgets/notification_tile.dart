@@ -27,16 +27,16 @@ class NotificationTile extends ConsumerWidget {
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
-        color: Colors.red,
-        child: const Icon(
+        color: Theme.of(context).colorScheme.error,
+        child: Icon(
           Icons.delete,
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.onError,
         ),
       ),
       child: Card(
         margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: ListTile(
-          leading: _buildNotificationIcon(),
+          leading: _buildNotificationIcon(context),
           title: Text(
             notification.title,
             style: TextStyle(
@@ -57,7 +57,10 @@ class NotificationTile extends ConsumerWidget {
                 _formatTimestamp(notification.createdAt, ref),
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.grey[600],
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.6),
                 ),
               ),
             ],
@@ -67,8 +70,8 @@ class NotificationTile extends ConsumerWidget {
               : Container(
                   width: 8,
                   height: 8,
-                  decoration: const BoxDecoration(
-                    color: Colors.blue,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -78,7 +81,7 @@ class NotificationTile extends ConsumerWidget {
     );
   }
 
-  Widget _buildNotificationIcon() {
+  Widget _buildNotificationIcon(BuildContext context) {
     IconData iconData;
     Color iconColor;
 
@@ -103,7 +106,7 @@ class NotificationTile extends ConsumerWidget {
 
     return Icon(
       iconData,
-      color: iconColor,
+      color: Theme.of(context).colorScheme.onSurface,
       size: 20,
     );
   }
