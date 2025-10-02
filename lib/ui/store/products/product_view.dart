@@ -18,7 +18,8 @@ class ProductView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final products = ref.watch(getProducts);
 
-    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: CustomScrollView(
         slivers: [
           AdaptiveAppBar(
@@ -108,19 +109,83 @@ class _ProductCard extends ConsumerWidget {
           children: [
             Expanded(
               flex: 3,
-              child: ClipRRect(
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(12)),
-                child: Hero(
-                  tag: document['photoUrl'],
-                  child: ExtendedImage.network(
-                    document['photoUrl'],
-                    fit: BoxFit.cover,
-                    cache: true,
-                    width: cardWidth,
-                    height: cardHeight * 0.6,
+              child: Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(12)),
+                    child: Hero(
+                      tag: document['photoUrl'],
+                      child: ExtendedImage.network(
+                        document['photoUrl'],
+                        fit: BoxFit.cover,
+                        cache: true,
+                        width: cardWidth,
+                        height: cardHeight * 0.6,
+                        loadStateChanged: (state) {
+                          if (state.extendedImageLoadState ==
+                              LoadState.failed) {
+                            return Container(
+                              color:
+                                  Theme.of(context).colorScheme.surfaceVariant,
+                              alignment: Alignment.center,
+                              child: Icon(
+                                Icons.image_not_supported_outlined,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                            );
+                          }
+                          return null;
+                        },
+                      ),
+                    ),
                   ),
-                ),
+                  // Offer Badge Overlay
+                  if (document['hasOffer'] == true &&
+                      (document['offerText']?.toString().isNotEmpty ?? false))
+                    Positioned(
+                      top: 6,
+                      left: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.error,
+                          borderRadius: BorderRadius.circular(8),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.3),
+                              blurRadius: 3,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.local_offer,
+                              color: theme.colorScheme.onError,
+                              size: 10,
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              document['offerText']?.toString() ?? '',
+                              style: TextStyle(
+                                color: theme.colorScheme.onError,
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
             Expanded(
@@ -139,7 +204,7 @@ class _ProductCard extends ConsumerWidget {
                       ),
                       textAlign: TextAlign.center,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     Text(
                       '${document['price']} ${ref.l((localizations) => localizations.egp ?? 'EGP')}',
                       overflow: TextOverflow.fade,

@@ -679,6 +679,32 @@ class FirestoreService {
     }
   }
 
+  /// Offers API
+  Future<String?> createOffer({
+    required String storeId,
+    required String productId,
+    required String offerText,
+  }) async {
+    try {
+      final doc = await _db
+          .collection('Offers')
+          .doc(uid)
+          .collection('Offers')
+          .doc(productId)
+          .set({
+        'storeId': storeId,
+        'productId': productId,
+        'offerText': offerText,
+        'createdAt': FieldValue.serverTimestamp(),
+        'createdBy': uid,
+      });
+      return productId;
+    } catch (e) {
+      AppLogger.debug('Error creating offer: $e');
+      return null;
+    }
+  }
+
   // Future<void> updateLikeCount(
   // String postId, String posterId, int increment) async {
   // try {

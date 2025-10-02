@@ -319,24 +319,76 @@ class _ProductTypeGrid extends ConsumerWidget {
                   children: [
                     Expanded(
                       flex: 10,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: data['photoUrl'] != null
-                            ? Image.network(
-                                data['photoUrl'],
-                                fit: BoxFit.cover,
-                                width: double.infinity,
-                                height: 200,
-                              )
-                            : Container(
-                                color:
-                                    Theme.of(context).colorScheme.surfaceVariant,
-                                child: Icon(Icons.image,
-                                    size: 48,
+                      child: Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: data['photoUrl'] != null
+                                ? Image.network(
+                                    data['photoUrl'],
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                    height: 200,
+                                  )
+                                : Container(
                                     color: Theme.of(context)
                                         .colorScheme
-                                        .onSurfaceVariant),
+                                        .surfaceVariant,
+                                    child: Icon(Icons.image,
+                                        size: 48,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onSurfaceVariant),
+                                  ),
+                          ),
+                          // Offer Badge Overlay
+                          if (data['hasOffer'] == true &&
+                              (data['offerText']?.toString().isNotEmpty ??
+                                  false))
+                            Positioned(
+                              top: 6,
+                              left: 6,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).colorScheme.error,
+                                  borderRadius: BorderRadius.circular(8),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withOpacity(0.3),
+                                      blurRadius: 3,
+                                      offset: const Offset(0, 1),
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.local_offer,
+                                      color:
+                                          Theme.of(context).colorScheme.onError,
+                                      size: 10,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      data['offerText']?.toString() ?? '',
+                                      style: TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onError,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
                               ),
+                            ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -358,7 +410,8 @@ class _ProductTypeGrid extends ConsumerWidget {
                       child: Text(
                         data['description'] ??
                             ref.l((localizations) =>
-                                localizations.noDescription ?? 'No Description'),
+                                localizations.noDescription ??
+                                'No Description'),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: Theme.of(context)
                                 .colorScheme
@@ -375,7 +428,7 @@ class _ProductTypeGrid extends ConsumerWidget {
                             ? '${data['price']} ${ref.l((localizations) => localizations.egp ?? 'EGP')}'
                             : ref.l((localizations) =>
                                 localizations.noPrice ?? 'No Price'),
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.bold),
                       ),

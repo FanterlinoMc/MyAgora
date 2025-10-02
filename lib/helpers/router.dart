@@ -38,10 +38,56 @@ import '../ui/store/products/edit_product.dart';
 import '../ui/store/products/product_view.dart';
 import '../ui/subPages/chat_screen.dart';
 import 'privacy_policy.dart';
+import 'seo_meta.dart';
 import 'splash_screen.dart';
 import 'streams_providers.dart';
 
+class SeoNavigatorObserver extends NavigatorObserver {
+  void _updateForUri(Uri uri) {
+    final path = uri.path;
+    final isHome = path == '/' || path.isEmpty;
+    final title = isHome
+        ? 'CloudeStores – قارن أسعار الأزياء المحلية في مصر'
+        : 'CloudeStores – ${path.replaceAll('/', ' ').trim()}';
+    SeoMetaHelper.setTitle(title);
+    SeoMetaHelper.setMeta(
+      name: 'description',
+      content:
+          'اكتشف أفضل العروض من العلامات والمتاجر المصرية. قارن الأسعار بسهولة في القاهرة والإسكندرية وباقي المحافظات.',
+    );
+    SeoMetaHelper.setProperty(property: 'og:title', content: title);
+    SeoMetaHelper.setProperty(property: 'og:url', content: uri.toString());
+    SeoMetaHelper.setCanonical(uri.toString());
+    if (isHome) {
+      SeoMetaHelper.setJsonLd('website', {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        'name': 'CloudeStores',
+        'url': uri.origin,
+        'potentialAction': {
+          '@type': 'SearchAction',
+          'target': '${uri.origin}/SearchScreen?q={search_term_string}',
+          'query-input': 'required name=search_term_string'
+        }
+      });
+    }
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    super.didPush(route, previousRoute);
+    _updateForUri(Uri.base);
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    super.didPop(route, previousRoute);
+    _updateForUri(Uri.base);
+  }
+}
+
 final GoRouter clowdRouter = GoRouter(
+  observers: [SeoNavigatorObserver()],
   routes: <GoRoute>[
     GoRoute(
       path: '/',

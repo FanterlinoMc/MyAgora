@@ -20,39 +20,51 @@ class TextProRow extends ConsumerWidget {
       // final review = ref(addReview);
       final router = ref.read(cacheState);
       return LayoutBuilder(builder: (context, constraints) {
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        return Row(
+          // spacing: 8,
+          // runSpacing: 8,
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          // crossAxisAlignment: CrossAxisAlignment.spaceAround,
+
           children: [
-            _buildActionCard(
-              context: context,
-              icon: Icon(Icons.favorite_outline_outlined,
-                  size: 15, color: Theme.of(context).colorScheme.error),
-              label: ref
-                  .l((localizations) => localizations.favorite ?? 'Favorite'),
-              onTap: () => _handleFavoriteTap(context),
+            Expanded(
+              child: _buildActionCard(
+                context: context,
+                icon: Icon(Icons.favorite_outline_outlined,
+                    size: 15, color: Theme.of(context).colorScheme.error),
+                label: ref
+                    .l((localizations) => localizations.favorite ?? 'Favorite'),
+                onTap: () => _handleFavoriteTap(context),
+              ),
             ),
-            _buildActionCard(
-              context: context,
-              icon: Icon(Icons.reviews_outlined,
-                  size: 15, color: Theme.of(context).colorScheme.primary),
-              label: ref.l((localizations) => localizations.review ?? 'Review'),
-              onTap: () => _handleReviewTap(router, context),
+            Expanded(
+              child: _buildActionCard(
+                context: context,
+                icon: Icon(Icons.reviews_outlined,
+                    size: 15, color: Theme.of(context).colorScheme.primary),
+                label:
+                    ref.l((localizations) => localizations.review ?? 'Review'),
+                onTap: () => _handleReviewTap(router, context),
+              ),
             ),
-            _buildActionCard(
-              context: context,
-              icon: Icon(Icons.location_pin,
-                  size: 15, color: Theme.of(context).colorScheme.primary),
-              label: ref
-                  .l((localizations) => localizations.location ?? 'Location'),
-              onTap: () => _handleLocationTap(router, context),
+            Expanded(
+              child: _buildActionCard(
+                context: context,
+                icon: Icon(Icons.location_pin,
+                    size: 15, color: Theme.of(context).colorScheme.primary),
+                label: ref
+                    .l((localizations) => localizations.location ?? 'Location'),
+                onTap: () => _handleLocationTap(router, context),
+              ),
             ),
-            _buildActionCard(
-              context: context,
-              icon: Icon(Icons.message_outlined,
-                  size: 15, color: Theme.of(context).colorScheme.primary),
-              label: ref.l((localizations) => localizations.chats ?? 'Chats'),
-              onTap: () => _handleChatTap(context),
+            Expanded(
+              child: _buildActionCard(
+                context: context,
+                icon: Icon(Icons.message_outlined,
+                    size: 15, color: Theme.of(context).colorScheme.primary),
+                label: ref.l((localizations) => localizations.chats ?? 'Chats'),
+                onTap: () => _handleChatTap(context),
+              ),
             ),
           ],
         );

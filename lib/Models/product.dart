@@ -20,6 +20,8 @@ class ProductModel {
   final double latitude;
   final double longitude;
   final Timestamp onCreated;
+  final bool hasOffer;
+  final String offerText;
   ProductModel({
     required this.name,
     required this.city,
@@ -36,6 +38,8 @@ class ProductModel {
     required this.latitude,
     required this.longitude,
     required this.onCreated,
+    this.hasOffer = false,
+    this.offerText = '',
   });
 
   Map<String, dynamic> toMap() {
@@ -54,6 +58,8 @@ class ProductModel {
       'onCreated': onCreated,
       'latitude': latitude,
       'longitude': longitude,
+      'hasOffer': hasOffer,
+      'offerText': offerText,
     };
   }
 
@@ -73,6 +79,8 @@ class ProductModel {
       onCreated: map['onCreated'] ?? '',
       latitude: map['latitude'] ?? '',
       longitude: map['longitude'] ?? '',
+      hasOffer: map['hasOffer'] ?? false,
+      offerText: map['offerText'] ?? '',
     );
   }
 
@@ -123,10 +131,3 @@ class ProductModelT {
   factory ProductModelT.fromJson(String source) =>
       ProductModelT.fromMap(json.decode(source));
 }
-
-
-
-
-
-
-

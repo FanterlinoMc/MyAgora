@@ -211,7 +211,7 @@ class _ProductCard extends ConsumerWidget {
                                 context.push('/DetaliPage');
                               }
                             },
-                            child: buildProductImage(ref)),
+                            child: buildProductImage(context, ref)),
                       ),
                       Expanded(
                         flex: 1,
@@ -231,36 +231,66 @@ class _ProductCard extends ConsumerWidget {
     );
   }
 
-  Widget buildProductImage(WidgetRef ref) {
+  Widget buildProductImage(BuildContext context, WidgetRef ref) {
     return InkWell(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: ExtendedImage.network(
-          document['photoUrl'] ??
-              ref.l((localizations) => localizations.noInfo ?? 'No Info'),
-          cache: true,
-          width: 180,
-          height: 270,
-          fit: BoxFit.cover,
-        ),
+      child: Stack(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: ExtendedImage.network(
+              document['photoUrl'] ??
+                  ref.l((localizations) => localizations.noInfo ?? 'No Info'),
+              cache: true,
+              width: 180,
+              height: 300,
+              fit: BoxFit.cover,
+            ),
+          ),
+          // Offer Badge Overlay
+          if (document['hasOffer'] == true &&
+              (document['offerText']?.toString().isNotEmpty ?? false))
+            Positioned(
+              top: 6,
+              left: 6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.error,
+                  borderRadius: BorderRadius.circular(8),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.3),
+                      blurRadius: 3,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.local_offer,
+                      color: Theme.of(context).colorScheme.onError,
+                      size: 10,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      document['offerText']?.toString() ?? '',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onError,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
-    // Container(
-    // height: 120,
-    // width: 170,
-    // decoration: BoxDecoration(
-    // borderRadius: const BorderRadius.vertical(
-    // top: Radius.circular(kBorderRadius),
-    // ),
-    // image: DecorationImage(
-    // image: ExtendedNetworkImageProvider(
-    // document['photoUrl'] ?? 'No Info',
-    // cache: true,
-    // ),
-    // fit: BoxFit.cover,
-    // ),
-    // ),
-    // );
   }
 
   Widget buildProductInfo(BuildContext context, bool isSmall, WidgetRef ref) {
@@ -273,7 +303,7 @@ class _ProductCard extends ConsumerWidget {
       mainAxisSize: MainAxisSize.max,
       children: [
         Expanded(
-          flex: 2,
+          flex: 1,
           child: Align(
             alignment: Alignment.topLeft,
             child: Text(

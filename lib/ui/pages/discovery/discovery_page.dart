@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../Data/fire_store_streams.dart';
-import '../../../Widgets/adaptive_appbar.dart';
 import '../../../Widgets/text_styles.dart';
 import '../../../helpers/app_logger.dart';
 import '../../../helpers/localization_helper.dart';
@@ -125,17 +125,14 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
-      appBar: AdaptiveAppBar(
-        title: Text(ref.l((localizations) => localizations.products)),
+      appBar: AppBar(
+        flexibleSpace: Padding(
+          padding: EdgeInsets.only(top: kIsWeb ? 10 : 30),
+          child: _buildSearchField(),
+        ),
       ),
       body: Column(
         children: [
-          // Search field
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: _buildSearchField(),
-          ),
-
           // Expandable Filters
           _buildExpandableFilters(),
 

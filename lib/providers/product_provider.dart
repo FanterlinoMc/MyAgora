@@ -4,7 +4,6 @@ import 'package:clowdstores/Widgets/coming_soon.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../../helpers/app_logger.dart';
 import 'package:uuid/uuid.dart';
 
 import '../Data/fire_store_streams.dart';
@@ -31,6 +30,8 @@ class ProductProvider with ChangeNotifier {
   late double _quantity = 0;
   late double _latitude = 0;
   late double _longitude = 0;
+  late bool _hasOffer = false;
+  late String _offerText = '';
 
 //geters
 
@@ -49,7 +50,9 @@ class ProductProvider with ChangeNotifier {
 
   double get quantity => _quantity;
   double get latitude => _latitude;
-  double get longitude => _longitude;   
+  double get longitude => _longitude;
+  bool get hasOffer => _hasOffer;
+  String get offerText => _offerText;
 
 //Setters
   changeName(String value) {
@@ -109,6 +112,16 @@ class ProductProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  changeHasOffer(bool value) {
+    _hasOffer = value;
+    notifyListeners();
+  }
+
+  changeOfferText(String value) {
+    _offerText = value;
+    notifyListeners();
+  }
+
   productCheck() {
     if (_name.isEmpty &&
         _description.isEmpty &&
@@ -138,6 +151,8 @@ class ProductProvider with ChangeNotifier {
         productType: productType,
         photoUrl: photoUrl ?? '',
         onCreated: Timestamp.now(),
+        hasOffer: hasOffer,
+        offerText: offerText,
       );
       WriteCache.setString(key: 'city', value: city);
       WriteCache.setDouble(key: 'latitude', value: latitude);
@@ -178,6 +193,8 @@ class ProductProvider with ChangeNotifier {
       productType: productType,
       photoUrl: photoUrl!,
       onCreated: Timestamp.now(),
+      hasOffer: hasOffer,
+      offerText: offerText,
     );
 
     firestoreService.updateProduct(productModel: newProduct, id: productId);
@@ -228,11 +245,3 @@ class ProductProducttypProvider with ChangeNotifier {
     firestoreService.createProduct(newType);
   }
 }
-
-
-
-
-
-
-
-

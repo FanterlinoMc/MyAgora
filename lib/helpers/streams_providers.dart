@@ -12,6 +12,9 @@ final getStreams = Provider<CloudStreams>((ref) => CloudStreams());
 
 final storeProvider = Provider<StoreProvider>((ref) => StoreProvider());
 
+// UI selection state: currently selected store category; null means "All"
+final selectedCategoryProvider = StateProvider<String?>((ref) => null);
+
 final firebaseAuthProvider = Provider<FirebaseAuth>((ref) {
   return FirebaseAuth.instance;
 });
@@ -81,6 +84,23 @@ final storeMap =
     StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
   final streams = ref.watch(getStreams);
   return streams.storeMap();
+});
+
+// New: stores stream that reacts to selectedCategoryProvider changes
+final storeMapFiltered =
+    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+  final streams = ref.watch(getStreams);
+  final selected = ref.watch(selectedCategoryProvider);
+  return streams.storeMapByCategory(selected);
+});
+
+// Selected store document stream; null -> empty
+final selectedStoreIdProvider = StateProvider<String?>((ref) => null);
+final selectedStoreStream = StreamProvider.autoDispose
+    .family<DocumentSnapshot<Map<String, dynamic>>?, String?>((ref, id) {
+  if (id == null || id.isEmpty) return const Stream.empty();
+  final streams = ref.watch(getStreams);
+  return streams.getStoreById(id);
 });
 
 final productRowView =
@@ -168,6 +188,19 @@ final getFavorites =
     StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
   final streams = ref.watch(getStreams);
   return streams.getFavorites();
+});
+
+// Offers streams
+final offersForMyStoreProvider =
+    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+  final streams = ref.watch(getStreams);
+  return streams.getOffersForMyStore();
+});
+
+final offersByProductProvider = StreamProvider.autoDispose
+    .family<QuerySnapshot<Map<String, dynamic>>, String>((ref, productId) {
+  final streams = ref.watch(getStreams);
+  return streams.getOffersByProduct(productId);
 });
 // final likeProviders = ChangeNotifierProvider<LikeProvider>((ref) {
   // return LikeProvider();

@@ -45,6 +45,10 @@ dependencies:
   firebase_messaging: ^15.2.1
   cloud_functions: ^5.0.0
   flutter_local_notifications: ^19.4.0
+  url_strategy: ^0.3.0
+
+
+
   # flutter_local_notifications: ^19.4.0  # Removed due to build conflicts
   #///
   #firebase_core: ^2.27.1

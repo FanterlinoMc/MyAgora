@@ -4,7 +4,6 @@ import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 
 import '../helpers/change_notifiiers.dart';
 import '../helpers/streams_providers.dart';
-import 'text_styles.dart';
 
 class DropDown extends StatefulWidget {
   const DropDown({super.key});
@@ -58,8 +57,11 @@ class _DropDownState extends State<DropDown> {
         builder: (context, ref, child) {
           final store = ref.watch(storeNotifer);
           final router = ref.read(cacheState);
+          final selectedCategory = ref.watch(selectedCategoryProvider);
           final theme = Theme.of(context);
           final cs = theme.colorScheme;
+          // Build a list that includes an "All" option at the top
+          final List<dynamic> allCategories = ['All', ..._categoirseListEn];
           return Container(
             width: constraints.maxWidth,
             height: 50,
@@ -67,15 +69,15 @@ class _DropDownState extends State<DropDown> {
               border: Border.all(color: theme.dividerColor),
             ),
             child: Align(
-              child: DropdownButton(
+              child: DropdownButtonHideUnderline(
+                  child: DropdownButton(
                 //    dropdownColor: appBarColor,
-                underline: const SizedBox(),
                 isExpanded: true,
                 style: TextStyle(
                   color: theme.textTheme.bodyLarge?.color,
                   fontSize: 20,
                 ),
-                items: _categoirseListEn
+                items: allCategories
                     .map(
                       (value) => DropdownMenuItem(
                         //   alignment: AlignmentDirectional.,
@@ -90,20 +92,25 @@ class _DropDownState extends State<DropDown> {
                     .toList(),
                 onChanged: (selectedCate) {
                   setState(() {
-                    selectedCateroy = selectedCate;
-                    store.changeCategorise(selectedCateroy);
-                    router.chanageRouterId(selectedCateroy);
-                    router.chanagesubRouterId(selectedCateroy);
-                    router.routeSates();
+                    if (selectedCate == 'All') {
+                      selectedCateroy = null;
+                      ref.read(selectedCategoryProvider.notifier).state = null;
+                    } else {
+                      selectedCateroy = selectedCate;
+                      ref.read(selectedCategoryProvider.notifier).state =
+                          selectedCateroy as String?;
+                      store.changeCategorise(selectedCateroy);
+                    }
+                    // No manual refresh; let list consumer react
                   });
                 },
-                value: selectedCateroy,
+                value: selectedCateroy ?? 'All',
                 hint: Center(
                     child: Text(
                   'Selcet a Category',
                   style: TextStyle(color: theme.hintColor),
                 )),
-              ),
+              )),
             ),
           );
         },
@@ -169,26 +176,42 @@ class _MapListOption extends State<MapListOption> {
           // deviceLanguage == 'en' ? _categoirseListEn : _categoirseListAr;
           //    final store = ref.watch(storeNotifer);
           final router = ref.read(cacheState);
+          final selectedCategory = ref.watch(selectedCategoryProvider);
           return AnimationLimiter(
             child: ListView.builder(
                 // physics: NeverScrollableScrollPhysics(),
                 scrollDirection: Axis.horizontal,
-                itemCount: _categoirseListEn.length,
+                itemCount: _categoirseListEn.length + 1,
                 itemBuilder: (BuildContext context, int index) {
+                  final String label =
+                      index == 0 ? 'All' : _categoirseListEn[index - 1];
                   return Padding(
                     padding: const EdgeInsets.all(8.0),
-                    child: FilterChip(
-                      label: Text(
-                        _categoirseListEn[index],
-                        //style: const TextStyle(fontSize: 17),
-                      ),
+                    child: ChoiceChip(
+                      label: Text(label),
+                      selected: (selectedCateroy == null && label == 'All') ||
+                          selectedCateroy == label,
                       onSelected: (bool value) {
-                        router.chanageRandomMap(_categoirseListEn[index]);
-                        router.routeSates();
-                        ref.refresh(storeMap).isRefreshing;
+                        setState(() {
+                          selectedCateroy =
+                              value ? (label == 'All' ? null : label) : null;
+                        });
+                        ref.read(selectedCategoryProvider.notifier).state =
+                            selectedCateroy as String?;
+                        // No router calls or refreshes here; only list updates
                       },
-                      side:
-                          BorderSide(color: accentColor.withValues(alpha: 0.2)),
+                      selectedColor:
+                          Theme.of(context).colorScheme.primaryContainer,
+                      labelStyle: TextStyle(
+                        color: (selectedCateroy == null && label == 'All') ||
+                                selectedCateroy == label
+                            ? Theme.of(context).colorScheme.onPrimaryContainer
+                            : Theme.of(context).textTheme.bodyMedium?.color,
+                      ),
+                      side: BorderSide(
+                          color: Theme.of(context)
+                              .dividerColor
+                              .withValues(alpha: 0.2)),
                     ),
                   );
                 }),

@@ -41,13 +41,13 @@ class ResponsiveCardGrid extends StatelessWidget {
               sliver: SliverGrid(
                 gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent:
-                      MediaQuery.of(context).size.width < 400 ? 240 : 245.0,
+                      MediaQuery.of(context).size.width < 400 ? 230 : 245.0,
                   mainAxisSpacing:
                       MediaQuery.of(context).size.width < 400 ? 4 : 10.0,
                   crossAxisSpacing:
                       MediaQuery.of(context).size.width < 400 ? 4 : 10.0,
                   childAspectRatio:
-                      MediaQuery.of(context).size.width < 400 ? 0.55 : 0.70,
+                      MediaQuery.of(context).size.width < 400 ? 0.60 : 0.70,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, index) => CloudCard(
@@ -313,21 +313,72 @@ class _ProductTypeGrid extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(
-                      flex: 10,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: data['photoUrl'] != null
-                            ? Image.network(
-                                data['photoUrl'],
-                                fit: BoxFit.cover,
-                                width: double.infinity,
-                                height: 190,
-                              )
-                            : Container(
-                                color: Colors.grey[200],
-                                child: const Icon(Icons.image,
-                                    size: 48, color: Colors.grey),
+                      flex: 7,
+                      child: Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: data['photoUrl'] != null
+                                ? Image.network(
+                                    data['photoUrl'],
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                    height: 190,
+                                  )
+                                : Container(
+                                    color: Colors.grey[200],
+                                    child: const Icon(Icons.image,
+                                        size: 48, color: Colors.grey),
+                                  ),
+                          ),
+                          // Offer Badge Overlay
+                          if (data['hasOffer'] == true &&
+                              (data['offerText']?.toString().isNotEmpty ??
+                                  false))
+                            Positioned(
+                              top: 6,
+                              left: 6,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).colorScheme.error,
+                                  borderRadius: BorderRadius.circular(8),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withOpacity(0.3),
+                                      blurRadius: 3,
+                                      offset: const Offset(0, 1),
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.local_offer,
+                                      color:
+                                          Theme.of(context).colorScheme.onError,
+                                      size: 10,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      data['offerText']?.toString() ?? '',
+                                      style: TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onError,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
                               ),
+                            ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 8),

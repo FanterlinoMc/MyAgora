@@ -16,6 +16,9 @@ class SignInWithGoogle extends ChangeNotifier {
         '282936097128-4l1fid3ck7t4pq1f39csj4no2du78tfn.apps.googleusercontent.com',
   );
 
+  // Add a flag to prevent multiple simultaneous sign-in attempts
+  bool _isSigningIn = false;
+
   /// Stream of auth state changes
   Stream<User?> get authStateChanges => _auth.authStateChanges();
   final CacheProvider route = CacheProvider();
@@ -35,11 +38,21 @@ class SignInWithGoogle extends ChangeNotifier {
   /// Returns null if sign in was cancelled
   /// Throws on error
   Future<UserCredential?> signInWithGoogle() async {
+    // Prevent multiple simultaneous sign-in attempts
+    if (_isSigningIn) {
+      AppLogger.debug(
+          'Sign in already in progress, ignoring duplicate request');
+      return null;
+    }
+
     try {
-      // Trigger the authentication flow
-      final GoogleSignInAccount? googleUser = await _googleSignIn
-          .signIn()
-          .whenComplete(() => _googleSignIn.signInSilently());
+      _isSigningIn = true;
+
+      // First try silent sign-in to check if user is already signed in
+      GoogleSignInAccount? googleUser = await _googleSignIn.signInSilently();
+
+      // If silent sign-in fails, trigger the interactive sign-in flow
+      googleUser ??= await _googleSignIn.signIn();
 
       // Return null if sign in was cancelled
       if (googleUser == null) {
@@ -51,6 +64,11 @@ class SignInWithGoogle extends ChangeNotifier {
       final GoogleSignInAuthentication googleAuth =
           await googleUser.authentication;
 
+      // Validate tokens
+      if (googleAuth.accessToken == null || googleAuth.idToken == null) {
+        throw Exception('Failed to obtain Google authentication tokens');
+      }
+
       // Create credentials
       final credential = GoogleAuthProvider.credential(
         accessToken: googleAuth.accessToken,
@@ -60,13 +78,19 @@ class SignInWithGoogle extends ChangeNotifier {
       // Sign in with Firebase
       final userCredential = await _auth.signInWithCredential(credential);
 
+      // Validate user data
+      if (userCredential.user == null) {
+        throw Exception('Failed to create Firebase user');
+      }
+
       var newUser = UserModel(
-        userName: userCredential.user!.displayName!,
+        userName: userCredential.user!.displayName ?? 'Unknown User',
         userId: userCredential.user!.uid,
-        email: userCredential.user!.email!,
-        photoUrl: userCredential.user!.photoURL!,
+        email: userCredential.user!.email ?? '',
+        photoUrl: userCredential.user!.photoURL ?? '',
       );
-      firestoreService.saveUser(newUser);
+
+      await firestoreService.saveUser(newUser);
       route.chanageUid(userCredential.user!.uid);
       route.routeSates();
 
@@ -77,13 +101,20 @@ class SignInWithGoogle extends ChangeNotifier {
         'Error during Google Sign In -------------------------------------: $e',
       );
       rethrow;
+    } finally {
+      _isSigningIn = false;
     }
   }
 
   /// Sign out from both Firebase and Google
   Future<void> signOut() async {
     try {
-      await Future.wait([_auth.signOut(), _googleSignIn.signOut()]);
+      _isSigningIn = false; // Reset the flag
+
+      // Sign out from Google first, then Firebase
+      await _googleSignIn.signOut();
+      await _auth.signOut();
+
       notifyListeners();
     } catch (e) {
       AppLogger.debug('Error during sign out: $e');
@@ -93,6 +124,9 @@ class SignInWithGoogle extends ChangeNotifier {
 
   /// Check if user is signed in
   bool get isSignedIn => _auth.currentUser != null;
+
+  /// Check if sign-in process is currently in progress
+  bool get isSigningIn => _isSigningIn;
 
   /// Get current user
   User? get currentUser => _auth.currentUser;

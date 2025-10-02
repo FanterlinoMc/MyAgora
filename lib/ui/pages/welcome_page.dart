@@ -462,7 +462,7 @@ class _WelcomePageState extends ConsumerState<WelcomePage>
     final textTheme = theme.textTheme;
 
     return Scaffold(
-    backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: SafeArea(
         child: Container(
           decoration: BoxDecoration(
@@ -596,9 +596,9 @@ class _WelcomePageState extends ConsumerState<WelcomePage>
                                       _existingUserData!['isStoreOwner'] ==
                                           true;
                                   if (isCurrentlyStoreOwner) {
-                                    context.go('/AddBusiness');
-                                  } else {
                                     context.go('/');
+                                  } else {
+                                    context.go('/AddBusiness');
                                   }
                                 },
                                 child: Text(

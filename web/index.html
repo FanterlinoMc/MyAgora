@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="ar" dir="rtl">
   <head>
     <!--
     If you are serving your web app in a path other than the root, change the
@@ -18,7 +18,21 @@
 
     <meta charset="UTF-8" />
     <meta content="IE=Edge" http-equiv="X-UA-Compatible" />
-    <meta name="description" content="A new Flutter project." />
+    <meta name="description" content="اكتشف أفضل العروض من العلامات والمتاجر المصرية. قارن الأسعار في القاهرة والإسكندرية وباقي المحافظات." />
+    <meta name="keywords" content="local fashion deals Cairo, compare footwear prices Egypt, Egyptian brands, ملابس محلية, أحذية مصر, عروض أزياء" />
+
+    <!-- Open Graph -->
+    <meta property="og:title" content="CloudeStores – قارن أسعار الأزياء المحلية في مصر" />
+    <meta property="og:description" content="تسوق من آلاف المتاجر المحلية، صور وفيديوهات، وفّر بالبحث الذكي." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://cloudestores.com/" />
+    <meta property="og:image" content="/assets/clowdstores.png" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="CloudeStores – قارن أسعار الأزياء المحلية في مصر" />
+    <meta name="twitter:description" content="اكتشف أفضل العروض من العلامات والمتاجر المصرية." />
+    <meta name="twitter:image" content="/assets/clowdstores.png" />
 
     <!-- iOS meta tags & icons -->
     <meta name="mobile-web-app-capable" content="yes" />
@@ -34,8 +48,16 @@
     <!-- Favicon -->
     <link rel="icon" type="image/ico" href="favicon.ico" />
 
-    <title>clowdstores</title>
+    <title>CloudeStores – قارن أسعار الأزياء المحلية في مصر</title>
     <link rel="manifest" href="manifest.json" />
+
+    <!-- Google Analytics (replace with your ID) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);} gtag('js', new Date());
+      gtag('config', 'G-XXXXXXXXXX');
+    </script>
   </head>
   <body>
     <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyC4zTBXA3XLYAeyAkv7T8UGnWSTlbf0Sow"></script>
@@ -58,7 +80,7 @@
         apiKey: "AIzaSyC4zTBXA3XLYAeyAkv7T8UGnWSTlbf0Sow",
         authDomain: "cloudestores.firebaseapp.com",
         projectId: "cloudestores",
-        storageBucket: "cloudestores.firebasestorage.app",
+        storageBucket: "cloudestores.appspot.com",
         messagingSenderId: "282936097128",
         appId: "1:282936097128:web:e99511957a469d16b63edd",
         measurementId: "G-2JVT96YG3X",

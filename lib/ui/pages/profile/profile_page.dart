@@ -74,7 +74,7 @@ class _ProfileContentState extends State<_ProfileContent>
     final store = widget.storeData.docs[0].data() as Map<String, dynamic>;
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      //  floatingActionButtonLocation: FloatingActionButtonLocation.,
       floatingActionButton: ProfileRadio(),
       body: Center(
         child: SizedBox(

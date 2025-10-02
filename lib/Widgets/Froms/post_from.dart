@@ -1,4 +1,5 @@
 import 'package:cache_manager/cache_manager.dart';
+import 'package:clowdstores/Widgets/adaptive_appbar.dart';
 import 'package:clowdstores/helpers/change_notifiiers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,7 +8,6 @@ import 'package:responsive_framework/responsive_framework.dart';
 import '../../helpers/media_uploader.dart';
 import '../button.dart';
 import '../card.dart';
-import '../coming_soon.dart';
 import '../text_filed.dart';
 
 class AddPost extends StatefulWidget {
@@ -96,7 +96,7 @@ class _ProductState extends State<AddPost> {
               ).value,
               child: CustomScrollView(
                 slivers: [
-                  ClowdSliverAppBar(
+                  AdaptiveSliverAppBar(
                     title: Text(
                       'Add Post',
                       style: TextStyle(

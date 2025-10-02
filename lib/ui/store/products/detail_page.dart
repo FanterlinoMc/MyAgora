@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/helpers/seo_meta.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -38,6 +39,43 @@ class DetailPage extends ConsumerWidget {
                 return _buildErrorState(context, ref);
               }
               final doc = value.docs.first;
+              // Enrich SEO for product detail
+              final name = (doc['name'] ?? 'منتج').toString();
+              final description = (doc['description'] ?? '').toString();
+              final image = (doc['photoUrl'] ?? '').toString();
+              final price = (doc['price'] is num)
+                  ? (doc['price'] as num).toString()
+                  : (doc['price'] ?? '').toString();
+              final uri = Uri.base;
+              SeoMetaHelper.setTitle('$name – CloudeStores');
+              SeoMetaHelper.setMeta(name: 'description', content: description);
+              SeoMetaHelper.setProperty(property: 'og:title', content: name);
+              SeoMetaHelper.setProperty(
+                  property: 'og:description', content: description);
+              if (image.isNotEmpty) {
+                SeoMetaHelper.setProperty(property: 'og:image', content: image);
+              }
+              SeoMetaHelper.setProperty(
+                  property: 'og:url', content: uri.toString());
+              SeoMetaHelper.setCanonical(uri.toString());
+              SeoMetaHelper.setJsonLd('product-${doc['productId'] ?? ''}', {
+                '@context': 'https://schema.org',
+                '@type': 'Product',
+                'name': name,
+                'description': description,
+                'image': [if (image.isNotEmpty) image],
+                'brand': {
+                  '@type': 'Brand',
+                  'name': (doc['storeName'] ?? '').toString()
+                },
+                'offers': {
+                  '@type': 'Offer',
+                  'priceCurrency': 'EGP',
+                  'price': price,
+                  'url': uri.toString(),
+                  'availability': 'https://schema.org/InStock'
+                }
+              });
               return Center(
                 child: SizedBox(
                   width: isSmallScreen ? double.infinity : 600,
@@ -47,10 +85,13 @@ class DetailPage extends ConsumerWidget {
                         leading: SizedBox.shrink(),
                         pinned: true,
                         expandedHeight:
-                            MediaQuery.of(context).size.height * 0.40,
+                            MediaQuery.of(context).size.height * 0.52,
                         flexibleSpace: FlexibleSpaceBar(
-                          background: _buildHeroImageWithOverlay(
-                              context, doc, isSmallScreen),
+                          background: Padding(
+                            padding: const EdgeInsets.all(8.0),
+                            child: _buildHeroImageWithOverlay(
+                                context, doc, isSmallScreen),
+                          ),
                         ),
                         actions: [
                           _buildFavoriteButton(context, doc, ref),
@@ -95,21 +136,89 @@ class DetailPage extends ConsumerWidget {
       BuildContext context, DocumentSnapshot doc, bool isSmallScreen) {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 0 : 24),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: Material(
-          elevation: 4,
-          child: Hero(
-            tag: doc['photoUrl'],
-            child: ExtendedImage.network(
-              doc['photoUrl'],
-              width: double.infinity,
-              height: MediaQuery.of(context).size.height * 0.55,
-              fit: BoxFit.fitHeight,
-              cache: true,
+      child: Stack(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: Material(
+              elevation: 4,
+              child: Hero(
+                tag: doc['photoUrl'],
+                child: ExtendedImage.network(
+                  doc['photoUrl'],
+                  width: double.infinity,
+                  height: MediaQuery.of(context).size.height * 0.55,
+                  fit: BoxFit.fitHeight,
+                  cache: true,
+                  loadStateChanged: (state) {
+                    if (state.extendedImageLoadState == LoadState.failed) {
+                      return Container(
+                        color: Theme.of(context).colorScheme.surfaceVariant,
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.image_not_supported_outlined,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          size: 48,
+                        ),
+                      );
+                    }
+                    return null;
+                  },
+                ),
+              ),
             ),
           ),
-        ),
+          // Offer overlay on hero image
+          if (doc['hasOffer'] == true &&
+              (doc['offerText']?.toString().isNotEmpty ?? false))
+            Positioned(
+              top: 16,
+              left: 16,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Theme.of(context).colorScheme.error,
+                      Theme.of(context).colorScheme.error.withOpacity(0.8),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.local_offer,
+                      color: Theme.of(context).colorScheme.onError,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      doc['offerText']?.toString() ?? '',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onError,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -132,7 +241,8 @@ class DetailPage extends ConsumerWidget {
                 doc['name'],
                 style: bodySmall.copyWith(
                     color: Theme.of(context).colorScheme.onSurface,
-                    fontSize: isSmallScreen ? 16 : 18),
+                    fontSize: isSmallScreen ? 16 : 18,
+                    fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
               Row(

@@ -31,10 +31,13 @@ class _EditProductFieldsState extends State<EditProductFields> {
   final TextEditingController _price = TextEditingController();
   final TextEditingController _quantity = TextEditingController();
   final TextEditingController _productTypeController = TextEditingController();
+  final TextEditingController _offerController = TextEditingController();
   String? _cachedMediaPath;
   String? _cachedFileName;
   bool _isVideo = false;
   bool _isSaving = false;
+  bool _hasOffer = false;
+  bool _isInitialized = false;
 
   @override
   void dispose() {
@@ -43,6 +46,7 @@ class _EditProductFieldsState extends State<EditProductFields> {
     _price.dispose();
     _quantity.dispose();
     _productTypeController.dispose();
+    _offerController.dispose();
     super.dispose();
   }
 
@@ -95,7 +99,8 @@ class _EditProductFieldsState extends State<EditProductFields> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: const AdaptiveAppBar(),
       body: Consumer(
         builder: (BuildContext context, ref, child) {
@@ -119,6 +124,12 @@ class _EditProductFieldsState extends State<EditProductFields> {
                   ? originalData['quantity'].toString()
                   : '';
               _productTypeController.text = originalData['productType'] ?? '';
+              // Initialize offer state only once
+              if (!_isInitialized) {
+                _hasOffer = originalData['hasOffer'] ?? false;
+                _offerController.text = originalData['offerText'] ?? '';
+                _isInitialized = true;
+              }
 
               final requiredFields = [
                 'name',
@@ -253,6 +264,24 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                 ],
                               ),
                               const SizedBox(height: 12),
+                              // Offer toggle and input
+                              SwitchListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: const Text('Create Offer'),
+                                value: _hasOffer,
+                                onChanged: (val) {
+                                  setState(() => _hasOffer = val);
+                                },
+                              ),
+                              if (_hasOffer)
+                                MyTextfiled(
+                                  labelText: 'Offer Details',
+                                  hintText:
+                                      'Describe your offer (e.g., 20% off)',
+                                  controller: _offerController,
+                                  maxLines: 2,
+                                ),
+                              const SizedBox(height: 12),
                               Padding(
                                 padding: const EdgeInsets.all(8.0),
                                 child: _isSaving
@@ -297,6 +326,17 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                                   '')) {
                                             updateData['productType'] =
                                                 _productTypeController.text;
+                                          }
+                                          if (_hasOffer !=
+                                              (originalData['hasOffer'] ??
+                                                  false)) {
+                                            updateData['hasOffer'] = _hasOffer;
+                                          }
+                                          if (_offerController.text !=
+                                              (originalData['offerText'] ??
+                                                  '')) {
+                                            updateData['offerText'] =
+                                                _offerController.text;
                                           }
 
                                           if (_cachedMediaPath != null &&
@@ -394,6 +434,7 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                               );
                                             }
                                           }
+
                                           setState(() => _isSaving = false);
                                         },
                                       ),

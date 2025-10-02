@@ -51,7 +51,7 @@ class AppLocalizations {
       'city': 'City',
       'enterCity': 'Enter City',
       'workingHours': 'Working Hours',
-      'enterHours': 'Enter Hours',
+      'enterHours': 'Example: 9:00 AM - 5:00 PM',
       'webAddress': 'Web Address',
       'enterWeb': 'Enter Web',
       'more': 'More',

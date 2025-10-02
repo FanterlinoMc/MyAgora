@@ -45,6 +45,11 @@ class CloudStreams {
         .snapshots();
   }
 
+  // Get single store by document id
+  Stream<DocumentSnapshot<Map<String, dynamic>>> getStoreById(String id) {
+    return _firestore.collection('Stores').doc(id).snapshots();
+  }
+
   Stream<QuerySnapshot<Map<String, dynamic>>> productRow() async* {
     yield* _firestore
         .collection('product')
@@ -169,10 +174,20 @@ class CloudStreams {
     String? randomMap = await ReadCache.getString(key: 'randomMap');
     yield* _firestore
         .collection('Stores')
-        .where('businessName', isGreaterThanOrEqualTo: randomMap)
+        .where('businessName', isEqualTo: randomMap)
 
         //  .where('businessName', isEqualTo: randomMap)
         .snapshots();
+  }
+
+  // New: simple category-aware stores stream. If category is null/"All", return all stores.
+  Stream<QuerySnapshot<Map<String, dynamic>>> storeMapByCategory(
+      String? category) {
+    final collection = _firestore.collection('Stores');
+    if (category == null || category.isEmpty || category == 'All') {
+      return collection.snapshots();
+    }
+    return collection.where('categories', isEqualTo: category).snapshots();
   }
 
   // Stream<QuerySnapshot<Map<String, dynamic>>> storeMapCat() async* {
@@ -302,6 +317,25 @@ class CloudStreams {
   // Get all locations from stores
   static Stream<QuerySnapshot<Map<String, dynamic>>> getStoreLocations() {
     return _firestore.collection('Stores').snapshots();
+  }
+
+  // Offers: stream all offers for current user's store
+  Stream<QuerySnapshot<Map<String, dynamic>>> getOffersForMyStore() async* {
+    yield* _firestore
+        .collection('Offers')
+        .where('storeId', isEqualTo: uid)
+        .orderBy('createdAt', descending: true)
+        .snapshots();
+  }
+
+  // Offers: stream offers by product id
+  Stream<QuerySnapshot<Map<String, dynamic>>> getOffersByProduct(
+      String productId) async* {
+    yield* _firestore
+        .collection('Offers')
+        .where('productId', isEqualTo: productId)
+        .orderBy('createdAt', descending: true)
+        .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> reviewStream() async* {

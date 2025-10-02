@@ -1,11 +1,13 @@
 {
-    "name": "clowdstores",
-    "short_name": "clowdstores",
-    "start_url": ".",
+    "name": "CloudeStores – قارن أسعار الأزياء المحلية في مصر",
+    "short_name": "CloudeStores",
+    
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "اكتشف أفضل العروض من العلامات والمتاجر المصرية. قارن الأسعار بسهولة على الويب والموبايل.",
+    "scope": "/",
+    "start_url": "/",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

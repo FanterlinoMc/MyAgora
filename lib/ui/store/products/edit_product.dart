@@ -73,7 +73,7 @@ class _EditProductState extends ConsumerState<EditProduct> {
             },
             icon: const Icon(Icons.add),
             iconSize: 30,
-            color: Theme.of(context).colorScheme.primary,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ],
       ),
@@ -106,11 +106,11 @@ class _EditProductState extends ConsumerState<EditProduct> {
                     maxCrossAxisExtent:
                         MediaQuery.of(context).size.width < 400 ? 210 : 220.0,
                     mainAxisSpacing:
-                        MediaQuery.of(context).size.width < 400 ? 4 : 10.0,
+                        MediaQuery.of(context).size.width < 400 ? 4 : 6.0,
                     crossAxisSpacing:
-                        MediaQuery.of(context).size.width < 400 ? 4 : 10.0,
+                        MediaQuery.of(context).size.width < 400 ? 4 : 6.0,
                     childAspectRatio:
-                        MediaQuery.of(context).size.width < 400 ? 0.53 : 0.55,
+                        MediaQuery.of(context).size.width < 400 ? 0.55 : 0.60,
                   ),
                   itemCount: value.docs.length,
                   itemBuilder: (context, index) {
@@ -140,7 +140,7 @@ class _EditProductState extends ConsumerState<EditProduct> {
                           children: [
                             // Product Image - Wrapped with Expanded
                             Expanded(
-                              flex: 3,
+                              flex: 5,
                               child: ClipRRect(
                                 borderRadius: BorderRadius.vertical(
                                     top: Radius.circular(isSmall ? 8 : 12)),
@@ -183,14 +183,20 @@ class _EditProductState extends ConsumerState<EditProduct> {
                                     Text(
                                       name,
                                       style: bodyMedium.copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
                                           fontSize: ResponsiveHelper.fontSize(
                                               context, 12, 14)),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     Text(
-                                      price,
+                                      '${'price'} ${ref.l((localizations) => localizations.egp ?? 'EGP')}',
                                       style: bodyMedium.copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
                                           fontSize: ResponsiveHelper.fontSize(
                                               context, 12, 14)),
                                       maxLines: 1,
@@ -201,6 +207,9 @@ class _EditProductState extends ConsumerState<EditProduct> {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: bodySmall.copyWith(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
                                           fontSize: ResponsiveHelper.fontSize(
                                               context, 10, 12)),
                                     ),
@@ -221,7 +230,7 @@ class _EditProductState extends ConsumerState<EditProduct> {
                                     icon: Icon(Icons.edit,
                                         color: Theme.of(context)
                                             .colorScheme
-                                            .primary,
+                                            .onSurface,
                                         size: ResponsiveHelper.responsiveValue(
                                             context, 18, 24)),
                                     onPressed: (storeId != null &&

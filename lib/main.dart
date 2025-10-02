@@ -6,16 +6,21 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
+import 'package:url_strategy/url_strategy.dart';
+import 'dart:html' as html;
 
 import 'Data/local_notification_service.dart';
 import 'config/app_config.dart';
 import 'helpers/error_handler.dart';
+import 'helpers/seo_meta.dart';
 import 'helpers/router.dart';
 import 'providers/language_provider.dart';
 import 'providers/theme_provider.dart';
 import 'scroll_behavior.dart';
 
 Future<void> main() async {
+  // Clean URLs for Flutter web (no #)
+  setPathUrlStrategy();
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
       statusBarIconBrightness: Brightness.dark,
       statusBarColor: Color(0x00000000))); // Transparent
@@ -102,6 +107,28 @@ class MyApp extends ConsumerWidget {
         ErrorWidget.builder = (FlutterErrorDetails details) {
           return ErrorHandler.errorWidget(details.toString());
         };
+
+        // Basic dynamic SEO per navigation (can be extended per route)
+        final uri = Uri.base;
+        final path = uri.path;
+        final isHome = path == '/' || path.isEmpty;
+        final title = isHome
+            ? 'CloudeStores – قارن أسعار الأزياء المحلية في مصر'
+            : 'CloudeStores – ' + path.replaceAll('/', ' ').trim();
+        SeoMetaHelper.setTitle(title);
+        SeoMetaHelper.setMeta(
+          name: 'description',
+          content:
+              'اكتشف أفضل العروض من العلامات والمتاجر المصرية. قارن الأسعار في القاهرة والإسكندرية وباقي المحافظات.',
+        );
+        SeoMetaHelper.setProperty(
+          property: 'og:title',
+          content: title,
+        );
+        SeoMetaHelper.setProperty(
+          property: 'og:url',
+          content: html.window.location.href,
+        );
 
         return ResponsiveBreakpoints.builder(
           child: child!,

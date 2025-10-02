@@ -50,19 +50,26 @@ class _ResponsiveCardState extends State<ResponsiveCard> {
           curve: Curves.easeOut,
           decoration: BoxDecoration(
             color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: theme.colorScheme.shadow.withOpacity(0.1),
-                blurRadius: _hovering ? 18 : 8,
+                color: theme.colorScheme.shadow
+                    .withOpacity(_hovering ? 0.15 : 0.08),
+                blurRadius: _hovering ? 20 : 10,
                 offset: const Offset(0, 4),
               ),
+              if (_hovering)
+                BoxShadow(
+                  color: theme.colorScheme.primary.withOpacity(0.1),
+                  blurRadius: 15,
+                  offset: const Offset(0, 2),
+                ),
             ],
             border: Border.all(
               color: _hovering
-                  ? theme.colorScheme.primary.withOpacity(0.3)
-                  : theme.colorScheme.outline.withOpacity(0.1),
-              width: 1.5,
+                  ? theme.colorScheme.primary.withOpacity(0.4)
+                  : theme.colorScheme.outline.withOpacity(0.08),
+              width: _hovering ? 2 : 1,
             ),
           ),
           transform: transformValue,
@@ -70,11 +77,11 @@ class _ResponsiveCardState extends State<ResponsiveCard> {
             color: Colors.transparent,
             child: InkWell(
               borderRadius: BorderRadius.circular(18),
-              splashColor: theme.colorScheme.primary.withOpacity(0.1),
-              highlightColor: Colors.transparent,
+              splashColor: theme.colorScheme.primary.withOpacity(0.15),
+              highlightColor: theme.colorScheme.primary.withOpacity(0.05),
               onTap: widget.onTap,
               child: Padding(
-                padding: const EdgeInsets.all(12.0),
+                padding: const EdgeInsets.all(5.0),
                 child: IntrinsicHeight(
                   child: widget.child,
                 ),
@@ -198,26 +205,82 @@ class ProductGrid extends ConsumerWidget {
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          // Product Image
+          // Product Image with Offer Badge Overlay
           Expanded(
             flex: _getImageFlex(size.width),
-            child: Hero(
-              tag: uniqueHeroTag,
-              child: Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(12)),
-                  image: DecorationImage(
-                    image: ExtendedNetworkImageProvider(
-                      photoUrl,
-                      cache: true,
+            child: Stack(
+              children: [
+                // Product Image
+                Hero(
+                  tag: uniqueHeroTag,
+                  child: Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      borderRadius:
+                          const BorderRadius.vertical(top: Radius.circular(12)),
+                      image: DecorationImage(
+                        image: ExtendedNetworkImageProvider(
+                          photoUrl,
+                          cache: true,
+                        ),
+                        fit: BoxFit.cover,
+                      ),
                     ),
-                    fit: BoxFit.cover,
                   ),
                 ),
-              ),
+                // Enhanced Offer Badge Overlay
+                if (data['hasOffer'] == true &&
+                    (data['offerText']?.toString().isNotEmpty ?? false))
+                  Positioned(
+                    top: 5,
+                    left: 5,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 3),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            theme.colorScheme.error,
+                            theme.colorScheme.error.withOpacity(0.8),
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.2),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.local_offer,
+                            color: theme.colorScheme.onError,
+                            size: _getOfferIconSize(size.width),
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
+                            data['offerText']?.toString() ?? '',
+                            style: TextStyle(
+                              color: theme.colorScheme.onError,
+                              fontSize: _getOfferFontSize(size.width),
+                              fontWeight: FontWeight.bold,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           // const Spacer(),
@@ -232,7 +295,7 @@ class ProductGrid extends ConsumerWidget {
                 children: [
                   // Product Name - Wrapped with Expanded
                   Expanded(
-                    flex: 2,
+                    flex: 1,
                     child: Align(
                       alignment: Alignment.topLeft,
                       child: Text(
@@ -249,9 +312,9 @@ class ProductGrid extends ConsumerWidget {
 
                   // Store Name - Wrapped with Expanded
                   Expanded(
-                    flex: 2,
+                    flex: 1,
                     child: Padding(
-                      padding: const EdgeInsets.all(4.0),
+                      padding: const EdgeInsets.all(2.0),
                       child: Row(
                         children: [
                           Icon(
@@ -288,11 +351,11 @@ class ProductGrid extends ConsumerWidget {
 
                   // Price and Add to Cart - Wrapped with Expanded
                   Expanded(
-                    flex: 3,
+                    flex: 1,
                     child: Align(
                       alignment: Alignment.bottomCenter,
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Expanded(
@@ -300,7 +363,7 @@ class ProductGrid extends ConsumerWidget {
                               '$price ${ref.l((localizations) => localizations.egp ?? 'EGP')}',
                               style: Theme.of(context)
                                       .textTheme
-                                      .titleMedium
+                                      .bodySmall
                                       ?.copyWith(
                                         fontWeight: FontWeight.bold,
                                         color: theme.colorScheme.primary,
@@ -834,53 +897,53 @@ void _handleAddToCart(
 // Helper methods for responsive grid configuration
 double _getMaxCrossAxisExtent(double screenWidth) {
   if (screenWidth < 400) {
-    return 220; // Very small screens
+    return 260; // Very small screens
   } else if (screenWidth < 600) {
-    return 240; // Medium phones
+    return 245; // Medium phones
   } else if (screenWidth < 900) {
-    return 250; // Large phones/small tablets
+    return 245; // Large phones/small tablets
   } else if (screenWidth < 1200) {
-    return 250; // Tablets
+    return 245; // Tablets
   } else {
-    return 250; // Desktop
+    return 245; // Desktop
   }
 }
 
 double _getMainAxisSpacing(double screenWidth) {
   if (screenWidth < 400) {
-    return 12.0;
+    return 7.0;
   } else if (screenWidth < 600) {
-    return 14.0;
+    return 5.0;
   } else if (screenWidth < 900) {
-    return 16.0;
+    return 10.0;
   } else {
-    return 18.0;
+    return 11.0;
   }
 }
 
 double _getCrossAxisSpacing(double screenWidth) {
   if (screenWidth < 400) {
-    return 10.0;
+    return 7.0;
   } else if (screenWidth < 600) {
-    return 12.0;
+    return 7.0;
   } else if (screenWidth < 900) {
-    return 14.0;
+    return 5.0;
   } else {
-    return 16.0;
+    return 7.0;
   }
 }
 
 double _getChildAspectRatio(double screenWidth) {
   if (screenWidth < 400) {
-    return 0.58; // More vertical space for small screens
+    return 0.63; // Improved aspect ratio for small screens
   } else if (screenWidth < 600) {
-    return 0.58; // Medium phones
+    return 0.63; // Better proportions for medium phones
   } else if (screenWidth < 900) {
-    return 0.68; // Large phones/small tablets
+    return 0.65; // Enhanced for large phones/small tablets
   } else if (screenWidth < 1200) {
-    return 0.68; // Tablets
+    return 0.65; // Consistent for tablets
   } else {
-    return 0.68; // Desktop - more horizontal space
+    return 0.65; // Optimized for desktop
   }
 }
 
@@ -911,13 +974,13 @@ double _getStoreNameFontSize(double screenWidth) {
 
 double _getPriceFontSize(double screenWidth) {
   if (screenWidth < 400) {
-    return 13.0;
+    return 11.0;
   } else if (screenWidth < 600) {
-    return 14.0;
+    return 12.0;
   } else if (screenWidth < 900) {
     return 15.0;
   } else {
-    return 16.0;
+    return 14.0;
   }
 }
 
@@ -935,11 +998,11 @@ double _getButtonFontSize(double screenWidth) {
 
 double _getVerticalSpacing(double screenWidth) {
   if (screenWidth < 400) {
-    return 4.0;
+    return 2.0;
   } else if (screenWidth < 600) {
-    return 6.0;
+    return 2.0;
   } else {
-    return 8.0;
+    return 4.0;
   }
 }
 
@@ -955,13 +1018,13 @@ double _getIconSize(double screenWidth) {
 
 double _getButtonHeight(double screenWidth) {
   if (screenWidth < 400) {
-    return 26.0;
+    return 22.0;
   } else if (screenWidth < 600) {
-    return 28.0;
+    return 24.0;
   } else if (screenWidth < 900) {
-    return 30.0;
+    return 25.0;
   } else {
-    return 32.0;
+    return 28.0;
   }
 }
 
@@ -975,27 +1038,51 @@ double _getButtonHorizontalPadding(double screenWidth) {
   }
 }
 
+double _getOfferFontSize(double screenWidth) {
+  if (screenWidth < 400) {
+    return 8.0;
+  } else if (screenWidth < 600) {
+    return 9.0;
+  } else if (screenWidth < 900) {
+    return 10.0;
+  } else {
+    return 11.0;
+  }
+}
+
+double _getOfferIconSize(double screenWidth) {
+  if (screenWidth < 400) {
+    return 10.0;
+  } else if (screenWidth < 600) {
+    return 11.0;
+  } else if (screenWidth < 900) {
+    return 12.0;
+  } else {
+    return 13.0;
+  }
+}
+
 // Helper methods for flex values
 int _getImageFlex(double screenWidth) {
   if (screenWidth < 400) {
-    return 7; // More space for image on small screens
+    return 7; // Improved image-to-content ratio
   } else if (screenWidth < 600) {
-    return 6;
+    return 8;
   } else if (screenWidth < 900) {
-    return 6;
+    return 7;
   } else {
-    return 7; // More space for image on larger screens
+    return 7; // Consistent image space
   }
 }
 
 int _getContentFlex(double screenWidth) {
   if (screenWidth < 400) {
-    return 4; // Less space for content on small screens
+    return 3; // More space for content on small screens
   } else if (screenWidth < 600) {
-    return 4;
+    return 3;
   } else if (screenWidth < 900) {
     return 3;
   } else {
-    return 3; // Consistent content space
+    return 3; // Better content distribution
   }
 }

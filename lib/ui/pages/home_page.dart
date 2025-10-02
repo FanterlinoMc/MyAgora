@@ -50,7 +50,7 @@ class HomeColumnView extends ConsumerWidget {
                               Text(
                                 ref.l((localizations) =>
                                     localizations.welcomeToClowdStores ??
-                                    'Welcome to ClowdStores'),
+                                    'Welcome to CloudeStores'),
                                 style: theme.textTheme.headlineMedium?.copyWith(
                                   color: Colors.white,
                                   fontWeight: FontWeight.bold,

@@ -16,21 +16,28 @@ class DashBrod extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: CustomScrollView(slivers: [
         AdaptiveSliverAppBar(
           leading: kIsWeb ? null : const BackButton(),
           actions: [
             IconButton(
-              icon: const Icon(Icons.logout_sharp),
               onPressed: () {
-                googleUser.signOut();
-                if (context.mounted) {
-                  context.go('/');
-                }
-                //  ref.invalidate(authStateStraem);
+                context.push('/Settings');
               },
+              icon: Icon(Icons.settings),
             ),
+            // IconButton(
+            // icon: const Icon(Icons.logout_sharp),
+            // onPressed: () {
+            // googleUser.signOut();
+            // if (context.mounted) {
+            // context.go('/');
+            // }
+            // ref.invalidate(authStateStraem);
+            // },
+            // ),
           ],
         ),
         SliverList(
