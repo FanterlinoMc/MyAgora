@@ -40,6 +40,7 @@ class ShowOrderSummary extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final deliveryNotifier = ref.watch(deliveryFeeProvider);
     final checkoutData = ref.watch(getCheckOut);
+    final cartItems = ref.watch(cartCheckoutProvider);
 
     return DraggableScrollableSheet(
       initialChildSize: 0.6,
@@ -69,44 +70,8 @@ class ShowOrderSummary extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      checkoutData.when(
-                        data: (value) {
-                          final totalAmount = value.docs[0]['price'] +
-                              deliveryNotifier.deliveryFee;
-                          return Column(
-                            children: [
-                              _buildSummaryRow(
-                                  context,
-                                  ref.l((localizations) =>
-                                      localizations.productPriceLabel),
-                                  '${value.docs[0]['price'].toStringAsFixed(2)} EGP'),
-                              _buildSummaryRow(
-                                  context,
-                                  ref.l((localizations) =>
-                                      localizations.deliveryFee),
-                                  deliveryNotifier.formattedDeliveryFee),
-                              Divider(
-                                  color:
-                                      Theme.of(context).colorScheme.onSurface),
-                              _buildSummaryRow(
-                                context,
-                                ref.l((localizations) =>
-                                    localizations.totalAmount),
-                                '${totalAmount.toStringAsFixed(2)} EGP',
-                                isTotal: true,
-                              ),
-                            ],
-                          );
-                        },
-                        loading: () => CircularProgressIndicator(
-                            color: Theme.of(context).colorScheme.onSurface),
-                        error: (_, __) => Text(
-                            ref.l((localizations) =>
-                                localizations.errorLoadingProductPrice),
-                            style: bodyMedium.copyWith(
-                                color:
-                                    Theme.of(context).colorScheme.onSurface)),
-                      ),
+                      _buildOrderSummary(context, ref, deliveryNotifier,
+                          checkoutData, cartItems),
                     ],
                   ),
                 ),
@@ -126,6 +91,109 @@ class ShowOrderSummary extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildOrderSummary(
+      BuildContext context,
+      WidgetRef ref,
+      DeliveryFeeNotifier deliveryNotifier,
+      AsyncValue checkoutData,
+      List<Map<String, dynamic>> cartItems) {
+    // Calculate total amount based on whether we have cart items or single product
+    double subtotal = 0.0;
+    int itemCount = 0;
+
+    if (cartItems.isNotEmpty) {
+      // Multiple items in cart
+      for (var item in cartItems) {
+        final price = double.tryParse(item['productPrice']?.toString() ??
+                item['price']?.toString() ??
+                '0') ??
+            0.0;
+        subtotal += price;
+        itemCount++;
+      }
+    } else {
+      // Single product checkout
+      return checkoutData.when(
+        data: (value) {
+          if (value.docs.isEmpty) {
+            return Text(
+              ref.l((localizations) => localizations.noProductsFound),
+              style: bodyMedium.copyWith(
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            );
+          }
+
+          final productPrice = value.docs[0]['price'] as num? ?? 0.0;
+          subtotal = productPrice.toDouble();
+          itemCount = 1;
+          final totalAmount = subtotal + deliveryNotifier.deliveryFee;
+
+          return Column(
+            children: [
+              _buildSummaryRow(
+                context,
+                ref.l((localizations) => localizations.productPriceLabel),
+                '${subtotal.toStringAsFixed(2)} EGP',
+              ),
+              _buildSummaryRow(
+                context,
+                ref.l((localizations) => localizations.deliveryFee),
+                deliveryNotifier.formattedDeliveryFee,
+              ),
+              Divider(color: Theme.of(context).colorScheme.onSurface),
+              _buildSummaryRow(
+                context,
+                ref.l((localizations) => localizations.totalAmount),
+                '${totalAmount.toStringAsFixed(2)} EGP',
+                isTotal: true,
+              ),
+            ],
+          );
+        },
+        loading: () => CircularProgressIndicator(
+          color: Theme.of(context).colorScheme.onSurface,
+        ),
+        error: (_, __) => Text(
+          ref.l((localizations) => localizations.errorLoadingProductPrice),
+          style: bodyMedium.copyWith(
+            color: Theme.of(context).colorScheme.onSurface,
+          ),
+        ),
+      );
+    }
+
+    // Multiple items summary
+    final totalAmount = subtotal + deliveryNotifier.deliveryFee;
+
+    return Column(
+      children: [
+        _buildSummaryRow(
+          context,
+          'Subtotal',
+          '${subtotal.toStringAsFixed(2)} EGP',
+        ),
+        _buildSummaryRow(
+          context,
+          'Items',
+          '$itemCount ${itemCount == 1 ? 'item' : 'items'}',
+        ),
+        _buildSummaryRow(
+          context,
+          ref.l((localizations) => localizations.deliveryFee),
+          deliveryNotifier.formattedDeliveryFee,
+        ),
+        Divider(color: Theme.of(context).colorScheme.onSurface),
+        _buildSummaryRow(
+          context,
+          ref.l((localizations) => localizations.totalAmount),
+          '${totalAmount.toStringAsFixed(2)} EGP',
+          isTotal: true,
+        ),
+      ],
     );
   }
 }

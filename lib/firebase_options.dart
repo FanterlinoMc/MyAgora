@@ -42,12 +42,12 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions web = FirebaseOptions(
     apiKey: 'AIzaSyC4zTBXA3XLYAeyAkv7T8UGnWSTlbf0Sow',
-    appId: '1:282936097128:web:9fd5937990a2fed8b63edd',
+    appId: '1:282936097128:web:e99511957a469d16b63edd',
     messagingSenderId: '282936097128',
     projectId: 'cloudestores',
     authDomain: 'cloudestores.firebaseapp.com',
     storageBucket: 'cloudestores.firebasestorage.app',
-    measurementId: 'G-TTN4E3NW8P',
+    measurementId: 'G-2JVT96YG3X',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
@@ -86,10 +86,3 @@ class DefaultFirebaseOptions {
     measurementId: 'G-TF2CDZPQGN',
   );
 }
-
-
-
-
-
-
-

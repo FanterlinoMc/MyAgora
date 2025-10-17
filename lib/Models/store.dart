@@ -25,7 +25,6 @@ class StoreModel {
     required this.city,
     required this.categories,
     required this.businessPhone,
-
     required this.businesaddress,
     required this.workingHours,
     required this.photoUrl,
@@ -61,14 +60,14 @@ class StoreModel {
       city: map['city'],
       categories: map['categories'],
       businessPhone: map['businessPhone'],
-  
+
       businesaddress: map['businesaddress'],
 
       workingHours: map['workingHours'],
       photoUrl: map['photoUrl'],
       onCreated: map['onCreated'],
       longitude: map['longitude'],
-      latitude: map['altitude,'],
+      latitude: map['latitude'],
       // // storeToken: map['storeToken'],
     );
   }
@@ -78,10 +77,3 @@ class StoreModel {
   factory StoreModel.fromJson(String source) =>
       StoreModel.fromMap(json.decode(source));
 }
-
-
-
-
-
-
-

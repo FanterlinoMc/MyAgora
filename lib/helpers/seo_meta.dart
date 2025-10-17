@@ -1,63 +1,42 @@
-import 'dart:convert';
-import 'dart:html' as html;
+import 'package:flutter/foundation.dart';
+
+// Conditional import for web platform
+import 'seo_meta_web.dart' if (dart.library.io) 'seo_meta_mobile.dart'
+    as platform;
 
 class SeoMetaHelper {
   static void setTitle(String title) {
-    html.document.title = title;
+    if (kIsWeb) {
+      platform.setTitle(title);
+    }
+    // For mobile platforms, we don't need to do anything
   }
 
   static void setMeta({required String name, required String content}) {
-    final existing =
-        html.document.querySelector('meta[name="$name"]') as html.MetaElement?;
-    if (existing != null) {
-      existing.content = content;
-      return;
+    if (kIsWeb) {
+      platform.setMeta(name: name, content: content);
     }
-    final meta = html.MetaElement()
-      ..name = name
-      ..content = content;
-    html.document.head?.append(meta);
+    // For mobile platforms, we don't need to do anything
   }
 
   static void setProperty({required String property, required String content}) {
-    final existing = html.document.querySelector('meta[property="$property"]')
-        as html.MetaElement?;
-    if (existing != null) {
-      existing.setAttribute('content', content);
-      return;
+    if (kIsWeb) {
+      platform.setProperty(property: property, content: content);
     }
-    final meta = html.MetaElement()
-      ..setAttribute('property', property)
-      ..setAttribute('content', content);
-    html.document.head?.append(meta);
+    // For mobile platforms, we don't need to do anything
   }
 
   static void setCanonical(String url) {
-    final existing = html.document.querySelector('link[rel="canonical"]')
-        as html.LinkElement?;
-    if (existing != null) {
-      existing.href = url;
-      return;
+    if (kIsWeb) {
+      platform.setCanonical(url);
     }
-    final link = html.LinkElement()
-      ..rel = 'canonical'
-      ..href = url;
-    html.document.head?.append(link);
+    // For mobile platforms, we don't need to do anything
   }
 
   static void setJsonLd(String id, Map<String, dynamic> data) {
-    final scriptId = 'jsonld-$id';
-    html.ScriptElement? script =
-        html.document.getElementById(scriptId) as html.ScriptElement?;
-    final content = jsonEncode(data);
-    if (script == null) {
-      script = html.ScriptElement()
-        ..type = 'application/ld+json'
-        ..id = scriptId
-        ..text = content;
-      html.document.head?.append(script);
-    } else {
-      script.text = content;
+    if (kIsWeb) {
+      platform.setJsonLd(id, data);
     }
+    // For mobile platforms, we don't need to do anything
   }
 }

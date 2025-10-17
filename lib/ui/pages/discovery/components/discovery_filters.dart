@@ -9,18 +9,22 @@ class DiscoveryFilters extends ConsumerWidget {
   final String selectedCategory;
   final RangeValues priceRange;
   final String selectedLocation;
+  final String selectedSort;
   final Function(String) onCategoryChanged;
   final Function(RangeValues) onPriceRangeChanged;
   final Function(String) onLocationChanged;
+  final Function(String) onSortChanged;
 
   const DiscoveryFilters({
     super.key,
     required this.selectedCategory,
     required this.priceRange,
     required this.selectedLocation,
+    required this.selectedSort,
     required this.onCategoryChanged,
     required this.onPriceRangeChanged,
     required this.onLocationChanged,
+    required this.onSortChanged,
   });
 
   @override
@@ -40,6 +44,10 @@ class DiscoveryFilters extends ConsumerWidget {
 
           // Location Filter
           _buildLocationFilter(context),
+          const SizedBox(height: 16),
+
+          // Sort Filter
+          _buildSortFilter(context),
         ],
       ),
     );
@@ -141,8 +149,8 @@ class DiscoveryFilters extends ConsumerWidget {
           return RangeSlider(
             values: priceRange,
             min: 0,
-            max: 10000,
-            divisions: 100,
+            max: 5000,
+            divisions: 50,
             labels: RangeLabels(
               '${priceRange.start.round()} EGP',
               '${priceRange.end.round()} EGP',
@@ -253,6 +261,74 @@ class DiscoveryFilters extends ConsumerWidget {
                 }
               },
             );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSortFilter(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Sort By',
+          style: labelStyle.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          value: selectedSort,
+          decoration: InputDecoration(
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: cs.outline),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: cs.outline),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: cs.primary, width: 2),
+            ),
+            filled: true,
+            fillColor: cs.surface,
+          ),
+          items: const [
+            DropdownMenuItem(
+              value: 'newest',
+              child: Text('Newest First'),
+            ),
+            DropdownMenuItem(
+              value: 'oldest',
+              child: Text('Oldest First'),
+            ),
+            DropdownMenuItem(
+              value: 'price_low_high',
+              child: Text('Price: Low to High'),
+            ),
+            DropdownMenuItem(
+              value: 'price_high_low',
+              child: Text('Price: High to Low'),
+            ),
+            DropdownMenuItem(
+              value: 'name_a_z',
+              child: Text('Name: A to Z'),
+            ),
+            DropdownMenuItem(
+              value: 'name_z_a',
+              child: Text('Name: Z to A'),
+            ),
+          ],
+          onChanged: (value) {
+            if (value != null) {
+              onSortChanged(value);
+            }
           },
         ),
       ],

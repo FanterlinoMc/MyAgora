@@ -42,13 +42,44 @@ import 'seo_meta.dart';
 import 'splash_screen.dart';
 import 'streams_providers.dart';
 
+// Optimized transition builder to reduce performance overhead
+Widget _buildOptimizedTransition(
+  BuildContext context,
+  Animation<double> animation,
+  Animation<double> secondaryAnimation,
+  Widget child,
+) {
+  // Use simpler transitions for mobile to improve performance
+  if (!kIsWeb) {
+    return FadeTransition(
+      opacity: animation,
+      child: child,
+    );
+  }
+
+  // Use more complex transitions for web
+  return ScaleTransition(
+    alignment: Alignment.bottomCenter,
+    scale: animation,
+    child: FadeTransition(
+      opacity: animation,
+      child: child,
+    ),
+  );
+}
+
 class SeoNavigatorObserver extends NavigatorObserver {
   void _updateForUri(Uri uri) {
+    // Only run SEO updates on web platform
+    if (!kIsWeb) return;
+
     final path = uri.path;
     final isHome = path == '/' || path.isEmpty;
     final title = isHome
         ? 'CloudeStores – قارن أسعار الأزياء المحلية في مصر'
         : 'CloudeStores – ${path.replaceAll('/', ' ').trim()}';
+
+    // Batch SEO updates to reduce DOM manipulation
     SeoMetaHelper.setTitle(title);
     SeoMetaHelper.setMeta(
       name: 'description',
@@ -58,6 +89,7 @@ class SeoNavigatorObserver extends NavigatorObserver {
     SeoMetaHelper.setProperty(property: 'og:title', content: title);
     SeoMetaHelper.setProperty(property: 'og:url', content: uri.toString());
     SeoMetaHelper.setCanonical(uri.toString());
+
     if (isHome) {
       SeoMetaHelper.setJsonLd('website', {
         '@context': 'https://schema.org',
@@ -88,6 +120,7 @@ class SeoNavigatorObserver extends NavigatorObserver {
 
 final GoRouter clowdRouter = GoRouter(
   observers: [SeoNavigatorObserver()],
+  initialLocation: '/',
   routes: <GoRoute>[
     GoRoute(
       path: '/',
@@ -100,21 +133,9 @@ final GoRouter clowdRouter = GoRouter(
       name: 'chatPage',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
+          key: ValueKey('chatPage_${state.uri}'),
           child: ChatPage(messages: state.extra as String),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
+          transitionsBuilder: _buildOptimizedTransition,
         );
       },
     ),
@@ -123,8 +144,7 @@ final GoRouter clowdRouter = GoRouter(
       name: 'Profile',
       pageBuilder: (context, state) {
         return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
+          key: ValueKey('Profile_${state.uri}'),
           child: Consumer(
             builder: (context, ref, _) {
               final storeData = ref.watch(getStore);
@@ -139,18 +159,7 @@ final GoRouter clowdRouter = GoRouter(
               );
             },
           ),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
+          transitionsBuilder: _buildOptimizedTransition,
         );
       },
     ),
@@ -281,7 +290,7 @@ final GoRouter clowdRouter = GoRouter(
         return CustomTransitionPage(
           key: state.pageKey,
           // transitionDuration: Duration(milliseconds: 100),
-          child: const NearMe(),
+          child: const NearMePage(),
           transitionsBuilder: (context, animation, secondaryAnimation, child) {
             // Change the opacity of the screen using a Curve based on the the animation's
             // value

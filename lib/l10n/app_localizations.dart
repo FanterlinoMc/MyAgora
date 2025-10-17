@@ -45,6 +45,7 @@ class AppLocalizations {
       'savingProduct': 'Saving Product...',
       'fillFields': 'Please fill in all fields',
       'businessPhone': 'Business Phone',
+      'businessName': 'Business Name',
       'enterPhone': 'Enter Phone',
       'businessAddress': 'Business Address',
       'enterAddress': 'Enter Address',
@@ -268,6 +269,7 @@ class AppLocalizations {
       'addProduct': 'إضافة منتج',
       'editProduct': 'تعديل المنتج',
       'productName': 'الاسم',
+      'businessName': 'اسم العمل',
       'productDescription': 'الوصف',
       'enterDescription': 'أدخل وصف المنتج',
       'price': 'السعر',
@@ -639,6 +641,7 @@ class AppLocalizations {
   String get savingProduct => _translate('savingProduct');
   String get fillFields => _translate('fillFields');
   String get businessPhone => _translate('businessPhone');
+  String get businessName => _translate('businessName');
   String get enterPhone => _translate('enterPhone');
   String get businessAddress => _translate('businessAddress');
   String get enterAddress => _translate('enterAddress');

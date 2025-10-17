@@ -7,12 +7,11 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:url_strategy/url_strategy.dart';
-import 'dart:html' as html;
 
 import 'Data/local_notification_service.dart';
 import 'config/app_config.dart';
 import 'helpers/error_handler.dart';
-import 'helpers/seo_meta.dart';
+import 'helpers/network_status.dart' as net;
 import 'helpers/router.dart';
 import 'providers/language_provider.dart';
 import 'providers/theme_provider.dart';
@@ -108,29 +107,7 @@ class MyApp extends ConsumerWidget {
           return ErrorHandler.errorWidget(details.toString());
         };
 
-        // Basic dynamic SEO per navigation (can be extended per route)
-        final uri = Uri.base;
-        final path = uri.path;
-        final isHome = path == '/' || path.isEmpty;
-        final title = isHome
-            ? 'CloudeStores – قارن أسعار الأزياء المحلية في مصر'
-            : 'CloudeStores – ' + path.replaceAll('/', ' ').trim();
-        SeoMetaHelper.setTitle(title);
-        SeoMetaHelper.setMeta(
-          name: 'description',
-          content:
-              'اكتشف أفضل العروض من العلامات والمتاجر المصرية. قارن الأسعار في القاهرة والإسكندرية وباقي المحافظات.',
-        );
-        SeoMetaHelper.setProperty(
-          property: 'og:title',
-          content: title,
-        );
-        SeoMetaHelper.setProperty(
-          property: 'og:url',
-          content: html.window.location.href,
-        );
-
-        return ResponsiveBreakpoints.builder(
+        Widget content = ResponsiveBreakpoints.builder(
           child: child!,
           breakpoints: const [
             Breakpoint(start: 0, end: 450, name: MOBILE),
@@ -138,6 +115,39 @@ class MyApp extends ConsumerWidget {
             Breakpoint(start: 801, end: 1920, name: DESKTOP),
             Breakpoint(start: 1921, end: double.infinity, name: '4K'),
           ],
+        );
+
+        // Global offline banner (web aware)
+        return StreamBuilder<bool>(
+          stream: net.onConnectivityChanged,
+          initialData: net.isOnline,
+          builder: (context, snap) {
+            final online = snap.data ?? true;
+            if (online) return content;
+            return Column(
+              children: [
+                Container(
+                  width: double.infinity,
+                  color: Colors.red.withOpacity(0.9),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(
+                    children: [
+                      Icon(Icons.wifi_off, color: Colors.white),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'You are offline. Some features may be unavailable.',
+                          style: bodyLarge.copyWith(color: Colors.white),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(child: content),
+              ],
+            );
+          },
         );
       },
       // Performance settings

@@ -857,8 +857,8 @@ class DetailPage extends ConsumerWidget {
           }
 
           // Convert coordinates
-          double lat = (doc['lattitude'] is num)
-              ? (doc['lattitude'] as num).toDouble()
+          double lat = (doc['latitude'] is num)
+              ? (doc['latitude'] as num).toDouble()
               : 0.0;
           double lng = (doc['longitude'] is num)
               ? (doc['longitude'] as num).toDouble()

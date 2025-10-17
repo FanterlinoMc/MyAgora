@@ -3,6 +3,7 @@ import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../Widgets/Froms/add_business_from.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
 import 'product_row.dart';
@@ -71,6 +72,39 @@ class _ProfileContentState extends State<_ProfileContent>
     final size = MediaQuery.of(context).size;
     final isSmallScreen = size.width <= 600;
     final isDesktop = size.width > 1200;
+
+    // Add null safety check for store data
+    if (widget.storeData.docs.isEmpty) {
+      return AddBusiness();
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+      
+    }
+
     final store = widget.storeData.docs[0].data() as Map<String, dynamic>;
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
@@ -111,7 +145,7 @@ class _ProfileContentState extends State<_ProfileContent>
                   ),
                 ),
                 title: Text(
-                  store['businessName'],
+                  store['businessName']?.toString() ?? 'Store',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         color: Theme.of(context).colorScheme.onSurface,
                         fontWeight: FontWeight.bold,
@@ -189,10 +223,48 @@ class _ProfileContentState extends State<_ProfileContent>
   }
 
   Widget _buildHeroImage(Size size, bool isSmallScreen) {
+    // Add null safety check for store data and photoUrl
+    if (widget.storeData.docs.isEmpty) {
+      return Container(
+        height: isSmallScreen ? size.height / 2.8 : size.height * 0.5,
+        width: isSmallScreen ? size.width / 1 : size.width,
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceVariant,
+          borderRadius: BorderRadius.vertical(
+            bottom: Radius.circular(isSmallScreen ? 5 : 20),
+          ),
+        ),
+        child: Icon(
+          Icons.store_outlined,
+          size: 64,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      );
+    }
+
+    final photoUrl = widget.storeData.docs[0]['photoUrl'] as String?;
+    if (photoUrl == null || photoUrl.isEmpty) {
+      return Container(
+        height: isSmallScreen ? size.height / 2.8 : size.height * 0.5,
+        width: isSmallScreen ? size.width / 1 : size.width,
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceVariant,
+          borderRadius: BorderRadius.vertical(
+            bottom: Radius.circular(isSmallScreen ? 5 : 20),
+          ),
+        ),
+        child: Icon(
+          Icons.store_outlined,
+          size: 64,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      );
+    }
+
     return Hero(
-      tag: 'store-${widget.storeData.docs[0]['photoUrl']}',
+      tag: 'store-$photoUrl',
       child: ExtendedImage.network(
-        widget.storeData.docs[0]['photoUrl'],
+        photoUrl,
         fit: BoxFit.cover,
         cache: true,
         shape: BoxShape.rectangle,

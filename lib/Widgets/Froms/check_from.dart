@@ -1,6 +1,8 @@
 import 'package:clowdstores/Widgets/text_filed.dart';
 import 'package:flutter/material.dart';
 
+import '../../helpers/text_normalizer.dart';
+
 class CheckFrom extends StatefulWidget {
   const CheckFrom({super.key});
 
@@ -18,17 +20,31 @@ class _CheckFromState extends State<CheckFrom> {
     return Column(
       children: <Widget>[
         MyTextfiled(
-            labelText: 'addrees', hintText: 'Addrees', controller: addrees),
-        MyTextfiled(labelText: 'name', hintText: 'name', controller: name ),
-        MyTextfiled(labelText: 'phone', hintText: 'phone', controller: phone  ),
+            labelText: 'addrees',
+            hintText: 'Addrees',
+            controller: addrees,
+            onChanged: (value) {
+              final normalizedAddress =
+                  TextNormalizer.normalizeForStorage(value);
+              addrees.text = normalizedAddress;
+            }),
+        MyTextfiled(
+            labelText: 'name',
+            hintText: 'name',
+            controller: name,
+            onChanged: (value) {
+              final normalizedName = TextNormalizer.normalizeForStorage(value);
+              name.text = normalizedName;
+            }),
+        MyTextfiled(
+            labelText: 'phone',
+            hintText: 'phone',
+            controller: phone,
+            onChanged: (value) {
+              // Phone numbers don't need title case normalization
+              phone.text = value;
+            }),
       ],
     );
   }
 }
-
-
-
-
-
-
-

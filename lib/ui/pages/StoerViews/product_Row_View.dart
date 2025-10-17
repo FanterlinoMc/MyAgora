@@ -41,13 +41,13 @@ class ResponsiveCardGrid extends StatelessWidget {
               sliver: SliverGrid(
                 gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent:
-                      MediaQuery.of(context).size.width < 400 ? 230 : 245.0,
+                      MediaQuery.of(context).size.width < 450 ? 220 : 220.0,
                   mainAxisSpacing:
-                      MediaQuery.of(context).size.width < 400 ? 4 : 10.0,
+                      MediaQuery.of(context).size.width < 450 ? 4 : 4.0,
                   crossAxisSpacing:
-                      MediaQuery.of(context).size.width < 400 ? 4 : 10.0,
+                      MediaQuery.of(context).size.width < 450 ? 4 : 4.0,
                   childAspectRatio:
-                      MediaQuery.of(context).size.width < 400 ? 0.60 : 0.70,
+                      MediaQuery.of(context).size.width < 450 ? 0.70 : 0.70,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, index) => CloudCard(
@@ -323,7 +323,7 @@ class _ProductTypeGrid extends ConsumerWidget {
                                     data['photoUrl'],
                                     fit: BoxFit.cover,
                                     width: double.infinity,
-                                    height: 190,
+                                    height: 220,
                                   )
                                 : Container(
                                     color: Colors.grey[200],
@@ -383,24 +383,28 @@ class _ProductTypeGrid extends ConsumerWidget {
                     ),
                     const SizedBox(height: 8),
                     Expanded(
-                      child: Text(
-                        data['name'] ?? 'No Name',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.onSurface),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      child: Text(data['name'] ?? 'No Name',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1),
                     ),
                     const SizedBox(height: 4),
                     Expanded(
-                      child: Text(
-                        data['description'] ?? '',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      child: Text(data['description'] ?? '',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1),
                     ),
                     const SizedBox(height: 4),
                     Expanded(

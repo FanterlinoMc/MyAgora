@@ -217,7 +217,25 @@ class CloudStreams {
         .collection('StoreOrders')
         .doc(uid)
         .collection('StoreOrders')
-        .where('orderStatus', isEqualTo: randomString)
+        .snapshots();
+  }
+
+  // Get specific order details by order number
+  Stream<QuerySnapshot<Map<String, dynamic>>> getOrderDetails(
+      String orderNumber) {
+    return _firestore
+        .collection('Deliveries')
+        .where('orderNumber', isEqualTo: orderNumber)
+        .snapshots();
+  }
+
+  // Get store orders for specific store
+  Stream<QuerySnapshot<Map<String, dynamic>>> getStoreOrdersForStore(
+      String storeId) {
+    return _firestore
+        .collection('StoreOrders')
+        .doc(storeId)
+        .collection('StoreOrders')
         .snapshots();
   }
 
@@ -289,9 +307,34 @@ class CloudStreams {
   }) {
     Query<Map<String, dynamic>> query = _firestore.collectionGroup('product');
 
-    // Apply category filter
+    // Apply category filter (server-side)
     if (category != null && category != 'All') {
       query = query.where('productType', isEqualTo: category);
+    }
+
+    // Apply search query (server-side)
+    if (searchQuery != null && searchQuery.isNotEmpty) {
+      query = query.where('name', isLessThanOrEqualTo: searchQuery);
+    }
+
+    // Note: Price range and location filters are applied client-side
+    // to avoid complex Firestore index requirements
+    return query.snapshots();
+  }
+
+  // Filter functions for discovery page
+  static Stream<QuerySnapshot<Map<String, dynamic>>> getFilteredStore({
+    String? category,
+    RangeValues? priceRange,
+    String? location,
+    String? searchQuery,
+    String? storeId,
+  }) {
+    Query<Map<String, dynamic>> query = _firestore.collectionGroup('Stores');
+
+    // Apply category filter
+    if (category != null && category != 'All') {
+      query = query.where('categories', isEqualTo: category);
     }
 
     // Apply search query

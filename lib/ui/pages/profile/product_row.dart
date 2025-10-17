@@ -42,13 +42,13 @@ class ResponsiveCardGrid extends StatelessWidget {
               sliver: SliverGrid(
                 gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent:
-                      MediaQuery.of(context).size.width < 400 ? 240 : 250.0,
+                      MediaQuery.of(context).size.width < 400 ? 220 : 220.0,
                   mainAxisSpacing:
-                      MediaQuery.of(context).size.width < 400 ? 4 : 10.0,
+                      MediaQuery.of(context).size.width < 400 ? 3.5 : 3.5,
                   crossAxisSpacing:
-                      MediaQuery.of(context).size.width < 400 ? 4 : 10.0,
+                      MediaQuery.of(context).size.width < 400 ? 3.5 : 3.5,
                   childAspectRatio:
-                      MediaQuery.of(context).size.width < 400 ? 0.58 : 0.65,
+                      MediaQuery.of(context).size.width < 400 ? 0.70 : 0.70,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, index) => CloudCard(
@@ -328,7 +328,7 @@ class _ProductTypeGrid extends ConsumerWidget {
                                     data['photoUrl'],
                                     fit: BoxFit.cover,
                                     width: double.infinity,
-                                    height: 200,
+                                    height: 220,
                                   )
                                 : Container(
                                     color: Theme.of(context)
@@ -417,7 +417,7 @@ class _ProductTypeGrid extends ConsumerWidget {
                                 .colorScheme
                                 .onSurface
                                 .withValues(alpha: 0.7)),
-                        maxLines: 2,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),

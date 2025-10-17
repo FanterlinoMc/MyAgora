@@ -54,7 +54,7 @@ class _CheckOutState extends ConsumerState<CheckOut> {
       ref.read(getCheckOut.future).then((value) {
         if (value.docs.isNotEmpty) {
           ref.read(deliveryFeeProvider.notifier).setStoreLocation(
-                value.docs[0]['lattitude'] ?? 0.0,
+                value.docs[0]['latitude'] ?? 0.0,
                 value.docs[0]['longitude'] ?? 0.0,
               );
         }
@@ -262,7 +262,11 @@ class _CheckOutState extends ConsumerState<CheckOut> {
 
     if (success) {
       await _sendOrderNotification(productData, delivery);
-      final totalAmount = double.tryParse(delivery.price) ?? 0.0;
+      // Calculate total including delivery fee
+      final productPrice =
+          double.tryParse(productData['price']?.toString() ?? '0') ?? 0.0;
+      final deliveryFeeAmount = deliveryFee.deliveryFee;
+      final totalAmount = productPrice + deliveryFeeAmount;
       _showSuccessDialog(delivery.orderNumber, 1, totalAmount, ref);
     } else {
       _showErrorSnackBar(
@@ -291,7 +295,7 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     delivery.changeStoreId(productData['storeId'] ?? '');
     delivery.changeDescription(productData['description'] ?? '');
     delivery.changeProductType(productData['productType'] ?? '');
-    delivery.changeLatitude(productData['lattitude'] ?? 0.0);
+    delivery.changeLatitude(productData['latitude'] ?? 0.0);
     delivery.changeLongitude(productData['longitude'] ?? 0.0);
     delivery.changeCity('Cairo');
     delivery.changeStore(productData['storeName'] ?? 'Unknown Store');
@@ -356,7 +360,9 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     _updateDeliveryInfo(delivery, checkout, deliveryFee);
     //   _updateProductInfo(delivery, validProducts);
 
-    final totalAmount = _calculateTotalAmount(validProducts);
+    final productSubtotal = _calculateTotalAmount(validProducts);
+    final deliveryFeeAmount = deliveryFee.deliveryFee;
+    final totalAmount = productSubtotal + deliveryFeeAmount;
 
     try {
       final success = await delivery.placeMultipleOrders(
@@ -381,6 +387,7 @@ class _CheckOutState extends ConsumerState<CheckOut> {
   }
 
   double _calculateTotalAmount(List<Map<String, dynamic>> products) {
+    // Calculate only product prices, not including delivery fee
     return products.fold(0.0, (sum, item) {
       final price = double.tryParse(item['productPrice']?.toString() ??
               item['price']?.toString() ??
@@ -674,7 +681,8 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     final checkoutData = ref.watch(getCheckOut);
     final cartItems = ref.watch(cartCheckoutProvider);
 
-    double totalAmount = 0.0;
+    // Calculate product subtotal
+    double subtotal = 0.0;
     if (cartItems.isNotEmpty) {
       // Calculate total from cart items
       for (var item in cartItems) {
@@ -682,18 +690,25 @@ class _CheckOutState extends ConsumerState<CheckOut> {
                 item['price']?.toString() ??
                 '0') ??
             0.0;
-        totalAmount += price;
+        subtotal += price;
       }
     } else {
       // Use single product checkout
-      totalAmount = checkoutData.when(
+      subtotal = checkoutData.when(
         data: (value) => value.docs.isNotEmpty ? value.docs[0]['price'] : 0.0,
         loading: () => 0.0,
         error: (_, __) => 0.0,
       );
     }
 
-    totalAmount += deliveryNotifier.deliveryFee;
+    // Only add delivery fee if address is provided
+    double deliveryFee = 0.0;
+    if (deliveryNotifier.customerAddressAr != null ||
+        deliveryNotifier.customerAddressInput != null) {
+      deliveryFee = deliveryNotifier.deliveryFee;
+    }
+
+    final totalAmount = subtotal + deliveryFee;
 
     // Order summary
     String orderSummary;
@@ -854,23 +869,38 @@ class _CheckOutState extends ConsumerState<CheckOut> {
             style: headingMedium.copyWith(
                 color: Theme.of(context).colorScheme.onSurface)),
         const Divider(),
-        checkoutData.when(
-          data: (value) => _buildSummaryRow(
-              context,
-              ref.l((localizations) => localizations.productPrice),
-              '${value.docs[0]['price'].toStringAsFixed(2)} ${ref.l((localizations) => localizations.egp)}'),
-          loading: () => const CircularProgressIndicator(),
-          error: (_, __) => const Text('Error loading product price'),
-        ),
+
+        // Product subtotal
         _buildSummaryRow(
+          context,
+          cartItems.isNotEmpty
+              ? 'Subtotal (${cartItems.length} items)'
+              : ref.l((localizations) => localizations.productPrice),
+          '${subtotal.toStringAsFixed(2)} ${ref.l((localizations) => localizations.egp)}',
+        ),
+
+        // Delivery fee (only show if address is provided)
+        if (deliveryNotifier.customerAddressAr != null ||
+            deliveryNotifier.customerAddressInput != null) ...[
+          _buildSummaryRow(
             context,
             ref.l((localizations) => localizations.deliveryFee),
-            deliveryNotifier.formattedDeliveryFee.replaceAll(
-                'EGP', ref.l((localizations) => localizations.egp))),
-        _buildSummaryRow(
+            deliveryNotifier.formattedDeliveryFee
+                .replaceAll('EGP', ref.l((localizations) => localizations.egp)),
+          ),
+          _buildSummaryRow(
             context,
             ref.l((localizations) => localizations.distance),
-            '${deliveryNotifier.distanceKm.toStringAsFixed(1)} km'),
+            '${deliveryNotifier.distanceKm.toStringAsFixed(1)} km',
+          ),
+        ] else ...[
+          _buildSummaryRow(
+            context,
+            ref.l((localizations) => localizations.deliveryFee),
+            'Add address to calculate',
+          ),
+        ],
+
         const Divider(),
         _buildSummaryRow(
           context,

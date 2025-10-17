@@ -53,6 +53,10 @@ class CartCheckoutProvider extends StateNotifier<List<Map<String, dynamic>>> {
     state = [];
   }
 
+  void removeCartItem(String cartDocId) {
+    state = state.where((item) => item['cartDocId'] != cartDocId).toList();
+  }
+
   double get totalPrice {
     return state.fold(0.0, (sum, item) {
       final price = (item['productPrice'] is num)

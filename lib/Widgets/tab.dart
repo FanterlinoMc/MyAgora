@@ -77,7 +77,7 @@ class _MyTabState extends State<MyTab> with SingleTickerProviderStateMixin {
                 UserState(),
                 DiscoveryPage(),
                 ShoppingFeedWeb(),
-                NearMe(),
+                NearMePage(),
                 More(),
               ],
             ),

@@ -94,7 +94,7 @@ class _FeedPostState extends ConsumerState<FeedPost> {
     final size = MediaQuery.of(context).size;
 
     return Padding(
-      padding: const EdgeInsets.all(12.0),
+      padding: const EdgeInsets.only(top: 15, bottom: 15),
       child: CloudCard(
         // decoration: BoxDecoration(
         // borderRadius: BorderRadius.circular(16),
@@ -171,7 +171,6 @@ class _FeedPostState extends ConsumerState<FeedPost> {
             ),
             // Media
             Stack(
-              alignment: Alignment.center,
               children: [
                 widget.post.postVideo.isNotEmpty
                     ? InkWell(
@@ -198,21 +197,21 @@ class _FeedPostState extends ConsumerState<FeedPost> {
                             ),
                           );
                         },
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: VisibilityDetector(
-                            key: Key('video-${widget.post.postId}'),
-                            onVisibilityChanged: _onVisibilityChanged,
-                            child: SizedBox(
-                              width: size.width,
-                              height: size.height / 1.5,
+                        child: SizedBox(
+                          width: size.width,
+                          height: size.height / 1.4,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(20),
+                            child: VisibilityDetector(
+                              key: Key('video-${widget.post.postId}'),
+                              onVisibilityChanged: _onVisibilityChanged,
                               child: (_videoController != null &&
                                       _videoController!.value.isInitialized)
                                   ? VideoPlayer(_videoController!)
                                   : ThemedShimmer(
                                       child: Container(
                                         width: double.infinity,
-                                        height: double.infinity,
+                                        height: size.height,
                                         color: Theme.of(context)
                                             .colorScheme
                                             .surfaceVariant,
@@ -223,7 +222,7 @@ class _FeedPostState extends ConsumerState<FeedPost> {
                         ),
                       )
                     : ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(20),
                         child: SizedBox(
                           width: size.width,
                           height: size.height / 1.5,
@@ -328,6 +327,7 @@ class _FeedPostState extends ConsumerState<FeedPost> {
               ),
             ),
             // Like count
+
             Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text('Liked by 123 people',
@@ -337,6 +337,7 @@ class _FeedPostState extends ConsumerState<FeedPost> {
                             .onSurface
                             .withValues(alpha: 0.7),
                         fontWeight: FontWeight.w500))),
+
             // Caption
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

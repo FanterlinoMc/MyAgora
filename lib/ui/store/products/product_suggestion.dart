@@ -200,7 +200,7 @@ class _ProductCard extends ConsumerWidget {
                   child: Column(
                     children: [
                       Expanded(
-                        flex: 1,
+                        flex: 3,
                         child: InkWell(
                             onTap: () {
                               final router = ref.read(cacheState);

@@ -25,8 +25,9 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
 
   // Filter states
   String _selectedCategory = 'All';
-  RangeValues _priceRange = const RangeValues(0, 10000);
+  RangeValues _priceRange = const RangeValues(0, 5000);
   String _selectedLocation = 'All';
+  String _selectedSort = 'newest';
   bool _filtersExpanded = false;
 
   static const _debounceDelay = Duration(milliseconds: 500);
@@ -93,6 +94,13 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
   void _onLocationChanged(String location) {
     setState(() {
       _selectedLocation = location;
+    });
+    _applyFilters();
+  }
+
+  void _onSortChanged(String sort) {
+    setState(() {
+      _selectedSort = sort;
     });
     _applyFilters();
   }
@@ -226,9 +234,11 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
           selectedCategory: _selectedCategory,
           priceRange: _priceRange,
           selectedLocation: _selectedLocation,
+          selectedSort: _selectedSort,
           onCategoryChanged: _onCategoryChanged,
           onPriceRangeChanged: _onPriceRangeChanged,
           onLocationChanged: _onLocationChanged,
+          onSortChanged: _onSortChanged,
         ),
       ],
     );
@@ -261,6 +271,9 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
             return ProductGrid(
               products: snapshot.data!.docs,
               ref: ref,
+              priceRange: _priceRange,
+              selectedLocation: _selectedLocation,
+              selectedSort: _selectedSort,
             );
           },
         );
@@ -295,6 +308,9 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
             return ProductGrid(
               products: snapshot.data!.docs,
               ref: ref,
+              priceRange: _priceRange,
+              selectedLocation: _selectedLocation,
+              selectedSort: _selectedSort,
             );
           },
         );
@@ -343,5 +359,19 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
         ],
       ),
     );
+  }
+
+  // Helper method to convert text to title case
+  String _toTitleCase(String text) {
+    if (text.isEmpty) return text;
+
+    // Split by spaces and capitalize each word
+    final words = text.toLowerCase().split(' ');
+    final titleCaseWords = words.map((word) {
+      if (word.isEmpty) return word;
+      return word[0].toUpperCase() + word.substring(1);
+    }).toList();
+
+    return titleCaseWords.join(' ');
   }
 }

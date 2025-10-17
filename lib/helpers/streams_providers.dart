@@ -119,6 +119,20 @@ final getStoreOrders =
   final streams = ref.watch(getStreams);
   return streams.getStoreOrders();
 });
+
+// Order detail stream provider
+final orderDetailProvider = StreamProvider.autoDispose
+    .family<QuerySnapshot<Map<String, dynamic>>, String>((ref, orderNumber) {
+  final streams = ref.watch(getStreams);
+  return streams.getOrderDetails(orderNumber);
+});
+
+// Store orders for specific store
+final storeOrdersForStoreProvider = StreamProvider.autoDispose
+    .family<QuerySnapshot<Map<String, dynamic>>, String>((ref, storeId) {
+  final streams = ref.watch(getStreams);
+  return streams.getStoreOrdersForStore(storeId);
+});
 final getCategroise =
     StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
   final streams = ref.watch(getStreams);

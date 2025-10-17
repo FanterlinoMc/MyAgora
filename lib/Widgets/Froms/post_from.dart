@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
 import '../../helpers/media_uploader.dart';
+import '../../helpers/text_normalizer.dart';
 import '../button.dart';
 import '../card.dart';
 import '../text_filed.dart';
@@ -117,6 +118,7 @@ class _ProductState extends State<AddPost> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   MediaUploader(
+                                    enableVideoUpload: true,
                                     storageFolder: 'Posts',
                                     onUploadSuccess:
                                         (_) {}, // Not used in cache-first mode
@@ -141,7 +143,6 @@ class _ProductState extends State<AddPost> {
                                       'mkv',
                                       'webm'
                                     ],
-                                    enableVideoUpload: true,
                                   ),
                                 ],
                               ),
@@ -156,8 +157,11 @@ class _ProductState extends State<AddPost> {
                               hintText: "What's on your mind?",
                               maxLines: 3,
                               controller: _description,
-                              onChanged: (value) =>
-                                  post.changePostcontent(value),
+                              onChanged: (value) {
+                                final normalizedContent =
+                                    TextNormalizer.normalizeForStorage(value);
+                                post.changePostcontent(normalizedContent);
+                              },
                             ),
                             const SizedBox(height: 20),
                             // Post Preview Section

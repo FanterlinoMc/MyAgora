@@ -352,9 +352,7 @@ class Delivery with ChangeNotifier {
         // Convert coordinates
         double lat = (product['latitude'] is num)
             ? (product['latitude'] as num).toDouble()
-            : (product['lattitude'] is num)
-                ? (product['lattitude'] as num).toDouble()
-                : 0.0;
+            : 0.0;
         double lng = (product['longitude'] is num)
             ? (product['longitude'] as num).toDouble()
             : 0.0;
@@ -460,5 +458,3 @@ class Delivery with ChangeNotifier {
     }
   }
 }
-
-

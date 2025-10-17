@@ -1,7 +1,12 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+
+import '../Data/firestore_service.dart';
+import '../Models/delivery_model.dart';
+import '../helpers/app_logger.dart';
 
 class CheckoutProvider extends ChangeNotifier {
   // Form Controllers
@@ -106,6 +111,197 @@ class CheckoutProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Save the entire order (single product or multiple items)
+  Future<bool> saveOrder({
+    required List<Map<String, dynamic>> items,
+    required double deliveryFee,
+    required String deliveryAddress,
+    required double customerLat,
+    required double customerLng,
+  }) async {
+    try {
+      isLoading = true;
+      error = null;
+      notifyListeners();
+
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        throw Exception('User not authenticated');
+      }
+
+      final firestoreService = FirestoreService();
+      final orderDate = DateTime.now();
+      final orderNumber = 'ORD-${DateTime.now().millisecondsSinceEpoch}';
+
+      if (items.length == 1) {
+        // Single product order
+        await _saveSingleProductOrder(
+          firestoreService,
+          items.first,
+          deliveryFee,
+          deliveryAddress,
+          customerLat,
+          customerLng,
+          orderNumber,
+          orderDate,
+          user.uid,
+        );
+      } else {
+        // Multiple items order
+        await _saveMultipleItemsOrder(
+          firestoreService,
+          items,
+          deliveryFee,
+          deliveryAddress,
+          customerLat,
+          customerLng,
+          orderNumber,
+          orderDate,
+          user.uid,
+        );
+      }
+
+      isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      AppLogger.debug('Error saving order: $e');
+      error = 'Failed to save order: ${e.toString()}';
+      isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Save single product order
+  Future<void> _saveSingleProductOrder(
+    FirestoreService firestoreService,
+    Map<String, dynamic> product,
+    double deliveryFee,
+    String deliveryAddress,
+    double customerLat,
+    double customerLng,
+    String orderNumber,
+    DateTime orderDate,
+    String userId,
+  ) async {
+    final productPrice = double.tryParse(product['productPrice']?.toString() ??
+            product['price']?.toString() ??
+            '0') ??
+        0.0;
+    final totalAmount = productPrice + deliveryFee;
+
+    final orderData = DeliveryModel(
+      name: product['productName'] ?? product['name'] ?? '',
+      city: product['city'] ?? 'Cairo',
+      store: product['storeName'] ?? 'Unknown Store',
+      description: product['description'] ?? '',
+      price: totalAmount,
+      photoUrl: product['productPhotoUrl'] ?? product['photoUrl'] ?? '',
+      storephotoUrl: product['storephotoUrl'] ?? '',
+      productType: product['productType'] ?? '',
+      storeId: product['storeId'] ?? '',
+      productId: product['productId'] ?? '',
+      storeLat: product['latitude'] ?? 0.0,
+      storeLng: product['longitude'] ?? 0.0,
+      userName: nameController.text,
+      userPhone: phoneController.text,
+      useraddress: deliveryAddress,
+      userLat: customerLat,
+      userLgn: customerLng,
+      pickUp: false,
+      dropOff: false,
+      orderStatus: 'Pending',
+      orderNumber: orderNumber,
+      isOrderPlaced: true,
+      orderDate: orderDate,
+    );
+
+    // Save to multiple collections
+    await Future.wait([
+      firestoreService.setDelivery(orderData),
+      firestoreService.storeOrders(orderData, product['storeId'] ?? ''),
+      firestoreService.userOrders(orderData),
+    ]);
+  }
+
+  /// Save multiple items order
+  Future<void> _saveMultipleItemsOrder(
+    FirestoreService firestoreService,
+    List<Map<String, dynamic>> items,
+    double deliveryFee,
+    String deliveryAddress,
+    double customerLat,
+    double customerLng,
+    String orderNumber,
+    DateTime orderDate,
+    String userId,
+  ) async {
+    // Calculate total amount
+    double totalAmount = 0.0;
+    for (var item in items) {
+      final price = double.tryParse(item['productPrice']?.toString() ??
+              item['price']?.toString() ??
+              '0') ??
+          0.0;
+      totalAmount += price;
+    }
+    totalAmount += deliveryFee;
+
+    // Create order items
+    final orderItems = items
+        .map((item) => OrderItem(
+              productId: item['productId'] ?? '',
+              productName: item['productName'] ?? item['name'] ?? '',
+              price: double.tryParse(item['productPrice']?.toString() ??
+                      item['price']?.toString() ??
+                      '0') ??
+                  0.0,
+              storeId: item['storeId'] ?? '',
+              storeName: item['storeName'] ?? '',
+              photoUrl: item['productPhotoUrl'] ?? item['photoUrl'] ?? '',
+              description: item['description'] ?? '',
+              productType: item['productType'] ?? '',
+              storephotoUrl: item['storephotoUrl'] ?? '',
+              storeLat: item['latitude'] ?? 0.0,
+              storeLng: item['longitude'] ?? 0.0,
+            ))
+        .toList();
+
+    // Create multi-product order
+    final multiOrder = DeliveryModel.multiProduct(
+      items: orderItems,
+      userName: nameController.text,
+      userPhone: phoneController.text,
+      useraddress: deliveryAddress,
+      userLat: customerLat,
+      userLgn: customerLng,
+      city: 'Cairo',
+      pickUp: false,
+      dropOff: false,
+      orderStatus: 'Pending',
+      orderDate: orderDate,
+      orderNumber: orderNumber,
+    );
+
+    // Save multi-product order
+    await firestoreService.placeMultiOrder(multiOrder);
+  }
+
+  /// Clear form data after successful order
+  void clearForm() {
+    nameController.clear();
+    phoneController.clear();
+    addressController.clear();
+    cardNumberController.clear();
+    expiryDateController.clear();
+    cvcController.clear();
+    selectedAddress = '';
+    selectedLocation = null;
+    error = null;
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     nameController.dispose();
@@ -117,10 +313,3 @@ class CheckoutProvider extends ChangeNotifier {
     super.dispose();
   }
 }
-
-
-
-
-
-
-

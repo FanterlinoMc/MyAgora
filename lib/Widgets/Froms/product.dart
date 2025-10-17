@@ -9,6 +9,7 @@ import '../../helpers/app_logger.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/media_uploader.dart';
 import '../../helpers/streams_providers.dart';
+import '../../helpers/text_normalizer.dart';
 import '../../providers/validator_provider.dart';
 import '../button.dart';
 import '../product_drop.dart';
@@ -28,6 +29,7 @@ class _ProductState extends State<AddProduct> {
   final TextEditingController _description = TextEditingController();
   final TextEditingController _price = TextEditingController();
   final TextEditingController _quantity = TextEditingController();
+  final TextEditingController _offerController = TextEditingController();
 
   bool _isLoading = false;
   String? _feedbackMessage;
@@ -36,6 +38,7 @@ class _ProductState extends State<AddProduct> {
   String? _cachedMediaPath;
   String? _cachedFileName;
   bool _isVideo = false;
+  bool _hasOffer = false;
 
   @override
   void dispose() {
@@ -84,7 +87,8 @@ class _ProductState extends State<AddProduct> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
-    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: Consumer(
         builder: (BuildContext context, ref, child) {
           final product = ref.read(productPro);
@@ -135,7 +139,11 @@ class _ProductState extends State<AddProduct> {
                                 labelText: 'Name',
                                 hintText: 'Name',
                                 controller: _name,
-                                onChanged: (value) => product.changeName(value),
+                                onChanged: (value) {
+                                  final normalizedName =
+                                      TextNormalizer.normalizeForStorage(value);
+                                  product.changeName(normalizedName);
+                                },
                               ),
                               MyTextfiled(
                                 color: validators.isDescriptionValid
@@ -146,8 +154,12 @@ class _ProductState extends State<AddProduct> {
                                 labelText: 'Description',
                                 hintText: 'Enter product description',
                                 controller: _description,
-                                onChanged: (value) =>
-                                    product.changeDescription(value),
+                                onChanged: (value) {
+                                  final normalizedDescription =
+                                      TextNormalizer.normalizeForStorage(value);
+                                  product
+                                      .changeDescription(normalizedDescription);
+                                },
                               ),
                               MyTextfiled(
                                 color: validators.isPriceValid
@@ -176,6 +188,25 @@ class _ProductState extends State<AddProduct> {
                                 hintText: 'Enter quantity',
                               ),
                               const ProDrop(),
+
+                              const SizedBox(height: 12),
+                              // Offer toggle and input
+                              SwitchListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: const Text('Create Offer'),
+                                value: _hasOffer,
+                                onChanged: (val) {
+                                  setState(() => _hasOffer = val);
+                                },
+                              ),
+                              if (_hasOffer)
+                                MyTextfiled(
+                                  labelText: 'Offer Details',
+                                  hintText:
+                                      'Describe your offer (e.g., 20% off)',
+                                  controller: _offerController,
+                                  maxLines: 2,
+                                ),
                               const SizedBox(height: 20),
                               MediaUploader(
                                 storageFolder: 'products',

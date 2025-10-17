@@ -33,7 +33,7 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
     UserState(),
     DiscoveryPage(),
     ShoppingFeed(),
-    NearMe(),
+    NearMePage(),
     More(),
   ];
 

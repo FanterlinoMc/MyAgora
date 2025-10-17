@@ -1,6 +1,7 @@
 import 'package:clowdstores/Widgets/button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../helpers/change_notifiiers.dart';
 import '../../../providers/language_provider.dart';
@@ -79,15 +80,13 @@ class SettingsPage extends ConsumerWidget {
               return Padding(
                 padding: EdgeInsets.only(top: 24.0, left: 16, right: 16),
                 child: CloudButton(
-                  name: 'Sign Out',
-                  onPressed: () async {
-                    await signInProvider.signOut();
-                    if (context.mounted) {
-                      Navigator.of(context)
-                          .pushNamedAndRemoveUntil('/', (route) => false);
-                    }
-                  },
-                ),
+                    name: 'Sign Out',
+                    onPressed: () async {
+                      await signInProvider.signOut();
+                      if (context.mounted) {
+                        context.go('/');
+                      }
+                    }),
               );
             },
           ),

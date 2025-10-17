@@ -1,204 +1,208 @@
 import 'dart:async';
+import 'dart:ui';
 
-import 'package:cache_manager/cache_manager.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/Data/fire_store_streams.dart';
-import 'package:clowdstores/helpers/change_notifiiers.dart';
-import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
-import '../../helpers/localization_helper.dart';
+import '../../Data/fire_store_streams.dart';
+import '../../helpers/change_notifiiers.dart';
 import '../../helpers/streams_providers.dart';
 import '../../providers/store_porvider.dart';
+import 'near_me/near_me_category_chips.dart';
+import 'near_me/near_me_controller.dart';
+import 'near_me/near_me_store_list.dart';
 
-const double _kInitialZoom = 16.4746;
-const LatLng _kInitialPosition = LatLng(29.9712422, 31.2740701);
-
-class NearMe extends ConsumerStatefulWidget {
-  const NearMe({super.key});
+class NearMePage extends ConsumerStatefulWidget {
+  const NearMePage({super.key});
 
   @override
-  ConsumerState<NearMe> createState() => _NearMeState();
+  ConsumerState<NearMePage> createState() => _NearMePageState();
 }
 
-class _NearMeState extends ConsumerState<NearMe>
-    with SingleTickerProviderStateMixin {
-  // Controllers
-  late final TextEditingController _searchController;
+class _NearMePageState extends ConsumerState<NearMePage> {
   final _controller = Completer<GoogleMapController>();
   GoogleMapController? _mapController;
-  bool _mapReady = false;
-  Timer? _mapReadyTimeout;
-  bool _mapFailed = false;
-  int _mapInstanceId = 0;
-
-  // State management
-  final ValueNotifier<DocumentSnapshot?> _selectedStore = ValueNotifier(null);
-  final ValueNotifier<bool> _isSearching = ValueNotifier(false);
-  final ValueNotifier<String> _sortBy = ValueNotifier('recommended');
-  final ValueNotifier<String> _selectedCategory = ValueNotifier('all');
-  final ValueNotifier<bool> _mobileShowList = ValueNotifier(true);
-
-  // Search and filter state
-  Stream<QuerySnapshot>? _searchResults;
-  String _searchQuery = '';
-  final List<DocumentSnapshot> _filteredStores = [];
-
-  // Cache marker icon
-  BitmapDescriptor _markerIcon = BitmapDescriptor.defaultMarker;
-
-  // Layout state
-  bool _isMapExpanded = false;
-  final ValueNotifier<bool> _mapReadyNotifier = ValueNotifier(false);
+  late final TextEditingController _searchController;
+  LatLng? _initialCenter;
+  bool _mobileShowList = true;
 
   @override
   void initState() {
     super.initState();
-    _initializeControllers();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _initializeMap());
-  }
-
-  void _initializeControllers() {
     _searchController = TextEditingController();
     _searchController.addListener(() {
-      // If user starts typing on mobile, prefer showing list
-      final size = MediaQuery.of(context).size;
-      if (size.width <= 768) {
-        _mobileShowList.value = true;
-      }
+      ref.read(nearMeProvider.notifier).setSearch(_searchController.text);
     });
-  }
 
-  // Optimize map initialization
-  Future<void> _initializeMap() async {
+    // Load cached/user location as initial center if available
     try {
-      // Reset loading state before initializing
-      _mapReady = false;
-      _mapReadyNotifier.value = false;
-      _mapFailed = false;
-      _mapReadyTimeout?.cancel();
-      _mapReadyTimeout = Timer(const Duration(seconds: 10), () {
-        if (!_mapReady) {
-          _mapFailed = true;
-          _mapReadyNotifier.value = false;
+      final cache = ref.read(cacheState);
+      final lat = cache.lat;
+      final lng = cache.lng;
+      if (lat != 0 && lng != 0) {
+        _initialCenter = LatLng(lat, lng);
+      }
+      // Sync selected category from cache to streams provider AFTER first frame
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final cachedCat = cache.randomMap?.toString();
+        if (cachedCat != null && cachedCat.isNotEmpty && cachedCat != 'All') {
+          ref.read(selectedCategoryProvider.notifier).state = cachedCat;
+          ref.read(nearMeProvider.notifier).setCategory(cachedCat);
+        } else {
+          ref.read(selectedCategoryProvider.notifier).state = null; // All
+          ref.read(nearMeProvider.notifier).setCategory('all');
         }
       });
-      await Future.wait<void>(
-        [
-          _loadMarkerIcon(),
-          StoreProvider().getLocationPro(),
-        ],
-      );
-
-      // Wait a bit for the map to be ready before moving to location
-      await Future.delayed(const Duration(milliseconds: 500));
-      await _moveToInitialLocation();
-    } catch (e) {
-      debugPrint('Error initializing map: $e');
-    }
+    } catch (_) {}
   }
-
-  // Optimize marker loading
-  Future<void> _loadMarkerIcon() async {
-    final icon = await BitmapDescriptor.asset(
-      const ImageConfiguration(size: Size(50, 50)),
-      'assets/icon-192.png',
-    );
-    _markerIcon = icon;
-  }
-
-  Future<void> _moveToInitialLocation() async {
-    if (!_controller.isCompleted || !_mapReady || _mapController == null) {
-      debugPrint('Map not ready for location move');
-      return;
-    }
-
-    try {
-      final lat =
-          await ReadCache.getDouble(key: 'lat') ?? _kInitialPosition.latitude;
-      final lng =
-          await ReadCache.getDouble(key: 'lng') ?? _kInitialPosition.longitude;
-
-      final controller = _mapController!;
-      final position = CameraPosition(
-        target: LatLng(lat, lng),
-        tilt: 0,
-        bearing: 0,
-        zoom: 14.0,
-      );
-
-      await controller.animateCamera(CameraUpdate.newCameraPosition(position));
-      debugPrint('Map moved to location: $lat, $lng');
-    } catch (e) {
-      debugPrint('Error moving to initial location: $e');
-    }
-  }
-
-  // Removed unused _moveToLocation method
 
   @override
   void dispose() {
     _searchController.dispose();
-    _selectedStore.dispose();
-    _isSearching.dispose();
-    _sortBy.dispose();
-    _selectedCategory.dispose();
-    _mapReadyNotifier.dispose();
-    _mapReadyTimeout?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final screenSize = MediaQuery.of(context).size;
-    final isTablet = screenSize.width > 768;
+    final state = ref.watch(nearMeProvider);
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
-      // floatingActionButton: _buildLocationButton(),
-      // floatingActionButtonLocation: FloatingActionButtonLocation.endTop,
-      // floatingActionButtonAnimator: FloatingActionButtonAnimator.scaling,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.start,
-        children: [
-          _buildTopBar(theme),
-          Expanded(
-            child: isTablet ? _buildTabletLayout() : _buildMobileLayout(),
-          ),
-        ],
-      ),
+      body: _buildResponsive(theme, state),
     );
   }
 
-  Widget _buildTopBar(ThemeData theme) {
-    return Container(
+  Widget _buildResponsive(ThemeData theme, NearMeState state) {
+    final isMobile = MediaQuery.of(context).size.width < 1000;
+    if (isMobile) {
+      return Column(
+        children: [
+          _buildTopBar(theme, state),
+          Expanded(child: _buildBody(theme, state)),
+        ],
+      );
+    }
+
+    // Desktop/large screens: Google Maps-like overlay UI
+    return Stack(
+      children: [
+        Positioned.fill(child: _buildMap(theme, state)),
+        // Top search/category bar overlay
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: _buildTopBar(theme, state),
+        ),
+        // Left side store panel overlay
+        Positioned(
+          top: 170,
+          left: 16,
+          bottom: 16,
+          child: SizedBox(
+            width: 380,
+            height: MediaQuery.of(context).size.height - 136,
+            child: Card(
+              elevation: 6,
+              margin: EdgeInsets.zero,
+              clipBehavior: Clip.hardEdge,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 0),
+                child: _buildSideList(theme, state),
+              ),
+            ),
+          ),
+        ),
+        // Locate-me button on map
+        Positioned(
+          right: 24,
+          bottom: 24,
+          child: FloatingActionButton.small(
+            onPressed: _centerOnUser,
+            tooltip: 'Locate me',
+            child: const Icon(Icons.my_location),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTopBar(ThemeData theme, NearMeState state) {
+    final isDesktop = MediaQuery.of(context).size.width >= 1000;
+    final content = Column(
+      children: [
+        _buildSearchBar(theme),
+        const SizedBox(height: 12),
+        NearMeCategoryChips(
+          selectedCategory: state.selectedCategory,
+          onCategoryChange: (cat) {
+            // Update both Riverpod category state and cache for persistence
+            ref.read(nearMeProvider.notifier).setCategory(cat);
+            ref.read(selectedCategoryProvider.notifier).state =
+                (cat == 'All' || cat == 'all') ? null : cat;
+            try {
+              final cache = ref.read(cacheState);
+              cache.chanageRandomMap(cat);
+              cache.routeSates();
+            } catch (_) {}
+          },
+        ),
+      ],
+    );
+
+    if (!isDesktop) {
+      return Container(
+        padding: EdgeInsets.only(
+          top: MediaQuery.of(context).padding.top + 8,
+          left: 16,
+          right: 16,
+          bottom: 8,
+        ),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          boxShadow: [
+            BoxShadow(
+              color: theme.shadowColor.withValues(alpha: 0.1),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: content,
+      );
+    }
+
+    // Desktop frosted bar
+    return Padding(
       padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 8,
+        top: MediaQuery.of(context).padding.top + 12,
         left: 16,
         right: 16,
-        bottom: 8,
       ),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        boxShadow: [
-          BoxShadow(
-            color: theme.shadowColor.withValues(alpha: 0.1),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surface.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: theme.colorScheme.outline.withValues(alpha: 0.2),
+              ),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1200),
+              child: content,
+            ),
           ),
-        ],
-      ),
-      child: Column(
-        children: [
-          _buildSearchBar(theme),
-          const SizedBox(height: 12),
-          _buildFilterChips(theme),
-        ],
+        ),
       ),
     );
   }
@@ -211,1224 +215,462 @@ class _NearMeState extends ConsumerState<NearMe>
         border: Border.all(
           color: theme.colorScheme.outline.withValues(alpha: 0.2),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: theme.shadowColor.withValues(alpha: 0.1),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _searchController,
+              cursorColor: theme.colorScheme.primary,
+              decoration: InputDecoration(
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                hintText: 'Search stores, categories, locations',
+                prefixIcon:
+                    Icon(Icons.search, color: theme.colorScheme.primary),
+                border: InputBorder.none,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Locate me',
+            onPressed: _centerOnUser,
+            icon: const Icon(Icons.my_location),
           ),
         ],
-      ),
-      child: TextField(
-        controller: _searchController,
-        cursorColor: theme.colorScheme.primary,
-        decoration: InputDecoration(
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          hintText: ref.l((localizations) => localizations.searchHint),
-          prefixIcon: Icon(Icons.search, color: theme.colorScheme.primary),
-          suffixIcon: _searchController.text.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(Icons.clear),
-                  onPressed: () {
-                    setState(() {
-                      _searchController.clear();
-                      _searchResults = null;
-                      _searchQuery = '';
-                    });
-                  },
-                )
-              : IconButton(
-                  icon: const Icon(Icons.tune),
-                  onPressed: _showFilterBottomSheet,
-                ),
-          border: InputBorder.none,
-        ),
-        onChanged: (input) {
-          setState(() {
-            _searchQuery = input;
-            _searchResults =
-                input.isNotEmpty ? CloudStreams.searchStores(input) : null;
-            _isSearching.value = input.isNotEmpty;
-          });
-        },
       ),
     );
   }
 
-  Widget _buildFilterChips(ThemeData theme) {
-    final categories = [
-      'all',
-      'active_life',
-      'art_entertainment',
-      'beauty_spa',
-      'cinema',
-      'event_planning',
-      'food',
-      'fashion',
-      'health_medical',
-      'home_services',
-      'hotels_travel',
-      'local_flavor',
-      'pets',
-      'shopping',
-      'tech_stores',
-    ];
-
+  // Simple autocomplete suggestions under search bar using streams provider
+  Widget _buildSearchSuggestions(ThemeData theme, NearMeState state) {
+    if (_searchController.text.isEmpty) return const SizedBox.shrink();
+    final storesAsync = ref.watch(storeMapFiltered);
     return SizedBox(
-      height: 40,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        itemCount: categories.length,
-        itemBuilder: (context, index) {
-          final category = categories[index];
-          final isSelected = _selectedCategory.value == category;
-
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FilterChip(
-              label: Text(
-                _getCategoryDisplayName(category),
-                style: TextStyle(
-                  color: isSelected
-                      ? theme.colorScheme.onPrimary
-                      : theme.colorScheme.onSurface,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                ),
-              ),
-              selected: isSelected,
-              onSelected: (selected) {
-                _selectedCategory.value = selected ? category : 'all';
-                _filterStoresByCategory();
-              },
-              backgroundColor: theme.colorScheme.surface,
-              selectedColor: theme.colorScheme.primary,
-              checkmarkColor: theme.colorScheme.onPrimary,
-              side: BorderSide(
-                color: isSelected
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.outline.withValues(alpha: 0.3),
-              ),
-            ),
+      height: 140,
+      child: storesAsync.when(
+        loading: () => const SizedBox.shrink(),
+        error: (_, __) => const SizedBox.shrink(),
+        data: (snapshot) {
+          final q = _searchController.text.toLowerCase();
+          final docs = snapshot.docs
+              .where((d) {
+                final name = (d['businessName'] ?? '').toString().toLowerCase();
+                final cat = (d['categories'] ?? '').toString().toLowerCase();
+                final addr =
+                    (d['businesaddress'] ?? '').toString().toLowerCase();
+                return name.contains(q) || cat.contains(q) || addr.contains(q);
+              })
+              .take(8)
+              .toList();
+          if (docs.isEmpty) return const SizedBox.shrink();
+          return ListView.separated(
+            itemCount: docs.length,
+            separatorBuilder: (_, __) => Divider(
+                height: 1,
+                color: theme.colorScheme.outline.withValues(alpha: 0.1)),
+            itemBuilder: (context, i) {
+              final d = docs[i];
+              return ListTile(
+                dense: true,
+                leading: const Icon(Icons.store),
+                title: Text(d['businessName'] ?? ''),
+                subtitle: Text(d['businesaddress'] ?? ''),
+                onTap: () async {
+                  _searchController.text = d['businessName'] ?? '';
+                  ref
+                      .read(nearMeProvider.notifier)
+                      .setSearch(_searchController.text);
+                  await _mapController?.animateCamera(
+                    CameraUpdate.newLatLngZoom(
+                      LatLng((d['latitude'] as num).toDouble(),
+                          (d['longitude'] as num).toDouble()),
+                      17,
+                    ),
+                  );
+                  _updateCacheWithDoc(d);
+                  _showStoreSheet(d);
+                },
+              );
+            },
           );
         },
       ),
     );
   }
 
-  String _getCategoryDisplayName(String category) {
-    switch (category) {
-      case 'all':
-        return 'All';
-      case 'active_life':
-        return 'Active Life';
-      case 'art_entertainment':
-        return 'Art & Entertainment';
-      case 'beauty_spa':
-        return 'Beauty & Spa';
-      case 'cinema':
-        return 'Cinema';
-      case 'event_planning':
-        return 'Event Planning';
-      case 'food':
-        return 'Food';
-      case 'fashion':
-        return 'Fashion';
-      case 'health_medical':
-        return 'Health & Medical';
-      case 'home_services':
-        return 'Home Services';
-      case 'hotels_travel':
-        return 'Hotels & Travel';
-      case 'local_flavor':
-        return 'Local & Flavor';
-      case 'pets':
-        return 'Pets';
-      case 'shopping':
-        return 'Shopping';
-      case 'tech_stores':
-        return 'Tech Stores';
-      default:
-        return category.replaceAll('_', ' ').toUpperCase();
+  Widget _buildBody(ThemeData theme, NearMeState state) {
+    final isMobile = MediaQuery.of(context).size.width < 768;
+    if (isMobile) {
+      return Column(
+        children: [
+          Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            alignment: Alignment.centerLeft,
+            child: SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: true, label: Text('List')),
+                ButtonSegment(value: false, label: Text('Map')),
+              ],
+              selected: {_mobileShowList},
+              onSelectionChanged: (set) {
+                if (set.isNotEmpty) {
+                  setState(() => _mobileShowList = set.first);
+                }
+              },
+            ),
+          ),
+          Expanded(
+            child: _mobileShowList
+                ? _buildSideList(theme, state)
+                : _buildMap(theme, state),
+          ),
+        ],
+      );
     }
-  }
 
-  Widget _buildTabletLayout() {
-    return Stack(
+    // Tablet/Desktop layout
+    return Row(
       children: [
-        Expanded(
-          flex: 3,
-          child: SizedBox(
-            width: 1200,
-            child: _buildMapConsumer(),
+        AspectRatio(
+          aspectRatio: 2,
+          child: _buildMap(theme, state),
+        ),
+        Flexible(
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 380,
+              child: Expanded(child: _buildSideList(theme, state)),
+            ),
           ),
         ),
-        SizedBox(width: 400, child: _buildStoreList()),
       ],
     );
   }
 
-  Widget _buildMobileLayout() {
+  Widget _buildMap(ThemeData theme, NearMeState state) {
+    final cache = ref.watch(cacheState);
+    final selectedCat = (cache.randomMap?.toString().isEmpty ?? true)
+        ? 'All'
+        : cache.randomMap.toString();
+    final stream = CloudStreams().storeMapByCategory(selectedCat);
+    final size = MediaQuery.of(context).size;
+    final isDesktop = size.width >= 1000;
+    final mapPadding = isDesktop
+        ? const EdgeInsets.fromLTRB(380 + 32, 120, 24, 96)
+        : const EdgeInsets.fromLTRB(8, 8, 8, 96);
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: stream,
+      builder: (context, snapshot) {
+        final markers = <Marker>{};
+        if (snapshot.hasData) {
+          final q = state.searchQuery.toLowerCase();
+          for (final d in snapshot.data!.docs) {
+            final name = (d['businessName'] ?? '').toString().toLowerCase();
+            final cat = (d['categories'] ?? '').toString().toLowerCase();
+            final addr = (d['businesaddress'] ?? '').toString().toLowerCase();
+            // Bounds filter
+            if (state.visibleBounds != null) {
+              final lat = (d['latitude'] as num?)?.toDouble();
+              final lng = (d['longitude'] as num?)?.toDouble();
+              if (lat == null || lng == null) continue;
+              final withinLat =
+                  lat >= state.visibleBounds!.southwest.latitude &&
+                      lat <= state.visibleBounds!.northeast.latitude;
+              final withinLng =
+                  lng >= state.visibleBounds!.southwest.longitude &&
+                      lng <= state.visibleBounds!.northeast.longitude;
+              if (!(withinLat && withinLng)) continue;
+            }
+            if (q.isNotEmpty &&
+                !name.contains(q) &&
+                !cat.contains(q) &&
+                !addr.contains(q)) {
+              continue;
+            }
+            markers.add(
+              Marker(
+                markerId: MarkerId(d.id),
+                position: LatLng((d['latitude'] as num).toDouble(),
+                    (d['longitude'] as num).toDouble()),
+                onTap: () {
+                  _updateCacheWithDoc(d);
+                  _showStoreSheet(d);
+                },
+                infoWindow: InfoWindow(title: d['businessName']),
+              ),
+            );
+          }
+        }
+
+        return GoogleMap(
+          initialCameraPosition: const CameraPosition(
+            target: LatLng(29.9712422, 31.2740701),
+            zoom: 14,
+          ),
+          myLocationEnabled: true,
+          myLocationButtonEnabled: true,
+          padding: mapPadding,
+          onMapCreated: (c) {
+            _mapController = c;
+            if (!_controller.isCompleted) _controller.complete(c);
+            if (_initialCenter != null) {
+              _mapController!.moveCamera(
+                CameraUpdate.newCameraPosition(
+                  CameraPosition(target: _initialCenter!, zoom: 15),
+                ),
+              );
+            }
+          },
+          onCameraIdle: () async {
+            if (_mapController == null) return;
+            final b = await _mapController!.getVisibleRegion();
+            final center = LatLng(
+              (b.northeast.latitude + b.southwest.latitude) / 2,
+              (b.northeast.longitude + b.southwest.longitude) / 2,
+            );
+            final zoom = await _mapController!.getZoomLevel();
+            ref
+                .read(nearMeProvider.notifier)
+                .setMapViewport(bounds: b, center: center, zoom: zoom);
+          },
+          markers: markers,
+        );
+      },
+    );
+  }
+
+  Widget _buildSideList(ThemeData theme, NearMeState state) {
+    final cache = ref.watch(cacheState);
+    final selectedCatForList = (cache.randomMap?.toString().isEmpty ?? true)
+        ? 'All'
+        : cache.randomMap.toString();
+    final stream = CloudStreams().storeMapByCategory(selectedCatForList);
     return Column(
       children: [
         Container(
           height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          alignment: Alignment.centerLeft,
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            border: Border(
+              bottom: BorderSide(
+                color: theme.colorScheme.outline.withValues(alpha: 0.1),
+              ),
+            ),
+          ),
           child: Row(
             children: [
-              Expanded(
-                child: ValueListenableBuilder<bool>(
-                  valueListenable: _mobileShowList,
-                  builder: (context, showList, _) {
-                    return SegmentedButton<bool>(
-                      segments: const [
-                        ButtonSegment(value: true, label: Text('List')),
-                        ButtonSegment(value: false, label: Text('Map')),
-                      ],
-                      selected: <bool>{showList},
-                      onSelectionChanged: (set) {
-                        if (set.isNotEmpty) {
-                          _mobileShowList.value = set.first;
-                        }
-                      },
-                    );
-                  },
-                ),
+              const Icon(Icons.storefront),
+              const SizedBox(width: 8),
+              Text('Stores', style: theme.textTheme.titleMedium),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Refresh',
+                icon: const Icon(Icons.refresh),
+                onPressed: () async {
+                  try {
+                    final cache = ref.read(cacheState);
+                    cache.chanageRandomMap('All');
+                    cache.chanageRandomString('');
+                    cache.chanageName('');
+                    cache.chanagePhotoUrl('');
+                    cache.chanageLat(0);
+                    cache.chanageLng(0);
+                    await cache.routeSates();
+                  } catch (_) {}
+
+                  // Reset providers and UI state
+                  ref.read(selectedCategoryProvider.notifier).state =
+                      null; // All
+                  ref.read(nearMeProvider.notifier).setCategory('all');
+                  ref.read(nearMeProvider.notifier).selectStore(null);
+                  _searchController.clear();
+                  ref.read(nearMeProvider.notifier).setSearch('');
+
+                  if (mounted) setState(() {});
+                },
               ),
             ],
           ),
         ),
         Expanded(
-          child: ValueListenableBuilder<bool>(
-            valueListenable: _mobileShowList,
-            builder: (context, showList, _) {
-              if (showList) {
-                return _buildStoreList();
+          child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: stream,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
               }
-              return _buildMapConsumer();
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStoreList() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        border: Border(
-          right: BorderSide(
-            color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.2),
-          ),
-        ),
-      ),
-      child: Column(
-        children: [
-          _buildStoreListHeader(),
-          Expanded(flex: 1, child: _buildStoresList()),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStoreListHeader() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        border: Border(
-          bottom: BorderSide(
-            color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.2),
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: ValueListenableBuilder<String>(
-              valueListenable: _selectedCategory,
-              builder: (context, selectedCategory, _) {
-                String title;
-                if (_searchQuery.isNotEmpty) {
-                  title = 'Search Results';
-                } else if (selectedCategory == 'all') {
-                  title = ref.l((localizations) => localizations.nearbyStores);
-                } else {
-                  title = _getCategoryDisplayName(selectedCategory);
-                }
-
-                return Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                );
-              },
-            ),
-          ),
-          ValueListenableBuilder<String>(
-            valueListenable: _sortBy,
-            builder: (context, sortBy, _) {
-              return DropdownButton<String>(
-                value: sortBy,
-                underline: const SizedBox(),
-                items: const [
-                  DropdownMenuItem(
-                      value: 'recommended', child: Text('Recommended')),
-                  DropdownMenuItem(value: 'distance', child: Text('Distance')),
-                  DropdownMenuItem(value: 'rating', child: Text('Rating')),
-                  DropdownMenuItem(value: 'newest', child: Text('Newest')),
-                ],
-                onChanged: (value) {
-                  if (value != null) {
-                    _sortBy.value = value;
-                  }
+              if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                return const Center(child: Text('No stores'));
+              }
+              var docs = snapshot.data!.docs;
+              // Apply current map bounds filter to list for consistency
+              if (state.visibleBounds != null) {
+                docs = docs.where((d) {
+                  final lat = (d['latitude'] as num?)?.toDouble();
+                  final lng = (d['longitude'] as num?)?.toDouble();
+                  if (lat == null || lng == null) return false;
+                  final withinLat =
+                      lat >= state.visibleBounds!.southwest.latitude &&
+                          lat <= state.visibleBounds!.northeast.latitude;
+                  final withinLng =
+                      lng >= state.visibleBounds!.southwest.longitude &&
+                          lng <= state.visibleBounds!.northeast.longitude;
+                  return withinLat && withinLng;
+                }).toList();
+              }
+              // Apply search query to side list
+              final q = ref.read(nearMeProvider).searchQuery.toLowerCase();
+              if (q.isNotEmpty) {
+                docs = docs.where((d) {
+                  final name =
+                      (d['businessName'] ?? '').toString().toLowerCase();
+                  final cat = (d['categories'] ?? '').toString().toLowerCase();
+                  final addr =
+                      (d['businesaddress'] ?? '').toString().toLowerCase();
+                  return name.contains(q) ||
+                      cat.contains(q) ||
+                      addr.contains(q);
+                }).toList();
+              }
+              if (docs.isEmpty) {
+                return const Center(child: Text('No stores match your search'));
+              }
+              return NearMeStoreList(
+                stores: docs,
+                selectedStoreId: state.selectedStoreId,
+                onTapStore: (doc) async {
+                  ref.read(nearMeProvider.notifier).selectStore(doc.id);
+                  _updateCacheWithDoc(doc);
+                  await _mapController?.animateCamera(
+                    CameraUpdate.newLatLngZoom(
+                      LatLng((doc['latitude'] as num).toDouble(),
+                          (doc['longitude'] as num).toDouble()),
+                      17,
+                    ),
+                  );
+                  _showStoreSheet(doc);
+                },
+                onViewProfile: (doc) {
+                  _updateCacheWithDoc(doc);
+                  context.push('/ProfileView');
                 },
               );
             },
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
-  // Widget _buildMapControls() {
-  // return Positioned(
-  // top: 16,
-  // right: 16,
-  // child: Column(
-  // children: [
-  // Container(
-  // decoration: BoxDecoration(
-  // color: Theme.of(context).colorScheme.surface,
-  // borderRadius: BorderRadius.circular(8),
-  // boxShadow: [
-  // BoxShadow(
-  // color: Theme.of(context).shadowColor.withValues(alpha: 0.2),
-  // blurRadius: 4,
-  // offset: const Offset(0, 2),
-  // ),
-  // ],
-  // ),
-  // child: IconButton(
-  // onPressed: () => _moveToCurrentLocation(
-  // ProviderScope.containerOf(context).read(storeProvider)),
-  // icon: Icon(
-  // Icons.my_location,
-  // color: Theme.of(context).colorScheme.primary,
-  // ),
-  // ),
-  // ),
-  // const SizedBox(height: 8),
-  // Container(
-  // decoration: BoxDecoration(
-  // color: Theme.of(context).colorScheme.surface,
-  // borderRadius: BorderRadius.circular(8),
-  // boxShadow: [
-  // BoxShadow(
-  // color: Theme.of(context).shadowColor.withValues(alpha: 0.2),
-  // blurRadius: 4,
-  // offset: const Offset(0, 2),
-  // ),
-  // ],
-  // ),
-  // child: IconButton(
-  // onPressed: _toggleMapExpanded,
-  // icon: Icon(
-  // _isMapExpanded ? Icons.fullscreen_exit : Icons.fullscreen,
-  // color: Theme.of(context).colorScheme.primary,
-  // ),
-  // ),
-  // ),
-  // ],
-  // ),
-  // );
-  // }
-
-  void _toggleMapExpanded() {
-    setState(() {
-      _isMapExpanded = !_isMapExpanded;
-    });
+  void _updateCacheWithDoc(QueryDocumentSnapshot<Map<String, dynamic>> d) {
+    try {
+      final cache = ref.read(cacheState);
+      if (d.data().containsKey('userId')) {
+        cache.chanageRandomString(d['userId']);
+      }
+      cache.chanageName(d['businessName'] ?? '');
+      final lat = (d['latitude'] as num?)?.toDouble();
+      final lng = (d['longitude'] as num?)?.toDouble();
+      if (lat != null) cache.chanageLat(lat);
+      if (lng != null) cache.chanageLng(lng);
+      cache.chanageRandomMap(d['categories'] ?? '');
+      if (d.data().containsKey('photoUrl')) {
+        cache.chanagePhotoUrl(d['photoUrl']);
+      }
+      cache.routeSates();
+    } catch (_) {}
   }
 
-  void _showFilterBottomSheet() {
+  void _showStoreSheet(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     showModalBottomSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => _buildFilterBottomSheet(),
-    );
-  }
-
-  Widget _buildFilterBottomSheet() {
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.6,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      child: Column(
-        children: [
-          Container(
-            width: 40,
-            height: 4,
-            margin: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(
-              color:
-                  Theme.of(context).colorScheme.outline.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              'Filters',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-          ),
-          Expanded(
-            child: ListView(
-              //    padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                _buildFilterSection('Sort By', [
-                  'Recommended',
-                  'Distance',
-                  'Rating',
-                  'Newest',
-                ]),
-                const SizedBox(height: 24),
-                _buildFilterSection('Price Range', [
-                  '\$',
-                  '\$\$',
-                  '\$\$\$',
-                  '\$\$\$\$',
-                ]),
-                const SizedBox(height: 24),
-                _buildFilterSection('Features', [
-                  'Open Now',
-                  'Free Wi-Fi',
-                  'Parking',
-                  'Delivery',
-                ]),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Clear All'),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Apply Filters'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFilterSection(String title, List<String> options) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: options.map((option) {
-            return FilterChip(
-              label: Text(option),
-              selected: false,
-              onSelected: (selected) {
-                // Handle filter selection
-              },
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStoresList() {
-    if (_searchQuery.isNotEmpty && _searchResults != null) {
-      return StreamBuilder<QuerySnapshot>(
-        stream: _searchResults,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+      builder: (context) {
+        final data = doc.data();
+        final name = (data['businessName'] ?? '').toString();
+        final category = (data['categories'] ?? '').toString();
+        final ratingVal = () {
+          try {
+            final r = data['rating'];
+            if (r is num) return r.toDouble();
+            if (r is String) return double.tryParse(r) ?? 4.5;
+            return 4.5;
+          } catch (_) {
+            return 4.5;
           }
-
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return _buildEmptyState();
-          }
-
-          final stores = snapshot.data!.docs;
-          final filteredStores =
-              stores.where((doc) => _matchesCategory(doc)).toList();
-
-          if (filteredStores.isEmpty) {
-            return _buildEmptyState();
-          }
-
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: filteredStores.length,
-            itemBuilder: (context, index) => _EnhancedStoreCard(
-              key: ValueKey(filteredStores[index].id),
-              doc: filteredStores[index],
-              isSelected: _selectedStore.value?.id == filteredStores[index].id,
-              onTap: _handleStoreSelection,
-            ),
-          );
-        },
-      );
-    } else {
-      return Consumer(
-        builder: (context, ref, _) {
-          final storesMap = ref.watch(storeMap);
-          return storesMap.when(
-            data: (snapshot) {
-              if (snapshot.docs.isEmpty) {
-                return _buildEmptyState();
-              }
-
-              final filteredStores =
-                  snapshot.docs.where((doc) => _matchesCategory(doc)).toList();
-
-              if (filteredStores.isEmpty) {
-                return _buildEmptyState();
-              }
-
-              return ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: filteredStores.length,
-                itemBuilder: (context, index) => _EnhancedStoreCard(
-                  key: ValueKey(filteredStores[index].id),
-                  doc: filteredStores[index],
-                  isSelected:
-                      _selectedStore.value?.id == filteredStores[index].id,
-                  onTap: _handleStoreSelection,
-                ),
-              );
-            },
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, __) => Center(
-              child: Text(ref.l((localizations) => localizations.errorLoading)),
-            ),
-          );
-        },
-      );
-    }
-  }
-
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.store_outlined,
-            size: 64,
-            color:
-                Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.4),
-          ),
-          const SizedBox(height: 16),
-          ValueListenableBuilder<String>(
-            valueListenable: _selectedCategory,
-            builder: (context, selectedCategory, _) {
-              String title;
-              String subtitle;
-
-              if (_searchQuery.isNotEmpty) {
-                title = ref.l((localizations) => localizations.noStoresFound);
-                subtitle = 'Try adjusting your search or filters';
-              } else if (selectedCategory == 'all') {
-                title = ref.l((localizations) => localizations.noStores);
-                subtitle = 'No stores found in your area';
-              } else {
-                final categoryName = _getCategoryDisplayName(selectedCategory);
-                title = 'No $categoryName found';
-                subtitle =
-                    'Try selecting a different category or check back later';
-              }
-
-              return Column(
+        }();
+        return Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(name, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 4),
+              Text(category, style: Theme.of(context).textTheme.bodyMedium),
+              const SizedBox(height: 8),
+              Row(
                 children: [
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurface
-                              .withValues(alpha: 0.6),
-                        ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    subtitle,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onSurface
-                              .withValues(alpha: 0.5),
-                        ),
-                    textAlign: TextAlign.center,
-                  ),
+                  const Icon(Icons.star, color: Colors.amber),
+                  const SizedBox(width: 4),
+                  Text(ratingVal.toStringAsFixed(1)),
                 ],
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _handleStoreSelection(DocumentSnapshot doc) async {
-    _selectedStore.value = doc;
-    await _moveToStore(doc);
-
-    // On mobile, switch to map view when store is selected
-    final screenSize = MediaQuery.of(context).size;
-    if (screenSize.width <= 768) {
-      _mobileShowList.value = false;
-    }
-
-    // If map ready and markers exist, fit to the selected store marker
-    try {
-      if (_mapReady && _mapController != null) {
-        await _mapController!.animateCamera(
-          CameraUpdate.newLatLngZoom(
-            LatLng(doc['latitude'], doc['longitude']),
-            18,
-          ),
-        );
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _moveToStore(DocumentSnapshot doc) async {
-    final storeLocation = CameraPosition(
-      target: LatLng(
-        doc['latitude'],
-        doc['longitude'],
-      ),
-      tilt: 45,
-      bearing: 90,
-      zoom: 18,
-    );
-
-    if (!_mapReady || _mapController == null) return;
-    try {
-      await _mapController!.animateCamera(
-        CameraUpdate.newCameraPosition(storeLocation),
-      );
-    } catch (_) {}
-  }
-
-  void _clearSelection() {
-    _selectedStore.value = null;
-  }
-
-  void _filterStoresByCategory() {
-    // This method will be called when category selection changes
-    // The actual filtering will be handled in the store list builder
-    setState(() {});
-  }
-
-  bool _matchesCategory(DocumentSnapshot doc) {
-    final selectedCategory = _selectedCategory.value;
-    if (selectedCategory == 'all') return true;
-
-    final storeCategory = doc['categories']?.toString().toLowerCase() ?? '';
-    final categoryMap = {
-      'active_life': ['active life', 'sports', 'fitness', 'gym'],
-      'art_entertainment': ['art', 'entertainment', 'music', 'theater'],
-      'beauty_spa': ['beauty', 'spa', 'salon', 'cosmetics'],
-      'cinema': ['cinema', 'movie', 'theater', 'film'],
-      'event_planning': ['event', 'planning', 'wedding', 'party'],
-      'food': ['food', 'restaurant', 'cafe', 'dining'],
-      'fashion': ['fashion', 'clothing', 'apparel', 'style'],
-      'health_medical': ['health', 'medical', 'doctor', 'clinic'],
-      'home_services': ['home', 'repair', 'cleaning', 'maintenance'],
-      'hotels_travel': ['hotel', 'travel', 'accommodation', 'tourism'],
-      'local_flavor': ['local', 'flavor', 'culture', 'community'],
-      'pets': ['pet', 'animal', 'veterinary', 'dog', 'cat'],
-      'shopping': ['shopping', 'store', 'retail', 'market'],
-      'tech_stores': ['tech', 'technology', 'electronics', 'computer'],
-    };
-
-    final keywords = categoryMap[selectedCategory] ?? [];
-    return keywords.any((keyword) => storeCategory.contains(keyword));
-  }
-
-  Widget _buildMapConsumer() {
-    return Consumer(
-      builder: (context, ref, _) {
-        final storesMap = ref.watch(storeMap);
-        final router = ref.read(cacheState);
-
-        return storesMap.when(
-          data: (snapshot) => ValueListenableBuilder<DocumentSnapshot?>(
-            valueListenable: _selectedStore,
-            builder: (context, _, __) => _buildMapStack(snapshot, router),
-          ),
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, __) => Center(
-            child: Text(ref.l((localizations) => localizations.errorLoading)),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildMapStack(QuerySnapshot snapshot, dynamic router) {
-    final markers = _buildMarkers(snapshot, router);
-
-    return Stack(
-      children: [
-        _buildGoogleMap(markers),
-        // ValueListenableBuilder<bool>(
-        // valueListenable: _mapReadyNotifier,
-        // builder: (context, isReady, _) => AnimatedOpacity(
-        // opacity: isReady ? 1 : 0,
-        // duration: const Duration(milliseconds: 300),
-        // child: IgnorePointer(
-        // ignoring: !isReady,
-        // child: _buildGoogleMap(markers),
-        // ),
-        // ),
-        // ),
-        // Positioned(
-        // top: 50,
-        // right: 0,
-        // bottom: 30,
-        // left: 800,
-        // child: Column(
-        // children: [
-        // Container(
-        // decoration: BoxDecoration(
-        // color: Theme.of(context).colorScheme.surface,
-        // borderRadius: BorderRadius.circular(8),
-        // boxShadow: [
-        // BoxShadow(
-        // color:
-        // Theme.of(context).shadowColor.withValues(alpha: 0.2),
-        // blurRadius: 4,
-        // offset: const Offset(0, 2),
-        // ),
-        // ],
-        // ),
-        // child: IconButton(
-        // onPressed: () => _moveToCurrentLocation(
-        // ProviderScope.containerOf(context).read(storeProvider)),
-        // icon: Icon(
-        // Icons.my_location,
-        // color: Theme.of(context).colorScheme.primary,
-        // ),
-        // ),
-        // ),
-        // const SizedBox(height: 8),
-        // Container(
-        // decoration: BoxDecoration(
-        // color: Theme.of(context).colorScheme.surface,
-        // borderRadius: BorderRadius.circular(8),
-        // boxShadow: [
-        // BoxShadow(
-        // color:
-        // Theme.of(context).shadowColor.withValues(alpha: 0.2),
-        // blurRadius: 4,
-        // offset: const Offset(0, 2),
-        // ),
-        // ],
-        // ),
-        // child: IconButton(
-        // onPressed: _toggleMapExpanded,
-        // icon: Icon(
-        // _isMapExpanded ? Icons.fullscreen_exit : Icons.fullscreen,
-        // color: Theme.of(context).colorScheme.primary,
-        // ),
-        // ),
-        // ),
-        // ],
-        // ),
-        // ),
-        Positioned.fill(child: _buildMapFallback()),
-      ],
-    );
-  }
-
-  Widget _buildMapFallback() {
-    return ValueListenableBuilder<bool>(
-      valueListenable: _mapReadyNotifier,
-      builder: (context, isReady, _) {
-        return IgnorePointer(
-          ignoring: isReady,
-          child: AnimatedOpacity(
-            opacity: isReady ? 0 : 1,
-            duration: const Duration(milliseconds: 250),
-            child: Container(
-              color: Theme.of(context).colorScheme.surface,
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (!_mapFailed) ...[
-                      CircularProgressIndicator(
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Loading map...',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurface
-                                  .withValues(alpha: 0.7),
-                            ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ] else ...[
-                      Icon(
-                        Icons.map_outlined,
-                        size: 40,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurface
-                            .withValues(alpha: 0.6),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Map is taking longer than expected.',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onSurface
-                                  .withValues(alpha: 0.7),
-                            ),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          OutlinedButton(
-                            onPressed: _retryMap,
-                            child: const Text('Retry'),
-                          ),
-                          const SizedBox(width: 12),
-                          TextButton(
-                            onPressed: () {
-                              // allow user to continue without map
-                              _mapFailed = false;
-                              _mapReady = true;
-                              _mapReadyNotifier.value = true;
-                            },
-                            child: const Text('Continue'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () async {
+                    Navigator.of(context).pop();
+                    final lat = (doc['latitude'] as num?)?.toDouble();
+                    final lng = (doc['longitude'] as num?)?.toDouble();
+                    if (lat != null && lng != null) {
+                      await _mapController?.animateCamera(
+                        CameraUpdate.newLatLngZoom(LatLng(lat, lng), 17),
+                      );
+                    }
+                  },
+                  child: const Text('View on Map'),
                 ),
               ),
-            ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    context.push('/ProfileView');
+                  },
+                  child: const Text('Store Profile'),
+                ),
+              ),
+            ],
           ),
         );
       },
     );
   }
 
-  Set<Marker> _buildMarkers(QuerySnapshot snapshot, dynamic router) {
-    return snapshot.docs.map((doc) {
-      return Marker(
-        icon: _markerIcon,
-        markerId: MarkerId(doc['userId']),
-        position: LatLng(doc['latitude'], doc['longitude']),
-        onTap: () => _handleMarkerTap(doc, router),
-        infoWindow: InfoWindow(title: doc['businessName']),
-      );
-    }).toSet();
-  }
-
-  void _handleMarkerTap(DocumentSnapshot doc, dynamic router) {
-    router.chanageRandomString(doc['userId']);
-    router.routeSates();
-    if (context.mounted) {
-      context.push('/ProfileView');
-    }
-  }
-
-  Widget _buildGoogleMap(Set<Marker> markers) {
-    debugPrint('Building Google Map with ${markers.length} markers');
-    return Expanded(
-      child: GoogleMap(
-        key: ValueKey('map-instance-$_mapInstanceId'),
-        mapType: MapType.normal,
-        initialCameraPosition: const CameraPosition(
-          target: _kInitialPosition,
-          tilt: 0,
-          bearing: 0,
-          zoom: _kInitialZoom,
-        ),
-        myLocationEnabled: true,
-        myLocationButtonEnabled: false,
-        zoomControlsEnabled: true,
-        mapToolbarEnabled: false,
-        compassEnabled: true,
-        buildingsEnabled: true,
-        trafficEnabled: false,
-        minMaxZoomPreference: const MinMaxZoomPreference(3.0, 20.0),
-        onCameraMove: (position) {},
-        onMapCreated: (GoogleMapController controller) async {
-          debugPrint('Google Map created successfully');
-          if (!_controller.isCompleted) {
-            _controller.complete(controller);
-          }
-          _mapController = controller;
-          _mapReady = true;
-          _mapReadyNotifier.value = true;
-          _mapFailed = false;
-          _mapReadyTimeout?.cancel();
-
-          // Ensure map is properly initialized
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            _moveToInitialLocation();
-            // Fit markers once data is available
-            if (markers.isNotEmpty) {
-              _fitMarkers(markers);
-            }
-          });
-        },
-        markers: markers,
-      ),
-    );
-  }
-
-  void _retryMap() {
-    _mapFailed = false;
-    _mapReady = false;
-    _mapReadyNotifier.value = false;
-    _mapController = null;
-    _mapInstanceId++;
-    setState(() {});
-    // Re-run init shortly to allow rebuild to take effect
-    WidgetsBinding.instance.addPostFrameCallback((_) => _initializeMap());
-  }
-
-  Future<void> _fitMarkers(Set<Marker> markers) async {
-    if (_mapController == null || markers.isEmpty) return;
+  Future<void> _centerOnUser() async {
     try {
-      LatLngBounds? bounds;
-      for (final m in markers) {
-        bounds = bounds == null
-            ? LatLngBounds(southwest: m.position, northeast: m.position)
-            : LatLngBounds(
-                southwest: LatLng(
-                  _min(bounds.southwest.latitude, m.position.latitude),
-                  _min(bounds.southwest.longitude, m.position.longitude),
-                ),
-                northeast: LatLng(
-                  _max(bounds.northeast.latitude, m.position.latitude),
-                  _max(bounds.northeast.longitude, m.position.longitude),
-                ),
-              );
-      }
-
-      if (bounds != null) {
-        await _mapController!.animateCamera(
-          CameraUpdate.newLatLngBounds(bounds, 60),
+      // Use existing provider to resolve user location and cache
+      await StoreProvider().getLocationPro();
+      final cache = ref.read(cacheState);
+      final lat = cache.lat;
+      final lng = cache.lng;
+      if (lat != 0 && lng != 0) {
+        await _mapController?.animateCamera(
+          CameraUpdate.newLatLngZoom(LatLng(lat, lng), 16),
         );
+        ref.read(nearMeProvider.notifier).setUserLocation(LatLng(lat, lng));
       }
-    } catch (e) {
-      debugPrint('Error fitting markers: $e');
-    }
-  }
-
-  double _min(double a, double b) => a < b ? a : b;
-  double _max(double a, double b) => a > b ? a : b;
-
-  Widget _buildLocationButton() {
-    return FloatingActionButton(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      child:
-          Icon(Icons.my_location, color: Theme.of(context).colorScheme.primary),
-      onPressed: () => _moveToCurrentLocation(
-          ProviderScope.containerOf(context).read(storeProvider)),
-    );
-  }
-
-  Future<void> _moveToCurrentLocation(dynamic liveLocation) async {
-    if (liveLocation == null) return;
-
-    await liveLocation.getLocationPro();
-
-    final position = CameraPosition(
-      target: LatLng(
-        liveLocation.liveLatitude ?? _kInitialPosition.latitude,
-        liveLocation.liveLongitude ?? _kInitialPosition.longitude,
-      ),
-      tilt: 20,
-      bearing: 20,
-      zoom: 17.4746,
-    );
-
-    final controller = await _controller.future;
-    await controller.moveCamera(CameraUpdate.newCameraPosition(position));
-  }
-}
-
-class Debouncer {
-  final int milliseconds;
-  Timer? _timer;
-
-  Debouncer({required this.milliseconds});
-
-  void run(VoidCallback action) {
-    _timer?.cancel();
-    _timer = Timer(Duration(milliseconds: milliseconds), action);
-  }
-}
-
-// Enhanced store card with Yelp-style design
-class _EnhancedStoreCard extends StatelessWidget {
-  final DocumentSnapshot doc;
-  final bool isSelected;
-  final ValueChanged<DocumentSnapshot> onTap;
-
-  const _EnhancedStoreCard({
-    super.key,
-    required this.doc,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      margin: const EdgeInsets.only(bottom: 16),
-      child: Card(
-        elevation: isSelected ? 8 : 2,
-        shadowColor: theme.shadowColor.withValues(alpha: 0.1),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: isSelected
-              ? BorderSide(color: theme.colorScheme.primary, width: 2)
-              : BorderSide.none,
-        ),
-        child: InkWell(
-          onTap: () => onTap(doc),
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildStoreImage(),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildStoreTitle(theme),
-                          const SizedBox(height: 4),
-                          _buildRatingRow(theme),
-                          const SizedBox(height: 8),
-                          _buildCategoryAndDistance(theme),
-                          const SizedBox(height: 8),
-                          _buildAddress(theme),
-                        ],
-                      ),
-                    ),
-                    _buildActionButton(theme),
-                  ],
-                ),
-                if (isSelected) ...[
-                  const SizedBox(height: 12),
-                  _buildSelectedStoreInfo(theme),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStoreImage() {
-    return Hero(
-      tag: doc.id,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: ExtendedImage.network(
-          doc['photoUrl'],
-          width: 80,
-          height: 80,
-          fit: BoxFit.cover,
-          cache: true,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStoreTitle(ThemeData theme) {
-    return Text(
-      doc['businessName'],
-      style: theme.textTheme.titleMedium?.copyWith(
-        fontWeight: FontWeight.bold,
-        color: isSelected
-            ? theme.colorScheme.primary
-            : theme.colorScheme.onSurface,
-      ),
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-    );
-  }
-
-  Widget _buildRatingRow(ThemeData theme) {
-    // Mock rating - replace with actual rating from your data
-    final rating = 4.5;
-    final reviewCount = 23;
-
-    return Row(
-      children: [
-        ...List.generate(5, (index) {
-          return Icon(
-            index < rating.floor() ? Icons.star : Icons.star_border,
-            size: 16,
-            color: Colors.amber,
-          );
-        }),
-        const SizedBox(width: 4),
-        Text(
-          '$rating ($reviewCount)',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCategoryAndDistance(ThemeData theme) {
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            doc['categories'],
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.primary,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Icon(
-          Icons.location_on,
-          size: 14,
-          color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-        ),
-        const SizedBox(width: 2),
-        Text(
-          '0.5 mi', // Mock distance - implement actual distance calculation
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAddress(ThemeData theme) {
-    return Text(
-      doc['businesaddress'],
-      style: theme.textTheme.bodySmall?.copyWith(
-        color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-      ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    );
-  }
-
-  Widget _buildActionButton(ThemeData theme) {
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: IconButton(
-        icon: Icon(
-          Icons.arrow_forward_ios,
-          size: 16,
-          color: theme.colorScheme.primary,
-        ),
-        onPressed: () => onTap(doc),
-      ),
-    );
-  }
-
-  Widget _buildSelectedStoreInfo(ThemeData theme) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.access_time,
-            size: 16,
-            color: theme.colorScheme.primary,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            'Open until 9:00 PM',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.primary,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const Spacer(),
-          Text(
-            'Call',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.primary,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
+    } catch (_) {}
   }
 }

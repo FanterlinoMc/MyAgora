@@ -1,9 +1,12 @@
 import 'package:extended_image/extended_image.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' as intl;
 
+import '../../../Data/firestore_service.dart';
 import '../../../Widgets/text_styles.dart';
+import '../../../helpers/app_logger.dart';
 import '../../../helpers/streams_providers.dart';
 
 class CartProductWidget extends StatelessWidget {
@@ -55,7 +58,8 @@ class CartProductWidget extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Cart items list
-                  ...cartItems.map((item) => _buildCartItem(context, item)),
+                  ...cartItems
+                      .map((item) => _buildCartItem(context, ref, item)),
 
                   const SizedBox(height: 20),
 
@@ -114,7 +118,8 @@ class CartProductWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildCartItem(BuildContext context, Map<String, dynamic> item) {
+  Widget _buildCartItem(
+      BuildContext context, WidgetRef ref, Map<String, dynamic> item) {
     final price = double.tryParse(item['productPrice']?.toString() ??
             item['price']?.toString() ??
             '0') ??
@@ -233,8 +238,143 @@ class CartProductWidget extends StatelessWidget {
               ],
             ),
           ),
+
+          // Remove Button
+          IconButton(
+            onPressed: () => _removeItem(context, ref, item),
+            icon: Icon(
+              Icons.delete_outline,
+              color: Theme.of(context).colorScheme.error,
+              size: 24,
+            ),
+            tooltip: 'Remove item',
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _removeItem(
+      BuildContext context, WidgetRef ref, Map<String, dynamic> item) async {
+    try {
+      // Show confirmation dialog
+      final bool? shouldRemove = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext context) {
+          return AlertDialog(
+            title: Text(
+              'Remove Item',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+            ),
+            content: Text(
+              'Are you sure you want to remove "${item['productName'] ?? item['name'] ?? 'this item'}" from your cart?',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(
+                  'Cancel',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.secondary,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(
+                  'Remove',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (shouldRemove == true) {
+        // Get the current user ID
+        final user = FirebaseAuth.instance.currentUser;
+        if (user == null) {
+          AppLogger.debug('User is null, cannot remove item');
+          return;
+        }
+        final userId = user.uid;
+
+        // Get the cart document ID
+        final cartDocId = item['cartDocId'] as String?;
+        if (cartDocId == null) {
+          AppLogger.debug('Cart document ID is null, cannot remove item');
+          return;
+        }
+
+        // Remove from Firestore
+        final firestoreService = FirestoreService();
+        final success = await firestoreService.removeFromCart(
+          userId: userId,
+          cartDocId: cartDocId,
+        );
+
+        if (success) {
+          // Remove from local state
+          ref.read(cartCheckoutProvider.notifier).removeCartItem(cartDocId);
+
+          // Show success message
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Item removed from cart',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onPrimary,
+                  ),
+                ),
+                backgroundColor: Theme.of(context).colorScheme.primary,
+                duration: const Duration(seconds: 2),
+              ),
+            );
+          }
+        } else {
+          // Show error message
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Failed to remove item. Please try again.',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onError,
+                  ),
+                ),
+                backgroundColor: Theme.of(context).colorScheme.error,
+                duration: const Duration(seconds: 3),
+              ),
+            );
+          }
+        }
+      }
+    } catch (e) {
+      AppLogger.debug('Error removing item from cart: $e');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'An error occurred. Please try again.',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onError,
+              ),
+            ),
+            backgroundColor: Theme.of(context).colorScheme.error,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    }
   }
 }

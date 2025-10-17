@@ -123,17 +123,48 @@ class TextProRow extends ConsumerWidget {
 
   void _handleLocationTap(dynamic router, BuildContext context) {
     try {
+      // Validate store data before navigation
+      final lat = searchInfo!['latitude']?.toDouble();
+      final lng = searchInfo!['longitude']?.toDouble();
+      final categories = searchInfo!['categories']?.toString() ?? '';
+      final businessName = searchInfo!['businessName']?.toString() ?? 'Store';
+
+      if (lat == null || lng == null) {
+        AppLogger.debug('Invalid coordinates: lat=$lat, lng=$lng');
+        _showLocationError(context, 'Invalid location data');
+        return;
+      }
+
+      if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        AppLogger.debug('Coordinates out of range: lat=$lat, lng=$lng');
+        _showLocationError(context, 'Location coordinates are invalid');
+        return;
+      }
+
       router
-        ..chanageLat(searchInfo!['latitude'])
-        ..chanageLng(searchInfo!['longitude'])
-        ..chanageRandomMap(searchInfo!['categories'])
+        ..chanageLat(lat)
+        ..chanageLng(lng)
+        ..chanageRandomMap(categories)
+        ..chanageName(businessName)
         ..routeSates();
+
       if (context.mounted) {
         context.push('/NearMe');
       }
     } catch (e) {
       AppLogger.debug('Error navigating to location: $e');
+      _showLocationError(context, 'Failed to navigate to location');
     }
+  }
+
+  void _showLocationError(BuildContext context, String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Theme.of(context).colorScheme.error,
+        duration: const Duration(seconds: 3),
+      ),
+    );
   }
 
   void _handleChatTap(BuildContext context) {

@@ -11,6 +11,7 @@ import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/media_uploader.dart';
 import '../../helpers/streams_providers.dart';
+import '../../helpers/text_normalizer.dart';
 import '../../providers/validator_provider.dart';
 import '../button.dart';
 import '../drop_down.dart';
@@ -73,7 +74,7 @@ class _EditStoreState extends ConsumerState<EditStore> {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
-     final isSmallScreen = MediaQuery.of(context).size.width < 600;
+      final isSmallScreen = MediaQuery.of(context).size.width < 600;
       return Scaffold(
           appBar: const AdaptiveAppBar(),
           backgroundColor: Theme.of(context).colorScheme.surface,
@@ -96,7 +97,9 @@ class _EditStoreState extends ConsumerState<EditStore> {
                   _webAdress.text = originalData['businessEmail'] ?? '';
                   return Center(
                     child: SizedBox(
-                      width: isSmallScreen ? double.infinity : _getResponsiveWidth(context),
+                      width: isSmallScreen
+                          ? double.infinity
+                          : _getResponsiveWidth(context),
                       child: CustomScrollView(
                         slivers: <Widget>[
                           const AdaptiveAppBar(
@@ -109,8 +112,12 @@ class _EditStoreState extends ConsumerState<EditStore> {
                                 MyTextfiled(
                                   labelText: originalData['businessName'],
                                   hintText: originalData['businessName'],
-                                  onChanged: (value) =>
-                                      store.changeBusinessName(value),
+                                  onChanged: (value) {
+                                    final normalizedName =
+                                        TextNormalizer.normalizeForStorage(
+                                            value);
+                                    store.changeBusinessName(normalizedName);
+                                  },
                                   controller: _businessName,
                                 ),
                                 MyTextfiled(
@@ -133,8 +140,13 @@ class _EditStoreState extends ConsumerState<EditStore> {
                                   hintText: ref.l((localizations) =>
                                       localizations.enterAddress ??
                                       'Enter address'),
-                                  onChanged: (value) =>
-                                      store.cahangeBusinessAdress(value),
+                                  onChanged: (value) {
+                                    final normalizedAddress =
+                                        TextNormalizer.normalizeForStorage(
+                                            value);
+                                    store.cahangeBusinessAdress(
+                                        normalizedAddress);
+                                  },
                                   controller: _businessAdress,
                                 ),
                                 const Padding(
@@ -147,7 +159,12 @@ class _EditStoreState extends ConsumerState<EditStore> {
                                       localizations.city ?? 'City'),
                                   hintText: ref.l((localizations) =>
                                       localizations.enterCity ?? 'Enter city'),
-                                  onChanged: (value) => store.changeCity(value),
+                                  onChanged: (value) {
+                                    final normalizedCity =
+                                        TextNormalizer.normalizeForStorage(
+                                            value);
+                                    store.changeCity(normalizedCity);
+                                  },
                                   controller: _city,
                                 ),
                                 MyTextfiled(
@@ -157,8 +174,12 @@ class _EditStoreState extends ConsumerState<EditStore> {
                                   hintText: ref.l((localizations) =>
                                       localizations.enterHours ??
                                       'Enter working hours'),
-                                  onChanged: (value) =>
-                                      store.changeWorkingHours(value),
+                                  onChanged: (value) {
+                                    final normalizedHours =
+                                        TextNormalizer.normalizeForStorage(
+                                            value);
+                                    store.changeWorkingHours(normalizedHours);
+                                  },
                                   controller: _workingHours,
                                 ),
 

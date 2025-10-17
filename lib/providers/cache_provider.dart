@@ -22,6 +22,12 @@ class CacheProvider with ChangeNotifier {
   late bool? _isMe = false;
   late String? _language = '';
 
+  // Filter properties
+  late dynamic _selectedCategory = 'all';
+  late dynamic _searchQuery = '';
+  late dynamic _priceRange = '';
+  late dynamic _location = '';
+
   dynamic get routeId => _routeId;
   dynamic get subRoute => _subRoute;
   dynamic get collectionName => _collectionName;
@@ -41,6 +47,12 @@ class CacheProvider with ChangeNotifier {
   double get lng => _lng = 31.2740701;
   bool? get isMe => _isMe!;
   String? get language => _language!;
+
+  // Filter getters
+  dynamic get selectedCategory => _selectedCategory;
+  dynamic get searchQuery => _searchQuery;
+  dynamic get priceRange => _priceRange;
+  dynamic get location => _location;
 
   chanageRouterId(dynamic value) {
     _routeId = value;
@@ -110,6 +122,27 @@ class CacheProvider with ChangeNotifier {
     _language = value;
   }
 
+  // Filter methods
+  chanageSelectedCategory(dynamic value) {
+    _selectedCategory = value;
+    notifyListeners();
+  }
+
+  chanageSearchQuery(dynamic value) {
+    _searchQuery = value;
+    notifyListeners();
+  }
+
+  chanagePriceRange(dynamic value) {
+    _priceRange = value;
+    notifyListeners();
+  }
+
+  chanageLocation(dynamic value) {
+    _location = value;
+    notifyListeners();
+  }
+
   Future routeSates() async {
     WriteCache.setString(key: 'routeId', value: _routeId);
     WriteCache.setString(key: 'subRouteId', value: _subRoute);
@@ -132,6 +165,12 @@ class CacheProvider with ChangeNotifier {
     WriteCache.setBool(key: 'isMe', value: _isMe!);
     WriteCache.setString(key: 'language', value: _language!);
 
+    // Save filter states
+    WriteCache.setString(key: 'selectedCategory', value: _selectedCategory);
+    WriteCache.setString(key: 'searchQuery', value: _searchQuery);
+    WriteCache.setString(key: 'priceRange', value: _priceRange);
+    WriteCache.setString(key: 'location', value: _location);
+
     // var crouteSate = ClowdRouterModel(
     //   routerId: _routeId,
     //   subRouter: _subRoute,
@@ -140,10 +179,3 @@ class CacheProvider with ChangeNotifier {
     //firestoreService.routerSate(crouteSate);
   }
 }
-
-
-
-
-
-
-

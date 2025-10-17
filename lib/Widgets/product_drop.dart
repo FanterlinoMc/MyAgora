@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../helpers/change_notifiiers.dart';
 import '../helpers/streams_providers.dart';
+import '../helpers/text_normalizer.dart';
+import 'text_styles.dart';
 
 class ProDrop extends StatefulWidget {
   final String pro;
@@ -50,7 +52,14 @@ class _ProDropState extends State<ProDrop> {
                           (value) => DropdownMenuItem(
                             value: value,
                             child: Center(
-                              child: Text(value),
+                              child: Text(
+                                value,
+                                style: bodyMedium.copyWith(
+                                    fontSize: 20,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface),
+                              ),
                             ),
                           ),
                         )
@@ -58,9 +67,11 @@ class _ProDropState extends State<ProDrop> {
                     onChanged: (selectedtype) {
                       setState(() {
                         selectedType = selectedtype;
+                        final normalizedType =
+                            TextNormalizer.normalizeForStorage(selectedType);
                         WriteCache.setString(
-                            key: 'proType', value: selectedType);
-                        productTypeChange.changeProductType(selectedType);
+                            key: 'proType', value: normalizedType);
+                        productTypeChange.changeProductType(normalizedType);
                       });
                     },
                     value: selectedType,
@@ -79,10 +90,3 @@ class _ProDropState extends State<ProDrop> {
     );
   }
 }
-
-
-
-
-
-
-

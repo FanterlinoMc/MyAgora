@@ -97,18 +97,24 @@ class _ResponsiveCardState extends State<ResponsiveCard> {
 class ProductGrid extends ConsumerWidget {
   final List<DocumentSnapshot> products;
   final WidgetRef ref;
+  final RangeValues? priceRange;
+  final String? selectedLocation;
+  final String? selectedSort;
 
   const ProductGrid({
     super.key,
     required this.products,
     required this.ref,
+    this.priceRange,
+    this.selectedLocation,
+    this.selectedSort,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final size = MediaQuery.of(context).size;
 
-    // Filter out products with null or empty essential data
+    // Filter out products with null or empty essential data and apply client-side filters
     final validProducts = products.where((doc) {
       final data = doc.data() as Map<String, dynamic>;
       final photoUrl = data['photoUrl']?.toString() ?? '';
@@ -117,17 +123,42 @@ class ProductGrid extends ConsumerWidget {
       final price = _convertToString(data['price']);
       final storeId = data['storeId']?.toString() ?? '';
       final productId = data['productId']?.toString() ?? '';
+      final city = data['city']?.toString() ?? '';
 
       // Only include products with all essential data
-      return photoUrl.isNotEmpty &&
-          productName.isNotEmpty &&
-          storeName.isNotEmpty &&
-          price.isNotEmpty &&
-          storeId.isNotEmpty &&
-          productId.isNotEmpty;
+      if (photoUrl.isEmpty ||
+          productName.isEmpty ||
+          storeName.isEmpty ||
+          price.isEmpty ||
+          storeId.isEmpty ||
+          productId.isEmpty) {
+        return false;
+      }
+
+      // Apply price range filter (client-side)
+      if (priceRange != null) {
+        final productPrice = double.tryParse(price) ?? 0.0;
+        if (productPrice < priceRange!.start ||
+            productPrice > priceRange!.end) {
+          return false;
+        }
+      }
+
+      // Apply location filter (client-side) with normalized comparison
+      if (selectedLocation != null && selectedLocation != 'All') {
+        final normalizedCity = _toTitleCase(city);
+        if (normalizedCity != selectedLocation) {
+          return false;
+        }
+      }
+
+      return true;
     }).toList();
 
-    if (validProducts.isEmpty) {
+    // Apply sorting - simplified approach
+    final sortedProducts = _applySorting(validProducts, selectedSort);
+
+    if (sortedProducts.isEmpty) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -167,9 +198,9 @@ class ProductGrid extends ConsumerWidget {
               crossAxisSpacing: _getCrossAxisSpacing(size.width),
               childAspectRatio: _getChildAspectRatio(size.width),
             ),
-            itemCount: validProducts.length,
+            itemCount: sortedProducts.length,
             itemBuilder: (context, index) =>
-                _buildProductCard(context, validProducts[index], ref),
+                _buildProductCard(context, sortedProducts[index], ref),
           ),
         ),
       ],
@@ -193,166 +224,167 @@ class ProductGrid extends ConsumerWidget {
 
     final theme = Theme.of(context);
     final onSurface = theme.colorScheme.onSurface;
-    return ResponsiveCard(
-      onTap: () {
-        final router = ref.read(cacheState);
-        router.chanageCollectionName(storeId);
-        router.chanageDocId(productId);
-        router.routeSates();
-        if (context.mounted) {
-          context.push('/DetaliPage');
-        }
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          // Product Image with Offer Badge Overlay
-          Expanded(
-            flex: _getImageFlex(size.width),
-            child: Stack(
-              children: [
-                // Product Image
-                Hero(
-                  tag: uniqueHeroTag,
-                  child: Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      borderRadius:
-                          const BorderRadius.vertical(top: Radius.circular(12)),
-                      image: DecorationImage(
-                        image: ExtendedNetworkImageProvider(
-                          photoUrl,
-                          cache: true,
-                        ),
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                ),
-                // Enhanced Offer Badge Overlay
-                if (data['hasOffer'] == true &&
-                    (data['offerText']?.toString().isNotEmpty ?? false))
-                  Positioned(
-                    top: 5,
-                    left: 5,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 3),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            theme.colorScheme.error,
-                            theme.colorScheme.error.withOpacity(0.8),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(8),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.2),
-                            blurRadius: 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.local_offer,
-                            color: theme.colorScheme.onError,
-                            size: _getOfferIconSize(size.width),
-                          ),
-                          const SizedBox(width: 2),
-                          Text(
-                            data['offerText']?.toString() ?? '',
-                            style: TextStyle(
-                              color: theme.colorScheme.onError,
-                              fontSize: _getOfferFontSize(size.width),
-                              fontWeight: FontWeight.bold,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          // const Spacer(),
-          // Product Details
-          Expanded(
-            flex: _getContentFlex(size.width),
-            child: Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.max,
+    return Padding(
+      padding: const EdgeInsets.all(8.0),
+      child: ResponsiveCard(
+        onTap: () {
+          final router = ref.read(cacheState);
+          router.chanageCollectionName(storeId);
+          router.chanageDocId(productId);
+          router.routeSates();
+          if (context.mounted) {
+            context.push('/DetaliPage');
+          }
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            // Product Image with Offer Badge Overlay
+            Expanded(
+              flex: _getImageFlex(size.width),
+              child: Stack(
                 children: [
-                  // Product Name - Wrapped with Expanded
-                  Expanded(
-                    flex: 1,
-                    child: Align(
-                      alignment: Alignment.topLeft,
-                      child: Text(
-                        productName,
-                        style: cardTitle.copyWith(
-                          color: onSurface,
-                          fontSize: _getProductNameFontSize(size.width),
+                  // Product Image
+                  Hero(
+                    tag: uniqueHeroTag,
+                    child: Container(
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(12)),
+                        image: DecorationImage(
+                          image: ExtendedNetworkImageProvider(
+                            photoUrl,
+                            cache: true,
+                          ),
+                          fit: BoxFit.cover,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ),
-
-                  // Store Name - Wrapped with Expanded
-                  Expanded(
-                    flex: 1,
-                    child: Padding(
-                      padding: const EdgeInsets.all(2.0),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.store_outlined,
-                            size: _getIconSize(size.width),
-                            color: theme.colorScheme.secondary,
+                  // Enhanced Offer Badge Overlay
+                  if (data['hasOffer'] == true &&
+                      (data['offerText']?.toString().isNotEmpty ?? false))
+                    Positioned(
+                      top: 5,
+                      left: 5,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 3),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              theme.colorScheme.error,
+                              theme.colorScheme.error.withOpacity(0.8),
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
                           ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              textAlign: TextAlign.left,
-                              storeName,
-                              style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(
-                                        color: theme.colorScheme.secondary,
-                                        fontWeight: FontWeight.w500,
-                                        fontSize:
-                                            _getStoreNameFontSize(size.width),
-                                      ) ??
-                                  bodySmall.copyWith(
-                                    color: theme.colorScheme.secondary,
-                                    fontSize: _getStoreNameFontSize(size.width),
-                                  ),
+                          borderRadius: BorderRadius.circular(8),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.2),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.local_offer,
+                              color: theme.colorScheme.onError,
+                              size: _getOfferIconSize(size.width),
+                            ),
+                            const SizedBox(width: 2),
+                            Text(
+                              data['offerText']?.toString() ?? '',
+                              style: TextStyle(
+                                color: theme.colorScheme.onError,
+                                fontSize: _getOfferFontSize(size.width),
+                                fontWeight: FontWeight.bold,
+                              ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
+                ],
+              ),
+            ),
+            // const Spacer(),
+            // Product Details
+            Expanded(
+              flex: _getContentFlex(size.width),
+              child: Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.max,
+                  children: [
+                    // Product Name - Wrapped with Expanded
+                    Expanded(
+                      flex: 1,
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: Text(
+                          productName,
+                          style: cardTitle.copyWith(
+                            color: onSurface,
+                            fontSize: _getProductNameFontSize(size.width),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
 
-                  // Price and Add to Cart - Wrapped with Expanded
-                  Expanded(
-                    flex: 1,
-                    child: Align(
+                    // Store Name - Wrapped with Expanded
+                    Expanded(
+                      flex: 2,
+                      child: Padding(
+                        padding: const EdgeInsets.all(2.0),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.store_outlined,
+                              size: _getIconSize(size.width),
+                              color: theme.colorScheme.secondary,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                textAlign: TextAlign.left,
+                                storeName,
+                                style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: theme.colorScheme.secondary,
+                                          fontWeight: FontWeight.w500,
+                                          fontSize:
+                                              _getStoreNameFontSize(size.width),
+                                        ) ??
+                                    bodySmall.copyWith(
+                                      color: theme.colorScheme.secondary,
+                                      fontSize:
+                                          _getStoreNameFontSize(size.width),
+                                    ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // Price and Add to Cart - Wrapped with Expanded
+                    Align(
                       alignment: Alignment.bottomCenter,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -415,12 +447,12 @@ class ProductGrid extends ConsumerWidget {
                         ],
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -770,8 +802,8 @@ void _handleAddToCart(
         }
 
         // Convert coordinates
-        double lat = (doc['lattitude'] is num)
-            ? (doc['lattitude'] as num).toDouble()
+        double lat = (doc['latitude'] is num)
+            ? (doc['latitude'] as num).toDouble()
             : 0.0;
         double lng = (doc['longitude'] is num)
             ? (doc['longitude'] as num).toDouble()
@@ -897,62 +929,62 @@ void _handleAddToCart(
 // Helper methods for responsive grid configuration
 double _getMaxCrossAxisExtent(double screenWidth) {
   if (screenWidth < 400) {
-    return 260; // Very small screens
+    return 245; // Very small screens
   } else if (screenWidth < 600) {
-    return 245; // Medium phones
+    return 240; // Medium phones
   } else if (screenWidth < 900) {
-    return 245; // Large phones/small tablets
+    return 240; // Large phones/small tablets
   } else if (screenWidth < 1200) {
-    return 245; // Tablets
+    return 240; // Tablets
   } else {
-    return 245; // Desktop
+    return 240; // Desktop
   }
 }
 
 double _getMainAxisSpacing(double screenWidth) {
   if (screenWidth < 400) {
-    return 7.0;
+    return 3.0;
   } else if (screenWidth < 600) {
-    return 5.0;
+    return 3.0;
   } else if (screenWidth < 900) {
-    return 10.0;
+    return 3.0;
   } else {
-    return 11.0;
+    return 3.0;
   }
 }
 
 double _getCrossAxisSpacing(double screenWidth) {
   if (screenWidth < 400) {
-    return 7.0;
+    return 2.0;
   } else if (screenWidth < 600) {
-    return 7.0;
+    return 2.0;
   } else if (screenWidth < 900) {
-    return 5.0;
+    return 2.0;
   } else {
-    return 7.0;
+    return 2.0;
   }
 }
 
 double _getChildAspectRatio(double screenWidth) {
   if (screenWidth < 400) {
-    return 0.63; // Improved aspect ratio for small screens
+    return 0.58; // Improved aspect ratio for small screens
   } else if (screenWidth < 600) {
-    return 0.63; // Better proportions for medium phones
+    return 0.62; // Better proportions for medium phones
   } else if (screenWidth < 900) {
-    return 0.65; // Enhanced for large phones/small tablets
+    return 0.70; // Enhanced for large phones/small tablets
   } else if (screenWidth < 1200) {
-    return 0.65; // Consistent for tablets
+    return 0.70; // Consistent for tablets
   } else {
-    return 0.65; // Optimized for desktop
+    return 0.75; // Optimized for desktop
   }
 }
 
 // Helper methods for responsive typography and sizing
 double _getProductNameFontSize(double screenWidth) {
   if (screenWidth < 400) {
-    return 12.0;
+    return 14.0;
   } else if (screenWidth < 600) {
-    return 13.0;
+    return 14.0;
   } else if (screenWidth < 900) {
     return 14.0;
   } else {
@@ -962,57 +994,59 @@ double _getProductNameFontSize(double screenWidth) {
 
 double _getStoreNameFontSize(double screenWidth) {
   if (screenWidth < 400) {
-    return 10.0;
+    return 13.0;
   } else if (screenWidth < 600) {
-    return 11.0;
+    return 13.0;
   } else if (screenWidth < 900) {
-    return 12.0;
+    return 14.0;
   } else {
-    return 12.0;
+    return 15.0;
   }
 }
 
 double _getPriceFontSize(double screenWidth) {
   if (screenWidth < 400) {
-    return 11.0;
-  } else if (screenWidth < 600) {
-    return 12.0;
-  } else if (screenWidth < 900) {
-    return 15.0;
-  } else {
     return 14.0;
+  } else if (screenWidth < 600) {
+    return 14.0;
+  } else if (screenWidth < 900) {
+    return 14.0;
+  } else {
+    return 15.0;
   }
 }
 
 double _getButtonFontSize(double screenWidth) {
   if (screenWidth < 400) {
-    return 9.0;
-  } else if (screenWidth < 600) {
-    return 10.0;
-  } else if (screenWidth < 900) {
-    return 11.0;
-  } else {
     return 12.0;
+  } else if (screenWidth < 600) {
+    return 12.0;
+  } else if (screenWidth < 900) {
+    return 13.0;
+  } else {
+    return 15.0;
   }
 }
 
 double _getVerticalSpacing(double screenWidth) {
   if (screenWidth < 400) {
-    return 2.0;
+    return 1.0;
   } else if (screenWidth < 600) {
+    return 1.0;
+  } else if (screenWidth < 900) {
     return 2.0;
   } else {
-    return 4.0;
+    return 2.0;
   }
 }
 
 double _getIconSize(double screenWidth) {
   if (screenWidth < 400) {
-    return 12.0;
+    return 15.0;
   } else if (screenWidth < 600) {
-    return 13.0;
+    return 15.0;
   } else {
-    return 14.0;
+    return 15.0;
   }
 }
 
@@ -1020,21 +1054,21 @@ double _getButtonHeight(double screenWidth) {
   if (screenWidth < 400) {
     return 22.0;
   } else if (screenWidth < 600) {
-    return 24.0;
+    return 26.0;
   } else if (screenWidth < 900) {
-    return 25.0;
+    return 26.0;
   } else {
-    return 28.0;
+    return 26.0;
   }
 }
 
 double _getButtonHorizontalPadding(double screenWidth) {
   if (screenWidth < 400) {
-    return 6.0;
+    return 7.0;
   } else if (screenWidth < 600) {
-    return 8.0;
+    return 5.0;
   } else {
-    return 10.0;
+    return 8.0;
   }
 }
 
@@ -1065,9 +1099,9 @@ double _getOfferIconSize(double screenWidth) {
 // Helper methods for flex values
 int _getImageFlex(double screenWidth) {
   if (screenWidth < 400) {
-    return 7; // Improved image-to-content ratio
+    return 6; // Improved image-to-content ratio
   } else if (screenWidth < 600) {
-    return 8;
+    return 7;
   } else if (screenWidth < 900) {
     return 7;
   } else {
@@ -1079,10 +1113,97 @@ int _getContentFlex(double screenWidth) {
   if (screenWidth < 400) {
     return 3; // More space for content on small screens
   } else if (screenWidth < 600) {
-    return 3;
+    return 4;
   } else if (screenWidth < 900) {
-    return 3;
+    return 4;
   } else {
-    return 3; // Better content distribution
+    return 4; // Better content distribution
   }
+}
+
+// Old sorting method removed due to type casting issues
+
+// Simplified sorting method
+List<DocumentSnapshot> _applySorting(
+    List<DocumentSnapshot> products, String? sortOption) {
+  if (products.isEmpty || sortOption == null) return products;
+
+  switch (sortOption) {
+    case 'newest':
+      return products
+        ..sort((a, b) {
+          final aData = a.data() as Map<String, dynamic>?;
+          final bData = b.data() as Map<String, dynamic>?;
+          final aTime = aData?['onCreated'] as Timestamp?;
+          final bTime = bData?['onCreated'] as Timestamp?;
+          if (aTime == null || bTime == null) return 0;
+          return bTime.compareTo(aTime);
+        });
+    case 'oldest':
+      return products
+        ..sort((a, b) {
+          final aData = a.data() as Map<String, dynamic>?;
+          final bData = b.data() as Map<String, dynamic>?;
+          final aTime = aData?['onCreated'] as Timestamp?;
+          final bTime = bData?['onCreated'] as Timestamp?;
+          if (aTime == null || bTime == null) return 0;
+          return aTime.compareTo(bTime);
+        });
+    case 'price_low_high':
+      return products
+        ..sort((a, b) {
+          final aData = a.data() as Map<String, dynamic>?;
+          final bData = b.data() as Map<String, dynamic>?;
+          final aPrice =
+              double.tryParse(_convertToString(aData?['price'])) ?? 0.0;
+          final bPrice =
+              double.tryParse(_convertToString(bData?['price'])) ?? 0.0;
+          return aPrice.compareTo(bPrice);
+        });
+    case 'price_high_low':
+      return products
+        ..sort((a, b) {
+          final aData = a.data() as Map<String, dynamic>?;
+          final bData = b.data() as Map<String, dynamic>?;
+          final aPrice =
+              double.tryParse(_convertToString(aData?['price'])) ?? 0.0;
+          final bPrice =
+              double.tryParse(_convertToString(bData?['price'])) ?? 0.0;
+          return bPrice.compareTo(aPrice);
+        });
+    case 'name_a_z':
+      return products
+        ..sort((a, b) {
+          final aData = a.data() as Map<String, dynamic>?;
+          final bData = b.data() as Map<String, dynamic>?;
+          final aName = aData?['name']?.toString() ?? '';
+          final bName = bData?['name']?.toString() ?? '';
+          return aName.compareTo(bName);
+        });
+    case 'name_z_a':
+      return products
+        ..sort((a, b) {
+          final aData = a.data() as Map<String, dynamic>?;
+          final bData = b.data() as Map<String, dynamic>?;
+          final aName = aData?['name']?.toString() ?? '';
+          final bName = bData?['name']?.toString() ?? '';
+          return bName.compareTo(aName);
+        });
+    default:
+      return products;
+  }
+}
+
+// Helper method to convert text to title case
+String _toTitleCase(String text) {
+  if (text.isEmpty) return text;
+
+  // Split by spaces and capitalize each word
+  final words = text.toLowerCase().split(' ');
+  final titleCaseWords = words.map((word) {
+    if (word.isEmpty) return word;
+    return word[0].toUpperCase() + word.substring(1);
+  }).toList();
+
+  return titleCaseWords.join(' ');
 }

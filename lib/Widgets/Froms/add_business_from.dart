@@ -10,8 +10,8 @@ import '../../helpers/app_logger.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/media_uploader.dart';
+import '../../helpers/text_normalizer.dart';
 import '../../providers/validator_provider.dart';
-import '../adaptive_appbar.dart';
 import '../button.dart';
 import '../drop_down.dart';
 import '../text_filed.dart';
@@ -319,7 +319,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       builder: (context, constraints) {
         final isSmallScreen = MediaQuery.of(context).size.width < 600;
         return Scaffold(
-          appBar: const AdaptiveAppBar(),
+          // appBar: const AdaptiveAppBar(),
           backgroundColor: Theme.of(context).colorScheme.surface,
           body: Consumer(
             builder: (context, ref, child) {
@@ -346,14 +346,14 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                               color: validators.isNameValid
                                   ? Theme.of(context).colorScheme.secondary
                                   : Theme.of(context).colorScheme.error,
-                              labelText: ref.l(
-                                  (localizations) => localizations.productName),
-                              hintText: ref.l(
-                                  (localizations) => localizations.productName),
+                              labelText: ref.l((localizations) =>
+                                  localizations.businessName),
+                              hintText: ref.l((localizations) =>
+                                  localizations.businessName),
                               onChanged: (value) {
-                                store.changeBusinessName(
-                                    value[0].toUpperCase() +
-                                        value.substring(1).toLowerCase());
+                                final normalizedName =
+                                    TextNormalizer.normalizeForStorage(value);
+                                store.changeBusinessName(normalizedName);
                                 // Trigger validation
                                 validators.validateBusinessName(value);
                               },
@@ -392,7 +392,9 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                               hintText: ref.l((localizations) =>
                                   localizations.enterAddress),
                               onChanged: (value) {
-                                store.cahangeBusinessAdress(value);
+                                final normalizedAddress =
+                                    TextNormalizer.normalizeForStorage(value);
+                                store.cahangeBusinessAdress(normalizedAddress);
                                 validators.validateBusinessAddress(value);
                               },
                               controller: _businessAdress,
@@ -417,7 +419,9 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                               hintText: ref.l(
                                   (localizations) => localizations.enterCity),
                               onChanged: (value) {
-                                store.changeCity(value);
+                                final normalizedCity =
+                                    TextNormalizer.normalizeForStorage(value);
+                                store.changeCity(normalizedCity);
                                 validators.validateBusinessCity(value);
                               },
                               controller: _city,
@@ -435,7 +439,9 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                               hintText: ref.l(
                                   (localizations) => localizations.enterHours),
                               onChanged: (value) {
-                                store.changeWorkingHours(value);
+                                final normalizedHours =
+                                    TextNormalizer.normalizeForStorage(value);
+                                store.changeWorkingHours(normalizedHours);
                                 validators.validateWorkingHours(value);
                               },
                               controller: _workingHours,
