@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:sign_in_button/sign_in_button.dart';
 
 import '../../helpers/change_notifiiers.dart';
+import '../../helpers/localization_helper.dart';
 
 class UserLogIn extends StatefulWidget {
   const UserLogIn({
@@ -26,7 +27,7 @@ class _UserLogInState extends State<UserLogIn> {
     Size size = MediaQuery.of(context).size;
 
     return Scaffold(
-    backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: Consumer(builder: (context, ref, child) {
         // refresh() {
         //   return ref.refresh(authStateStraem);
@@ -55,7 +56,7 @@ class _UserLogInState extends State<UserLogIn> {
                   ),
                 ),
                 Text(
-                  'Shop Smart, Shop Local',
+                  ref.l((l) => l.shopSmart) ?? 'Shop Smart, Shop Local',
                   style: TextStyle(
                       fontSize: 30,
                       color: Theme.of(context).colorScheme.onPrimary),
@@ -69,7 +70,8 @@ class _UserLogInState extends State<UserLogIn> {
                 ),
                 SignInButton(
                   Buttons.google,
-                  text: 'Sign up with Google',
+                  text:
+                      ref.l((l) => l.signUpWithGoogle) ?? 'Sign up with Google',
                   onPressed: () async {
                     //  user.changeStoreToken();
 
@@ -81,7 +83,7 @@ class _UserLogInState extends State<UserLogIn> {
                 ),
                 TextButton(
                   child: Text(
-                    'Privacy Policy',
+                    ref.l((l) => l.privacyPolicy) ?? 'Privacy Policy',
                     style: TextStyle(
                         color: Theme.of(context).colorScheme.onPrimary),
                   ),

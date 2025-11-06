@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../Widgets/text_styles.dart';
 import '../../../helpers/streams_providers.dart';
+import '../../../services/optimized_video_player.dart';
 
 class Post extends StatefulWidget {
   const Post({super.key});
@@ -17,6 +18,51 @@ class Post extends StatefulWidget {
 // late VideoPlayerController _videoPlayerController;
 
 class _PostState extends State<Post> {
+  /// Build post media (image or video) with optimized handling
+  Widget _buildPostMedia(QueryDocumentSnapshot doc) {
+    final postVideo = doc['postVideo'] as String?;
+    final postImage = doc['postImage'] as String?;
+
+    // If there's a video, show optimized video player
+    if (postVideo != null && postVideo.isNotEmpty) {
+      return SizedBox(
+        height: 300,
+        child: OptimizedVideoPlayer(
+          videoUrl: postVideo,
+          autoPlay: false,
+          showControls: true,
+          onError: (error) {
+            // Fallback to image if video fails
+            if (postImage != null && postImage.isNotEmpty) {
+              return ExtendedImage.network(postImage);
+            }
+            return Container(
+              height: 200,
+              color: Colors.grey[300],
+              child: const Center(
+                child: Icon(Icons.error, size: 50),
+              ),
+            );
+          },
+        ),
+      );
+    }
+
+    // Show image if no video or video is empty
+    if (postImage != null && postImage.isNotEmpty) {
+      return ExtendedImage.network(postImage);
+    }
+
+    // Fallback if no media
+    return Container(
+      height: 200,
+      color: Colors.grey[300],
+      child: const Center(
+        child: Icon(Icons.image_not_supported, size: 50),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
@@ -72,30 +118,8 @@ class _PostState extends State<Post> {
                               padding: const EdgeInsets.all(8.0),
                               child: Text(value.docs[index]['postContent']),
                             ),
-                            ExtendedImage.network(
-                              value.docs[index]['postImage'],
-                            ),
-                            // value.docs[index]['isVideo']
-                            //     ? ExtendedImage.network(
-                            //         value.docs[index]['videoUrl'],
-                            //       )
-                            //     : Center(
-                            //         child: AspectRatio(
-                            //             aspectRatio:
-                            //                 _videoPlayerController
-                            //                     .value.aspectRatio,
-                            //             child: VideoPlayer(value
-                            //                 .docs[index]['postImage'])
-                            //             // VideoPlayer(
-                            //             //   _controller =
-                            //             //       VideoPlayerController
-                            //             //           .networkUrl(
-                            //             //     Uri.parse(value.docs[index]
-                            //             //         ['postImage']),
-                            //             //   ),
-                            //             // ),
-                            //             ),
-                            //       ),
+                            // Check if post has video content
+                            _buildPostMedia(value.docs[index]),
                             // FloatingActionButton(
                             //   onPressed: () {
                             //     setState(() {
@@ -188,10 +212,3 @@ class _PostState extends State<Post> {
     );
   }
 }
-
-
-
-
-
-
-

@@ -5,14 +5,15 @@ import '../../Models/shopping_feed_model.dart';
 import '../../Widgets/text_styles.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/streams_providers.dart';
-import '../categroise/views/feed.dart';
+import '../categroise/views/enhanced_feed.dart';
 
 class ShoppingFeed extends StatelessWidget {
   const ShoppingFeed({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       // Remove the appBar from Scaffold
       // appBar:  const AdaptiveAppBar(
       //   title: Text('Shopping Feed'),
@@ -30,7 +31,9 @@ class ShoppingFeed extends StatelessWidget {
               return CustomScrollView(
                 slivers: [
                   SliverAppBar(
+                    surfaceTintColor: Theme.of(context).colorScheme.surface,
                     backgroundColor: Theme.of(context).colorScheme.surface,
+                    foregroundColor: Theme.of(context).colorScheme.surface,
                     // expandedHeight: 80,
                     floating: true,
                     snap: true,
@@ -41,7 +44,7 @@ class ShoppingFeed extends StatelessWidget {
                   ),
                   SliverList(
                     delegate: SliverChildBuilderDelegate(
-                      (context, index) => FeedPost(
+                      (context, index) => EnhancedFeedPost(
                         post: posts[index],
                         allPosts: posts,
                         currentIndex: index,

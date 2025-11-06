@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +10,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../Data/fire_store_streams.dart';
 import '../../helpers/change_notifiiers.dart';
+import '../../helpers/localization_helper.dart';
 import '../../helpers/streams_providers.dart';
 import '../../providers/store_porvider.dart';
 import 'near_me/near_me_category_chips.dart';
@@ -28,12 +30,17 @@ class _NearMePageState extends ConsumerState<NearMePage> {
   late final TextEditingController _searchController;
   LatLng? _initialCenter;
   bool _mobileShowList = true;
+  bool _mapDisposed = false;
+  // NOTE: _mapDisposed is used to prevent attempting to drive the
+  // GoogleMaps controller after the widget (or map) has been disposed.
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController();
     _searchController.addListener(() {
+      // Only update provider if widget is still mounted
+      if (!mounted) return;
       ref.read(nearMeProvider.notifier).setSearch(_searchController.text);
     });
 
@@ -47,6 +54,7 @@ class _NearMePageState extends ConsumerState<NearMePage> {
       }
       // Sync selected category from cache to streams provider AFTER first frame
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
         final cachedCat = cache.randomMap?.toString();
         if (cachedCat != null && cachedCat.isNotEmpty && cachedCat != 'All') {
           ref.read(selectedCategoryProvider.notifier).state = cachedCat;
@@ -56,13 +64,119 @@ class _NearMePageState extends ConsumerState<NearMePage> {
           ref.read(nearMeProvider.notifier).setCategory('all');
         }
       });
-    } catch (_) {}
+    } catch (e, st) {
+      if (kDebugMode)
+        debugPrint('near_me.initState: cache load failed: $e\n$st');
+    }
   }
 
   @override
   void dispose() {
-    _searchController.dispose();
+    // Mark disposed first so any async retries stop early
+    _mapDisposed = true;
+
+    try {
+      // Safe dispose of map controller; plugin may throw on some platforms
+      _mapController?.dispose();
+    } catch (e) {
+      if (kDebugMode)
+        debugPrint('near_me.dispose: mapController.dispose failed: $e');
+    }
+    _mapController = null;
+
+    try {
+      _searchController.dispose();
+    } catch (e) {
+      if (kDebugMode)
+        debugPrint('near_me.dispose: searchController.dispose failed: $e');
+    }
+
     super.dispose();
+  }
+
+  /// Helper that retries a map action until the web map view is ready.
+  /// Prevents plugin assertions like "Maps cannot be retrieved before calling buildView!".
+  /// Returns `null` when operation can't be performed (disposed or controller not ready).
+  Future<T?> _runWhenMapReady<T>(
+    Future<T> Function() action, {
+    int retries = 6,
+    Duration delay = const Duration(milliseconds: 250),
+    Duration controllerWaitTimeout = const Duration(milliseconds: 500),
+  }) async {
+    // Quick guard: if widget already disposed, bail out.
+    if (!mounted || _mapDisposed) return null;
+
+    for (var attempt = 0; attempt < retries; attempt++) {
+      try {
+        if (!mounted || _mapDisposed) return null;
+
+        // If concrete controller is present, execute safely.
+        if (_mapController != null) {
+          try {
+            if (!mounted || _mapDisposed) return null;
+            return await action();
+          } catch (e) {
+            // action itself might throw due to plugin; catch and retry.
+            if (kDebugMode)
+              debugPrint(
+                  'near_me._runWhenMapReady: action failed attempt $attempt: $e');
+            if (!mounted || _mapDisposed) return null;
+            await Future.delayed(delay);
+            continue;
+          }
+        }
+
+        // Wait for the completer to complete but with a timeout so we don't block forever.
+        try {
+          await Future.any([
+            _controller.future,
+            Future.delayed(controllerWaitTimeout),
+          ]);
+        } catch (_) {
+          // ignore
+        }
+
+        // Wait for a frame so the underlying platform view can finish building.
+        try {
+          final completer = Completer<void>();
+          WidgetsBinding.instance
+              .addPostFrameCallback((_) => completer.complete());
+          await Future.any([
+            completer.future,
+            Future.delayed(const Duration(milliseconds: 80))
+          ]);
+        } catch (_) {}
+
+        if (!mounted || _mapDisposed) return null;
+
+        if (_mapController != null) {
+          try {
+            return await action();
+          } catch (e) {
+            if (kDebugMode)
+              debugPrint(
+                  'near_me._runWhenMapReady: action failed after controller ready: $e');
+            if (!mounted || _mapDisposed) return null;
+            await Future.delayed(delay);
+            continue;
+          }
+        }
+
+        // Controller still not ready - wait and retry.
+        await Future.delayed(delay);
+      } catch (e, st) {
+        // Unexpected exception in helper - don't crash the app. Retry unless disposed.
+        if (kDebugMode)
+          debugPrint('near_me._runWhenMapReady: unexpected error: $e\n$st');
+        if (!mounted || _mapDisposed) return null;
+        await Future.delayed(delay);
+      }
+    }
+
+    // Final: couldn't get controller or action failed repeatedly.
+    if (kDebugMode)
+      debugPrint('near_me._runWhenMapReady: giving up after $retries attempts');
+    return null;
   }
 
   @override
@@ -123,7 +237,7 @@ class _NearMePageState extends ConsumerState<NearMePage> {
           bottom: 24,
           child: FloatingActionButton.small(
             onPressed: _centerOnUser,
-            tooltip: 'Locate me',
+            tooltip: ref.l((l) => l.locateMe) ?? 'Locate me',
             child: const Icon(Icons.my_location),
           ),
         ),
@@ -148,7 +262,10 @@ class _NearMePageState extends ConsumerState<NearMePage> {
               final cache = ref.read(cacheState);
               cache.chanageRandomMap(cat);
               cache.routeSates();
-            } catch (_) {}
+            } catch (e) {
+              if (kDebugMode)
+                debugPrint('near_me.onCategoryChange cache update failed: $e');
+            }
           },
         ),
       ],
@@ -225,7 +342,8 @@ class _NearMePageState extends ConsumerState<NearMePage> {
               decoration: InputDecoration(
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                hintText: 'Search stores, categories, locations',
+                hintText: ref.l((l) => l.searchStoresHint) ??
+                    'Search stores, categories, locations',
                 prefixIcon:
                     Icon(Icons.search, color: theme.colorScheme.primary),
                 border: InputBorder.none,
@@ -233,7 +351,7 @@ class _NearMePageState extends ConsumerState<NearMePage> {
             ),
           ),
           IconButton(
-            tooltip: 'Locate me',
+            tooltip: ref.l((l) => l.locateMe) ?? 'Locate me',
             onPressed: _centerOnUser,
             icon: const Icon(Icons.my_location),
           ),
@@ -277,17 +395,39 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                 title: Text(d['businessName'] ?? ''),
                 subtitle: Text(d['businesaddress'] ?? ''),
                 onTap: () async {
+                  // early bail if disposed
+                  if (!mounted) return;
+
                   _searchController.text = d['businessName'] ?? '';
                   ref
                       .read(nearMeProvider.notifier)
                       .setSearch(_searchController.text);
-                  await _mapController?.animateCamera(
-                    CameraUpdate.newLatLngZoom(
-                      LatLng((d['latitude'] as num).toDouble(),
-                          (d['longitude'] as num).toDouble()),
-                      17,
-                    ),
-                  );
+                  try {
+                    // Attempt to animate the camera safely; ignore if controller isn't ready
+                    await _runWhenMapReady(() async {
+                      if (!mounted || _mapDisposed || _mapController == null)
+                        return;
+                      try {
+                        return await _mapController!.animateCamera(
+                          CameraUpdate.newLatLngZoom(
+                            LatLng((d['latitude'] as num).toDouble(),
+                                (d['longitude'] as num).toDouble()),
+                            17,
+                          ),
+                        );
+                      } catch (e) {
+                        if (kDebugMode)
+                          debugPrint(
+                              'near_me.search tap animateCamera failed: $e');
+                        return;
+                      }
+                    });
+                  } catch (e) {
+                    if (kDebugMode)
+                      debugPrint(
+                          'near_me.search tap _runWhenMapReady threw: $e');
+                  }
+
                   _updateCacheWithDoc(d);
                   _showStoreSheet(d);
                 },
@@ -309,13 +449,16 @@ class _NearMePageState extends ConsumerState<NearMePage> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             alignment: Alignment.centerLeft,
             child: SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: true, label: Text('List')),
-                ButtonSegment(value: false, label: Text('Map')),
+              segments: [
+                ButtonSegment(
+                    value: true, label: Text(ref.l((l) => l.list) ?? 'List')),
+                ButtonSegment(
+                    value: false, label: Text(ref.l((l) => l.map) ?? 'Map')),
               ],
               selected: {_mobileShowList},
               onSelectionChanged: (set) {
                 if (set.isNotEmpty) {
+                  if (!mounted) return;
                   setState(() => _mobileShowList = set.first);
                 }
               },
@@ -342,7 +485,10 @@ class _NearMePageState extends ConsumerState<NearMePage> {
             alignment: Alignment.topLeft,
             child: SizedBox(
               width: 380,
-              child: Expanded(child: _buildSideList(theme, state)),
+              // Expanded cannot be used here because its parent is not a Flex.
+              // Provide the side list directly; the surrounding Flexible/Align
+              // will handle sizing.
+              child: _buildSideList(theme, state),
             ),
           ),
         ),
@@ -390,11 +536,13 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                 !addr.contains(q)) {
               continue;
             }
+            final lat = (d['latitude'] as num?)?.toDouble();
+            final lng = (d['longitude'] as num?)?.toDouble();
+            if (lat == null || lng == null) continue;
             markers.add(
               Marker(
                 markerId: MarkerId(d.id),
-                position: LatLng((d['latitude'] as num).toDouble(),
-                    (d['longitude'] as num).toDouble()),
+                position: LatLng(lat, lng),
                 onTap: () {
                   _updateCacheWithDoc(d);
                   _showStoreSheet(d);
@@ -414,27 +562,59 @@ class _NearMePageState extends ConsumerState<NearMePage> {
           myLocationButtonEnabled: true,
           padding: mapPadding,
           onMapCreated: (c) {
+            // Map has been created; clear disposed flag and keep a reference.
+            _mapDisposed = false;
             _mapController = c;
-            if (!_controller.isCompleted) _controller.complete(c);
+            try {
+              if (!_controller.isCompleted) _controller.complete(c);
+            } catch (e) {
+              // ignore; completing twice can throw - safe to ignore.
+            }
+
+            // If we have an initial center, attempt a safe camera move via helper.
             if (_initialCenter != null) {
-              _mapController!.moveCamera(
-                CameraUpdate.newCameraPosition(
-                  CameraPosition(target: _initialCenter!, zoom: 15),
-                ),
-              );
+              // don't await here (onMapCreated callback) but use helper which will
+              // short-circuit if widget disposed.
+              _runWhenMapReady(() async {
+                if (!mounted || _mapDisposed || _mapController == null) return;
+                try {
+                  return await _mapController!.moveCamera(
+                    CameraUpdate.newCameraPosition(
+                      CameraPosition(target: _initialCenter!, zoom: 15),
+                    ),
+                  );
+                } catch (e) {
+                  if (kDebugMode)
+                    debugPrint('near_me.onMapCreated moveCamera failed: $e');
+                  return;
+                }
+              });
             }
           },
           onCameraIdle: () async {
-            if (_mapController == null) return;
-            final b = await _mapController!.getVisibleRegion();
-            final center = LatLng(
-              (b.northeast.latitude + b.southwest.latitude) / 2,
-              (b.northeast.longitude + b.southwest.longitude) / 2,
-            );
-            final zoom = await _mapController!.getZoomLevel();
-            ref
-                .read(nearMeProvider.notifier)
-                .setMapViewport(bounds: b, center: center, zoom: zoom);
+            try {
+              final b = await _runWhenMapReady(
+                  () => _mapController!.getVisibleRegion());
+              if (b == null) return;
+
+              final center = LatLng(
+                (b.northeast.latitude + b.southwest.latitude) / 2,
+                (b.northeast.longitude + b.southwest.longitude) / 2,
+              );
+
+              final zoom =
+                  await _runWhenMapReady(() => _mapController!.getZoomLevel());
+              if (zoom == null) return;
+
+              // Guard provider/UI updates behind `mounted` to avoid setState-after-dispose
+              if (!mounted) return;
+              ref
+                  .read(nearMeProvider.notifier)
+                  .setMapViewport(bounds: b, center: center, zoom: zoom);
+            } catch (e) {
+              if (kDebugMode) debugPrint('near_me.onCameraIdle error: $e');
+              // ignore errors from the map plugin during camera idle handling.
+            }
           },
           markers: markers,
         );
@@ -466,10 +646,11 @@ class _NearMePageState extends ConsumerState<NearMePage> {
             children: [
               const Icon(Icons.storefront),
               const SizedBox(width: 8),
-              Text('Stores', style: theme.textTheme.titleMedium),
+              Text(ref.l((l) => l.storesLabel) ?? 'Stores',
+                  style: theme.textTheme.titleMedium),
               const Spacer(),
               IconButton(
-                tooltip: 'Refresh',
+                tooltip: ref.l((l) => l.refresh) ?? 'Refresh',
                 icon: const Icon(Icons.refresh),
                 onPressed: () async {
                   try {
@@ -481,9 +662,13 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                     cache.chanageLat(0);
                     cache.chanageLng(0);
                     await cache.routeSates();
-                  } catch (_) {}
+                  } catch (e) {
+                    if (kDebugMode)
+                      debugPrint('near_me.refresh cache.routeSates failed: $e');
+                  }
 
                   // Reset providers and UI state
+                  if (!mounted) return;
                   ref.read(selectedCategoryProvider.notifier).state =
                       null; // All
                   ref.read(nearMeProvider.notifier).setCategory('all');
@@ -538,24 +723,44 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                 }).toList();
               }
               if (docs.isEmpty) {
-                return const Center(child: Text('No stores match your search'));
+                return Center(
+                    child: Text(ref.l((l) => l.noStoresMatchYourSearch) ??
+                        'No stores match your search'));
               }
               return NearMeStoreList(
                 stores: docs,
                 selectedStoreId: state.selectedStoreId,
                 onTapStore: (doc) async {
+                  if (!mounted) return;
                   ref.read(nearMeProvider.notifier).selectStore(doc.id);
                   _updateCacheWithDoc(doc);
-                  await _mapController?.animateCamera(
-                    CameraUpdate.newLatLngZoom(
-                      LatLng((doc['latitude'] as num).toDouble(),
-                          (doc['longitude'] as num).toDouble()),
-                      17,
-                    ),
-                  );
+                  try {
+                    await _runWhenMapReady(() async {
+                      if (!mounted || _mapDisposed || _mapController == null)
+                        return;
+                      try {
+                        return await _mapController!.animateCamera(
+                          CameraUpdate.newLatLngZoom(
+                            LatLng((doc['latitude'] as num).toDouble(),
+                                (doc['longitude'] as num).toDouble()),
+                            17,
+                          ),
+                        );
+                      } catch (e) {
+                        if (kDebugMode)
+                          debugPrint(
+                              'near_me.sideList animateCamera failed: $e');
+                        return;
+                      }
+                    });
+                  } catch (e) {
+                    if (kDebugMode)
+                      debugPrint('near_me.sideList _runWhenMapReady threw: $e');
+                  }
                   _showStoreSheet(doc);
                 },
                 onViewProfile: (doc) {
+                  if (!mounted) return;
                   _updateCacheWithDoc(doc);
                   context.push('/ProfileView');
                 },
@@ -582,11 +787,16 @@ class _NearMePageState extends ConsumerState<NearMePage> {
       if (d.data().containsKey('photoUrl')) {
         cache.chanagePhotoUrl(d['photoUrl']);
       }
+      // routeSates may be async; call but don't block callers - handle internally
       cache.routeSates();
-    } catch (_) {}
+    } catch (e) {
+      if (kDebugMode) debugPrint('near_me._updateCacheWithDoc failed: $e');
+    }
   }
 
   void _showStoreSheet(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    // Use the Scaffold/BuildContext at the time of call; the modal's context is separate.
+    if (!mounted) return;
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -628,13 +838,32 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: () async {
+                    // The modal's context is valid here; navigator.pop will close it.
                     Navigator.of(context).pop();
                     final lat = (doc['latitude'] as num?)?.toDouble();
                     final lng = (doc['longitude'] as num?)?.toDouble();
                     if (lat != null && lng != null) {
-                      await _mapController?.animateCamera(
-                        CameraUpdate.newLatLngZoom(LatLng(lat, lng), 17),
-                      );
+                      try {
+                        await _runWhenMapReady(() async {
+                          if (!mounted ||
+                              _mapDisposed ||
+                              _mapController == null) return;
+                          try {
+                            return await _mapController!.animateCamera(
+                              CameraUpdate.newLatLngZoom(LatLng(lat, lng), 17),
+                            );
+                          } catch (e) {
+                            if (kDebugMode)
+                              debugPrint(
+                                  'near_me.viewOnMap animateCamera failed: $e');
+                            return;
+                          }
+                        });
+                      } catch (e) {
+                        if (kDebugMode)
+                          debugPrint(
+                              'near_me.viewOnMap _runWhenMapReady threw: $e');
+                      }
                     }
                   },
                   child: const Text('View on Map'),
@@ -646,7 +875,10 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                 child: OutlinedButton(
                   onPressed: () {
                     Navigator.of(context).pop();
-                    context.push('/ProfileView');
+                    // push profile only if still mounted
+                    if (mounted) {
+                      context.push('/ProfileView');
+                    }
                   },
                   child: const Text('Store Profile'),
                 ),
@@ -666,11 +898,30 @@ class _NearMePageState extends ConsumerState<NearMePage> {
       final lat = cache.lat;
       final lng = cache.lng;
       if (lat != 0 && lng != 0) {
-        await _mapController?.animateCamera(
-          CameraUpdate.newLatLngZoom(LatLng(lat, lng), 16),
-        );
-        ref.read(nearMeProvider.notifier).setUserLocation(LatLng(lat, lng));
+        try {
+          await _runWhenMapReady(() async {
+            if (!mounted || _mapDisposed || _mapController == null) return;
+            try {
+              return await _mapController!.animateCamera(
+                CameraUpdate.newLatLngZoom(LatLng(lat, lng), 16),
+              );
+            } catch (e) {
+              if (kDebugMode)
+                debugPrint('near_me._centerOnUser animateCamera failed: $e');
+              return;
+            }
+          });
+        } catch (e) {
+          if (kDebugMode)
+            debugPrint('near_me._centerOnUser _runWhenMapReady threw: $e');
+        }
+
+        if (mounted) {
+          ref.read(nearMeProvider.notifier).setUserLocation(LatLng(lat, lng));
+        }
       }
-    } catch (_) {}
+    } catch (e) {
+      if (kDebugMode) debugPrint('near_me._centerOnUser failed: $e');
+    }
   }
 }

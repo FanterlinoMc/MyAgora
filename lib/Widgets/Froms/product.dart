@@ -7,6 +7,7 @@ import 'package:responsive_framework/responsive_framework.dart';
 
 import '../../helpers/app_logger.dart';
 import '../../helpers/change_notifiiers.dart';
+import '../../helpers/localization_helper.dart';
 import '../../helpers/media_uploader.dart';
 import '../../helpers/streams_providers.dart';
 import '../../helpers/text_normalizer.dart';
@@ -14,7 +15,6 @@ import '../../providers/validator_provider.dart';
 import '../button.dart';
 import '../product_drop.dart';
 import '../text_filed.dart';
-import '../text_styles.dart';
 
 class AddProduct extends StatefulWidget {
   final dynamic storeInfo;
@@ -56,7 +56,7 @@ class _ProductState extends State<AddProduct> {
         validators.isQuantityValid;
   }
 
-  void _showFeedback(String message, bool isSuccess) {
+  void _showFeedback(String message, bool isSuccess, {String? dismissLabel}) {
     setState(() {
       _feedbackMessage = message;
       _isSuccess = isSuccess;
@@ -74,7 +74,7 @@ class _ProductState extends State<AddProduct> {
           borderRadius: BorderRadius.circular(8),
         ),
         action: SnackBarAction(
-          label: 'Dismiss',
+          label: dismissLabel ?? 'Dismiss',
           textColor: Colors.white,
           onPressed: () {
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -98,7 +98,9 @@ class _ProductState extends State<AddProduct> {
           return productType.when(
             data: (QuerySnapshot value) {
               if (value.docs.isEmpty) {
-                return const Text('No products available');
+                return Text(ref.l(
+                        (localizations) => localizations.noProductsAvailable) ??
+                    'No products available');
               }
 
               return Center(
@@ -115,19 +117,15 @@ class _ProductState extends State<AddProduct> {
                   ).value,
                   child: CustomScrollView(
                     slivers: [
-                      const AdaptiveSliverAppBar(
-                        title: Text('Add Product'),
+                      AdaptiveSliverAppBar(
+                        title: Text(ref.l(
+                                (localizations) => localizations.addProduct) ??
+                            'Add Product'),
                       ),
                       SliverList(
                         delegate: SliverChildListDelegate([
                           Column(
                             children: <Widget>[
-                              Text(
-                                'Add Product',
-                                style: headingLarge.copyWith(
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                              ),
                               const SizedBox(height: 15),
                               MyTextfiled(
                                 color: validators.isProductNameValid
@@ -136,8 +134,12 @@ class _ProductState extends State<AddProduct> {
                                 validator: (value) =>
                                     validators.validateProductName(value!),
                                 maxLength: 30,
-                                labelText: 'Name',
-                                hintText: 'Name',
+                                labelText: ref.l((localizations) =>
+                                        localizations.productName) ??
+                                    'Name',
+                                hintText: ref.l((localizations) =>
+                                        localizations.productName) ??
+                                    'Name',
                                 controller: _name,
                                 onChanged: (value) {
                                   final normalizedName =
@@ -151,8 +153,12 @@ class _ProductState extends State<AddProduct> {
                                     : Theme.of(context).colorScheme.error,
                                 validator: (value) =>
                                     validators.validateDescription(value!),
-                                labelText: 'Description',
-                                hintText: 'Enter product description',
+                                labelText: ref.l((localizations) =>
+                                        localizations.productDescription) ??
+                                    'Description',
+                                hintText: ref.l((localizations) =>
+                                        localizations.enterDescription) ??
+                                    'Enter product description',
                                 controller: _description,
                                 onChanged: (value) {
                                   final normalizedDescription =
@@ -171,8 +177,12 @@ class _ProductState extends State<AddProduct> {
                                 controller: _price,
                                 onChanged: (value) =>
                                     product.changePrice(value),
-                                labelText: 'Price',
-                                hintText: 'Enter price',
+                                labelText: ref.l((localizations) =>
+                                        localizations.price) ??
+                                    'Price',
+                                hintText: ref.l((localizations) =>
+                                        localizations.enterPrice) ??
+                                    'Enter price',
                               ),
                               MyTextfiled(
                                 color: validators.isQuantityValid
@@ -184,8 +194,12 @@ class _ProductState extends State<AddProduct> {
                                 controller: _quantity,
                                 onChanged: (value) =>
                                     product.changeQuantity(value),
-                                labelText: 'Quantity',
-                                hintText: 'Enter quantity',
+                                labelText: ref.l((localizations) =>
+                                        localizations.quantity) ??
+                                    'Quantity',
+                                hintText: ref.l((localizations) =>
+                                        localizations.enterQuantity) ??
+                                    'Enter quantity',
                               ),
                               const ProDrop(),
 
@@ -193,7 +207,9 @@ class _ProductState extends State<AddProduct> {
                               // Offer toggle and input
                               SwitchListTile(
                                 contentPadding: EdgeInsets.zero,
-                                title: const Text('Create Offer'),
+                                title: Text(ref.l((localizations) =>
+                                        localizations.createOffer) ??
+                                    'Create Offer'),
                                 value: _hasOffer,
                                 onChanged: (val) {
                                   setState(() => _hasOffer = val);
@@ -201,8 +217,11 @@ class _ProductState extends State<AddProduct> {
                               ),
                               if (_hasOffer)
                                 MyTextfiled(
-                                  labelText: 'Offer Details',
-                                  hintText:
+                                  labelText: ref.l((localizations) =>
+                                          localizations.offerDetails) ??
+                                      'Offer Details',
+                                  hintText: ref.l((localizations) =>
+                                          localizations.describeOfferHint) ??
                                       'Describe your offer (e.g., 20% off)',
                                   controller: _offerController,
                                   maxLines: 2,
@@ -271,7 +290,9 @@ class _ProductState extends State<AddProduct> {
                                                 .colorScheme
                                                 .error),
                                         label: Text(
-                                          'Remove Image',
+                                          ref.l((localizations) =>
+                                                  localizations.remove) ??
+                                              'Remove',
                                           style: TextStyle(
                                               color: Theme.of(context)
                                                   .colorScheme
@@ -287,7 +308,13 @@ class _ProductState extends State<AddProduct> {
                                 // color: _validateForm(validators)
                                 // ? Colors.green
                                 // : appBarColor,
-                                name: _isLoading ? 'Saving...' : 'Save Product',
+                                name: _isLoading
+                                    ? (ref.l((localizations) =>
+                                            localizations.savingProduct) ??
+                                        'Saving...')
+                                    : (ref.l((localizations) =>
+                                            localizations.addProduct) ??
+                                        'Save Product'),
                                 onPressed: _isLoading
                                     ? null
                                     : () async {
@@ -300,12 +327,15 @@ class _ProductState extends State<AddProduct> {
                                           try {
                                             await _handleSubmit(product);
                                             _showFeedback(
-                                                'Product saved successfully!',
+                                                ref.l((localizations) =>
+                                                        localizations
+                                                            .productSavedSuccessfully) ??
+                                                    'Product saved successfully!',
                                                 true);
                                             _clearForm();
                                           } catch (e) {
                                             _showFeedback(
-                                                'Error saving product: ${e.toString()}',
+                                                '${ref.l((localizations) => localizations.error) ?? 'Error'}: ${e.toString()}',
                                                 false);
                                           } finally {
                                             setState(() {
@@ -314,7 +344,10 @@ class _ProductState extends State<AddProduct> {
                                           }
                                         } else {
                                           _showFeedback(
-                                              'Please fill all required fields correctly',
+                                              ref.l((localizations) =>
+                                                      localizations
+                                                          .fillFields) ??
+                                                  'Please fill all required fields correctly',
                                               false);
                                         }
                                       },
@@ -327,7 +360,9 @@ class _ProductState extends State<AddProduct> {
                                       const CircularProgressIndicator(),
                                       const SizedBox(height: 8),
                                       Text(
-                                        'Saving product...',
+                                        ref.l((localizations) =>
+                                                localizations.savingProduct) ??
+                                            'Saving product...',
                                         style: TextStyle(
                                           color: Theme.of(context)
                                               .colorScheme
@@ -362,8 +397,12 @@ class _ProductState extends State<AddProduct> {
               );
             },
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, __) =>
-                const Center(child: Text('Error loading products')),
+            error: (_, __) => Center(
+                child: Text(
+                    ref.l((localizations) => localizations.errorLoading) ??
+                        'Error loading data',
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.error))),
           );
         },
       ),

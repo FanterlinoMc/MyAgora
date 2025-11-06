@@ -56,22 +56,28 @@ class _MapDialogState extends ConsumerState<MapDialog> {
 
       if (placemarks.isNotEmpty) {
         Placemark place = placemarks[0];
-        setState(() {
-          _selectedAddress =
-              '${place.street}, ${place.subLocality}, ${place.locality}, ${place.administrativeArea}, ${place.country}';
-        });
+        if (mounted) {
+          setState(() {
+            _selectedAddress =
+                '${place.street}, ${place.subLocality}, ${place.locality}, ${place.administrativeArea}, ${place.country}';
+          });
+        }
       } else {
+        if (mounted) {
+          setState(() {
+            _selectedAddress = ref.l((localizations) =>
+                localizations.addressNotFound ?? 'Address not found');
+          });
+        }
+      }
+    } catch (e) {
+      AppLogger.debug('Error getting address: $e');
+      if (mounted) {
         setState(() {
           _selectedAddress = ref.l((localizations) =>
               localizations.addressNotFound ?? 'Address not found');
         });
       }
-    } catch (e) {
-      AppLogger.debug('Error getting address: $e');
-      setState(() {
-        _selectedAddress = ref.l((localizations) =>
-            localizations.addressNotFound ?? 'Address not found');
-      });
     }
   }
 

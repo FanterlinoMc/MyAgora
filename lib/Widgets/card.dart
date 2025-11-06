@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 
 class CloudCard extends StatefulWidget {
   final Widget child;
+  final double? height;
   // final Function? onTap;
   const CloudCard({
     super.key,
     required this.child,
+    this.height,
   });
 
   @override
@@ -61,7 +63,7 @@ class _CloudCardState extends State<CloudCard> {
             splashColor: theme.colorScheme.onSurface,
             highlightColor: theme.colorScheme.surface,
             // onTap: widget.onTap,
-            child: widget.child,
+            child: SizedBox(height: widget.height, child: widget.child),
           ),
         ),
       ),

@@ -12,6 +12,19 @@ class AppLocalizations {
   String get loginMessage => _translate('loginMessage');
   String get cancel => _translate('cancel');
   String get loginSignUp => _translate('loginSignUp');
+  String get addPost => _translate('addPost');
+  String get preview => _translate('preview');
+  String get signUpWithGoogle => _translate('signUpWithGoogle');
+  String get pleaseEnterDescription => _translate('pleaseEnterDescription');
+  String get pleaseSelectMedia => _translate('pleaseSelectMedia');
+  String get postCreatedSuccessfully => _translate('postCreatedSuccessfully');
+  String get errorCreatingPost => _translate('errorCreatingPost');
+  String get discoverStores => _translate('discoverStores');
+  String get storesAvailableCount => _translate('storesAvailableCount');
+  String get loadingStores => _translate('loadingStores');
+  String get errorLoadingStores => _translate('errorLoadingStores');
+  String get open => _translate('open');
+  String get closed => _translate('closed');
 
   static final _localizedValues = {
     'en': {
@@ -30,6 +43,7 @@ class AppLocalizations {
       'customerButton': 'Customer',
       'storeOwnerButton': 'Store Owner',
       'shopSmart': 'Shop Smart, Shop Local',
+      'signUpWithGoogle': 'Sign up with Google',
       'addProduct': 'Add Product',
       'editProduct': 'Edit Product',
       'productName': 'Product Name',
@@ -39,6 +53,11 @@ class AppLocalizations {
       'enterPrice': 'Enter Price',
       'quantity': 'Quantity',
       'enterQuantity': 'Enter Quantity',
+      'createOffer': 'Create Offer',
+      'offerDetails': 'Offer Details',
+      'describeOfferHint': 'Describe your offer (e.g., 20% off)',
+      'remove': 'Remove',
+      'productSavedSuccessfully': 'Product saved successfully!',
       'visitStore': 'Visit Store',
       'addToCart': 'Add to Cart',
       'checkout': 'Checkout',
@@ -46,6 +65,7 @@ class AppLocalizations {
       'fillFields': 'Please fill in all fields',
       'businessPhone': 'Business Phone',
       'businessName': 'Business Name',
+      'enterbusinessdetails': 'Enter your business details',
       'enterPhone': 'Enter Phone',
       'businessAddress': 'Business Address',
       'enterAddress': 'Enter Address',
@@ -97,6 +117,35 @@ class AppLocalizations {
       'noImage': 'No Image',
       'appTitle': 'CloudeStorez',
       'searchHint': 'Search for products, brands, categories...',
+      // near_me page specific
+      'searchStoresHint': 'Search stores, categories, locations',
+      'discoverStores': 'Discover Stores',
+      'storesAvailableCount': '{count} stores available',
+      'loadingStores': 'Loading stores...',
+      'errorLoadingStores': 'Error loading stores',
+      'open': 'Open',
+      'closed': 'Closed',
+
+      'list': 'List',
+      'map': 'Map',
+      'storesLabel': 'Stores',
+      'noStoresShort': 'No stores',
+      'noStoresMatchYourSearch': 'No stores match your search',
+      'locateMe': 'Locate me',
+      'storeProfile': 'Store Profile',
+      // enhanced_feed specific
+      'commentsComingSoon': 'Comments coming soon',
+      'shareComingSoon': 'Share coming soon',
+      'liked': 'Liked!',
+      'moreOptionsComingSoon': 'More options coming soon',
+      'youAreOffline': 'You are offline',
+      'offlineConnectMessage': 'Connect to the internet to view videos',
+      'retryConnection': 'Retry Connection',
+      'backToFeed': 'Back to Feed',
+      'loadingOptimizedVideo': 'Loading optimized video...',
+      'videoFailedToPlay': 'Video failed to play',
+      'originalAudio': 'Original Audio',
+      'follow': 'Follow',
       'nearbyStores': 'Nearby Stores',
       'storeDetails': 'Store Details',
       'retry': 'Retry',
@@ -190,10 +239,22 @@ class AppLocalizations {
       'confirmedAddress': 'Confirmed Address',
       'estimatedDistance': 'Estimated Distance',
       'active': 'Active',
+      // Theme / settings helpers
+      'system': 'System',
+      'light': 'Light',
+      'dark': 'Dark',
+      'resetLanguageToDevice': 'Reset Language to Device',
+      'reset': 'Reset',
       // duplicates removed (defined above)
       'addProducts': 'Add Products',
       'editProfile': 'Edit Profile',
       'post': 'Post',
+      'addPost': 'Add Post',
+      'preview': 'Preview',
+      'pleaseEnterDescription': 'Please enter a description',
+      'pleaseSelectMedia': 'Please select an image or video',
+      'postCreatedSuccessfully': 'Post created successfully!',
+      'errorCreatingPost': 'Error creating post: {error}',
       'signIn': 'Sign In',
       'manageYourBusinessAndProducts': 'Manage your business and products',
       'discoverAndShopAmazingProducts': 'Discover and shop amazing products',
@@ -233,6 +294,7 @@ class AppLocalizations {
           'You have already placed an order for this product.',
       'failedToPlaceOrder': 'Failed to place order. Please try again.',
       'errorPlacingOrder': 'Error placing order. Please try again.',
+      // settings page (keys are defined elsewhere to avoid duplicates)
       'gettingCurrentLocation': 'Getting your current location...',
       'locationFound': 'Location found: {address}',
       'failedToGetLocation':
@@ -247,8 +309,16 @@ class AppLocalizations {
           'Order #{orderNumber} placed successfully!',
       'totalAmountEGP': 'Total Amount: {amount} EGP',
       'productPriceLabel': 'Product Price',
+      'updateStore': 'Update Store',
+      'imageUploadFailed': 'Image upload failed. Please try again.',
+      'storeUpdatedSuccessfully': 'Store updated successfully!',
+      'noChangesToUpdate': 'No changes to update.',
+      'failedToUpdateProduct': 'Failed to update product: {error}',
+      'incompleteProductData': 'Incomplete product data!',
+      'missingFieldsLabel': 'Missing: {fields}',
+      'saveProduct': 'Save Product',
       'notificationTypes': 'Notification Types',
-      'remove': 'Remove',
+      //'remove': 'Remove',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بكم في CloudeStorez — حيث يتألق متجركم!',
@@ -266,6 +336,7 @@ class AppLocalizations {
       'customerButton': 'عميل',
       'storeOwnerButton': 'صاحب متجر',
       'shopSmart': 'تسوق بذكاء، تسوق محلياً',
+      'signUpWithGoogle': 'التسجيل باستخدام جوجل',
       'addProduct': 'إضافة منتج',
       'editProduct': 'تعديل المنتج',
       'productName': 'الاسم',
@@ -276,6 +347,19 @@ class AppLocalizations {
       'enterPrice': 'أدخل السعر',
       'quantity': 'الكمية',
       'enterQuantity': 'أدخل الكمية',
+      'createOffer': 'إنشاء عرض',
+      'offerDetails': 'تفاصيل العرض',
+      'updateStore': 'تحديث المتجر',
+      'imageUploadFailed': 'فشل تحميل الصورة. يرجى المحاولة مرة أخرى.',
+      'storeUpdatedSuccessfully': 'تم تحديث المتجر بنجاح!',
+      'noChangesToUpdate': 'لا توجد تغييرات للتحديث.',
+      'failedToUpdateProduct': 'فشل في تحديث المنتج: {error}',
+      'incompleteProductData': 'بيانات المنتج غير مكتملة!',
+      'missingFieldsLabel': 'مفقود: {fields}',
+      'saveProduct': 'حفظ المنتج',
+      'describeOfferHint': 'صف عرضك (مثال: خصم 20%)',
+      'remove': 'إزالة',
+      'productSavedSuccessfully': 'تم حفظ المنتج بنجاح!',
       'visitStore': 'زيارة المتجر',
       'addToCart': 'أضف إلى السلة',
       'checkout': 'الدفع',
@@ -285,6 +369,8 @@ class AppLocalizations {
       'enterPhone': 'أدخل رقم الهاتف',
       'businessAddress': 'عنوان العمل',
       'enterAddress': 'أدخل عنوان العمل',
+      'enter business details': 'أدخل تفاصيل العمل',
+      'enterbusinessdetails': 'أدخل تفاصيل العمل',
       'city': 'المدينة',
       'enterCity': 'أدخل اسم المدينة',
       'workingHours': 'ساعات العمل',
@@ -330,6 +416,28 @@ class AppLocalizations {
       'noImage': 'لا توجد صورة',
       'appTitle': 'Clowdstores',
       'searchHint': 'ابحث عن المتاجر القريبة...',
+      // near_me page specific
+      'searchStoresHint': 'ابحث عن المتاجر والفئات والمواقع',
+      'list': 'قائمة',
+      'map': 'خريطة',
+      'storesLabel': 'المتاجر',
+      'noStoresShort': 'لا توجد متاجر',
+      'noStoresMatchYourSearch': 'لا توجد متاجر تطابق بحثك',
+      'locateMe': 'تحديد موقعي',
+      'storeProfile': 'ملف المتجر',
+      // enhanced_feed specific
+      'commentsComingSoon': 'التعليقات قادمة قريبًا',
+      'shareComingSoon': 'المشاركة قادمة قريبًا',
+      'liked': 'تم الإعجاب!',
+      'moreOptionsComingSoon': 'المزيد من الخيارات قادمة قريبًا',
+      'youAreOffline': 'أنت بدون اتصال',
+      'offlineConnectMessage': 'اتصل بالإنترنت لمشاهدة الفيديوهات',
+      'retryConnection': 'إعادة محاولة الاتصال',
+      'backToFeed': 'العودة إلى الموجز',
+      'loadingOptimizedVideo': 'جارٍ تحميل الفيديو المحسّن...',
+      'videoFailedToPlay': 'فشل تشغيل الفيديو',
+      'originalAudio': 'الصوت الأصلي',
+      'follow': 'متابعة',
       'searcProducthHint': 'ابحث عن المنتجات القريبة...',
       'nearbyStores': 'المتاجر القريبة',
       'storeDetails': 'تفاصيل المتجر',
@@ -394,15 +502,13 @@ class AppLocalizations {
       'welcomeUser': 'مرحباً، {userName}!',
       'signInError': 'خطأ في تسجيل الدخول: {error}',
       'noProductsAvailable': 'لا توجد منتجات متاحة',
-      'imageUploadFailed': 'فشل تحميل الصورة. يرجى المحاولة مرة أخرى.',
       'nameRequired': 'الاسم مطلوب.',
       'priceRequired': 'السعر مطلوب.',
       'priceValidNumber': 'يجب أن يكون السعر رقماً صحيحاً.',
       'quantityValidInteger': 'يجب أن تكون الكمية رقماً صحيحاً.',
       'noProductDataFound': 'لم يتم العثور على بيانات المنتج.',
       'fillMissingInfo': 'املأ المعلومات المفقودة',
-      'storeUpdatedSuccessfully': 'تم تحديث المتجر بنجاح!',
-      'noChangesToUpdate': 'لا توجد تغييرات للتحديث.',
+      // localized earlier
       'savingBusinessDetails': 'جاري حفظ تفاصيل عملك...',
       'businessSavedSuccessfully': 'تم حفظ العمل بنجاح!',
       'signedOutSuccessfully': 'تم تسجيل الخروج بنجاح',
@@ -451,7 +557,7 @@ class AppLocalizations {
       'itemRemovedFromCart': 'تم إزالة العنصر من سلة التسوق',
       'failedToRemoveItem': 'فشل في إزالة العنصر من سلة التسوق',
       'cartEmpty': 'سلة التسوق فارغة',
-      'remove': 'إزالة',
+      //'remove': 'إزالة',
       'totalItems': 'إجمالي العناصر:',
       'totalPrice': 'إجمالي السعر:',
       'errorView': 'عرض الخطأ',
@@ -566,6 +672,11 @@ class AppLocalizations {
       'confirmedAddress': 'العنوان المؤكد',
       'estimatedDistance': 'المسافة المقدرة',
       'active': 'نشط',
+      // Theme / settings helpers
+      'system': 'النظام',
+      'light': 'فاتح',
+      'dark': 'داكن',
+      'resetLanguageToDevice': 'إعادة تعيين اللغة إلى لغة الجهاز',
       'noProductStreamAvailable': 'لا يوجد تدفق منتجات متاح',
       'tryAdjustingYourSearch': 'حاول تعديل بحثك',
       'addProducts': 'إضافة منتجات',
@@ -591,6 +702,7 @@ class AppLocalizations {
       'youHaveAlreadyPlacedOrderForProduct': 'لقد قمت بالفعل بطلب هذا المنتج.',
       'failedToPlaceOrder': 'فشل في تقديم الطلب. يرجى المحاولة مرة أخرى.',
       'errorPlacingOrder': 'خطأ في تقديم الطلب. يرجى المحاولة مرة أخرى.',
+      // (removed duplicate settings/theme entries)
       'gettingCurrentLocation': 'جاري الحصول على موقعك الحالي...',
       'locationFound': 'تم العثور على الموقع: {address}',
       'failedToGetLocation':
@@ -631,10 +743,45 @@ class AppLocalizations {
   String get productName => _translate('productName');
   String get productDescription => _translate('productDescription');
   String get enterDescription => _translate('enterDescription');
+  String get settings => _translate('settings');
+  String get theme => _translate('theme');
+  String get system => _translate('system');
+  String get light => _translate('light');
+  String get dark => _translate('dark');
+  String get language => _translate('language');
+  String get resetLanguageToDevice => _translate('resetLanguageToDevice');
+  String get reset => _translate('reset');
+  // near_me getters
+  String get searchStoresHint => _translate('searchStoresHint');
+  String get list => _translate('list');
+  String get map => _translate('map');
+  String get storesLabel => _translate('storesLabel');
+  String get noStoresShort => _translate('noStoresShort');
+  String get noStoresMatchYourSearch => _translate('noStoresMatchYourSearch');
+  String get locateMe => _translate('locateMe');
+  String get storeProfile => _translate('storeProfile');
+  // enhanced_feed getters
+  String get commentsComingSoon => _translate('commentsComingSoon');
+  String get shareComingSoon => _translate('shareComingSoon');
+  String get liked => _translate('liked');
+  String get moreOptionsComingSoon => _translate('moreOptionsComingSoon');
+  String get youAreOffline => _translate('youAreOffline');
+  String get offlineConnectMessage => _translate('offlineConnectMessage');
+  String get retryConnection => _translate('retryConnection');
+  String get backToFeed => _translate('backToFeed');
+  String get loadingOptimizedVideo => _translate('loadingOptimizedVideo');
+  String get videoFailedToPlay => _translate('videoFailedToPlay');
+  String get originalAudio => _translate('originalAudio');
+  String get follow => _translate('follow');
+  String get signOut => _translate('signOut');
   String get price => _translate('price');
   String get enterPrice => _translate('enterPrice');
   String get quantity => _translate('quantity');
   String get enterQuantity => _translate('enterQuantity');
+  String get createOffer => _translate('createOffer');
+  String get offerDetails => _translate('offerDetails');
+  String get describeOfferHint => _translate('describeOfferHint');
+  String get productSavedSuccessfully => _translate('productSavedSuccessfully');
   String get visitStore => _translate('visitStore');
   String get addToCart => _translate('addToCart');
   String get checkout => _translate('checkout');
@@ -709,7 +856,7 @@ class AppLocalizations {
   String get notifications => _translate('notifications');
   String get markAllAsRead => _translate('markAllAsRead');
   String get filters => _translate('filters');
-  String get settings => _translate('settings');
+
   String get notificationSettings => _translate('notificationSettings');
   String get notificationTypes => _translate('notificationTypes');
   String get notificationPreferences => _translate('notificationPreferences');
@@ -764,7 +911,12 @@ class AppLocalizations {
   String get signInError => _translate('signInError');
   String get noProductsAvailable => _translate('noProductsAvailable');
   String get imageUploadFailed => _translate('imageUploadFailed');
+  String get updateStore => _translate('updateStore');
   String get nameRequired => _translate('nameRequired');
+  String get incompleteProductData => _translate('incompleteProductData');
+  String get missingFieldsLabel => _translate('missingFieldsLabel');
+  String get saveProduct => _translate('saveProduct');
+  String get failedToUpdateProduct => _translate('failedToUpdateProduct');
   String get priceRequired => _translate('priceRequired');
   String get priceValidNumber => _translate('priceValidNumber');
   String get quantityValidInteger => _translate('quantityValidInteger');
@@ -772,6 +924,7 @@ class AppLocalizations {
   String get fillMissingInfo => _translate('fillMissingInfo');
   String get storeUpdatedSuccessfully => _translate('storeUpdatedSuccessfully');
   String get noChangesToUpdate => _translate('noChangesToUpdate');
+  String get editBusinessDetails => _translate('editBusinessDetails');
   String get savingBusinessDetails => _translate('savingBusinessDetails');
   String get businessSavedSuccessfully =>
       _translate('businessSavedSuccessfully');
@@ -820,7 +973,7 @@ class AppLocalizations {
       _translate('areYouSureYouWantToDeleteThisProduct');
   String get back => _translate('back');
   String get productAlreadyInCart => _translate('productAlreadyInCart');
-  String get signOut => _translate('signOut');
+
   String get userNotAuthenticated => _translate('userNotAuthenticated');
   String get itemRemovedFromCart => _translate('itemRemovedFromCart');
   String get failedToRemoveItem => _translate('failedToRemoveItem');
@@ -884,7 +1037,7 @@ class AppLocalizations {
   String get timeAgo => _translate('timeAgo');
   String get view => _translate('view');
   String get close => _translate('close');
-  String get reset => _translate('reset');
+
   String get enterYourName => _translate('enterYourName');
   String get nameIsRequired => _translate('nameIsRequired');
   String get name => _translate('name');
@@ -904,6 +1057,7 @@ class AppLocalizations {
   String get confirm => _translate('confirm');
   String get confirmOrder => _translate('confirmOrder');
   String get feed => _translate('feed');
+  String get enterbusinessdetails => _translate('enterbusinessdetails');
   // String get productDiscovery => _translate('productDiscovery');
   // String get unableToLoadProducts => _translate('unableToLoadProducts');
   // String get searcProducthHint => _translate('searcProducthHint');

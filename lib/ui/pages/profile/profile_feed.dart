@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../Models/shopping_feed_model.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
-import '../../categroise/views/feed.dart';
+import '../../categroise/views/enhanced_feed.dart';
 
 class ProfileFeed extends ConsumerWidget {
   const ProfileFeed({super.key});
@@ -25,7 +25,7 @@ class ProfileFeed extends ConsumerWidget {
         }
         return SliverList(
           delegate: SliverChildBuilderDelegate(
-            (context, index) => FeedPost(
+            (context, index) => EnhancedFeedPost(
               post: posts[index],
               allPosts: posts,
               currentIndex: index,

@@ -36,7 +36,7 @@ import '../ui/store/orders.dart';
 import '../ui/store/products/detail_page.dart';
 import '../ui/store/products/edit_product.dart';
 import '../ui/store/products/product_view.dart';
-import '../ui/subPages/chat_screen.dart';
+import '../ui/pages/chat_screen.dart';
 import 'privacy_policy.dart';
 import 'seo_meta.dart';
 import 'splash_screen.dart';
@@ -119,832 +119,863 @@ class SeoNavigatorObserver extends NavigatorObserver {
 }
 
 final GoRouter clowdRouter = GoRouter(
-  observers: [SeoNavigatorObserver()],
-  initialLocation: '/',
-  routes: <GoRoute>[
-    GoRoute(
-      path: '/',
-      builder: (BuildContext context, GoRouterState state) {
-        return kIsWeb ? const MyTab() : const MyCustomSplashScreen();
-      },
-    ),
-    GoRoute(
-      path: '/chatPage',
-      name: 'chatPage',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: ValueKey('chatPage_${state.uri}'),
-          child: ChatPage(messages: state.extra as String),
-          transitionsBuilder: _buildOptimizedTransition,
-        );
-      },
-    ),
-    GoRoute(
-      path: '/Profile',
-      name: 'Profile',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: ValueKey('Profile_${state.uri}'),
-          child: Consumer(
-            builder: (context, ref, _) {
-              final storeData = ref.watch(getStore);
-              return storeData.when(
-                data: (data) => StoreProfile(
-                    // storeData: data as QuerySnapshot<Map<String, dynamic>>),
-                    ),
-                loading: () => const Scaffold(
-                    body: Center(child: CircularProgressIndicator())),
-                error: (_, __) => const Scaffold(
-                    body: Center(child: Text('Error loading profile'))),
+    observers: [SeoNavigatorObserver()],
+    initialLocation: '/',
+    routes: <GoRoute>[
+      GoRoute(
+        path: '/',
+        builder: (BuildContext context, GoRouterState state) {
+          return kIsWeb ? const MyTab() : const MyCustomSplashScreen();
+        },
+      ),
+      GoRoute(
+        path: '/chatPage',
+        name: 'chatPage',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: ValueKey('chatPage_${state.uri}'),
+            child: ChatPage(messages: state.extra as String),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/Profile',
+        name: 'Profile',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: ValueKey('Profile_${state.uri}'),
+            child: Consumer(
+              builder: (context, ref, _) {
+                final storeData = ref.watch(getStore);
+                return storeData.when(
+                  data: (data) => StoreProfile(
+                      // storeData: data as QuerySnapshot<Map<String, dynamic>>),
+                      ),
+                  loading: () => const Scaffold(
+                      body: Center(child: CircularProgressIndicator())),
+                  error: (_, __) => const Scaffold(
+                      body: Center(child: Text('Error loading profile'))),
+                );
+              },
+            ),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/CartPage',
+        name: 'CartPage',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const CartPage(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
               );
             },
-          ),
-          transitionsBuilder: _buildOptimizedTransition,
-        );
-      },
-    ),
-    GoRoute(
-      path: '/CartPage',
-      name: 'CartPage',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const CartPage(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/FreeUser',
-      name: 'FreeUser',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const UserProfile(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/ChatList',
-      name: 'ChatList',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: ChatList(senderInfo: state.extra),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-      builder: (BuildContext context, GoRouterState state) {
-        return ChatList(
-          senderInfo: state.extra,
-        );
-      },
-    ),
-    // GoRoute(
-    // path: '/Home',
-    // name: 'Home',
-    // pageBuilder: (context, state) {
-    // return CustomTransitionPage(
-    // key: state.pageKey,
-    //  transitionDuration: Duration(milliseconds: 100),
-    // child: const ReelsFeedScreen(),
-    // transitionsBuilder: (context, animation, secondaryAnimation, child) {
-    // Change the opacity of the screen using a Curve based on the the animation's
-    // value
-    // return ScaleTransition(
-    // alignment: Alignment.bottomCenter,
-    // scale: animation,
-    // child: FadeTransition(
-    // opacity: animation,
-    // child: child,
-    // ),
-    // );
-    // },
-    // );
-    // },
-    // ),
-    GoRoute(
-      path: '/Moer',
-      name: 'Moer',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const More(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/NearMe',
-      name: 'NearMe',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const NearMePage(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/ReviewPage',
-      name: 'ReviewPage',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: ReviewPage(
-            storeInfo: state.extra,
-          ),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/SearchScreen',
-      name: 'SearchScreen',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const SearchScreen(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/OpeningView',
-      name: 'OpeningView',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const WelcomePage(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/DetaliPage',
-      name: 'DetaliPage',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const DetailPage(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    // GoRoute(
-    //   path: '/UserState',
-    //   name: 'UserState',
-    //   pageBuilder: (context, state) {
-    //     return CustomTransitionPage(
-    //       key: state.pageKey,
-    // transitionDuration: Duration(milliseconds: 100),
-    //       child: UserState(),
-    //       transitionsBuilder: (context, animation, secondaryAnimation, child) {
-    //         // Change the opacity of the screen using a Curve based on the the animation's
-    //         // value
-    //         return ScaleTransition(
-    //           alignment: Alignment.bottomCenter,
-    //           scale: animation,
-    //           child: FadeTransition(
-    //             opacity: animation,
-    //             child: child,
-    //           ),
-    //         );
-    //       },
-    //     );
-    //   },
-    // ),
-    GoRoute(
-      path: '/SignInPage',
-      name: 'SgingInPage',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const SignInPage(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/UserLogIn',
-      name: 'UserLogIn',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const UserLogIn(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/AddBusiness',
-      name: 'AddBusiness',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const AddBusiness(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/NaviBar',
-      name: 'NaviBar',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const NaviBar(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/Categories',
-      name: 'Categories',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const Categories(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/OrderPage',
-      name: 'OrderPage',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const OrderPage(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/OrderDetail',
-      name: 'OrderDetail',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          child: OrderDetailPage(orderId: state.extra as String?),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/AddProduct',
-      name: 'AddProduct',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: AddProduct(storeInfo: state.extra),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/EditProductFields',
-      name: 'EditProductFields',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const EditProductFields(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/ProductView',
-      name: 'ProductView',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const ProductView(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/DashBrod',
-      name: 'DashBrod',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: DashBrod(
-            storeInfo: state.error,
-          ),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/ProfileView',
-      name: 'ProfileView',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: ProfileView(
-              // storeIdProfile: state.name,
-              ),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/ProductType',
-      name: 'ProductType',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const ProductType(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/Privacy',
-      name: 'Privacy',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const Privacy(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/AddPost',
-      name: 'AddPost',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const AddPost(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/CheckOut',
-      name: 'CheckOut',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const CheckOut(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/UserOrders',
-      name: 'UserOrders',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const UserOrders(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/EditProduct',
-      name: 'EditProduct',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: const EditProduct(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/EditStore',
-      name: 'EditStore',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: EditStore(
-            storeInfo: state.extra,
-          ),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/Notifications',
-      name: 'Notifications',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          // transitionDuration: Duration(milliseconds: 100),
-          child: NotificationsPage(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            // Change the opacity of the screen using a Curve based on the the animation's
-            // value
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/NotificationTest',
-      name: 'NotificationTest',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          child: const NotificationTestPage(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/FavoritePage',
-      name: 'FavoritePage',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          child: const FavoritePage(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/Settings',
-      name: 'Settings',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          child: const SettingsPage(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
-            );
-          },
-        );
-      },
-    ),
-  ],
-);
+          );
+        },
+      ),
+      GoRoute(
+        path: '/FreeUser',
+        name: 'FreeUser',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const UserProfile(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/ChatList',
+        name: 'ChatList',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: ChatList(senderInfo: state.extra),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+        builder: (BuildContext context, GoRouterState state) {
+          return ChatList(
+            senderInfo: state.extra,
+          );
+        },
+      ),
+      // GoRoute(
+      // path: '/Home',
+      // name: 'Home',
+      // pageBuilder: (context, state) {
+      // return CustomTransitionPage(
+      // key: state.pageKey,
+      //  transitionDuration: Duration(milliseconds: 100),
+      // child: const ReelsFeedScreen(),
+      // transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      // Change the opacity of the screen using a Curve based on the the animation's
+      // value
+      // return ScaleTransition(
+      // alignment: Alignment.bottomCenter,
+      // scale: animation,
+      // child: FadeTransition(
+      // opacity: animation,
+      // child: child,
+      // ),
+      // );
+      // },
+      // );
+      // },
+      // ),
+      GoRoute(
+        path: '/Moer',
+        name: 'Moer',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const More(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/NearMe',
+        name: 'NearMe',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const NearMePage(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/ReviewPage',
+        name: 'ReviewPage',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: ReviewPage(
+              storeInfo: state.extra,
+            ),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/SearchScreen',
+        name: 'SearchScreen',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const SearchScreen(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/OpeningView',
+        name: 'OpeningView',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const WelcomePage(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/DetaliPage',
+        name: 'DetaliPage',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const DetailPage(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      // GoRoute(
+      //   path: '/UserState',
+      //   name: 'UserState',
+      //   pageBuilder: (context, state) {
+      //     return CustomTransitionPage(
+      //       key: state.pageKey,
+      // transitionDuration: Duration(milliseconds: 100),
+      //       child: UserState(),
+      //       transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      //         // Change the opacity of the screen using a Curve based on the the animation's
+      //         // value
+      //         return ScaleTransition(
+      //           alignment: Alignment.bottomCenter,
+      //           scale: animation,
+      //           child: FadeTransition(
+      //             opacity: animation,
+      //             child: child,
+      //           ),
+      //         );
+      //       },
+      //     );
+      //   },
+      // ),
+      GoRoute(
+        path: '/SignInPage',
+        name: 'SgingInPage',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const SignInPage(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/UserLogIn',
+        name: 'UserLogIn',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const UserLogIn(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/AddBusiness',
+        name: 'AddBusiness',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const AddBusiness(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/NaviBar',
+        name: 'NaviBar',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const NaviBar(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/Categories',
+        name: 'Categories',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const Categories(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/OrderPage',
+        name: 'OrderPage',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const OrderPage(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/OrderDetail',
+        name: 'OrderDetail',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: OrderDetailPage(orderId: state.extra as String?),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/AddProduct',
+        name: 'AddProduct',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: AddProduct(storeInfo: state.extra),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/EditProductFields',
+        name: 'EditProductFields',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const EditProductFields(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/ProductView',
+        name: 'ProductView',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const ProductView(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/DashBrod',
+        name: 'DashBrod',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: DashBrod(
+              storeInfo: state.error,
+            ),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/ProfileView',
+        name: 'ProfileView',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: ProfileView(
+                // storeIdProfile: state.name,
+                ),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/ProductType',
+        name: 'ProductType',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const ProductType(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/Privacy',
+        name: 'Privacy',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const Privacy(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/AddPost',
+        name: 'AddPost',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const AddPost(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/CheckOut',
+        name: 'CheckOut',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const CheckOut(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/UserOrders',
+        name: 'UserOrders',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const UserOrders(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/EditProduct',
+        name: 'EditProduct',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: const EditProduct(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/EditStore',
+        name: 'EditStore',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: EditStore(
+              storeInfo: state.extra,
+            ),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/Notifications',
+        name: 'Notifications',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            // transitionDuration: Duration(milliseconds: 100),
+            child: NotificationsPage(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              // Change the opacity of the screen using a Curve based on the the animation's
+              // value
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/NotificationTest',
+        name: 'NotificationTest',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const NotificationTestPage(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/FavoritePage',
+        name: 'FavoritePage',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const FavoritePage(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/Settings',
+        name: 'Settings',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const SettingsPage(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+    ]);

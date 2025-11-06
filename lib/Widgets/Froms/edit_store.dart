@@ -108,7 +108,15 @@ class _EditStoreState extends ConsumerState<EditStore> {
                           SliverList(
                             delegate: SliverChildListDelegate(
                               <Widget>[
-                                _buildHeader(),
+                                Padding(
+                                  padding: const EdgeInsets.all(16.0),
+                                  child: Text(
+                                    ref.l((l) => l.editBusinessDetails) ??
+                                        'Edit your Business Details',
+                                    style:
+                                        Theme.of(context).textTheme.titleLarge,
+                                  ),
+                                ),
                                 MyTextfiled(
                                   labelText: originalData['businessName'],
                                   hintText: originalData['businessName'],
@@ -215,7 +223,8 @@ class _EditStoreState extends ConsumerState<EditStore> {
                                   child: CloudButton(
                                       width: 60,
                                       isPrimary: false,
-                                      name: 'Update Store',
+                                      name: ref.l((l) => l.updateStore) ??
+                                          'Update Store',
                                       onPressed: () async {
                                         String? downloadUrl;
                                         if (_cachedMediaPath != null &&
@@ -239,8 +248,9 @@ class _EditStoreState extends ConsumerState<EditStore> {
                                                 'Upload failed: $e');
                                             ScaffoldMessenger.of(context)
                                                 .showSnackBar(
-                                              const SnackBar(
-                                                  content: Text(
+                                              SnackBar(
+                                                  content: Text(ref.l((l) => l
+                                                          .imageUploadFailed) ??
                                                       'Image upload failed. Please try again.')),
                                             );
                                             return; // Do not proceed to save Firestore
@@ -282,8 +292,9 @@ class _EditStoreState extends ConsumerState<EditStore> {
                                           if (context.mounted) {
                                             ScaffoldMessenger.of(context)
                                                 .showSnackBar(
-                                              const SnackBar(
-                                                  content: Text(
+                                              SnackBar(
+                                                  content: Text(ref.l((l) => l
+                                                          .storeUpdatedSuccessfully) ??
                                                       'Store updated successfully!')),
                                             );
                                           }
@@ -291,8 +302,9 @@ class _EditStoreState extends ConsumerState<EditStore> {
                                           if (context.mounted) {
                                             ScaffoldMessenger.of(context)
                                                 .showSnackBar(
-                                              const SnackBar(
-                                                  content: Text(
+                                              SnackBar(
+                                                  content: Text(ref.l((l) => l
+                                                          .noChangesToUpdate) ??
                                                       'No changes to update.')),
                                             );
                                           }
@@ -379,39 +391,29 @@ class _EditStoreState extends ConsumerState<EditStore> {
       updatedFields['webAddress'] = _webAdress.text;
     }
 
-    // Add more fields as needed
     if (updatedFields.isNotEmpty) {
       await FirebaseFirestore.instance
           .collection('Stores')
           .doc(docId)
           .update(updatedFields);
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Store updated successfully!')),
+          SnackBar(
+            content: Text(ref.l((l) => l.storeUpdatedSuccessfully) ??
+                'Store updated successfully!'),
+          ),
         );
       }
     } else {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No changes to update.')),
+          SnackBar(
+            content: Text(
+                ref.l((l) => l.noChangesToUpdate) ?? 'No changes to update.'),
+          ),
         );
       }
     }
-  }
-
-  Widget _buildHeader() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(15.0),
-        child: Text(
-          'Edite your Business Details',
-          style: TextStyle(
-            fontSize: 25,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-        ),
-      ),
-    );
   }
 
   double _getResponsiveWidth(BuildContext context) {

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
+import '../../helpers/localization_helper.dart';
 import '../../helpers/media_uploader.dart';
 import '../../helpers/text_normalizer.dart';
 import '../button.dart';
@@ -29,7 +30,8 @@ class _ProductState extends State<AddPost> {
   bool _isVideo = false;
   bool _isLoading = false;
 
-  void _showFeedback(BuildContext context, String message, bool isSuccess) {
+  void _showFeedback(BuildContext context, String message, bool isSuccess,
+      {String? dismissLabel}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
@@ -52,7 +54,7 @@ class _ProductState extends State<AddPost> {
           borderRadius: BorderRadius.circular(8),
         ),
         action: SnackBarAction(
-          label: 'Dismiss',
+          label: dismissLabel ?? 'Dismiss',
           textColor: Colors.white,
           onPressed: () {
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -99,7 +101,7 @@ class _ProductState extends State<AddPost> {
                 slivers: [
                   AdaptiveSliverAppBar(
                     title: Text(
-                      'Add Post',
+                      ref.l((l) => l.addPost) ?? 'Add Post',
                       style: TextStyle(
                         fontSize: 25,
                         color: Theme.of(context).colorScheme.primary,
@@ -153,8 +155,10 @@ class _ProductState extends State<AddPost> {
                                   : Theme.of(context).colorScheme.error,
                               validator: (value) =>
                                   validators.validateDescription(value!),
-                              labelText: 'Description *',
-                              hintText: "What's on your mind?",
+                              labelText:
+                                  ref.l((l) => l.post) ?? 'Description *',
+                              hintText: ref.l((l) => l.enterDescription) ??
+                                  "What's on your mind?",
                               maxLines: 3,
                               controller: _description,
                               onChanged: (value) {
@@ -179,7 +183,7 @@ class _ProductState extends State<AddPost> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Preview',
+                                        ref.l((l) => l.preview) ?? 'Preview',
                                         style: TextStyle(
                                           fontSize: 18,
                                           fontWeight: FontWeight.bold,
@@ -339,13 +343,16 @@ class _ProductState extends State<AddPost> {
                             else
                               CloudButton(
                                 isPrimary: false,
-                                name: 'Post',
+                                name: ref.l((l) => l.post) ?? 'Post',
                                 onPressed: () async {
                                   if (!validators.isDescriptionValid) {
                                     _showFeedback(
                                       context,
-                                      'Please enter a description',
+                                      ref.l((l) => l.pleaseEnterDescription) ??
+                                          'Please enter a description',
                                       false,
+                                      dismissLabel:
+                                          ref.l((l) => l.dismiss) ?? 'Dismiss',
                                     );
                                     return;
                                   }
@@ -353,8 +360,11 @@ class _ProductState extends State<AddPost> {
                                       _cachedMediaFileName == null) {
                                     _showFeedback(
                                       context,
-                                      'Please select an image or video',
+                                      ref.l((l) => l.pleaseSelectMedia) ??
+                                          'Please select an image or video',
                                       false,
+                                      dismissLabel:
+                                          ref.l((l) => l.dismiss) ?? 'Dismiss',
                                     );
                                     return;
                                   }
@@ -404,8 +414,11 @@ class _ProductState extends State<AddPost> {
 
                                     _showFeedback(
                                       context,
-                                      'Post created successfully!',
+                                      ref.l((l) => l.postCreatedSuccessfully) ??
+                                          'Post created successfully!',
                                       true,
+                                      dismissLabel:
+                                          ref.l((l) => l.dismiss) ?? 'Dismiss',
                                     );
                                     _clearForm();
                                     setState(() {
@@ -418,8 +431,12 @@ class _ProductState extends State<AddPost> {
                                   } catch (e) {
                                     _showFeedback(
                                       context,
-                                      'Error creating post:  e.toString()',
+                                      (ref.l((l) => l.errorCreatingPost) ??
+                                              'Error creating post: {error}')
+                                          .replaceAll('{error}', e.toString()),
                                       false,
+                                      dismissLabel:
+                                          ref.l((l) => l.dismiss) ?? 'Dismiss',
                                     );
                                   } finally {
                                     if (context.mounted) {

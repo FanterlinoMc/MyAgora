@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../helpers/change_notifiiers.dart';
+import '../../helpers/localization_helper.dart';
+import '../../helpers/text_normalizer.dart';
 import '../../providers/validator_provider.dart';
 import '../button.dart';
 import '../text_filed.dart';
@@ -21,7 +23,8 @@ class _ProductTypeState extends State<ProductType> {
   final TextEditingController _productTypeController2 = TextEditingController();
   bool _isLoading = false;
 
-  void _showFeedback(BuildContext context, String message, bool isSuccess) {
+  void _showFeedback(BuildContext context, String message, bool isSuccess,
+      {String? dismissLabel}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
@@ -44,7 +47,7 @@ class _ProductTypeState extends State<ProductType> {
           borderRadius: BorderRadius.circular(8),
         ),
         action: SnackBarAction(
-          label: 'Dismiss',
+          label: dismissLabel ?? 'Dismiss',
           textColor: Colors.white,
           onPressed: () {
             ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -74,7 +77,8 @@ class _ProductTypeState extends State<ProductType> {
       final product = ref.watch(productTypePro);
       final validators = ref.read(validatorProvider);
 
-      return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
+      return Scaffold(
+        backgroundColor: Theme.of(context).colorScheme.surface,
         appBar: AppBar(
           centerTitle: true,
           title: Text(
@@ -121,7 +125,12 @@ class _ProductTypeState extends State<ProductType> {
                   validator: (value) =>
                       validators.validateProductType(value!, 0),
                   controller: _productTypeController0,
-                  onChanged: (value) => product.changeProductType0(value),
+                  //    onChanged: (value) => product.changeProductType0(value),
+                  onChanged: (value) {
+                    final normalizedName =
+                        TextNormalizer.normalizeForStorage(value);
+                    product.changeProductType0(normalizedName);
+                  },
                   labelText: 'First Product category *',
                   hintText: 'Ex: SmartPhones',
                 ),
@@ -133,7 +142,12 @@ class _ProductTypeState extends State<ProductType> {
                   validator: (value) =>
                       validators.validateProductType(value!, 1),
                   controller: _productTypeController1,
-                  onChanged: (value) => product.changeProductType1(value),
+                  //    onChanged: (value) => product.changeProductType1(value),
+                  onChanged: (value) {
+                    final normalizedName =
+                        TextNormalizer.normalizeForStorage(value);
+                    product.changeProductType1(normalizedName);
+                  },
                   labelText: 'Second Product category (Optional)',
                   hintText: 'Ex: Accessories',
                 ),
@@ -145,7 +159,12 @@ class _ProductTypeState extends State<ProductType> {
                   validator: (value) =>
                       validators.validateProductType(value!, 2),
                   controller: _productTypeController2,
-                  onChanged: (value) => product.changeProductType2(value),
+                  //onChanged: (value) => product.changeProductType2(value),
+                  onChanged: (value) {
+                    final normalizedName =
+                        TextNormalizer.normalizeForStorage(value);
+                    product.changeProductType2(normalizedName);
+                  },
                   labelText: 'Third Product category (Optional)',
                   hintText: 'Ex: Laptops',
                 ),
@@ -170,6 +189,9 @@ class _ProductTypeState extends State<ProductType> {
                             context,
                             'Categories saved successfully!',
                             true,
+                            dismissLabel: LocalizationHelper.getString(
+                                    ref, (l) => l.dismiss) ??
+                                'Dismiss',
                           );
                           _clearForm();
                           if (context.mounted) {
@@ -183,6 +205,9 @@ class _ProductTypeState extends State<ProductType> {
                             context,
                             'Error saving categories: ${e.toString()}',
                             false,
+                            dismissLabel: LocalizationHelper.getString(
+                                    ref, (l) => l.dismiss) ??
+                                'Dismiss',
                           );
                         } finally {
                           if (context.mounted) {
@@ -194,6 +219,9 @@ class _ProductTypeState extends State<ProductType> {
                           context,
                           'Please enter at least one category',
                           false,
+                          dismissLabel: LocalizationHelper.getString(
+                                  ref, (l) => l.dismiss) ??
+                              'Dismiss',
                         );
                       }
                     },

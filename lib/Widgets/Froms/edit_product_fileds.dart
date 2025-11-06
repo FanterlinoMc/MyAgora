@@ -10,6 +10,7 @@ import '../../helpers/app_logger.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/streams_providers.dart';
+import '../../helpers/text_normalizer.dart';
 import '../button.dart';
 import '../card.dart';
 import '../coming_soon.dart';
@@ -111,7 +112,9 @@ class _EditProductFieldsState extends State<EditProductFields> {
           return productType.when(
             data: (QuerySnapshot value) {
               if (value.docs.isEmpty) {
-                return const Center(child: Text('No product data found.'));
+                return Center(
+                    child: Text(ref.l((l) => l.noProductDataFound) ??
+                        'No product data found.'));
               }
               final data = value.docs[0];
               final originalData = (data.data() as Map<String, dynamic>? ?? {});
@@ -159,14 +162,17 @@ class _EditProductFieldsState extends State<EditProductFields> {
                           color: Theme.of(context).colorScheme.error, size: 40),
                       const SizedBox(height: 8),
                       Text(
-                        'Incomplete product data!',
+                        ref.l((l) => l.incompleteProductData) ??
+                            'Incomplete product data!',
                         style: TextStyle(
                             color: Theme.of(context).colorScheme.error,
                             fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Missing: ${missingFields.join(', ')}',
+                        ref
+                            .l((l) => l.missingFieldsLabel)
+                            .replaceAll('{fields}', missingFields.join(', ')),
                         style: TextStyle(
                             color: Theme.of(context).colorScheme.error),
                         textAlign: TextAlign.center,
@@ -181,7 +187,8 @@ class _EditProductFieldsState extends State<EditProductFields> {
                             context.push('/EditProductFields', extra: data);
                           }
                         },
-                        child: const Text('Fill Missing Info'),
+                        child: Text(ref.l((l) => l.fillMissingInfo) ??
+                            'Fill Missing Info'),
                       ),
                     ],
                   ),
@@ -206,17 +213,30 @@ class _EditProductFieldsState extends State<EditProductFields> {
                             children: <Widget>[
                               MyTextfiled(
                                 maxLength: 15,
-                                labelText: 'Name',
-                                hintText: 'Name',
+                                labelText:
+                                    ref.l((l) => l.productName) ?? 'Name',
+                                hintText: ref.l((l) => l.productName) ?? 'Name',
                                 controller: _name,
-                                onChanged: (value) => product.changeName(value),
+                                onChanged: (value) {
+                                  final normalizedName =
+                                      TextNormalizer.normalizeForStorage(value);
+                                  product.changeName(normalizedName);
+                                },
+                                //    onChanged: (value) => product.changeName(value),
                               ),
                               MyTextfiled(
-                                labelText: 'description',
-                                hintText: 'description',
+                                labelText: ref.l((l) => l.productDescription) ??
+                                    'Description',
+                                hintText: ref.l((l) => l.enterDescription) ??
+                                    'Enter product description',
                                 controller: _description,
-                                onChanged: (value) =>
-                                    product.changeDescription(value),
+                                // onChanged: (value) =>
+                                // product.changeDescription(value),
+                                onChanged: (value) {
+                                  final normalizedName =
+                                      TextNormalizer.normalizeForStorage(value);
+                                  product.changeDescription(normalizedName);
+                                },
                               ),
                               const SizedBox(height: 20),
                               MyTextfiled(
@@ -224,8 +244,9 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                 controller: _price,
                                 onChanged: (value) =>
                                     product.changePrice(value),
-                                labelText: 'price',
-                                hintText: 'price',
+                                labelText: ref.l((l) => l.price) ?? 'Price',
+                                hintText:
+                                    ref.l((l) => l.enterPrice) ?? 'Enter price',
                               ),
                               const SizedBox(
                                 height: 30,
@@ -235,8 +256,10 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                 controller: _quantity,
                                 onChanged: (value) =>
                                     product.changeQuantity(value),
-                                labelText: 'quantity',
-                                hintText: 'quantity',
+                                labelText:
+                                    ref.l((l) => l.quantity) ?? 'Quantity',
+                                hintText: ref.l((l) => l.enterQuantity) ??
+                                    'Enter quantity',
                               ),
                               const ProDrop(),
                               Container(height: 20),
@@ -267,7 +290,8 @@ class _EditProductFieldsState extends State<EditProductFields> {
                               // Offer toggle and input
                               SwitchListTile(
                                 contentPadding: EdgeInsets.zero,
-                                title: const Text('Create Offer'),
+                                title: Text(ref.l((l) => l.createOffer) ??
+                                    'Create Offer'),
                                 value: _hasOffer,
                                 onChanged: (val) {
                                   setState(() => _hasOffer = val);
@@ -275,8 +299,9 @@ class _EditProductFieldsState extends State<EditProductFields> {
                               ),
                               if (_hasOffer)
                                 MyTextfiled(
-                                  labelText: 'Offer Details',
-                                  hintText:
+                                  labelText: ref.l((l) => l.offerDetails) ??
+                                      'Offer Details',
+                                  hintText: ref.l((l) => l.describeOfferHint) ??
                                       'Describe your offer (e.g., 20% off)',
                                   controller: _offerController,
                                   maxLines: 2,
@@ -288,7 +313,8 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                     ? const CircularProgressIndicator()
                                     : CloudButton(
                                         isPrimary: false,
-                                        name: 'Save Product',
+                                        name: ref.l((l) => l.saveProduct) ??
+                                            'Save Product',
                                         onPressed: () async {
                                           if (!_validateFields(context, ref))
                                             return;
@@ -359,8 +385,9 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                               if (context.mounted) {
                                                 ScaffoldMessenger.of(context)
                                                     .showSnackBar(
-                                                  const SnackBar(
-                                                      content: Text(
+                                                  SnackBar(
+                                                      content: Text(ref.l((l) =>
+                                                              l.imageUploadFailed) ??
                                                           'Image upload failed. Please try again.')),
                                                 );
                                               }
@@ -409,7 +436,12 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                                 ScaffoldMessenger.of(context)
                                                     .showSnackBar(
                                                   SnackBar(
-                                                    content: Text(
+                                                    content: Text(ref
+                                                            .l((l) => l
+                                                                .failedToUpdateProduct)
+                                                            .replaceAll(
+                                                                '{error}',
+                                                                e.toString()) ??
                                                         'Failed to update product: $e'),
                                                     backgroundColor:
                                                         Theme.of(context)
@@ -424,7 +456,8 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                               ScaffoldMessenger.of(context)
                                                   .showSnackBar(
                                                 SnackBar(
-                                                  content: const Text(
+                                                  content: Text(ref.l((l) => l
+                                                          .noChangesToUpdate) ??
                                                       'No changes to update.'),
                                                   backgroundColor:
                                                       Theme.of(context)

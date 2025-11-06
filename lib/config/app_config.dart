@@ -43,11 +43,9 @@ class AppConfig {
   // Development Only Settings
   static bool get showPerformanceOverlay => isDevelopment && false;
   static bool get showSemanticsDebugger => isDevelopment && false;
+
+  // Performance Monitoring
+  static bool get enablePerformanceMonitoring => isDevelopment;
+  static bool get enableRebuildTracking => isDevelopment;
+  static bool get enableMemoryMonitoring => isDevelopment;
 }
-
-
-
-
-
-
-

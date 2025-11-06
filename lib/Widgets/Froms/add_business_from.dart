@@ -13,6 +13,7 @@ import '../../helpers/media_uploader.dart';
 import '../../helpers/text_normalizer.dart';
 import '../../providers/validator_provider.dart';
 import '../button.dart';
+import '../coming_soon.dart';
 import '../drop_down.dart';
 import '../text_filed.dart';
 import '../text_styles.dart';
@@ -333,12 +334,16 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                       : _getResponsiveWidth(context),
                   child: CustomScrollView(
                     slivers: <Widget>[
-                      _buildAppBar(context),
+                      ClowdSliverAppBar(
+                        title: Text(
+                          ref.l((localizations) =>
+                              localizations.enterbusinessdetails),
+                        ),
+                      ),
+                      //  _buildAppBar(context),
                       SliverList(
                         delegate: SliverChildListDelegate(
                           <Widget>[
-                            _buildHeader(),
-
                             // Business Name Field
                             MyTextfiled(
                               validator: (value) =>
@@ -568,13 +573,13 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                                 child: Row(
                                   children: [
                                     const Icon(Icons.info_outline,
-                                        color: Colors.orange),
+                                        color: Colors.white),
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
                                         _getValidationErrorMessage(validators),
                                         style: const TextStyle(
-                                            color: Colors.orange),
+                                            color: Colors.white),
                                       ),
                                     ),
                                   ],
@@ -594,19 +599,19 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     );
   }
 
-  Widget _buildHeader() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(15.0),
-        child: Text(
-          'Enter your Business Details',
-          style: headingSmall.copyWith(
-            color: Theme.of(context).colorScheme.onSurface,
-          ),
-        ),
-      ),
-    );
-  }
+  // Widget _buildHeader() {
+  // return Center(
+  // child: Padding(
+  // padding: const EdgeInsets.all(15.0),
+  // child: Text(
+  // 'Enter your Business Details',
+  // style: headingSmall.copyWith(
+  // color: Theme.of(context).colorScheme.onSurface,
+  // ),
+  // ),
+  // ),
+  // );
+  // }
 
   double _getResponsiveWidth(BuildContext context) {
     final size = MediaQuery.of(context).size;
@@ -622,14 +627,14 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     ).value;
   }
 
-  Widget _buildAppBar(BuildContext context) {
-    return SliverAppBar(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      elevation: 0,
-      pinned: true,
-      expandedHeight: 50,
-    );
-  }
+  // Widget _buildAppBar(BuildContext context) {
+  // return SliverAppBar(
+  // backgroundColor: Theme.of(context).colorScheme.surface,
+  // elevation: 0,
+  // pinned: true,
+  // expandedHeight: 10,
+  // );
+  // }
 }
 
 class SignOutButton extends ConsumerWidget {

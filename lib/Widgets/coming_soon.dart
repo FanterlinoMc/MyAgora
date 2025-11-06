@@ -174,7 +174,7 @@ class ClowdSliverAppBar extends StatelessWidget {
     return SliverAppBar(
       title: title,
       pinned: true,
-      backgroundColor: appBarColor,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       foregroundColor: Colors.white,
     );
   }

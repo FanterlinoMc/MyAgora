@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/localization_helper.dart';
 import '../../../providers/language_provider.dart';
 import '../../../providers/theme_provider.dart';
 
@@ -19,37 +20,37 @@ class SettingsPage extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: Text(ref.l((l) => l.settings) ?? 'Settings')),
       body: ListView(
         children: [
           const SizedBox(height: 8),
           ListTile(
-            title: const Text('Theme'),
-            subtitle: Text(_themeModeLabel(themeMode)),
+            title: Text(ref.l((l) => l.theme) ?? 'Theme'),
+            subtitle: Text(_themeModeLabel(themeMode, ref)),
             trailing: DropdownButton<ThemeMode>(
               value: themeMode,
               onChanged: (mode) {
                 if (mode != null) themeNotifier.setThemeMode(mode);
               },
-              items: const [
+              items: [
                 DropdownMenuItem(
                   value: ThemeMode.system,
-                  child: Text('System'),
+                  child: Text(ref.l((l) => l.system) ?? 'System'),
                 ),
                 DropdownMenuItem(
                   value: ThemeMode.light,
-                  child: Text('Light'),
+                  child: Text(ref.l((l) => l.light) ?? 'Light'),
                 ),
                 DropdownMenuItem(
                   value: ThemeMode.dark,
-                  child: Text('Dark'),
+                  child: Text(ref.l((l) => l.dark) ?? 'Dark'),
                 ),
               ],
             ),
           ),
           const Divider(height: 0),
           ListTile(
-            title: const Text('Language'),
+            title: Text(ref.l((l) => l.language) ?? 'Language'),
             subtitle: Text(
                 LanguageProvider.languageNames[languageCode] ?? languageCode),
             trailing: DropdownButton<String>(
@@ -68,10 +69,11 @@ class SettingsPage extends ConsumerWidget {
           ),
           const Divider(height: 0),
           ListTile(
-            title: const Text('Reset Language to Device'),
+            title: Text(ref.l((l) => l.resetLanguageToDevice) ??
+                'Reset Language to Device'),
             trailing: ElevatedButton(
               onPressed: () => languageNotifier.resetToDeviceLanguage(),
-              child: const Text('Reset'),
+              child: Text(ref.l((l) => l.reset) ?? 'Reset'),
             ),
           ),
           Consumer(
@@ -80,7 +82,7 @@ class SettingsPage extends ConsumerWidget {
               return Padding(
                 padding: EdgeInsets.only(top: 24.0, left: 16, right: 16),
                 child: CloudButton(
-                    name: 'Sign Out',
+                    name: ref.l((l) => l.signOut) ?? 'Sign Out',
                     onPressed: () async {
                       await signInProvider.signOut();
                       if (context.mounted) {
@@ -95,15 +97,15 @@ class SettingsPage extends ConsumerWidget {
     );
   }
 
-  String _themeModeLabel(ThemeMode mode) {
+  String _themeModeLabel(ThemeMode mode, WidgetRef ref) {
     switch (mode) {
       case ThemeMode.light:
-        return 'Light';
+        return ref.l((l) => l.light) ?? 'Light';
       case ThemeMode.dark:
-        return 'Dark';
+        return ref.l((l) => l.dark) ?? 'Dark';
       case ThemeMode.system:
       default:
-        return 'System';
+        return ref.l((l) => l.system) ?? 'System';
     }
   }
 }

@@ -76,33 +76,6 @@ class _ProfileContentState extends State<_ProfileContent>
     // Add null safety check for store data
     if (widget.storeData.docs.isEmpty) {
       return AddBusiness();
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
-      
     }
 
     final store = widget.storeData.docs[0].data() as Map<String, dynamic>;
@@ -229,7 +202,7 @@ class _ProfileContentState extends State<_ProfileContent>
         height: isSmallScreen ? size.height / 2.8 : size.height * 0.5,
         width: isSmallScreen ? size.width / 1 : size.width,
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceVariant,
+          color: Theme.of(context).colorScheme.onSurface,
           borderRadius: BorderRadius.vertical(
             bottom: Radius.circular(isSmallScreen ? 5 : 20),
           ),

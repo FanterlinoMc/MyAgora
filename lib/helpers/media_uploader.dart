@@ -47,21 +47,48 @@ class _MediaUploaderState extends State<MediaUploader> {
   String? _selectedFileName;
   bool _isVideo = false;
   String _currentOperation = '';
+  Timer? _cacheCleanupTimer;
 
   @override
   void dispose() {
-    // Clean up cached media when widget is disposed
-    _cleanupOldCachedMedia();
+    // Stop periodic cleanup and perform a final quick cleanup when disposing
+    try {
+      _cacheCleanupTimer?.cancel();
+    } catch (_) {}
+    try {
+      _cleanupOldCachedMedia();
+    } catch (_) {}
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // Run an initial cleanup and schedule periodic cleanup to avoid manual
+    // cache clearing in the UI. Frequency chosen as 6 hours by default.
+    // The cleanup functions are defensive and swallow internal errors.
+    try {
+      _cleanupOldCachedMedia();
+    } catch (_) {}
+    try {
+      _cacheCleanupTimer = Timer.periodic(const Duration(hours: 6), (_) {
+        try {
+          _cleanupOldCachedMedia();
+        } catch (_) {}
+      });
+    } catch (_) {}
   }
 
   Future<void> _pickAndCacheFile() async {
     try {
+      // Use FilePicker on all platforms. On web we need the file bytes, so
+      // request `withData: true` there.
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: widget.enableVideoUpload
             ? [...widget.allowedExtensions, 'mp4', 'mov', 'avi', 'mkv']
             : widget.allowedExtensions,
+        withData: kIsWeb ? true : false,
       );
 
       if (result == null) return;
@@ -184,6 +211,12 @@ class _MediaUploaderState extends State<MediaUploader> {
         _currentOperation = 'Compressing video...';
       });
 
+      // Check for web compatibility
+      if (kIsWeb) {
+        _showError('Video compression is not supported on web platform');
+        return;
+      }
+
       // Compress video to HD quality
       final MediaInfo? mediaInfo = await VideoCompress.compressVideo(
         videoPath,
@@ -210,7 +243,13 @@ class _MediaUploaderState extends State<MediaUploader> {
       }
 
       // Store in app's cache directory
-      final cacheDir = await getTemporaryDirectory();
+      Directory cacheDir;
+      if (kIsWeb) {
+        // For web, use a temporary directory approach
+        cacheDir = Directory.systemTemp;
+      } else {
+        cacheDir = await getTemporaryDirectory();
+      }
       final cachedPath = '${cacheDir.path}/$fileName';
       await compressedFile.copy(cachedPath);
 
@@ -230,7 +269,9 @@ class _MediaUploaderState extends State<MediaUploader> {
       // No upload here
 
       // Clean up compressed file after caching
-      await VideoCompress.deleteAllCache();
+      if (!kIsWeb) {
+        await VideoCompress.deleteAllCache();
+      }
     } catch (e) {
       _showError('Error processing video: $e');
     }
@@ -321,7 +362,13 @@ class _MediaUploaderState extends State<MediaUploader> {
       });
 
       // Store in app's cache directory
-      final cacheDir = await getTemporaryDirectory();
+      Directory cacheDir;
+      if (kIsWeb) {
+        // For web, use a temporary directory approach
+        cacheDir = Directory.systemTemp;
+      } else {
+        cacheDir = await getTemporaryDirectory();
+      }
       final cachedPath = '${cacheDir.path}/$fileName';
       await File(croppedFile.path).copy(cachedPath);
 
@@ -345,6 +392,12 @@ class _MediaUploaderState extends State<MediaUploader> {
   }
 
   Future<CroppedFile?> _cropImage(String sourcePath) async {
+    // Check for web compatibility
+    if (kIsWeb) {
+      _showError('Image cropping is not supported on web platform');
+      return null;
+    }
+
     return await ImageCropper().cropImage(
       sourcePath: sourcePath,
       compressFormat: ImageCompressFormat.jpg,
@@ -584,83 +637,8 @@ class _MediaUploaderState extends State<MediaUploader> {
           ),
           const SizedBox(height: 16),
         ],
-        // Cache management section
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.grey[100],
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey[300]!),
-          ),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.storage, size: 16, color: Colors.grey[600]),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'Storage Management',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w500,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () async {
-                        await _aggressiveCleanup();
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Cache cleared successfully'),
-                              backgroundColor: Colors.green,
-                            ),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.clear_all, size: 16),
-                      label: const Text('Clear Cache'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.orange,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        await _cleanupOldCachedMedia();
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Old cache cleaned'),
-                              backgroundColor: Colors.blue,
-                            ),
-                          );
-                        }
-                      },
-                      icon: const Icon(Icons.cleaning_services, size: 16),
-                      label: const Text('Clean Old'),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
+        // Cache management is automatic (periodic cleanup); manual cache
+        // buttons were removed to simplify the UI.
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
@@ -714,8 +692,10 @@ class _MediaUploaderState extends State<MediaUploader> {
 
   Future<void> _pickAndCacheVideo() async {
     try {
+      // Allow video picking on web and mobile. On web we need the bytes.
       final result = await FilePicker.platform.pickFiles(
         type: FileType.video,
+        withData: kIsWeb ? true : false,
       );
 
       if (result == null) return;

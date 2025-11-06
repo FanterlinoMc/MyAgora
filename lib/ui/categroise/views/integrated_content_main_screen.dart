@@ -1,16 +1,35 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../../Models/shopping_feed_model.dart';
-import '../../../Widgets/shimmer_loading.dart';
 import '../../../helpers/app_logger.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
-import 'feed.dart' show videoPlaybackStateProvider, VideoPlaybackState;
+import '../../../helpers/video_integration_helper.dart';
+import '../../../widgets/video_loading_indicators.dart';
+// import 'feed.dart' show videoPlaybackStateProvider, VideoPlaybackState;
+
+// Local VideoPlaybackState class
+class VideoPlaybackState {
+  final int index;
+  final Duration position;
+  final bool isPlaying;
+
+  VideoPlaybackState({
+    required this.index,
+    required this.position,
+    required this.isPlaying,
+  });
+}
+
+// Local provider
+final videoPlaybackStateProvider =
+    StateProvider<VideoPlaybackState?>((ref) => null);
 
 // State management for video player
 final currentVideoIndexProvider = StateProvider<int>((ref) => 0);
@@ -36,21 +55,24 @@ class LikedPostsNotifier extends StateNotifier<Set<String>> {
   bool isLiked(String postId) => state.contains(postId);
 }
 
-class ReelsFeedScreen extends ConsumerStatefulWidget {
+/// Integrated ReelsFeedScreen with video optimizations
+class IntegratedReelsFeedScreen extends ConsumerStatefulWidget {
   final List<ShoppingFeedModel> posts;
   final int initialIndex;
 
-  const ReelsFeedScreen({
+  const IntegratedReelsFeedScreen({
     super.key,
     required this.posts,
     required this.initialIndex,
   });
 
   @override
-  ConsumerState<ReelsFeedScreen> createState() => _ReelsFeedScreenState();
+  ConsumerState<IntegratedReelsFeedScreen> createState() =>
+      _IntegratedReelsFeedScreenState();
 }
 
-class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
+class _IntegratedReelsFeedScreenState
+    extends ConsumerState<IntegratedReelsFeedScreen> {
   late final PageController _pageController;
   final Map<int, VideoPlayerController?> _controllers = {};
   final Map<int, StreamSubscription> _positionSubscriptions = {};
@@ -66,7 +88,8 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
     final playbackState = ref.read(videoPlaybackStateProvider);
     final post = widget.posts[widget.initialIndex];
     if (post.postVideo.isNotEmpty) {
-      _initController(widget.initialIndex, post.postVideo, playbackState);
+      _initOptimizedController(
+          widget.initialIndex, post.postVideo, playbackState);
     }
   }
 
@@ -101,7 +124,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
     // Preload current, previous, and next
     for (int i = 0; i < posts.length; i++) {
       if ((i - index).abs() <= 1 && posts[i].postVideo.isNotEmpty) {
-        _initController(i, posts[i].postVideo);
+        _initOptimizedController(i, posts[i].postVideo);
       } else {
         _disposeController(i);
       }
@@ -114,19 +137,85 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
     }
   }
 
-  Future<void> _initController(int index, String url,
+  /// Initialize controller with video optimization
+  Future<void> _initOptimizedController(int index, String url,
+      [VideoPlaybackState? playbackState]) async {
+    if (_controllers[index] != null) return;
+
+    try {
+      // Get optimized video URL
+      final optimizedUrl =
+          await VideoIntegrationHelper.instance.getOptimizedVideoUrl(
+        url,
+        postId: widget.posts[index].postId,
+      );
+
+      final controller =
+          VideoPlayerController.networkUrl(Uri.parse(optimizedUrl));
+      // Set initial properties like in feed.dart
+      controller.setLooping(true);
+      controller.setVolume(0.0); // Start muted like feed
+
+      // Add controller to map immediately for shimmer
+      _controllers[index] = controller;
+
+      // Add listener with proper null safety
+      listener() {
+        if (!mounted) return;
+        setState(() {});
+      }
+
+      controller.addListener(listener);
+      _controllerListeners[index] = listener;
+
+      // Trigger UI update immediately
+      if (context.mounted) setState(() {});
+
+      // Initialize asynchronously like feed.dart
+      controller.initialize().then((_) {
+        if (!mounted) return;
+
+        // Set volume based on mute state
+        final isMuted = ref.read(isMutedProvider);
+        controller.setVolume(isMuted ? 0.0 : 1.0);
+
+        // Handle playback state if available
+        if (playbackState != null && playbackState.index == index) {
+          controller.seekTo(playbackState.position).then((_) {
+            if (playbackState.isPlaying && mounted) {
+              controller.play();
+            }
+          });
+        }
+
+        // Play if this is the current video
+        if (mounted && index == ref.read(currentVideoIndexProvider)) {
+          controller.play();
+        }
+
+        if (context.mounted) setState(() {});
+      }).catchError((error) {
+        AppLogger.debug('Error initializing video controller: $error');
+        if (context.mounted) setState(() {});
+      });
+    } catch (e) {
+      AppLogger.debug('Error getting optimized URL: $e');
+      // Fallback to original URL
+      _initFallbackController(index, url, playbackState);
+    }
+  }
+
+  /// Fallback controller initialization
+  Future<void> _initFallbackController(int index, String url,
       [VideoPlaybackState? playbackState]) async {
     if (_controllers[index] != null) return;
 
     final controller = VideoPlayerController.networkUrl(Uri.parse(url));
-    // Set initial properties like in feed.dart
     controller.setLooping(true);
-    controller.setVolume(0.0); // Start muted like feed
+    controller.setVolume(0.0);
 
-    // Add controller to map immediately for shimmer
     _controllers[index] = controller;
 
-    // Add listener with proper null safety
     listener() {
       if (!mounted) return;
       setState(() {});
@@ -135,18 +224,14 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
     controller.addListener(listener);
     _controllerListeners[index] = listener;
 
-    // Trigger UI update immediately
     if (context.mounted) setState(() {});
 
-    // Initialize asynchronously like feed.dart
     controller.initialize().then((_) {
       if (!mounted) return;
 
-      // Set volume based on mute state
       final isMuted = ref.read(isMutedProvider);
       controller.setVolume(isMuted ? 0.0 : 1.0);
 
-      // Handle playback state if available
       if (playbackState != null && playbackState.index == index) {
         controller.seekTo(playbackState.position).then((_) {
           if (playbackState.isPlaying && mounted) {
@@ -155,14 +240,13 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
         });
       }
 
-      // Play if this is the current video
       if (mounted && index == ref.read(currentVideoIndexProvider)) {
         controller.play();
       }
 
       if (context.mounted) setState(() {});
     }).catchError((error) {
-      AppLogger.debug('Error initializing video controller: $error');
+      AppLogger.debug('Error initializing fallback video controller: $error');
       if (context.mounted) setState(() {});
     });
   }
@@ -333,50 +417,22 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
                   final post = posts[index];
                   final controller = _controllers[index];
 
-                  return ReelItem(
+                  return IntegratedReelItem(
                     post: post,
                     controller: controller,
                     isActive: index == ref.watch(currentVideoIndexProvider),
-                    // onTap: () async {
-                    //  Preload the video for the tapped post
-                    // final controller = VideoPlayerController.network(
-                    // widget.posts[index].postVideo);
-                    // await controller.initialize();
-
-                    //Optionally dispose after navigation, or manage with a pool
-
-                    // Navigator.of(context).push(
-                    // MaterialPageRoute(
-                    // builder: (_) => ReelsFeedScreen(
-                    // posts: widget.posts, // The list of posts in the feed
-                    // initialIndex: index, // The tapped index
-                    // ),
-                    // ),
-                    // );
-                    // },
-                    // onDoubleTap: () => _handleDoubleTap(index, post),
                     onMuteToggle: _toggleMute,
                     onLike: () => ref
                         .read(likedPostsProvider.notifier)
                         .toggleLike(post.postId),
                     onComment: () {
-                      // Open comments placeholder
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text('Comments coming soon')),
                       );
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text('Comment feature coming soon!')),
-                      );
                     },
                     onShare: () {
-                      // Share placeholder
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text('Share coming soon')),
-                      );
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text('Share feature coming soon!')),
                       );
                     },
                     onPlayPauseToggle: _togglePlayPause,
@@ -393,25 +449,22 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
   }
 }
 
-class ReelItem extends ConsumerStatefulWidget {
+/// Integrated Reel Item with optimized video loading
+class IntegratedReelItem extends ConsumerStatefulWidget {
   final ShoppingFeedModel post;
   final VideoPlayerController? controller;
   final bool isActive;
-  // final VoidCallback onTap;
-  // final VoidCallback onDoubleTap;
   final VoidCallback onMuteToggle;
   final VoidCallback onLike;
   final VoidCallback onComment;
   final VoidCallback onShare;
   final VoidCallback onPlayPauseToggle;
 
-  const ReelItem({
+  const IntegratedReelItem({
     super.key,
     required this.post,
     required this.controller,
     required this.isActive,
-    // required this.onTap,
-    // required this.onDoubleTap,
     required this.onMuteToggle,
     required this.onLike,
     required this.onComment,
@@ -420,10 +473,10 @@ class ReelItem extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<ReelItem> createState() => _ReelItemState();
+  ConsumerState<IntegratedReelItem> createState() => _IntegratedReelItemState();
 }
 
-class _ReelItemState extends ConsumerState<ReelItem>
+class _IntegratedReelItemState extends ConsumerState<IntegratedReelItem>
     with TickerProviderStateMixin {
   late AnimationController _likeAnimationController;
   late AnimationController _muteAnimationController;
@@ -482,67 +535,75 @@ class _ReelItemState extends ConsumerState<ReelItem>
       color: Theme.of(context).colorScheme.surface,
       child: Stack(
         children: [
-          // Video/Image Content
+          // Video/Image Content with optimized loading
           GestureDetector(
               onTap: widget.onPlayPauseToggle,
-              // onTap: widget.onTap,
-              // onDoubleTap: widget.onDoubleTap,
               child: Stack(
                 children: [
-                  // Video Player
+                  // Media Display (Video or Image)
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      if (widget.controller == null ||
-                          !widget.controller!.value.isInitialized) {
-                        // Show a loading indicator or fallback UI
-                        return Center(
-                          child: ThemedShimmer(
-                            child: Container(
-                              width: double.infinity,
-                              height: double.infinity,
-                              color:
-                                  Theme.of(context).colorScheme.surfaceVariant,
-                            ),
-                          ),
-                        );
-                      }
-                      final videoAspectRatio =
-                          widget.controller!.value.aspectRatio;
-                      final width = constraints.maxWidth;
-                      final height = width / videoAspectRatio;
+                      final hasVideo = widget.post.postVideo.isNotEmpty;
+                      final hasImage = widget.post.postImage.isNotEmpty;
 
-                      return Center(
-                        child: Stack(
-                          children: [
-                            SizedBox(
-                                width: width,
-                                height: height,
-                                child: widget.controller!.value.hasError
-                                    ? Center(
-                                        child: Column(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            Icon(Icons.error,
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .error,
-                                                size: 48),
-                                            SizedBox(height: 8),
-                                            Text(
-                                              'Video failed to play',
-                                              style: TextStyle(
+                      if (hasVideo) {
+                        // Display video
+                        if (widget.controller == null ||
+                            !widget.controller!.value.isInitialized) {
+                          return VideoLoadingIndicator(
+                            thumbnailUrl:
+                                hasImage ? widget.post.postImage : null,
+                            videoUrl: widget.post.postVideo,
+                            statusText: 'Loading optimized video...',
+                            showThumbnail: true,
+                            showProgress: true,
+                          );
+                        }
+
+                        final videoAspectRatio =
+                            widget.controller!.value.aspectRatio;
+                        final width = constraints.maxWidth;
+                        final height = width / videoAspectRatio;
+
+                        return Center(
+                          child: Stack(
+                            children: [
+                              SizedBox(
+                                  width: width,
+                                  height: height,
+                                  child: widget.controller!.value.hasError
+                                      ? Center(
+                                          child: Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Icon(Icons.error,
                                                   color: Theme.of(context)
                                                       .colorScheme
-                                                      .onSurface),
-                                            ),
-                                          ],
-                                        ),
-                                      )
-                                    : VideoPlayer(widget.controller!)),
-                          ],
-                        ),
-                      );
+                                                      .error,
+                                                  size: 48),
+                                              SizedBox(height: 8),
+                                              Text(
+                                                'Video failed to play',
+                                                style: TextStyle(
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .onSurface),
+                                              ),
+                                            ],
+                                          ),
+                                        )
+                                      : VideoPlayer(widget.controller!)),
+                            ],
+                          ),
+                        );
+                      } else if (hasImage) {
+                        // Display image when no video
+                        return _buildImageDisplay(constraints);
+                      } else {
+                        // No media available
+                        return _buildNoMediaWidget();
+                      }
                     },
                   ),
                   // Progress Bar
@@ -731,8 +792,69 @@ class _ReelItemState extends ConsumerState<ReelItem>
       ),
     );
   }
+
+  /// Build image display widget
+  Widget _buildImageDisplay(BoxConstraints constraints) {
+    return Center(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: SizedBox(
+          width: constraints.maxWidth,
+          height: constraints.maxHeight,
+          child: CachedNetworkImage(
+            imageUrl: widget.post.postImage,
+            fit: BoxFit.cover,
+            placeholder: (context, url) => Container(
+              color: Colors.grey[300],
+              child: const Center(
+                child: CircularProgressIndicator(),
+              ),
+            ),
+            errorWidget: (context, url, error) => Container(
+              color: Colors.grey[300],
+              child: const Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.broken_image, size: 48, color: Colors.grey),
+                    SizedBox(height: 8),
+                    Text('Failed to load image'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Build no media widget
+  Widget _buildNoMediaWidget() {
+    return Container(
+      color: Colors.grey[300],
+      child: const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.image_not_supported, size: 64, color: Colors.grey),
+            SizedBox(height: 16),
+            Text(
+              'No media available',
+              style: TextStyle(
+                fontSize: 18,
+                color: Colors.grey,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
+// Include the existing helper classes from the original file
 class _ActionButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;

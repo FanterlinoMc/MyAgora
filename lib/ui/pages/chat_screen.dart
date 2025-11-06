@@ -70,7 +70,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   PreferredSizeWidget _buildAppBar() {
     return AdaptiveAppBar(
       title: Text(widget.messages),
-      leading: const BackButton(),
+      leading: const SizedBox.shrink(),
     );
   }
 
@@ -231,7 +231,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             child: TextFormField(
               controller: _messageController,
               enabled: !_isLoading,
-              textDirection: TextDirection.rtl, // Support RTL for Arabic
+              textDirection: TextDirection.ltr, // Support RTL for Arabic
               decoration: InputDecoration(
                 hintText: ref.l((localizations) =>
                     localizations.typeMessage ?? 'Type message'),

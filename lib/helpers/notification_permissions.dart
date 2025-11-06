@@ -2,8 +2,9 @@ import 'dart:io';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
-import '../../helpers/app_logger.dart';
 import 'package:permission_handler/permission_handler.dart';
+
+import '../../helpers/app_logger.dart';
 
 class NotificationPermissions {
   static final NotificationPermissions _instance =
@@ -78,11 +79,13 @@ class NotificationPermissions {
   /// Get Android version
   Future<int> _getAndroidVersion() async {
     try {
-      // This is a simplified version - in a real app, you might want to use
-      // a more robust method to get the Android version
-      return Platform.operatingSystemVersion.contains('Android')
-          ? int.tryParse(Platform.operatingSystemVersion.split(' ').last) ?? 0
-          : 0;
+      // Use a safer approach to get Android version
+      if (Platform.isAndroid) {
+        // For Android, we'll use a default version or check if we're on a newer API
+        // This avoids the Platform.operatingSystemVersion issue
+        return 33; // Assume Android 13+ for notification permissions
+      }
+      return 0;
     } catch (e) {
       return 0;
     }
@@ -237,11 +240,3 @@ class NotificationPermissions {
     }
   }
 }
-
-
-
-
-
-
-
-

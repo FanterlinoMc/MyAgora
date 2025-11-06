@@ -75,8 +75,8 @@ class _ProfileContentState extends State<_ProfileContent>
       backgroundColor: Theme.of(context).colorScheme.surface,
       body: Center(
         child: SizedBox(
-          height: double.infinity,
-          width: isDesktop ? 500 : double.infinity,
+          height: MediaQuery.of(context).size.height,
+          width: isDesktop ? 500 : MediaQuery.of(context).size.width,
           // floatingActionButton: FloatingActionButton(
           // heroTag: 'scrollToTop',
           // onPressed: () {
