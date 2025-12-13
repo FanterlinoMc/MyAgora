@@ -14,6 +14,8 @@ import '../Widgets/Froms/sign_in_page.dart';
 import '../Widgets/Froms/user_from.dart';
 import '../Widgets/navigation_bar.dart';
 import '../Widgets/tab.dart';
+import '../systems/coffee_shops/create_tables.dart';
+import '../systems/coffee_shops/manage_tables.dart';
 import '../ui/categroise/categroise.dart';
 import '../ui/checkout/checkout.dart';
 import '../ui/pages/StoerViews/peowfile_view.dart';
@@ -23,6 +25,7 @@ import '../ui/pages/User/orders.dart';
 import '../ui/pages/User/settings_page.dart';
 import '../ui/pages/User/user_profile.dart';
 import '../ui/pages/chat_list.dart';
+import '../ui/pages/chat_screen.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
 import '../ui/pages/notification_test_page.dart';
@@ -36,7 +39,6 @@ import '../ui/store/orders.dart';
 import '../ui/store/products/detail_page.dart';
 import '../ui/store/products/edit_product.dart';
 import '../ui/store/products/product_view.dart';
-import '../ui/pages/chat_screen.dart';
 import 'privacy_policy.dart';
 import 'seo_meta.dart';
 import 'splash_screen.dart';
@@ -964,6 +966,48 @@ final GoRouter clowdRouter = GoRouter(
           return CustomTransitionPage(
             key: state.pageKey,
             child: const SettingsPage(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/CreateTables',
+        name: 'CreateTables',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const CreateTables(),
+            transitionsBuilder:
+                (context, animation, secondaryAnimation, child) {
+              return ScaleTransition(
+                alignment: Alignment.bottomCenter,
+                scale: animation,
+                child: FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+              );
+            },
+          );
+        },
+      ),
+      GoRoute(
+        path: '/ManageTables',
+        name: 'ManageTables',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const ManageTables(),
             transitionsBuilder:
                 (context, animation, secondaryAnimation, child) {
               return ScaleTransition(

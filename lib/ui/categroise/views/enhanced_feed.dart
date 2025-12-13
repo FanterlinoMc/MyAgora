@@ -11,7 +11,6 @@ import 'package:intl/intl.dart';
 import 'package:lottie/lottie.dart';
 import 'package:video_player/video_player.dart';
 import 'package:visibility_detector/visibility_detector.dart';
-
 import '../../../Models/shopping_feed_model.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/localization_helper.dart';
@@ -27,6 +26,7 @@ import '../../../services/video_cache_service.dart';
 import '../../../services/video_prefetch_service.dart';
 import '../../../services/video_state_sync_service.dart';
 import '../../../widgets/video_loading_indicators.dart';
+
 
 final videoPlaybackStateProvider =
     StateProvider<VideoPlaybackState?>((ref) => null);

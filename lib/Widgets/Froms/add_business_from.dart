@@ -10,10 +10,9 @@ import '../../helpers/app_logger.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/media_uploader.dart';
-import '../../helpers/text_normalizer.dart';
 import '../../providers/validator_provider.dart';
+import '../adaptive_appbar.dart';
 import '../button.dart';
-import '../coming_soon.dart';
 import '../drop_down.dart';
 import '../text_filed.dart';
 import '../text_styles.dart';
@@ -316,286 +315,260 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isSmallScreen = MediaQuery.of(context).size.width < 600;
-        return Scaffold(
-          // appBar: const AdaptiveAppBar(),
-          backgroundColor: Theme.of(context).colorScheme.surface,
-          body: Consumer(
-            builder: (context, ref, child) {
-              final store = ref.watch(storeNotifer.notifier);
-              final validators = ref.watch(validatorProvider);
+    final isSmallScreen = MediaQuery.of(context).size.width < 600;
+    return Scaffold(
+      appBar: AdaptiveAppBar(
+        title: Text(ref.l((localizations) =>
+            localizations.enterbusinessdetails ??
+            'Enter your Business Details')),
+      ),
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      body: Consumer(
+        builder: (context, ref, child) {
+          final store = ref.watch(storeNotifer.notifier);
+          final validators = ref.watch(validatorProvider);
 
-              return Center(
-                child: SizedBox(
-                  width: isSmallScreen
-                      ? double.infinity
-                      : _getResponsiveWidth(context),
-                  child: CustomScrollView(
-                    slivers: <Widget>[
-                      ClowdSliverAppBar(
-                        title: Text(
-                          ref.l((localizations) =>
-                              localizations.enterbusinessdetails),
-                        ),
+          return Center(
+            child: SizedBox(
+              width: isSmallScreen
+                  ? double.infinity
+                  : _getResponsiveWidth(context),
+              child: SingleChildScrollView(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      // Business Name Field
+                      MyTextfiled(
+                        validator: (value) =>
+                            validators.validateBusinessName(value!),
+                        color: validators.isNameValid
+                            ? Theme.of(context).colorScheme.secondary
+                            : Theme.of(context).colorScheme.error,
+                        labelText:
+                            ref.l((localizations) => localizations.productName),
+                        hintText:
+                            ref.l((localizations) => localizations.productName),
+                        onChanged: (value) {
+                          store.changeBusinessName(value[0].toUpperCase() +
+                              value.substring(1).toLowerCase());
+                          validators.validateBusinessName(value);
+                        },
+                        controller: _businessName,
                       ),
-                      //  _buildAppBar(context),
-                      SliverList(
-                        delegate: SliverChildListDelegate(
-                          <Widget>[
-                            // Business Name Field
-                            MyTextfiled(
-                              validator: (value) =>
-                                  validators.validateBusinessName(value!),
-                              color: validators.isNameValid
-                                  ? Theme.of(context).colorScheme.secondary
-                                  : Theme.of(context).colorScheme.error,
-                              labelText: ref.l((localizations) =>
-                                  localizations.businessName),
-                              hintText: ref.l((localizations) =>
-                                  localizations.businessName),
-                              onChanged: (value) {
-                                final normalizedName =
-                                    TextNormalizer.normalizeForStorage(value);
-                                store.changeBusinessName(normalizedName);
-                                // Trigger validation
-                                validators.validateBusinessName(value);
-                              },
-                              controller: _businessName,
-                            ),
 
-                            // Phone Field
-                            MyTextfiled(
-                              maxLength: 11,
-                              color: validators.isPhoneValid
-                                  ? Theme.of(context).colorScheme.secondary
-                                  : Theme.of(context).colorScheme.error,
-                              validator: (value) =>
-                                  validators.validateBusinessPhone(value!),
-                              labelText: ref.l((localizations) =>
-                                  localizations.businessPhone),
-                              hintText: ref.l(
-                                  (localizations) => localizations.enterPhone),
-                              keyboardType: TextInputType.phone,
-                              onChanged: (value) {
-                                store.changeBusinessPhone(value);
-                                validators.validateBusinessPhone(value);
-                              },
-                              controller: _businessPhone,
-                            ),
+                      // Phone Field
+                      MyTextfiled(
+                        maxLength: 11,
+                        color: validators.isPhoneValid
+                            ? Theme.of(context).colorScheme.secondary
+                            : Theme.of(context).colorScheme.error,
+                        validator: (value) =>
+                            validators.validateBusinessPhone(value!),
+                        labelText: ref
+                            .l((localizations) => localizations.businessPhone),
+                        hintText:
+                            ref.l((localizations) => localizations.enterPhone),
+                        keyboardType: TextInputType.phone,
+                        onChanged: (value) {
+                          store.changeBusinessPhone(value);
+                          validators.validateBusinessPhone(value);
+                        },
+                        controller: _businessPhone,
+                      ),
 
-                            // Address Field
-                            MyTextfiled(
-                              validator: (value) =>
-                                  validators.validateBusinessAddress(value!),
-                              color: validators.isAddressValid
-                                  ? Theme.of(context).colorScheme.secondary
-                                  : Theme.of(context).colorScheme.error,
-                              labelText: ref.l((localizations) =>
-                                  localizations.businessAddress),
-                              hintText: ref.l((localizations) =>
-                                  localizations.enterAddress),
-                              onChanged: (value) {
-                                final normalizedAddress =
-                                    TextNormalizer.normalizeForStorage(value);
-                                store.cahangeBusinessAdress(normalizedAddress);
-                                validators.validateBusinessAddress(value);
-                              },
-                              controller: _businessAdress,
-                            ),
+                      // Address Field
+                      MyTextfiled(
+                        validator: (value) =>
+                            validators.validateBusinessAddress(value!),
+                        color: validators.isAddressValid
+                            ? Theme.of(context).colorScheme.secondary
+                            : Theme.of(context).colorScheme.error,
+                        labelText: ref.l(
+                            (localizations) => localizations.businessAddress),
+                        hintText: ref
+                            .l((localizations) => localizations.enterAddress),
+                        onChanged: (value) {
+                          store.cahangeBusinessAdress(value);
+                          validators.validateBusinessAddress(value);
+                        },
+                        controller: _businessAdress,
+                      ),
 
-                            // Category Dropdown
-                            const Padding(
-                              padding: EdgeInsets.only(
-                                  top: 10, bottom: 10, left: 10, right: 10),
-                              child: DropDown(),
-                            ),
+                      // Category Dropdown
+                      const Padding(
+                        padding: EdgeInsets.only(
+                            top: 10, bottom: 10, left: 10, right: 10),
+                        child: DropDown(),
+                      ),
 
-                            // City Field
-                            MyTextfiled(
-                              color: validators.isCityValid
-                                  ? Theme.of(context).colorScheme.secondary
-                                  : Theme.of(context).colorScheme.error,
-                              validator: (value) =>
-                                  validators.validateBusinessCity(value!),
-                              labelText:
-                                  ref.l((localizations) => localizations.city),
-                              hintText: ref.l(
-                                  (localizations) => localizations.enterCity),
-                              onChanged: (value) {
-                                final normalizedCity =
-                                    TextNormalizer.normalizeForStorage(value);
-                                store.changeCity(normalizedCity);
-                                validators.validateBusinessCity(value);
-                              },
-                              controller: _city,
-                            ),
+                      // City Field
+                      MyTextfiled(
+                        color: validators.isCityValid
+                            ? Theme.of(context).colorScheme.secondary
+                            : Theme.of(context).colorScheme.error,
+                        validator: (value) =>
+                            validators.validateBusinessCity(value!),
+                        labelText: ref.l((localizations) => localizations.city),
+                        hintText:
+                            ref.l((localizations) => localizations.enterCity),
+                        onChanged: (value) {
+                          store.changeCity(value);
+                          validators.validateBusinessCity(value);
+                        },
+                        controller: _city,
+                      ),
 
-                            // Working Hours Field
-                            MyTextfiled(
-                              color: validators.isHoursValid
-                                  ? Theme.of(context).colorScheme.secondary
-                                  : Theme.of(context).colorScheme.error,
-                              validator: (value) =>
-                                  validators.validateWorkingHours(value!),
-                              labelText: ref.l((localizations) =>
-                                  localizations.workingHours),
-                              hintText: ref.l(
-                                  (localizations) => localizations.enterHours),
-                              onChanged: (value) {
-                                final normalizedHours =
-                                    TextNormalizer.normalizeForStorage(value);
-                                store.changeWorkingHours(normalizedHours);
-                                validators.validateWorkingHours(value);
-                              },
-                              controller: _workingHours,
-                            ),
+                      // Working Hours Field
+                      MyTextfiled(
+                        color: validators.isHoursValid
+                            ? Theme.of(context).colorScheme.secondary
+                            : Theme.of(context).colorScheme.error,
+                        validator: (value) =>
+                            validators.validateWorkingHours(value!),
+                        labelText: ref
+                            .l((localizations) => localizations.workingHours),
+                        hintText:
+                            ref.l((localizations) => localizations.enterHours),
+                        onChanged: (value) {
+                          store.changeWorkingHours(value);
+                          validators.validateWorkingHours(value);
+                        },
+                        controller: _workingHours,
+                      ),
 
-                            const SizedBox(height: 6),
+                      const SizedBox(height: 6),
 
-                            // Photo Upload Section
-                            Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                border: Border.all(
+                      // Photo Upload Section
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: _hasPhotoUploaded
+                                ? Theme.of(context).colorScheme.secondary
+                                : Theme.of(context).dividerColor,
+                            width: 2,
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  _hasPhotoUploaded
+                                      ? Icons.check_circle
+                                      : Icons.photo_camera,
                                   color: _hasPhotoUploaded
                                       ? Theme.of(context).colorScheme.secondary
-                                      : Theme.of(context).dividerColor,
-                                  width: 2,
+                                      : Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withValues(alpha: 0.5),
                                 ),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        _hasPhotoUploaded
-                                            ? Icons.check_circle
-                                            : Icons.photo_camera,
-                                        color: _hasPhotoUploaded
-                                            ? Theme.of(context)
-                                                .colorScheme
-                                                .secondary
-                                            : Theme.of(context)
-                                                .colorScheme
-                                                .onSurface
-                                                .withValues(alpha: 0.5),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        'Business Photo ${_hasPhotoUploaded ? '(Uploaded)' : '(Required)'}',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          color: _hasPhotoUploaded
-                                              ? Theme.of(context)
-                                                  .colorScheme
-                                                  .secondary
-                                              : Theme.of(context)
-                                                  .colorScheme
-                                                  .onSurface
-                                                  .withValues(alpha: 0.6),
-                                        ),
-                                      ),
-                                    ],
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Business Photo ${_hasPhotoUploaded ? '(Uploaded)' : '(Required)'}',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: _hasPhotoUploaded
+                                        ? Theme.of(context)
+                                            .colorScheme
+                                            .secondary
+                                        : Theme.of(context)
+                                            .colorScheme
+                                            .onSurface
+                                            .withValues(alpha: 0.6),
                                   ),
-                                  const SizedBox(height: 8),
-                                  MediaUploader(
-                                    storageFolder: 'business',
-                                    onMediaSelected: (String localPath,
-                                        String fileName, bool isVideo) {
-                                      setState(() {
-                                        _cachedMediaPath = localPath;
-                                        _cachedFileName = fileName;
-                                        _isVideo = isVideo;
-                                        _hasPhotoUploaded = true;
-                                      });
-                                      // Update validators after photo selection
-                                      final validators =
-                                          ref.read(validatorProvider);
-                                      validators.validateBusinessName(
-                                          _businessName.text);
-                                      validators.validateBusinessPhone(
-                                          _businessPhone.text);
-                                      validators.validateBusinessAddress(
-                                          _businessAdress.text);
-                                      validators
-                                          .validateBusinessCity(_city.text);
-                                      validators.validateWorkingHours(
-                                          _workingHours.text);
-
-                                      // Optionally, call setState again if needed
-                                    },
-                                    onUploadSuccess: (String url) {
-                                      // This callback is no longer needed here
-                                      _photoUrl = url;
-                                    },
-                                    maxFileSizeMB: 10.0,
-                                    allowedExtensions: const [
-                                      'jpg',
-                                      'jpeg',
-                                      'png',
-                                      'gif'
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            const SizedBox(height: 12),
-
-                            // Submit Button
-                            Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: CloudButton(
-                                margin: const EdgeInsets.all(15),
-                                isPrimary: true,
-                                name: _isSubmitting ? 'Saving...' : 'Confirm',
-                                onPressed: _isSubmitting
-                                    ? null
-                                    : () => _handleSubmit(
-                                        store, context, validators),
-                              ),
-                            ),
-
-                            // Form Status Indicator
-                            if (!_isFormValid(validators))
-                              Container(
-                                margin: const EdgeInsets.all(16),
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: Colors.orange.withValues(alpha: 0.1),
-                                  border: Border.all(color: Colors.orange),
-                                  borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.info_outline,
-                                        color: Colors.white),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        _getValidationErrorMessage(validators),
-                                        style: const TextStyle(
-                                            color: Colors.white),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            MediaUploader(
+                              storageFolder: 'business',
+                              onMediaSelected: (String localPath,
+                                  String fileName, bool isVideo) {
+                                setState(() {
+                                  _cachedMediaPath = localPath;
+                                  _cachedFileName = fileName;
+                                  _isVideo = isVideo;
+                                  _hasPhotoUploaded = true;
+                                });
+                                final validators = ref.read(validatorProvider);
+                                validators
+                                    .validateBusinessName(_businessName.text);
+                                validators
+                                    .validateBusinessPhone(_businessPhone.text);
+                                validators.validateBusinessAddress(
+                                    _businessAdress.text);
+                                validators.validateBusinessCity(_city.text);
+                                validators
+                                    .validateWorkingHours(_workingHours.text);
+                              },
+                              onUploadSuccess: (String url) {
+                                _photoUrl = url;
+                              },
+                              maxFileSizeMB: 10.0,
+                              allowedExtensions: const [
+                                'jpg',
+                                'jpeg',
+                                'png',
+                                'gif'
+                              ],
+                            ),
                           ],
                         ),
                       ),
+
+                      const SizedBox(height: 12),
+
+                      // Submit Button
+                      Padding(
+                        padding: const EdgeInsets.all(8.0),
+                        child: CloudButton(
+                          margin: const EdgeInsets.all(15),
+                          isPrimary: true,
+                          name: _isSubmitting ? 'Saving...' : 'Confirm',
+                          onPressed: _isSubmitting
+                              ? null
+                              : () => _handleSubmit(store, context, validators),
+                        ),
+                      ),
+
+                      // Form Status Indicator
+                      if (!_isFormValid(validators))
+                        Container(
+                          margin: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.orange.withValues(alpha: 0.1),
+                            border: Border.all(color: Colors.orange),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.info_outline,
+                                  color: Colors.orange),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _getValidationErrorMessage(validators),
+                                  style: const TextStyle(color: Colors.orange),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 ),
-              );
-            },
-          ),
-        );
-      },
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -627,14 +600,14 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     ).value;
   }
 
-  // Widget _buildAppBar(BuildContext context) {
-  // return SliverAppBar(
-  // backgroundColor: Theme.of(context).colorScheme.surface,
-  // elevation: 0,
-  // pinned: true,
-  // expandedHeight: 10,
-  // );
-  // }
+  Widget _buildAppBar(BuildContext context) {
+    return SliverAppBar(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      elevation: 0,
+      pinned: true,
+      expandedHeight: 50,
+    );
+  }
 }
 
 class SignOutButton extends ConsumerWidget {

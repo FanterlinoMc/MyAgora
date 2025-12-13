@@ -1,5 +1,4 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/Widgets/button.dart';
 import 'package:clowdstores/Widgets/card.dart';
 import 'package:clowdstores/helpers/change_notifiiers.dart';
 import 'package:clowdstores/helpers/localization_helper.dart';
@@ -200,10 +199,11 @@ class _ProductRowViewState extends State<ProductRowView>
         data: (QuerySnapshot val) {
           if (val.docs.isEmpty) {
             return Center(
-              child: CloudButton(
-                name: 'add Product',
-                isPrimary: true,
-                onPressed: () => context.push('/ProductType'),
+              child: Text(
+                ref.l((localizations) =>
+                    localizations.noProductsAvailable ??
+                    'No products available'),
+                style: Theme.of(context).textTheme.bodyMedium,
               ),
             );
           }
@@ -310,7 +310,8 @@ class _ProductTypeGrid extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
                       flex: 7,

@@ -472,7 +472,7 @@ class _MoreState extends ConsumerState<More> with TickerProviderStateMixin {
         'layoutType': 'grid',
         'cardStyle': 'standard',
       },
-      'Active Life': {
+      'Coffee Shops': {
         'primaryColor': const Color(0xFFE67E22),
         'accentColor': const Color(0xFFD35400),
         'textColor': const Color(0xFFFFFFFF),
@@ -575,7 +575,7 @@ class _MoreState extends ConsumerState<More> with TickerProviderStateMixin {
         'color': const Color.fromARGB(255, 255, 255, 255)
       },
       {
-        'name': 'Active Life',
+        'name': 'Coffee Shops',
         'icon': Icons.local_activity_outlined,
         'color': const Color(0xFFE67E22)
       },
@@ -776,7 +776,7 @@ class _MoreState extends ConsumerState<More> with TickerProviderStateMixin {
     );
   }
 
-  // Hero Layout for Active Life
+  // Hero Layout for Coffee Shops
   Widget _buildHeroLayout(BuildContext context, WidgetRef ref, stores,
       Map<String, dynamic> categoryTheme) {
     final screenWidth = MediaQuery.of(context).size.width;
@@ -1358,7 +1358,7 @@ class _MoreState extends ConsumerState<More> with TickerProviderStateMixin {
     );
   }
 
-  // Action Store Card for Active Life
+  // Action Store Card for Coffee Shops
   Widget _buildActionStoreCard(BuildContext context, WidgetRef ref, store,
       int index, Map<String, dynamic> categoryTheme) {
     final storeData = store.data() as Map<String, dynamic>;

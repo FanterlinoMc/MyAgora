@@ -423,6 +423,8 @@ class _ProductState extends State<AddProduct> {
     product.changeLat(await ReadCache.getDouble(key: 'lat') ?? 0.0);
     product.changeLon(await ReadCache.getDouble(key: 'lng') ?? 0.0);
     product
+        .changeStoreCategory(await ReadCache.getString(key: 'routeId') ?? '');
+    product
         .changeStorePhotoUrl(await ReadCache.getString(key: 'photoUrl') ?? '');
 
     if (_uploadedImageUrl == null &&

@@ -349,7 +349,10 @@ class CloudStreams {
 
   // Get all products for discovery page
   static Stream<QuerySnapshot<Map<String, dynamic>>> getAllProducts() {
-    return _firestore.collectionGroup('product').snapshots();
+    return _firestore
+        .collectionGroup('product')
+        .where('storeCategory', isEqualTo: 'Fashion')
+        .snapshots();
   }
 
   // Get all categories from products

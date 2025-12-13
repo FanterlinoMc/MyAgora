@@ -44,7 +44,7 @@ class WebProfile extends ConsumerWidget {
                         : const CartPage(),
                   ),
                   ResponsiveRowColumnItem(
-                    rowFlex: 1,
+                   rowFlex: 1,
                     //rowFit: FlexFit,
                     child: value['isStoreOwner']
                         ? const StoreProfile()

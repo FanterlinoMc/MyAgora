@@ -6,7 +6,7 @@ class ProductModel {
   final String name;
   final String city;
   final String storeName;
-  // final String storeNumber;
+  final String storeCategory;
   final String description;
   final String storeId;
   final String productId;
@@ -26,7 +26,7 @@ class ProductModel {
     required this.name,
     required this.city,
     required this.storeName,
-    // required this.storeNumber,
+    required this.storeCategory,
     required this.description,
     required this.storeId,
     required this.productId,
@@ -47,6 +47,7 @@ class ProductModel {
       'name': name,
       'city': city,
       'storeName': storeName,
+      'storeCategory': storeCategory,
       'storephotoUrl': storephotoUrl,
       'description': description,
       'storeId': storeId,
@@ -68,6 +69,7 @@ class ProductModel {
       name: map['name'] ?? '',
       city: map['city'] ?? '',
       storeName: map['storeName'] ?? '',
+      storeCategory: map['storeCategory'] ?? '',
       storephotoUrl: map['storephotoUrl'] ?? '',
       description: map['description'] ?? '',
       storeId: map['storeId'] ?? '',

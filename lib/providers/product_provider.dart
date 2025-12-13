@@ -17,6 +17,7 @@ class ProductProvider with ChangeNotifier {
   late String _name = '';
   late String _city = '';
   late String _store = '';
+  late String _storeCategory;
 
   late String _description = '';
   late double _price = 0;
@@ -38,6 +39,7 @@ class ProductProvider with ChangeNotifier {
   String get name => _name;
   String get city => _city;
   String get storeName => _store;
+  String get storeCategory => _storeCategory;
 
   String get description => _description;
   double get price => _price;
@@ -69,6 +71,10 @@ class ProductProvider with ChangeNotifier {
     _store = value;
     notifyListeners();
   }
+  changeStoreCategory(String value) {
+  _storeCategory = value;
+  notifyListeners();
+}
 
   changeStorePhotoUrl(String value) {
     _storephotoUrl = value;
@@ -142,6 +148,7 @@ class ProductProvider with ChangeNotifier {
         longitude: longitude,
         name: name,
         storeName: storeName,
+        storeCategory: storeCategory,
         storephotoUrl: storephotoUrl,
         description: description,
         storeId: auth!.uid,
@@ -158,6 +165,7 @@ class ProductProvider with ChangeNotifier {
       WriteCache.setDouble(key: 'latitude', value: latitude);
       WriteCache.setDouble(key: 'longitude', value: longitude);
       WriteCache.setString(key: 'storeName', value: storeName);
+      WriteCache.setString(key: 'storeCategory', value: storeCategory);
 
       WriteCache.setString(key: 'storephotoUrl', value: storephotoUrl);
       firestoreService.saveProduct(newProduct);
@@ -181,7 +189,7 @@ class ProductProvider with ChangeNotifier {
       latitude: latitude,
       longitude: longitude,
       name: name,
-      //   storeNumber: storeNumber,
+        storeCategory: storeCategory,
       storeName: storeName,
       storephotoUrl: storephotoUrl,
       description: description,

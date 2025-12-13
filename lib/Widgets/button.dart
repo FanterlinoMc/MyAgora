@@ -38,7 +38,7 @@ class CloudButton extends StatelessWidget {
                   isPrimary ? colorScheme.primary : colorScheme.surface,
               foregroundColor:
                   isPrimary ? colorScheme.onPrimary : colorScheme.primary,
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 32),
+              padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 25),
               shape: RoundedRectangleBorder(
                 borderRadius: borderRadius ?? BorderRadius.circular(0),
                 side: isPrimary
@@ -50,7 +50,7 @@ class CloudButton extends StatelessWidget {
               elevation: isPrimary ? 2 : 0,
             ),
             onPressed: onPressed,
-            child: Text(name)),
+            child: Text(name,)),
         // child: ElevatedButton(
         // onPressed: onPressed,
         // style: ElevatedButton.styleFrom(
