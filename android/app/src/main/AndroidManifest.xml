@@ -44,21 +44,26 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
-                  <!-- Deep linking -->
+            <!-- Deep linking -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="true" />
+
+            <!-- App Links: https://clowdstores.com -->
             <intent-filter android:autoVerify="true">
-             <action android:name="android.intent.action.VIEW" />
-    <category android:name="android.intent.category.DEFAULT" />
-    <category android:name="android.intent.category.BROWSABLE" />
-    <data android:scheme="com.believers.cloudestores" />
-
-
-
-                <data android:scheme="http" android:host="https://clowdstore.page.link" />
-                <data android:scheme="https" />
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="cloudestores.com" android:pathPrefix="/" />
             </intent-filter>
 
-            <!-- Google Sign-In OAuth -->
+            <!-- Fallback for Firebase / page.link short links (no auto-verify) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="cloudestores.page.link" android:pathPrefix="/" />
+            </intent-filter>
+
+            <!-- Custom scheme (used by some OAuth flows / legacy callers) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

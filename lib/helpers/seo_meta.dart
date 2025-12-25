@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 
 // Conditional import for web platform
-import 'seo_meta_web.dart' if (dart.library.io) 'seo_meta_mobile.dart'
+// Use browser version when dart:html is available, otherwise use stub
+import 'seo_meta_mobile.dart'
+    if (dart.library.html) 'seo_meta_web_browser.dart'
     as platform;
 
 class SeoMetaHelper {

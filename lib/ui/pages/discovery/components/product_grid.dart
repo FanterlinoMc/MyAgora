@@ -912,7 +912,7 @@ class ProductGrid extends ConsumerWidget {
 
   double _getChildAspectRatio(double screenWidth) {
     if (screenWidth < 400) {
-      return 0.55; // Improved aspect ratio for small screens
+      return 0.50; // Improved aspect ratio for small screens
     } else if (screenWidth < 600) {
       return 0.52; // Better proportions for medium phones
     } else if (screenWidth < 900) {

@@ -705,6 +705,151 @@ class FirestoreService {
     }
   }
 
+  /// Tables API for Coffee Shops
+  Future<String?> createTable({
+    required String tableId,
+    required String tableNumber,
+    required String storeId,
+    String? qrCodeUrl,
+    int? capacity,
+    String? status,
+    String? location,
+    String? notes,
+  }) async {
+    try {
+      if (uid == null || uid!.isEmpty) {
+        AppLogger.debug('Error: userId is empty');
+        return null;
+      }
+
+      final tableData = {
+        'tableId': tableId,
+        'tableNumber': tableNumber,
+        'storeId': storeId,
+        'qrCodeUrl': qrCodeUrl,
+        'capacity': capacity,
+        'status': status ?? 'available',
+        'location': location,
+        'notes': notes,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+
+      await _db
+          .collection('tables')
+          .doc(uid)
+          .collection('tables')
+          .doc(tableId)
+          .set(tableData);
+
+      return tableId;
+    } catch (e) {
+      AppLogger.debug('Error creating table: $e');
+      return null;
+    }
+  }
+
+  Future<bool> updateTable({
+    required String tableId,
+    String? tableNumber,
+    String? qrCodeUrl,
+    int? capacity,
+    String? status,
+    String? location,
+    String? notes,
+  }) async {
+    try {
+      if (uid == null || uid!.isEmpty) {
+        AppLogger.debug('Error: userId is empty');
+        return false;
+      }
+
+      final updateData = <String, dynamic>{
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+
+      if (tableNumber != null) updateData['tableNumber'] = tableNumber;
+      if (qrCodeUrl != null) updateData['qrCodeUrl'] = qrCodeUrl;
+      if (capacity != null) updateData['capacity'] = capacity;
+      if (status != null) updateData['status'] = status;
+      if (location != null) updateData['location'] = location;
+      if (notes != null) updateData['notes'] = notes;
+
+      await _db
+          .collection('tables')
+          .doc(uid)
+          .collection('tables')
+          .doc(tableId)
+          .update(updateData);
+
+      return true;
+    } catch (e) {
+      AppLogger.debug('Error updating table: $e');
+      return false;
+    }
+  }
+
+  Future<bool> deleteTable(String tableId) async {
+    try {
+      if (uid == null || uid!.isEmpty) {
+        AppLogger.debug('Error: userId is empty');
+        return false;
+      }
+
+      await _db
+          .collection('tables')
+          .doc(uid)
+          .collection('tables')
+          .doc(tableId)
+          .delete();
+
+      return true;
+    } catch (e) {
+      AppLogger.debug('Error deleting table: $e');
+      return false;
+    }
+  }
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> getTables() {
+    if (uid == null || uid!.isEmpty) {
+      return const Stream.empty();
+    }
+    return _db
+        .collection('tables')
+        .doc(uid)
+        .collection('tables')
+        .orderBy('tableNumber')
+        .snapshots();
+  }
+
+  Future<DocumentSnapshot<Map<String, dynamic>>?> getTableById(
+      String tableId) async {
+    try {
+      if (uid == null || uid!.isEmpty) {
+        return null;
+      }
+      return await _db
+          .collection('tables')
+          .doc(uid)
+          .collection('tables')
+          .doc(tableId)
+          .get();
+    } catch (e) {
+      AppLogger.debug('Error getting table: $e');
+      return null;
+    }
+  }
+
+  Stream<DocumentSnapshot<Map<String, dynamic>>> getTableByIdStream(
+      {required String userTableId, required String tableId}) {
+    return _db
+        .collection('tables')
+        .doc(userTableId)
+        .collection('tables')
+        .doc(tableId)
+        .snapshots();
+  }
+
   // Future<void> updateLikeCount(
   // String postId, String posterId, int increment) async {
   // try {

@@ -142,6 +142,27 @@ class CloudStreams {
         .snapshots();
   }
 
+  // New method that accepts parameters directly instead of reading from cache
+  Stream<QuerySnapshot<Map<String, dynamic>>> getProductDetailById({
+    required String productId,
+    String? storeId,
+  }) async* {
+    if (storeId == null || storeId.isEmpty) {
+      // If no storeId, try to find product across all stores
+      yield* _firestore
+          .collectionGroup('product')
+          .where('productId', isEqualTo: productId)
+          .snapshots();
+    } else {
+      yield* _firestore
+          .collection('product')
+          .doc(storeId)
+          .collection('product')
+          .where('productId', isEqualTo: productId)
+          .snapshots();
+    }
+  }
+
   Stream<QuerySnapshot<Map<String, dynamic>>> getCheckOut() async* {
     String? collectionId = await ReadCache.getString(key: 'collectionId');
     String? docId = await ReadCache.getString(key: 'docId');
@@ -305,11 +326,13 @@ class CloudStreams {
     String? location,
     String? searchQuery,
   }) {
-    Query<Map<String, dynamic>> query = _firestore.collectionGroup('product');
+    Query<Map<String, dynamic>> query = _firestore
+        .collectionGroup('product')
+        .where('storeCategory', isEqualTo: 'Fashion');
 
     // Apply category filter (server-side)
     if (category != null && category != 'All') {
-      query = query.where('productType', isEqualTo: category);
+      query = query.where('storeCategory', isEqualTo: 'Fashion');
     }
 
     // Apply search query (server-side)
@@ -330,11 +353,11 @@ class CloudStreams {
     String? searchQuery,
     String? storeId,
   }) {
-    Query<Map<String, dynamic>> query = _firestore.collectionGroup('Stores');
+    Query<Map<String, dynamic>> query = _firestore.collectionGroup('product');
 
     // Apply category filter
-    if (category != null && category != 'All') {
-      query = query.where('categories', isEqualTo: category);
+    if (category != null && category != 'Fashion') {
+      query = query.where('storeCategory', isEqualTo: 'Fashion');
     }
 
     // Apply search query
@@ -353,11 +376,6 @@ class CloudStreams {
         .collectionGroup('product')
         .where('storeCategory', isEqualTo: 'Fashion')
         .snapshots();
-  }
-
-  // Get all categories from products
-  static Stream<QuerySnapshot<Map<String, dynamic>>> getProductCategories() {
-    return _firestore.collectionGroup('product').snapshots();
   }
 
   // Get all locations from stores

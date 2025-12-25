@@ -2,12 +2,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../Data/sign_In_google.dart';
 import '../../Widgets/adaptive_appbar.dart';
 import '../../Widgets/button.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
+import '../../systems/analytics_dashboard.dart';
+import '../../systems/providers.dart';
 
 class DashBrod extends ConsumerWidget {
   final dynamic storeInfo;
@@ -48,6 +51,32 @@ class DashBrod extends ConsumerWidget {
             SliverList(
               delegate: SliverChildListDelegate(
                 <Widget>[
+                  // Analytics Button for Coffee Shops
+                  if (show) ...[
+                    Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: CloudButton(
+                        isPrimary: true,
+                        name: 'Analytics Dashboard',
+                        onPressed: () {
+                          final uid = FirebaseAuth.instance.currentUser?.uid;
+                          if (uid != null &&
+                              uid.isNotEmpty &&
+                              context.mounted) {
+                            context.push('/AnalyticsDashboard', extra: uid);
+                          } else if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content:
+                                    Text('Please log in to view analytics'),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: <Widget>[

@@ -15,39 +15,34 @@ class NearMeCategoryChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = Theme.of(context);   
+    // Categories organized by relevance: Shopping/Fashion → Food/Drink → Entertainment → Health/Wellness → Services → Other
     final categories = const [
-      {'key': 'food', 'label': 'Food & Dining', 'icon': Icons.restaurant},
+      // Shopping & Fashion (most common for retail)
       {'key': 'shopping', 'label': 'Shopping', 'icon': Icons.shopping_bag},
       {'key': 'Fashion', 'label': 'Fashion', 'icon': Icons.checkroom},
-      {'key': 'beauty_spa', 'label': 'Beauty & Spa', 'icon': Icons.spa},
-      {'key': 'electronics', 'label': 'Electronics', 'icon': Icons.devices},
-      {
-        'key': 'automotive',
-        'label': 'Automotive',
-        'icon': Icons.directions_car
-      },
-      {
-        'key': 'health',
-        'label': 'Health & Medical',
-        'icon': Icons.local_hospital
-      },
-      {'key': 'education', 'label': 'Education', 'icon': Icons.school},
-      {'key': 'entertainment', 'label': 'Entertainment', 'icon': Icons.movie},
-      {'key': 'sports', 'label': 'Sports & Fitness', 'icon': Icons.sports},
-      {'key': 'home', 'label': 'Home & Garden', 'icon': Icons.home},
-      {'key': 'travel', 'label': 'Travel & Tourism', 'icon': Icons.flight},
-      {
-        'key': 'services',
-        'label': 'Professional Services',
-        'icon': Icons.business
-      },
-      {'key': 'pharmacy', 'label': 'Pharmacy', 'icon': Icons.local_pharmacy},
-      {
-        'key': 'grocery',
-        'label': 'Grocery & Supermarket',
-        'icon': Icons.local_grocery_store
-      },
+      {'key': 'Tech Stores', 'label': 'Tech Stores', 'icon': Icons.electrical_services},
+      
+      // Food & Drink
+      {'key': 'Coffee Shops', 'label': 'Coffee Shops', 'icon': Icons.coffee},
+      {'key': 'Local & Flavor', 'label': 'Local & Flavor', 'icon': Icons.restaurant},
+      
+      // Entertainment
+      {'key': 'Cinema', 'label': 'Cinema', 'icon': Icons.movie_creation},
+      {'key': 'Art & Entertainment', 'label': 'Art & Entertainment', 'icon': Icons.palette},
+      {'key': 'Event Planning & Services', 'label': 'Event Planning & Services', 'icon': Icons.event},
+      
+      // Health & Wellness
+      {'key': 'Beauty & Spa', 'label': 'Beauty & Spa', 'icon': Icons.spa},
+      {'key': 'Health & Medical', 'label': 'Health & Medical', 'icon': Icons.local_hospital},
+      {'key': 'Active Life', 'label': 'Active Life', 'icon': Icons.fitness_center},
+      
+      // Services
+      {'key': 'Home Services', 'label': 'Home Services', 'icon': Icons.home_repair_service},
+      {'key': 'Hoteles & Travel', 'label': 'Hoteles & Travel', 'icon': Icons.hotel},
+      
+      // Other
+      {'key': 'Pets', 'label': 'Pets', 'icon': Icons.pets},
     ];
 
     return Consumer(builder: (context, ref, child) {

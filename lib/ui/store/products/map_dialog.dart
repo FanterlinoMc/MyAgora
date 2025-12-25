@@ -40,7 +40,7 @@ class _MapDialogState extends ConsumerState<MapDialog> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         setState(() {
-          _isViewReady = true;
+          _isViewReady = true;              
         });
       }
     });

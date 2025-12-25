@@ -58,14 +58,14 @@ class DiscoveryFilters extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Product Type',
+          'Categories',
           style: labelStyle.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
         StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: CloudStreams.getProductCategories(),
+          stream: CloudStreams.getFilteredProducts(),
           builder: (context, snapshot) {
             if (snapshot.hasError) {
               return Text(

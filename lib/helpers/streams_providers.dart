@@ -160,6 +160,39 @@ final getProductDetail =
   final streams = ref.watch(getStreams);
   return streams.getProductDetail();
 });
+
+// Parameter class for product detail lookup
+class ProductDetailParams {
+  final String productId;
+  final String? storeId;
+
+  const ProductDetailParams({
+    required this.productId,
+    this.storeId,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ProductDetailParams &&
+          runtimeType == other.runtimeType &&
+          productId == other.productId &&
+          storeId == other.storeId;
+
+  @override
+  int get hashCode => productId.hashCode ^ (storeId?.hashCode ?? 0);
+}
+
+// New provider that accepts productId and storeId as parameters
+final getProductDetailById = StreamProvider.autoDispose
+    .family<QuerySnapshot<Map<String, dynamic>>, ProductDetailParams>(
+        (ref, params) {
+  final streams = ref.watch(getStreams);
+  return streams.getProductDetailById(
+    productId: params.productId,
+    storeId: params.storeId,
+  );
+});
 final getRandomProduct =
     StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
   final streams = ref.watch(getStreams);

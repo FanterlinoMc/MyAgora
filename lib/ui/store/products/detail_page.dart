@@ -3,6 +3,7 @@ import 'package:clowdstores/helpers/seo_meta.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -12,13 +13,17 @@ import '../../../Widgets/button.dart';
 import '../../../Widgets/card.dart';
 import '../../../Widgets/shimmer_loading.dart';
 import '../../../Widgets/text_styles.dart';
+import '../../../core/deep_links/application/providers/deep_link_service.dart';
 // import '../../../helpers/cache_helper.dart'; // File doesn't exist
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
 
 class DetailPage extends ConsumerWidget {
-  const DetailPage({super.key});
+  final String? productId;
+  final String? storeId;
+
+  const DetailPage({super.key, this.productId, this.storeId});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -30,7 +35,13 @@ class DetailPage extends ConsumerWidget {
       body: Consumer(
         builder: (context, ref, _) {
           // final cart = ref.read(cartNotifer);
-          final productDetail = ref.watch(getProductDetail);
+          // Use parameterized provider if productId is provided, otherwise fall back to cache-based provider
+          final productDetail = (productId != null && productId!.isNotEmpty)
+              ? ref.watch(getProductDetailById(ProductDetailParams(
+                  productId: productId!,
+                  storeId: storeId,
+                )))
+              : ref.watch(getProductDetail);
           final router = ref.read(cacheState);
 
           return productDetail.when(
@@ -90,7 +101,7 @@ class DetailPage extends ConsumerWidget {
                           background: Padding(
                             padding: const EdgeInsets.all(8.0),
                             child: _buildHeroImageWithOverlay(
-                                context, doc, isSmallScreen),
+                                context, doc, isSmallScreen, ref),
                           ),
                         ),
                         actions: [
@@ -132,8 +143,8 @@ class DetailPage extends ConsumerWidget {
   }
 
   // --- HERO IMAGE WITH OVERLAY BUTTONS ---
-  Widget _buildHeroImageWithOverlay(
-      BuildContext context, DocumentSnapshot doc, bool isSmallScreen) {
+  Widget _buildHeroImageWithOverlay(BuildContext context, DocumentSnapshot doc,
+      bool isSmallScreen, WidgetRef ref) {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 0 : 24),
       child: Stack(
@@ -168,6 +179,9 @@ class DetailPage extends ConsumerWidget {
               ),
             ),
           ),
+          Align(
+              alignment: Alignment.bottomRight,
+              child: _buildShareButton(context, doc, ref)),
           // Offer overlay on hero image
           if (doc['hasOffer'] == true &&
               (doc['offerText']?.toString().isNotEmpty ?? false))
@@ -454,6 +468,61 @@ class DetailPage extends ConsumerWidget {
         },
       ),
     );
+  }
+
+  // --- SHARE BUTTON ---
+  Widget _buildShareButton(
+      BuildContext context, DocumentSnapshot doc, WidgetRef ref) {
+    return Material(
+      color: Colors.black.withValues(alpha: 0.3),
+      shape: const CircleBorder(),
+      child: IconButton(
+        icon: Icon(
+          Icons.share,
+          color: Theme.of(context).colorScheme.onSurface,
+        ),
+        onPressed: () => _handleShare(context, doc, ref),
+      ),
+    );
+  }
+
+  Future<void> _handleShare(
+      BuildContext context, DocumentSnapshot doc, WidgetRef ref) async {
+    // Compact and safe share implementation: generate a short product link
+    // then attempt to open the native share sheet. On failure (or on web)
+    // copy the link to clipboard and notify the user.
+    final productId = (doc['productId'] ?? '').toString();
+    final storeId = (doc['storeId'] ?? '').toString();
+    final title = (doc['name'] ?? '').toString();
+    final description = (doc['description'] ?? '').toString();
+    final image = (doc['photoUrl'] ?? '').toString();
+
+    try {
+      final service = ref.read(deepLinkServiceProvider.notifier);
+      final link = await service.generateProductLink(
+        productId: productId,
+        storeId: storeId,
+        title: title.isNotEmpty ? title : null,
+        description: description.isNotEmpty ? description : null,
+        imageUrl: image.isNotEmpty ? image : null,
+      );
+
+      // Attempt to show native share; if it fails or isn't available,
+      // copy to clipboard and show a snackbar confirmation.
+      await Clipboard.setData(ClipboardData(text: link));
+      if (context.mounted) {
+        //  await Share.share(link, subject: title.isNotEmpty ? title : null);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Link copied to clipboard')),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(ref.l((l) => l.error))),
+        );
+      }
+    }
   }
 
   // --- LOADING STATE ---

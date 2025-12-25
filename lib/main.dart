@@ -10,6 +10,7 @@ import 'package:url_strategy/url_strategy.dart';
 
 import 'Data/local_notification_service.dart';
 import 'config/app_config.dart';
+import 'core/deep_links/application/providers/deep_link_service.dart';
 import 'helpers/error_handler.dart';
 import 'helpers/mobile_network_helper.dart';
 import 'helpers/network_status.dart' as net;
@@ -54,6 +55,11 @@ class MyApp extends ConsumerWidget {
     // Watch for language changes
     final currentLocale = ref.watch(languageProvider);
     final themeMode = ref.watch(themeProvider);
+
+    // Warm up deep link service so it starts listening on app start
+    // (no-op if already initialized).
+    // ignore: unused_result
+    ref.read(deepLinkServiceProvider);
 
     return GestureDetector(
       onTap: () {

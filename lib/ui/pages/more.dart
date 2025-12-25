@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -357,7 +358,10 @@ class _MoreState extends ConsumerState<More> with TickerProviderStateMixin {
       backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         flexibleSpace:
-            _buildModernCategorySwitcher(context, ref, categoryTheme),
+            Padding(
+              padding: const EdgeInsets.only(top: kIsWeb ? 0 : 30),
+              child: _buildModernCategorySwitcher(context, ref, categoryTheme),
+            ),
         toolbarHeight: 80,
         backgroundColor: Theme.of(context).colorScheme.surface,
         elevation: 0,
