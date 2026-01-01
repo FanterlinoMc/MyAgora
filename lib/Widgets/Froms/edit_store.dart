@@ -45,10 +45,20 @@ class _EditStoreState extends ConsumerState<EditStore> {
   final TextEditingController _productTypeController0 = TextEditingController();
   final TextEditingController _productTypeController1 = TextEditingController();
   final TextEditingController _productTypeController2 = TextEditingController();
+  late FocusNode _nameFocus;
+  late FocusNode _phoneFocus;
+  late FocusNode _addressFocus;
+  late FocusNode _cityFocus;
+  late FocusNode _hoursFocus;
 
   @override
   void initState() {
     super.initState();
+    _nameFocus = FocusNode();
+    _phoneFocus = FocusNode();
+    _addressFocus = FocusNode();
+    _cityFocus = FocusNode();
+    _hoursFocus = FocusNode();
   }
 
   @override
@@ -64,6 +74,11 @@ class _EditStoreState extends ConsumerState<EditStore> {
     _productTypeController0.dispose();
     _productTypeController1.dispose();
     _productTypeController2.dispose();
+    _nameFocus.dispose();
+    _phoneFocus.dispose();
+    _addressFocus.dispose();
+    _cityFocus.dispose();
+    _hoursFocus.dispose();
     super.dispose();
   }
 
@@ -127,6 +142,12 @@ class _EditStoreState extends ConsumerState<EditStore> {
                                     store.changeBusinessName(normalizedName);
                                   },
                                   controller: _businessName,
+                                  focusNode: _nameFocus,
+                                  autofocus: true,
+                                  textInputAction: TextInputAction.next,
+                                  onFieldSubmitted: (_) =>
+                                      FocusScope.of(context)
+                                          .requestFocus(_phoneFocus),
                                 ),
                                 MyTextfiled(
                                   maxLength: 11,
@@ -140,6 +161,11 @@ class _EditStoreState extends ConsumerState<EditStore> {
                                   onChanged: (value) =>
                                       store.changeBusinessPhone(value),
                                   controller: _businessPhone,
+                                  focusNode: _phoneFocus,
+                                  textInputAction: TextInputAction.next,
+                                  onFieldSubmitted: (_) =>
+                                      FocusScope.of(context)
+                                          .requestFocus(_addressFocus),
                                 ),
                                 MyTextfiled(
                                   labelText: ref.l((localizations) =>
@@ -156,6 +182,11 @@ class _EditStoreState extends ConsumerState<EditStore> {
                                         normalizedAddress);
                                   },
                                   controller: _businessAdress,
+                                  focusNode: _addressFocus,
+                                  textInputAction: TextInputAction.next,
+                                  onFieldSubmitted: (_) =>
+                                      FocusScope.of(context)
+                                          .requestFocus(_cityFocus),
                                 ),
                                 const Padding(
                                   padding: EdgeInsets.only(
@@ -174,6 +205,11 @@ class _EditStoreState extends ConsumerState<EditStore> {
                                     store.changeCity(normalizedCity);
                                   },
                                   controller: _city,
+                                  focusNode: _cityFocus,
+                                  textInputAction: TextInputAction.next,
+                                  onFieldSubmitted: (_) =>
+                                      FocusScope.of(context)
+                                          .requestFocus(_hoursFocus),
                                 ),
                                 MyTextfiled(
                                   labelText: ref.l((localizations) =>
@@ -189,6 +225,10 @@ class _EditStoreState extends ConsumerState<EditStore> {
                                     store.changeWorkingHours(normalizedHours);
                                   },
                                   controller: _workingHours,
+                                  focusNode: _hoursFocus,
+                                  textInputAction: TextInputAction.done,
+                                  onFieldSubmitted: (_) =>
+                                      FocusScope.of(context).unfocus(),
                                 ),
 
                                 // Example usage in a widget

@@ -197,8 +197,6 @@ class NotificationListWidget extends ConsumerWidget {
         return Colors.orange;
       case NotificationType.dailySummary:
         return Colors.purple;
-      default:
-        return Colors.grey;
     }
   }
 
@@ -212,8 +210,6 @@ class NotificationListWidget extends ConsumerWidget {
         return Icons.update;
       case NotificationType.dailySummary:
         return Icons.summarize;
-      default:
-        return Icons.notifications;
     }
   }
 

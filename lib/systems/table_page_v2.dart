@@ -38,6 +38,22 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
       // Set current table
       ref.read(currentTableProvider.notifier).state = widget.tableId;
 
+      // Reserve an order for this table so we have an orderId across the flow.
+      // This creates a lightweight "open" order and marks the table occupied.
+      String? reservedOrderId;
+      try {
+        final service = ref.read(coffeeShopServiceProvider);
+        // No authenticated customer id in public table flow; pass empty userId
+        reservedOrderId = await service.reserveOrderForTable(
+          storeId: widget.storeId,
+          tableId: widget.tableId,
+          userId: '',
+        );
+      } catch (_) {
+        // If reservation fails, continue without an orderId.
+        reservedOrderId = null;
+      }
+
       // Initialize cache
       // TODO: Implement CloudeHubCacheService if needed
       // await CloudeHubCacheService.initialize(
@@ -57,7 +73,12 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
             'storeId': widget.storeId,
           },
         ).toString();
-        context.pushReplacement(menuUrl);
+        // Pass reserved orderId via extras so MenuScreen can pick it up
+        context.pushReplacement(menuUrl, extra: {
+          'tableId': widget.tableId,
+          'storeId': widget.storeId,
+          if (reservedOrderId != null) 'orderId': reservedOrderId,
+        });
       }
     }
   }

@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'models.dart';
-
 import 'providers.dart';
 import 'servicestable_service.dart';
 import 'table_models.dart';
@@ -18,7 +17,8 @@ final tablesProvider = StreamProvider.autoDispose<List<CoffeeShopTable>>((ref) {
 });
 
 // ==================== SINGLE TABLE ====================
-final tableProvider = StreamProvider.autoDispose.family<CoffeeShopTable?, String>((ref, tableId) {
+final tableProvider =
+    StreamProvider.autoDispose.family<CoffeeShopTable?, String>((ref, tableId) {
   final service = ref.watch(tableServiceProvider);
   return service.getTableStream(tableId);
 });
@@ -47,8 +47,134 @@ final tableStatsProvider = StreamProvider.autoDispose<Map<String, int>>((ref) {
 // ==================== SELECTED TABLE ====================
 final selectedTableProvider = StateProvider<CoffeeShopTable?>((ref) => null);
 
+// ==================== EDIT TABLE FORM STATE ====================
+/// Holds form state for table editing to maintain consistency across navigation
+class EditTableFormState {
+  final String tableNumber;
+  final int? capacity;
+  final String status;
+  final String? location;
+  final String? notes;
+  final String? qrCodeUrl;
+  final String? generatedTableId;
+  final bool showQRCode;
+  final bool isLoading;
+
+  const EditTableFormState({
+    this.tableNumber = '',
+    this.capacity,
+    this.status = 'available',
+    this.location,
+    this.notes,
+    this.qrCodeUrl,
+    this.generatedTableId,
+    this.showQRCode = false,
+    this.isLoading = false,
+  });
+
+  EditTableFormState copyWith({
+    String? tableNumber,
+    int? capacity,
+    String? status,
+    String? location,
+    String? notes,
+    String? qrCodeUrl,
+    String? generatedTableId,
+    bool? showQRCode,
+    bool? isLoading,
+  }) =>
+      EditTableFormState(
+        tableNumber: tableNumber ?? this.tableNumber,
+        capacity: capacity ?? this.capacity,
+        status: status ?? this.status,
+        location: location ?? this.location,
+        notes: notes ?? this.notes,
+        qrCodeUrl: qrCodeUrl ?? this.qrCodeUrl,
+        generatedTableId: generatedTableId ?? this.generatedTableId,
+        showQRCode: showQRCode ?? this.showQRCode,
+        isLoading: isLoading ?? this.isLoading,
+      );
+}
+
+final editTableFormProvider =
+    NotifierProvider<EditTableFormNotifier, EditTableFormState>(
+        EditTableFormNotifier.new);
+
+class EditTableFormNotifier extends Notifier<EditTableFormState> {
+  @override
+  EditTableFormState build() {
+    return const EditTableFormState();
+  }
+
+  /// Initialize form with existing table data
+  void initializeFromTable(CoffeeShopTable table) {
+    state = EditTableFormState(
+      tableNumber: table.tableNumber,
+      capacity: table.capacity,
+      status: table.status,
+      location: table.location,
+      notes: table.notes,
+      qrCodeUrl: table.qrCodeUrl,
+      showQRCode: table.qrCodeUrl != null && table.qrCodeUrl!.isNotEmpty,
+    );
+  }
+
+  /// Update single form field
+  void updateField({
+    String? tableNumber,
+    int? capacity,
+    String? status,
+    String? location,
+    String? notes,
+  }) {
+    state = state.copyWith(
+      tableNumber: tableNumber ?? state.tableNumber,
+      capacity: capacity ?? state.capacity,
+      status: status ?? state.status,
+      location: location ?? state.location,
+      notes: notes ?? state.notes,
+    );
+  }
+
+  /// Update loading state
+  void setLoading(bool isLoading) {
+    state = state.copyWith(isLoading: isLoading);
+  }
+
+  /// Update QR code after generation
+  void setQRCode(String url, String tableId) {
+    state = state.copyWith(
+      qrCodeUrl: url,
+      generatedTableId: tableId,
+      showQRCode: true,
+      isLoading: false,
+    );
+  }
+
+  /// Toggle QR code visibility
+  void toggleQRCodeVisibility() {
+    state = state.copyWith(showQRCode: !state.showQRCode);
+  }
+
+  /// Reset form to initial state
+  void reset() {
+    state = const EditTableFormState();
+  }
+
+  /// Get form as data map for saving
+  Map<String, dynamic> getFormData() => {
+        'tableNumber': state.tableNumber,
+        'capacity': state.capacity,
+        'status': state.status,
+        'location': state.location,
+        'notes': state.notes,
+        'qrCodeUrl': state.qrCodeUrl,
+      };
+}
+
 // ==================== EDIT TABLE STATE ====================
-final editTableProvider = NotifierProvider<EditTableNotifier, CoffeeShopTable?>(EditTableNotifier.new);
+final editTableProvider = NotifierProvider<EditTableNotifier, CoffeeShopTable?>(
+    EditTableNotifier.new);
 
 class EditTableNotifier extends Notifier<CoffeeShopTable?> {
   @override
@@ -69,11 +195,11 @@ class EditTableNotifier extends Notifier<CoffeeShopTable?> {
   }) {
     if (state != null) {
       state = state!.copyWith(
-        tableNumber: tableNumber,
-        capacity: capacity,
-        status: status,
-        location: location,
-        notes: notes,
+        tableNumber: tableNumber ?? state!.tableNumber,
+        capacity: capacity ?? state!.capacity,
+        status: status ?? state!.status,
+        location: location ?? state!.location,
+        notes: notes ?? state!.notes,
         updatedAt: DateTime.now(),
       );
     }
@@ -83,6 +209,29 @@ class EditTableNotifier extends Notifier<CoffeeShopTable?> {
     state = null;
   }
 }
+
+// Wall display mode: read-only, extra-large UI for wall-mounted displays
+final wallDisplayModeProvider = StateProvider<bool>((ref) => false);
+
+// ==================== ALL ACTIVE ORDERS (FOR WALL DISPLAY) ====================
+final allActiveOrdersProvider = StreamProvider.autoDispose<List<Order>>((ref) {
+  final coffeeShopService = ref.watch(coffeeShopServiceProvider);
+  final storeId = ref.watch(currentStoreProvider)?.id;
+
+  if (storeId == null || storeId.isEmpty) {
+    return Stream.value(<Order>[]);
+  }
+
+  return coffeeShopService.getActiveOrdersStream(storeId).map((orders) {
+    // Filter to only active orders (not completed or cancelled)
+    return orders
+        .where((o) =>
+            o.status != 'completed' &&
+            o.status != 'cancelled' &&
+            o.status != 'delivering')
+        .toList();
+  });
+});
 
 // ==================== TABLE PRIORITIES ====================
 class TablePriority {
@@ -108,7 +257,8 @@ enum PriorityLevel {
   urgent,
 }
 
-final tablePrioritiesProvider = StreamProvider.autoDispose<List<TablePriority>>((ref) {
+final tablePrioritiesProvider =
+    StreamProvider.autoDispose<List<TablePriority>>((ref) {
   final tablesAsync = ref.watch(tablesProvider);
   final coffeeShopService = ref.watch(coffeeShopServiceProvider);
 
@@ -120,11 +270,14 @@ final tablePrioritiesProvider = StreamProvider.autoDispose<List<TablePriority>>(
         if (table.status == 'occupied') {
           try {
             // Get active orders for this table
-            final orders = await coffeeShopService.getActiveOrdersForTable(table.storeId, table.id);
+            final orders = await coffeeShopService.getActiveOrdersForTable(
+                table.storeId, table.id);
 
             if (orders.isNotEmpty) {
-              final oldestOrder = orders.reduce((a, b) => a.createdAt.isBefore(b.createdAt) ? a : b);
-              final waitingTime = DateTime.now().difference(oldestOrder.createdAt);
+              final oldestOrder = orders
+                  .reduce((a, b) => a.createdAt.isBefore(b.createdAt) ? a : b);
+              final waitingTime =
+                  DateTime.now().difference(oldestOrder.createdAt);
               final priority = _calculatePriority(waitingTime, orders.length);
 
               priorities.add(TablePriority(
@@ -163,10 +316,12 @@ final tablePrioritiesProvider = StreamProvider.autoDispose<List<TablePriority>>(
       // Sort by priority (urgent first, then by waiting time)
       priorities.sort((a, b) {
         if (a.priority != b.priority) {
-          return b.priority.index.compareTo(a.priority.index); // Higher priority first
+          return b.priority.index
+              .compareTo(a.priority.index); // Higher priority first
         }
         if (a.waitingTime != null && b.waitingTime != null) {
-          return b.waitingTime!.compareTo(a.waitingTime!); // Longer waiting first
+          return b.waitingTime!
+              .compareTo(a.waitingTime!); // Longer waiting first
         }
         return a.table.tableNumber.compareTo(b.table.tableNumber);
       });

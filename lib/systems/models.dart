@@ -142,7 +142,8 @@ class MenuItem {
     return MenuItem(
       id: map['id'] as String? ?? map['productId'] as String? ?? '',
       storeId: map['storeId'] as String? ?? '',
-      categoryId: map['categoryId'] as String? ?? map['productType'] as String? ?? '',
+      categoryId:
+          map['categoryId'] as String? ?? map['productType'] as String? ?? '',
       name: map['name'] as String? ?? '',
       description: map['description'] as String? ?? '',
       price: (map['price'] as num?)?.toDouble() ?? 0.0,
@@ -151,7 +152,8 @@ class MenuItem {
       order: (map['order'] as int?) ?? 0,
       customizations: map['customizations'] != null
           ? (map['customizations'] as List)
-              .map((c) => CustomizationOption.fromMap(c as Map<String, dynamic>))
+              .map(
+                  (c) => CustomizationOption.fromMap(c as Map<String, dynamic>))
               .toList()
           : null,
       createdAt: createdAtDate,
@@ -183,7 +185,8 @@ class MenuItem {
       'isAvailable': isAvailable,
       'order': order,
       'createdAt': Timestamp.fromDate(createdAt),
-      'onCreated': Timestamp.fromDate(createdAt), // For compatibility with ProductModel
+      'onCreated':
+          Timestamp.fromDate(createdAt), // For compatibility with ProductModel
     };
 
     // Add optional fields
@@ -291,7 +294,8 @@ class CartItem {
   final int quantity;
   final double total;
   final String? imageUrl; // Product image URL
-  final Map<String, String>? customizations; // e.g., {'size': 'Large', 'milk': 'Almond'}
+  final Map<String, String>?
+      customizations; // e.g., {'size': 'Large', 'milk': 'Almond'}
   final DateTime createdAt;
 
   const CartItem({
@@ -389,6 +393,7 @@ class Order {
   final String tableId;
   final String userId;
   final String? customerName; // Customer name for the order
+  final String? waiterName; // Assigned waiter for the order
   final List<CartItem> items;
   final double total;
   final String? notes; // Special notes/instructions
@@ -402,6 +407,7 @@ class Order {
     required this.tableId,
     required this.userId,
     this.customerName,
+    this.waiterName,
     required this.items,
     required this.total,
     this.notes,
@@ -437,6 +443,7 @@ class Order {
       tableId: map['tableId'] as String? ?? '',
       userId: map['userId'] as String? ?? '',
       customerName: map['customerName'] as String?,
+      waiterName: map['waiterName'] as String?,
       items: (map['items'] as List<dynamic>?)
               ?.map((item) {
                 try {
@@ -464,6 +471,7 @@ class Order {
         'items': items.map((item) => item.toMap()).toList(),
         'total': total,
         'notes': notes,
+        if (waiterName != null) 'waiterName': waiterName,
         'status': status,
         'createdAt': Timestamp.fromDate(createdAt),
         'updatedAt': updatedAt != null ? Timestamp.fromDate(updatedAt!) : null,

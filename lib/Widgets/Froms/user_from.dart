@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sign_in_button/sign_in_button.dart';
 
-import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
+import '../../providers/auth_provider.dart';
 
 class UserLogIn extends StatefulWidget {
   const UserLogIn({
@@ -33,7 +33,7 @@ class _UserLogInState extends State<UserLogIn> {
         //   return ref.refresh(authStateStraem);
         // }
 
-        final userSignIn = ref.read(signIn);
+        final authNotifier = ref.read(authProvider.notifier);
         return Center(
           child: SingleChildScrollView(
             child: Column(
@@ -73,12 +73,8 @@ class _UserLogInState extends State<UserLogIn> {
                   text:
                       ref.l((l) => l.signUpWithGoogle) ?? 'Sign up with Google',
                   onPressed: () async {
-                    //  user.changeStoreToken();
-
-                    await userSignIn.signInWithGoogle();
-
-                    //  context.replace('/');
-                    // : const CircularProgressIndicator();
+                    final authNotifier = ref.read(authProvider.notifier);
+                    await authNotifier.signInWithGoogle();
                   },
                 ),
                 TextButton(

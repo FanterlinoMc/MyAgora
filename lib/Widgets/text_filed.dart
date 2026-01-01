@@ -12,6 +12,10 @@ class MyTextfiled extends StatefulWidget {
   final TextInputType? keyboardType;
   final int? maxLength;
   final int? maxLines;
+  final FocusNode? focusNode;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onFieldSubmitted;
+  final bool autofocus;
   final double? width;
   final String Function(String?)? validator;
   const MyTextfiled({
@@ -24,6 +28,10 @@ class MyTextfiled extends StatefulWidget {
     this.keyboardType,
     this.maxLength,
     this.maxLines,
+    this.focusNode,
+    this.textInputAction,
+    this.onFieldSubmitted,
+    this.autofocus = false,
     this.width,
     this.validator,
     this.color,
@@ -50,7 +58,15 @@ class _MyTextfiledState extends State<MyTextfiled> {
               maxLength: widget.maxLength,
               keyboardType: widget.keyboardType,
               controller: widget.controller,
+              focusNode: widget.focusNode,
+              autofocus: widget.autofocus,
+              textInputAction: widget.textInputAction ??
+                  (widget.maxLines != null && widget.maxLines! > 1
+                      ? TextInputAction.done
+                      : TextInputAction.next),
+              onFieldSubmitted: widget.onFieldSubmitted,
               onChanged: widget.onChanged,
+              maxLines: widget.maxLines ?? 1,
               decoration: InputDecoration(
                 labelText: widget.labelText,
                 hintText: widget.hintText,

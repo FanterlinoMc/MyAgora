@@ -56,70 +56,89 @@ class CacheProvider with ChangeNotifier {
 
   chanageRouterId(dynamic value) {
     _routeId = value;
+    notifyListeners();
+    // Save to persistent storage
+    routeSates();
   }
 
   chanagecity(dynamic value) {
     _city = value;
+    notifyListeners();
   }
 
   chanagesubRouterId(dynamic value) {
     _subRoute = value;
+    notifyListeners();
   }
 
   chanageCollectionName(dynamic value) {
     _collectionName = value;
+    notifyListeners();
   }
 
   chanageUserId(dynamic value) {
     _userId = value;
+    notifyListeners();
   }
 
   chanageDocId(dynamic value) {
     _dcoId = value;
+    notifyListeners();
   }
 
   chanageRandomString(dynamic value) {
     _randomString = value;
+    notifyListeners();
   }
 
   chanageUid(dynamic value) {
     _uid = value;
+    notifyListeners();
   }
 
   chanageName(dynamic value) {
     _name = value;
+    notifyListeners();
   }
 
   chanagePhotoUrl(dynamic value) {
     _photoUrl = value;
+    notifyListeners();
   }
 
   chanageRoomId(dynamic value) {
     _roomId = value;
+    notifyListeners();
   }
 
   chanageSenderId(dynamic value) {
     _senderId = value;
+    notifyListeners();
   }
 
   chanageIsMe(bool value) {
     _isMe = value;
+    notifyListeners();
   }
 
   chanageRandomMap(String value) {
     _randomMap = value;
+    notifyListeners();
   }
 
   chanageLat(double value) {
     _lat = value;
+    notifyListeners();
   }
 
   chanageLng(double value) {
     _lng = value;
+    notifyListeners();
   }
 
   chanageLanguage(String value) {
     _language = value;
+    notifyListeners();
   }
 
   // Filter methods
@@ -177,5 +196,35 @@ class CacheProvider with ChangeNotifier {
     // );
 
     //firestoreService.routerSate(crouteSate);
+  }
+
+  /// Load saved route state from cache on app startup
+  Future<void> loadRouteSates() async {
+    _routeId = await ReadCache.getString(key: 'routeId') ?? '';
+    _subRoute = await ReadCache.getString(key: 'subRouteId') ?? '';
+    _collectionName = await ReadCache.getString(key: 'collectionId') ?? '';
+    _userId = await ReadCache.getString(key: 'userId') ?? '';
+    _dcoId = await ReadCache.getString(key: 'docId') ?? '';
+    _randomString = await ReadCache.getString(key: 'randomString') ?? '';
+    _randomMap = await ReadCache.getString(key: 'randomMap') ?? '';
+    _name = await ReadCache.getString(key: 'name') ?? '';
+    _city = await ReadCache.getString(key: 'city') ?? '';
+    _photoUrl = await ReadCache.getString(key: 'photoUrl') ?? '';
+    _roomId = await ReadCache.getString(key: 'roomId') ?? '';
+    _senderId = await ReadCache.getString(key: 'senderId') ?? '';
+    _uid = await ReadCache.getString(key: 'uid') ?? '';
+    _lat = await ReadCache.getDouble(key: 'lat') ?? 29.9712422;
+    _lng = await ReadCache.getDouble(key: 'lng') ?? 31.2740701;
+    _isMe = await ReadCache.getBool(key: 'isMe') ?? false;
+    _language = await ReadCache.getString(key: 'language') ?? '';
+
+    // Load filter states
+    _selectedCategory =
+        await ReadCache.getString(key: 'selectedCategory') ?? 'all';
+    _searchQuery = await ReadCache.getString(key: 'searchQuery') ?? '';
+    _priceRange = await ReadCache.getString(key: 'priceRange') ?? '';
+    _location = await ReadCache.getString(key: 'location') ?? '';
+
+    notifyListeners();
   }
 }

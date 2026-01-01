@@ -77,11 +77,18 @@ class DeepLinkService extends Notifier<DeepLinkState> {
   }
 
   void _handle(Uri uri) {
-    final parsed = DeepLinkParser.parse(uri);
-    state =
-        state.copyWith(current: parsed, history: [...state.history, parsed]);
-    // Notify router
-    ref.read(linkRouterProvider.notifier).navigateToDeepLink(parsed);
+    try {
+      final parsed = DeepLinkParser.parse(uri);
+      state =
+          state.copyWith(current: parsed, history: [...state.history, parsed]);
+      // Notify router
+      ref.read(linkRouterProvider.notifier).navigateToDeepLink(parsed);
+    } catch (e) {
+      // Handle any unexpected errors in deep link processing
+      final unsupported = UnsupportedDeepLink(uri);
+      state = state.copyWith(
+          current: unsupported, history: [...state.history, unsupported]);
+    }
   }
 
   Future<String> generateProductLink(

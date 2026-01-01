@@ -1518,11 +1518,12 @@ class _TableOrdersDialogState extends ConsumerState<_TableOrdersDialog>
           final remainingActiveOrders =
               await service.getActiveOrdersForTable(storeId, tableId);
           if (remainingActiveOrders.isEmpty) {
-            // No more active orders, set table to available
+            // No more active orders, set table to available and clear activeOrderId
             final tableService = ref.read(tableServiceProvider);
             await tableService.updateTable(
               tableId: tableId,
               status: 'available',
+              clearActiveOrderId: true,
             );
             // Invalidate tables provider to update status
             ref.invalidate(tablesProvider);

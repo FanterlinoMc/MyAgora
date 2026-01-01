@@ -19,8 +19,8 @@ import '../text_filed.dart';
 import '../text_styles.dart';
 
 class EditProductFields extends StatefulWidget {
-  final dynamic updateProduct;
-  const EditProductFields({super.key, this.updateProduct});
+  /// Final dynamic updateProduct;
+  const EditProductFields({super.key, });
 
   @override
   State<EditProductFields> createState() => _EditProductFieldsState();

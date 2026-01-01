@@ -22,30 +22,37 @@ class _QRCodeScannerScreenState extends ConsumerState<QRCodeScannerScreen> {
       body: MobileScanner(
         controller: controller,
         onDetect: (capture) {
-          // `capture` can be BarcodeCapture (with .barcodes) or a single
-          // Barcode depending on mobile_scanner version. Handle both.
-          List<dynamic> barcodes = [];
           try {
-            // BarcodeCapture case
-            final dynamic c = capture;
-            if (c.barcodes != null) {
-              barcodes = List<dynamic>.from(c.barcodes);
+            // `capture` can be BarcodeCapture (with .barcodes) or a single
+            // Barcode depending on mobile_scanner version. Handle both.
+            List<dynamic> barcodes = [];
+            try {
+              // BarcodeCapture case
+              final dynamic c = capture;
+              if (c.barcodes != null) {
+                barcodes = List<dynamic>.from(c.barcodes);
+              }
+            } catch (_) {
+              // single Barcode case
+              barcodes = [capture];
             }
-          } catch (_) {
-            // single Barcode case
-            barcodes = [capture];
+
+            if (barcodes.isEmpty) return;
+            final code = barcodes.first;
+            final raw = (code?.rawValue?.toString()) ?? '';
+            if (raw.isEmpty) return;
+            final uri = Uri.tryParse(raw);
+            if (uri == null) return;
+
+            final parsed = DeepLinkParser.parse(uri);
+            ref.read(linkRouterProvider.notifier).navigateToDeepLink(parsed);
+            Navigator.of(context).pop();
+          } catch (e) {
+            // Handle any unexpected errors during QR scanning
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Error processing QR code: $e')),
+            );
           }
-
-          if (barcodes.isEmpty) return;
-          final code = barcodes.first;
-          final raw = (code?.rawValue?.toString()) ?? '';
-          if (raw.isEmpty) return;
-          final uri = Uri.tryParse(raw);
-          if (uri == null) return;
-
-          final parsed = DeepLinkParser.parse(uri);
-          ref.read(linkRouterProvider.notifier).navigateToDeepLink(parsed);
-          Navigator.of(context).pop();
         },
       ),
     );

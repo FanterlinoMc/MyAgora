@@ -17,8 +17,8 @@ import '../product_drop.dart';
 import '../text_filed.dart';
 
 class AddProduct extends StatefulWidget {
-  final dynamic storeInfo;
-  const AddProduct({super.key, this.storeInfo});
+  // final dynamic storeInfo;
+  const AddProduct({super.key,});
 
   @override
   State<AddProduct> createState() => _ProductState();

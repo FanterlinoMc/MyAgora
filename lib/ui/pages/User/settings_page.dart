@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/localization_helper.dart';
+import '../../../providers/auth_provider.dart';
 import '../../../providers/language_provider.dart';
 import '../../../providers/theme_provider.dart';
 
@@ -78,13 +78,13 @@ class SettingsPage extends ConsumerWidget {
           ),
           Consumer(
             builder: (context, ref, _) {
-              final signInProvider = ref.read(signInWithGoogleProvider);
+              final authNotifier = ref.read(authProvider.notifier);
               return Padding(
                 padding: EdgeInsets.only(top: 24.0, left: 16, right: 16),
                 child: CloudButton(
                     name: ref.l((l) => l.signOut) ?? 'Sign Out',
                     onPressed: () async {
-                      await signInProvider.signOut();
+                      await authNotifier.signOut();
                       if (context.mounted) {
                         context.go('/');
                       }
@@ -104,7 +104,6 @@ class SettingsPage extends ConsumerWidget {
       case ThemeMode.dark:
         return ref.l((l) => l.dark) ?? 'Dark';
       case ThemeMode.system:
-      default:
         return ref.l((l) => l.system) ?? 'System';
     }
   }

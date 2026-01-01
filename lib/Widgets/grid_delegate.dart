@@ -48,7 +48,6 @@ class ResponsiveGridConfiguration {
         break;
 
       case GridType.regular:
-      default:
         if (width > 1200) {
           crossAxisCount = 3;
           defaultAspectRatio = 0.9;
@@ -78,10 +77,3 @@ enum GridType {
   compact, // More items per row
   wide, // Fewer items per row, wider items
 }
-
-
-
-
-
-
-

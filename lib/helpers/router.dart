@@ -18,8 +18,8 @@ import '../helpers/change_notifiiers.dart';
 import '../systems/analytics_dashboard.dart';
 import '../systems/cart_screen_v2.dart';
 import '../systems/edit_table_v2.dart';
-import '../systems/manage_tables_v2.dart';
 import '../systems/menue_screens.dart';
+import '../systems/table_management_grid.dart';
 import '../systems/table_models.dart';
 import '../systems/table_page_v2.dart';
 import '../ui/categroise/categroise.dart';
@@ -625,7 +625,7 @@ final GoRouter clowdRouter = GoRouter(observers: [
       return CustomTransitionPage(
         key: state.pageKey,
         // transitionDuration: Duration(milliseconds: 100),
-        child: AddProduct(storeInfo: state.extra),
+        child: AddProduct(),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           // Change the opacity of the screen using a Curve based on the the animation's
           // value
@@ -1092,11 +1092,17 @@ final GoRouter clowdRouter = GoRouter(observers: [
       final storeId = state.uri.queryParameters['storeId'] ??
           (state.extra as Map<String, dynamic>?)?['storeId'] as String? ??
           '';
+      final orderId =
+          (state.extra as Map<String, dynamic>?)?['orderId'] as String?;
+      final qrToken = state.uri.queryParameters['qr'] ??
+          (state.extra as Map<String, dynamic>?)?['qr'] as String?;
       return CustomTransitionPage(
         key: state.pageKey,
         child: MenuScreenV2(
           tableId: tableId,
           storeId: storeId,
+          orderId: orderId,
+          qrToken: qrToken,
         ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return ScaleTransition(

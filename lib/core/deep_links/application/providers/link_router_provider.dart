@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../helpers/router.dart';
+import '../../../../systems/providers.dart';
 // import '../../../..//ui/pages/profile_view.dart' as ui_profile; // placeholder import path
 // import '../../../..//ui/store/products/detail_page.dart' as ui_detail; // placeholder import
 import '../../../../ui/pages/StoerViews/peowfile_view.dart' as ui_profile;
@@ -106,26 +107,48 @@ class LinkRouterNotifier extends Notifier<void> {
         }
         break;
       case DeepLinkType.table:
-        final t = link as TableDeepLink;
-        // Navigate directly to menu screen with table and store IDs in URL
-        // This preserves the original link structure
-        final menuLoc = Uri(
-          path: '/cloudehub/menu',
-          queryParameters: {
-            'tableId': t.tableId,
-            'storeId': t.storeId,
-          },
-        ).toString();
-        final normalizedMenuLoc = normalizeLocation(menuLoc);
+        try {
+          final t = link as TableDeepLink;
+          // Ensure current table/store context is set for downstream widgets.
+          try {
+            if (t.tableId.isNotEmpty) {
+              ref.read(currentTableProvider.notifier).state = t.tableId;
+            }
+            if (t.storeId.isNotEmpty) {
+              final storeAsync = ref.read(storeStreamProvider(t.storeId));
+              storeAsync.whenData((storeValue) {
+                if (storeValue != null) {
+                  ref.read(currentStoreProvider.notifier).state = storeValue;
+                }
+              });
+            }
+          } catch (_) {
+            // non-fatal: best-effort context priming
+          }
+          // Navigate directly to menu screen with table and store IDs in URL
+          // This preserves the original link structure
+          final menuLoc = Uri(
+            path: '/cloudehub/menu',
+            queryParameters: {
+              'tableId': t.tableId,
+              'storeId': t.storeId,
+              if (t.qrToken != null && t.qrToken!.isNotEmpty) 'qr': t.qrToken,
+            },
+          ).toString();
+          final normalizedMenuLoc = normalizeLocation(menuLoc);
 
-        final current = normalizeLocation(Uri.base.toString());
-        if (current == normalizedMenuLoc) break;
+          final current = normalizeLocation(Uri.base.toString());
+          if (current == normalizedMenuLoc) break;
 
-        // Navigate immediately without delay - goes directly to menu
-        if (kIsWeb && (current == '/' || current.isEmpty)) {
-          clowdRouter.replace(normalizedMenuLoc);
-        } else {
-          clowdGo(normalizedMenuLoc);
+          // Navigate immediately without delay - goes directly to menu
+          if (kIsWeb && (current == '/' || current.isEmpty)) {
+            clowdRouter.replace(normalizedMenuLoc);
+          } else {
+            clowdGo(normalizedMenuLoc);
+          }
+        } catch (e) {
+          // Handle any casting or navigation errors
+          break;
         }
         break;
       default:

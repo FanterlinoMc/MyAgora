@@ -339,9 +339,13 @@ class CoffeeShopService {
     required List<CartItem> items,
     String? customerName,
     String? notes,
+    String? existingOrderId,
   }) async {
-    // Use a unique UUID for orderId to allow multiple orders per table
-    final orderId = Uuid().v4();
+    // If an existing reserved orderId is provided, use it instead of creating a new doc
+    final orderDocRef = existingOrderId != null && existingOrderId.isNotEmpty
+        ? CoffeeShopFirestore.orderDoc(existingOrderId)
+        : CoffeeShopFirestore.ordersCollection().doc();
+    final orderId = orderDocRef.id;
     final total = items.fold(0.0, (sum, item) => sum + (item.total));
 
     final order = {
@@ -359,23 +363,75 @@ class CoffeeShopService {
       'updatedAt': FieldValue.serverTimestamp(),
     };
 
-    await CoffeeShopFirestore.orderDoc(orderId).set(order);
+    // Use store-scoped table document reference instead of global uid-based helper
+    final tableDocRef =
+        CoffeeShopFirestore.storeDoc(storeId).collection('Tables').doc(tableId);
 
-    // Clear cart after order
+    // Perform an atomic transaction: create/update the order and mark the table occupied
+    await _db.runTransaction((transaction) async {
+      // Ensure table exists
+      final tableSnapshot = await transaction.get(tableDocRef);
+      if (!tableSnapshot.exists) {
+        throw Exception('Table $tableId does not exist');
+      }
+
+      // Write (or overwrite) the order
+      transaction.set(orderDocRef, order);
+
+      // Update the table: set status to occupied and set activeOrderId
+      transaction.update(tableDocRef, {
+        'status': 'occupied',
+        'activeOrderId': orderId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+
+    // Clear cart after successful transaction
     final cartId = CoffeeShopFirestore.generateCartId(storeId, tableId, userId);
     await CoffeeShopFirestore.cartDoc(cartId).delete();
 
-    // Update table status to 'occupied' when order is placed
-    try {
-      final tableService = TableService();
-      await tableService.updateTable(
-        tableId: tableId,
-        status: 'occupied',
-      );
-    } catch (e) {
-      debugPrint('Error updating table status: $e');
-      // Don't fail the order creation if table status update fails
-    }
+    return orderId;
+  }
+
+  /// Reserve an order for a table when a customer first follows a table link.
+  /// This creates a lightweight "open" order and sets the table's `activeOrderId`.
+  Future<String> reserveOrderForTable({
+    required String storeId,
+    required String tableId,
+    required String userId,
+  }) async {
+    final orderDocRef = CoffeeShopFirestore.ordersCollection().doc();
+    final orderId = orderDocRef.id;
+
+    final order = {
+      'id': orderId,
+      'storeId': storeId,
+      'tableId': tableId,
+      'userId': userId,
+      'items': <dynamic>[],
+      'total': 0.0,
+      'status': 'pending',
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+
+    final tableDocRef =
+        CoffeeShopFirestore.storeDoc(storeId).collection('Tables').doc(tableId);
+
+    // Atomic: create order and update table activeOrderId/status
+    await _db.runTransaction((transaction) async {
+      final tableSnapshot = await transaction.get(tableDocRef);
+      if (!tableSnapshot.exists) {
+        throw Exception('Table $tableId does not exist');
+      }
+
+      transaction.set(orderDocRef, order);
+      transaction.update(tableDocRef, {
+        'status': 'occupied',
+        'activeOrderId': orderId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
 
     return orderId;
   }
@@ -460,12 +516,13 @@ class CoffeeShopService {
                     'status',
                     whereIn: ['pending', 'preparing', 'ready']).get();
 
-            // If no active orders, set table status to 'available'
+            // If no active orders, set table status to 'available' and clear activeOrderId
             if (activeOrders.docs.isEmpty) {
               final tableService = TableService();
               await tableService.updateTable(
                 tableId: tableId,
                 status: 'available',
+                clearActiveOrderId: true,
               );
             }
           }
@@ -475,6 +532,30 @@ class CoffeeShopService {
         // Don't fail the order status update if table check fails
       }
     }
+  }
+
+  /// Assign a waiter/assignee to an order.
+  Future<void> assignWaiter(String orderId, String waiterName) async {
+    await CoffeeShopFirestore.orderDoc(orderId).update({
+      'waiterName': waiterName,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Create a copy of an existing order as a new split order. Returns new order id.
+  Future<String?> splitOrder(String orderId) async {
+    final doc = await CoffeeShopFirestore.orderDoc(orderId).get();
+    if (!doc.exists) return null;
+    final data = doc.data() as Map<String, dynamic>? ?? {};
+    final newRef = CoffeeShopFirestore.ordersCollection().doc();
+    final copy = Map<String, dynamic>.from(data)
+      ..remove('id')
+      ..['parentOrderId'] = orderId
+      ..['status'] = 'pending'
+      ..['createdAt'] = FieldValue.serverTimestamp()
+      ..['updatedAt'] = FieldValue.serverTimestamp();
+    await newRef.set(copy);
+    return newRef.id;
   }
 
   Future<List<Order>> getActiveOrdersForTable(
@@ -509,11 +590,12 @@ class CoffeeShopService {
       }
       await batch.commit();
 
-      // Update table status to available
+      // Update table status to available and clear activeOrderId
       final tableService = TableService();
       await tableService.updateTable(
         tableId: tableId,
         status: 'available',
+        clearActiveOrderId: true,
       );
 
       return true;

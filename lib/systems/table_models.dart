@@ -11,6 +11,7 @@ class CoffeeShopTable {
   final String? location;
   final String? notes;
   final String? qrCodeUrl;
+  final String? activeOrderId;
   final DateTime createdAt;
   final DateTime? updatedAt;
 
@@ -23,6 +24,7 @@ class CoffeeShopTable {
     this.location,
     this.notes,
     this.qrCodeUrl,
+    this.activeOrderId,
     required this.createdAt,
     this.updatedAt,
   });
@@ -36,6 +38,7 @@ class CoffeeShopTable {
         location: map['location'] as String?,
         notes: map['notes'] as String?,
         qrCodeUrl: map['qrCodeUrl'] as String?,
+        activeOrderId: map['activeOrderId'] as String?,
         createdAt: (map['createdAt'] as Timestamp).toDate(),
         updatedAt: map['updatedAt'] != null
             ? (map['updatedAt'] as Timestamp).toDate()
@@ -51,6 +54,7 @@ class CoffeeShopTable {
         'location': location,
         'notes': notes,
         'qrCodeUrl': qrCodeUrl,
+        'activeOrderId': activeOrderId,
         'createdAt': Timestamp.fromDate(createdAt),
         'updatedAt': updatedAt != null ? Timestamp.fromDate(updatedAt!) : null,
       };
@@ -64,6 +68,7 @@ class CoffeeShopTable {
     String? location,
     String? notes,
     String? qrCodeUrl,
+    String? activeOrderId,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -76,6 +81,7 @@ class CoffeeShopTable {
       location: location ?? this.location,
       notes: notes ?? this.notes,
       qrCodeUrl: qrCodeUrl ?? this.qrCodeUrl,
+      activeOrderId: activeOrderId ?? this.activeOrderId,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

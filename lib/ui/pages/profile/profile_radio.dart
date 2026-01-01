@@ -32,11 +32,12 @@ class ProfileRadio extends ConsumerWidget {
                 final doc = value.docs[0];
                 cachwRoute.chanagePhotoUrl(doc['photoUrl']);
                 cachwRoute.chanagecity(doc['city']);
-                cachwRoute.chanageRouterId(doc['categories']);
+                cachwRoute.chanageRandomMap(doc['categories']);
                 cachwRoute.chanageName(doc['businessName']);
                 cachwRoute.chanageLat(doc['latitude']);
                 cachwRoute.chanageLng(doc['longitude']);
-                cachwRoute.routeSates();
+                // cachwRoute.dcoId(doc['categories']);
+                await cachwRoute.routeSates(); // Wait for state to be saved
                 if (context.mounted) {
                   context.push('/DashBrod', extra: doc);
                 }

@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:clowdstores/Data/fire_store_streams.dart';
 import 'package:clowdstores/Models/store.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
@@ -40,6 +41,11 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   final TextEditingController _productTypeController0 = TextEditingController();
   final TextEditingController _productTypeController1 = TextEditingController();
   final TextEditingController _productTypeController2 = TextEditingController();
+  late FocusNode _nameFocus;
+  late FocusNode _phoneFocus;
+  late FocusNode _addressFocus;
+  late FocusNode _cityFocus;
+  late FocusNode _hoursFocus;
 
   bool _isSubmitting = false;
   bool _hasPhotoUploaded = false;
@@ -51,6 +57,11 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   @override
   void initState() {
     super.initState();
+    _nameFocus = FocusNode();
+    _phoneFocus = FocusNode();
+    _addressFocus = FocusNode();
+    _cityFocus = FocusNode();
+    _hoursFocus = FocusNode();
   }
 
   @override
@@ -64,6 +75,11 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     _productTypeController0.dispose();
     _productTypeController1.dispose();
     _productTypeController2.dispose();
+    _nameFocus.dispose();
+    _phoneFocus.dispose();
+    _addressFocus.dispose();
+    _cityFocus.dispose();
+    _hoursFocus.dispose();
     super.dispose();
   }
 
@@ -128,6 +144,79 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         ext.endsWith('.jpeg') ||
         ext.endsWith('.png') ||
         ext.endsWith('.gif');
+  }
+
+  // Handle switching roles - toggle user type and update profile
+  void _handleSwitchRole(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: const Text('Switch Profile?'),
+        content: const Text(
+          'Are you sure you want to switch to a different profile? Your account type will be changed.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.of(dialogContext).pop();
+
+              try {
+                setState(() {
+                  _isSubmitting = true;
+                });
+
+                final changeUserNotifier = ref.read(isChangeUserNotifer);
+
+                // Toggle to customer profile (false = customer)
+                await changeUserNotifier.chageUser(false);
+                await changeUserNotifier.changeUserid(uid!);
+                await changeUserNotifier.saveChanageUser();
+
+                AppLogger.debug('Profile switched successfully');
+
+                if (context.mounted) {
+                  // Show success message
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Profile switched to Customer!'),
+                      backgroundColor: Colors.green,
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
+
+                  // Navigate to home or appropriate page
+                  await Future.delayed(const Duration(milliseconds: 500));
+                  if (context.mounted) {
+                    context.go('/');
+                  }
+                }
+              } catch (e) {
+                AppLogger.debug('Error switching profile: $e');
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Error switching profile: ${e.toString()}'),
+                      backgroundColor: Theme.of(context).colorScheme.error,
+                    ),
+                  );
+                  setState(() {
+                    _isSubmitting = false;
+                  });
+                }
+              }
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+            child: const Text('Switch Profile'),
+          ),
+        ],
+      ),
+    );
   }
 
   // Enhanced submit handler with comprehensive validation and feedback
@@ -318,6 +407,11 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     final isSmallScreen = MediaQuery.of(context).size.width < 600;
     return Scaffold(
       appBar: AdaptiveAppBar(
+        actions: [
+          TextButton(
+              onPressed: () => _handleSwitchRole(context),
+              child: const Text('Switch roles'))
+        ],
         title: Text(ref.l((localizations) =>
             localizations.enterbusinessdetails ??
             'Enter your Business Details')),
@@ -351,11 +445,18 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                         hintText:
                             ref.l((localizations) => localizations.productName),
                         onChanged: (value) {
-                          store.changeBusinessName(value[0].toUpperCase() +
-                              value.substring(1).toLowerCase());
+                          if (value.isNotEmpty) {
+                            store.changeBusinessName(value[0].toUpperCase() +
+                                value.substring(1).toLowerCase());
+                          }
                           validators.validateBusinessName(value);
                         },
                         controller: _businessName,
+                        focusNode: _nameFocus,
+                        autofocus: true,
+                        textInputAction: TextInputAction.next,
+                        onFieldSubmitted: (_) =>
+                            FocusScope.of(context).requestFocus(_phoneFocus),
                       ),
 
                       // Phone Field
@@ -376,6 +477,10 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                           validators.validateBusinessPhone(value);
                         },
                         controller: _businessPhone,
+                        focusNode: _phoneFocus,
+                        textInputAction: TextInputAction.next,
+                        onFieldSubmitted: (_) =>
+                            FocusScope.of(context).requestFocus(_addressFocus),
                       ),
 
                       // Address Field
@@ -394,6 +499,10 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                           validators.validateBusinessAddress(value);
                         },
                         controller: _businessAdress,
+                        focusNode: _addressFocus,
+                        textInputAction: TextInputAction.next,
+                        onFieldSubmitted: (_) =>
+                            FocusScope.of(context).requestFocus(_cityFocus),
                       ),
 
                       // Category Dropdown
@@ -418,6 +527,10 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                           validators.validateBusinessCity(value);
                         },
                         controller: _city,
+                        focusNode: _cityFocus,
+                        textInputAction: TextInputAction.next,
+                        onFieldSubmitted: (_) =>
+                            FocusScope.of(context).requestFocus(_hoursFocus),
                       ),
 
                       // Working Hours Field
@@ -436,6 +549,10 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                           validators.validateWorkingHours(value);
                         },
                         controller: _workingHours,
+                        focusNode: _hoursFocus,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) =>
+                            FocusScope.of(context).unfocus(),
                       ),
 
                       const SizedBox(height: 6),
@@ -606,47 +723,6 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       elevation: 0,
       pinned: true,
       expandedHeight: 50,
-    );
-  }
-}
-
-class SignOutButton extends ConsumerWidget {
-  const SignOutButton({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final signInProvider = ref.watch(signInWithGoogleProvider);
-
-    return ElevatedButton(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Theme.of(context).colorScheme.error,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      ),
-      onPressed: () async {
-        try {
-          await signInProvider.signOut();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Signed out successfully'),
-              backgroundColor: Theme.of(context).colorScheme.primary,
-            ),
-          );
-          // Navigate to the login screen or home page
-          Navigator.of(context).pushReplacementNamed('/Login');
-        } catch (e) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error signing out: $e'),
-              backgroundColor: Theme.of(context).colorScheme.error,
-            ),
-          );
-        }
-      },
-      child: Text(
-        'Sign Out',
-        style:
-            bodyLarge.copyWith(color: Theme.of(context).colorScheme.onSurface),
-      ),
     );
   }
 }

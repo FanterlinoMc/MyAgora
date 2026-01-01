@@ -35,9 +35,11 @@ class StoreDeepLink extends DeepLink {
 class TableDeepLink extends DeepLink {
   final String tableId;
   final String storeId;
+  final String? qrToken;
   TableDeepLink({
     required this.tableId,
     required this.storeId,
+    this.qrToken,
   }) : super(DeepLinkType.table);
 }
 

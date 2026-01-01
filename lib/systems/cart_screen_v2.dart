@@ -1,3 +1,4 @@
+import 'package:clowdstores/Widgets/adaptive_appbar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,7 +45,8 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
 
     if (_userId == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Cart')),
+        appBar: AdaptiveAppBar(
+            leading: SizedBox.shrink(), title: const Text('Cart')),
         body: const Center(
           child: Text('Please log in to view your cart'),
         ),
@@ -242,6 +244,9 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
                       color: theme.colorScheme.primary,
                       fontWeight: FontWeight.bold,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    softWrap: false,
                   ),
                 ],
               ),
@@ -314,11 +319,16 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              Text(
-                '\$${total.toStringAsFixed(2)}',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.primary,
+              Flexible(
+                child: Text(
+                  '\$${total.toStringAsFixed(2)}',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: theme.colorScheme.primary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  softWrap: false,
                 ),
               ),
             ],
@@ -419,9 +429,41 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
     );
   }
 
+  void _showSignInDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sign In Required'),
+        content: const Text(
+          'You need to sign in to place an order. Please sign in to continue.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              // Navigate to sign in page
+              context.go('/signin');
+            },
+            child: const Text('Sign In'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _placeOrder(
       BuildContext context, List<CartItem> items, double total) async {
-    if (_userId == null || items.isEmpty) return;
+    if (items.isEmpty) return;
+
+    // Check if user is signed in, show sign-in dialog if not
+    if (_userId == null) {
+      _showSignInDialog(context);
+      return;
+    }
 
     // Show customization dialog before placing order
     final result = await showDialog<Map<String, String?>>(
@@ -440,6 +482,7 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
 
     try {
       final service = ref.read(coffeeShopServiceProvider);
+      final existingOrderId = ref.read(currentOrderProvider);
       final orderId = await service.createOrder(
         storeId: widget.storeId,
         tableId: widget.tableId,
@@ -447,6 +490,7 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
         items: items,
         customerName: result['customerName'],
         notes: result['notes'],
+        existingOrderId: existingOrderId,
       );
 
       // Clear cart after successful order
@@ -457,6 +501,8 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
         items: [],
       );
       ref.read(cartProvider.notifier).clear();
+      // Update currentOrderProvider with the placed order id
+      ref.read(currentOrderProvider.notifier).state = orderId;
 
       // Invalidate tables provider to update table status in real-time
       ref.invalidate(table_providers.tablesProvider);
@@ -512,84 +558,110 @@ class _OrderCustomizationDialogState extends State<_OrderCustomizationDialog> {
   final _nameController = TextEditingController();
   final _notesController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  late FocusNode _nameFocusNode;
+  late FocusNode _notesFocusNode;
 
   @override
   void dispose() {
     _nameController.dispose();
     _notesController.dispose();
+    _nameFocusNode.dispose();
+    _notesFocusNode.dispose();
     super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _nameFocusNode = FocusNode();
+    _notesFocusNode = FocusNode();
+  }
+
+  void _submit() {
+    Navigator.of(context).pop({
+      'customerName': _nameController.text.trim().isEmpty
+          ? null
+          : _nameController.text.trim(),
+      'notes': _notesController.text.trim().isEmpty
+          ? null
+          : _notesController.text.trim(),
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return AlertDialog(
-      title: const Text('Order Details'),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${widget.itemCount} item${widget.itemCount != 1 ? 's' : ''} • Total: \$${widget.total.toStringAsFixed(2)}',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
+    // Wrap AlertDialog with Padding to respect keyboard (viewInsets)
+    return Padding(
+      padding: MediaQuery.of(context).viewInsets,
+      child: AlertDialog(
+        title: const Text('Order Details'),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: Form(
+            key: _formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${widget.itemCount} item${widget.itemCount != 1 ? 's' : ''} • Total: \$${widget.total.toStringAsFixed(2)}',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                TextFormField(
-                  controller: _nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Customer Name',
-                    hintText: 'Enter your name',
-                    prefixIcon: Icon(Icons.person_outline),
-                    border: OutlineInputBorder(),
+                  const SizedBox(height: 24),
+                  TextFormField(
+                    controller: _nameController,
+                    focusNode: _nameFocusNode,
+                    decoration: const InputDecoration(
+                      labelText: 'Customer Name',
+                      hintText: 'Enter your name',
+                      prefixIcon: Icon(Icons.person_outline),
+                      border: OutlineInputBorder(),
+                    ),
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+                    autofocus: true,
+                    onFieldSubmitted: (_) =>
+                        FocusScope.of(context).requestFocus(_notesFocusNode),
                   ),
-                  textCapitalization: TextCapitalization.words,
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _notesController,
-                  decoration: const InputDecoration(
-                    labelText: 'Special Notes',
-                    hintText: 'Any special instructions or requests...',
-                    prefixIcon: Icon(Icons.note_outlined),
-                    border: OutlineInputBorder(),
-                    alignLabelWithHint: true,
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _notesController,
+                    focusNode: _notesFocusNode,
+                    decoration: const InputDecoration(
+                      labelText: 'Special Notes',
+                      hintText: 'Any special instructions or requests...',
+                      prefixIcon: Icon(Icons.note_outlined),
+                      border: OutlineInputBorder(),
+                      alignLabelWithHint: true,
+                    ),
+                    maxLines: 3,
+                    textCapitalization: TextCapitalization.sentences,
+                    textInputAction: TextInputAction.done,
+                    onFieldSubmitted: (_) => _submit(),
                   ),
-                  maxLines: 3,
-                  textCapitalization: TextCapitalization.sentences,
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: _submit,
+            child: const Text('Place Order'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        ElevatedButton(
-          onPressed: () {
-            Navigator.of(context).pop({
-              'customerName': _nameController.text.trim().isEmpty
-                  ? null
-                  : _nameController.text.trim(),
-              'notes': _notesController.text.trim().isEmpty
-                  ? null
-                  : _notesController.text.trim(),
-            });
-          },
-          child: const Text('Place Order'),
-        ),
-      ],
     );
   }
 }

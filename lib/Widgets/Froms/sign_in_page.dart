@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
+import '../../providers/auth_provider.dart';
 import '../text_styles.dart';
 
 class SignInPage extends ConsumerStatefulWidget {
@@ -347,7 +347,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
     });
 
     try {
-      final userSignIn = ref.read(signIn);
+      final authNotifier = ref.read(authProvider.notifier);
 
       // Show loading indicator
       if (context.mounted) {
@@ -373,12 +373,11 @@ class _SignInPageState extends ConsumerState<SignInPage>
         );
       }
 
-      // Attempt to sign in with Google
-      final userCredential = await userSignIn.signInWithGoogle();
+      // Perform Google sign-in
+      final success = await authNotifier.signInWithGoogle();
 
-      // Check if sign-in was successful and user has UID
-      if (userCredential == null) {
-        // User cancelled the sign-in
+      if (!success) {
+        // User cancelled or sign-in failed
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -396,8 +395,9 @@ class _SignInPageState extends ConsumerState<SignInPage>
         return;
       }
 
-      // Check if user has a valid UID
-      final user = userCredential.user;
+      // Get the authenticated user
+      final currentAuth = ref.read(authProvider).value;
+      final user = currentAuth?.firebaseUser;
       if (user == null || user.uid.isEmpty) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(

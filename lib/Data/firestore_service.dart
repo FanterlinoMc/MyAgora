@@ -431,6 +431,16 @@ class FirestoreService {
     }
   }
 
+  /// Gets user profile data from User collection
+  Future<Map<String, dynamic>?> getUserData(String userId) async {
+    try {
+      final doc = await _db.collection('User').doc(userId).get();
+      return doc.exists ? doc.data() : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   Future saveStore(StoreModel userStore) async {
     final result =
         await _db.collection('Stores').doc(uid).set(userStore.toMap());

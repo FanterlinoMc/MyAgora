@@ -1,157 +1,176 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 
-import '../../Data/sign_In_google.dart';
 import '../../Widgets/adaptive_appbar.dart';
 import '../../Widgets/button.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
-import '../../systems/analytics_dashboard.dart';
-import '../../systems/providers.dart';
 
-class DashBrod extends ConsumerWidget {
+/// Dashboard for store owners with state management fixes
+/// - Uses ConsumerStatefulWidget to properly manage state across navigation
+/// - Watches cacheState to determine which features to show
+/// - Maintains scroll position with ScrollController
+class DashBrod extends ConsumerStatefulWidget {
   final dynamic storeInfo;
-  DashBrod({super.key, this.storeInfo});
 
-  final googleUser = SignInWithGoogle();
+  const DashBrod({super.key, this.storeInfo});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DashBrod> createState() => _DashBrodState();
+}
+
+class _DashBrodState extends ConsumerState<DashBrod> {
+  late ScrollController _scrollController;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController = ScrollController();
+    // Ensure we load the cached state when dashboard opens
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(cacheState.notifier).loadRouteSates();
+    });
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Watch the cache state to determine if Coffee Shops feature should show
+    // This ensures buttons remain visible when returning from other routes
+    final category = ref.watch(cacheState);
+    final bool show = category.randomMap == 'Coffee Shops' ? true : false;
+
+
+    // Debug logging
+    debugPrint('DashBrod build - routeId: ${category.routeId}, show: $show');
+      debugPrint('DashBrod build - randomMap: ${category.randomMap}, show: $show');
+
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
-      body: Consumer(
-        builder: (context, ref, child) {
-          final category = ref.read(cacheState.notifier);
-          final bool show = category.routeId == 'Coffee Shops' ? true : false;
-          return CustomScrollView(slivers: [
-            AdaptiveSliverAppBar(
-              leading: kIsWeb ? null : const BackButton(),
-              actions: [
-                IconButton(
-                  onPressed: () {
-                    context.push('/Settings');
-                  },
-                  icon: Icon(Icons.settings),
-                ),
-                // IconButton(
-                // icon: const Icon(Icons.logout_sharp),
-                // onPressed: () {
-                // googleUser.signOut();
-                // if (context.mounted) {
-                // context.go('/');
-                // }
-                // ref.invalidate(authStateStraem);
-                // },
-                // ),
-              ],
-            ),
-            SliverList(
-              delegate: SliverChildListDelegate(
-                <Widget>[
-                  // Analytics Button for Coffee Shops
-                  if (show) ...[
+      body: CustomScrollView(
+        controller: _scrollController,
+        slivers: [
+          // App bar with settings button
+          AdaptiveSliverAppBar(
+            leading: kIsWeb ? null : const BackButton(),
+            actions: [
+              IconButton(
+                onPressed: () {
+                  context.push('/Settings');
+                },
+                icon: const Icon(Icons.settings),
+              ),
+            ],
+          ),
+          // Main content
+          SliverList(
+            delegate: SliverChildListDelegate(
+              [
+                // Analytics Button (only for Coffee Shops)
+                if (show)
+                  Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: CloudButton(
+                      isPrimary: true,
+                      name: 'Analytics Dashboard',
+                      onPressed: () {
+                        final uid = FirebaseAuth.instance.currentUser?.uid;
+                        if (uid != null && uid.isNotEmpty && context.mounted) {
+                          context.push('/AnalyticsDashboard', extra: uid);
+                        } else if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Please log in to view analytics'),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                  ),
+                if (show) const SizedBox(height: 16),
+
+                // First row: Add Products, Edit Profile
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
                     Padding(
                       padding: const EdgeInsets.all(8.0),
                       child: CloudButton(
-                        isPrimary: true,
-                        name: 'Analytics Dashboard',
+                        isPrimary: false,
+                        name: ref.l((localizations) =>
+                            localizations.addProducts ?? 'Add Products'),
                         onPressed: () {
-                          final uid = FirebaseAuth.instance.currentUser?.uid;
-                          if (uid != null &&
-                              uid.isNotEmpty &&
-                              context.mounted) {
-                            context.push('/AnalyticsDashboard', extra: uid);
-                          } else if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content:
-                                    Text('Please log in to view analytics'),
-                              ),
-                            );
+                          if (context.mounted) {
+                            context.push('/EditProduct');
                           }
                         },
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    CloudButton(
+                      isPrimary: false,
+                      name: ref.l((localizations) =>
+                          localizations.editProfile ?? 'Edit Profile'),
+                      onPressed: () {
+                        if (context.mounted) {
+                          context.push('/EditStore', extra: widget.storeInfo);
+                        }
+                      },
+                    ),
                   ],
-                  Row(
+                ),
+
+                // Second row: Orders, Post, Manage Tables (conditionally)
+                Padding(
+                  padding: const EdgeInsets.all(8.0),
+                  child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      Padding(
-                        padding: const EdgeInsets.all(8.0),
-                        child: CloudButton(
-                          isPrimary: false,
-                          name: ref.l((localizations) =>
-                              localizations.addProducts ?? 'Add Products'),
-                          onPressed: () async {
-                            if (context.mounted) {
-                              context.push(
-                                '/EditProduct',
-                                extra: storeInfo,
-                              );
-                            }
-                          },
-                        ),
-                      ),
+                    children: [
                       CloudButton(
                         isPrimary: false,
                         name: ref.l((localizations) =>
-                            localizations.editProfile ?? 'Edit Profile'),
+                            localizations.orders ?? 'Orders'),
                         onPressed: () {
                           if (context.mounted) {
-                            context.push('/EditStore', extra: storeInfo);
+                            context.push('/OrderPage');
                           }
                         },
                       ),
+                      CloudButton(
+                        isPrimary: false,
+                        name: ref
+                            .l((localizations) => localizations.post ?? 'Post'),
+                        onPressed: () {
+                          if (context.mounted) {
+                            context.push('/AddPost');
+                          }
+                        },
+                      ),
+                      // Manage Tables button (only for Coffee Shops)
+                      if (show)
+                        CloudButton(
+                          isPrimary: false,
+                          name: 'manage Tables',
+                          onPressed: () {
+                            if (context.mounted) {
+                              context.push('/ManageTables');
+                            }
+                          },
+                        ),
                     ],
                   ),
-                  Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        CloudButton(
-                            isPrimary: false,
-                            name: ref.l((localizations) =>
-                                localizations.orders ?? 'Orders'),
-                            onPressed: () {
-                              if (context.mounted) {
-                                context.push('/OrderPage');
-                              }
-                            }),
-                        CloudButton(
-                            isPrimary: false,
-                            name: ref.l((localizations) =>
-                                localizations.post ?? 'Post'),
-                            onPressed: () {
-                              if (context.mounted) {
-                                context.push('/AddPost');
-                              }
-                            }),
-                        show
-                            ? CloudButton(
-                                isPrimary: false,
-                                name: 'manage Tables',
-                                onPressed: () {
-                                  if (context.mounted) {
-                                    context.push(
-                                      '/ManageTables',
-                                    );
-                                  }
-                                },
-                              )
-                            : SizedBox.shrink()
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ]);
-        },
+          ),
+        ],
       ),
     );
   }

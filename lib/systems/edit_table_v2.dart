@@ -1,7 +1,6 @@
 import 'dart:io' show File;
 import 'dart:ui' as ui;
 
-import 'package:clowdstores/Data/fire_store_streams.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -13,7 +12,6 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 // Platform-specific imports
 import 'package:universal_html/html.dart' as html;
-import 'package:uuid/uuid.dart';
 
 import '../Widgets/adaptive_appbar.dart';
 import 'providerstable_providers.dart';
@@ -38,34 +36,31 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
   final _locationController = TextEditingController();
   final _notesController = TextEditingController();
 
-  String _status = 'available';
-  bool _isLoading = false;
-  bool _showQRCode = false;
-  String? _generatedTableId;
-  String? _qrCodeUrl;
-  Uint8List? _qrCodeBytes;
   final GlobalKey _qrCodeKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
-    if (widget.existingTable != null) {
-      _populateForm(widget.existingTable!);
-    }
+    // Initialize form state from widget data or provider
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (widget.existingTable != null) {
+        // Initialize from existing table
+        ref.read(editTableFormProvider.notifier).initializeFromTable(
+              widget.existingTable!,
+            );
+        _populateControllers(widget.existingTable!);
+      } else {
+        // Clear form for new table
+        ref.read(editTableFormProvider.notifier).reset();
+      }
+    });
   }
 
-  void _populateForm(CoffeeShopTable table) {
+  void _populateControllers(CoffeeShopTable table) {
     _tableNumberController.text = table.tableNumber;
     _capacityController.text = table.capacity?.toString() ?? '';
     _locationController.text = table.location ?? '';
     _notesController.text = table.notes ?? '';
-    _status = table.status;
-    _generatedTableId = table.id;
-    _qrCodeUrl = table.qrCodeUrl;
-    // Show QR code if it exists
-    if (_qrCodeUrl != null && _qrCodeUrl!.isNotEmpty) {
-      _showQRCode = true;
-    }
   }
 
   @override
@@ -77,86 +72,103 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
     super.dispose();
   }
 
+  // Update form state when controllers change
+  void _updateFormState() {
+    ref.read(editTableFormProvider.notifier).updateField(
+          tableNumber: _tableNumberController.text.trim(),
+          capacity: int.tryParse(_capacityController.text.trim()),
+          status: ref.read(editTableFormProvider).status,
+          location: _locationController.text.trim().isEmpty
+              ? null
+              : _locationController.text.trim(),
+          notes: _notesController.text.trim().isEmpty
+              ? null
+              : _notesController.text.trim(),
+        );
+  }
+
   Future<void> _saveTable() async {
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() {
-      _isLoading = true;
-    });
+    // Update form state before saving
+    _updateFormState();
+    ref.read(editTableFormProvider.notifier).setLoading(true);
 
     try {
       final service = ref.read(tableServiceProvider);
+      final formState = ref.read(editTableFormProvider);
       final isEditing = widget.existingTable != null;
 
-      // Use existing table ID when editing, generate new one when creating
-      final tableId = isEditing
-          ? widget.existingTable!.id
-          : (_generatedTableId ?? const Uuid().v4());
-
-      // Generate QR code link only for new tables
-      final qrLink = isEditing
-          ? widget.existingTable!.qrCodeUrl // Keep existing QR code for edits
-          : await service.generateTableLink(tableId: tableId);
-
       if (isEditing) {
-        // Update existing table
+        // ✅ EDIT: Use existing table ID, Firestore doc already exists
+        final tableId = widget.existingTable!.id;
+        final qrLink = widget.existingTable!.qrCodeUrl; // Keep existing QR
+
         final success = await service.updateTable(
           tableId: tableId,
-          tableNumber: _tableNumberController.text.trim(),
-          capacity: int.tryParse(_capacityController.text.trim()),
-          status: _status,
-          location: _locationController.text.trim().isNotEmpty
-              ? _locationController.text.trim()
-              : null,
-          notes: _notesController.text.trim().isNotEmpty
-              ? _notesController.text.trim()
-              : null,
+          tableNumber: formState.tableNumber,
+          capacity: formState.capacity,
+          status: formState.status,
+          location: formState.location,
+          notes: formState.notes,
           qrCodeUrl: qrLink,
         );
 
         if (mounted) {
           if (success) {
-            setState(() {
-              _qrCodeUrl = qrLink;
-              _showQRCode = true;
-            });
+            // Update provider state
+            ref
+                .read(editTableFormProvider.notifier)
+                .setQRCode(qrLink ?? '', tableId);
+
             _showSuccess('Table updated successfully!');
-            // Don't pop immediately, let user see the QR code
+
+            // Refresh the tables list to keep it visible
+            ref.refresh(tablesProvider);
+            ref.refresh(tableProvider(tableId));
           } else {
             _showError('Failed to update table');
+            ref.read(editTableFormProvider.notifier).setLoading(false);
           }
         }
       } else {
-        // Create new table
+        // ✅ CREATE: Create table FIRST, then use Firestore-generated ID
         final newTableId = await service.createTable(
-          tableNumber: _tableNumberController.text.trim(),
-          capacity: int.tryParse(_capacityController.text.trim()),
-          location: _locationController.text.trim().isNotEmpty
-              ? _locationController.text.trim()
-              : null,
-          notes: _notesController.text.trim().isNotEmpty
-              ? _notesController.text.trim()
-              : null,
-          qrCodeUrl: qrLink,
+          tableNumber: formState.tableNumber,
+          capacity: formState.capacity,
+          location: formState.location,
+          notes: formState.notes,
+          qrCodeUrl: null, // Will be set when generating QR link
         );
 
-        setState(() {
-          _generatedTableId = newTableId;
-          _qrCodeUrl = qrLink;
-          _showQRCode = true;
-        });
+        final qrLink = await service.generateTableLink(tableId: newTableId);
+        // ✅ NOW generate QR link using the Firestore-generated ID
+
+        // ✅ UPDATE table with the generated QR code URL in Firestore
+        await service.updateTable(
+          tableId: newTableId,
+          tableNumber: formState.tableNumber,
+          capacity: formState.capacity,
+          status: formState.status,
+          location: formState.location,
+          notes: formState.notes,
+          qrCodeUrl: qrLink, // ✅ Now set with generated URL
+        );
+
+        // Update provider state with new table and QR code
+        ref.read(editTableFormProvider.notifier).setQRCode(qrLink, newTableId);
 
         if (mounted) {
           _showSuccess('Table created successfully!');
+
+          // Refresh the tables list to show new table
+          ref.refresh(tablesProvider);
         }
       }
     } catch (e) {
       _showError('Error: ${e.toString()}');
-    } finally {
       if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
+        ref.read(editTableFormProvider.notifier).setLoading(false);
       }
     }
   }
@@ -180,12 +192,11 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
   }
 
   Future<void> _downloadQRCode() async {
-    if (_qrCodeUrl == null) return;
+    final formState = ref.read(editTableFormProvider);
+    if (formState.qrCodeUrl == null) return;
 
     try {
-      setState(() {
-        _isLoading = true;
-      });
+      ref.read(editTableFormProvider.notifier).setLoading(true);
 
       // Capture the QR code widget as an image
       final RenderRepaintBoundary boundary = _qrCodeKey.currentContext!
@@ -196,7 +207,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
       final Uint8List pngBytes = byteData!.buffer.asUint8List();
 
       final String fileName =
-          'table_${_tableNumberController.text}_qr_code_${DateTime.now().millisecondsSinceEpoch}.png';
+          'table_${formState.tableNumber}_qr_code_${DateTime.now().millisecondsSinceEpoch}.png';
 
       if (kIsWeb) {
         // Web: Direct browser download using blob URL
@@ -238,9 +249,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
       }
     } finally {
       if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
+        ref.read(editTableFormProvider.notifier).setLoading(false);
       }
     }
   }
@@ -265,28 +274,25 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
   }
 
   Future<void> _shareQRCode() async {
-    if (_qrCodeUrl == null) return;
+    final formState = ref.read(editTableFormProvider);
+    if (formState.qrCodeUrl == null) return;
 
     try {
-      setState(() {
-        _isLoading = true;
-      });
+      ref.read(editTableFormProvider.notifier).setLoading(true);
 
       if (kIsWeb) {
         // Web platform: Share URL only (Web Share API)
         await Share.share(
-          'QR Code for Table ${_tableNumberController.text}\n\nScan to view menu: $_qrCodeUrl',
-          subject: 'Table ${_tableNumberController.text} QR Code',
+          'QR Code for Table ${formState.tableNumber}\n\nScan to view menu: ${formState.qrCodeUrl}',
+          subject: 'Table ${formState.tableNumber} QR Code',
         );
-        await Clipboard.setData(ClipboardData(text: _qrCodeUrl.toString()));
-
-        //  await Share.share(link, subject: title.isNotEmpty ? title : null);
+        await Clipboard.setData(
+            ClipboardData(text: formState.qrCodeUrl.toString()));
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Link copied to clipboard')),
+            const SnackBar(content: Text('Link copied to clipboard')),
           );
-          //_showSuccess('QR code shared successfully');
         }
       } else {
         // Mobile platform: Share image file
@@ -302,13 +308,13 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
         final XFile xFile = XFile.fromData(
           pngBytes,
           mimeType: 'image/png',
-          name: 'table_${_tableNumberController.text}_qr_code.png',
+          name: 'table_${formState.tableNumber}_qr_code.png',
         );
         await Share.shareXFiles(
           [xFile],
           text:
-              'QR Code for Table ${_tableNumberController.text}\n\nScan to view menu: $_qrCodeUrl',
-          subject: 'Table ${_tableNumberController.text} QR Code',
+              'QR Code for Table ${formState.tableNumber}\n\nScan to view menu: ${formState.qrCodeUrl}',
+          subject: 'Table ${formState.tableNumber} QR Code',
         );
 
         if (mounted) {
@@ -321,9 +327,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
       }
     } finally {
       if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
+        ref.read(editTableFormProvider.notifier).setLoading(false);
       }
     }
   }
@@ -332,6 +336,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isEditing = widget.existingTable != null;
+    final formState = ref.watch(editTableFormProvider);
 
     return Scaffold(
       appBar: AdaptiveAppBar(
@@ -347,9 +352,14 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            16 + MediaQuery.of(context).viewInsets.bottom,
+          ),
           children: [
-            if (_showQRCode && _qrCodeUrl != null)
+            if (formState.showQRCode && formState.qrCodeUrl != null)
               Card(
                 elevation: 2,
                 child: Padding(
@@ -361,7 +371,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
                         children: [
                           Expanded(
                             child: Text(
-                              'Table ${_tableNumberController.text}',
+                              'Table ${formState.tableNumber}',
                               style: Theme.of(context)
                                   .textTheme
                                   .titleLarge
@@ -373,9 +383,9 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
                           IconButton(
                             icon: const Icon(Icons.close),
                             onPressed: () {
-                              setState(() {
-                                _showQRCode = false;
-                              });
+                              ref
+                                  .read(editTableFormProvider.notifier)
+                                  .toggleQRCodeVisibility();
                             },
                             tooltip: 'Hide QR Code',
                           ),
@@ -398,7 +408,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
                           child: Column(
                             children: [
                               QrImageView(
-                                data: _qrCodeUrl!,
+                                data: formState.qrCodeUrl!,
                                 version: QrVersions.auto,
                                 size: 200.0,
                                 backgroundColor: Colors.white,
@@ -425,7 +435,6 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          //    color: Theme.of(context).colorScheme.surfaceVariant,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Column(
@@ -442,7 +451,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
                             ),
                             const SizedBox(height: 4),
                             SelectableText(
-                              _qrCodeUrl!,
+                              formState.qrCodeUrl!,
                               style: Theme.of(context)
                                   .textTheme
                                   .bodySmall
@@ -461,7 +470,8 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
                         children: [
                           Expanded(
                             child: OutlinedButton.icon(
-                              onPressed: _isLoading ? null : _downloadQRCode,
+                              onPressed:
+                                  formState.isLoading ? null : _downloadQRCode,
                               icon: const Icon(Icons.download),
                               label: const Text('Download QR'),
                               style: OutlinedButton.styleFrom(
@@ -473,7 +483,8 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: OutlinedButton.icon(
-                              onPressed: _isLoading ? null : _shareQRCode,
+                              onPressed:
+                                  formState.isLoading ? null : _shareQRCode,
                               icon: const Icon(Icons.share),
                               label: const Text('Share'),
                               style: OutlinedButton.styleFrom(
@@ -488,9 +499,11 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
                       // Button to go to menu page
                       Builder(
                         builder: (context) {
-                          final tableId =
-                              widget.existingTable?.id ?? _generatedTableId;
-                          if (tableId != null && uid != null) {
+                          final tableId = widget.existingTable?.id ??
+                              formState.generatedTableId;
+                          final service = ref.read(tableServiceProvider);
+                          final storeId = service.currentUserId;
+                          if (tableId != null && storeId != null) {
                             return SizedBox(
                               width: double.infinity,
                               child: ElevatedButton.icon(
@@ -499,7 +512,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
                                     'cloudehub_menu',
                                     extra: {
                                       'tableId': tableId,
-                                      'storeId': uid!,
+                                      'storeId': storeId,
                                     },
                                   );
                                 },
@@ -531,6 +544,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.numbers),
               ),
+              onChanged: (_) => _updateFormState(),
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
                   return 'Please enter a table number';
@@ -550,12 +564,13 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
                 prefixIcon: Icon(Icons.people),
               ),
               keyboardType: TextInputType.number,
+              onChanged: (_) => _updateFormState(),
             ),
             const SizedBox(height: 16),
 
             // Status
             DropdownButtonFormField<String>(
-              value: _status,
+              value: formState.status,
               decoration: const InputDecoration(
                 labelText: 'Status',
                 border: OutlineInputBorder(),
@@ -581,9 +596,9 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
               ],
               onChanged: (value) {
                 if (value != null) {
-                  setState(() {
-                    _status = value;
-                  });
+                  ref.read(editTableFormProvider.notifier).updateField(
+                        status: value,
+                      );
                 }
               },
             ),
@@ -598,6 +613,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.location_on),
               ),
+              onChanged: (_) => _updateFormState(),
             ),
             const SizedBox(height: 16),
 
@@ -612,6 +628,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
                 alignLabelWithHint: true,
               ),
               maxLines: 3,
+              onChanged: (_) => _updateFormState(),
             ),
             const SizedBox(height: 32),
 
@@ -619,8 +636,8 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                onPressed: _isLoading ? null : _saveTable,
-                icon: _isLoading
+                onPressed: formState.isLoading ? null : _saveTable,
+                icon: formState.isLoading
                     ? const SizedBox(
                         height: 20,
                         width: 20,
@@ -628,7 +645,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
                       )
                     : Icon(isEditing ? Icons.save : Icons.add),
                 label: Text(
-                  _isLoading
+                  formState.isLoading
                       ? 'Saving...'
                       : isEditing
                           ? 'Update Table'
@@ -666,15 +683,17 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
 
               if (mounted) {
                 Navigator.of(context).pop();
-                context.go('/ManageTables');
                 if (success) {
+                  // Refresh tables list and clear form
+                  ref.refresh(tablesProvider);
+                  ref.read(editTableFormProvider.notifier).reset();
+
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('Table deleted successfully'),
                       backgroundColor: Colors.green,
                     ),
                   );
-                  Navigator.of(context).pop(true);
                   context.go('/ManageTables');
                 } else {
                   ScaffoldMessenger.of(context).showSnackBar(

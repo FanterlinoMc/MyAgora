@@ -204,8 +204,6 @@ class NotificationPermissions {
         return 'Notification permission not determined';
       case AuthorizationStatus.provisional:
         return 'Provisional notifications enabled';
-      default:
-        return 'Unknown permission status';
     }
   }
 
