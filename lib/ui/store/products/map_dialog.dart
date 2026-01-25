@@ -40,7 +40,7 @@ class _MapDialogState extends ConsumerState<MapDialog> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         setState(() {
-          _isViewReady = true;              
+          _isViewReady = true;
         });
       }
     });
@@ -176,7 +176,7 @@ class _MapDialogState extends ConsumerState<MapDialog> {
             }
             Navigator.of(context).pop();
           },
-          child: Text('Update Address'),
+          child: const Text('Update Address'),
         ),
       ],
     );

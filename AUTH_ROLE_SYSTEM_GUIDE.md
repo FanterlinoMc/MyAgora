@@ -2,7 +2,7 @@
 
 ## Overview
 
-This guide documents the comprehensive improvements made to the authentication and role management system in CloudeStores. The system now supports seamless role switching, improved onboarding, and robust authentication handling.
+This guide documents the comprehensive improvements made to the authentication and role management system in Myagoraz. The system now supports seamless role switching, improved onboarding, and robust authentication handling.
 
 ## Architecture Components
 

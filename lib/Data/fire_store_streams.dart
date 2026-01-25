@@ -326,22 +326,22 @@ class CloudStreams {
     String? location,
     String? searchQuery,
   }) {
-    Query<Map<String, dynamic>> query = _firestore
-        .collectionGroup('product')
-        .where('storeCategory', isEqualTo: 'Fashion');
+    // Build a base collectionGroup query. Avoid server-side range queries
+    // on `name` to prevent missing-index errors. Search will be applied
+    // client-side for more predictable behavior.
+    Query<Map<String, dynamic>> query = _firestore.collectionGroup('product');
 
-    // Apply category filter (server-side)
+    // Apply category filter (server-side) if provided
     if (category != null && category != 'All') {
+      query = query.where('storeCategory', isEqualTo: category);
+    } else {
+      // Keep previous behavior of defaulting to 'Fashion' category
       query = query.where('storeCategory', isEqualTo: 'Fashion');
     }
 
-    // Apply search query (server-side)
-    if (searchQuery != null && searchQuery.isNotEmpty) {
-      query = query.where('name', isLessThanOrEqualTo: searchQuery);
-    }
-
-    // Note: Price range and location filters are applied client-side
-    // to avoid complex Firestore index requirements
+    // Note: Price range, location and name search are applied client-side
+    // to avoid complex Firestore index requirements and to support
+    // case-insensitive/partial matches.
     return query.snapshots();
   }
 

@@ -174,7 +174,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen>
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'How would you like to use CloudeStores?',
+                    'How would you like to use Myagoraz?',
                     style: theme.textTheme.bodyLarge?.copyWith(
                       color: theme.colorScheme.onSurface.withOpacity(0.7),
                     ),

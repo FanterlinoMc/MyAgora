@@ -23,7 +23,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        title: const Text('CloudeStores Admin Analytics'),
+        title: const Text('Agora Admin Analytics'),
         backgroundColor: scheme.primary,
         foregroundColor: scheme.onPrimary,
       ),

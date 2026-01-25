@@ -671,6 +671,7 @@ class _WallDisplayModeState extends ConsumerState<WallDisplayMode> {
 
   void _showItemActions(BuildContext context, String orderId, String status) {
     showModalBottomSheet(
+      isScrollControlled: true,
       context: context,
       backgroundColor: Colors.grey.shade900,
       builder: (ctx) => Container(

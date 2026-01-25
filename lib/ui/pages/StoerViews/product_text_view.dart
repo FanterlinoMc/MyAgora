@@ -101,28 +101,34 @@ class ProductTextView extends ConsumerWidget {
         if (user == null) {
           showDialog(
             context: context,
-            builder: (context) => AlertDialog(
-              title: Text(ref
-                  .l((localizations) => localizations.authenticationRequired)),
-              content: Text(ref
-                  .l((localizations) => localizations.authenticationRequired)),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                  },
-                  child: Text(ref.l((localizations) => localizations.dismiss)),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    if (context.mounted) {
-                      context.push('/SignInPage');
-                    }
-                  },
-                  child: Text(ref.l((localizations) => localizations.signIn)),
-                ),
-              ],
+            builder: (context) => AnimatedPadding(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              padding: MediaQuery.of(context).viewInsets,
+              child: AlertDialog(
+                title: Text(ref.l(
+                    (localizations) => localizations.authenticationRequired)),
+                content: Text(ref.l(
+                    (localizations) => localizations.authenticationRequired)),
+                actions: [
+                  TextButton(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                    },
+                    child:
+                        Text(ref.l((localizations) => localizations.dismiss)),
+                  ),
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      if (context.mounted) {
+                        context.push('/SignInPage');
+                      }
+                    },
+                    child: Text(ref.l((localizations) => localizations.signIn)),
+                  ),
+                ],
+              ),
             ),
           );
         } else {
@@ -130,7 +136,14 @@ class ProductTextView extends ConsumerWidget {
             router.chanageRandomString(searchInfo!['userId']);
             router.routeSates();
             if (context.mounted) {
-              context.push('/ReviewPage');
+              // Navigate to the store reviews page (uses route added in router.dart)
+              final storeId = searchInfo!['userId']?.toString() ?? '';
+              if (storeId.isNotEmpty) {
+                context.push('/store/$storeId/reviews');
+              } else {
+                AppLogger.debug('storeId missing in searchInfo, fallback to /ReviewPage');
+                context.push('/ReviewPage');
+              }
             }
           } catch (e) {
             AppLogger.debug('Error navigating to review page: $e');
@@ -196,28 +209,34 @@ class ProductTextView extends ConsumerWidget {
         if (user == null) {
           showDialog(
             context: context,
-            builder: (context) => AlertDialog(
-              title: Text(ref
-                  .l((localizations) => localizations.authenticationRequired)),
-              content: Text(ref
-                  .l((localizations) => localizations.authenticationRequired)),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                  },
-                  child: Text(ref.l((localizations) => localizations.dismiss)),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    if (context.mounted) {
-                      context.push('/SignInPage');
-                    }
-                  },
-                  child: Text(ref.l((localizations) => localizations.signIn)),
-                ),
-              ],
+            builder: (context) => AnimatedPadding(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              padding: MediaQuery.of(context).viewInsets,
+              child: AlertDialog(
+                title: Text(ref.l(
+                    (localizations) => localizations.authenticationRequired)),
+                content: Text(ref.l(
+                    (localizations) => localizations.authenticationRequired)),
+                actions: [
+                  TextButton(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                    },
+                    child:
+                        Text(ref.l((localizations) => localizations.dismiss)),
+                  ),
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      if (context.mounted) {
+                        context.push('/SignInPage');
+                      }
+                    },
+                    child: Text(ref.l((localizations) => localizations.signIn)),
+                  ),
+                ],
+              ),
             ),
           );
         } else {

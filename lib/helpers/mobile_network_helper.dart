@@ -34,7 +34,7 @@ class MobileNetworkHelper {
       // Test with a lightweight endpoint
       final response = await http.get(
         Uri.parse('https://www.google.com'),
-        headers: {'User-Agent': 'ClowdStores/1.0'},
+        headers: {'User-Agent': 'Myagoraz/1.0'},
       ).timeout(const Duration(seconds: 5));
 
       _isOnline = response.statusCode == 200;

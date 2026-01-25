@@ -1,5 +1,5 @@
-import 'package:clowdstores/Widgets/adaptive_appbar.dart';
-import 'package:clowdstores/helpers/streams_providers.dart';
+import 'package:Myagoraz/Widgets/adaptive_appbar.dart';
+import 'package:Myagoraz/helpers/streams_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:clowdstores/Widgets/card.dart';
+import 'package:Myagoraz/Widgets/card.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +11,7 @@ import 'package:intl/intl.dart';
 import 'package:lottie/lottie.dart';
 import 'package:video_player/video_player.dart';
 import 'package:visibility_detector/visibility_detector.dart';
+
 import '../../../Models/shopping_feed_model.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/localization_helper.dart';
@@ -26,7 +27,6 @@ import '../../../services/video_cache_service.dart';
 import '../../../services/video_prefetch_service.dart';
 import '../../../services/video_state_sync_service.dart';
 import '../../../widgets/video_loading_indicators.dart';
-
 
 final videoPlaybackStateProvider =
     StateProvider<VideoPlaybackState?>((ref) => null);
@@ -347,7 +347,7 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
                                                 _videoError = null;
                                               });
                                             },
-                                            child: Text('Retry'),
+                                            child: const Text('Retry'),
                                           ),
                                         ],
                                       ),
@@ -560,10 +560,10 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
                                             color: Colors.grey[400],
                                           ),
                                           const SizedBox(height: 16),
-                                          Text(
+                                          const Text(
                                             'Failed to load image',
                                             style: TextStyle(
-                                              color: Colors.grey[600],
+                                              color: Colors.grey,
                                               fontSize: 14,
                                             ),
                                           ),
@@ -1668,7 +1668,7 @@ class _EnhancedReelsFeedScreenState
     return Positioned(
       right: 20,
       top: 0,
-      bottom:20 ,
+      bottom: 20,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [

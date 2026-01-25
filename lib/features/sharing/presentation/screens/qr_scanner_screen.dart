@@ -1,5 +1,5 @@
-import 'package:clowdstores/core/deep_links/application/deep_link_parser.dart';
-import 'package:clowdstores/core/deep_links/application/providers/link_router_provider.dart';
+import 'package:Myagoraz/core/deep_links/application/deep_link_parser.dart';
+import 'package:Myagoraz/core/deep_links/application/providers/link_router_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';

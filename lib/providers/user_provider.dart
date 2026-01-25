@@ -1,5 +1,5 @@
-import 'package:clowdstores/Models/user.dart';
-import 'package:clowdstores/helpers/change_notifiiers.dart';
+import 'package:Myagoraz/Models/user.dart';
+import 'package:Myagoraz/helpers/change_notifiiers.dart';
 import 'package:flutter/material.dart';
 
 class UserPro extends ChangeNotifier {

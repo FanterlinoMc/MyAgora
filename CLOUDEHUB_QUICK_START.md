@@ -3,6 +3,7 @@
 ## 🎯 What You Have Now
 
 A complete digital menu system for coffee shops with:
+
 - ✅ QR code scanning → Menu browsing
 - ✅ Item customization (size, milk, add-ons)
 - ✅ Real-time cart syncing (multiple users per table)
@@ -30,7 +31,7 @@ final categoryId = await menuService.createCategory(
 
 ```dart
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/Models/menu_item_model.dart';
+import 'package:Myagoraz/Models/menu_item_model.dart';
 
 final item = MenuItemModel(
   itemId: 'latte_001',
@@ -65,6 +66,7 @@ await menuService.createMenuItem(storeId: storeId, item: item);
 ### Step 3: Create Tables with QR Codes
 
 Use the existing table creation system:
+
 1. Go to `/CreateTables`
 2. Enter table number
 3. Generate QR code
@@ -108,6 +110,7 @@ ElevatedButton(
 ### Required Collections
 
 The system automatically creates these when you use the services:
+
 - `menus/{storeId}/categories/`
 - `menus/{storeId}/items/`
 - `realtime_cart/{storeId}/{tableId}/{userId}`
@@ -197,15 +200,19 @@ MenuItemModel(
 ## 🐛 Common Issues & Solutions
 
 ### Issue: Menu not loading
+
 **Solution**: Check Firestore security rules allow read access
 
 ### Issue: Cart not syncing
+
 **Solution**: Verify user is authenticated and tableId matches
 
 ### Issue: Orders not appearing in dashboard
+
 **Solution**: Ensure storeId matches authenticated user's UID
 
 ### Issue: Customization prices not calculating
+
 **Solution**: Prices are calculated in CustomizationDialog - check itemTotal field
 
 ## 📚 Additional Resources
@@ -217,6 +224,7 @@ MenuItemModel(
 ## 🎉 You're Ready!
 
 The system is fully functional. Start by:
+
 1. Creating a few menu categories
 2. Adding some menu items
 3. Creating tables with QR codes
@@ -224,4 +232,3 @@ The system is fully functional. Start by:
 5. Training your staff on the cashier dashboard
 
 Happy coding! ☕
-

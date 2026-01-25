@@ -1,11 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/Models/store.dart';
-import 'package:clowdstores/Widgets/adaptive_appbar.dart';
+
+
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
+import '../../Models/store.dart';
 import '../../helpers/app_logger.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
@@ -13,6 +15,7 @@ import '../../helpers/media_uploader.dart';
 import '../../helpers/streams_providers.dart';
 import '../../helpers/text_normalizer.dart';
 import '../../providers/validator_provider.dart';
+import '../adaptive_appbar.dart';
 import '../button.dart';
 import '../drop_down.dart';
 import '../text_filed.dart';
@@ -91,10 +94,17 @@ class _EditStoreState extends ConsumerState<EditStore> {
     return LayoutBuilder(builder: (context, constraints) {
       final isSmallScreen = MediaQuery.of(context).size.width < 600;
       return Scaffold(
-          appBar: const AdaptiveAppBar(),
-          backgroundColor: Theme.of(context).colorScheme.surface,
-          body: Consumer(
-            builder: (context, ref, child) {
+        resizeToAvoidBottomInset: false,
+        appBar: const AdaptiveAppBar(),
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        body: KeyboardVisibilityBuilder(
+          builder: (context, isKeyboardVisible) {
+            return AnimatedPadding(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+              child: Consumer(
+                builder: (context, ref, child) {
               final store = ref.watch(storeNotifer.notifier);
               final getStoreData = ref.watch(getStore);
 
@@ -117,9 +127,7 @@ class _EditStoreState extends ConsumerState<EditStore> {
                           : _getResponsiveWidth(context),
                       child: CustomScrollView(
                         slivers: <Widget>[
-                          const AdaptiveAppBar(
-                            isSliver: true,
-                          ),
+                          const AdaptiveAppBar(isSliver: true),
                           SliverList(
                             delegate: SliverChildListDelegate(
                               <Widget>[
@@ -371,7 +379,11 @@ class _EditStoreState extends ConsumerState<EditStore> {
                 ),
               );
             },
-          ));
+          ),
+            );
+            },
+        ),
+      );
     });
   }
 

@@ -227,7 +227,7 @@ class StoreProvider extends ChangeNotifier {
       const String url = 'http://clowd.page.link';
       final parameters = DynamicLinkParameters(
         uriPrefix: url,
-        link: Uri.parse('$url/?link=https://clowdstores.com/$routeName/$docId'),
+        link: Uri.parse('$url/?link=https://Myagoraz.com/$routeName/$docId'),
         androidParameters: const AndroidParameters(
           packageName: 'com.dotcoder.dynamic_link_example',
           minimumVersion: 0,

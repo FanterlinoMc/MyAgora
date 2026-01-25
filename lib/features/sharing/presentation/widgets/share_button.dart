@@ -1,8 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 
 import '../../../../core/deep_links/application/providers/deep_link_service.dart';
 import '../../application/qr_code_service.dart';
@@ -22,7 +20,7 @@ class ShareButton extends ConsumerWidget {
 
     return PopupMenuButton<ShareOption>(
       onSelected: (opt) => _handle(opt, context, ref, deep),
-      itemBuilder: (c) => const [
+        itemBuilder: (c) => const [
         PopupMenuItem(value: ShareOption.copyLink, child: Text('Copy Link')),
         PopupMenuItem(
             value: ShareOption.shareNative, child: Text('Share via...')),

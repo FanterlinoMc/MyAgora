@@ -8,12 +8,16 @@ class MenuGrid extends ConsumerWidget {
   final List<MenuItem> items;
   final Function(MenuItem) onItemTap;
   final EdgeInsets? padding;
+  final bool shrinkWrap;
+  final ScrollPhysics? physics;
 
   const MenuGrid({
     super.key,
     required this.items,
     required this.onItemTap,
     this.padding,
+    this.shrinkWrap = true,
+    this.physics = const NeverScrollableScrollPhysics(),
   });
 
   @override
@@ -56,6 +60,8 @@ class MenuGrid extends ConsumerWidget {
 
     return GridView.builder(
       padding: padding ?? const EdgeInsets.all(16),
+      shrinkWrap: shrinkWrap,
+      physics: physics,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: columns,
           crossAxisSpacing: 16,
@@ -208,14 +214,20 @@ class MenuItemCard extends StatelessWidget {
 
               // const Spacer(),
 
-              // Price
+              // Rating (replaces price)
               Flexible(
-                child: Text(
-                  '\$${item.price.toStringAsFixed(2)}',
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.star, color: Colors.amber, size: 14),
+                    const SizedBox(width: 6),
+                    Text(
+                      (item.rating > 0) ? item.rating.toStringAsFixed(1) : '—',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

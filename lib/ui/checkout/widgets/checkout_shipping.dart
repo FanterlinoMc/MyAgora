@@ -1,5 +1,5 @@
-import 'package:clowdstores/Widgets/text_styles.dart';
-import 'package:clowdstores/providers/delivery_fee.dart';
+import 'package:Myagoraz/Widgets/text_styles.dart';
+import 'package:Myagoraz/providers/delivery_fee.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';

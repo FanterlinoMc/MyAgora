@@ -1,4 +1,4 @@
-import 'package:clowdstores/ui/store/products/detail_page.dart' as ui_detail;
+import 'package:Myagoraz/ui/store/products/detail_page.dart' as ui_detail;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

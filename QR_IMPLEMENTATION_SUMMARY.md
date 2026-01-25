@@ -104,7 +104,7 @@ await tableService.regenerateTableQr(tableId);
 **Updated to:**
 
 - ✓ Fetch current QR token from Firestore
-- ✓ Build link with format: `https://cloudestores.com/cloudehub/menu?storeId={storeId}&tableId={tableId}&qr={token}`
+- ✓ Build link with format: `https://Myagoraz.com/cloudehub/menu?storeId={storeId}&tableId={tableId}&qr={token}`
 - ✓ Throws `StateError` if QR token not initialized
 - ✓ Validates table exists before returning link
 - ✓ Uses current user's ID for storeId
@@ -191,14 +191,12 @@ await tableService.regenerateTableQr(tableId);
 ## 📚 Documentation Files
 
 1. **[QR_REGENERATION_SAFETY.md](QR_REGENERATION_SAFETY.md)**
-
    - Complete architecture documentation
    - API reference for all 4 functions
    - Usage patterns and safety guarantees
    - Migration guide
 
 2. **[QR_INTEGRATION_GUIDE.md](QR_INTEGRATION_GUIDE.md)**
-
    - Quick start guide
    - Common patterns
    - Code examples
@@ -291,17 +289,14 @@ Single source of truth principle. Firestore doc.id is authoritative. Prevents sy
 ## 📞 Integration Points
 
 1. **Backend QR Validation**
-
    - Call `validateQr()` when customer accesses menu
    - Only load menu if validation passes
 
 2. **Admin Panel**
-
    - Call `regenerateTableQr()` to issue new QR
    - Call `disableTableQr()` to revoke access
 
 3. **QR Generation**
-
    - Call `generateTableLink()` to get link
    - Encode link as QR code graphic
 

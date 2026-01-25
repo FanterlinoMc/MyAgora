@@ -22,29 +22,34 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
     if (currentAuth == null) return;
 
     // Show confirmation dialog
-    final confirmed = await showDialog<bool>(
+    final confirmed = (await showDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Switch Role'),
-            content: Text(
-              'You are currently a ${currentAuth.isStoreOwner ? 'Store Owner' : 'Customer'}.\n\n'
-              'Switch to ${!currentAuth.isStoreOwner ? 'Store Owner' : 'Customer'}?',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
+          builder: (context) => AnimatedPadding(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            padding: MediaQuery.of(context).viewInsets,
+            child: AlertDialog(
+              title: const Text('Switch Role'),
+              content: Text(
+                'You are currently a ${currentAuth.isStoreOwner ? 'Store Owner' : 'Customer'}.\n\n'
+                'Switch to ${!currentAuth.isStoreOwner ? 'Store Owner' : 'Customer'}?',
               ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.orange,
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel'),
                 ),
-                child: const Text('Switch'),
-              ),
-            ],
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.orange,
+                  ),
+                  child: const Text('Switch'),
+                ),
+              ],
+            ),
           ),
-        ) ??
+        )) ??
         false;
 
     if (!confirmed) return;
@@ -101,26 +106,31 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
   }
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = (await showDialog<bool>(
           context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Sign Out'),
-            content: const Text('Are you sure you want to sign out?'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red,
+          builder: (context) => AnimatedPadding(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            padding: MediaQuery.of(context).viewInsets,
+            child: AlertDialog(
+              title: const Text('Sign Out'),
+              content: const Text('Are you sure you want to sign out?'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel'),
                 ),
-                child: const Text('Sign Out'),
-              ),
-            ],
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red,
+                  ),
+                  child: const Text('Sign Out'),
+                ),
+              ],
+            ),
           ),
-        ) ??
+        )) ??
         false;
 
     if (!confirmed) return;

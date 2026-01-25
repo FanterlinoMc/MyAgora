@@ -286,13 +286,55 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
           'QR Code for Table ${formState.tableNumber}\n\nScan to view menu: ${formState.qrCodeUrl}',
           subject: 'Table ${formState.tableNumber} QR Code',
         );
-        await Clipboard.setData(
-            ClipboardData(text: formState.qrCodeUrl.toString()));
+
+        // Try several clipboard approaches with graceful fallback.
+        var copied = false;
+
+        try {
+          // Preferred: Flutter's Clipboard (may fail on some browsers/contexts)
+          await Clipboard.setData(
+              ClipboardData(text: formState.qrCodeUrl.toString()));
+          copied = true;
+        } catch (_) {
+          // Ignore and try browser APIs below
+        }
+
+        if (!copied) {
+          try {
+            // Try Navigator.clipboard.writeText if available
+            final nav = html.window.navigator;
+            if (nav.clipboard != null) {
+              await nav.clipboard!.writeText(formState.qrCodeUrl!);
+              copied = true;
+            }
+          } catch (_) {}
+        }
+
+        if (!copied) {
+          try {
+            // Last resort: create a hidden textarea and execCommand('copy')
+            final textarea = html.TextAreaElement();
+            textarea.value = formState.qrCodeUrl!;
+            textarea.style.position = 'fixed';
+            textarea.style.left = '-9999px';
+            html.document.body?.append(textarea);
+            textarea.select();
+            final success = html.document.execCommand('copy');
+            textarea.remove();
+            if (success == true) copied = true;
+          } catch (_) {}
+        }
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Link copied to clipboard')),
-          );
+          if (copied) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Link copied to clipboard')),
+            );
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Could not copy link to clipboard')),
+            );
+          }
         }
       } else {
         // Mobile platform: Share image file
@@ -351,14 +393,18 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
       ),
       body: Form(
         key: _formKey,
-        child: ListView(
+        child: AnimatedPadding(
+          duration: const Duration(milliseconds: 200),
           padding: EdgeInsets.fromLTRB(
             16,
             16,
             16,
             16 + MediaQuery.of(context).viewInsets.bottom,
           ),
-          children: [
+          curve: Curves.easeOut,
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
             if (formState.showQRCode && formState.qrCodeUrl != null)
               Card(
                 elevation: 2,
@@ -659,57 +705,63 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
           ],
         ),
       ),
+      ),
     );
   }
 
   void _showDeleteDialog(BuildContext context) {
     showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Table'),
-        content: const Text(
-            'Are you sure you want to delete this table? This action cannot be undone.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final service = ref.read(tableServiceProvider);
-              final success = await service.deleteTable(
-                widget.existingTable!.id,
-              );
+        context: context,
+          builder: (context) => AnimatedPadding(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            padding: MediaQuery.of(context).viewInsets,
+            child: AlertDialog(
+                title: const Text('Delete Table'),
+                content: const Text(
+                    'Are you sure you want to delete this table? This action cannot be undone.'),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Cancel'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () async {
+                      final service = ref.read(tableServiceProvider);
+                      final success = await service.deleteTable(
+                        widget.existingTable!.id,
+                      );
 
-              if (mounted) {
-                Navigator.of(context).pop();
-                if (success) {
-                  // Refresh tables list and clear form
-                  ref.refresh(tablesProvider);
-                  ref.read(editTableFormProvider.notifier).reset();
+                      if (mounted) {
+                        Navigator.of(context).pop();
+                        if (success) {
+                          // Refresh tables list and clear form
+                          ref.refresh(tablesProvider);
+                          ref.read(editTableFormProvider.notifier).reset();
 
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Table deleted successfully'),
-                      backgroundColor: Colors.green,
-                    ),
-                  );
-                  context.go('/ManageTables');
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Failed to delete table'),
-                      backgroundColor: Colors.red,
-                    ),
-                  );
-                }
-              }
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Table deleted successfully'),
+                              backgroundColor: Colors.green,
+                            ),
+                          );
+                          context.go('/ManageTables');
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Failed to delete table'),
+                              backgroundColor: Colors.red,
+                            ),
+                          );
+                        }
+                      }
+                    },
+                    style:
+                        ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                    child: const Text('Delete'),
+                  ),
+                ],
+              ),
+            ));
   }
 }

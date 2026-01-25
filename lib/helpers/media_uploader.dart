@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:Myagoraz/Widgets/text_styles.dart';
 import 'package:cache_manager/cache_manager.dart';
-import 'package:clowdstores/Widgets/text_styles.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
@@ -28,7 +28,7 @@ class MediaUploader extends StatefulWidget {
     required this.storageFolder,
     required this.onUploadSuccess,
     required this.onMediaSelected,
-    this.maxFileSizeMB = 5.0,
+    this.maxFileSizeMB = 30.0,
     this.allowedExtensions = const ['jpg', 'jpeg', 'png'],
     this.updateUpload,
     this.enableVideoUpload = false,
@@ -147,7 +147,7 @@ class _MediaUploaderState extends State<MediaUploader> {
       if (fileSizeMB > 5.0) {
         // Limit to 5MB for web video caching
         _showError(
-            'Video too large for web caching. Please use a smaller video (max 5MB).');
+            'Video too large for web caching. Please use a smaller video (max 30MB).');
         return;
       }
 
@@ -778,6 +778,27 @@ class MediaUploaderHelper {
       // Wait for upload to complete
       final snapshot = await task;
       final downloadUrl = await snapshot.ref.getDownloadURL();
+      // Attempt to clean up local cache after successful upload to avoid
+      // hitting storage/quota limits. Be defensive and ignore errors.
+      try {
+        if (kIsWeb) {
+          // For web we stored the base64 string under the cache key
+          try {
+            await WriteCache.setString(key: localPath, value: '');
+          } catch (e) {
+            // ignore
+          }
+        } else {
+          try {
+            final file = File(localPath);
+            if (await file.exists()) {
+              await file.delete();
+            }
+          } catch (e) {
+            // ignore
+          }
+        }
+      } catch (_) {}
 
       return downloadUrl;
     } catch (e) {

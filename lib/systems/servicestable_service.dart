@@ -146,7 +146,7 @@ class TableService {
   }
 
   /// Generate deep link for table with QR token validation
-  /// Returns a link in format: https://cloudestores.com/cloudehub/menu?storeId={storeId}&tableId={tableId}&qr={token}
+  /// Returns a link in format: https://Myagoraz.com/cloudehub/menu?storeId={storeId}&tableId={tableId}&qr={token}
   Future<String> generateTableLink({
     required String tableId,
   }) async {
@@ -172,8 +172,8 @@ class TableService {
           'QR token not initialized for table $tableId. Call regenerateTableQr first.');
     }
 
-    // Format: https://cloudestores.com/cloudehub/menu?storeId={storeId}&tableId={tableId}&qr={token}
-    return 'https://cloudestores.com/cloudehub/menu?storeId=${currentUserId!}&tableId=$tableId&qr=$qrToken';
+    // Format: https://Myagoraz.com/cloudehub/menu?storeId={storeId}&tableId={tableId}&qr={token}
+    return 'https://Myagoraz.com/cloudehub/menu?storeId=${currentUserId!}&tableId=$tableId&qr=$qrToken';
   }
 
   /// Get table status statistics

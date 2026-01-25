@@ -1,10 +1,11 @@
 # Video Optimization Migration Steps
 
-Follow these steps to integrate video optimizations into your existing ClowdStores app.
+Follow these steps to integrate video optimizations into your existing Myagoraz app.
 
 ## 🚀 Quick Start (5 minutes)
 
 ### Step 1: Add Dependencies
+
 Add these to your `pubspec.yaml`:
 
 ```yaml
@@ -18,6 +19,7 @@ dependencies:
 ```
 
 ### Step 2: Initialize Services
+
 Add this to your `main.dart`:
 
 ```dart
@@ -34,9 +36,11 @@ void main() async {
 ```
 
 ### Step 3: Replace Your Video Components
+
 Replace your existing video components with optimized versions:
 
 #### Option A: Use Enhanced Components (Recommended)
+
 ```dart
 // Replace your existing ReelsFeedScreen
 import 'ui/categroise/views/enhanced_feed.dart';
@@ -53,6 +57,7 @@ Navigator.of(context).push(
 ```
 
 #### Option B: Use Simple Integration Helper
+
 ```dart
 // For existing VideoPlayerController
 import 'helpers/video_integration_helper.dart';
@@ -70,6 +75,7 @@ VideoPlayerController.optimizedNetworkUrl(
 ```
 
 #### Option C: Use OptimizedVideoWidget
+
 ```dart
 // Replace your video player widget
 import 'helpers/video_integration_helper.dart';
@@ -87,6 +93,7 @@ OptimizedVideoWidget(
 ## 🔧 Advanced Integration
 
 ### Step 4: Add Network Status Indicator
+
 Add this to your app bar or anywhere you want to show network status:
 
 ```dart
@@ -94,7 +101,7 @@ import 'helpers/video_integration_helper.dart';
 
 // In your AppBar or any widget
 AppBar(
-  title: Text('ClowdStores'),
+  title: Text('Myagoraz'),
   actions: [
     VideoOptimizationStatus(),
     SizedBox(width: 8),
@@ -103,6 +110,7 @@ AppBar(
 ```
 
 ### Step 5: Add Pre-fetching to Your Feed
+
 Add this to your feed loading logic:
 
 ```dart
@@ -132,6 +140,7 @@ class _YourFeedWidgetState extends State<YourFeedWidget> {
 ```
 
 ### Step 6: Add Cache Management
+
 Add cache management to your settings or debug menu:
 
 ```dart
@@ -170,18 +179,21 @@ class CacheManagementWidget extends StatelessWidget {
 ## 📱 Testing Your Integration
 
 ### Test Network Conditions
+
 1. **WiFi**: Should show "EXCELLENT" quality
 2. **4G**: Should show "GOOD" quality
 3. **3G**: Should show "POOR" quality
 4. **Offline**: Should show "OFFLINE"
 
 ### Test Video Loading
+
 1. **First Load**: Should show loading indicator
 2. **Cached Load**: Should load instantly
 3. **Network Change**: Should adapt quality automatically
 4. **Error Handling**: Should show retry option
 
 ### Test Performance
+
 1. **Cache Size**: Monitor in debug info
 2. **Memory Usage**: Check for memory leaks
 3. **Network Usage**: Should reduce with caching
@@ -210,6 +222,7 @@ class CacheManagementWidget extends StatelessWidget {
    - Monitor controller lifecycle
 
 ### Debug Information:
+
 ```dart
 // Add this to your debug menu
 void _showDebugInfo() async {
@@ -237,6 +250,7 @@ void _showDebugInfo() async {
 ## 📊 Performance Monitoring
 
 ### Add Performance Widget:
+
 ```dart
 class VideoPerformanceMonitor extends ConsumerWidget {
   @override

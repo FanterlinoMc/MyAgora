@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'analytics_dashboard.dart';
 import 'models.dart';
 import 'providerstable_providers.dart';
-import 'servicescoffee_shop_service.dart.dart';
+import 'servicescoffee_shop_service.dart';
 import 'table_models.dart';
 
 // ==================== SERVICE PROVIDERS ====================

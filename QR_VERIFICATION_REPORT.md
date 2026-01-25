@@ -26,7 +26,7 @@
 
 ### QR Link Format
 
-- ✅ Format: `https://cloudestores.com/cloudehub/menu?storeId={storeId}&tableId={tableId}&qr={token}`
+- ✅ Format: `https://Myagoraz.com/cloudehub/menu?storeId={storeId}&tableId={tableId}&qr={token}`
 - ✅ Implemented in updated `generateTableLink()`
 
 ### Function: regenerateTableQr(tableId)
@@ -359,25 +359,21 @@
 ## 🎓 KEY TAKEAWAYS
 
 1. **Architecture is Sound**
-
    - Single identifier per table (doc ID)
    - No duplicate storage
    - Atomic operations
 
 2. **Security is Strong**
-
    - UUID tokens unguessable
    - Server-side validation only
    - Disabled flag for immediate revocation
 
 3. **Code is Production-Ready**
-
    - Null-safe
    - Error handling complete
    - Thoroughly documented
 
 4. **Integration is Straightforward**
-
    - 4 simple functions
    - Clear error cases
    - Example patterns provided

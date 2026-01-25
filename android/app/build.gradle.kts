@@ -19,7 +19,7 @@ plugins {
 
 
 android {
-    namespace = "com.believers.cloudestores"
+    namespace = "com.believers.Myagoraz"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = "26.3.11579264"
 
@@ -36,7 +36,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.believers.cloudestores"
+        applicationId = "com.believers.Myagoraz"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -55,9 +55,26 @@ android {
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
-
             signingConfig = signingConfigs.getByName("release")
+            // Enable code shrinking and resource shrinking for release builds
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // Use the default Android optimize file + our app rules
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
+    }
+
+    // Restrict native libraries to arm64 at packaging time as an extra guard
+    packagingOptions {
+        // Accept first for any duplicate native libs and prefer arm64
+        pickFirsts.add("**/lib/arm64-v8a/*.so")
+        // Exclude other ABIs entirely
+        excludes.add("**/lib/armeabi-v7a/*.so")
+        excludes.add("**/lib/x86/*.so")
+        excludes.add("**/lib/x86_64/*.so")
     }
 }
 

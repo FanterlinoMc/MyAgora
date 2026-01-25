@@ -28,7 +28,7 @@ class AppLocalizations {
 
   static final _localizedValues = {
     'en': {
-      'welcomeTitle': 'Welcome to CloudeStorez — Where Your Store Shines!',
+      'welcomeTitle': 'Welcome to Myagoraz — Where Your Store Shines!',
       'welcomeSubtitle1': 'From Egypt to Egypt: We\'re Your Growth Partner!',
       'welcomeSubtitle2': 'A unified platform that\'s fast and easy to use',
       'customer': 'Customer',
@@ -37,7 +37,7 @@ class AppLocalizations {
       'storeOwnerDesc':
           'List products, manage orders, and reach more customers.',
       'choose': 'Choose',
-      'welcomeSignUp': 'Welcome to Cloude Storez',
+      'welcomeSignUp': 'Welcome to Myagorazz',
       'loginAsCustomer': 'Logging in as customer...',
       'loginAsStore': 'Logging in as store owner...',
       'customerButton': 'Customer',
@@ -115,7 +115,7 @@ class AppLocalizations {
       'storeName': 'Store Name',
       'currency': 'Currency',
       'noImage': 'No Image',
-      'appTitle': 'CloudeStorez',
+      'appTitle': 'Myagoraz',
       'searchHint': 'Search for products, brands, categories...',
       // near_me page specific
       'searchStoresHint': 'Search stores, categories, locations',
@@ -185,7 +185,7 @@ class AppLocalizations {
       'orderStatus': 'Order Status',
       'newMessage': 'New Message',
       'dailySummary': 'Daily Summary',
-      'welcomeToClowdStores': 'Welcome to ClowdStores',
+      'welcomeToMyagoraz': 'Welcome to Myagoraz',
       'shopWorldsBestBrands': 'Shop the world\'s best brands',
       'searchForProductsBrandsCategories':
           'Search for products, brands, categories...',
@@ -321,7 +321,7 @@ class AppLocalizations {
       //'remove': 'Remove',
     },
     'ar': {
-      'welcomeTitle': 'أهلاً بكم في CloudeStorez — حيث يتألق متجركم!',
+      'welcomeTitle': 'أهلاً بكم في Myagoraz — حيث يتألق متجركم!',
       'welcomeSubtitle1': 'من مصر إلى مصر: نحن شريككم في النمو!',
       'welcomeSubtitle2': 'منصة موحدة سريعة وسهلة الاستخدام',
       'customer': 'عميل',
@@ -330,7 +330,7 @@ class AppLocalizations {
       'storeOwnerDesc':
           'أضف المنتجات، أدِر الطلبات، ووصل إلى المزيد من العملاء.',
       'choose': 'اختيار',
-      'welcomeSignUp': 'مرحبًا بك في Cloude Storez',
+      'welcomeSignUp': 'مرحبًا بك في Myagorazz',
       'loginAsCustomer': 'جاري تسجيل الدخول كعميل...',
       'loginAsStore': 'جاري تسجيل الدخول كصاحب متجر...',
       'customerButton': 'عميل',
@@ -414,7 +414,7 @@ class AppLocalizations {
       'storeName': 'اسم المتجر',
       'currency': 'ج.م',
       'noImage': 'لا توجد صورة',
-      'appTitle': 'Clowdstores',
+      'appTitle': 'Myagoraz',
       'searchHint': 'ابحث عن المتاجر القريبة...',
       // near_me page specific
       'searchStoresHint': 'ابحث عن المتاجر والفئات والمواقع',
@@ -619,7 +619,7 @@ class AppLocalizations {
       'newOrderNotificationSent': 'تم إرسال إشعار طلب جديد!',
       'newMessageNotificationSent': 'تم إرسال إشعار رسالة جديدة!',
       'orderStatusUpdateNotificationSent': 'تم إرسال إشعار تحديث حالة الطلب!',
-      'welcomeToClowdStores': 'مرحباً بكم في ClowdStores',
+      'welcomeToMyagoraz': 'مرحباً بكم في Myagoraz',
       'shopWorldsBestBrands':
           'تسوق أفضل العلامات التجارية والعروض والتجارب في العالم.',
       'searchForProductsBrandsCategories':
@@ -1021,7 +1021,7 @@ class AppLocalizations {
   String get orderStatus => _translate('orderStatus');
   String get newMessage => _translate('newMessage');
   String get newOrderNotificationSent => _translate('newOrderNotificationSent');
-  String get welcomeToClowdStores => _translate('welcomeToClowdStores');
+  String get welcomeToMyagoraz => _translate('welcomeToMyagoraz');
   String get shopWorldsBestBrands => _translate('shopWorldsBestBrands');
   String get searchForProductsBrandsCategories =>
       _translate('searchForProductsBrandsCategories');

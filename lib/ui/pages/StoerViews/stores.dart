@@ -1,9 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/Widgets/card.dart';
-import 'package:clowdstores/Widgets/grid_delegate.dart';
-import 'package:clowdstores/Widgets/text_styles.dart';
-import 'package:clowdstores/helpers/change_notifiiers.dart';
-import 'package:clowdstores/helpers/streams_providers.dart';
+import 'package:Myagoraz/Widgets/card.dart';
+import 'package:Myagoraz/Widgets/grid_delegate.dart';
+import 'package:Myagoraz/Widgets/text_styles.dart';
+import 'package:Myagoraz/helpers/change_notifiiers.dart';
+import 'package:Myagoraz/helpers/firestore_utils.dart';
+import 'package:Myagoraz/helpers/streams_providers.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,8 +19,12 @@ class StoresView extends ConsumerWidget {
     final stores = ref.watch(getStores);
 
     return stores.when(
-      data: (value) =>
-          value.docs.isEmpty ? const _EmptyStores() : _StoreGrid(stores: value),
+      data: (value) {
+        final storeList = snapshotToMapList(value);
+        return storeList.isEmpty
+            ? const _EmptyStores()
+            : _StoreGrid(stores: storeList);
+      },
       loading: () => const _LoadingStores(),
       error: (_, __) => _ErrorView(onRefresh: () => ref.refresh(getProducts)),
     );
@@ -28,7 +32,7 @@ class StoresView extends ConsumerWidget {
 }
 
 class _StoreGrid extends StatelessWidget {
-  final QuerySnapshot stores;
+  final List<Map<String, dynamic>> stores;
 
   const _StoreGrid({required this.stores});
 
@@ -53,11 +57,11 @@ class _StoreGrid extends StatelessWidget {
               ),
               delegate: SliverChildBuilderDelegate(
                 (context, index) => _StoreCard(
-                  store: stores.docs[index],
+                  store: stores[index],
                   index: index,
-                  totalCount: stores.docs.length,
+                  totalCount: stores.length,
                 ),
-                childCount: stores.docs.length,
+                childCount: stores.length,
               ),
             ),
           ),
@@ -68,7 +72,7 @@ class _StoreGrid extends StatelessWidget {
 }
 
 class _StoreCard extends ConsumerWidget {
-  final DocumentSnapshot store;
+  final Map<String, dynamic> store;
   final int index;
   final int totalCount;
 
@@ -107,7 +111,7 @@ class _StoreCard extends ConsumerWidget {
                   Expanded(
                     flex: 3,
                     child: _StoreImage(
-                      url: store['photoUrl'],
+                      url: store['photoUrl']?.toString(),
                       height: isSmallScreen ? 130 : 130,
                       width: isSmallScreen ? 130 : 160,
                     ),
@@ -125,7 +129,7 @@ class _StoreCard extends ConsumerWidget {
                           // Store Name
                           Expanded(
                             child: Text(
-                              store['businessName'],
+                              store['businessName']?.toString() ?? '',
                               style: cardTitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -135,7 +139,7 @@ class _StoreCard extends ConsumerWidget {
                           // Categories
                           Expanded(
                             child: Text(
-                              store['categories'],
+                              store['categories']?.toString() ?? '',
                               style: bodyMedium.copyWith(
                                 color: Colors.grey[600],
                               ),
@@ -148,15 +152,9 @@ class _StoreCard extends ConsumerWidget {
                           Expanded(
                             child: Row(
                               children: [
-                                Icon(
-                                  Icons.location_on_outlined,
-                                  size: isSmallScreen ? 12 : 14,
-                                  color: Theme.of(context).primaryColor,
-                                ),
-                                const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
-                                    store['businesaddress'],
+                                    store['businesaddress']?.toString() ?? '',
                                     style: bodySmall,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -180,7 +178,7 @@ class _StoreCard extends ConsumerWidget {
 
   void _handleStoreTap(BuildContext context, WidgetRef ref) {
     final router = ref.read(cacheState.notifier);
-    router.chanageRandomString(store['userId']);
+    router.chanageRandomString(store['userId']?.toString());
     router.routeSates();
     if (context.mounted) {
       context.push('/ProfileView');
@@ -240,7 +238,7 @@ class _ErrorView extends StatelessWidget {
 }
 
 class _StoreImage extends StatelessWidget {
-  final String url;
+  final String? url;
   final double height;
   final double width;
 
@@ -252,8 +250,24 @@ class _StoreImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (url == null || url!.isEmpty) {
+      return Container(
+        height: height,
+        width: width,
+        decoration: BoxDecoration(
+          color: Colors.grey[200],
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+        ),
+        child: Icon(
+          Icons.store,
+          size: height * 0.4,
+          color: Colors.grey[400],
+        ),
+      );
+    }
+
     return ExtendedImage.network(
-      url,
+      url!,
       shape: BoxShape.rectangle,
       fit: BoxFit.cover,
       height: height,

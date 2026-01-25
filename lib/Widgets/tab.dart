@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../ui/WebUI/shopping_feed_web.dart';
-import '../ui/pages/discovery/discovery_page.dart';
+import '../ui/pages/product discovery/discovery_page.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
 import 'users.dart';
@@ -46,7 +46,7 @@ class _MyTabState extends State<MyTab> with SingleTickerProviderStateMixin {
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
 
-    
+
 
 
 

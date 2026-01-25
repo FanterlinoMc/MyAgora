@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../Widgets/Froms/add_business_from.dart';
 import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/firestore_utils.dart';
 import '../../../helpers/streams_providers.dart';
 import 'product_row.dart';
 import 'profile_feed.dart';
@@ -73,12 +74,13 @@ class _ProfileContentState extends State<_ProfileContent>
     final isSmallScreen = size.width <= 600;
     final isDesktop = size.width > 1200;
 
-    // Add null safety check for store data
-    if (widget.storeData.docs.isEmpty) {
+    // Add null safety check for store data (web-friendly)
+    if (snapshotLength(widget.storeData) == 0) {
       return AddBusiness();
     }
 
-    final store = widget.storeData.docs[0].data() as Map<String, dynamic>;
+    final storeList = snapshotToMapList(widget.storeData);
+    final store = storeList.isNotEmpty ? storeList.first : <String, dynamic>{};
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       //  floatingActionButtonLocation: FloatingActionButtonLocation.,
@@ -112,7 +114,7 @@ class _ProfileContentState extends State<_ProfileContent>
                   background: Column(
                     //  alignment: WrapAlignment.spaceBetween,
                     children: [
-                      _buildHeroImage(size, isSmallScreen),
+                      _buildHeroImage(size, isSmallScreen, store),
                       Expanded(child: TextProRow(searchInfo: store)),
                     ],
                   ),
@@ -195,9 +197,10 @@ class _ProfileContentState extends State<_ProfileContent>
     );
   }
 
-  Widget _buildHeroImage(Size size, bool isSmallScreen) {
+  Widget _buildHeroImage(
+      Size size, bool isSmallScreen, Map<String, dynamic> store) {
     // Add null safety check for store data and photoUrl
-    if (widget.storeData.docs.isEmpty) {
+    if (snapshotLength(widget.storeData) == 0) {
       return Container(
         height: isSmallScreen ? size.height / 2.8 : size.height * 0.5,
         width: isSmallScreen ? size.width / 1 : size.width,
@@ -215,7 +218,7 @@ class _ProfileContentState extends State<_ProfileContent>
       );
     }
 
-    final photoUrl = widget.storeData.docs[0]['photoUrl'] as String?;
+    final photoUrl = (store['photoUrl'] as String?);
     if (photoUrl == null || photoUrl.isEmpty) {
       return Container(
         height: isSmallScreen ? size.height / 2.8 : size.height * 0.5,

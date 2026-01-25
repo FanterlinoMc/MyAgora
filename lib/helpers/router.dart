@@ -1,5 +1,5 @@
-import 'package:clowdstores/Widgets/Froms/post_from.dart';
-import 'package:clowdstores/ui/store/dash_bord.dart';
+import 'package:Myagoraz/Widgets/Froms/post_from.dart';
+import 'package:Myagoraz/ui/store/dash_bord.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,9 +37,8 @@ import '../ui/pages/near_me_page.dart';
 import '../ui/pages/notification_test_page.dart';
 import '../ui/pages/notifications_page.dart';
 import '../ui/pages/profile/profile_page.dart';
-import '../ui/pages/review_page.dart';
 import '../ui/pages/search_page.dart';
-import '../ui/pages/welcome_page.dart';
+import '../ui/reviews/store_reviews_page.dart';
 import '../ui/store/order_detail.dart';
 import '../ui/store/orders.dart';
 import '../ui/store/products/detail_page.dart';
@@ -84,8 +83,8 @@ class SeoNavigatorObserver extends NavigatorObserver {
     final path = uri.path;
     final isHome = path == '/' || path.isEmpty;
     final title = isHome
-        ? 'CloudeStores – قارن أسعار الأزياء المحلية في مصر'
-        : 'CloudeStores – ${path.replaceAll('/', ' ').trim()}';
+        ? 'Myagoraz – قارن أسعار الأزياء المحلية في مصر'
+        : 'Myagoraz – ${path.replaceAll('/', ' ').trim()}';
 
     // Batch SEO updates to reduce DOM manipulation
     SeoMetaHelper.setTitle(title);
@@ -102,7 +101,7 @@ class SeoNavigatorObserver extends NavigatorObserver {
       SeoMetaHelper.setJsonLd('website', {
         '@context': 'https://schema.org',
         '@type': 'WebSite',
-        'name': 'CloudeStores',
+        'name': 'Myagoraz',
         'url': uri.origin,
         'potentialAction': {
           '@type': 'SearchAction',
@@ -126,7 +125,10 @@ class SeoNavigatorObserver extends NavigatorObserver {
   }
 }
 
-final GoRouter clowdRouter = GoRouter(observers: [
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
+final GoRouter clowdRouter =
+    GoRouter(navigatorKey: appNavigatorKey, observers: [
   SeoNavigatorObserver()
 ], routes: <GoRoute>[
   GoRoute(
@@ -170,6 +172,19 @@ final GoRouter clowdRouter = GoRouter(observers: [
       );
     },
   ),
+  GoRoute(
+    path: '/store/:storeId/reviews',
+    name: 'storeReviews',
+    pageBuilder: (context, state) {
+      final storeId = state.pathParameters['storeId'] ?? '';
+      return CustomTransitionPage(
+        key: ValueKey('storeReviews_${state.uri}'),
+        child: StoreReviewsPage(storeId: storeId),
+        transitionsBuilder: _buildOptimizedTransition,
+      );
+    },
+  ),
+
   GoRoute(
     path: '/CartPage',
     name: 'CartPage',
@@ -313,30 +328,12 @@ final GoRouter clowdRouter = GoRouter(observers: [
       );
     },
   ),
+  // Old ReviewPage route - deprecated, kept for backward compatibility
+  // redirects to /ProfileView (stores display reviews there now)
   GoRoute(
     path: '/ReviewPage',
     name: 'ReviewPage',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: ReviewPage(
-          storeInfo: state.extra,
-        ),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
+    redirect: (context, state) => '/ProfileView',
   ),
   GoRoute(
     path: '/SearchScreen',
@@ -361,29 +358,7 @@ final GoRouter clowdRouter = GoRouter(observers: [
       );
     },
   ),
-  GoRoute(
-    path: '/OpeningView',
-    name: 'OpeningView',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const WelcomePage(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
+
   GoRoute(
     path: '/DetaliPage',
     name: 'DetaliPage',
@@ -437,29 +412,7 @@ final GoRouter clowdRouter = GoRouter(observers: [
       );
     },
   ),
-  // GoRoute(
-  //   path: '/UserState',
-  //   name: 'UserState',
-  //   pageBuilder: (context, state) {
-  //     return CustomTransitionPage(
-  //       key: state.pageKey,
-  // transitionDuration: Duration(milliseconds: 100),
-  //       child: UserState(),
-  //       transitionsBuilder: (context, animation, secondaryAnimation, child) {
-  //         // Change the opacity of the screen using a Curve based on the the animation's
-  //         // value
-  //         return ScaleTransition(
-  //           alignment: Alignment.bottomCenter,
-  //           scale: animation,
-  //           child: FadeTransition(
-  //             opacity: animation,
-  //             child: child,
-  //           ),
-  //         );
-  //       },
-  //     );
-  //   },
-  // ),
+
   GoRoute(
     path: '/SignInPage',
     name: 'SgingInPage',
@@ -1218,7 +1171,7 @@ final GoRouter clowdRouter = GoRouter(observers: [
 
 // Normalize a location string and navigate using the app's main router.
 // Accepts either a path (e.g. `/product/123`) or a full absolute URL
-// (`https://cloudestores.com/product/123?storeId=...`). If an absolute
+// (`https://Myagoraz.com/product/123?storeId=...`). If an absolute
 // URL is provided it is converted to a path+query form before calling
 // `clowdRouter.go(...)` so GoRouter will match the existing app routes.
 String normalizeLocation(String location) {

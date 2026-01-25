@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Comprehensive overhaul of the CloudeStores authentication and user role management system with improved UX, robust error handling, and seamless role switching.
+Comprehensive overhaul of the Myagoraz authentication and user role management system with improved UX, robust error handling, and seamless role switching.
 
 ## What Was Built
 
@@ -262,17 +262,14 @@ lib/
 ### ⏳ Pending Integration (Next Steps)
 
 1. **Add routes to router.dart** (~5 min)
-
    - RoleSelectionScreen route
    - UserAccountScreen route
 
 2. **Update sign-in logic** (~10 min)
-
    - Use AuthProvider instead of manual notifiers
    - Redirect to role selection after sign-in
 
 3. **Test all flows** (~20 min)
-
    - Sign-in flow
    - Role selection
    - Role switching

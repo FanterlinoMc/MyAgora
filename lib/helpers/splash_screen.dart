@@ -3,8 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../Widgets/text_styles.dart';
-
 class MyCustomSplashScreen extends StatefulWidget {
   const MyCustomSplashScreen({super.key});
 
@@ -79,8 +77,8 @@ class _MyCustomSplashScreenState extends State<MyCustomSplashScreen>
 
   void _navigateToMain() {
     if (context.mounted) if (context.mounted) {
-   context.go('/NaviBar');
- }
+      context.go('/NaviBar');
+    }
   }
 
   @override
@@ -94,7 +92,7 @@ class _MyCustomSplashScreenState extends State<MyCustomSplashScreen>
     final size = MediaQuery.of(context).size;
 
     return Scaffold(
-backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: Stack(
         children: [
           _buildAnimatedText(size),
@@ -116,7 +114,7 @@ backgroundColor: Theme.of(context).colorScheme.surface,
           duration: _textAnimationDuration,
           opacity: _textOpacity,
           child: Text(
-            'Cloude Storez',
+            'Myagorazz',
             style: TextStyle(
               color: Colors.white,
               fontSize: _textAnimation.value,
@@ -143,7 +141,7 @@ backgroundColor: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(30),
           ),
           child: Image.asset(
-            'assets/cloudestorez.png',
+            'assets/Myagoraz.png',
             height: 120,
             width: 120,
           ),
@@ -152,10 +150,3 @@ backgroundColor: Theme.of(context).colorScheme.surface,
     );
   }
 }
-
-
-
-
-
-
-

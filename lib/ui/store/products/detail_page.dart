@@ -1,5 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/helpers/seo_meta.dart';
+import 'package:Myagoraz/helpers/seo_meta.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -58,7 +58,7 @@ class DetailPage extends ConsumerWidget {
                   ? (doc['price'] as num).toString()
                   : (doc['price'] ?? '').toString();
               final uri = Uri.base;
-              SeoMetaHelper.setTitle('$name – CloudeStores');
+              SeoMetaHelper.setTitle('$name – Agora');
               SeoMetaHelper.setMeta(name: 'description', content: description);
               SeoMetaHelper.setProperty(property: 'og:title', content: name);
               SeoMetaHelper.setProperty(
@@ -513,7 +513,7 @@ class DetailPage extends ConsumerWidget {
       if (context.mounted) {
         //  await Share.share(link, subject: title.isNotEmpty ? title : null);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Link copied to clipboard')),
+          const SnackBar(content: Text('Link copied to clipboard')),
         );
       }
     } catch (_) {
@@ -784,8 +784,8 @@ class DetailPage extends ConsumerWidget {
       data: (user) async {
         if (user == null) {
           showModalBottomSheet(
-            context: context,
             isScrollControlled: true,
+            context: context,
             shape: const RoundedRectangleBorder(
               borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
             ),
@@ -973,8 +973,8 @@ void _handleCheckout(
     data: (user) {
       if (user == null) {
         showModalBottomSheet(
-          context: context,
           isScrollControlled: true,
+          context: context,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
           ),

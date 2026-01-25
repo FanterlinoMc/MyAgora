@@ -1,4 +1,4 @@
-import 'package:clowdstores/Widgets/coming_soon.dart';
+import 'package:Myagoraz/Widgets/coming_soon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +7,7 @@ import '../../../Widgets/text_styles.dart';
 import '../../../helpers/app_logger.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/localization_helper.dart';
+import '../../../helpers/streams_providers.dart';
 
 // ignore: must_be_immutable
 class TextProRow extends ConsumerWidget {
@@ -44,7 +45,7 @@ class TextProRow extends ConsumerWidget {
                     size: 15, color: Theme.of(context).colorScheme.primary),
                 label:
                     ref.l((localizations) => localizations.review ?? 'Review'),
-                onTap: () => _handleReviewTap(router, context),
+                onTap: () => _handleReviewTap(router, context, ref),
               ),
             ),
             Expanded(
@@ -109,16 +110,67 @@ class TextProRow extends ConsumerWidget {
     );
   }
 
-  void _handleReviewTap(dynamic router, BuildContext context) {
-    try {
-      router.chanageRandomString(searchInfo!['userId']);
-      router.routeSates();
-      if (context.mounted) {
-        context.push('/ReviewPage');
-      }
-    } catch (e) {
-      AppLogger.debug('Error navigating to review page: $e');
-    }
+  void _handleReviewTap(dynamic router, BuildContext context, WidgetRef ref) {
+    final authState = ref.read(authStateStraem);
+    //  final addTOCart = ref.read(cartNotifer);
+    authState.when(
+      data: (user) async {
+        if (user == null) {
+          showDialog(
+            context: context,
+            builder: (context) => AnimatedPadding(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              padding: MediaQuery.of(context).viewInsets,
+              child: AlertDialog(
+                title: Text(ref.l(
+                    (localizations) => localizations.authenticationRequired)),
+                content: Text(ref.l(
+                    (localizations) => localizations.authenticationRequired)),
+                actions: [
+                  TextButton(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                    },
+                    child:
+                        Text(ref.l((localizations) => localizations.dismiss)),
+                  ),
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      if (context.mounted) {
+                        context.push('/SignInPage');
+                      }
+                    },
+                    child: Text(ref.l((localizations) => localizations.signIn)),
+                  ),
+                ],
+              ),
+            ),
+          );
+        } else {
+          try {
+            router.chanageRandomString(searchInfo!['userId']);
+            router.routeSates();
+            if (context.mounted) {
+              // Navigate to the store reviews page (uses route added in router.dart)
+              final storeId = searchInfo!['userId']?.toString() ?? '';
+              if (storeId.isNotEmpty) {
+                context.push('/store/$storeId/reviews');
+              } else {
+                AppLogger.debug(
+                    'storeId missing in searchInfo, fallback to /ReviewPage');
+                context.push('/ReviewPage');
+              }
+            }
+          } catch (e) {
+            AppLogger.debug('Error navigating to review page: $e');
+          }
+        }
+      },
+      loading: () {},
+      error: (e, s) {},
+    );
   }
 
   void _handleLocationTap(dynamic router, BuildContext context) {

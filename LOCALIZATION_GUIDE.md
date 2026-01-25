@@ -1,10 +1,11 @@
-# Localization Guide for ClowdStores
+# Localization Guide for Myagoraz
 
 This guide explains how to use the new localization system that automatically detects device language and allows users to change languages dynamically.
 
 ## Overview
 
 The new localization system provides:
+
 - **Automatic device language detection** with fallback to English
 - **Dynamic language switching** without app restart
 - **Persistent language preferences** stored locally
@@ -14,12 +15,14 @@ The new localization system provides:
 ## How It Works
 
 ### 1. Language Detection
+
 - On first launch, the app detects the device language
 - If the device language is supported (English or Arabic), it's used
 - If not supported, English is used as fallback
 - User's language choice is saved and persists across app launches
 
 ### 2. Language Switching
+
 - Users can change language through the language selector
 - Language changes take effect immediately
 - Users can reset to device language if needed
@@ -105,6 +108,7 @@ AppBar(
 ## Migration from Old System
 
 ### Before (Hardcoded Language)
+
 ```dart
 // OLD - Don't do this
 final localizations = AppLocalizations('ar');
@@ -112,6 +116,7 @@ Text(localizations.welcomeTitle)
 ```
 
 ### After (Dynamic Language)
+
 ```dart
 // NEW - Do this
 Text(ref.l((localizations) => localizations.welcomeTitle))
@@ -140,16 +145,19 @@ Text(ref.l((localizations) => localizations.welcomeTitle))
 ## Troubleshooting
 
 ### Language Not Changing
+
 - Ensure you're using `ConsumerWidget` or `Consumer`
 - Check that `WidgetRef ref` is properly passed
 - Verify the language provider is imported
 
 ### Strings Not Found
+
 - Check that the key exists in both language sections
 - Use `ref.lf()` with fallback for missing keys
 - Verify the localization file structure
 
 ### Performance Issues
+
 - The language provider is optimized for performance
 - Language changes only rebuild necessary widgets
 - Shared preferences are used for persistence
@@ -210,6 +218,7 @@ dependencies:
 ## Testing
 
 Test your localization by:
+
 1. Changing device language in system settings
 2. Using the language selector in the app
 3. Verifying RTL layout for Arabic
@@ -218,6 +227,7 @@ Test your localization by:
 ## Support
 
 If you encounter issues:
+
 1. Check the console for error messages
 2. Verify all imports are correct
 3. Ensure the language provider is properly initialized

@@ -1,5 +1,5 @@
-name: clowdstores
-description: Clowd Stores Quick and Easy to Use
+name: Myagoraz
+description: Myagoraz Quick and Easy to Use
 
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
@@ -176,6 +176,7 @@ dependencies:
   lottie: ^2.2.0
   flutter_speed_dial: ^7.0.0
   sizer: ^3.0.5
+  flutter_keyboard_visibility: ^6.0.0
 
 dev_dependencies:
   flutter_test:

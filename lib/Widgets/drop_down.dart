@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 
 import '../helpers/change_notifiiers.dart';
-import '../helpers/streams_providers.dart';
+import '../systems/providers.dart';
 
 class DropDown extends StatefulWidget {
   const DropDown({super.key});

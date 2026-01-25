@@ -20,7 +20,8 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     final notificationsAsync = ref.watch(filteredNotificationsProvider);
     final unreadCountAsync = ref.watch(unreadNotificationsCountProvider);
 
-    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         title: Text(ref.l((localizations) => localizations.notifications)),
         actions: [
@@ -256,31 +257,38 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   void _showDailySummaryDetails(NotificationModel notification) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(ref.l((localizations) => localizations.dailySummaryTitle)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-                '${ref.l((localizations) => localizations.date)}: ${notification.createdAt.toDate().toString().split(' ')[0]}'),
-            const SizedBox(height: 8),
-            Text(ref
-                .l((localizations) => localizations.totalOrders)
-                .replaceAll('{count}', '${notification.data['totalOrders']}')),
-            const SizedBox(height: 4),
-            Text(ref
-                .l((localizations) => localizations.totalMessages)
-                .replaceAll(
-                    '{count}', '${notification.data['totalMessages']}')),
+      builder: (context) => AnimatedPadding(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        padding: MediaQuery.of(context).viewInsets,
+        child: AlertDialog(
+          title:
+              Text(ref.l((localizations) => localizations.dailySummaryTitle)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                  '${ref.l((localizations) => localizations.date)}: ${notification.createdAt.toDate().toString().split(' ')[0]}'),
+              const SizedBox(height: 8),
+              Text(ref
+                  .l((localizations) => localizations.totalOrders)
+                  .replaceAll(
+                      '{count}', '${notification.data['totalOrders']}')),
+              const SizedBox(height: 4),
+              Text(ref
+                  .l((localizations) => localizations.totalMessages)
+                  .replaceAll(
+                      '{count}', '${notification.data['totalMessages']}')),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(ref.l((localizations) => localizations.close)),
+            ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(ref.l((localizations) => localizations.close)),
-          ),
-        ],
       ),
     );
   }
@@ -311,6 +319,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
 
   void _showFilters() {
     showModalBottomSheet(
+      isScrollControlled: true,
       context: context,
       builder: (context) => const NotificationFiltersSheet(),
     );
@@ -324,7 +333,8 @@ class NotificationSettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settingsAsync = ref.watch(notificationSettingsProvider);
 
-    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         title:
             Text(ref.l((localizations) => localizations.notificationSettings)),

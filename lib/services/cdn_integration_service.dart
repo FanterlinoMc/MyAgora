@@ -131,7 +131,7 @@ class CDNIntegrationService {
         try {
           final response = await http.get(
             Uri.parse('https://ipapi.co/json/'),
-            headers: {'User-Agent': 'ClowdStores/1.0'},
+            headers: {'User-Agent': 'Myagoraz/1.0'},
           ).timeout(const Duration(seconds: 5));
 
           final responseBody = response.body;

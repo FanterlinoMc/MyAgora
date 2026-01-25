@@ -1,6 +1,6 @@
+import 'package:Myagoraz/providers/cart_checkout_provider.dart';
+import 'package:Myagoraz/providers/store_porvider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/providers/cart_checkout_provider.dart';
-import 'package:clowdstores/providers/store_porvider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,7 +13,6 @@ final getStreams = Provider<CloudStreams>((ref) => CloudStreams());
 final storeProvider = Provider<StoreProvider>((ref) => StoreProvider());
 
 // UI selection state: currently selected store category; null means "All"
-final selectedCategoryProvider = StateProvider<String?>((ref) => null);
 
 final firebaseAuthProvider = Provider<FirebaseAuth>((ref) {
   return FirebaseAuth.instance;
@@ -90,8 +89,8 @@ final storeMap =
 final storeMapFiltered =
     StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
   final streams = ref.watch(getStreams);
-  final selected = ref.watch(selectedCategoryProvider);
-  return streams.storeMapByCategory(selected);
+  // Import selectedCategoryProvider from systems/providers.dart
+  return streams.storeMapByCategory(null); // null means 'All' categories
 });
 
 // Selected store document stream; null -> empty

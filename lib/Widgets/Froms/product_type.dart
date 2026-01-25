@@ -1,5 +1,6 @@
-import 'package:clowdstores/helpers/streams_providers.dart';
+import 'package:Myagoraz/helpers/streams_providers.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -78,6 +79,7 @@ class _ProductTypeState extends State<ProductType> {
       final validators = ref.read(validatorProvider);
 
       return Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: Theme.of(context).colorScheme.surface,
         appBar: AppBar(
           centerTitle: true,
@@ -90,145 +92,155 @@ class _ProductTypeState extends State<ProductType> {
           ),
           backgroundColor: Theme.of(context).colorScheme.primary,
         ),
-        body: Center(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(15.0),
-                  child: Text(
-                    'Add your product Categories',
-                    style: TextStyle(
-                      fontSize: 25,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                ),
-                Text(
-                  'Enter at least one category to organize your products',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withValues(alpha: 0.6),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                MyTextfiled(
-                  width: 400,
-                  color: validators.isProductType0Valid
-                      ? Theme.of(context).colorScheme.secondary
-                      : Theme.of(context).colorScheme.error,
-                  validator: (value) =>
-                      validators.validateProductType(value!, 0),
-                  controller: _productTypeController0,
-                  //    onChanged: (value) => product.changeProductType0(value),
-                  onChanged: (value) {
-                    final normalizedName =
-                        TextNormalizer.normalizeForStorage(value);
-                    product.changeProductType0(normalizedName);
-                  },
-                  labelText: 'First Product category *',
-                  hintText: 'Ex: SmartPhones',
-                ),
-                MyTextfiled(
-                  width: 400,
-                  color: validators.isProductType1Valid
-                      ? Theme.of(context).colorScheme.secondary
-                      : Theme.of(context).colorScheme.error,
-                  validator: (value) =>
-                      validators.validateProductType(value!, 1),
-                  controller: _productTypeController1,
-                  //    onChanged: (value) => product.changeProductType1(value),
-                  onChanged: (value) {
-                    final normalizedName =
-                        TextNormalizer.normalizeForStorage(value);
-                    product.changeProductType1(normalizedName);
-                  },
-                  labelText: 'Second Product category (Optional)',
-                  hintText: 'Ex: Accessories',
-                ),
-                MyTextfiled(
-                  width: 400,
-                  color: validators.isProductType2Valid
-                      ? Theme.of(context).colorScheme.secondary
-                      : Theme.of(context).colorScheme.error,
-                  validator: (value) =>
-                      validators.validateProductType(value!, 2),
-                  controller: _productTypeController2,
-                  //onChanged: (value) => product.changeProductType2(value),
-                  onChanged: (value) {
-                    final normalizedName =
-                        TextNormalizer.normalizeForStorage(value);
-                    product.changeProductType2(normalizedName);
-                  },
-                  labelText: 'Third Product category (Optional)',
-                  hintText: 'Ex: Laptops',
-                ),
-                const SizedBox(height: 20),
-                if (_isLoading)
-                  const Padding(
-                    padding: EdgeInsets.all(16.0),
-                    child: CircularProgressIndicator(),
-                  )
-                else
-                  CloudButton(
-                    isPrimary: false,
-                    name: 'Save Categories',
-                    // color:
-                    // _validateForm(validators) ? Colors.green : appBarColor,
-                    onPressed: () async {
-                      if (_validateForm(validators)) {
-                        setState(() => _isLoading = true);
-                        try {
-                          await product.createProductType();
-                          _showFeedback(
-                            context,
-                            'Categories saved successfully!',
-                            true,
-                            dismissLabel: LocalizationHelper.getString(
-                                    ref, (l) => l.dismiss) ??
-                                'Dismiss',
-                          );
-                          _clearForm();
-                          if (context.mounted) {
-                            ref.invalidate(productRow);
-                            if (context.mounted) {
-                              context.go('/Profile');
+        body: KeyboardVisibilityBuilder(
+          builder: (context, isKeyboardVisible) {
+            return AnimatedPadding(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(context).viewInsets.bottom),
+              child: Center(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(15.0),
+                        child: Text(
+                          'Add your product Categories',
+                          style: TextStyle(
+                            fontSize: 25,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        'Enter at least one category to organize your products',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withValues(alpha: 0.6),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      MyTextfiled(
+                        width: 400,
+                        color: validators.isProductType0Valid
+                            ? Theme.of(context).colorScheme.secondary
+                            : Theme.of(context).colorScheme.error,
+                        validator: (value) =>
+                            validators.validateProductType(value!, 0),
+                        controller: _productTypeController0,
+                        //    onChanged: (value) => product.changeProductType0(value),
+                        onChanged: (value) {
+                          final normalizedName =
+                              TextNormalizer.normalizeForStorage(value);
+                          product.changeProductType0(normalizedName);
+                        },
+                        labelText: 'First Product category *',
+                        hintText: 'Ex: SmartPhones',
+                      ),
+                      MyTextfiled(
+                        width: 400,
+                        color: validators.isProductType1Valid
+                            ? Theme.of(context).colorScheme.secondary
+                            : Theme.of(context).colorScheme.error,
+                        validator: (value) =>
+                            validators.validateProductType(value!, 1),
+                        controller: _productTypeController1,
+                        //    onChanged: (value) => product.changeProductType1(value),
+                        onChanged: (value) {
+                          final normalizedName =
+                              TextNormalizer.normalizeForStorage(value);
+                          product.changeProductType1(normalizedName);
+                        },
+                        labelText: 'Second Product category (Optional)',
+                        hintText: 'Ex: Accessories',
+                      ),
+                      MyTextfiled(
+                        width: 400,
+                        color: validators.isProductType2Valid
+                            ? Theme.of(context).colorScheme.secondary
+                            : Theme.of(context).colorScheme.error,
+                        validator: (value) =>
+                            validators.validateProductType(value!, 2),
+                        controller: _productTypeController2,
+                        //onChanged: (value) => product.changeProductType2(value),
+                        onChanged: (value) {
+                          final normalizedName =
+                              TextNormalizer.normalizeForStorage(value);
+                          product.changeProductType2(normalizedName);
+                        },
+                        labelText: 'Third Product category (Optional)',
+                        hintText: 'Ex: Laptops',
+                      ),
+                      const SizedBox(height: 20),
+                      if (_isLoading)
+                        const Padding(
+                          padding: EdgeInsets.all(16.0),
+                          child: CircularProgressIndicator(),
+                        )
+                      else
+                        CloudButton(
+                          isPrimary: false,
+                          name: 'Save Categories',
+                          // color:
+                          // _validateForm(validators) ? Colors.green : appBarColor,
+                          onPressed: () async {
+                            if (_validateForm(validators)) {
+                              setState(() => _isLoading = true);
+                              try {
+                                await product.createProductType();
+                                _showFeedback(
+                                  context,
+                                  'Categories saved successfully!',
+                                  true,
+                                  dismissLabel: LocalizationHelper.getString(
+                                          ref, (l) => l.dismiss) ??
+                                      'Dismiss',
+                                );
+                                _clearForm();
+                                if (context.mounted) {
+                                  ref.invalidate(productRow);
+                                  if (context.mounted) {
+                                    context.go('/Profile');
+                                  }
+                                }
+                              } catch (e) {
+                                _showFeedback(
+                                  context,
+                                  'Error saving categories: ${e.toString()}',
+                                  false,
+                                  dismissLabel: LocalizationHelper.getString(
+                                          ref, (l) => l.dismiss) ??
+                                      'Dismiss',
+                                );
+                              } finally {
+                                if (context.mounted) {
+                                  setState(() => _isLoading = false);
+                                }
+                              }
+                            } else {
+                              _showFeedback(
+                                context,
+                                'Please enter at least one category',
+                                false,
+                                dismissLabel: LocalizationHelper.getString(
+                                        ref, (l) => l.dismiss) ??
+                                    'Dismiss',
+                              );
                             }
-                          }
-                        } catch (e) {
-                          _showFeedback(
-                            context,
-                            'Error saving categories: ${e.toString()}',
-                            false,
-                            dismissLabel: LocalizationHelper.getString(
-                                    ref, (l) => l.dismiss) ??
-                                'Dismiss',
-                          );
-                        } finally {
-                          if (context.mounted) {
-                            setState(() => _isLoading = false);
-                          }
-                        }
-                      } else {
-                        _showFeedback(
-                          context,
-                          'Please enter at least one category',
-                          false,
-                          dismissLabel: LocalizationHelper.getString(
-                                  ref, (l) => l.dismiss) ??
-                              'Dismiss',
-                        );
-                      }
-                    },
+                          },
+                        ),
+                    ],
                   ),
-              ],
-            ),
-          ),
+                ),
+              ),
+            );
+          },
         ),
       );
     });

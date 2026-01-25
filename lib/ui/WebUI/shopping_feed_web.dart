@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/helpers/streams_providers.dart';
-import 'package:clowdstores/ui/pages/shopping_feed.dart';
+import 'package:Myagoraz/helpers/streams_providers.dart';
+import 'package:Myagoraz/ui/pages/shopping_feed.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';

@@ -103,6 +103,7 @@ class MenuItem {
   final double? longitude;
   final bool hasOffer;
   final String? offerText;
+  final double rating;
 
   const MenuItem({
     required this.id,
@@ -126,6 +127,7 @@ class MenuItem {
     this.longitude,
     this.hasOffer = false,
     this.offerText,
+    this.rating = 0.0,
   });
 
   factory MenuItem.fromMap(Map<String, dynamic> map) {
@@ -167,6 +169,9 @@ class MenuItem {
       longitude: (map['longitude'] as num?)?.toDouble(),
       hasOffer: (map['hasOffer'] as bool?) ?? false,
       offerText: map['offerText'] as String?,
+      rating: (map['averageRating'] as num?)?.toDouble() ??
+          (map['rating'] as num?)?.toDouble() ??
+          0.0,
     );
   }
 
@@ -202,6 +207,8 @@ class MenuItem {
     if (longitude != null) map['longitude'] = longitude;
     if (hasOffer) map['hasOffer'] = hasOffer;
     if (offerText != null) map['offerText'] = offerText;
+    map['rating'] = rating;
+    map['averageRating'] = rating;
 
     return map;
   }
@@ -227,6 +234,7 @@ class MenuItem {
     double? longitude,
     bool? hasOffer,
     String? offerText,
+    double? rating,
   }) {
     return MenuItem(
       id: id ?? this.id,
@@ -249,6 +257,7 @@ class MenuItem {
       longitude: longitude ?? this.longitude,
       hasOffer: hasOffer ?? this.hasOffer,
       offerText: offerText ?? this.offerText,
+      rating: rating ?? this.rating,
     );
   }
 }

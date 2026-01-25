@@ -42,7 +42,7 @@ Future<String> generateTableLink({required String tableId})
 ```
 
 **Does:** Gets current token, builds HTTPS link
-**Returns:** `https://cloudestores.com/cloudehub/menu?storeId=...&tableId=...&qr=...`
+**Returns:** `https://Myagoraz.com/cloudehub/menu?storeId=...&tableId=...&qr=...`
 **Throws:** ArgumentError, StateError
 **Use when:** Need QR code link
 

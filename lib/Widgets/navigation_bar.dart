@@ -1,9 +1,9 @@
 import 'package:bottom_navy_bar/bottom_navy_bar.dart';
-import 'package:clowdstores/ui/pages/shopping_feed.dart';
+import 'package:Myagoraz/ui/pages/shopping_feed.dart';
 import 'package:flutter/material.dart';
 
 import '../providers/deep_link.dart';
-import '../ui/pages/discovery/discovery_page.dart';
+import '../ui/pages/product discovery/discovery_page.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
 import 'users.dart';

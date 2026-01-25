@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:clowdstores/Widgets/text_styles.dart';
-import 'package:clowdstores/helpers/streams_providers.dart';
-import 'package:clowdstores/providers/delivery_fee.dart';
+import 'package:Myagoraz/Widgets/text_styles.dart';
+import 'package:Myagoraz/helpers/streams_providers.dart';
+import 'package:Myagoraz/providers/delivery_fee.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -147,35 +147,40 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: Text(
-            ref.l((localizations) => localizations.orderPlacedSuccessfully)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.check_circle_outline,
-                size: 48, color: Theme.of(context).colorScheme.secondary),
-            const SizedBox(height: 16),
-            Text(ref
-                .l((localizations) =>
-                    localizations.orderPlacedSuccessfullyWithNumber)
-                .replaceAll('{orderNumber}', orderNumber)),
-            const SizedBox(height: 8),
-            Text(
-                '$itemCount ${itemCount == 1 ? ref.l((localizations) => localizations.item) : ref.l((localizations) => localizations.items)}'),
-            const SizedBox(height: 8),
-            Text(ref
-                .l((localizations) => localizations.totalAmountEGP)
-                .replaceAll('{amount}', totalAmount.toStringAsFixed(2))),
+      builder: (context) => AnimatedPadding(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        padding: MediaQuery.of(context).viewInsets,
+        child: AlertDialog(
+          title: Text(
+              ref.l((localizations) => localizations.orderPlacedSuccessfully)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.check_circle_outline,
+                  size: 48, color: Theme.of(context).colorScheme.secondary),
+              const SizedBox(height: 16),
+              Text(ref
+                  .l((localizations) =>
+                      localizations.orderPlacedSuccessfullyWithNumber)
+                  .replaceAll('{orderNumber}', orderNumber)),
+              const SizedBox(height: 8),
+              Text(
+                  '$itemCount ${itemCount == 1 ? ref.l((localizations) => localizations.item) : ref.l((localizations) => localizations.items)}'),
+              const SizedBox(height: 8),
+              Text(ref
+                  .l((localizations) => localizations.totalAmountEGP)
+                  .replaceAll('{amount}', totalAmount.toStringAsFixed(2))),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () =>
+                  Navigator.popUntil(context, (route) => route.isFirst),
+              child: Text(ref.l((localizations) => localizations.ok)),
+            ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () =>
-                Navigator.popUntil(context, (route) => route.isFirst),
-            child: Text(ref.l((localizations) => localizations.ok)),
-          ),
-        ],
       ),
     );
   }

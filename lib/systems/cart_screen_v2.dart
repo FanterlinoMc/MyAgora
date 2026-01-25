@@ -1,4 +1,4 @@
-import 'package:clowdstores/Widgets/adaptive_appbar.dart';
+import 'package:Myagoraz/Widgets/adaptive_appbar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -397,36 +397,41 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
 
   void _clearCart(BuildContext context) {
     showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Clear Cart'),
-        content: const Text(
-            'Are you sure you want to clear all items from your cart?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              if (_userId != null) {
-                final service = ref.read(coffeeShopServiceProvider);
-                service.saveCart(
-                  storeId: widget.storeId,
-                  tableId: widget.tableId,
-                  userId: _userId!,
-                  items: [],
-                );
-              }
-              ref.read(cartProvider.notifier).clear();
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Clear'),
-          ),
-        ],
-      ),
-    );
+        context: context,
+        builder: (context) => AnimatedPadding(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              padding: MediaQuery.of(context).viewInsets,
+              child: AlertDialog(
+                title: const Text('Clear Cart'),
+                content: const Text(
+                    'Are you sure you want to clear all items from your cart?'),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Cancel'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      if (_userId != null) {
+                        final service = ref.read(coffeeShopServiceProvider);
+                        service.saveCart(
+                          storeId: widget.storeId,
+                          tableId: widget.tableId,
+                          userId: _userId!,
+                          items: [],
+                        );
+                      }
+                      ref.read(cartProvider.notifier).clear();
+                    },
+                    style:
+                        ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                    child: const Text('Clear'),
+                  ),
+                ],
+              ),
+            ));
   }
 
   void _showSignInDialog(BuildContext context) {
@@ -592,17 +597,20 @@ class _OrderCustomizationDialogState extends State<_OrderCustomizationDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    // Wrap AlertDialog with Padding to respect keyboard (viewInsets)
-    return Padding(
+    // Wrap AlertDialog with AnimatedPadding to respect keyboard (viewInsets)
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
       padding: MediaQuery.of(context).viewInsets,
-      child: AlertDialog(
-        title: const Text('Order Details'),
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: Form(
-            key: _formKey,
-            child: SingleChildScrollView(
+      child: SingleChildScrollView(
+        child: AlertDialog(
+          title: const Text('Order Details'),
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: Form(
+              key: _formKey,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -650,17 +658,17 @@ class _OrderCustomizationDialogState extends State<_OrderCustomizationDialog> {
               ),
             ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: _submit,
+              child: const Text('Place Order'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: _submit,
-            child: const Text('Place Order'),
-          ),
-        ],
       ),
     );
   }

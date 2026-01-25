@@ -1,5 +1,5 @@
-import 'package:clowdstores/helpers/change_notifiiers.dart';
-import 'package:clowdstores/helpers/streams_providers.dart';
+import 'package:Myagoraz/helpers/change_notifiiers.dart';
+import 'package:Myagoraz/helpers/streams_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

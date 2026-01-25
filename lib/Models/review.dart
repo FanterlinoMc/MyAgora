@@ -1,0 +1,227 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+enum ReviewStatus { visible, hidden, flagged }
+
+class Review {
+  final String id;
+  final String storeId;
+  final String userId;
+  final int rating;
+  // Optional structured sub-ratings (delivery, quality, communication, value)
+  final Map<String, num>? subRatings;
+  final String? title;
+  final String text;
+  final bool isVerified;
+  final DateTime createdAt;
+  final ReviewStatus status;
+  final SentimentResult? sentiment;
+  // Community signals
+  final int helpfulCount;
+  final int unhelpfulCount;
+  final double qualityScore; // 0..1
+  final bool flagged;
+  final DateTime? editedAt;
+  final String? deviceId;
+  final String? displayName;
+  final String? photoUrl;
+  final bool pinned;
+  final int replyCount;
+
+  Review({
+    required this.id,
+    required this.storeId,
+    required this.userId,
+    required this.rating,
+    this.subRatings,
+    this.title,
+    required this.text,
+    this.isVerified = false,
+    DateTime? createdAt,
+    this.status = ReviewStatus.visible,
+    this.sentiment,
+    this.helpfulCount = 0,
+    this.unhelpfulCount = 0,
+    this.qualityScore = 0.0,
+    this.flagged = false,
+    this.editedAt,
+    this.deviceId,
+    this.displayName,
+    this.photoUrl,
+    this.pinned = false,
+    this.replyCount = 0,
+  }) : createdAt = createdAt ?? DateTime.now();
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'storeId': storeId,
+        'userId': userId,
+        'rating': rating,
+        'subRatings': subRatings ?? {},
+        'title': title ?? '',
+        'text': text,
+        'isVerified': isVerified,
+        'createdAt': createdAt.toUtc(),
+        'status': status.toString().split('.').last,
+        'sentiment': sentiment?.toMap(),
+        'helpfulCount': helpfulCount,
+        'unhelpfulCount': unhelpfulCount,
+        'qualityScore': qualityScore,
+        'flagged': flagged,
+        'editedAt': (editedAt ?? createdAt).toUtc(),
+        'deviceId': deviceId ?? '',
+        'pinned': pinned,
+        'replyCount': replyCount,
+        'displayName': displayName ?? '',
+        'photoUrl': photoUrl ?? '',
+      };
+
+  static Review fromMap(Map<String, dynamic> m) => Review(
+        id: (m['id'] ?? m['reviewID'] ?? '') as String,
+        storeId: m['storeId'] as String,
+        userId: m['userId'] as String,
+        rating: (() {
+          final v = m['rating'];
+          if (v == null) return 0;
+          if (v is int) return v;
+          if (v is num) return v.toInt();
+          return int.tryParse(v.toString()) ?? 0;
+        })(),
+        subRatings: m['subRatings'] != null
+            ? Map<String, num>.from(m['subRatings'])
+            : <String, num>{},
+        title: (m['title'] as String?) ?? '',
+        text: (m['text'] ?? m['review'] ?? '') as String,
+        isVerified: (m['isVerified'] ?? false) as bool,
+        createdAt: (m['createdAt'] is Timestamp)
+            ? (m['createdAt'] as Timestamp).toDate()
+            : DateTime.tryParse(m['createdAt']?.toString() ?? '') ??
+                DateTime.now(),
+        status: (m['status'] != null && m['status'] == 'hidden')
+            ? ReviewStatus.hidden
+            : (m['status'] != null && m['status'] == 'flagged')
+                ? ReviewStatus.flagged
+                : ReviewStatus.visible,
+        sentiment: m['sentiment'] != null
+            ? SentimentResult.fromMap(Map<String, dynamic>.from(m['sentiment']))
+            : null,
+        helpfulCount: (() {
+          final v = m['helpfulCount'];
+          if (v == null) return 0;
+          if (v is int) return v;
+          if (v is num) return v.toInt();
+          return int.tryParse(v.toString()) ?? 0;
+        })(),
+        unhelpfulCount: (() {
+          final v = m['unhelpfulCount'];
+          if (v == null) return 0;
+          if (v is int) return v;
+          if (v is num) return v.toInt();
+          return int.tryParse(v.toString()) ?? 0;
+        })(),
+        qualityScore: (() {
+          final v = m['qualityScore'];
+          if (v == null) return 0.0;
+          if (v is double) return v;
+          if (v is num) return v.toDouble();
+          return double.tryParse(v.toString()) ?? 0.0;
+        })(),
+        flagged: (m['flagged'] ?? false) as bool,
+        editedAt: (() {
+          DateTime? dt;
+          if (m['editedAt'] != null && m['editedAt'] is Timestamp) {
+            dt = (m['editedAt'] as Timestamp).toDate();
+          } else if (m['editedAt'] is String) {
+            dt = DateTime.tryParse(m['editedAt']);
+          }
+          return dt ??
+              ((m['createdAt'] is Timestamp)
+                  ? (m['createdAt'] as Timestamp).toDate()
+                  : (DateTime.tryParse(m['createdAt']?.toString() ?? '') ??
+                      DateTime.now()));
+        })(),
+        deviceId: (m['deviceId'] as String?) ?? '',
+        pinned: (m['pinned'] ?? false) as bool,
+        replyCount: (() {
+          final v = m['replyCount'];
+          if (v == null) return 0;
+          if (v is int) return v;
+          if (v is num) return v.toInt();
+          return int.tryParse(v.toString()) ?? 0;
+        })(),
+        displayName: (m['displayName'] as String?) ?? '',
+        photoUrl: (m['photoUrl'] as String?) ?? '',
+      );
+
+  Review copyWith({
+    String? id,
+    String? storeId,
+    String? userId,
+    int? rating,
+    Map<String, num>? subRatings,
+    String? title,
+    String? text,
+    bool? isVerified,
+    DateTime? createdAt,
+    ReviewStatus? status,
+    SentimentResult? sentiment,
+    int? helpfulCount,
+    int? unhelpfulCount,
+    double? qualityScore,
+    bool? flagged,
+    DateTime? editedAt,
+    String? deviceId,
+    bool? pinned,
+    int? replyCount,
+    String? displayName,
+    String? photoUrl,
+  }) {
+    return Review(
+      id: id ?? this.id,
+      storeId: storeId ?? this.storeId,
+      userId: userId ?? this.userId,
+      rating: rating ?? this.rating,
+      subRatings: subRatings ?? this.subRatings,
+      title: title ?? this.title,
+      text: text ?? this.text,
+      isVerified: isVerified ?? this.isVerified,
+      createdAt: createdAt ?? this.createdAt,
+      status: status ?? this.status,
+      sentiment: sentiment ?? this.sentiment,
+      helpfulCount: helpfulCount ?? this.helpfulCount,
+      unhelpfulCount: unhelpfulCount ?? this.unhelpfulCount,
+      qualityScore: qualityScore ?? this.qualityScore,
+      flagged: flagged ?? this.flagged,
+      editedAt: editedAt ?? this.editedAt,
+      deviceId: deviceId ?? this.deviceId,
+      pinned: pinned ?? this.pinned,
+      replyCount: replyCount ?? this.replyCount,
+      displayName: displayName ?? this.displayName,
+      photoUrl: photoUrl ?? this.photoUrl,
+    );
+  }
+}
+
+class SentimentResult {
+  final double score; // -1 -> +1
+  final String label; // positive/neutral/negative
+  final List<String> keyPhrases;
+
+  SentimentResult({
+    required this.score,
+    required this.label,
+    required this.keyPhrases,
+  });
+
+  Map<String, dynamic> toMap() => {
+        'score': score,
+        'label': label,
+        'keyPhrases': keyPhrases,
+      };
+
+  static SentimentResult fromMap(Map<String, dynamic> m) => SentimentResult(
+        score: (m['score'] as num).toDouble(),
+        label: m['label'] as String,
+        keyPhrases:
+            (m['keyPhrases'] as List?)?.map((e) => e.toString()).toList() ?? [],
+      );
+}

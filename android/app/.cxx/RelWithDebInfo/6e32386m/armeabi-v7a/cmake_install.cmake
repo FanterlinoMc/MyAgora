@@ -50,5 +50,5 @@ endif()
 
 string(REPLACE ";" "\n" CMAKE_INSTALL_MANIFEST_CONTENT
        "${CMAKE_INSTALL_MANIFEST_FILES}")
-file(WRITE "F:/Projects/GitHub/clowdstores/android/app/.cxx/RelWithDebInfo/6e32386m/armeabi-v7a/${CMAKE_INSTALL_MANIFEST}"
+file(WRITE "F:/Projects/GitHub/Myagoraz/android/app/.cxx/RelWithDebInfo/6e32386m/armeabi-v7a/${CMAKE_INSTALL_MANIFEST}"
      "${CMAKE_INSTALL_MANIFEST_CONTENT}")

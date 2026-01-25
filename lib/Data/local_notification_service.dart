@@ -1,10 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:uuid/uuid.dart';
 
 import '../Models/notification_model.dart';
 import '../helpers/app_logger.dart';
+import '../helpers/notification_permissions.dart';
+import 'notification_service.dart';
 
 class LocalNotificationService {
   static final LocalNotificationService _instance =
@@ -61,6 +64,29 @@ class LocalNotificationService {
       AppLogger.debug('✅ Local Notification Service initialized successfully!');
     } catch (e) {
       AppLogger.debug('❌ Local Notification initialization error: $e');
+    }
+  }
+
+  /// Request notification permissions (via UI) and initialize Firebase Messaging
+  /// This method defers heavy FCM setup until the user grants permission.
+  Future<bool> requestPermissionAndInitFcm(BuildContext context) async {
+    try {
+      final granted =
+          await NotificationPermissions().initializePermissions(context);
+
+      if (granted) {
+        // Initialize server-synced notification service (FCM handlers, token save)
+        await NotificationService().initialize();
+        AppLogger.debug('✅ FCM initialized after permission granted');
+        return true;
+      } else {
+        AppLogger.debug(
+            'ℹ️ FCM not initialized because permission was not granted');
+        return false;
+      }
+    } catch (e) {
+      AppLogger.debug('❌ Error during FCM permission/init: $e');
+      return false;
     }
   }
 

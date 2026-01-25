@@ -23,7 +23,7 @@ When you create a table, here's what you see:
 │                                             │
 ├─────────────────────────────────────────────┤
 │ QR Code URL:                                │
-│ https://cloudestores.com/cloudehub/menu... │  ← Full URL (selectable)
+│ https://Agora.com/cloudehub/menu... │  ← Full URL (selectable)
 └─────────────────────────────────────────────┘
 ```
 
@@ -100,10 +100,10 @@ What it does:
 ### URL Display
 
 ```
-QR Code URL: https://cloudestores.com/cloudehub/menu?storeId={storeId}&tableId={tableId}&qr={token}
+QR Code URL: https://Myagorazloudehub/menu?storeId={storeId}&tableId={tableId}&qr={token}
 
 Components:
-  • Domain: cloudestores.com
+  • Domain: Myagoraz
   • Path: /cloudehub/menu
   • storeId: Your store/user ID
   • tableId: Unique table identifier
@@ -280,7 +280,7 @@ Regeneration:
 4. QR token generated (UUID)
    ↓
 5. QR link built:
-   https://cloudestores.com/cloudehub/menu?
+   https://Myagorazloudehub/menu?
    storeId=user123&
    tableId=table456&
    qr=abc123def456
@@ -312,21 +312,18 @@ Regeneration:
 ## 🚀 Usage Tips
 
 1. **Download for Printing**
-
    - Click "Download QR"
    - Print the PNG image
    - Laminate or frame it
    - Place at table
 
 2. **Share Digitally**
-
    - Click "Share"
    - Send via WhatsApp/Email
    - Staff can view menu
    - Customers can access
 
 3. **Quick Access**
-
    - Click "Go to Menu"
    - Test the menu page
    - Verify QR code works

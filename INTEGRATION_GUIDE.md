@@ -1,6 +1,6 @@
 # Video Optimization Integration Guide
 
-This guide will help you integrate the optimized video components into your existing ClowdStores app.
+This guide will help you integrate the optimized video components into your existing Myagoraz app.
 
 ## 🚀 Step-by-Step Integration
 
@@ -172,7 +172,7 @@ Add the network status indicator to your app bar:
 
 ```dart
 AppBar(
-  title: Text('ClowdStores'),
+  title: Text('Myagoraz'),
   actions: [
     NetworkStatusIndicator(),
     SizedBox(width: 8),
@@ -228,6 +228,7 @@ class _YourFeedWidgetState extends ConsumerState<YourFeedWidget> {
 ## 🔧 Configuration Options
 
 ### Cache Settings
+
 You can customize cache behavior by modifying the constants in `video_cache_service.dart`:
 
 ```dart
@@ -237,6 +238,7 @@ static const int _maxCacheFiles = 50;
 ```
 
 ### Network Quality Thresholds
+
 Adjust network quality detection in `network_handling_service.dart`:
 
 ```dart
@@ -245,6 +247,7 @@ static const int slowThreshold = 2000; // > 2000ms = slow
 ```
 
 ### CDN Settings
+
 Configure CDN optimization in `cdn_integration_service.dart`:
 
 ```dart
@@ -261,6 +264,7 @@ static const Map<String, Map<String, dynamic>> qualityProfiles = {
 ## 📊 Monitoring and Analytics
 
 ### Add Performance Monitoring
+
 ```dart
 import 'providers/video_optimization_providers.dart';
 
@@ -325,6 +329,7 @@ class VideoPerformanceMonitor extends ConsumerWidget {
    - Monitor controller lifecycle
 
 ### Debug Information:
+
 ```dart
 // Add this to your debug menu
 void _showDebugInfo() {

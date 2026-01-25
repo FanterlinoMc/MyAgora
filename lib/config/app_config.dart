@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 class AppConfig {
   // App Information
-  static const String appName = 'Clowd Stores';
+  static const String appName = 'Myagoraz';
   static const String appVersion = '1.0.0';
 
   // Environment Configuration
@@ -13,9 +13,9 @@ class AppConfig {
   // API Configuration
   static String get baseUrl {
     if (isProduction) {
-      return 'https://api.clowdstores.com';
+      return 'https://api.Myagoraz.com';
     } else {
-      return 'https://dev-api.clowdstores.com';
+      return 'https://dev-api.Myagoraz.com';
     }
   }
 
@@ -26,6 +26,12 @@ class AppConfig {
   // Feature Flags
   static bool get enableLogging => !isProduction;
   static bool get enableDebugBanner => isDevelopment;
+  // Enable the in-app TopRanksWriter (for development/testing). Set to
+  // `false` in production to avoid multiple writers running across clients.
+  static bool get enableTopRanksWriter => isDevelopment;
+
+  // Show lightweight ranking debug labels in the UI (storeId, score, updatedAt)
+  static bool get enableRankingDebugLabels => isDevelopment;
 
   // Performance Settings
   static int get cacheMaxSize => isProduction ? 100 : 50; // MB

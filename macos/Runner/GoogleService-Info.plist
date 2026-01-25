@@ -13,11 +13,11 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>com.believers.cloudestores</string>
+	<string>com.believers.Myagoraz</string>
 	<key>PROJECT_ID</key>
-	<string>clowdstores-101</string>
+	<string>Myagoraz-101</string>
 	<key>STORAGE_BUCKET</key>
-	<string>clowdstores-101.appspot.com</string>
+	<string>Myagoraz-101.appspot.com</string>
 	<key>IS_ADS_ENABLED</key>
 	<false></false>
 	<key>IS_ANALYTICS_ENABLED</key>

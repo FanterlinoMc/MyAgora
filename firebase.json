@@ -20,14 +20,14 @@
     "platforms": {
       "android": {
         "default": {
-          "projectId": "cloudestores",
+          "projectId": "Agora",
           "appId": "1:282936097128:android:b0c9365237f01a1cb63edd",
           "fileOutput": "android/app/google-services.json"
         }
       },
       "dart": {
         "lib/firebase_options.dart": {
-          "projectId": "cloudestores",
+          "projectId": "Myagoraz
           "configurations": {
             "android": "1:282936097128:android:b0c9365237f01a1cb63edd",
             "ios": "1:282936097128:ios:5d7f2d6d0db21f11b63edd",

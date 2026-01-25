@@ -1,5 +1,5 @@
+import 'package:Myagoraz/ui/pages/chat_list.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/ui/pages/chat_list.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
@@ -9,7 +9,7 @@ import '../../helpers/streams_providers.dart';
 import '../pages/User/cart.dart';
 import '../pages/User/user_profile.dart';
 import '../pages/profile/profile_page.dart';
-import '../pages/welcome_page.dart';
+import '../pages/role_selection_screen.dart';
 import '../store/orders.dart';
 
 class WebProfile extends ConsumerWidget {
@@ -44,7 +44,7 @@ class WebProfile extends ConsumerWidget {
                         : const CartPage(),
                   ),
                   ResponsiveRowColumnItem(
-                   rowFlex: 1,
+                    rowFlex: 1,
                     //rowFit: FlexFit,
                     child: value['isStoreOwner']
                         ? const StoreProfile()
@@ -58,7 +58,7 @@ class WebProfile extends ConsumerWidget {
           );
         } else {
           // Avoid recursion to UserState → WebProfile → UserState loop
-          return const WelcomePage();
+          return const RoleSelectionScreen();
         }
       }, loading: () {
         return const Scaffold(

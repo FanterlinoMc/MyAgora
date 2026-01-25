@@ -1,14 +1,17 @@
-import 'package:clowdstores/Widgets/text_styles.dart';
-import 'package:clowdstores/l10n/app_localizations.dart';
-import 'package:clowdstores/services/firebase_service.dart';
+
+
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 import 'package:url_strategy/url_strategy.dart';
 
 import 'Data/local_notification_service.dart';
+import 'Widgets/text_styles.dart';
 import 'config/app_config.dart';
 import 'core/deep_links/application/providers/deep_link_service.dart';
 import 'helpers/change_notifiiers.dart';
@@ -16,9 +19,13 @@ import 'helpers/error_handler.dart';
 import 'helpers/mobile_network_helper.dart';
 import 'helpers/network_status.dart' as net;
 import 'helpers/router.dart';
+import 'l10n/app_localizations.dart';
 import 'providers/language_provider.dart';
+import 'providers/realtime_ranking_providers.dart';
 import 'providers/theme_provider.dart';
 import 'scroll_behavior.dart';
+import 'services/firebase_service.dart';
+import 'services/top_ranks_writer.dart';
 import 'services/user_interaction_service.dart';
 
 Future<void> main() async {
@@ -45,7 +52,36 @@ Future<void> main() async {
   // Initialize local notification service
   await LocalNotificationService().initialize();
 
-  runApp(const ProviderScope(child: MyApp()));
+  runApp(KeyboardVisibilityProvider(
+    child: const ProviderScope(child: MyApp()),
+  ));
+
+  // After the app is running, prompt for notification permission and
+  // initialize Firebase Messaging only if the user grants permission.
+  // Use a short delay to let the UI settle and ensure navigator has a context.
+  kIsWeb
+      ? Future.microtask(() async {
+          await Future.delayed(const Duration(milliseconds: 500));
+          final ctx = appNavigatorKey.currentContext;
+          if (ctx != null) {
+            await LocalNotificationService().requestPermissionAndInitFcm(ctx);
+          }
+        })
+      : await Future.delayed(const Duration(milliseconds: 10));
+
+  // Start in-app TopRanksWriter in non-production environments. This
+  // keeps ranking writes local for testing/development. Disable in
+  // production to avoid multiple writers running across clients.
+  if (AppConfig.enableTopRanksWriter) {
+    try {
+      final topRanksWriter = TopRanksWriter();
+      topRanksWriter.start();
+      // Keep reference if later shutdown is needed (not stored globally intentionally).
+      debugPrint('TopRanksWriter started (development mode)');
+    } catch (e) {
+      debugPrint('Failed to start TopRanksWriter: $e');
+    }
+  }
 }
 
 class MyApp extends ConsumerWidget {
@@ -60,6 +96,10 @@ class MyApp extends ConsumerWidget {
     // Load cached route state on app startup
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(cacheState.notifier).loadRouteSates();
+
+      // Trigger ranking initialization in background
+      // This calculates ranking scores for all stores
+      ref.read(initializeRankingsProvider);
     });
 
     // Warm up deep link service so it starts listening on app start

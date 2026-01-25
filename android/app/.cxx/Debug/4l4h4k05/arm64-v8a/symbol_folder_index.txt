@@ -1,1 +1,1 @@
-F:\Projects\GitHub\clowdstores\build\app\intermediates\cxx\Debug\4l4h4k05\obj\arm64-v8a
+F:\Projects\GitHub\Myagoraz\build\app\intermediates\cxx\Debug\4l4h4k05\obj\arm64-v8a

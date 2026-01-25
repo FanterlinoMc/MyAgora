@@ -1,4 +1,4 @@
-package com.believers.cloudestores.clowdstores
+package com.believers.Myagoraz.Myagoraz
 
 import io.flutter.embedding.android.FlutterActivity
 

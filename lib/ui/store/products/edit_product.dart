@@ -1,6 +1,6 @@
+import 'package:Myagoraz/Widgets/card.dart';
+import 'package:Myagoraz/Widgets/text_styles.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/Widgets/card.dart';
-import 'package:clowdstores/Widgets/text_styles.dart';
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -263,59 +263,68 @@ class _EditProductState extends ConsumerState<EditProduct> {
                                             final confirm =
                                                 await showDialog<bool>(
                                               context: context,
-                                              builder: (context) => AlertDialog(
-                                                title: Text(
-                                                    ref.l((localizations) =>
-                                                        localizations
-                                                            .deleteProduct ??
-                                                        'Delete Product'),
-                                                    style: bodySmall.copyWith(
-                                                        color: Theme.of(context)
-                                                            .colorScheme
-                                                            .onSurface)),
-                                                content: Text(
-                                                    ref.l((localizations) =>
-                                                        localizations
-                                                            .areYouSureYouWantToDeleteThisProduct ??
-                                                        'Are you sure you want to delete this product?'),
-                                                    style: bodySmall.copyWith(
-                                                        color: Theme.of(context)
-                                                            .colorScheme
-                                                            .onSurface)),
-                                                actions: [
-                                                  TextButton(
-                                                    onPressed: () =>
-                                                        Navigator.of(context)
-                                                            .pop(false),
-                                                    child: Text(
-                                                        ref.l((localizations) =>
-                                                                localizations
-                                                                    .dismiss) ??
-                                                            'Cancel',
-                                                        style:
-                                                            bodySmall.copyWith(
-                                                                color: Theme.of(
-                                                                        context)
-                                                                    .colorScheme
-                                                                    .onSurface)),
-                                                  ),
-                                                  TextButton(
-                                                    onPressed: () =>
-                                                        Navigator.of(context)
-                                                            .pop(true),
-                                                    child: Text(
-                                                        ref.l((localizations) =>
-                                                            localizations
-                                                                .delete ??
-                                                            'Delete'),
-                                                        style:
-                                                            bodySmall.copyWith(
-                                                                color: Theme.of(
-                                                                        context)
-                                                                    .colorScheme
-                                                                    .error)),
-                                                  ),
-                                                ],
+                                              builder: (context) =>
+                                                  AnimatedPadding(
+                                                duration: const Duration(
+                                                    milliseconds: 200),
+                                                curve: Curves.easeOut,
+                                                padding: MediaQuery.of(context)
+                                                    .viewInsets,
+                                                child: AlertDialog(
+                                                  title: Text(
+                                                      ref.l((localizations) =>
+                                                          localizations
+                                                              .deleteProduct ??
+                                                          'Delete Product'),
+                                                      style: bodySmall.copyWith(
+                                                          color:
+                                                              Theme.of(context)
+                                                                  .colorScheme
+                                                                  .onSurface)),
+                                                  content: Text(
+                                                      ref.l((localizations) =>
+                                                          localizations
+                                                              .areYouSureYouWantToDeleteThisProduct ??
+                                                          'Are you sure you want to delete this product?'),
+                                                      style: bodySmall.copyWith(
+                                                          color:
+                                                              Theme.of(context)
+                                                                  .colorScheme
+                                                                  .onSurface)),
+                                                  actions: [
+                                                    TextButton(
+                                                      onPressed: () =>
+                                                          Navigator.of(context)
+                                                              .pop(false),
+                                                      child: Text(
+                                                          ref.l((localizations) =>
+                                                                  localizations
+                                                                      .dismiss) ??
+                                                              'Cancel',
+                                                          style: bodySmall.copyWith(
+                                                              color: Theme.of(
+                                                                      context)
+                                                                  .colorScheme
+                                                                  .onSurface)),
+                                                    ),
+                                                    TextButton(
+                                                      onPressed: () =>
+                                                          Navigator.of(context)
+                                                              .pop(true),
+                                                      child: Text(
+                                                          ref.l(
+                                                              (localizations) =>
+                                                                  localizations
+                                                                      .delete ??
+                                                                  'Delete'),
+                                                          style: bodySmall.copyWith(
+                                                              color: Theme.of(
+                                                                      context)
+                                                                  .colorScheme
+                                                                  .onSurface)),
+                                                    ),
+                                                  ],
+                                                ),
                                               ),
                                             );
                                             if (confirm == true) {

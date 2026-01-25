@@ -1,4 +1,4 @@
-import 'package:clowdstores/providers/validator_provider.dart';
+import 'package:Myagoraz/providers/validator_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../Data/firestore_service.dart';
@@ -12,7 +12,6 @@ import '../providers/like_provider.dart';
 import '../providers/messages_pro.dart';
 import '../providers/order.dart';
 import '../providers/product_provider.dart';
-import '../providers/review_provider.dart';
 import '../providers/shoppingfeed_pro.dart';
 import '../providers/store_porvider.dart';
 import '../providers/user_provider.dart';
@@ -44,8 +43,10 @@ final cartNotifer =
 final storeNotifer =
     ChangeNotifierProvider<StoreProvider>((ref) => StoreProvider());
 
-final addReview =
-    ChangeNotifierProvider<ReviewProvider>((ref) => ReviewProvider());
+// DEPRECATED: Old review provider using ChangeNotifier pattern
+// Use review_providers.dart and reviewActionProvider instead
+// final addReview =
+//     ChangeNotifierProvider<ReviewProvider>((ref) => ReviewProvider());
 final cacheState =
     ChangeNotifierProvider<CacheProvider>((ref) => CacheProvider());
 final validatorProvider =

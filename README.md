@@ -1,6 +1,6 @@
-# clowdstores
+# Myagoraz
 
-At ClowdStores, we make it easy for people to connect with their favorite local brands
+At Myagoraz, we make it easy for people to connect with their favorite local brands
 
 ## Getting Started
 

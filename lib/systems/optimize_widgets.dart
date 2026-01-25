@@ -165,10 +165,12 @@ class _ItemDetailsBottomSheetState
     final theme = Theme.of(context);
     final total = widget.item.price * _quantity;
 
-    return Container(
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 200),
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
       ),
+      curve: Curves.easeOut,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

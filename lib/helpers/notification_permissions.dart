@@ -115,24 +115,32 @@ class NotificationPermissions {
 
   /// Show permission request dialog
   Future<bool> showPermissionDialog(BuildContext context) async {
+    // Only show permission dialog on mobile platforms (Android/iOS).
+    if (!Platform.isAndroid && !Platform.isIOS) return false;
+
     final result = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: const Text('Enable Notifications'),
-        content: const Text(
-          'To receive important updates about your orders and messages, please enable notifications for CloudeStores.',
+      builder: (context) => AnimatedPadding(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        padding: MediaQuery.of(context).viewInsets,
+        child: AlertDialog(
+          title: const Text('Enable Notifications'),
+          content: const Text(
+            'To receive important updates about your orders and messages, please enable notifications for Myagoraz.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Not Now'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Enable'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Not Now'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Enable'),
-          ),
-        ],
       ),
     );
 
@@ -145,6 +153,9 @@ class NotificationPermissions {
 
   /// Show settings dialog when permissions are denied
   Future<void> showSettingsDialog(BuildContext context) async {
+    // Only show settings dialog on mobile platforms (Android/iOS).
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(

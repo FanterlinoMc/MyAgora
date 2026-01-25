@@ -35,7 +35,7 @@ class DeepLinkParser {
         }
       }
 
-      // Handle QR code deep links: https://cloudestores.com/cloudehub/menu?storeId=X&tableId=Y&qr=Z
+      // Handle QR code deep links: https://Myagoraz.com/cloudehub/menu?storeId=X&tableId=Y&qr=Z
       if (path.startsWith('/cloudehub/menu')) {
         final storeId = q['storeId'];
         final tableId = q['tableId'];

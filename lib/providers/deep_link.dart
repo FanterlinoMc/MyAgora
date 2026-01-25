@@ -77,7 +77,7 @@ class ClowdLink with ChangeNotifier {
 
     // Fallback: return a stable legacy-style URL (not a short Dynamic Link)
     final uid = Uri.encodeComponent(_userId ?? '');
-    final uri = Uri.parse('https://clowdstores.com/profile/$uid');
+    final uri = Uri.parse('https://Myagoraz.com/profile/$uid');
     return uri.toString();
   }
 
@@ -105,7 +105,7 @@ class ClowdLink with ChangeNotifier {
       if ((_userId ?? '').isNotEmpty) 'docsId': _userId,
       if ((_productId ?? '').isNotEmpty) 'ProductId': _productId,
     };
-    final uri = Uri.https('clowdstores.com', '/', q);
+    final uri = Uri.https('Myagoraz.com', '/', q);
     return uri.toString();
   }
 

@@ -1,7 +1,7 @@
 # CloudeHub Integration Guide
 
 ## Overview
-CloudeHub is a complete digital menu system for coffee shops integrated into CloudeStores. It allows customers to scan QR codes at tables, browse menus, customize orders, and place them from their phones. Cashiers can manage orders in real-time through a dedicated dashboard.
+CloudeHub is a complete digital menu system for coffee shops integrated into Agora. It allows customers to scan QR codes at tables, browse menus, customize orders, and place them from their phones. Cashiers can manage orders in real-time through a dedicated dashboard.
 
 ## Architecture
 
@@ -175,20 +175,20 @@ service cloud.firestore {
       allow read: if true;
       allow write: if request.auth != null && request.auth.uid == storeId;
     }
-    
+
     // Cart - users can only modify their own cart
     match /realtime_cart/{storeId}/{tableId}/{userId} {
       allow read: if true;
       allow write: if request.auth != null && request.auth.uid == userId;
     }
-    
+
     // Orders - read for store owners, write for authenticated users
     match /pending_orders/{storeId}/{document=**} {
       allow read: if request.auth != null && request.auth.uid == storeId;
       allow create: if request.auth != null;
       allow update, delete: if false;
     }
-    
+
     // Active tables - read/write for store owners
     match /active_tables/{storeId}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == storeId;
@@ -236,7 +236,7 @@ service cloud.firestore {
 
 ## Monetization Suggestions
 
-1. **Subscription Model**: 
+1. **Subscription Model**:
    - Basic: Free for 1 store, 10 tables
    - Pro: $29/month for unlimited tables, analytics
    - Enterprise: Custom pricing for chains

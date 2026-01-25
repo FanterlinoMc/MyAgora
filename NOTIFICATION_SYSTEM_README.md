@@ -1,6 +1,6 @@
-# CloudeStores Notification System
+# Agora Notification System
 
-This document describes the comprehensive real-time notification system implemented for the CloudeStores platform.
+This document describes the comprehensive real-time notification system implemented for the Myagorazorm.
 
 ## Overview
 
@@ -9,6 +9,7 @@ The notification system provides real-time alerts to store owners when they rece
 ## Features
 
 ### ✅ Core Features
+
 - **Real-time push notifications** using Firebase Cloud Messaging
 - **Background notification handling** when app is closed or in background
 - **In-app notifications** using snackbars and custom overlays
@@ -18,12 +19,14 @@ The notification system provides real-time alerts to store owners when they rece
 - **Navigation** from notifications to relevant screens
 
 ### ✅ Notification Types
+
 1. **New Orders** - Alert store owners when customers place orders
 2. **New Messages** - Alert store owners when customers send messages
 3. **Order Status Updates** - Alert customers when order status changes
 4. **Daily Summaries** - Daily summary of orders and messages
 
 ### ✅ Optional Enhancements
+
 - **Grouped notifications** by type
 - **Notification settings** with enable/disable toggles
 - **Daily summary notifications** when real-time alerts are disabled
@@ -32,15 +35,18 @@ The notification system provides real-time alerts to store owners when they rece
 ## Architecture
 
 ### Models
+
 - `NotificationModel` - Core notification data structure
 - `NotificationSettings` - User notification preferences
 
 ### Services
+
 - `NotificationService` - Core notification handling and FCM integration
 - `NotificationTriggers` - Automatic notification triggers for orders/messages
 - `NotificationPermissions` - Permission handling for iOS/Android
 
 ### Providers (Riverpod)
+
 - `notificationServiceProvider` - Notification service instance
 - `userNotificationsProvider` - Stream of user notifications
 - `unreadNotificationsCountProvider` - Unread notification count
@@ -50,6 +56,7 @@ The notification system provides real-time alerts to store owners when they rece
 - `filteredNotificationsProvider` - Filtered notifications stream
 
 ### UI Components
+
 - `NotificationBadge` - Badge showing unread count
 - `NotificationTile` - Individual notification display
 - `NotificationSnackBar` - In-app notification snackbar
@@ -59,7 +66,9 @@ The notification system provides real-time alerts to store owners when they rece
 ## Setup Instructions
 
 ### 1. Dependencies
+
 Add the following to `pubspec.yaml`:
+
 ```yaml
 dependencies:
   firebase_messaging: ^15.2.1
@@ -68,13 +77,17 @@ dependencies:
 ```
 
 ### 2. Firebase Configuration
+
 Ensure Firebase is properly configured in your project:
+
 - Add `google-services.json` (Android)
 - Add `GoogleService-Info.plist` (iOS)
 - Configure Firebase project with FCM enabled
 
 ### 3. Android Configuration
+
 Add to `android/app/src/main/AndroidManifest.xml`:
+
 ```xml
 <uses-permission android:name="android.permission.INTERNET" />
 <uses-permission android:name="android.permission.VIBRATE" />
@@ -85,7 +98,9 @@ Add to `android/app/src/main/AndroidManifest.xml`:
 ```
 
 ### 4. iOS Configuration
+
 Add to `ios/Runner/Info.plist`:
+
 ```xml
 <key>UIBackgroundModes</key>
 <array>
@@ -95,7 +110,9 @@ Add to `ios/Runner/Info.plist`:
 ```
 
 ### 5. Initialize Notification Service
+
 In `lib/main.dart`:
+
 ```dart
 import 'Data/notification_service.dart';
 
@@ -119,6 +136,7 @@ Future<void> main() async {
 ### Basic Usage
 
 #### 1. Add Notification Badge to Navigation
+
 ```dart
 NotificationBadge(
   child: IconButton(
@@ -129,6 +147,7 @@ NotificationBadge(
 ```
 
 #### 2. Show In-App Notification
+
 ```dart
 NotificationSnackBarService.showCustomSnackBar(
   context,
@@ -140,6 +159,7 @@ NotificationSnackBarService.showCustomSnackBar(
 ```
 
 #### 3. Navigate to Notifications Page
+
 ```dart
 Navigator.push(
   context,
@@ -150,6 +170,7 @@ Navigator.push(
 ### Advanced Usage
 
 #### 1. Send Custom Notification
+
 ```dart
 final notificationActions = ref.read(notificationActionsProvider);
 
@@ -162,6 +183,7 @@ await notificationActions.sendNewOrderNotification(
 ```
 
 #### 2. Handle Notification Taps
+
 ```dart
 void _handleNotificationTap(NotificationModel notification) {
   switch (notification.type) {
@@ -176,6 +198,7 @@ void _handleNotificationTap(NotificationModel notification) {
 ```
 
 #### 3. Customize Notification Settings
+
 ```dart
 final settingsNotifier = ref.read(notificationSettingsProvider.notifier);
 
@@ -186,6 +209,7 @@ await settingsNotifier.toggleNotificationType('newMessage', true);
 ## Database Schema
 
 ### Notifications Collection
+
 ```javascript
 {
   id: "string",
@@ -210,6 +234,7 @@ await settingsNotifier.toggleNotificationType('newMessage', true);
 ```
 
 ### Notification Settings Collection
+
 ```javascript
 {
   userId: "string",
@@ -223,6 +248,7 @@ await settingsNotifier.toggleNotificationType('newMessage', true);
 ```
 
 ### Users Collection (Updated)
+
 ```javascript
 {
   // ... existing user fields
@@ -234,12 +260,14 @@ await settingsNotifier.toggleNotificationType('newMessage', true);
 ## Testing
 
 ### Manual Testing
+
 1. **Test Push Notifications**: Use Firebase Console to send test messages
 2. **Test In-App Notifications**: Use the notification trigger methods
 3. **Test Background Notifications**: Close app and send notifications
 4. **Test Navigation**: Tap notifications to verify navigation
 
 ### Automated Testing
+
 ```dart
 // Test notification service
 test('should send notification', () async {
@@ -287,6 +315,7 @@ testWidgets('should display notification badge', (tester) async {
    - Check network connectivity
 
 ### Debug Commands
+
 ```dart
 // Check FCM token
 final token = await FirebaseMessaging.instance.getToken();
@@ -331,6 +360,7 @@ NotificationTriggers().triggerNewOrderNotification(
 ## Support
 
 For issues or questions about the notification system:
+
 1. Check the troubleshooting section above
 2. Review Firebase Console logs
 3. Test with the provided debug commands
@@ -338,4 +368,4 @@ For issues or questions about the notification system:
 
 ---
 
-**Note**: This notification system is designed to work with the existing CloudeStores platform and integrates seamlessly with the current order and messaging systems.
+**Note**: This notification system is designed to work with the existing Myagorazorm and integrates seamlessly with the current order and messaging systems.

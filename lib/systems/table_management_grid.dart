@@ -19,6 +19,7 @@ class ManageTablesV2 extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final wallDisplay = ref.watch(wallDisplayModeProvider);
 
     // Show wall display mode if enabled
@@ -31,7 +32,7 @@ class ManageTablesV2 extends ConsumerWidget {
     final selectedTable = ref.watch(selectedTableProvider);
 
     return Scaffold(
-      backgroundColor: theme.colorScheme.surface,
+      backgroundColor: theme.colorScheme.background,
       appBar: AdaptiveAppBar(
         title: const Text('Table Management'),
         actions: [
@@ -185,43 +186,48 @@ class ManageTablesV2 extends ConsumerWidget {
       BuildContext context, WidgetRef ref, CoffeeShopTable table) {
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Table'),
-        content: Text(
-            'Are you sure you want to delete Table ${table.tableNumber}? This action cannot be undone.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final service = ref.read(tableServiceProvider);
-              final success = await service.deleteTable(table.id);
+      builder: (context) => AnimatedPadding(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        padding: MediaQuery.of(context).viewInsets,
+        child: AlertDialog(
+          title: const Text('Delete Table'),
+          content: Text(
+              'Are you sure you want to delete Table ${table.tableNumber}? This action cannot be undone.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final service = ref.read(tableServiceProvider);
+                final success = await service.deleteTable(table.id);
 
-              if (context.mounted) {
-                if (success) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Table ${table.tableNumber} deleted'),
-                      backgroundColor: Colors.green,
-                    ),
-                  );
-                  Navigator.of(context).pop();
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Failed to delete table'),
-                      backgroundColor: Colors.red,
-                    ),
-                  );
+                if (context.mounted) {
+                  if (success) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Table ${table.tableNumber} deleted'),
+                        backgroundColor: Colors.green,
+                      ),
+                    );
+                    Navigator.of(context).pop();
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Failed to delete table'),
+                        backgroundColor: Colors.red,
+                      ),
+                    );
+                  }
                 }
-              }
-            },
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Delete'),
-          ),
-        ],
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -279,8 +285,9 @@ class ManageTablesV2 extends ConsumerWidget {
   void _showTableDetails(
       BuildContext context, WidgetRef ref, CoffeeShopTable table) {
     showModalBottomSheet(
-      context: context,
       isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      context: context,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -533,48 +540,50 @@ class _TableDetailsBottomSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return DraggableScrollableSheet(
-      initialChildSize: 0.7,
-      minChildSize: 0.5,
-      maxChildSize: 0.9,
-      builder: (context, scrollController) {
-        return Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          child: Column(
-            children: [
-              Container(
-                margin: const EdgeInsets.only(top: 12),
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.onSurface.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(2),
-                ),
+    // Use a fixed-height container inside the modal so the sheet sits higher
+    final height = MediaQuery.of(context).size.height * 0.50;
+    final isDark = theme.brightness == Brightness.dark;
+    final handleColor =
+        theme.colorScheme.onSurface.withOpacity(isDark ? 0.2 : 0.12);
+    return SizedBox(
+      height: height,
+      child: Container(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: Column(
+          children: [
+            Container(
+              margin: const EdgeInsets.only(top: 12),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: handleColor,
+                borderRadius: BorderRadius.circular(2),
               ),
-              Padding(
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Table ${table.tableNumber}',
+                      style: theme.textTheme.headlineSmall,
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Table ${table.tableNumber}',
-                        style: theme.textTheme.headlineSmall,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView(
-                  controller: scrollController,
-                  padding: const EdgeInsets.all(16),
+                child: Column(
                   children: [
                     TableInfoCard(table: table),
                     const SizedBox(height: 16),
@@ -590,15 +599,10 @@ class _TableDetailsBottomSheet extends StatelessWidget {
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: ElevatedButton.icon(
+                          child: OutlinedButton.icon(
                             onPressed: onViewHistory,
                             icon: const Icon(Icons.history),
                             label: const Text('History'),
-                            style: ElevatedButton.styleFrom(
-                                backgroundColor:
-                                    Theme.of(context).colorScheme.surface,
-                                foregroundColor:
-                                    Theme.of(context).colorScheme.onSurface),
                           ),
                         ),
                       ],
@@ -630,10 +634,10 @@ class _TableDetailsBottomSheet extends StatelessWidget {
                   ],
                 ),
               ),
-            ],
-          ),
-        );
-      },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1136,25 +1140,32 @@ class _TableOrdersDialogState extends ConsumerState<_TableOrdersDialog>
                                     final controller = TextEditingController();
                                     final name = await showDialog<String?>(
                                       context: context,
-                                      builder: (context) => AlertDialog(
-                                        title: const Text('Assign Waiter'),
-                                        content: TextField(
-                                          controller: controller,
-                                          decoration: const InputDecoration(
-                                              labelText: 'Waiter name'),
-                                          autofocus: true,
+                                      builder: (context) => AnimatedPadding(
+                                        duration:
+                                            const Duration(milliseconds: 200),
+                                        curve: Curves.easeOut,
+                                        padding:
+                                            MediaQuery.of(context).viewInsets,
+                                        child: AlertDialog(
+                                          title: const Text('Assign Waiter'),
+                                          content: TextField(
+                                            controller: controller,
+                                            decoration: const InputDecoration(
+                                                labelText: 'Waiter name'),
+                                            autofocus: true,
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                                onPressed: () =>
+                                                    Navigator.of(context).pop(),
+                                                child: const Text('Cancel')),
+                                            ElevatedButton(
+                                                onPressed: () =>
+                                                    Navigator.of(context).pop(
+                                                        controller.text.trim()),
+                                                child: const Text('Assign')),
+                                          ],
                                         ),
-                                        actions: [
-                                          TextButton(
-                                              onPressed: () =>
-                                                  Navigator.of(context).pop(),
-                                              child: const Text('Cancel')),
-                                          ElevatedButton(
-                                              onPressed: () =>
-                                                  Navigator.of(context).pop(
-                                                      controller.text.trim()),
-                                              child: const Text('Assign')),
-                                        ],
                                       ),
                                     );
                                     if (name != null &&
@@ -1712,22 +1723,27 @@ class _TableOrdersDialogState extends ConsumerState<_TableOrdersDialog>
   ) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Clear Table'),
-        content: const Text(
-          'This will mark all active orders for this table as completed and set the table status to available. Continue?',
+      builder: (context) => AnimatedPadding(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        padding: MediaQuery.of(context).viewInsets,
+        child: AlertDialog(
+          title: const Text('Clear Table'),
+          content: const Text(
+            'This will mark all active orders for this table as completed and set the table status to available. Continue?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+              child: const Text('Clear Table'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-            child: const Text('Clear Table'),
-          ),
-        ],
       ),
     );
 

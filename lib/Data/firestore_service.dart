@@ -1,8 +1,8 @@
+import 'package:Myagoraz/Models/favorite_model.dart';
+import 'package:Myagoraz/Models/like_model.dart';
+import 'package:Myagoraz/Models/user.dart';
 import 'package:cache_manager/cache_manager.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:clowdstores/Models/favorite_model.dart';
-import 'package:clowdstores/Models/like_model.dart';
-import 'package:clowdstores/Models/user.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../helpers/app_logger.dart';
@@ -247,6 +247,191 @@ class FirestoreService {
     );
 
     return result;
+  }
+
+  /// Accepts a raw map for new-style Review objects
+  Future addReviewMap(Map<String, dynamic> reviewMap, String storeId) async {
+    final map = Map<String, dynamic>.from(reviewMap);
+    try {
+      // Normalize createdAt to Firestore Timestamp
+      if (map['createdAt'] is DateTime) {
+        map['createdAt'] =
+            Timestamp.fromDate((map['createdAt'] as DateTime).toUtc());
+      } else if (map['createdAt'] == null) {
+        map['createdAt'] = Timestamp.now();
+      }
+
+      // Ensure userId exists
+      map['userId'] = map['userId'] ?? uid;
+
+      // Ensure rating is an int
+      if (map['rating'] is String)
+        map['rating'] = int.tryParse(map['rating']) ?? 0;
+
+      AppLogger.debug('Adding review for store=$storeId map=$map');
+      final result = await _db
+          .collection('Reviews')
+          .doc(storeId)
+          .collection('Reviews')
+          .add(map);
+
+      await _notificationService.sendNotification(
+        recipientId: storeId,
+        title: 'New Review Received',
+        body: 'You received a new review',
+        type: NotificationType.newOrder,
+        data: {
+          'reviewId': result.id,
+          'storeId': storeId,
+          'type': 'newReview',
+        },
+      );
+      return result;
+    } catch (e) {
+      AppLogger.debug('Failed to add review: $e');
+      rethrow;
+    }
+  }
+
+  /// Update an existing review document
+  Future updateReviewMap(
+      String storeId, String reviewId, Map<String, dynamic> updateMap) async {
+    final map = Map<String, dynamic>.from(updateMap);
+    if (map['createdAt'] is DateTime)
+      map['createdAt'] = (map['createdAt'] as DateTime).toUtc();
+    return _db
+        .collection('Reviews')
+        .doc(storeId)
+        .collection('Reviews')
+        .doc(reviewId)
+        .update(map);
+  }
+
+  /// Stream reviews for a store (ordered by creation date desc)
+  Stream<List<Map<String, dynamic>>> watchStoreReviews(String storeId) {
+    return _db
+        .collection('Reviews')
+        .doc(storeId)
+        .collection('Reviews')
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snap) => snap.docs.map((d) {
+              final m = d.data();
+              m['id'] = d.id;
+              return m;
+            }).toList());
+  }
+
+  /// Add a reply by store owner to a review
+  Future addReviewReply(
+      String storeId, String reviewId, Map<String, dynamic> replyMap) async {
+    final result = await _db
+        .collection('Reviews')
+        .doc(storeId)
+        .collection('Reviews')
+        .doc(reviewId)
+        .collection('Replies')
+        .add(replyMap);
+
+    // Notify the reviewer (if present)
+    if (replyMap['reviewerId'] != null) {
+      await _notificationService.sendNotification(
+        recipientId: replyMap['reviewerId'],
+        title: 'Store Owner Replied',
+        body: 'The store owner replied to your review',
+        type: NotificationType.newOrder,
+        data: {'storeId': storeId, 'reviewId': reviewId, 'type': 'reviewReply'},
+      );
+    }
+
+    return result;
+  }
+
+  /// Add a like/upvote to a review (one document per user)
+  Future addReviewLike(String storeId, String reviewId, String userId) async {
+    final likesRef = _db
+        .collection('Reviews')
+        .doc(storeId)
+        .collection('Reviews')
+        .doc(reviewId)
+        .collection('Likes')
+        .doc(userId);
+    final exists = await likesRef.get();
+    if (exists.exists) return null;
+    return likesRef
+        .set({'userId': userId, 'createdAt': DateTime.now().toUtc()});
+  }
+
+  /// Add or set a reaction (one document per user) for a review
+  Future addReviewReaction(
+      String storeId, String reviewId, String userId, String type) async {
+    final ref = _db
+        .collection('Reviews')
+        .doc(storeId)
+        .collection('Reviews')
+        .doc(reviewId)
+        .collection('Reactions')
+        .doc(userId);
+    final data = {
+      'userId': userId,
+      'type': type,
+      'createdAt': DateTime.now().toUtc(),
+      'reviewId': reviewId
+    };
+    return ref.set(data);
+  }
+
+  Future removeReviewReaction(
+      String storeId, String reviewId, String userId) async {
+    final ref = _db
+        .collection('Reviews')
+        .doc(storeId)
+        .collection('Reviews')
+        .doc(reviewId)
+        .collection('Reactions')
+        .doc(userId);
+    return ref.delete();
+  }
+
+  /// Watch reactions for a review
+  Stream<List<Map<String, dynamic>>> watchReviewReactions(
+      String storeId, String reviewId) {
+    return _db
+        .collection('Reviews')
+        .doc(storeId)
+        .collection('Reviews')
+        .doc(reviewId)
+        .collection('Reactions')
+        .snapshots()
+        .map((snap) => snap.docs.map((d) {
+              final m = d.data();
+              m['id'] = d.id;
+              return m;
+            }).toList());
+  }
+
+  Future removeReviewLike(
+      String storeId, String reviewId, String userId) async {
+    final likesRef = _db
+        .collection('Reviews')
+        .doc(storeId)
+        .collection('Reviews')
+        .doc(reviewId)
+        .collection('Likes')
+        .doc(userId);
+    return likesRef.delete();
+  }
+
+  /// Count likes for a review
+  Future<int> reviewLikesCount(String storeId, String reviewId) async {
+    final snap = await _db
+        .collection('Reviews')
+        .doc(storeId)
+        .collection('Reviews')
+        .doc(reviewId)
+        .collection('Likes')
+        .get();
+    return snap.docs.length;
   }
 
   ///* Messages Collecion

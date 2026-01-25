@@ -1,12 +1,10 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:fl_chart/fl_chart.dart';
 
 import '../Widgets/adaptive_appbar.dart';
-import 'models.dart';
 import 'providers.dart';
-import 'servicescoffee_shop_service.dart.dart';
 
 class AnalyticsDashboard extends ConsumerWidget {
   final String storeId;

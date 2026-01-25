@@ -1,84 +1,40 @@
 {
   "project_info": {
-    "project_number": "282936097128",
-    "project_id": "cloudestores",
-    "storage_bucket": "cloudestores.firebasestorage.app"
+    "project_number": "729176181120",
+    "project_id": "myagoraz",
+    "storage_bucket": "myagoraz.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:282936097128:android:c7e7cbd4a4e8b3bcb63edd",
+        "mobilesdk_app_id": "1:729176181120:android:2a33004c1a82531d175965",
         "android_client_info": {
-          "package_name": "com.believers.cloudestores"
+          "package_name": "com.believers.Myagoraz"
         }
       },
       "oauth_client": [
         {
-          "client_id": "282936097128-p3t7ovsk8qieul1hrku0ad3co4fto4cg.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.believers.cloudestores",
-            "certificate_hash": "de7fdaf96ce4a21f9a27d29a5ecd1d54eec5dbaf"
-          }
-        },
-        {
-          "client_id": "282936097128-4l1fid3ck7t4pq1f39csj4no2du78tfn.apps.googleusercontent.com",
+          "client_id": "729176181120-53t8barrhngq535vkni25mj9felh0c2j.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyCB1vEsnLr6OnlI0xJsX2L57Cj3WvvHAX4"
+          "current_key": "AIzaSyBYwBq2cqvHOqzZBaTTGNaUtlM5lGk7n6U"
         }
       ],
       "services": {
         "appinvite_service": {
           "other_platform_oauth_client": [
             {
-              "client_id": "282936097128-4l1fid3ck7t4pq1f39csj4no2du78tfn.apps.googleusercontent.com",
+              "client_id": "729176181120-53t8barrhngq535vkni25mj9felh0c2j.apps.googleusercontent.com",
               "client_type": 3
             },
             {
-              "client_id": "282936097128-d3skcrhk2fj9li26dobsspl86vq4k68p.apps.googleusercontent.com",
+              "client_id": "729176181120-ptpijio89d5fn58mjbcv0b7qfm4j3n8o.apps.googleusercontent.com",
               "client_type": 2,
               "ios_info": {
-                "bundle_id": "com.believerz.cloudDelivery"
-              }
-            }
-          ]
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:282936097128:android:8a0e5a860980c902b63edd",
-        "android_client_info": {
-          "package_name": "com.believerz.cloud_delivery"
-        }
-      },
-      "oauth_client": [
-        {
-          "client_id": "282936097128-4l1fid3ck7t4pq1f39csj4no2du78tfn.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
-      "api_key": [
-        {
-          "current_key": "AIzaSyCB1vEsnLr6OnlI0xJsX2L57Cj3WvvHAX4"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "282936097128-4l1fid3ck7t4pq1f39csj4no2du78tfn.apps.googleusercontent.com",
-              "client_type": 3
-            },
-            {
-              "client_id": "282936097128-d3skcrhk2fj9li26dobsspl86vq4k68p.apps.googleusercontent.com",
-              "client_type": 2,
-              "ios_info": {
-                "bundle_id": "com.believerz.cloudDelivery"
+                "bundle_id": "com.believers.Myagoraz"
               }
             }
           ]

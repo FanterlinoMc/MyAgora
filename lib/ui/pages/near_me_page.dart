@@ -4,15 +4,19 @@ import 'dart:ui';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../Data/fire_store_streams.dart';
 import '../../helpers/change_notifiiers.dart';
+import '../../helpers/firestore_utils.dart';
 import '../../helpers/localization_helper.dart';
+import '../../helpers/near_me_service.dart';
 import '../../helpers/streams_providers.dart';
 import '../../providers/store_porvider.dart';
+import '../../systems/providers.dart';
 import 'near_me/near_me_category_chips.dart';
 import 'near_me/near_me_controller.dart';
 import 'near_me/near_me_store_list.dart';
@@ -325,39 +329,48 @@ class _NearMePageState extends ConsumerState<NearMePage> {
   }
 
   Widget _buildSearchBar(ThemeData theme) {
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: theme.colorScheme.outline.withValues(alpha: 0.2),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _searchController,
-              cursorColor: theme.colorScheme.primary,
-              decoration: InputDecoration(
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                hintText: ref.l((l) => l.searchStoresHint) ??
-                    'Search stores, categories, locations',
-                prefixIcon:
-                    Icon(Icons.search, color: theme.colorScheme.primary),
-                border: InputBorder.none,
-              ),
+    return KeyboardVisibilityBuilder(builder: (context, isKeyboardVisible) {
+      return AnimatedPadding(
+        duration: const Duration(milliseconds: 200),
+        padding: EdgeInsets.only(
+            bottom: isKeyboardVisible
+                ? MediaQuery.of(context).viewInsets.bottom
+                : 0),
+        child: Container(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: theme.colorScheme.outline.withValues(alpha: 0.2),
             ),
           ),
-          IconButton(
-            tooltip: ref.l((l) => l.locateMe) ?? 'Locate me',
-            onPressed: _centerOnUser,
-            icon: const Icon(Icons.my_location),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _searchController,
+                  cursorColor: theme.colorScheme.primary,
+                  decoration: InputDecoration(
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 16),
+                    hintText: ref.l((l) => l.searchStoresHint) ??
+                        'Search stores, categories, locations',
+                    prefixIcon:
+                        Icon(Icons.search, color: theme.colorScheme.primary),
+                    border: InputBorder.none,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: ref.l((l) => l.locateMe) ?? 'Locate me',
+                onPressed: _centerOnUser,
+                icon: const Icon(Icons.my_location),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
+        ),
+      );
+    });
   }
 
   // Simple autocomplete suggestions under search bar using streams provider
@@ -371,7 +384,8 @@ class _NearMePageState extends ConsumerState<NearMePage> {
         error: (_, __) => const SizedBox.shrink(),
         data: (snapshot) {
           final q = _searchController.text.toLowerCase();
-          final docs = snapshot.docs
+          final all = snapshotToMapList(snapshot);
+          final docs = all
               .where((d) {
                 final name = (d['businessName'] ?? '').toString().toLowerCase();
                 final cat = (d['categories'] ?? '').toString().toLowerCase();
@@ -428,7 +442,7 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                           'near_me.search tap _runWhenMapReady threw: $e');
                   }
 
-                  _updateCacheWithDoc(d);
+                  NearMeService.updateCacheFromDoc(ref, d);
                   _showStoreSheet(d);
                 },
               );
@@ -513,14 +527,29 @@ class _NearMePageState extends ConsumerState<NearMePage> {
         final markers = <Marker>{};
         if (snapshot.hasData) {
           final q = state.searchQuery.toLowerCase();
-          for (final d in snapshot.data!.docs) {
-            final name = (d['businessName'] ?? '').toString().toLowerCase();
-            final cat = (d['categories'] ?? '').toString().toLowerCase();
-            final addr = (d['businesaddress'] ?? '').toString().toLowerCase();
+          final items = snapshotToDocsList(snapshot.data);
+          for (final d in items) {
+            Map<String, dynamic> data;
+            final id = (d is QueryDocumentSnapshot || d is DocumentSnapshot)
+                ? (d as dynamic).id?.toString() ?? ''
+                : (d is Map ? (d['id']?.toString() ?? '') : '');
+            if (d is QueryDocumentSnapshot || d is DocumentSnapshot) {
+              data = (d as dynamic).data() as Map<String, dynamic>;
+            } else if (d is Map<String, dynamic>) {
+              data = d;
+            } else {
+              continue;
+            }
+
+            final name = (data['businessName'] ?? '').toString().toLowerCase();
+            final cat = (data['categories'] ?? '').toString().toLowerCase();
+            final addr =
+                (data['businesaddress'] ?? '').toString().toLowerCase();
+
             // Bounds filter
             if (state.visibleBounds != null) {
-              final lat = (d['latitude'] as num?)?.toDouble();
-              final lng = (d['longitude'] as num?)?.toDouble();
+              final lat = (data['latitude'] as num?)?.toDouble();
+              final lng = (data['longitude'] as num?)?.toDouble();
               if (lat == null || lng == null) continue;
               final withinLat =
                   lat >= state.visibleBounds!.southwest.latitude &&
@@ -530,24 +559,26 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                       lng <= state.visibleBounds!.northeast.longitude;
               if (!(withinLat && withinLng)) continue;
             }
+
             if (q.isNotEmpty &&
                 !name.contains(q) &&
                 !cat.contains(q) &&
                 !addr.contains(q)) {
               continue;
             }
-            final lat = (d['latitude'] as num?)?.toDouble();
-            final lng = (d['longitude'] as num?)?.toDouble();
+
+            final lat = (data['latitude'] as num?)?.toDouble();
+            final lng = (data['longitude'] as num?)?.toDouble();
             if (lat == null || lng == null) continue;
             markers.add(
               Marker(
-                markerId: MarkerId(d.id),
+                markerId: MarkerId(id),
                 position: LatLng(lat, lng),
                 onTap: () {
-                  _updateCacheWithDoc(d);
-                  _showStoreSheet(d);
+                  NearMeService.updateCacheFromDoc(ref, data);
+                  _showStoreSheet(data);
                 },
-                infoWindow: InfoWindow(title: d['businessName']),
+                infoWindow: InfoWindow(title: data['businessName']),
               ),
             );
           }
@@ -689,10 +720,10 @@ class _NearMePageState extends ConsumerState<NearMePage> {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator());
               }
-              if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+              if (!snapshot.hasData || snapshotLength(snapshot.data) == 0) {
                 return const Center(child: Text('No stores'));
               }
-              var docs = snapshot.data!.docs;
+              var docs = snapshotToMapList(snapshot.data);
               // Apply current map bounds filter to list for consistency
               if (state.visibleBounds != null) {
                 docs = docs.where((d) {
@@ -732,8 +763,9 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                 selectedStoreId: state.selectedStoreId,
                 onTapStore: (doc) async {
                   if (!mounted) return;
-                  ref.read(nearMeProvider.notifier).selectStore(doc.id);
-                  _updateCacheWithDoc(doc);
+                  final id = NearMeService.idFromDoc(doc);
+                  ref.read(nearMeProvider.notifier).selectStore(id);
+                  NearMeService.updateCacheFromDoc(ref, doc);
                   try {
                     await _runWhenMapReady(() async {
                       if (!mounted || _mapDisposed || _mapController == null)
@@ -761,7 +793,7 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                 },
                 onViewProfile: (doc) {
                   if (!mounted) return;
-                  _updateCacheWithDoc(doc);
+                  NearMeService.updateCacheFromDoc(ref, doc);
                   context.push('/ProfileView');
                 },
               );
@@ -772,38 +804,20 @@ class _NearMePageState extends ConsumerState<NearMePage> {
     );
   }
 
-  void _updateCacheWithDoc(QueryDocumentSnapshot<Map<String, dynamic>> d) {
-    try {
-      final cache = ref.read(cacheState);
-      if (d.data().containsKey('userId')) {
-        cache.chanageRandomString(d['userId']);
-      }
-      cache.chanageName(d['businessName'] ?? '');
-      final lat = (d['latitude'] as num?)?.toDouble();
-      final lng = (d['longitude'] as num?)?.toDouble();
-      if (lat != null) cache.chanageLat(lat);
-      if (lng != null) cache.chanageLng(lng);
-      cache.chanageRandomMap(d['categories'] ?? '');
-      if (d.data().containsKey('photoUrl')) {
-        cache.chanagePhotoUrl(d['photoUrl']);
-      }
-      // routeSates may be async; call but don't block callers - handle internally
-      cache.routeSates();
-    } catch (e) {
-      if (kDebugMode) debugPrint('near_me._updateCacheWithDoc failed: $e');
-    }
-  }
+  // Cache updates handled by NearMeService.updateCacheFromDoc(ref, doc)
 
-  void _showStoreSheet(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+  void _showStoreSheet(dynamic doc) {
     // Use the Scaffold/BuildContext at the time of call; the modal's context is separate.
     if (!mounted) return;
+    final data = NearMeService.dataFromDoc(doc);
+
     showModalBottomSheet(
+      isScrollControlled: true,
       context: context,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (context) {
-        final data = doc.data();
         final name = (data['businessName'] ?? '').toString();
         final category = (data['categories'] ?? '').toString();
         final ratingVal = () {

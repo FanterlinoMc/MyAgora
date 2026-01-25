@@ -26,11 +26,11 @@
 // ❌ PROBLEM 1: Pre-generate UUID
 class _EditTableV2State extends ConsumerState<EditTableV2> {
   String? _generatedTableId;  // Unused pre-generated ID
-  
+
   void _populateForm(CoffeeShopTable table) {
     _generatedTableId = table.id;  // Why? Not needed!
   }
-  
+
   Future<void> _saveTable() async {
     final service = ref.read(tableServiceProvider);
     final isEditing = widget.existingTable != null;
@@ -107,7 +107,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
 // ✅ SOLUTION 1: Remove unused UUID pre-generation
 class _EditTableV2State extends ConsumerState<EditTableV2> {
   // No more _generatedTableId!
-  
+
   void _populateForm(CoffeeShopTable table) {
     // Just populate form fields
     _tableNumberController.text = table.tableNumber;
@@ -117,7 +117,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
     _status = table.status;
     _qrCodeUrl = table.qrCodeUrl;
   }
-  
+
   Future<void> _saveTable() async {
     final service = ref.read(tableServiceProvider);
     final isEditing = widget.existingTable != null;
@@ -126,7 +126,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
       // ✅ SOLUTION 2: Use existing Firestore ID
       final tableId = widget.existingTable!.id;
       final qrLink = widget.existingTable!.qrCodeUrl;
-      
+
       final success = await service.updateTable(
         tableId: tableId,
         tableNumber: _tableNumberController.text.trim(),
@@ -232,7 +232,7 @@ Creating table "T-21"...
 → Firestore creating document...
 → ✓ Document created with ID: 8a3b9c4d-2e1f-5g6h-7i8j-9k0l1m2n3o4p
 → Generating QR link...
-→ ✓ QR link generated: https://cloudestores.com/cloudehub/menu?tableId=8a3b9c4d...&qr=token
+→ ✓ QR link generated: https://Agora.com/cloudehub/menu?tableId=8a3b9c4d...&qr=token
 → ✓ Table created successfully!
 ```
 
