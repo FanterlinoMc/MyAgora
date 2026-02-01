@@ -4,6 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../Data/fire_store_streams.dart';
 import '../../../../Widgets/text_styles.dart';
+import '../../../../Widgets/state_builders.dart';
+import '../../../../Widgets/empty_states.dart';
+import '../../../../helpers/error_mapper.dart';
+import '../../../../helpers/streams_providers.dart';
 
 class DiscoveryFilters extends ConsumerWidget {
   final String selectedCategory;
@@ -29,31 +33,38 @@ class DiscoveryFilters extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Category Filter
-          _buildCategoryFilter(context),
-          const SizedBox(height: 16),
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.65,
+      ),
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Category Filter
+              _buildCategoryFilter(context, ref),
+              const SizedBox(height: 16),
 
-          // Price Range Filter
-          _buildPriceRangeFilter(context),
-          const SizedBox(height: 16),
+              // Price Range Filter
+              _buildPriceRangeFilter(context),
+              const SizedBox(height: 16),
 
-          // Location Filter
-          _buildLocationFilter(context),
-          const SizedBox(height: 16),
+              // Location Filter
+              _buildLocationFilter(context, ref),
+              const SizedBox(height: 16),
 
-          // Sort Filter
-          _buildSortFilter(context),
-        ],
+              // Sort Filter
+              _buildSortFilter(context),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildCategoryFilter(BuildContext context) {
+  Widget _buildCategoryFilter(BuildContext context, WidgetRef ref) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -64,31 +75,16 @@ class DiscoveryFilters extends ConsumerWidget {
               fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
-        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: CloudStreams.getFilteredProducts(),
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return Text(
-                'Error loading categories',
-                style: bodyMedium.copyWith(
-                  color: Theme.of(context).colorScheme.error,
-                ),
-              );
-            }
-
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const CircularProgressIndicator();
-            }
-
+        AsyncValueBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          value: ref.watch(allProductsStreamProvider),
+          data: (snapshot) {
             // Extract unique categories from products
             final Set<String> categories = {'All'};
-            if (snapshot.hasData) {
-              for (var doc in snapshot.data!.docs) {
-                final data = doc.data();
-                final category = data['productType']?.toString();
-                if (category != null && category.isNotEmpty) {
-                  categories.add(category);
-                }
+            for (var doc in snapshot.docs) {
+              final data = doc.data();
+              final category = data['productType']?.toString();
+              if (category != null && category.isNotEmpty) {
+                categories.add(category);
               }
             }
 
@@ -128,6 +124,17 @@ class DiscoveryFilters extends ConsumerWidget {
               }).toList(),
             );
           },
+          error: (error, stack) => _buildCompactError(
+            context,
+            'Error loading categories',
+            () => ref.refresh(allProductsStreamProvider),
+          ),
+          loading: () => const Center(
+            child: Padding(
+              padding: EdgeInsets.all(8.0),
+              child: CircularProgressIndicator(),
+            ),
+          ),
         ),
       ],
     );
@@ -183,7 +190,7 @@ class DiscoveryFilters extends ConsumerWidget {
     );
   }
 
-  Widget _buildLocationFilter(BuildContext context) {
+  Widget _buildLocationFilter(BuildContext context, WidgetRef ref) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -194,31 +201,16 @@ class DiscoveryFilters extends ConsumerWidget {
               fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
-        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: CloudStreams.getStoreLocations(),
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return Text(
-                'Error loading locations',
-                style: bodyMedium.copyWith(
-                  color: Theme.of(context).colorScheme.error,
-                ),
-              );
-            }
-
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const CircularProgressIndicator();
-            }
-
+        AsyncValueBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          value: ref.watch(allStoresLocationsProvider),
+          data: (snapshot) {
             // Extract unique locations from stores
             final Set<String> locations = {'All'};
-            if (snapshot.hasData) {
-              for (var doc in snapshot.data!.docs) {
-                final data = doc.data();
-                final location = data['city']?.toString();
-                if (location != null && location.isNotEmpty) {
-                  locations.add(location);
-                }
+            for (var doc in snapshot.docs) {
+              final data = doc.data();
+              final location = data['city']?.toString();
+              if (location != null && location.isNotEmpty) {
+                locations.add(location);
               }
             }
 
@@ -262,6 +254,17 @@ class DiscoveryFilters extends ConsumerWidget {
               },
             );
           },
+          error: (error, stack) => _buildCompactError(
+            context,
+            'Error loading locations',
+            () => ref.refresh(allStoresLocationsProvider),
+          ),
+          loading: () => const Center(
+            child: Padding(
+              padding: EdgeInsets.all(8.0),
+              child: CircularProgressIndicator(),
+            ),
+          ),
         ),
       ],
     );
@@ -332,6 +335,44 @@ class DiscoveryFilters extends ConsumerWidget {
           },
         ),
       ],
+    );
+  }
+
+  Widget _buildCompactError(
+    BuildContext context,
+    String message,
+    VoidCallback onRetry,
+  ) {
+    final cs = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(8.0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.warning_amber_rounded, color: cs.error, size: 24),
+            const SizedBox(height: 4),
+            Text(
+              message,
+              style: bodySmall.copyWith(color: cs.onSurfaceVariant),
+              textAlign: TextAlign.center,
+            ),
+            TextButton(
+              onPressed: onRetry,
+              style: TextButton.styleFrom(
+                minimumSize: Size.zero,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(
+                'Try Again',
+                style: bodySmall.copyWith(color: cs.primary),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

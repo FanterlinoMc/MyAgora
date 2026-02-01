@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../Data/fire_store_streams.dart';
+import '../Data/firestore_service.dart';
 import '../Models/shopping_feed_model.dart';
 import '../helpers/change_notifiiers.dart';
+
+final FirestoreService _firestoreService = FirestoreService();
 
 class ShoppingFeedProvider with ChangeNotifier {
   final postuid = const Uuid();
@@ -77,13 +80,6 @@ class ShoppingFeedProvider with ChangeNotifier {
       postVideo: postVideo,
       // likePost: likePost,
     );
-    firestoreService.savepost(savePost);
+    _firestoreService.savepost(savePost);
   }
 }
-
-
-
-
-
-
-

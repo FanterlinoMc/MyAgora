@@ -1,42 +1,42 @@
 {
-  "hosting": {
-    "public": "build/web",
-    "ignore": [
-      "firebase.json",
-      "**/.*",
-      "**/node_modules/**"
-    ],
-    "rewrites": [
-      {
-        "source": "**",
-        "destination": "/index.html"
-      }
-    ]
-  },
-  "functions": {
-    "source": "functions"
-  },
-  "flutter": {
-    "platforms": {
-      "android": {
-        "default": {
-          "projectId": "Agora",
-          "appId": "1:282936097128:android:b0c9365237f01a1cb63edd",
-          "fileOutput": "android/app/google-services.json"
+    "hosting": {
+        "public": "build/web",
+        "ignore": [
+            "firebase.json",
+            "**/.*",
+            "**/node_modules/**"
+        ],
+        "rewrites": [
+            {
+                "source": "**",
+                "destination": "/index.html"
+            }
+        ]
+    },
+    "functions": {
+        "source": "functions"
+    },
+    "flutter": {
+        "platforms": {
+            "android": {
+                "default": {
+                    "projectId": "cloudestores",
+                    "appId": "1:729176181120:android:2a33004c1a82531d175965",
+                    "fileOutput": "android/app/google-services.json"
+                }
+            },
+            "dart": {
+                "lib/firebase_options.dart": {
+                    "projectId": "cloudestores",
+                    "configurations": {
+                        "android": "1:729176181120:android:2a33004c1a82531d175965",
+                        "ios": "1:729176181120:ios:7282acfd3fbd0b61175965",
+                        "macos": "1:729176181120:ios:7282acfd3fbd0b61175965",
+                        "web": "1:729176181120:web:76330429b656a73b175965",
+                        "windows": "1:729176181120:web:87b58fd92ce1d7a5175965"
+                    }
+                }
+            }
         }
-      },
-      "dart": {
-        "lib/firebase_options.dart": {
-          "projectId": "Myagoraz
-          "configurations": {
-            "android": "1:282936097128:android:b0c9365237f01a1cb63edd",
-            "ios": "1:282936097128:ios:5d7f2d6d0db21f11b63edd",
-            "macos": "1:282936097128:ios:5d7f2d6d0db21f11b63edd",
-            "web": "1:282936097128:web:9fd5937990a2fed8b63edd",
-            "windows": "1:282936097128:web:ce3fb14836f4d8e7b63edd"
-          }
-        }
-      }
     }
-  }
 }

@@ -8,7 +8,7 @@ import '../../../../helpers/router.dart';
 import '../../../../systems/providers.dart';
 // import '../../../..//ui/pages/profile_view.dart' as ui_profile; // placeholder import path
 // import '../../../..//ui/store/products/detail_page.dart' as ui_detail; // placeholder import
-import '../../../../ui/pages/StoerViews/peowfile_view.dart' as ui_profile;
+import '../../../../ui/pages/StoerViews/profile_view.dart' as ui_profile;
 import '../../domain/models/deep_link.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {

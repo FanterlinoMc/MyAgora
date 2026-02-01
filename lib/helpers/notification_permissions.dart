@@ -1,6 +1,5 @@
-import 'dart:io';
-
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -14,12 +13,18 @@ class NotificationPermissions {
 
   final FirebaseMessaging _fcm = FirebaseMessaging.instance;
 
+  bool get _isWeb => kIsWeb;
+  bool get _isAndroid =>
+      !_isWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool get _isIOS => !_isWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  bool get _isMobile => _isAndroid || _isIOS;
+
   /// Request notification permissions for both iOS and Android
   Future<bool> requestPermissions() async {
     try {
-      if (Platform.isIOS) {
+      if (_isIOS) {
         return await _requestIOSPermissions();
-      } else if (Platform.isAndroid) {
+      } else if (_isAndroid) {
         return await _requestAndroidPermissions();
       }
       return false;
@@ -54,7 +59,7 @@ class NotificationPermissions {
       final notificationStatus = await Permission.notification.request();
 
       // For Android 13+ (API level 33+), we need to request notification permission
-      if (Platform.isAndroid) {
+      if (_isAndroid) {
         final androidVersion = await _getAndroidVersion();
         if (androidVersion >= 33) {
           return notificationStatus.isGranted;
@@ -80,7 +85,7 @@ class NotificationPermissions {
   Future<int> _getAndroidVersion() async {
     try {
       // Use a safer approach to get Android version
-      if (Platform.isAndroid) {
+      if (_isAndroid) {
         // For Android, we'll use a default version or check if we're on a newer API
         // This avoids the Platform.operatingSystemVersion issue
         return 33; // Assume Android 13+ for notification permissions
@@ -94,11 +99,11 @@ class NotificationPermissions {
   /// Check if notification permissions are granted
   Future<bool> arePermissionsGranted() async {
     try {
-      if (Platform.isIOS) {
+      if (_isIOS) {
         final settings = await _fcm.getNotificationSettings();
         return settings.authorizationStatus == AuthorizationStatus.authorized ||
             settings.authorizationStatus == AuthorizationStatus.provisional;
-      } else if (Platform.isAndroid) {
+      } else if (_isAndroid) {
         final androidVersion = await _getAndroidVersion();
         if (androidVersion >= 33) {
           return await Permission.notification.isGranted;
@@ -116,7 +121,7 @@ class NotificationPermissions {
   /// Show permission request dialog
   Future<bool> showPermissionDialog(BuildContext context) async {
     // Only show permission dialog on mobile platforms (Android/iOS).
-    if (!Platform.isAndroid && !Platform.isIOS) return false;
+    if (!_isMobile) return false;
 
     final result = await showDialog<bool>(
       context: context,
@@ -154,7 +159,7 @@ class NotificationPermissions {
   /// Show settings dialog when permissions are denied
   Future<void> showSettingsDialog(BuildContext context) async {
     // Only show settings dialog on mobile platforms (Android/iOS).
-    if (!Platform.isAndroid && !Platform.isIOS) return;
+    if (!_isMobile) return;
 
     final result = await showDialog<bool>(
       context: context,
@@ -220,7 +225,7 @@ class NotificationPermissions {
 
   /// Check if provisional notifications are available (iOS only)
   Future<bool> areProvisionalNotificationsAvailable() async {
-    if (!Platform.isIOS) return false;
+    if (!_isIOS) return false;
 
     try {
       final settings = await _fcm.getNotificationSettings();
@@ -232,7 +237,7 @@ class NotificationPermissions {
 
   /// Request provisional notifications (iOS only)
   Future<bool> requestProvisionalNotifications() async {
-    if (!Platform.isIOS) return false;
+    if (!_isIOS) return false;
 
     try {
       final settings = await _fcm.requestPermission(

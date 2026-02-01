@@ -7,6 +7,10 @@ import '../../Widgets/card.dart';
 import '../../Widgets/text_styles.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/streams_providers.dart';
+import '../../Widgets/state_builders.dart';
+import '../../Widgets/empty_states.dart';
+import '../../helpers/error_mapper.dart';
+import '../../helpers/error_action_mapper.dart';
 
 class OrderPage extends ConsumerWidget {
   const OrderPage({super.key});
@@ -27,11 +31,7 @@ class OrderPage extends ConsumerWidget {
             data: (value) {
               if (value.docs.isEmpty) {
                 return Center(
-                  child: Text(
-                    ref.l((localizations) =>
-                        localizations.noOrdersYet ?? 'No orders yet'),
-                    style: bodyLarge,
-                  ),
+                  child: EmptyStates.noOrdersStoreOwner(context),
                 );
               }
               return ListView.builder(
@@ -196,11 +196,9 @@ class OrderPage extends ConsumerWidget {
               );
             },
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, __) => Center(
-              child: Text(
-                'Error loading orders',
-                style: bodyLarge.copyWith(color: Colors.red),
-              ),
+            error: (err, __) => ActionableErrorWidget(
+              error: err,
+              onRetry: () => ref.refresh(getStoreOrders),
             ),
           );
         },

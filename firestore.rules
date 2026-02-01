@@ -1,80 +1,319 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Stores collection holds metadata including ownerId
-    match /stores/{storeId} {
-      allow read: if true;
-      allow write: if false; // restrict writes to backend tooling
-
-      match /reviews/{reviewId} {
-        allow read: if true;
-
-        // Create: authenticated user can create a review and must set userId to their uid
-        allow create: if request.auth != null
-          && request.resource.data.userId == request.auth.uid
-          && request.resource.data.rating is int
-          && request.resource.data.createdAt != null;
-
-        // Update: owner of the store can moderate; review author can edit within app rules
-        allow update: if request.auth != null && (
-          // store owner may change moderation fields
-          get(/databases/$(database)/documents/stores/$(storeId)).data.ownerId == request.auth.uid
-          // or the original author may update their review
-          || resource.data.userId == request.auth.uid
-        );
-
-        // Delete: only store owner
-        allow delete: if request.auth != null && get(/databases/$(database)/documents/stores/$(storeId)).data.ownerId == request.auth.uid;
-      }
+    
+    // ============================================
+    // HELPER FUNCTIONS
+    // ============================================
+    
+    // Check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
     }
-
-    // Top Ranks Collection - Firestore source of truth for rankings
-    // Updated by Cloud Functions, readable by all, writable only by Cloud Functions
-    match /top_ranks/{document=**} {
-      allow read: if true; // Public read access for rankings display
-      allow write: if false; // Cloud Functions only
-      allow create: if false; // Cloud Functions only
-      allow update: if false; // Cloud Functions only
-      allow delete: if false; // Cloud Functions only
+    
+    // Check if user owns the resource
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
     }
-
-    // Stores collection (Firestore format - capital S)
-    match /Stores/{storeId} {
-      allow read: if true;
-      allow write: if false; // restrict writes to backend tooling
-
-      match /reviews/{reviewId} {
-        allow read: if true;
-
-        // Create: authenticated user can create a review and must set userId to their uid
-        allow create: if request.auth != null
-          && request.resource.data.userId == request.auth.uid
-          && request.resource.data.rating is int
-          && request.resource.data.createdAt != null;
-
-        // Update: owner of the store can moderate; review author can edit within app rules
-        allow update: if request.auth != null && (
-          // store owner may change moderation fields
-          get(/databases/$(database)/documents/Stores/$(storeId)).data.ownerId == request.auth.uid
-          // or the original author may update their review
-          || resource.data.userId == request.auth.uid
-        );
-
-        // Delete: only store owner
-        allow delete: if request.auth != null && get(/databases/$(database)/documents/Stores/$(storeId)).data.ownerId == request.auth.uid;
-      }
+    
+    // Check if user is a store owner
+    function isStoreOwner(storeId) {
+      return isAuthenticated() && request.auth.uid == storeId;
     }
-
-    // Basic users collection read/write protections (example)
-    match /users/{userId} {
-      allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == userId;
+    
+    // Check if data contains required fields
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
     }
-
-    // User collection (Firestore format - capital U)
+    
+    // ============================================
+    // USER COLLECTIONS
+    // ============================================
+    
+    // User profile collection
     match /User/{userId} {
+      // Anyone can read user profiles (for public profiles, store info, etc.)
       allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == userId;
+      
+      // Only the user can create/update/delete their own profile
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId);
+      allow delete: if isOwner(userId);
+    }
+    
+    // ChangeUser collection - tracks user role (customer/storeOwner)
+    match /ChangeUser/{userId} {
+      // Users can read their own ChangeUser document
+      allow read: if isOwner(userId);
+      
+      // Users can create/update their own ChangeUser document
+      allow create: if isOwner(userId) && hasRequiredFields(['userId', 'isStoreOwner']);
+      allow update: if isOwner(userId);
+      
+      // Only the user can delete their own ChangeUser document
+      allow delete: if isOwner(userId);
+    }
+    
+    // ============================================
+    // STORE COLLECTIONS
+    // ============================================
+    
+    // Stores collection (capital S - legacy)
+    match /Stores/{storeId} {
+      // Anyone can read store information
+      allow read: if true;
+      
+      // Only the store owner can create/update/delete their store
+      allow create: if isStoreOwner(storeId);
+      allow update: if isStoreOwner(storeId);
+      allow delete: if isStoreOwner(storeId);
+      
+      // Store categories subcollection
+      match /categories/{categoryId} {
+        allow read: if true;
+        allow write: if isStoreOwner(storeId);
+      }
+      
+      // Store tables subcollection (for coffee shops)
+      match /Tables/{tableId} {
+        allow read: if true;
+        allow write: if isStoreOwner(storeId);
+      }
+    }
+    
+    // stores collection (lowercase s - new)
+    match /stores/{storeId} {
+      // Anyone can read store information
+      allow read: if true;
+      
+      // Only the store owner can create/update/delete their store
+      allow create: if isStoreOwner(storeId);
+      allow update: if isStoreOwner(storeId);
+      allow delete: if isStoreOwner(storeId);
+    }
+    
+    // Coffee shops collection
+    match /CoffeeShops/{shopId} {
+      allow read: if true;
+      allow create: if isStoreOwner(shopId);
+      allow update: if isStoreOwner(shopId);
+      allow delete: if isStoreOwner(shopId);
+    }
+    
+    // ============================================
+    // PRODUCT COLLECTIONS
+    // ============================================
+    
+    // Products collection (nested structure: product/{storeId}/product/{productId})
+    match /product/{storeId} {
+      allow read: if true;
+      
+      match /product/{productId} {
+        // Anyone can read products
+        allow read: if true;
+        
+        // Only the store owner can create/update/delete products
+        allow create: if isStoreOwner(storeId);
+        allow update: if isStoreOwner(storeId);
+        allow delete: if isStoreOwner(storeId);
+      }
+    }
+    
+    // Menu items collection (for restaurants/coffee shops)
+    match /menu_items/{itemId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+    
+    // ============================================
+    // ORDER & CART COLLECTIONS
+    // ============================================
+    
+    // Orders collection
+    match /orders/{orderId} {
+      // Users can read their own orders
+      allow read: if isAuthenticated() && 
+                     (resource.data.userId == request.auth.uid || 
+                      resource.data.storeId == request.auth.uid);
+      
+      // Users can create orders
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      
+      // Store owners can update order status
+      allow update: if isAuthenticated() && 
+                       (resource.data.userId == request.auth.uid || 
+                        resource.data.storeId == request.auth.uid);
+      
+      // Only the user who created the order can delete it
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+    
+    // Carts collection
+    match /carts/{cartId} {
+      // Users can read their own cart items
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      
+      // Users can create/update/delete their own cart items
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+    
+    // ============================================
+    // REVIEW COLLECTIONS
+    // ============================================
+    
+    // Reviews collection (nested under stores)
+    match /stores/{storeId}/Reviews/{reviewId} {
+      // Anyone can read reviews
+      allow read: if true;
+      
+      // Authenticated users can create reviews
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      
+      // Users can update/delete their own reviews, store owners can update (reply)
+      allow update: if isAuthenticated() && 
+                       (resource.data.userId == request.auth.uid || 
+                        isStoreOwner(storeId));
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      
+      // Review replies subcollection
+      match /Replies/{replyId} {
+        allow read: if true;
+        allow create: if isAuthenticated();
+        allow update: if isAuthenticated() && resource.data.userId == request.auth.uid;
+        allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      }
+      
+      // Review reactions subcollection
+      match /reactions/{userId} {
+        allow read: if true;
+        allow write: if isOwner(userId);
+      }
+      
+      // Review likes subcollection
+      match /likes/{userId} {
+        allow read: if true;
+        allow write: if isOwner(userId);
+      }
+    }
+    
+    // Legacy Reviews collection (capital R)
+    match /Reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated();
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+    
+    // ============================================
+    // CHAT COLLECTIONS
+    // ============================================
+    
+    // Chat rooms collection
+    match /chatRoom/{chatRoomId} {
+      // Users can read chat rooms they're part of
+      allow read: if isAuthenticated() && 
+                     (chatRoomId.matches('.*_' + request.auth.uid + '_.*') ||
+                      chatRoomId.matches('.*_' + request.auth.uid));
+      
+      // Users can create chat rooms
+      allow create: if isAuthenticated();
+      
+      // Users can update chat rooms they're part of
+      allow update: if isAuthenticated() && 
+                       (chatRoomId.matches('.*_' + request.auth.uid + '_.*') ||
+                        chatRoomId.matches('.*_' + request.auth.uid));
+      
+      // Messages subcollection
+      match /messages/{messageId} {
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated();
+        allow update: if isAuthenticated();
+        allow delete: if isAuthenticated();
+      }
+    }
+    
+    // Chat list collection
+    match /chatList/{userId} {
+      allow read: if isOwner(userId);
+      allow write: if isAuthenticated();
+    }
+    
+    // ============================================
+    // SOCIAL FEATURES
+    // ============================================
+    
+    // Shopping feed/posts collection
+    match /shoppingFeed/{postId} {
+      allow read: if true;
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+    
+    // Favorites collection
+    match /favorites/{favoriteId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+    
+    // Likes collection
+    match /likes/{likeId} {
+      allow read: if true;
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+    
+    // ============================================
+    // RANKING & ANALYTICS
+    // ============================================
+    
+    // Top ranks collection (for leaderboards)
+    match /top_ranks/{rankId} {
+      // Anyone can read rankings
+      allow read: if true;
+      
+      // Only authenticated users can write (typically backend/admin)
+      allow write: if isAuthenticated();
+    }
+    
+    // Ranking snapshots collection
+    match /ranking_snapshots/{snapshotId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+    
+    // ============================================
+    // NOTIFICATIONS
+    // ============================================
+    
+    // Notifications collection
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+    
+    // ============================================
+    // ADMIN/SYSTEM COLLECTIONS
+    // ============================================
+    
+    // System configuration (read-only for users)
+    match /config/{configId} {
+      allow read: if true;
+      allow write: if false; // Only admin SDK can write
+    }
+    
+    // Analytics and metrics (read-only for users)
+    match /analytics/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if false; // Only admin SDK can write
     }
   }
 }

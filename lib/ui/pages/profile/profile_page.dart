@@ -1,16 +1,25 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:extended_image/extended_image.dart';
+import 'package:firebase_auth/firebase_auth.dart' as auth;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../Widgets/Froms/add_business_from.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/firestore_utils.dart';
 import '../../../helpers/streams_providers.dart';
+import '../../../providers/onboarding_providers.dart';
+import '../../../providers/auth_provider.dart';
 import 'product_row.dart';
 import 'profile_feed.dart';
 import 'profile_radio.dart';
 import 'profile_textrow.dart';
+import '../../../Widgets/state_builders.dart';
+import '../../../Widgets/empty_states.dart';
+import '../../../helpers/error_mapper.dart';
+import '../../../helpers/localization_helper.dart';
+import '../../../providers/notification_provider.dart';
 
 class StoreProfile extends StatelessWidget {
 //  f//inal String? storeIdSto;
@@ -22,23 +31,64 @@ class StoreProfile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Consumer(builder: (context, ref, child) {
-      final store = ref.watch(getStore);
-      final clowdlink = ref.read(clowdLink);
+      final authState = ref.watch(authStateProvider);
 
-      return store.when(
-        data: (value) => _ProfileContent(
-          storeData: value,
-          clowdlink: clowdlink,
+      return AsyncValueBuilder<auth.User?>(
+        value: authState,
+        data: (user) {
+          if (user == null) {
+            return Scaffold(
+              body: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      ref.l((localizations) =>
+                          localizations.authenticationRequired),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: () => context.go('/login'),
+                      child:
+                          Text(ref.l((localizations) => localizations.signIn)),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final storeDocAsync = ref.watch(appStoreStreamProvider);
+
+          return AsyncValueBuilder<DocumentSnapshot?>(
+            value: storeDocAsync,
+            data: (doc) {
+              if (doc == null || !doc.exists) {
+                return const AddBusiness();
+              }
+              return _ProfileContent(
+                storeData: doc,
+                clowdlink: ref.read(clowdLink),
+              );
+            },
+            error: (error, stack) => ErrorRetryWidget(
+              message: ErrorMapper.mapFirebaseException(error),
+              onRetry: () => ref.invalidate(appStoreStreamProvider),
+            ),
+          );
+        },
+        error: (error, stack) => ErrorRetryWidget(
+          message: ErrorMapper.mapFirebaseException(error),
+          onRetry: () => ref.refresh(authStateProvider),
         ),
-        loading: () => _LoadingProfile(),
-        error: (_, __) => _ErrorProfile(),
       );
     });
   }
 }
 
-class _ProfileContent extends StatefulWidget {
-  final QuerySnapshot storeData;
+class _ProfileContent extends ConsumerStatefulWidget {
+  final DocumentSnapshot storeData;
   final dynamic clowdlink;
 
   const _ProfileContent({
@@ -47,10 +97,10 @@ class _ProfileContent extends StatefulWidget {
   });
 
   @override
-  State<_ProfileContent> createState() => _ProfileContentState();
+  ConsumerState<_ProfileContent> createState() => _ProfileContentState();
 }
 
-class _ProfileContentState extends State<_ProfileContent>
+class _ProfileContentState extends ConsumerState<_ProfileContent>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final ScrollController _scrollController = ScrollController();
@@ -75,12 +125,11 @@ class _ProfileContentState extends State<_ProfileContent>
     final isDesktop = size.width > 1200;
 
     // Add null safety check for store data (web-friendly)
-    if (snapshotLength(widget.storeData) == 0) {
-      return AddBusiness();
+    if (!widget.storeData.exists) {
+      return const AddBusiness();
     }
 
-    final storeList = snapshotToMapList(widget.storeData);
-    final store = storeList.isNotEmpty ? storeList.first : <String, dynamic>{};
+    final store = widget.storeData.data() as Map<String, dynamic>? ?? {};
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       //  floatingActionButtonLocation: FloatingActionButtonLocation.,
@@ -106,6 +155,29 @@ class _ProfileContentState extends State<_ProfileContent>
             physics: const BouncingScrollPhysics(),
             headerSliverBuilder: (context, innerBoxIsScrolled) => [
               SliverAppBar(
+                actions: [
+                  IconButton(
+                    onPressed: () {
+                      context.push('/NotificationsPage');
+                    },
+                    icon: Consumer(
+                      builder: (context, ref, child) {
+                        final unreadCountAsync =
+                            ref.watch(unreadNotificationsCountProvider);
+                        return unreadCountAsync.when(
+                          data: (count) => count > 0
+                              ? Badge(
+                                  label: Text(count.toString()),
+                                  child: const Icon(Icons.notifications),
+                                )
+                              : const Icon(Icons.notifications),
+                          loading: () => const Icon(Icons.notifications),
+                          error: (_, __) => const Icon(Icons.notifications),
+                        );
+                      },
+                    ),
+                  ),
+                ],
                 leading: const SizedBox.shrink(),
                 pinned: true,
                 expandedHeight:
@@ -200,7 +272,7 @@ class _ProfileContentState extends State<_ProfileContent>
   Widget _buildHeroImage(
       Size size, bool isSmallScreen, Map<String, dynamic> store) {
     // Add null safety check for store data and photoUrl
-    if (snapshotLength(widget.storeData) == 0) {
+    if (!widget.storeData.exists) {
       return Container(
         height: isSmallScreen ? size.height / 2.8 : size.height * 0.5,
         width: isSmallScreen ? size.width / 1 : size.width,
@@ -283,74 +355,5 @@ class _TabBarDelegate extends SliverPersistentHeaderDelegate {
   @override
   bool shouldRebuild(_TabBarDelegate oldDelegate) {
     return false;
-  }
-}
-
-class _LoadingProfile extends StatelessWidget {
-  const _LoadingProfile();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircularProgressIndicator(
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Loading profile...',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ErrorProfile extends StatelessWidget {
-  const _ErrorProfile();
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.error_outline,
-              size: 64,
-              color: Theme.of(context).colorScheme.error,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Error loading profile',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Please try again later',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withOpacity(0.7),
-                  ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

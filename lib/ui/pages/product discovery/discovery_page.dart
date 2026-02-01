@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../Data/fire_store_streams.dart';
 import '../../../Widgets/text_styles.dart';
@@ -11,6 +12,11 @@ import '../../../helpers/app_logger.dart';
 import '../../../helpers/localization_helper.dart';
 import 'components/discovery_filters.dart';
 import 'components/product_grid.dart';
+import '../../../Widgets/state_builders.dart';
+import '../../../Widgets/empty_states.dart';
+import '../../../helpers/error_mapper.dart';
+import '../../../helpers/streams_providers.dart';
+import '../../../Widgets/guidance_bar.dart';
 
 class DiscoveryPage extends ConsumerStatefulWidget {
   const DiscoveryPage({super.key});
@@ -21,29 +27,16 @@ class DiscoveryPage extends ConsumerStatefulWidget {
 
 class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
   final TextEditingController _searchController = TextEditingController();
-  Stream<QuerySnapshot<Map<String, dynamic>>>? _productStream;
-
-  // Filter states
-  String _selectedCategory = 'All';
-  RangeValues _priceRange = const RangeValues(0, 5000);
-  String _selectedLocation = 'All';
-  String _selectedSort = 'newest';
   bool _filtersExpanded = false;
-
-  static const _debounceDelay = Duration(milliseconds: 500);
   Timer? _debounceTimer;
 
   @override
   void initState() {
     super.initState();
-    // Start with all products
-    try {
-      _productStream = CloudStreams.getAllProducts();
-      AppLogger.debug('DiscoveryPage initialized with all products stream');
-    } catch (e) {
-      AppLogger.debug('Error initializing product stream: $e');
-      _productStream = null;
-    }
+    // Synchronize search controller with provider
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _searchController.text = ref.read(discoverySearchQueryProvider);
+    });
   }
 
   @override
@@ -53,90 +46,44 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
     super.dispose();
   }
 
-  void _clearSearch() {
-    setState(() {
-      _searchController.clear();
-      _productStream = CloudStreams.getAllProducts();
-    });
-  }
-
   void _onSearchChanged(String input) {
     _debounceTimer?.cancel();
-    if (input.isEmpty) {
-      setState(() => _productStream = CloudStreams.getAllProducts());
-      return;
-    }
-
-    _debounceTimer = Timer(_debounceDelay, () {
-      setState(() => _productStream = CloudStreams.getFilteredProducts(
-            searchQuery: input,
-            category: _selectedCategory,
-            priceRange: _priceRange,
-            location: _selectedLocation,
-          ));
-    });
-  }
-
-  void _onCategoryChanged(String category) {
-    setState(() {
-      _selectedCategory = category;
-    });
-    _applyFilters();
-  }
-
-  void _onPriceRangeChanged(RangeValues range) {
-    setState(() {
-      _priceRange = range;
-    });
-    _applyFilters();
-  }
-
-  void _onLocationChanged(String location) {
-    setState(() {
-      _selectedLocation = location;
-    });
-    _applyFilters();
-  }
-
-  void _onSortChanged(String sort) {
-    setState(() {
-      _selectedSort = sort;
-    });
-    _applyFilters();
-  }
-
-  void _applyFilters() {
-    setState(() {
-      if (_searchController.text.isNotEmpty) {
-        _productStream = CloudStreams.getFilteredProducts(
-          searchQuery: _searchController.text,
-          category: _selectedCategory,
-          priceRange: _priceRange,
-          location: _selectedLocation,
-        );
-      } else {
-        _productStream = CloudStreams.getFilteredProducts(
-          category: _selectedCategory,
-          priceRange: _priceRange,
-          location: _selectedLocation,
-        );
+    _debounceTimer = Timer(const Duration(milliseconds: 500), () {
+      if (mounted) {
+        ref.read(discoverySearchQueryProvider.notifier).state = input;
       }
     });
+    // Trigger local build to update clear button visibility
+    setState(() {});
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    ref.read(discoverySearchQueryProvider.notifier).state = '';
+    setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    final isSearching = _searchController.text.isNotEmpty;
-
-    AppLogger.debug(
-        'DiscoveryPage build - isSearching: $isSearching, productStream: ${_productStream != null}');
     final theme = Theme.of(context);
+    final productsAsync = ref.watch(discoveryProductsStreamProvider);
+    final searchQuery = ref.watch(discoverySearchQueryProvider);
+    final isSearching = searchQuery.isNotEmpty;
+
     return Scaffold(
       resizeToAvoidBottomInset: false,
-      backgroundColor: theme.colorScheme.background,
+      backgroundColor: theme.colorScheme.surface,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        toolbarHeight: MediaQuery.of(context).size.width < 600 ? 60 : 70,
         flexibleSpace: Padding(
-          padding: EdgeInsets.only(top: kIsWeb ? 10 : 30),
+          padding: EdgeInsets.only(
+            top: kIsWeb
+                ? 8
+                : (MediaQuery.of(context).size.width < 600 ? 24 : 30),
+            left: 12,
+            right: 12,
+          ),
           child: _buildSearchField(),
         ),
       ),
@@ -146,19 +93,69 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
         padding:
             EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
         child: Container(
-          color: theme.colorScheme.background,
+          color: theme.colorScheme.surface,
           child: Column(
             children: [
               // Expandable Filters
               _buildExpandableFilters(),
 
-              // Products - Now scrollable
+              // Shopping Guidance - Only show on larger screens
+              if (MediaQuery.of(context).size.width >= 600)
+                GuidanceBar(
+                  message:
+                      'Discover unique local stores nearby. Tip: Use filters to find exactly what you need.',
+                  icon: Icons.tips_and_updates_outlined,
+                  actionLabel: 'View Map',
+                  onAction: () => context.push('/NearMe'),
+                ),
+
+              // Products
               Expanded(
-                child: _productStream == null
-                    ? _buildErrorState('Unable to load products')
-                    : (isSearching
-                        ? _buildSearchResults()
-                        : _buildAllProducts()),
+                child: AsyncValueBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  value: productsAsync,
+                  data: (snapshot) {
+                    if (snapshot.docs.isEmpty) {
+                      return Center(
+                        child: EmptyStates.noFeedPosts(context),
+                      );
+                    }
+
+                    // Apply client-side search filtering (case-insensitive substring match)
+                    // Note: We also do this even if server-side filtering is partially implemented
+                    final query = searchQuery.toLowerCase();
+                    final filteredDocs = snapshot.docs.where((doc) {
+                      try {
+                        final data = doc.data();
+                        final name =
+                            (data['name'] ?? '').toString().toLowerCase();
+                        return name.contains(query);
+                      } catch (_) {
+                        return false;
+                      }
+                    }).toList();
+                    if (filteredDocs.isEmpty) {
+                      return Center(
+                        child: EmptyStates.noFeedPosts(context),
+                      );
+                    }
+
+                    // if (filteredDocs.isEmpty) {
+                    //   return _buildEmptyState();
+                    // }
+
+                    return ProductGrid(
+                      products: filteredDocs,
+                      ref: ref,
+                      priceRange: ref.watch(discoveryPriceRangeProvider),
+                      selectedLocation: ref.watch(discoveryLocationProvider),
+                      selectedSort: ref.watch(discoverySortProvider),
+                    );
+                  },
+                  error: (error, stack) => EmptyStates.noFeedPosts(
+                    context,
+                    onRetry: () => ref.refresh(discoveryProductsStreamProvider),
+                  ),
+                ),
               ),
             ],
           ),
@@ -170,29 +167,49 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
   Widget _buildSearchField() {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final isSmallScreen = MediaQuery.of(context).size.width < 600;
+
     return TextField(
       controller: _searchController,
       cursorColor: colorScheme.primary,
-      style: bodyMedium.copyWith(color: colorScheme.onSurface),
+      style: bodyMedium.copyWith(
+        color: colorScheme.onSurface,
+        fontSize: isSmallScreen ? 13 : 14,
+      ),
       decoration: InputDecoration(
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: isSmallScreen ? 12 : 16,
+          vertical: isSmallScreen ? 10 : 12,
+        ),
         hintText: ref.l(
             (localizations) => localizations.searchForProductsBrandsCategories),
-        hintStyle: bodyMedium.copyWith(color: colorScheme.onSurfaceVariant),
-        prefixIcon: Icon(Icons.search_outlined, color: colorScheme.primary),
+        hintStyle: bodyMedium.copyWith(
+          color: colorScheme.onSurfaceVariant,
+          fontSize: isSmallScreen ? 13 : 14,
+        ),
+        prefixIcon: Icon(
+          Icons.search_outlined,
+          color: colorScheme.primary,
+          size: isSmallScreen ? 20 : 24,
+        ),
         suffixIcon: _searchController.text.isNotEmpty
             ? IconButton(
-                icon: Icon(Icons.clear, color: colorScheme.onSurfaceVariant),
+                icon: Icon(
+                  Icons.clear,
+                  color: colorScheme.onSurfaceVariant,
+                  size: isSmallScreen ? 20 : 24,
+                ),
                 onPressed: _clearSearch,
+                padding: EdgeInsets.all(isSmallScreen ? 8 : 12),
+                constraints: const BoxConstraints(),
               )
             : null,
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(isSmallScreen ? 10 : 12),
           borderSide: BorderSide(color: colorScheme.outline),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(isSmallScreen ? 10 : 12),
           borderSide: BorderSide(color: colorScheme.primary, width: 2),
         ),
         filled: true,
@@ -205,6 +222,11 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
   Widget _buildExpandableFilters() {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final selectedCategory = ref.watch(discoveryCategoryProvider);
+    final selectedLocation = ref.watch(discoveryLocationProvider);
+    final priceRange = ref.watch(discoveryPriceRangeProvider);
+    final selectedSort = ref.watch(discoverySortProvider);
+
     return ExpansionTile(
       initiallyExpanded: _filtersExpanded,
       onExpansionChanged: (expanded) {
@@ -214,19 +236,27 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
       },
       title: Row(
         children: [
-          Icon(Icons.filter_list, color: colorScheme.primary),
-          const SizedBox(width: 8),
+          Icon(
+            Icons.filter_list,
+            color: colorScheme.primary,
+            size: MediaQuery.of(context).size.width < 600 ? 20 : 24,
+          ),
+          SizedBox(width: MediaQuery.of(context).size.width < 600 ? 6 : 8),
           Text(
             'Filters',
             style: headingSmall.copyWith(
               fontWeight: FontWeight.bold,
               color: colorScheme.onSurface,
+              fontSize: MediaQuery.of(context).size.width < 600 ? 15 : 16,
             ),
           ),
           const Spacer(),
-          if (_selectedCategory != 'All' || _selectedLocation != 'All')
+          if (selectedCategory != 'All' || selectedLocation != 'All')
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: EdgeInsets.symmetric(
+                horizontal: MediaQuery.of(context).size.width < 600 ? 6 : 8,
+                vertical: MediaQuery.of(context).size.width < 600 ? 3 : 4,
+              ),
               decoration: BoxDecoration(
                 color: colorScheme.primary,
                 borderRadius: BorderRadius.circular(12),
@@ -236,6 +266,7 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
                 style: bodySmall.copyWith(
                   color: colorScheme.onPrimary,
                   fontWeight: FontWeight.bold,
+                  fontSize: MediaQuery.of(context).size.width < 600 ? 10 : 11,
                 ),
               ),
             ),
@@ -243,148 +274,28 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
       ),
       children: [
         DiscoveryFilters(
-          selectedCategory: _selectedCategory,
-          priceRange: _priceRange,
-          selectedLocation: _selectedLocation,
-          selectedSort: _selectedSort,
-          onCategoryChanged: _onCategoryChanged,
-          onPriceRangeChanged: _onPriceRangeChanged,
-          onLocationChanged: _onLocationChanged,
-          onSortChanged: _onSortChanged,
+          selectedCategory: selectedCategory,
+          priceRange: priceRange,
+          selectedLocation: selectedLocation,
+          selectedSort: selectedSort,
+          onCategoryChanged: (cat) =>
+              ref.read(discoveryCategoryProvider.notifier).state = cat,
+          onPriceRangeChanged: (range) =>
+              ref.read(discoveryPriceRangeProvider.notifier).state = range,
+          onLocationChanged: (loc) =>
+              ref.read(discoveryLocationProvider.notifier).state = loc,
+          onSortChanged: (sort) =>
+              ref.read(discoverySortProvider.notifier).state = sort,
         ),
       ],
     );
   }
 
-  Widget _buildSearchResults() {
-    return Consumer(
-      builder: (context, ref, _) {
-        if (_productStream == null) {
-          return _buildErrorState('No product stream available');
-        }
-
-        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: _productStream,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              AppLogger.debug('Search StreamBuilder error: ${snapshot.error}');
-              return _buildErrorState(
-                  ref.l((localizations) => localizations.error));
-            }
-
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-
-            if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-              return _buildEmptyState();
-            }
-            // Apply client-side search filtering (case-insensitive substring match)
-            final query = _searchController.text.toLowerCase();
-            final filteredDocs = snapshot.data!.docs.where((doc) {
-              try {
-                final data = doc.data();
-                final name = (data['name'] ?? '').toString().toLowerCase();
-                return name.contains(query);
-              } catch (_) {
-                return false;
-              }
-            }).toList();
-
-            if (filteredDocs.isEmpty) {
-              return _buildEmptyState();
-            }
-
-            return ProductGrid(
-              products: filteredDocs,
-              ref: ref,
-              priceRange: _priceRange,
-              selectedLocation: _selectedLocation,
-              selectedSort: _selectedSort,
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildAllProducts() {
-    return Consumer(
-      builder: (context, ref, _) {
-        if (_productStream == null) {
-          return _buildErrorState('No product stream available');
-        }
-
-        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: _productStream,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              AppLogger.debug('StreamBuilder error: ${snapshot.error}');
-              return _buildErrorState(
-                  ref.l((localizations) => localizations.error));
-            }
-
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-
-            if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-              return _buildEmptyState();
-            }
-
-            return ProductGrid(
-              products: snapshot.data!.docs,
-              ref: ref,
-              priceRange: _priceRange,
-              selectedLocation: _selectedLocation,
-              selectedSort: _selectedSort,
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildErrorState(String message) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.error_outline, size: 48, color: colorScheme.error),
-          const SizedBox(height: 16),
-          Text(
-            message,
-            style: headingMedium.copyWith(
-              color: colorScheme.onSurface,
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildEmptyState() {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.search_off_outlined,
-              size: 48, color: colorScheme.onSurfaceVariant),
-          const SizedBox(height: 16),
-          Text(
-            'No products found',
-            style: headingMedium.copyWith(color: colorScheme.onSurface),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Try adjusting your search or filters',
-            style: bodyMedium.copyWith(color: colorScheme.onSurfaceVariant),
-          ),
-        ],
-      ),
+    final searchQuery = ref.watch(discoverySearchQueryProvider);
+    return EmptyStates.noSearchResults(
+      context,
+      query: searchQuery.isNotEmpty ? searchQuery : null,
     );
   }
 

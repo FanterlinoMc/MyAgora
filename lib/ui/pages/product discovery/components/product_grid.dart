@@ -4,6 +4,8 @@ import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../Widgets/card.dart';
+import '../../../../Widgets/spacing.dart';
 
 import '../../../../Data/fire_store_streams.dart';
 import '../../../../Data/firestore_service.dart';
@@ -11,77 +13,6 @@ import '../../../../Widgets/text_styles.dart';
 import '../../../../helpers/change_notifiiers.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../helpers/streams_providers.dart';
-
-class ResponsiveCard extends StatefulWidget {
-  final Widget child;
-  final VoidCallback? onTap;
-
-  const ResponsiveCard({super.key, required this.child, this.onTap});
-
-  @override
-  State<ResponsiveCard> createState() => _ResponsiveCardState();
-}
-
-class _ResponsiveCardState extends State<ResponsiveCard> {
-  bool _hovering = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return MouseRegion(
-      onEnter: (_) {
-        if (mounted) {
-          setState(() => _hovering = true);
-        }
-      },
-      onExit: (_) {
-        if (mounted) {
-          setState(() => _hovering = false);
-        }
-      },
-      child: Container(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color:
-                  theme.colorScheme.shadow.withOpacity(_hovering ? 0.15 : 0.08),
-              blurRadius: _hovering ? 20 : 10,
-              offset: const Offset(0, 4),
-            ),
-            if (_hovering)
-              BoxShadow(
-                color: theme.colorScheme.primary.withOpacity(0.1),
-                blurRadius: 15,
-                offset: const Offset(0, 2),
-              ),
-          ],
-          border: Border.all(
-            color: _hovering
-                ? theme.colorScheme.primary.withOpacity(0.4)
-                : theme.colorScheme.outline.withOpacity(0.08),
-            width: _hovering ? 2 : 1,
-          ),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            splashColor: theme.colorScheme.primary.withOpacity(0.15),
-            highlightColor: theme.colorScheme.primary.withOpacity(0.05),
-            onTap: widget.onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(5.0),
-              child: widget.child,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class ProductGrid extends ConsumerWidget {
   final List<DocumentSnapshot> products;
@@ -153,11 +84,11 @@ class ProductGrid extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              Icons.search_off_outlined,
-              size: 64,
+              Icons.search_off_rounded,
+              size: AppIconSize.xxlarge,
               color: Theme.of(context).colorScheme.outline,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpacing.base),
             Text(
               ref.l((localizations) =>
                   localizations.noProductsFound ?? 'No valid products found'),
@@ -215,7 +146,7 @@ class ProductGrid extends ConsumerWidget {
     final onSurface = theme.colorScheme.onSurface;
     return Padding(
       padding: const EdgeInsets.all(8.0),
-      child: ResponsiveCard(
+      child: CloudCard(
         onTap: () {
           final router = ref.read(cacheState);
           router.chanageCollectionName(storeId);
@@ -283,7 +214,7 @@ class ProductGrid extends ConsumerWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.local_offer,
+                              Icons.local_offer_rounded,
                               color: theme.colorScheme.onError,
                               size: _getOfferIconSize(size.width),
                             ),
@@ -337,7 +268,7 @@ class ProductGrid extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Icon(
-                          Icons.store_outlined,
+                          Icons.store_rounded,
                           size: _getIconSize(size.width),
                           color: theme.colorScheme.secondary,
                         ),
@@ -443,9 +374,9 @@ class ProductGrid extends ConsumerWidget {
               Stack(
                 children: [
                   Icon(
-                    Icons.shopping_cart,
+                    Icons.shopping_cart_rounded,
                     color: theme.colorScheme.onPrimary,
-                    size: 24,
+                    size: AppIconSize.medium,
                   ),
                   Positioned(
                     right: 0,
@@ -505,7 +436,7 @@ class ProductGrid extends ConsumerWidget {
               IconButton(
                 onPressed: () => _showClearCartDialog(context, ref),
                 icon: Icon(
-                  Icons.close,
+                  Icons.close_rounded,
                   color: theme.colorScheme.onPrimary,
                   size: 20,
                 ),
@@ -565,9 +496,9 @@ class ProductGrid extends ConsumerWidget {
           title: Row(
             children: [
               Icon(
-                Icons.remove_shopping_cart,
+                Icons.remove_shopping_cart_rounded,
                 color: theme.colorScheme.error,
-                size: 24,
+                size: AppIconSize.medium,
               ),
               const SizedBox(width: 8),
               Text(

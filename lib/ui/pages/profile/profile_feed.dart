@@ -1,9 +1,12 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../Models/shopping_feed_model.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
+import '../../../Widgets/state_builders.dart';
+import '../../../helpers/error_mapper.dart';
 import '../../categroise/views/enhanced_feed.dart';
 
 class ProfileFeed extends ConsumerWidget {
@@ -11,18 +14,30 @@ class ProfileFeed extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final store = ref.watch(getUserPost);
+    final storeAsync = ref.watch(getUserPost);
 
-    return store.when(
+    return AsyncValueSliverBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      value: storeAsync,
+      isEmpty: (snapshot) => snapshot.docs.isEmpty,
+      empty: () => SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.all(32.0),
+          child: Center(
+            child: Text(
+              ref.l((localizations) =>
+                  localizations.noPostsFound ?? 'No posts found'),
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ),
+        ),
+      ),
       data: (value) {
         final posts = value.docs
             .map((doc) => ShoppingFeedModel.fromMap(doc.data()))
             .toList();
-        if (posts.isEmpty) {
-          return SliverToBoxAdapter(
-              child: Text(ref.l((localizations) =>
-                  localizations.noPostsFound ?? 'No posts found')));
-        }
+
         return SliverList(
           delegate: SliverChildBuilderDelegate(
             (context, index) => EnhancedFeedPost(
@@ -34,15 +49,14 @@ class ProfileFeed extends ConsumerWidget {
           ),
         );
       },
-      loading: () => SliverToBoxAdapter(
-          child: Text(
-              ref.l((localizations) => localizations.loading ?? 'Loading...'))),
-      error: (error, _) => SliverToBoxAdapter(
-        child: Text(
-            ref
-                .l((localizations) => localizations.error ?? 'Error')
-                .replaceAll('{error}', error.toString()),
-            style: TextStyle(color: Theme.of(context).colorScheme.error)),
+      error: (error, stack) => SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: ErrorRetryWidget(
+            message: ErrorMapper.mapFirebaseException(error),
+            onRetry: () => ref.refresh(getUserPost),
+          ),
+        ),
       ),
     );
   }

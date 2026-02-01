@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:Myagoraz/Widgets/card.dart';
 import 'package:Myagoraz/Widgets/grid_delegate.dart';
 import 'package:Myagoraz/Widgets/text_styles.dart';
@@ -11,6 +12,11 @@ import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shimmer/shimmer.dart';
 
+import '../../../Widgets/state_builders.dart';
+import '../../../Widgets/empty_states.dart';
+import '../../../helpers/error_mapper.dart';
+import '../../../helpers/localization_helper.dart';
+
 class StoresView extends ConsumerWidget {
   const StoresView({super.key});
 
@@ -18,15 +24,18 @@ class StoresView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final stores = ref.watch(getStores);
 
-    return stores.when(
+    return AsyncValueBuilder<QuerySnapshot>(
+      value: stores,
+      isEmpty: (value) => snapshotToMapList(value).isEmpty,
+      empty: () => EmptyStates.noStores(context),
       data: (value) {
         final storeList = snapshotToMapList(value);
-        return storeList.isEmpty
-            ? const _EmptyStores()
-            : _StoreGrid(stores: storeList);
+        return _StoreGrid(stores: storeList);
       },
-      loading: () => const _LoadingStores(),
-      error: (_, __) => _ErrorView(onRefresh: () => ref.refresh(getProducts)),
+      error: (error, stack) => ErrorRetryWidget(
+        message: ErrorMapper.mapFirebaseException(error),
+        onRetry: () => ref.refresh(getStores),
+      ),
     );
   }
 }
@@ -184,56 +193,6 @@ class _StoreCard extends ConsumerWidget {
       context.push('/ProfileView');
     }
     ref.refresh(getProductDetail);
-  }
-}
-
-class _EmptyStores extends StatelessWidget {
-  const _EmptyStores();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.store_outlined,
-            size: 64,
-            color: Colors.grey[400],
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'No stores available in this category',
-            style: headingMedium,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LoadingStores extends StatelessWidget {
-  const _LoadingStores();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Center(child: CircularProgressIndicator());
-  }
-}
-
-class _ErrorView extends StatelessWidget {
-  final VoidCallback onRefresh;
-
-  const _ErrorView({required this.onRefresh});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: TextButton(
-        onPressed: onRefresh,
-        child: const Text('Refresh'),
-      ),
-    );
   }
 }
 

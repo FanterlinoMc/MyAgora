@@ -68,7 +68,7 @@ class ChangeUseModel {
 
   factory ChangeUseModel.fromMap(Map<String, dynamic> map) {
     return ChangeUseModel(
-      isUser: map['isStoreOwner'] ?? '',
+      isUser: map['isStoreOwner'] ?? false,
       // userName: map['userName'] ?? '',
       userId: map['userId'] ?? '',
       // email: map['email'] ?? '',
@@ -81,10 +81,3 @@ class ChangeUseModel {
   factory ChangeUseModel.fromJson(String source) =>
       ChangeUseModel.fromMap(json.decode(source));
 }
-
-
-
-
-
-
-

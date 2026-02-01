@@ -1,6 +1,3 @@
-
-
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -40,47 +37,46 @@ Future<void> main() async {
   // Initialize error handling for production
   ErrorHandler.initialize();
 
-  // Initialize mobile network helper for better connectivity detection
-  await MobileNetworkHelper().initialize();
-
-  // Initialize Firebase using the service
-  debugPrint('Starting Firebase initialization...');
-  await FirebaseService.initialize();
+  // Initialize Firebase and other services in parallel
+  debugPrint('Starting initialization...');
+  await Future.wait<void>(
+    [
+      FirebaseService.initialize(),
+      MobileNetworkHelper().initialize(),
+      LocalNotificationService().initialize(),
+    ],
+    eagerError: false,
+  );
   debugPrint(
-      'Firebase initialization completed. Status: ${FirebaseService.isInitialized}');
-
-  // Initialize local notification service
-  await LocalNotificationService().initialize();
+      'Initialization completed. Firebase: ${FirebaseService.isInitialized}');
 
   runApp(KeyboardVisibilityProvider(
     child: const ProviderScope(child: MyApp()),
   ));
 
   // After the app is running, prompt for notification permission and
-  // initialize Firebase Messaging only if the user grants permission.
-  // Use a short delay to let the UI settle and ensure navigator has a context.
-  kIsWeb
-      ? Future.microtask(() async {
-          await Future.delayed(const Duration(milliseconds: 500));
-          final ctx = appNavigatorKey.currentContext;
-          if (ctx != null) {
-            await LocalNotificationService().requestPermissionAndInitFcm(ctx);
-          }
-        })
-      : await Future.delayed(const Duration(milliseconds: 10));
+  // initialize Firebase Messaging in the background (non-blocking)
+  if (kIsWeb) {
+    Future.microtask(() async {
+      await Future.delayed(const Duration(milliseconds: 300));
+      final ctx = appNavigatorKey.currentContext;
+      if (ctx != null) {
+        await LocalNotificationService().requestPermissionAndInitFcm(ctx);
+      }
+    });
+  }
 
-  // Start in-app TopRanksWriter in non-production environments. This
-  // keeps ranking writes local for testing/development. Disable in
-  // production to avoid multiple writers running across clients.
+  // Start in-app TopRanksWriter in non-production environments in background
   if (AppConfig.enableTopRanksWriter) {
-    try {
-      final topRanksWriter = TopRanksWriter();
-      topRanksWriter.start();
-      // Keep reference if later shutdown is needed (not stored globally intentionally).
-      debugPrint('TopRanksWriter started (development mode)');
-    } catch (e) {
-      debugPrint('Failed to start TopRanksWriter: $e');
-    }
+    Future.microtask(() async {
+      try {
+        final topRanksWriter = TopRanksWriter();
+        topRanksWriter.start();
+        debugPrint('TopRanksWriter started (development mode)');
+      } catch (e) {
+        debugPrint('Failed to start TopRanksWriter: $e');
+      }
+    });
   }
 }
 
@@ -93,19 +89,22 @@ class MyApp extends ConsumerWidget {
     final currentLocale = ref.watch(languageProvider);
     final themeMode = ref.watch(themeProvider);
 
-    // Load cached route state on app startup
+    // Load cached route state on app startup (non-blocking)
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(cacheState.notifier).loadRouteSates();
+      // Load route state in background
+      Future.microtask(() => ref.read(cacheState.notifier).loadRouteSates());
 
       // Trigger ranking initialization in background
       // This calculates ranking scores for all stores
-      ref.read(initializeRankingsProvider);
+      Future.microtask(() => ref.read(initializeRankingsProvider));
     });
 
-    // Warm up deep link service so it starts listening on app start
+    // Warm up deep link service in background
     // (no-op if already initialized).
-    // ignore: unused_result
-    ref.read(deepLinkServiceProvider);
+    Future.microtask(() {
+      // ignore: unused_result
+      ref.read(deepLinkServiceProvider);
+    });
 
     return GestureDetector(
       onTap: () {
@@ -125,12 +124,101 @@ class MyApp extends ConsumerWidget {
           useMaterial3: true,
           colorSchemeSeed: appBarColor,
           brightness: Brightness.light,
-          appBarTheme: const AppBarTheme(centerTitle: true),
+          appBarTheme: const AppBarTheme(
+            centerTitle: true,
+            elevation: 0,
+          ),
+          // Enhanced button theme with modern radius
           elevatedButtonTheme: ElevatedButtonThemeData(
             style: ElevatedButton.styleFrom(
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30)),
+                borderRadius:
+                    BorderRadius.circular(12), // Modern, not pill-shaped
+              ),
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+              minimumSize: const Size(0, 48), // Accessibility
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.5,
+              ),
             ),
+          ),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+              minimumSize: const Size(0, 48),
+              side: BorderSide(
+                width: 1.5,
+                color: appBarColor.withOpacity(0.3),
+              ),
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ),
+          textButtonTheme: TextButtonThemeData(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          // Enhanced card theme with subtle border
+          cardTheme: CardThemeData(
+            elevation: 0,
+            clipBehavior: Clip.antiAlias,
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: Colors.black.withOpacity(0.08),
+                width: 1,
+              ),
+            ),
+          ),
+          // Input decoration theme
+          inputDecorationTheme: InputDecorationTheme(
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(
+                color: Colors.black.withOpacity(0.2),
+              ),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(
+                color: appBarColor,
+                width: 2,
+              ),
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 16,
+            ),
+          ),
+          // Dialog theme
+          dialogTheme: const DialogThemeData(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(16)),
+            ),
+            elevation: 8,
+          ),
+          // Bottom sheet theme
+          bottomSheetTheme: const BottomSheetThemeData(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
           ),
           textTheme: const TextTheme(),
           visualDensity: VisualDensity.adaptivePlatformDensity,
@@ -139,18 +227,109 @@ class MyApp extends ConsumerWidget {
           brightness: Brightness.dark,
           useMaterial3: true,
           colorSchemeSeed: appBarColor,
-          appBarTheme: const AppBarTheme(centerTitle: true),
+          appBarTheme: const AppBarTheme(
+            centerTitle: true,
+            elevation: 0,
+          ),
+          // Enhanced button theme for dark mode
           elevatedButtonTheme: ElevatedButtonThemeData(
             style: ElevatedButton.styleFrom(
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30)),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+              minimumSize: const Size(0, 48),
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.5,
+              ),
             ),
           ),
-          scaffoldBackgroundColor: const Color(0xFF121212),
-          cardColor: const Color(0xFF1E1E1E),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+              minimumSize: const Size(0, 48),
+              side: BorderSide(
+                width: 1.5,
+                color: Colors.white.withOpacity(0.3),
+              ),
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ),
+          textButtonTheme: TextButtonThemeData(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+              textStyle: const TextStyle(
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          // Enhanced card theme for dark mode
+          cardTheme: CardThemeData(
+            elevation: 0,
+            clipBehavior: Clip.antiAlias,
+            surfaceTintColor: Colors.transparent,
+            color: const Color(0xFF151A20), // Blue-grey, warmer
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: Colors.white.withOpacity(0.08),
+                width: 1,
+              ),
+            ),
+          ),
+          // Input decoration theme for dark mode
+          inputDecorationTheme: InputDecorationTheme(
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(
+                color: Colors.white.withOpacity(0.2),
+              ),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(
+                color: appBarColor.withOpacity(0.8),
+                width: 2,
+              ),
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 16,
+            ),
+          ),
+          // Dialog theme for dark mode
+          dialogTheme: const DialogThemeData(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(16)),
+            ),
+            elevation: 8,
+            backgroundColor: Color(0xFF151A20),
+          ),
+          // Bottom sheet theme for dark mode
+          bottomSheetTheme: const BottomSheetThemeData(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            backgroundColor: Color(0xFF151A20),
+          ),
+          scaffoldBackgroundColor: const Color(0xFF0A0E12), // Blue-tinted dark
+          cardColor: const Color(0xFF151A20), // Blue-grey
           textTheme: const TextTheme().apply(
-            bodyColor: Colors.white,
-            displayColor: Colors.white,
+            bodyColor: const Color(0xFFE8EDF2), // Softer white
+            displayColor: const Color(0xFFE8EDF2),
           ),
           visualDensity: VisualDensity.adaptivePlatformDensity,
         ),
@@ -203,7 +382,9 @@ class MyApp extends ConsumerWidget {
                         SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'You are offline. Some features may be unavailable.',
+                            AppLocalizations.of(context)
+                                    ?.offlineBannerMessage ??
+                                'You are offline. Some features may be unavailable.',
                             style: bodyLarge.copyWith(color: Colors.white),
                           ),
                         ),

@@ -35,11 +35,10 @@ class AppLogger {
   static void wtf(String message, [dynamic error, StackTrace? stackTrace]) {
     _logger.f(message, error: error, stackTrace: stackTrace);
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    error('NoSuchMethod: ${invocation.memberName}');
+    return super.noSuchMethod(invocation);
+  }
 }
-
-
-
-
-
-
-

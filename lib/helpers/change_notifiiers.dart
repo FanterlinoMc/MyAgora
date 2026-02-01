@@ -30,7 +30,6 @@ final productPro =
 final productTypePro = ChangeNotifierProvider<ProductProducttypProvider>(
     (ref) => ProductProducttypProvider());
 
-final isUserNotifer = ChangeNotifierProvider<UserPro>((ref) => UserPro());
 final isChangeUserNotifer =
     ChangeNotifierProvider<ChangeUserPro>((ref) => ChangeUserPro());
 

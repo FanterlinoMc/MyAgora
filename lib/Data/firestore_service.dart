@@ -1,9 +1,14 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:Myagoraz/Models/favorite_model.dart';
 import 'package:Myagoraz/Models/like_model.dart';
 import 'package:Myagoraz/Models/user.dart';
 import 'package:cache_manager/cache_manager.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 
 import '../../helpers/app_logger.dart';
 import '../Models/delivery_model.dart';
@@ -23,6 +28,11 @@ class FirestoreService {
   FirebaseAuth auth = FirebaseAuth.instance;
   final LocalNotificationService _notificationService =
       LocalNotificationService();
+
+  // Cache for user data to reduce Firestore queries
+  static final Map<String, Map<String, dynamic>> _userDataCache = {};
+  static final Map<String, int> _cacheTimestamps = {};
+  static const int _cacheDurationSeconds = 60;
 
   // Get current user uid dynamically
   String? get uid => auth.currentUser?.uid;
@@ -584,46 +594,91 @@ class FirestoreService {
 
 //* Users Collection
 
-  Future saveUser(UserModel userModel) async {
-    final String userId = userModel.userId;
-    return _db.collection('User').doc(userId).set(userModel.toMap());
-  }
-
   Future changeUser(ChangeUseModel userModel) async {
     final id = userModel.userId;
-    return _db.collection('ChangeUser').doc(id).set(userModel.toMap());
+    AppLogger.debug('FirestoreService.changeUser called');
+    AppLogger.debug('  - userId: $id');
+    AppLogger.debug('  - isStoreOwner: ${userModel.isUser}');
+    AppLogger.debug('  - Writing to: ChangeUser/$id');
+    AppLogger.debug('  - Data: ${userModel.toMap()}');
+
+    final result =
+        await _db.collection('ChangeUser').doc(id).set(userModel.toMap());
+
+    AppLogger.debug('  - ChangeUser document written successfully');
+    return result;
   }
 
   Future updateChangeuser(
     ChangeUseModel userModel,
     bool isUser,
   ) async {
-//    final id = userModel.userId;
-    String? userId = await ReadCache.getString(key: 'uid');
+    final id = userModel.userId ?? await ReadCache.getString(key: 'uid');
+    if (id == null) return;
     return _db
         .collection('ChangeUser')
-        .doc(userId)
-        .update({'isStoreOwner': isUser});
+        .doc(id)
+        .set({'isStoreOwner': isUser}, SetOptions(merge: true));
   }
 
-  /// Gets existing user data for validation and role switching
+  /// Gets existing user data for validation and role switching (with caching)
   Future<Map<String, dynamic>?> getChangeUserData(String userId) async {
     try {
+      // Check cache first
+      final cacheKey = 'changeUser_$userId';
+      if (_userDataCache.containsKey(cacheKey)) {
+        final cacheTime = _cacheTimestamps[cacheKey] ?? 0;
+        if (DateTime.now().millisecondsSinceEpoch - cacheTime <
+            (_cacheDurationSeconds * 1000)) {
+          return _userDataCache[cacheKey];
+        }
+      }
+
       final doc = await _db.collection('ChangeUser').doc(userId).get();
-      return doc.exists ? doc.data() : null;
+      if (doc.exists) {
+        final data = doc.data();
+        _userDataCache[cacheKey] = data ?? {};
+        _cacheTimestamps[cacheKey] = DateTime.now().millisecondsSinceEpoch;
+        return data;
+      }
+      return null;
     } catch (e) {
       return null;
     }
   }
 
-  /// Gets user profile data from User collection
+  /// Gets user profile data from User collection (with caching)
   Future<Map<String, dynamic>?> getUserData(String userId) async {
     try {
+      // Check cache first
+      final cacheKey = 'user_$userId';
+      if (_userDataCache.containsKey(cacheKey)) {
+        final cacheTime = _cacheTimestamps[cacheKey] ?? 0;
+        if (DateTime.now().millisecondsSinceEpoch - cacheTime <
+            (_cacheDurationSeconds * 1000)) {
+          return _userDataCache[cacheKey];
+        }
+      }
+
       final doc = await _db.collection('User').doc(userId).get();
-      return doc.exists ? doc.data() : null;
+      if (doc.exists) {
+        final data = doc.data();
+        _userDataCache[cacheKey] = data ?? {};
+        _cacheTimestamps[cacheKey] = DateTime.now().millisecondsSinceEpoch;
+        return data;
+      }
+      return null;
     } catch (e) {
       return null;
     }
+  }
+
+  /// Clear user data cache
+  static void clearUserDataCache(String userId) {
+    _userDataCache.remove('user_$userId');
+    _userDataCache.remove('changeUser_$userId');
+    _cacheTimestamps.remove('user_$userId');
+    _cacheTimestamps.remove('changeUser_$userId');
   }
 
   Future saveStore(StoreModel userStore) async {
@@ -1085,4 +1140,124 @@ class FirestoreService {
   //       .collection('Reviews')
   //       .snapshots();
   // }
+
+  /// Update user profile with name, phone, and profile picture.
+  /// This method performs image upload synchronously (awaited) so callers
+  /// have the `photoUrl` available after completion.
+  ///
+  /// Accepts either a `File` (`profileImage`) for mobile or `Uint8List`
+  /// (`profileImageBytes`) for web. If both provided, `profileImageBytes`
+  /// takes precedence.
+  Future<String?> updateUserProfile({
+    required String userId,
+    String? name,
+    String? phone,
+    File? profileImage,
+    Uint8List? profileImageBytes,
+    bool setProfileCompleted = false,
+    Map<String, dynamic>? extraData,
+    Function(double)? onProgress,
+  }) async {
+    try {
+      Map<String, dynamic> updateData = {
+        if (name != null) 'userName': name,
+        if (phone != null) 'phone': phone,
+        if (extraData != null) ...extraData,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+
+      // Handle Image: Upload once, compress before upload.
+      if (profileImageBytes != null || profileImage != null) {
+        try {
+          // Rule: Use predictable storage path: users/{uid}/profile.jpg
+          final Reference ref =
+              FirebaseStorage.instance.ref('users/$userId/profile.jpg');
+          UploadTask uploadTask;
+
+          if (profileImageBytes != null) {
+            uploadTask = ref.putData(
+              profileImageBytes,
+              SettableMetadata(contentType: 'image/jpeg'),
+            );
+          } else {
+            uploadTask = ref.putFile(profileImage!);
+          }
+
+          // Report progress
+          if (onProgress != null) {
+            uploadTask.snapshotEvents.listen((event) {
+              final progress =
+                  (event.bytesTransferred / event.totalBytes) * 100;
+              onProgress(progress);
+            });
+          }
+
+          final TaskSnapshot snapshot = await uploadTask;
+          final downloadUrl = await snapshot.ref.getDownloadURL();
+          updateData['photoUrl'] = downloadUrl;
+        } catch (e) {
+          AppLogger.error('Image upload failed: $e');
+          rethrow;
+        }
+      }
+
+      if (setProfileCompleted) {
+        updateData['profileCompleted'] = true;
+        // Rules say: Do NOT re-read Firestore after write. Write once only.
+        // We set createdAt only if it's likely a new user.
+        updateData['createdAt'] = FieldValue.serverTimestamp();
+      }
+
+      AppLogger.debug('FirestoreService.updateUserProfile called');
+      AppLogger.debug('  - userId: $userId');
+      AppLogger.debug('  - Writing to: User/$userId');
+      AppLogger.debug('  - Data: $updateData');
+
+      await _db.collection('User').doc(userId).set(
+            updateData,
+            SetOptions(merge: true),
+          );
+
+      AppLogger.debug('  - User document updated successfully');
+
+      // Also update Firebase Auth displayName (non-blocking)
+      if (auth.currentUser != null && name != null) {
+        unawaited(
+          auth.currentUser!.updateDisplayName(name).catchError((e) {
+            AppLogger.debug('Could not update Firebase Auth profile: $e');
+          }),
+        );
+      }
+    } catch (e) {
+      AppLogger.error('Error updating user profile: $e');
+      rethrow;
+    }
+    return null;
+  }
+
+  /// Get user profile document
+  Future<DocumentSnapshot<Map<String, dynamic>>> getUserProfile(
+    String userId,
+  ) async {
+    return await _db.collection('User').doc(userId).get();
+  }
+
+  /// Delete user profile picture
+  Future<void> deleteProfilePicture(String userId) async {
+    try {
+      // Delete from storage
+      await FirebaseStorage.instance
+          .ref('users/$userId/profile_picture')
+          .delete();
+
+      // Remove URL from Firestore
+      await _db.collection('User').doc(userId).update({
+        'photoUrl': FieldValue.delete(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      AppLogger.error('Failed to delete profile picture: $e');
+      rethrow;
+    }
+  }
 }

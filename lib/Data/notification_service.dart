@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_messaging/firebase_messaging.dart' as fcm;
 import 'package:uuid/uuid.dart';
 
@@ -113,6 +114,9 @@ class NotificationService {
         data: data,
         type: _getNotificationTypeFromData(data),
       );
+
+      // Notify the user through a haptic action
+      await HapticFeedback.heavyImpact();
     }
   }
 

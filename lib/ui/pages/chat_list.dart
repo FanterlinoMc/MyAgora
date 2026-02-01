@@ -9,87 +9,94 @@ import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/streams_providers.dart';
 
+import '../../Widgets/state_builders.dart';
+import '../../Widgets/empty_states.dart';
+import '../../helpers/error_mapper.dart';
+
 class ChatList extends ConsumerWidget {
   final dynamic senderInfo;
   const ChatList({super.key, this.senderInfo});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final chatState = ref.watch(messageList);
+    final route = ref.read(cacheState);
+
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
-      body: Consumer(builder: (context, ref, child) {
-        final chat = ref.watch(messageList);
-        final route = ref.read(cacheState);
-        return chat.when(
-          data: (QuerySnapshot value) {
-            return CustomScrollView(
-              slivers: [
-                AdaptiveSliverAppBar(
-                  title: Text(ref.l((localizations) =>
-                      localizations.chatList ?? 'Chat List')),
-                ),
-                SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (BuildContext context, int index) {
-                      return ListTile(
-                        onTap: () async {
-                          route.chanageRoomId(value.docs[index]['roomId']);
-                          route.chanageName(value.docs[index]['name']);
-                          route.chanageSenderId(value.docs[index]['senderId']);
-                          route.chanageIsMe(value.docs[index]['isMe']);
-                          route.chanageUserId(value.docs[index]['userId']);
-                          route.routeSates();
-                          if (context.mounted) {
-                            context.push('/ChatPage',
-                                extra: value.docs[index]['name']);
-                          }
-                        },
-                        leading: CircleAvatar(
-                          maxRadius: 20,
-                          minRadius: 15,
-                          backgroundImage: NetworkImage(
-                            value.docs[index]['isMe']
-                                ? value.docs[index]['photoUrl']
-                                : value.docs[index]['photoUrl'],
+      body: AsyncValueBuilder<QuerySnapshot>(
+        value: chatState,
+        isEmpty: (value) => value.docs.isEmpty,
+        empty: () => EmptyStates.noConversations(context),
+        data: (value) {
+          return CustomScrollView(
+            slivers: [
+              AdaptiveSliverAppBar(
+                automaticallyImplyLeading: false,
+                title: Text(ref.l(
+                    (localizations) => localizations.chatList ?? 'Chat List')),
+              ),
+              SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (BuildContext context, int index) {
+                    final doc = value.docs[index];
+                    final data = doc.data() as Map<String, dynamic>;
+                    final isMe = data['isMe'] ?? false;
+                    final photoUrl = data['photoUrl'] ?? '';
+                    final name = data['name'] ?? 'Store';
+                    final message = data['message'] ?? '';
+
+                    return ListTile(
+                      onTap: () async {
+                        route.chanageRoomId(data['roomId']);
+                        route.chanageName(name);
+                        route.chanageSenderId(data['senderId']);
+                        route.chanageIsMe(isMe);
+                        route.chanageUserId(data['userId']);
+                        route.routeSates();
+                        if (context.mounted) {
+                          context.push('/ChatPage', extra: name);
+                        }
+                      },
+                      leading: CircleAvatar(
+                        radius: 20,
+                        backgroundImage:
+                            photoUrl.isNotEmpty ? NetworkImage(photoUrl) : null,
+                        child:
+                            photoUrl.isEmpty ? const Icon(Icons.person) : null,
+                      ),
+                      title: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            style: bodyLarge.copyWith(
+                                color: Theme.of(context).colorScheme.onSurface),
                           ),
-                        ),
-                        title: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              value.docs[index]['isMe']
-                                  ? value.docs[index]['name']
-                                  : value.docs[index]['name'],
-                              style: bodyLarge.copyWith(
-                                  color:
-                                      Theme.of(context).colorScheme.onSurface),
-                            ),
-                            Text(
-                              value.docs[index]['message'],
-                              style: bodyMedium.copyWith(
-                                  color:
-                                      Theme.of(context).colorScheme.onSurface),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                    childCount: value.docs.length,
-                  ),
+                          Text(
+                            message,
+                            style: bodyMedium.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurface
+                                    .withOpacity(0.6)),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                  childCount: value.docs.length,
                 ),
-              ],
-            );
-          },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (value, stack) => Center(
-            child: Text(
-                ref.l((localizations) =>
-                    localizations.errorLoading ?? 'Error loading chats'),
-                style: headingMedium),
-          ),
-        );
-      }),
+              ),
+            ],
+          );
+        },
+        error: (error, stack) => ActionableErrorWidget(
+          error: error,
+          onRetry: () => ref.refresh(messageList),
+        ),
+      ),
     );
   }
 }

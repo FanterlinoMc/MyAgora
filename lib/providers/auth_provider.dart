@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -65,12 +66,19 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthUser>> {
     try {
       final uid = firebaseUser.uid;
 
-      // Get role data
-      final roleData = await _firestore.getChangeUserData(uid);
-      final isStoreOwner = roleData?['isStoreOwner'] ?? false;
+      // Fetch both role and user data in parallel to reduce total time
+      final results = await Future.wait<dynamic>(
+        [
+          _firestore.getChangeUserData(uid),
+          _firestore.getUserData(uid),
+        ],
+        eagerError: false,
+      );
 
-      // Get user data
-      final userData = await _firestore.getUserData(uid);
+      final roleData = results[0] as Map<String, dynamic>?;
+      var userData = results[1] as Map<String, dynamic>?;
+
+      final isStoreOwner = roleData?['isStoreOwner'] ?? false;
 
       final authUser = AuthUser(
         firebaseUser: firebaseUser,
@@ -86,32 +94,62 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthUser>> {
   }
 
   /// Sign in with Google
+  ///
+  /// On Web: Uses signInSilently() first (recommended approach to avoid deprecation warnings),
+  ///         then falls back to signIn() if needed
+  /// On Native: Uses standard signIn() flow
   Future<bool> signInWithGoogle() async {
     try {
       state = const AsyncValue.loading();
 
-      // Sign out first to show account picker
-      await _googleSignIn.signOut();
+      if (kIsWeb) {
+        // Web: Use Firebase Auth popup directly for more reliable ID tokens
+        // and to avoid deprecated google_sign_in plugin issues on web.
+        final googleProvider = GoogleAuthProvider();
+        googleProvider.setCustomParameters({'prompt': 'select_account'});
 
-      final googleUser = await _googleSignIn.signIn();
-      if (googleUser == null) {
-        // User cancelled sign-in
-        state = AsyncValue.data(AuthUser());
-        return false;
-      }
+        try {
+          final userCredential = await _auth.signInWithPopup(googleProvider);
+          final firebaseUser = userCredential.user;
 
-      final googleAuth = await googleUser.authentication;
-      final credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
-        idToken: googleAuth.idToken,
-      );
+          if (firebaseUser != null) {
+            await _loadUserData(firebaseUser);
+            return true;
+          }
+        } catch (e) {
+          // Handle web specific errors like popup blocked
+          debugPrint('Google Sign-In Web Error: $e');
+          if (e.toString().contains('popup-closed-by-user')) {
+            // User closed the popup, not a hard error
+            state = AsyncValue.data(AuthUser());
+            return false;
+          }
+          rethrow;
+        }
+      } else {
+        // Native platforms: Use standard flow
+        await _googleSignIn.signOut();
+        final googleUser = await _googleSignIn.signIn();
 
-      final userCredential = await _auth.signInWithCredential(credential);
-      final firebaseUser = userCredential.user;
+        if (googleUser == null) {
+          // User cancelled sign-in
+          state = AsyncValue.data(AuthUser());
+          return false;
+        }
 
-      if (firebaseUser != null) {
-        await _loadUserData(firebaseUser);
-        return true;
+        final googleAuth = await googleUser.authentication;
+        final credential = GoogleAuthProvider.credential(
+          accessToken: googleAuth.accessToken,
+          idToken: googleAuth.idToken,
+        );
+
+        final userCredential = await _auth.signInWithCredential(credential);
+        final firebaseUser = userCredential.user;
+
+        if (firebaseUser != null) {
+          await _loadUserData(firebaseUser);
+          return true;
+        }
       }
 
       state = AsyncValue.data(AuthUser());
@@ -161,6 +199,14 @@ class AuthNotifier extends StateNotifier<AsyncValue<AuthUser>> {
     } catch (e) {
       state = AsyncValue.error(e, StackTrace.current);
     }
+  }
+
+  /// Check if this is a new user (no role set yet)
+  bool get isNewUser {
+    final currentState = state;
+    if (currentState is! AsyncData) return false;
+    final authUser = currentState.value;
+    return authUser?.isAuthenticated == true && authUser?.isStoreOwner != true;
   }
 
   /// Refresh auth state

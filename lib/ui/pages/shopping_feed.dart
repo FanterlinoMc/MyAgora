@@ -1,5 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../Models/shopping_feed_model.dart';
 import '../../Widgets/text_styles.dart';
@@ -7,58 +9,80 @@ import '../../helpers/change_notifiiers.dart';
 import '../../helpers/streams_providers.dart';
 import '../categroise/views/enhanced_feed.dart';
 
-class ShoppingFeed extends StatelessWidget {
+import '../../Widgets/state_builders.dart';
+import '../../Widgets/empty_states.dart';
+import '../../helpers/error_mapper.dart';
+import '../../helpers/localization_helper.dart';
+import '../../Widgets/guidance_bar.dart';
+
+class ShoppingFeed extends ConsumerWidget {
   const ShoppingFeed({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      // Remove the appBar from Scaffold
-      // appBar:  const AdaptiveAppBar(
-      //   title: Text('Shopping Feed'),
-      // ),
-      body: Consumer(
-        builder: (context, ref, _) {
-          final store = ref.watch(getPosts);
-          final likeProviders = ref.watch(likeProvider.notifier);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final postsState = ref.watch(getPosts);
 
-          return store.when(
-            data: (value) {
-              final posts = value.docs
-                  .map((doc) => ShoppingFeedModel.fromMap(doc.data()))
-                  .toList();
-              return CustomScrollView(
-                slivers: [
-                  SliverAppBar(
-                    surfaceTintColor: Theme.of(context).colorScheme.surface,
-                    backgroundColor: Theme.of(context).colorScheme.surface,
-                    foregroundColor: Theme.of(context).colorScheme.surface,
-                    // expandedHeight: 80,
-                    floating: true,
-                    snap: true,
-                    pinned: false,
-                    elevation: 0,
-                    centerTitle: true,
-                    title: Text('Shopping Feed', style: headingSmall),
+    return Scaffold(
+      backgroundColor: theme.colorScheme.surface,
+      body: AsyncValueBuilder<QuerySnapshot>(
+        value: postsState,
+        data: (value) {
+          final posts = value.docs
+              .map((doc) =>
+                  ShoppingFeedModel.fromMap(doc.data() as Map<String, dynamic>))
+              .toList();
+
+          if (posts.isEmpty) {
+            return Center(
+              child: EmptyStates.noFeedPosts(context),
+            );
+          }
+
+          return CustomScrollView(
+            slivers: [
+              SliverAppBar(
+                automaticallyImplyLeading: false,
+                surfaceTintColor: theme.colorScheme.surface,
+                backgroundColor: theme.colorScheme.surface,
+                foregroundColor: theme.colorScheme.onSurface,
+                floating: true,
+                snap: true,
+                pinned: false,
+                elevation: 0,
+                centerTitle: true,
+                title: Text(
+                  ref.l((localizations) =>
+                      localizations.shoppingFeed ?? 'Agora Market'),
+                  style: headingSmall,
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: GuidanceBar(
+                  message:
+                      'Your personal shopping feed. Follow stores to see their latest posts and exclusive deals!',
+                  icon: Icons.auto_awesome_outlined,
+                  actionLabel: 'Explore',
+                  onAction: () => context.push('/Categories'),
+                ),
+              ),
+              SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => EnhancedFeedPost(
+                    post: posts[index],
+                    allPosts: posts,
+                    currentIndex: index,
                   ),
-                  SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) => EnhancedFeedPost(
-                        post: posts[index],
-                        allPosts: posts,
-                        currentIndex: index,
-                      ),
-                      childCount: posts.length,
-                    ),
-                  ),
-                ],
-              );
-            },
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, __) => const Center(child: Text('_ErrorView')),
+                  childCount: posts.length,
+                ),
+              ),
+            ],
           );
         },
+        error: (error, stack) => EmptyStates.noFeedPosts(
+          context,
+          onRetry: () => ref.refresh(getPosts),
+        ),
       ),
     );
   }

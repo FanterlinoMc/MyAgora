@@ -2,6 +2,7 @@ import 'package:Myagoraz/providers/cart_checkout_provider.dart';
 import 'package:Myagoraz/providers/store_porvider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../Data/fire_store_streams.dart';
@@ -249,32 +250,42 @@ final offersByProductProvider = StreamProvider.autoDispose
   return streams.getOffersByProduct(productId);
 });
 // final likeProviders = ChangeNotifierProvider<LikeProvider>((ref) {
-  // return LikeProvider();
+// return LikeProvider();
 // });
 //
 //
 //
 //
 
+// Discovery filter providers
+final discoverySearchQueryProvider = StateProvider<String>((ref) => '');
+final discoveryCategoryProvider = StateProvider<String>((ref) => 'All');
+final discoveryPriceRangeProvider =
+    StateProvider<RangeValues>((ref) => const RangeValues(0, 5000));
+final discoveryLocationProvider = StateProvider<String>((ref) => 'All');
+final discoverySortProvider = StateProvider<String>((ref) => 'newest');
 
+final discoveryProductsStreamProvider =
+    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+  final searchQuery = ref.watch(discoverySearchQueryProvider);
+  final category = ref.watch(discoveryCategoryProvider);
+  final priceRange = ref.watch(discoveryPriceRangeProvider);
+  final location = ref.watch(discoveryLocationProvider);
 
+  return CloudStreams.getFilteredProducts(
+    searchQuery: searchQuery.isEmpty ? null : searchQuery,
+    category: category,
+    priceRange: priceRange,
+    location: location,
+  );
+});
 
+final allProductsStreamProvider =
+    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+  return CloudStreams.getAllProducts();
+});
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+final allStoresLocationsProvider =
+    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+  return CloudStreams.getStoreLocations();
+});

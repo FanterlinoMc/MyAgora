@@ -20,10 +20,20 @@ class SettingsPage extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
-      appBar: AppBar(title: Text(ref.l((l) => l.settings) ?? 'Settings')),
+      appBar: AppBar(
+        title: Text(ref.l((l) => l.settings) ?? 'Settings'),
+        automaticallyImplyLeading: false,
+      ),
       body: ListView(
         children: [
           const SizedBox(height: 8),
+          ListTile(
+            leading: const Icon(Icons.person_outline_rounded),
+            title: Text(ref.l((l) => l.editProfile) ?? 'Edit Profile'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => context.push('/EditProfilePage'),
+          ),
+          const Divider(height: 0),
           ListTile(
             title: Text(ref.l((l) => l.theme) ?? 'Theme'),
             subtitle: Text(_themeModeLabel(themeMode, ref)),

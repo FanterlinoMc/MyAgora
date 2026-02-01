@@ -93,7 +93,7 @@ class DetailPage extends ConsumerWidget {
                   child: CustomScrollView(
                     slivers: [
                       SliverAppBar(
-                        leading: SizedBox.shrink(),
+                        automaticallyImplyLeading: false,
                         pinned: true,
                         expandedHeight:
                             MediaQuery.of(context).size.height * 0.52,

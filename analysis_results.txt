@@ -1,0 +1,143 @@
+Analyzing 7 items...                                            
+
+  error - The getter 'commentsComingSoon' isn't defined for the type 'AppLocalizations' - lib\ui\categroise\views\enhanced_feed.dart:1619:50 - undefined_getter
+  error - The getter 'shareComingSoon' isn't defined for the type 'AppLocalizations' - lib\ui\categroise\views\enhanced_feed.dart:1626:60 - undefined_getter
+  error - The getter 'liked' isn't defined for the type 'AppLocalizations' - lib\ui\categroise\views\enhanced_feed.dart:2522:48 - undefined_getter
+  error - The getter 'commentsComingSoon' isn't defined for the type 'AppLocalizations' - lib\ui\categroise\views\enhanced_feed.dart:2539:48 - undefined_getter
+  error - The getter 'shareComingSoon' isn't defined for the type 'AppLocalizations' - lib\ui\categroise\views\enhanced_feed.dart:2556:48 - undefined_getter
+  error - The getter 'moreOptionsComingSoon' isn't defined for the type 'AppLocalizations' - lib\ui\categroise\views\enhanced_feed.dart:2574:48 - undefined_getter
+  error - The getter 'pleaseEnterYourName' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:95:53 - undefined_getter
+  error - The getter 'pleaseEnterYourPhoneNumber' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:98:53 - undefined_getter
+  error - The getter 'pleaseEnterYourDeliveryAddress' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:105:47 - undefined_getter
+  error - The getter 'userNotAuthenticated' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:114:53 - undefined_getter
+  error - The getter 'orderPlacedSuccessfully' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:156:54 - undefined_getter
+  error - The getter 'orderPlacedSuccessfullyWithNumber' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:165:37 - undefined_getter
+  error - The getter 'item' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:169:89 - undefined_getter
+  error - The getter 'items' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:169:136 - undefined_getter
+  error - The getter 'totalAmountEGP' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:172:55 - undefined_getter
+  error - The getter 'noCheckoutDataFound' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:227:50 - undefined_getter
+  error - The getter 'youHaveAlreadyPlacedOrderForProduct' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:249:25 - undefined_getter
+  error - The getter 'failedToPlaceOrder' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:278:50 - undefined_getter
+  error - The getter 'failedToPlaceOrder' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:385:52 - undefined_getter
+  error - The getter 'errorPlacingOrder' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:390:50 - undefined_getter
+  error - The getter 'gettingCurrentLocation' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:448:56 - undefined_getter
+  error - The getter 'locationFound' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:468:57 - undefined_getter
+  error - The getter 'failedToGetLocation' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:482:57 - undefined_getter
+  error - The getter 'deliveryInformation' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:526:56 - undefined_getter
+  error - The getter 'distanceLabel' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:537:54 - undefined_getter
+  error - The getter 'deliveryFeeLabel' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:540:52 - undefined_getter
+  error - The getter 'enterYourName' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:579:53 - undefined_getter
+  error - The getter 'nameIsRequired' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:582:52 - undefined_getter
+  error - The getter 'name' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:587:61 - undefined_getter
+  error - The getter 'pleaseEnterYourName' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:589:56 - undefined_getter
+  error - The getter 'enterYourPhoneNumber' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:601:53 - undefined_getter
+  error - The getter 'phoneNumber' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:606:63 - undefined_getter
+  error - The getter 'checkOutTitle' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:617:60 - undefined_getter
+  error - The getter 'products' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:643:69 - undefined_getter
+  error - The getter 'confirm' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:657:69 - undefined_getter
+  error - The getter 'confirmOrder' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:668:66 - undefined_getter
+  error - The getter 'itemsOrder' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:722:47 - undefined_getter
+  error - The getter 'singleItemOrder' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:726:61 - undefined_getter
+  error - The getter 'enterYourDeliveryAddress' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:734:55 - undefined_getter
+  error - The getter 'enterYourCompleteAddress' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:745:54 - undefined_getter
+  error - The getter 'clearAddress' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:770:67 - undefined_getter
+  error - The getter 'useCurrentLocation' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:778:43 - undefined_getter
+  error - The getter 'pleaseEnterYourAddress' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:789:56 - undefined_getter
+  error - The getter 'totalAmountEGP' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:840:49 - undefined_getter
+  error - The getter 'totalAmountEGP' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:852:59 - undefined_getter
+  error - The getter 'pleaseCompleteFollowingSteps' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:867:50 - undefined_getter
+  error - The getter 'orderSummary' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:873:53 - undefined_getter
+  error - The getter 'productPrice' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:883:56 - undefined_getter
+  error - The getter 'deliveryFee' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:892:52 - undefined_getter
+  error - The getter 'distance' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:898:52 - undefined_getter
+  error - The getter 'deliveryFee' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:904:52 - undefined_getter
+  error - The getter 'totalAmount' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\checkout.dart:912:50 - undefined_getter
+  error - The getter 'cardHolderName' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_payment.dart:43:31 - undefined_getter
+  error - The getter 'pleaseEnterCardHolderName' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_payment.dart:58:33 - undefined_getter
+  error - The getter 'cardNumber' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_payment.dart:70:50 - undefined_getter
+  error - The getter 'pleaseEnterCardNumber' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_payment.dart:86:33 - undefined_getter
+  error - The getter 'validUntil' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_payment.dart:102:37 - undefined_getter
+  error - The getter 'pleaseEnterExpiryDate' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_payment.dart:118:39 - undefined_getter
+  error - The getter 'cvc' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_payment.dart:133:62 - undefined_getter
+  error - The getter 'pleaseEnterCvc' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_payment.dart:149:39 - undefined_getter
+  error - The getter 'saveCardDataForFuturePayments' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_payment.dart:164:35 - undefined_getter
+  error - The getter 'personalInformation' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_shipping.dart:31:37 - undefined_getter
+  error - The getter 'fullName' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_shipping.dart:39:56 - undefined_getter
+  error - The getter 'pleaseEnterYourName' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_shipping.dart:48:39 - undefined_getter
+  error - The getter 'phoneNumber' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_shipping.dart:58:37 - undefined_getter
+  error - The getter 'pleaseEnterYourPhoneNumber' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_shipping.dart:68:39 - undefined_getter
+  error - The getter 'deliveryAddress' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_shipping.dart:86:37 - undefined_getter
+  error - The getter 'enterYourCompleteAddress' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_shipping.dart:93:37 - undefined_getter
+  error - The getter 'pleaseEnterYourAddress' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_shipping.dart:150:39 - undefined_getter
+  error - The getter 'viewOnMap' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_shipping.dart:177:35 - undefined_getter
+  error - The getter 'confirmedAddress' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_shipping.dart:202:51 - undefined_getter
+  error - The getter 'estimatedDistance' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_shipping.dart:222:53 - undefined_getter
+  error - The getter 'deliveryFee' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\checkout_shipping.dart:238:53 - undefined_getter
+  error - The getter 'orderSummary' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\show_order_summary.dart:64:59 - undefined_getter
+  error - The getter 'proceedToConfirm' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\show_order_summary.dart:86:60 - undefined_getter
+  error - The getter 'noProductsFound' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\show_order_summary.dart:123:54 - undefined_getter
+  error - The getter 'productPriceLabel' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\show_order_summary.dart:139:56 - undefined_getter
+  error - The getter 'deliveryFee' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\show_order_summary.dart:144:56 - undefined_getter
+  error - The getter 'totalAmount' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\show_order_summary.dart:150:56 - undefined_getter
+  error - The getter 'errorLoadingProductPrice' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\show_order_summary.dart:161:50 - undefined_getter
+  error - The getter 'deliveryFee' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\show_order_summary.dart:186:50 - undefined_getter
+  error - The getter 'totalAmount' isn't defined for the type 'AppLocalizations' - lib\ui\checkout\widgets\show_order_summary.dart:192:50 - undefined_getter
+  error - The getter 'notificationTest' isn't defined for the type 'AppLocalizations' - lib\ui\pages\notification_test_page.dart:19:27 - undefined_getter
+  error - The getter 'localNotificationSystemTest' isn't defined for the type 'AppLocalizations' - lib\ui\pages\notification_test_page.dart:30:33 - undefined_getter
+  error - The getter 'loggedInAs' isn't defined for the type 'AppLocalizations' - lib\ui\pages\notification_test_page.dart:43:39 - undefined_getter
+  error - The getter 'testNewOrderNotification' isn't defined for the type 'AppLocalizations' - lib\ui\pages\notification_test_page.dart:56:33 - undefined_getter
+  error - The getter 'testNewMessageNotification' isn't defined for the type 'AppLocalizations' - lib\ui\pages\notification_test_page.dart:70:33 - undefined_getter
+  error - The getter 'testOrderStatusUpdate' isn't defined for the type 'AppLocalizations' - lib\ui\pages\notification_test_page.dart:84:33 - undefined_getter
+  error - The getter 'instructions' isn't defined for the type 'AppLocalizations' - lib\ui\pages\notification_test_page.dart:96:33 - undefined_getter
+  error - The getter 'tapAnyTestButton' isn't defined for the type 'AppLocalizations' - lib\ui\pages\notification_test_page.dart:104:57 - undefined_getter
+  error - The getter 'checkDeviceForNotification' isn't defined for the type 'AppLocalizations' - lib\ui\pages\notification_test_page.dart:105:57 - undefined_getter
+  error - The getter 'tapNotificationToTestNavigation' isn't defined for the type 'AppLocalizations' - lib\ui\pages\notification_test_page.dart:106:57 - undefined_getter
+  error - The getter 'notificationsSavedToFirestore' isn't defined for the type 'AppLocalizations' - lib\ui\pages\notification_test_page.dart:107:57 - undefined_getter
+  error - The getter 'pleaseLogInToTestNotifications' isn't defined for the type 'AppLocalizations' - lib\ui\pages\notification_test_page.dart:124:29 - undefined_getter
+  error - The getter 'newOrderNotificationSent' isn't defined for the type 'AppLocalizations' - lib\ui\pages\notification_test_page.dart:141:29 - undefined_getter
+  error - The getter 'pleaseLogInToTestNotifications' isn't defined for the type 'AppLocalizations' - lib\ui\pages\notification_test_page.dart:157:29 - undefined_getter
+  error - The getter 'newMessageNotificationSent' isn't defined for the type 'AppLocalizations' - lib\ui\pages\notification_test_page.dart:174:29 - undefined_getter
+  error - The getter 'pleaseLogInToTestNotifications' isn't defined for the type 'AppLocalizations' - lib\ui\pages\notification_test_page.dart:190:29 - undefined_getter
+  error - The getter 'orderStatusUpdateNotificationSent' isn't defined for the type 'AppLocalizations' - lib\ui\pages\notification_test_page.dart:207:29 - undefined_getter
+  error - The getter 'noProductsFound' isn't defined for the type 'AppLocalizations' - lib\ui\pages\product discovery\components\product_grid.dart:163:33 - undefined_getter
+  error - The getter 'addToCart' isn't defined for the type 'AppLocalizations' - lib\ui\pages\product discovery\components\product_grid.dart:389:60 - undefined_getter
+  error - The getter 'noStoresFound' isn't defined for the type 'AppLocalizations' - lib\ui\pages\product discovery\components\store_carousel.dart:24:33 - undefined_getter
+  error - Undefined name 'discoverySearchQueryProvider' - lib\ui\pages\product discovery\discovery_page.dart:34:41 - undefined_identifier
+  error - Undefined name 'discoverySearchQueryProvider' - lib\ui\pages\product discovery\discovery_page.dart:49:18 - undefined_identifier
+  error - Undefined name 'discoverySearchQueryProvider' - lib\ui\pages\product discovery\discovery_page.dart:58:14 - undefined_identifier
+  error - Undefined name 'discoveryProductsStreamProvider' - lib\ui\pages\product discovery\discovery_page.dart:65:37 - undefined_identifier
+  error - Undefined name 'discoverySearchQueryProvider' - lib\ui\pages\product discovery\discovery_page.dart:66:35 - undefined_identifier
+  error - Undefined name 'discoveryPriceRangeProvider' - lib\ui\pages\product discovery\discovery_page.dart:120:45 - undefined_identifier
+  error - Undefined name 'discoveryLocationProvider' - lib\ui\pages\product discovery\discovery_page.dart:121:51 - undefined_identifier
+  error - Undefined name 'discoverySortProvider' - lib\ui\pages\product discovery\discovery_page.dart:122:47 - undefined_identifier
+  error - Undefined name 'ErrorMapper' - lib\ui\pages\product discovery\discovery_page.dart:126:30 - undefined_identifier
+  error - Undefined name 'discoveryProductsStreamProvider' - lib\ui\pages\product discovery\discovery_page.dart:127:48 - undefined_identifier
+  error - Undefined name 'discoveryCategoryProvider' - lib\ui\pages\product discovery\discovery_page.dart:176:40 - undefined_identifier
+  error - Undefined name 'discoveryLocationProvider' - lib\ui\pages\product discovery\discovery_page.dart:177:40 - undefined_identifier
+  error - Undefined name 'discoveryPriceRangeProvider' - lib\ui\pages\product discovery\discovery_page.dart:178:34 - undefined_identifier
+  error - Undefined name 'discoverySortProvider' - lib\ui\pages\product discovery\discovery_page.dart:179:36 - undefined_identifier
+  error - Undefined name 'discoveryCategoryProvider' - lib\ui\pages\product discovery\discovery_page.dart:224:24 - undefined_identifier
+  error - Undefined name 'discoveryPriceRangeProvider' - lib\ui\pages\product discovery\discovery_page.dart:226:24 - undefined_identifier
+  error - Undefined name 'discoveryLocationProvider' - lib\ui\pages\product discovery\discovery_page.dart:228:24 - undefined_identifier
+  error - Undefined name 'discoverySortProvider' - lib\ui\pages\product discovery\discovery_page.dart:230:24 - undefined_identifier
+  error - Undefined name 'discoverySearchQueryProvider' - lib\ui\pages\product discovery\discovery_page.dart:237:35 - undefined_identifier
+  error - The getter 'about' isn't defined for the type 'AppLocalizations' - lib\ui\pages\profile\info_cloumn.dart:36:57 - undefined_getter
+  error - The name 'QuerySnapshot' isn't a type, so it can't be used as a type argument - lib\ui\pages\profile\profile_feed.dart:18:36 - non_type_as_type_argument
+  error - The property 'docs' can't be unconditionally accessed because the receiver can be 'null' - lib\ui\pages\profile\profile_feed.dart:20:39 - unchecked_use_of_nullable_value
+  error - The property 'docs' can't be unconditionally accessed because the receiver can be 'null' - lib\ui\pages\profile\profile_feed.dart:36:29 - unchecked_use_of_nullable_value
+  error - The getter 'share' isn't defined for the type 'AppLocalizations' - lib\ui\pages\profile\profile_radio.dart:50:61 - undefined_getter
+  error - The getter 'about' isn't defined for the type 'AppLocalizations' - lib\ui\pages\profile\profile_radio.dart:71:59 - undefined_getter
+  error - The getter 'noAboutInfoAvailable' isn't defined for the type 'AppLocalizations' - lib\ui\pages\profile\profile_radio.dart:85:45 - undefined_getter
+  error - The getter 'noAboutInfoAvailable' isn't defined for the type 'AppLocalizations' - lib\ui\pages\profile\profile_radio.dart:86:51 - undefined_getter
+  error - The getter 'about' isn't defined for the type 'AppLocalizations' - lib\ui\pages\profile\profile_radio.dart:96:74 - undefined_getter
+  error - The getter 'review' isn't defined for the type 'AppLocalizations' - lib\ui\pages\profile\profile_textrow.dart:47:60 - undefined_getter
+  error - The getter 'location' isn't defined for the type 'AppLocalizations' - lib\ui\pages\profile\profile_textrow.dart:57:57 - undefined_getter
+   info - The file name 'product_Row_View.dart' isn't a lower_case_with_underscores identifier - lib\ui\pages\stoerviews\product_Row_View.dart:1:1 - file_names
+  error - The getter 'review' isn't defined for the type 'AppLocalizations' - lib\ui\pages\stoerviews\product_text_view.dart:36:59 - undefined_getter
+  error - The getter 'location' isn't defined for the type 'AppLocalizations' - lib\ui\pages\stoerviews\product_text_view.dart:43:59 - undefined_getter
+  error - The getter 'order' isn't defined for the type 'AppLocalizations' - lib\ui\pages\user\orders.dart:64:71 - undefined_getter
+  error - The getter 'from' isn't defined for the type 'AppLocalizations' - lib\ui\pages\user\orders.dart:118:81 - undefined_getter
+  error - The getter 'deliveryTo' isn't defined for the type 'AppLocalizations' - lib\ui\pages\user\orders.dart:143:47 - undefined_getter
+  error - The getter 'trackOrder' isn't defined for the type 'AppLocalizations' - lib\ui\pages\user\orders.dart:171:47 - undefined_getter
+  error - The getter 'details' isn't defined for the type 'AppLocalizations' - lib\ui\pages\user\orders.dart:189:51 - undefined_getter
+

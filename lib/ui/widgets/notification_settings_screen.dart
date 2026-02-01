@@ -13,7 +13,8 @@ class NotificationSettingsScreen extends ConsumerWidget {
     final settings = ref.watch(notificationSettingsProvider);
     final preferences = ref.watch(notificationPreferencesProvider);
 
-    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         title: Text(ref.l((localizations) =>
             localizations.notificationSettings ?? 'Notification Settings')),
@@ -40,11 +41,19 @@ class NotificationSettingsScreen extends ConsumerWidget {
                         localizations.orderNotifications ??
                         'Order Notifications')),
                 SwitchListTile(
-                  title: Text(ref.l((localizations) =>
-                      localizations.newOrders ?? 'New Orders')),
-                  subtitle: Text(ref.l((localizations) =>
-                      localizations.newOrdersSubtitle ??
-                      'Get notified when customers place new orders')),
+                  title: Text(
+                      ref.l((localizations) =>
+                          localizations.newOrders ?? 'New Orders'),
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface)),
+                  subtitle: Text(
+                      ref.l((localizations) =>
+                          localizations.newOrdersSubtitle ??
+                          'Get notified when customers place new orders'),
+                      style: TextStyle(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.grey[400]
+                              : Colors.grey[600])),
                   value: preferences.hasNewOrderNotifications,
                   onChanged: (value) {
                     settingsNotifier.toggleNotificationType(
@@ -54,12 +63,20 @@ class NotificationSettingsScreen extends ConsumerWidget {
                   },
                 ),
                 SwitchListTile(
-                  title: Text(ref.l((localizations) =>
-                      localizations.orderStatusUpdates ??
-                      'Order Status Updates')),
-                  subtitle: Text(ref.l((localizations) =>
-                      localizations.orderStatusUpdatesSubtitle ??
-                      'Get notified when order status changes')),
+                  title: Text(
+                      ref.l((localizations) =>
+                          localizations.orderStatusUpdates ??
+                          'Order Status Updates'),
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface)),
+                  subtitle: Text(
+                      ref.l((localizations) =>
+                          localizations.orderStatusUpdatesSubtitle ??
+                          'Get notified when order status changes'),
+                      style: TextStyle(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.grey[400]
+                              : Colors.grey[600])),
                   value: preferences.hasOrderStatusNotifications,
                   onChanged: (value) {
                     settingsNotifier.toggleNotificationType(
@@ -74,11 +91,19 @@ class NotificationSettingsScreen extends ConsumerWidget {
                     ref.l((localizations) =>
                         localizations.communication ?? 'Communication')),
                 SwitchListTile(
-                  title: Text(ref.l((localizations) =>
-                      localizations.newMessages ?? 'New Messages')),
-                  subtitle: Text(ref.l((localizations) =>
-                      localizations.newMessagesSubtitle ??
-                      'Get notified when you receive new messages')),
+                  title: Text(
+                      ref.l((localizations) =>
+                          localizations.newMessages ?? 'New Messages'),
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface)),
+                  subtitle: Text(
+                      ref.l((localizations) =>
+                          localizations.newMessagesSubtitle ??
+                          'Get notified when you receive new messages'),
+                      style: TextStyle(
+                          color: Theme.of(context).brightness == Brightness.dark
+                              ? Colors.grey[400]
+                              : Colors.grey[600])),
                   value: preferences.hasNewMessageNotifications,
                   onChanged: (value) {
                     settingsNotifier.toggleNotificationType(
@@ -94,11 +119,20 @@ class NotificationSettingsScreen extends ConsumerWidget {
                         localizations.summaryNotifications ??
                         'Summary Notifications')),
                 SwitchListTile(
-                  title: Text(ref.l((localizations) =>
-                      localizations.dailySummary ?? 'Daily Summary')),
-                  subtitle: Text(ref.l((localizations) =>
-                      localizations.dailySummarySubtitle ??
-                      'Get a daily summary of your activities')),
+                  title: Text(
+                      ref.l((localizations) =>
+                          localizations.dailySummary ?? 'Daily Summary'),
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface)),
+                  subtitle: Text(
+                      ref.l((localizations) =>
+                          localizations.dailySummarySubtitle ??
+                          'Get a daily summary of your activities'),
+                      style: TextStyle(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withOpacity(0.6))),
                   value: preferences.hasDailySummaryNotifications,
                   onChanged: (value) {
                     settingsNotifier.toggleNotificationType(
@@ -110,26 +144,45 @@ class NotificationSettingsScreen extends ConsumerWidget {
                 const Divider(),
                 _buildSectionHeader(
                     ref,
-                    ref.l((localizations) =>
-                        localizations.notificationPreferences ??
-                        'Notification Preferences')),
+                    ref.l(
+                      (localizations) =>
+                          localizations.notificationPreferences ??
+                          'Notification Preferences',
+                    )),
                 SwitchListTile(
                   title: Text(
-                      ref.l((localizations) => localizations.sound ?? 'Sound')),
-                  subtitle: Text(ref.l((localizations) =>
-                      localizations.soundSubtitle ??
-                      'Play sound for notifications')),
+                      ref.l((localizations) => localizations.sound ?? 'Sound'),
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface)),
+                  subtitle: Text(
+                      ref.l((localizations) =>
+                          localizations.soundSubtitle ??
+                          'Play sound for notifications'),
+                      style: TextStyle(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withOpacity(0.6))),
                   value: preferences.hasSoundEnabled,
                   onChanged: (value) {
                     settingsNotifier.toggleSound(value);
                   },
                 ),
                 SwitchListTile(
-                  title: Text(ref.l((localizations) =>
-                      localizations.vibration ?? 'Vibration')),
-                  subtitle: Text(ref.l((localizations) =>
-                      localizations.vibrationSubtitle ??
-                      'Vibrate for notifications')),
+                  title: Text(
+                      ref.l((localizations) =>
+                          localizations.vibration ?? 'Vibration'),
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface)),
+                  subtitle: Text(
+                      ref.l((localizations) =>
+                          localizations.vibrationSubtitle ??
+                          'Vibrate for notifications'),
+                      style: TextStyle(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onSurface
+                              .withOpacity(0.6))),
                   value: preferences.hasVibrationEnabled,
                   onChanged: (value) {
                     settingsNotifier.toggleVibration(value);
@@ -149,14 +202,16 @@ class NotificationSettingsScreen extends ConsumerWidget {
   }
 
   Widget _buildSectionHeader(WidgetRef ref, String title) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: Colors.blue,
+    return Builder(
+      builder: (context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+        child: Text(
+          title,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: Theme.of(context).colorScheme.primary,
+          ),
         ),
       ),
     );

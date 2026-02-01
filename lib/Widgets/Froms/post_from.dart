@@ -415,6 +415,12 @@ class _ProductState extends State<AddPost> {
                                           _uploadedVideoUrl ?? '');
                                       post.savePost();
 
+                                      // Clear local cache after successful upload and save
+                                      if (_cachedMediaPath != null) {
+                                        await MediaUploaderHelper.clearCache(
+                                            _cachedMediaPath!);
+                                      }
+
                                       _showFeedback(
                                         context,
                                         ref.l((l) =>

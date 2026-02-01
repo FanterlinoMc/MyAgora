@@ -1,11 +1,10 @@
 {
-    "name": "Agora – قارن أسعار الأزياء المحلية في مصر",
-    "short_name": "Myagoraz
-
+    "name": "Agora – كل الموضة المحلية في مكان واحد",
+    "short_name": "Agora",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "اكتشف أفضل العروض من العلامات والمتاجر المصرية. قارن الأسعار بسهولة على الويب والموبايل.",
+    "background_color": "#66b6d2",
+    "theme_color": "#66b6d2",
+    "description": "Agora - اكتشف، قارن، واشتري من أحسن البراندات المحلية في مصر. ملابس، أحذية، إكسسوارات بأفضل سعر. تسوّق أذكى مع فيد مخصص ومقارنة أسعار فورية.",
     "scope": "/",
     "start_url": "/",
     "orientation": "portrait-primary",

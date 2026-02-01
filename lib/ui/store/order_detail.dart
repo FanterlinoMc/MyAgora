@@ -228,9 +228,6 @@ class OrderDetailPage extends ConsumerWidget {
     final items = deliveryModel.items ?? [];
 
     // Debug information
-    print('Order Items Count: ${items.length}');
-    print('Delivery Model Items: ${deliveryModel.items?.length ?? 0}');
-    print('Is Multi Product: ${deliveryModel.isMultiProduct}');
 
     if (items.isEmpty) {
       // Single product order - create a mock OrderItem from deliveryModel
@@ -308,8 +305,6 @@ class OrderDetailPage extends ConsumerWidget {
               ...items.asMap().entries.map((entry) {
                 final index = entry.key;
                 final item = entry.value;
-                print(
-                    'Item ${index + 1}: ${item.productName} - ${item.price} EGP');
                 return _buildProductItem(context, item, index + 1);
               }),
 
@@ -332,11 +327,6 @@ class OrderDetailPage extends ConsumerWidget {
     final description = item.description;
 
     // Debug information for each item
-    print('Displaying Item $itemNumber:');
-    print('  Name: $name');
-    print('  Price: $price');
-    print('  Store: $storeName');
-    print('  Type: $productType');
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),

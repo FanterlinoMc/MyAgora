@@ -1,27 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../ui/WebUI/shopping_feed_web.dart';
 import '../ui/pages/product discovery/discovery_page.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
+import '../ui/pages/shopping_feed.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../providers/notification_provider.dart';
 import 'users.dart';
 
-class MyTab extends StatefulWidget {
+class MyTab extends ConsumerStatefulWidget {
   const MyTab({super.key});
 
   @override
-  _MyTabState createState() => _MyTabState();
+  ConsumerState<MyTab> createState() => _MyTabState();
 }
 
-class _MyTabState extends State<MyTab> with SingleTickerProviderStateMixin {
+class _MyTabState extends ConsumerState<MyTab>
+    with SingleTickerProviderStateMixin {
   late TabController tabController;
   final List<TabItem> _tabs = [
-    const TabItem(icon: Icons.person_outline, label: 'Me'),
-    const TabItem(icon: Icons.search, label: 'Search'),
-    const TabItem(icon: Icons.home_outlined, label: 'Feed'),
-    const TabItem(icon: Icons.location_on_outlined, label: 'Near Me'),
-    const TabItem(icon: Icons.menu, label: 'More'),
+    const TabItem(icon: Icons.person_outline, label: 'Agora Hub'),
+    const TabItem(icon: Icons.search, label: 'Agora Explore'),
+    const TabItem(icon: Icons.home_outlined, label: 'Agora Market'),
+    const TabItem(icon: Icons.location_on_outlined, label: 'Agora Nearby'),
+    const TabItem(icon: Icons.menu, label: 'Agora Panel'),
   ];
 
   @override
@@ -45,19 +48,10 @@ class _MyTabState extends State<MyTab> with SingleTickerProviderStateMixin {
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
-
-
-
-
-
-
-
-
-
       body: Column(
         children: [
           Container(
-            height: 70,
+            height: size.width < 600 ? 56 : 64,
             decoration: BoxDecoration(
               color: theme.colorScheme.surface,
               boxShadow: [
@@ -75,9 +69,12 @@ class _MyTabState extends State<MyTab> with SingleTickerProviderStateMixin {
               indicatorColor: theme.colorScheme.primary,
               indicatorWeight: 3,
               indicatorSize: TabBarIndicatorSize.label,
-              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+              labelPadding: EdgeInsets.symmetric(
+                horizontal: size.width < 600 ? 2 : 4,
+              ),
+              padding: EdgeInsets.zero,
               controller: tabController,
-              tabs: _tabs.map((tab) => _buildTab(tab, isDesktop)).toList(),
+              tabs: _tabs.map((tab) => _buildTab(tab, size)).toList(),
             ),
           ),
           Expanded(
@@ -87,7 +84,7 @@ class _MyTabState extends State<MyTab> with SingleTickerProviderStateMixin {
               children: const [
                 UserState(),
                 DiscoveryPage(),
-                ShoppingFeedWeb(),
+                ShoppingFeed(),
                 NearMePage(),
                 More(),
               ],
@@ -98,28 +95,65 @@ class _MyTabState extends State<MyTab> with SingleTickerProviderStateMixin {
     );
   }
 
-  Widget _buildTab(TabItem tab, bool isDesktop) {
+  Widget _buildTab(TabItem tab, Size size) {
+    final isSmallScreen = size.width < 600;
+    final isMediumScreen = size.width >= 600 && size.width < 900;
+    final isDesktop = size.width >= 1200;
+
     return Tab(
-      height: 70,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            tab.icon,
-            size: isDesktop ? 24 : 20,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            tab.label,
-            style: TextStyle(
-              fontSize: isDesktop ? 14 : 12,
-              fontWeight: FontWeight.w500,
-              letterSpacing: 0.3,
-              color: Theme.of(context).colorScheme.onSurface,
+      height: isSmallScreen ? 56 : 64,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: isSmallScreen ? 2 : 4,
+          vertical: isSmallScreen ? 4 : 6,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Consumer(
+              builder: (context, ref, child) {
+                final unreadCountAsync =
+                    ref.watch(unreadNotificationsCountProvider);
+                final icon = Icon(
+                  tab.icon,
+                  size: isSmallScreen ? 18 : (isMediumScreen ? 20 : 24),
+                  color: Theme.of(context).colorScheme.primary,
+                );
+
+                if (tab.label == 'Agora Hub') {
+                  return unreadCountAsync.when(
+                    data: (count) => count > 0
+                        ? Badge(
+                            label: Text(count.toString()),
+                            child: icon,
+                          )
+                        : icon,
+                    loading: () => icon,
+                    error: (_, __) => icon,
+                  );
+                }
+                return icon;
+              },
             ),
-          ),
-        ],
+            SizedBox(height: isSmallScreen ? 2 : 4),
+            Flexible(
+              child: Text(
+                tab.label,
+                style: TextStyle(
+                  fontSize: isSmallScreen ? 9 : (isMediumScreen ? 11 : 13),
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: 0.2,
+                  color: Theme.of(context).colorScheme.onSurface,
+                  height: 1.1,
+                ),
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

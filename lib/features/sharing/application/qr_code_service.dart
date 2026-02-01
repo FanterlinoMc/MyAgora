@@ -1,10 +1,8 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
@@ -60,13 +58,13 @@ class QRCodeService {
       final tmp = await getTemporaryDirectory();
       final file = File('${tmp.path}/$fileName');
       await file.writeAsBytes(bytes, flush: true);
-      
+
       // Use share_plus which will trigger browser download on web
       await Share.shareXFiles(
         [XFile(file.path, mimeType: 'image/png')],
         text: 'QR Code: $fileName',
       );
-      
+
       return file.path;
     } catch (e) {
       // If share fails, try alternative approach
@@ -83,9 +81,9 @@ class QRCodeService {
   Future<String> _saveQrCodeMobile(Uint8List bytes, String fileName) async {
     try {
       Directory? directory;
-      
+
       // Try to get external storage directory (Downloads or Pictures)
-      if (Platform.isAndroid) {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
         // For Android, try to get external storage
         try {
           directory = Directory('/storage/emulated/0/Download');
@@ -97,7 +95,7 @@ class QRCodeService {
           // Fallback to app documents directory
           directory = await getApplicationDocumentsDirectory();
         }
-      } else if (Platform.isIOS) {
+      } else if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
         // For iOS, use app documents directory
         directory = await getApplicationDocumentsDirectory();
       } else {
@@ -113,7 +111,7 @@ class QRCodeService {
       // Create file path
       final filePath = '${directory.path}/$fileName';
       final file = File(filePath);
-      
+
       // Write bytes to file
       await file.writeAsBytes(bytes, flush: true);
 

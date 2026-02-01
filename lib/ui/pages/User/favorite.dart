@@ -6,43 +6,43 @@ import 'package:go_router/go_router.dart';
 import '../../../Widgets/text_styles.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
+import '../../../helpers/localization_helper.dart';
 import '../../pages/profile/product_row.dart';
+
+import '../../../Widgets/empty_states.dart';
+import '../../../Widgets/state_builders.dart';
+import '../../../helpers/error_mapper.dart';
 
 class FavoritePage extends ConsumerWidget {
   const FavoritePage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final favorites = ref.watch(getFavorites);
+    final favoritesState = ref.watch(getFavorites);
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
-        leading: SizedBox.shrink(),
+        automaticallyImplyLeading: false,
         title: Text(
-          'Favorites',
+          ref.l((localizations) => localizations.favorite ?? 'Favorites'),
           style: headingSmall.copyWith(
               color: Theme.of(context).colorScheme.onSurface),
         ),
         centerTitle: true,
       ),
-      body: favorites.when(
+      body: AsyncValueBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        value: favoritesState,
+        isEmpty: (snapshot) => snapshot.docs.isEmpty,
+        empty: () => EmptyStates.emptyFavorites(context),
         data: (snapshot) {
           final docs = snapshot.docs;
-          if (docs.isEmpty) {
-            return const _EmptyFavorites();
-          }
-
           final cards = docs.map((doc) => _FavoriteCard(doc: doc)).toList();
           return ResponsiveCardGrid(cards: cards);
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, s) => Center(
-          child: Text(
-            'Failed to load favorites',
-            style: bodySmall.copyWith(
-                color: Theme.of(context).colorScheme.onSurface),
-          ),
+        error: (err, stack) => ActionableErrorWidget(
+          error: err,
+          onRetry: () => ref.refresh(getFavorites),
         ),
       ),
     );
@@ -113,27 +113,6 @@ class _FavoriteCard extends ConsumerWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _EmptyFavorites extends StatelessWidget {
-  const _EmptyFavorites();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.favorite_border,
-              size: 56, color: Theme.of(context).colorScheme.onSurface),
-          SizedBox(height: 12),
-          Text('No favorites yet',
-              style: bodySmall.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface)),
-        ],
       ),
     );
   }

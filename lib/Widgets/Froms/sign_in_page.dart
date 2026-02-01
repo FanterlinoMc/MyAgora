@@ -6,9 +6,11 @@ import 'package:go_router/go_router.dart';
 import '../../helpers/localization_helper.dart';
 import '../../providers/auth_provider.dart';
 import '../text_styles.dart';
+import '../modern_background.dart';
 
 class SignInPage extends ConsumerStatefulWidget {
-  const SignInPage({super.key, Future<Null> Function()? onLoginSuccess});
+  final Future<void> Function()? onLoginSuccess;
+  const SignInPage({super.key, this.onLoginSuccess});
 
   @override
   ConsumerState<SignInPage> createState() => _SignInPageState();
@@ -87,26 +89,13 @@ class _SignInPageState extends ConsumerState<SignInPage>
     return Scaffold(
       resizeToAvoidBottomInset: false,
       backgroundColor: Theme.of(context).colorScheme.surface,
-      body: KeyboardVisibilityBuilder(builder: (context, isKeyboardVisible) {
-        return AnimatedPadding(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOut,
-          padding:
-              EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  cs.primary,
-                  cs.primary.withValues(alpha: 0.9),
-                  cs.primaryContainer.withValues(alpha: 0.8),
-                  cs.surfaceTint.withValues(alpha: 0.2),
-                ],
-                stops: const [0.0, 0.3, 1, 1.0],
-              ),
-            ),
+      body: ModernInteractiveBackground(
+        child: KeyboardVisibilityBuilder(builder: (context, isKeyboardVisible) {
+          return AnimatedPadding(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+            padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom),
             child: SafeArea(
               child: Consumer(
                 builder: (context, ref, child) {
@@ -138,22 +127,22 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                             shape: BoxShape.circle,
                                             gradient: LinearGradient(
                                               colors: [
-                                                cs.onPrimary
-                                                    .withValues(alpha: 0.2),
-                                                cs.onPrimary
-                                                    .withValues(alpha: 0.1),
+                                                primaryColor.withValues(
+                                                    alpha: 0.2),
+                                                primaryColor.withValues(
+                                                    alpha: 0.1),
                                               ],
                                             ),
                                             border: Border.all(
-                                              color: cs.onPrimary
-                                                  .withValues(alpha: 0.3),
+                                              color: primaryColor.withValues(
+                                                  alpha: 0.3),
                                               width: 2,
                                             ),
                                           ),
                                           child: Icon(
                                             Icons.shopping_bag,
                                             size: 60,
-                                            color: cs.onPrimary,
+                                            color: primaryColor,
                                           ),
                                         ),
                                       );
@@ -166,7 +155,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                     ref.l((localizations) =>
                                         localizations.welcomeTitle),
                                     style: headingLarge.copyWith(
-                                      color: cs.onPrimary,
+                                      color: Colors.white,
                                       fontSize: isSmallScreen ? 32 : 40,
                                       fontWeight: FontWeight.bold,
                                       letterSpacing: 1.2,
@@ -180,7 +169,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                         localizations.welcomeSubtitle1),
                                     style: headingMedium.copyWith(
                                       color:
-                                          cs.onPrimary.withValues(alpha: 0.9),
+                                          Colors.white.withValues(alpha: 0.8),
                                       fontSize: isSmallScreen ? 18 : 22,
                                       fontWeight: FontWeight.w500,
                                     ),
@@ -193,7 +182,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                         localizations.welcomeSubtitle2),
                                     style: bodyLarge.copyWith(
                                       color:
-                                          cs.onPrimary.withValues(alpha: 0.8),
+                                          Colors.white.withValues(alpha: 0.7),
                                       fontSize: isSmallScreen ? 16 : 18,
                                     ),
                                     textAlign: TextAlign.center,
@@ -228,25 +217,16 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                   onPressed: _isLoading
                                       ? null
                                       : () => _handleSignIn(context, ref),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: cs.onPrimary,
-                                    foregroundColor: cs.primary,
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(28),
-                                    ),
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 32),
-                                  ),
+                                  style: landingPageButtonStyle(context),
                                   child: _isLoading
-                                      ? const SizedBox(
+                                      ? SizedBox(
                                           width: 24,
                                           height: 24,
                                           child: CircularProgressIndicator(
                                             strokeWidth: 2,
                                             valueColor:
                                                 AlwaysStoppedAnimation<Color>(
-                                              Colors.transparent,
+                                              cs.onPrimary,
                                             ),
                                           ),
                                         )
@@ -257,15 +237,15 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                             Container(
                                               padding: const EdgeInsets.all(8),
                                               decoration: BoxDecoration(
-                                                color: cs.primary
+                                                color: Colors.white
                                                     .withValues(alpha: 0.1),
                                                 borderRadius:
                                                     BorderRadius.circular(12),
                                               ),
-                                              child: Icon(
+                                              child: const Icon(
                                                 Icons.login,
                                                 size: 20,
-                                                color: cs.primary,
+                                                color: Colors.white,
                                               ),
                                             ),
                                             const SizedBox(width: 12),
@@ -275,7 +255,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                                 fontSize:
                                                     isSmallScreen ? 16 : 18,
                                                 fontWeight: FontWeight.w600,
-                                                color: cs.primary,
+                                                color: Colors.white,
                                               ),
                                             ),
                                           ],
@@ -294,7 +274,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
                               onPressed: () => context.go('/Privacy'),
                               style: TextButton.styleFrom(
                                 foregroundColor:
-                                    cs.onPrimary.withValues(alpha: 0.8),
+                                    Colors.white.withValues(alpha: 0.8),
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 16, vertical: 8),
                               ),
@@ -304,7 +284,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                   Icon(
                                     Icons.privacy_tip_outlined,
                                     size: 16,
-                                    color: cs.onPrimary.withValues(alpha: 0.8),
+                                    color: Colors.white.withValues(alpha: 0.8),
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
@@ -312,7 +292,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                     style: TextStyle(
                                       fontSize: 14,
                                       color:
-                                          cs.onPrimary.withValues(alpha: 0.8),
+                                          Colors.white.withValues(alpha: 0.8),
                                       decoration: TextDecoration.underline,
                                     ),
                                   ),
@@ -336,7 +316,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
                                         height: 8,
                                         decoration: BoxDecoration(
                                           shape: BoxShape.circle,
-                                          color: cs.onPrimary
+                                          color: Colors.white
                                               .withValues(alpha: 0.3),
                                         ),
                                       )),
@@ -349,14 +329,15 @@ class _SignInPageState extends ConsumerState<SignInPage>
                 },
               ),
             ),
-          ),
-        );
-      }),
+          );
+        }),
+      ),
     );
   }
 
   Future<void> _handleSignIn(BuildContext context, WidgetRef ref) async {
     if (_isLoading) return;
+    final cs = Theme.of(context).colorScheme;
 
     setState(() {
       _isLoading = true;
@@ -366,7 +347,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
       final authNotifier = ref.read(authProvider.notifier);
 
       // Show loading indicator
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
@@ -383,7 +364,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
                 Text(ref.l((localizations) => localizations.welcomeSignUp)),
               ],
             ),
-            backgroundColor: Colors.blue,
+            backgroundColor: cs.primary,
             duration: const Duration(milliseconds: 500),
           ),
         );
@@ -433,7 +414,7 @@ class _SignInPageState extends ConsumerState<SignInPage>
       }
 
       // Success - user has valid UID, continue to next screen
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
@@ -448,10 +429,8 @@ class _SignInPageState extends ConsumerState<SignInPage>
           ),
         );
 
-        // Navigate to next screen after successful sign-in
-        if (context.mounted) {
-          await context.push('/OpeningView');
-        }
+        // Redirect to root - AppGate will handle the onboarding state
+        context.go('/');
       }
     } catch (e) {
       if (context.mounted) {

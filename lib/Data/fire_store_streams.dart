@@ -7,22 +7,28 @@ import 'package:flutter/material.dart';
 
 FirebaseAuth auth = FirebaseAuth.instance;
 
-String? uid = auth.currentUser?.uid;
-String? fUserP = auth.currentUser!.photoURL;
-String? fUserN = auth.currentUser!.displayName;
-String? fUserE = auth.currentUser!.email;
-String? fUserPhone = auth.currentUser!.phoneNumber;
 FirebaseFirestore _firestore = FirebaseFirestore.instance;
-String? userName;
+
+// Getters to maintain compatibility with legacy code
+String? get uid => FirebaseAuth.instance.currentUser?.uid;
+String? get fUserP => FirebaseAuth.instance.currentUser?.photoURL;
+String? get fUserN => FirebaseAuth.instance.currentUser?.displayName;
+String? get fUserE => FirebaseAuth.instance.currentUser?.email;
+String? get fUserPhone => FirebaseAuth.instance.currentUser?.phoneNumber;
 
 class CloudStreams {
+  /// Helper to get the current authenticated user's UID dynamically
+  String? get _currentUid => FirebaseAuth.instance.currentUser?.uid;
+
   //**User Streams */
   Stream<QuerySnapshot<Map<String, dynamic>>> getStores() {
-    return FirebaseFirestore.instance.collection('Stores').snapshots();
+    return _firestore.collection('Stores').snapshots();
   }
 
   Stream<DocumentSnapshot<Map<String, dynamic>>> getChangeUser() {
-    return _firestore.collection('ChangeUser').doc(uid).snapshots();
+    final curUid = _currentUid;
+    if (curUid == null) return const Stream.empty();
+    return _firestore.collection('ChangeUser').doc(curUid).snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getPost() {
@@ -30,18 +36,20 @@ class CloudStreams {
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getUserPost() async* {
-    // String? randomString = await ReadCache.getString(key: 'randomString');
-
+    final curUid = _currentUid;
+    if (curUid == null) return;
     yield* _firestore
         .collectionGroup('Post')
-        .where('userpostId', isEqualTo: uid)
+        .where('userpostId', isEqualTo: curUid)
         .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getStore() async* {
+    final curUid = _currentUid;
+    if (curUid == null) return;
     yield* _firestore
         .collection('Stores')
-        .where('userId', isEqualTo: uid)
+        .where('userId', isEqualTo: curUid)
         .snapshots();
   }
 
@@ -51,11 +59,11 @@ class CloudStreams {
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> productRow() async* {
+    final curUid = _currentUid;
+    if (curUid == null) return;
     yield* _firestore
         .collection('product')
-        .where('storeId', isEqualTo: uid)
-
-        //   .orderBy('onCreated', descending: true)
+        .where('storeId', isEqualTo: curUid)
         .snapshots();
   }
 
@@ -221,22 +229,27 @@ class CloudStreams {
   // }
 
   Stream<DocumentSnapshot<Map<String, dynamic>>> getUsers() {
-    return _firestore.collection('User').doc(uid).snapshots();
+    final curUid = _currentUid;
+    if (curUid == null) return const Stream.empty();
+    return _firestore.collection('User').doc(curUid).snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getUserOrders() async* {
+    final curUid = _currentUid;
+    if (curUid == null) return;
     yield* _firestore
         .collection('UserOrders')
-        .doc(uid)
+        .doc(curUid)
         .collection('UserOrders')
         .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getStoreOrders() async* {
-    String? randomString = await ReadCache.getString(key: 'randomString');
+    final curUid = _currentUid;
+    if (curUid == null) return;
     yield* _firestore
         .collection('StoreOrders')
-        .doc(uid)
+        .doc(curUid)
         .collection('StoreOrders')
         .snapshots();
   }
@@ -273,17 +286,21 @@ class CloudStreams {
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getCart() {
+    final curUid = _currentUid;
+    if (curUid == null) return const Stream.empty();
     return _firestore
         .collection('Cart')
-        .doc(uid)
+        .doc(curUid)
         .collection('Cart')
         .snapshots();
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> messageList() {
+    final curUid = _currentUid;
+    if (curUid == null) return const Stream.empty();
     return _firestore
         .collection('ChatList')
-        .doc(uid)
+        .doc(curUid)
         .collection('Messages')
         .snapshots();
   }
@@ -385,9 +402,11 @@ class CloudStreams {
 
   // Offers: stream all offers for current user's store
   Stream<QuerySnapshot<Map<String, dynamic>>> getOffersForMyStore() async* {
+    final curUid = _currentUid;
+    if (curUid == null) return;
     yield* _firestore
         .collection('Offers')
-        .where('storeId', isEqualTo: uid)
+        .where('storeId', isEqualTo: curUid)
         .orderBy('createdAt', descending: true)
         .snapshots();
   }
@@ -422,9 +441,11 @@ class CloudStreams {
 
   // Favorites for current user
   Stream<QuerySnapshot<Map<String, dynamic>>> getFavorites() async* {
+    final curUid = _currentUid;
+    if (curUid == null) return;
     yield* _firestore
         .collection('Favorites')
-        .doc(uid)
+        .doc(curUid)
         .collection('Products')
         .snapshots();
   }

@@ -63,7 +63,8 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
     super.build(context);
     final theme = Theme.of(context);
 
-    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: PageView(
         controller: _pageController,
         onPageChanged: _onPageChanged,
@@ -89,11 +90,11 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
             selectedIndex: _selectedPage,
             onItemSelected: _onItemSelected,
             items: [
-              _buildNavItem(Icons.account_circle_outlined, 'Me'),
-              _buildNavItem(Icons.search_outlined, 'Search'),
-              _buildNavItem(Icons.home_outlined, 'Shopping'),
-              _buildNavItem(Icons.near_me_outlined, 'Near Me'),
-              _buildNavItem(Icons.menu_outlined, 'More'),
+              _buildNavItem(Icons.account_circle_rounded, 'Me'),
+              _buildNavItem(Icons.search_rounded, 'Search'),
+              _buildNavItem(Icons.home_rounded, 'Shopping'),
+              _buildNavItem(Icons.near_me_rounded, 'Near Me'),
+              _buildNavItem(Icons.menu_rounded, 'More'),
             ],
           ),
         ),

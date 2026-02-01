@@ -613,7 +613,7 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AdaptiveAppBar(
-        leading: SizedBox.shrink(),
+        automaticallyImplyLeading: false,
         title: Text(ref.l((localizations) => localizations.checkOutTitle)),
         elevation: 0,
       ),

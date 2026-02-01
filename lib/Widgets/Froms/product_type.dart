@@ -83,12 +83,24 @@ class _ProductTypeState extends State<ProductType> {
         backgroundColor: Theme.of(context).colorScheme.surface,
         appBar: AppBar(
           centerTitle: true,
-          title: Text(
-            'Add Products Categories',
-            style: TextStyle(
-              fontSize: 25,
-              color: Theme.of(context).colorScheme.onPrimary,
-            ),
+          title: Column(
+            children: [
+              Text(
+                'Step 3 of 3: Product Categories',
+                style: TextStyle(
+                  fontSize: 20,
+                  color: Theme.of(context).colorScheme.onPrimary,
+                ),
+              ),
+              Text(
+                'You\'re almost finished!',
+                style: TextStyle(
+                  fontSize: 12,
+                  color:
+                      Theme.of(context).colorScheme.onPrimary.withOpacity(0.8),
+                ),
+              ),
+            ],
           ),
           backgroundColor: Theme.of(context).colorScheme.primary,
         ),
@@ -184,57 +196,76 @@ class _ProductTypeState extends State<ProductType> {
                           child: CircularProgressIndicator(),
                         )
                       else
-                        CloudButton(
-                          isPrimary: false,
-                          name: 'Save Categories',
-                          // color:
-                          // _validateForm(validators) ? Colors.green : appBarColor,
-                          onPressed: () async {
-                            if (_validateForm(validators)) {
-                              setState(() => _isLoading = true);
-                              try {
-                                await product.createProductType();
-                                _showFeedback(
-                                  context,
-                                  'Categories saved successfully!',
-                                  true,
-                                  dismissLabel: LocalizationHelper.getString(
-                                          ref, (l) => l.dismiss) ??
-                                      'Dismiss',
-                                );
-                                _clearForm();
-                                if (context.mounted) {
-                                  ref.invalidate(productRow);
-                                  if (context.mounted) {
-                                    context.go('/Profile');
-                                  }
-                                }
-                              } catch (e) {
-                                _showFeedback(
-                                  context,
-                                  'Error saving categories: ${e.toString()}',
-                                  false,
-                                  dismissLabel: LocalizationHelper.getString(
-                                          ref, (l) => l.dismiss) ??
-                                      'Dismiss',
-                                );
-                              } finally {
-                                if (context.mounted) {
-                                  setState(() => _isLoading = false);
-                                }
-                              }
-                            } else {
+                        // What's Next Hint
+                        Center(
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 8.0),
+                            child: Text(
+                              'Next: Access your Dashboard & List products',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelMedium
+                                  ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withOpacity(0.8),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                            ),
+                          ),
+                        ),
+                      CloudButton(
+                        isPrimary: false,
+                        name: 'Save Categories',
+                        // color:
+                        // _validateForm(validators) ? Colors.green : appBarColor,
+                        onPressed: () async {
+                          if (_validateForm(validators)) {
+                            setState(() => _isLoading = true);
+                            try {
+                              await product.createProductType();
                               _showFeedback(
                                 context,
-                                'Please enter at least one category',
+                                'Categories saved successfully!',
+                                true,
+                                dismissLabel: LocalizationHelper.getString(
+                                        ref, (l) => l.dismiss) ??
+                                    'Dismiss',
+                              );
+                              _clearForm();
+                              if (context.mounted) {
+                                ref.invalidate(productRow);
+                                if (context.mounted) {
+                                  context.go('/');
+                                }
+                              }
+                            } catch (e) {
+                              _showFeedback(
+                                context,
+                                'Error saving categories: ${e.toString()}',
                                 false,
                                 dismissLabel: LocalizationHelper.getString(
                                         ref, (l) => l.dismiss) ??
                                     'Dismiss',
                               );
+                            } finally {
+                              if (context.mounted) {
+                                setState(() => _isLoading = false);
+                              }
                             }
-                          },
-                        ),
+                          } else {
+                            _showFeedback(
+                              context,
+                              'Please enter at least one category',
+                              false,
+                              dismissLabel: LocalizationHelper.getString(
+                                      ref, (l) => l.dismiss) ??
+                                  'Dismiss',
+                            );
+                          }
+                        },
+                      ),
                     ],
                   ),
                 ),

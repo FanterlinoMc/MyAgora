@@ -1,0 +1,90 @@
+Analyzing 4 items...                                            
+
+  error - The getter 'remove' isn't defined for the type 'AppLocalizations' - lib\ui\pages\user\cart.dart:214:47 - undefined_getter
+  error - The getter 'totalItems' isn't defined for the type 'AppLocalizations' - lib\ui\pages\user\cart.dart:276:39 - undefined_getter
+  error - The getter 'totalPrice' isn't defined for the type 'AppLocalizations' - lib\ui\pages\user\cart.dart:300:39 - undefined_getter
+  error - The getter 'checkout' isn't defined for the type 'AppLocalizations' - lib\ui\pages\user\cart.dart:349:63 - undefined_getter
+  error - The getter 'itemRemovedFromCart' isn't defined for the type 'AppLocalizations' - lib\ui\pages\user\cart.dart:402:39 - undefined_getter
+  error - The getter 'failedToRemoveItem' isn't defined for the type 'AppLocalizations' - lib\ui\pages\user\cart.dart:422:33 - undefined_getter
+   info - Don't invoke 'print' in production code - lib\ui\store\order_detail.dart:231:5 - avoid_print
+   info - Don't invoke 'print' in production code - lib\ui\store\order_detail.dart:232:5 - avoid_print
+   info - Don't invoke 'print' in production code - lib\ui\store\order_detail.dart:233:5 - avoid_print
+   info - Don't invoke 'print' in production code - lib\ui\store\order_detail.dart:311:17 - avoid_print
+   info - Don't invoke 'print' in production code - lib\ui\store\order_detail.dart:335:5 - avoid_print
+   info - Don't invoke 'print' in production code - lib\ui\store\order_detail.dart:336:5 - avoid_print
+   info - Don't invoke 'print' in production code - lib\ui\store\order_detail.dart:337:5 - avoid_print
+   info - Don't invoke 'print' in production code - lib\ui\store\order_detail.dart:338:5 - avoid_print
+   info - Don't invoke 'print' in production code - lib\ui\store\order_detail.dart:339:5 - avoid_print
+  error - The getter 'noOrdersYet' isn't defined for the type 'AppLocalizations' - lib\ui\store\orders.dart:32:39 - undefined_getter
+  error - The getter 'visitStore' isn't defined for the type 'AppLocalizations' - lib\ui\store\products\detail_page.dart:341:64 - undefined_getter
+  error - The getter 'checkout' isn't defined for the type 'AppLocalizations' - lib\ui\store\products\detail_page.dart:378:62 - undefined_getter
+  error - The getter 'back' isn't defined for the type 'AppLocalizations' - lib\ui\store\products\detail_page.dart:647:64 - undefined_getter
+  error - The getter 'productAlreadyInCart' isn't defined for the type 'AppLocalizations' - lib\ui\store\products\detail_page.dart:909:58 - undefined_getter
+  error - The getter 'defaultCity' isn't defined for the type 'AppLocalizations' - lib\ui\store\products\detail_page.dart:945:54 - undefined_getter
+  error - The getter 'areYouSureYouWantToDeleteThisProduct' isn't defined for the type 'AppLocalizations' - lib\ui\store\products\edit_product.dart:287:64 - undefined_getter
+  error - The getter 'delete' isn't defined for the type 'AppLocalizations' - lib\ui\store\products\edit_product.dart:318:72 - undefined_getter
+  error - The getter 'addressNotFound' isn't defined for the type 'AppLocalizations' - lib\ui\store\products\map_dialog.dart:69:31 - undefined_getter
+  error - The getter 'addressNotFound' isn't defined for the type 'AppLocalizations' - lib\ui\store\products\map_dialog.dart:78:29 - undefined_getter
+  error - The getter 'selectDeliveryLocation' isn't defined for the type 'AppLocalizations' - lib\ui\store\products\map_dialog.dart:88:25 - undefined_getter
+  error - The getter 'selectedLocation' isn't defined for the type 'AppLocalizations' - lib\ui\store\products\map_dialog.dart:125:49 - undefined_getter
+  error - The getter 'storeLocation' isn't defined for the type 'AppLocalizations' - lib\ui\store\products\map_dialog.dart:136:49 - undefined_getter
+  error - The getter 'noData' isn't defined for the type 'AppLocalizations' - lib\ui\store\products\product_suggestion.dart:61:54 - undefined_getter
+  error - The getter 'shopSmart' isn't defined for the type 'AppLocalizations' - lib\ui\store\products\product_view.dart:28:53 - undefined_getter
+  error - The getter 'noStores' isn't defined for the type 'AppLocalizations' - lib\ui\store\products\product_view.dart:39:41 - undefined_getter
+  error - The getter 'tryAgain' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\feed_states.dart:64:53 - undefined_getter
+  error - The getter 'noNotificationsYet' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\notification_list_widget.dart:66:43 - undefined_getter
+  error - The getter 'markAsRead' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\notification_list_widget.dart:155:33 - undefined_getter
+  error - The getter 'delete' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\notification_list_widget.dart:160:58 - undefined_getter
+  error - The getter 'view' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\notification_overlay.dart:188:60 - undefined_getter
+  error - The getter 'orderNotifications' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\notification_settings_screen.dart:40:39 - undefined_getter
+  error - The getter 'newOrder' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\notification_settings_screen.dart:52:43 - undefined_getter
+  error - The getter 'orderStatus' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\notification_settings_screen.dart:67:43 - undefined_getter
+  error - The getter 'communication' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\notification_settings_screen.dart:75:39 - undefined_getter
+  error - The getter 'newMessage' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\notification_settings_screen.dart:86:43 - undefined_getter
+  error - The getter 'summaryNotifications' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\notification_settings_screen.dart:94:39 - undefined_getter
+  error - The getter 'resetToDefaults' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\notification_settings_screen.dart:144:37 - undefined_getter
+  error - The getter 'view' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\notification_snackbar.dart:58:55 - undefined_getter
+  error - The getter 'testNotificationSent' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\notification_test_button.dart:22:35 - undefined_getter
+  error - The getter 'errorSendingTestNotification' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\notification_test_button.dart:34:39 - undefined_getter
+  error - The getter 'testFCMNotification' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\notification_test_button.dart:54:29 - undefined_getter
+  error - The getter 'hoursAgo' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\notification_tile.dart:123:47 - undefined_getter
+  error - The getter 'minutesAgo' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\notification_tile.dart:127:47 - undefined_getter
+  error - The getter 'justNow' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\notification_tile.dart:130:53 - undefined_getter
+  error - The getter 'testNotification' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\test_notification_button.dart:17:25 - undefined_getter
+  error - The getter 'testNotificationSent' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\test_notification_button.dart:48:29 - undefined_getter
+  error - The getter 'errorSendingTestNotification' isn't defined for the type 'AppLocalizations' - lib\ui\widgets\test_notification_button.dart:57:33 - undefined_getter
+  error - The getter 'priceRequired' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_product_fileds.dart:76:31 - undefined_getter
+  error - The getter 'priceValidNumber' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_product_fileds.dart:84:31 - undefined_getter
+  error - The getter 'quantityValidInteger' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_product_fileds.dart:94:31 - undefined_getter
+  error - The getter 'noProductDataFound' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_product_fileds.dart:125:54 - undefined_getter
+  error - The getter 'incompleteProductData' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_product_fileds.dart:177:46 - undefined_getter
+  error - The getter 'missingFieldsLabel' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_product_fileds.dart:185:46 - undefined_getter
+  error - The getter 'fillMissingInfo' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_product_fileds.dart:202:58 - undefined_getter
+  error - The getter 'createOffer' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_product_fileds.dart:289:58 - undefined_getter
+  error - The getter 'offerDetails' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_product_fileds.dart:298:59 - undefined_getter
+  error - The getter 'describeOfferHint' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_product_fileds.dart:300:58 - undefined_getter
+  error - The getter 'imageUploadFailed' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_product_fileds.dart:385:62 - undefined_getter
+  error - The getter 'storeUpdatedSuccessfully' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_product_fileds.dart:414:64 - undefined_getter
+  error - The getter 'failedToUpdateProduct' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_product_fileds.dart:435:64 - undefined_getter
+  error - The getter 'noChangesToUpdate' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_product_fileds.dart:453:59 - undefined_getter
+  error - The getter 'editBusinessDetails' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_store.dart:137:52 - undefined_getter
+  error - The getter 'updateStore' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_store.dart:274:60 - undefined_getter
+  error - The getter 'imageUploadFailed' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_store.dart:301:60 - undefined_getter
+  error - The getter 'storeUpdatedSuccessfully' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_store.dart:345:60 - undefined_getter
+  error - The getter 'noChangesToUpdate' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_store.dart:355:60 - undefined_getter
+  error - The getter 'storeUpdatedSuccessfully' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_store.dart:454:42 - undefined_getter
+  error - The getter 'noChangesToUpdate' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\edit_store.dart:464:32 - undefined_getter
+  error - The getter 'createOffer' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\product.dart:206:53 - undefined_getter
+  error - The getter 'offerDetails' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\product.dart:216:55 - undefined_getter
+  error - The getter 'describeOfferHint' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\product.dart:219:55 - undefined_getter
+  error - The getter 'remove' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\product.dart:287:63 - undefined_getter
+  error - The getter 'savingProduct' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\product.dart:306:57 - undefined_getter
+  error - The getter 'productSavedSuccessfully' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\product.dart:324:56 - undefined_getter
+  error - The getter 'fillFields' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\product.dart:340:67 - undefined_getter
+  error - The getter 'savingProduct' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\product.dart:355:61 - undefined_getter
+  error - The getter 'shopSmart' isn't defined for the type 'AppLocalizations' - lib\widgets\Froms\user_from.dart:68:40 - undefined_getter
+  error - The getter 'comingSoon' isn't defined for the type 'AppLocalizations' - lib\widgets\coming_soon.dart:18:60 - undefined_getter
+  error - The getter 'comingSoon' isn't defined for the type 'AppLocalizations' - lib\widgets\coming_soon.dart:31:54 - undefined_getter
+  error - The getter 'weAreWorkingHard' isn't defined for the type 'AppLocalizations' - lib\widgets\coming_soon.dart:40:54 - undefined_getter
+  error - The getter 'stayTuned' isn't defined for the type 'AppLocalizations' - lib\widgets\coming_soon.dart:61:60 - undefined_getter
+

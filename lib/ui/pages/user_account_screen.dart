@@ -3,6 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../providers/auth_provider.dart';
+import '../../Widgets/empty_states.dart';
+import '../../Widgets/state_builders.dart';
+import '../../Widgets/spacing.dart';
+import '../../Widgets/card.dart';
+import '../../helpers/error_mapper.dart';
 
 /// Improved user profile and account settings screen
 class UserAccountScreen extends ConsumerStatefulWidget {
@@ -65,7 +70,7 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle, color: Colors.white),
+                const Icon(Icons.check_circle_rounded, color: Colors.white),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -77,6 +82,9 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
               ],
             ),
             backgroundColor: success ? Colors.green : Colors.red,
+            behavior: SnackBarBehavior.floating,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         );
 
@@ -141,9 +149,12 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Signed out successfully'),
+          SnackBar(
+            content: const Text('Signed out successfully'),
             backgroundColor: Colors.green,
+            behavior: SnackBarBehavior.floating,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         );
 
@@ -172,41 +183,31 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: const Text('Account Settings'),
         elevation: 0,
       ),
-      body: authAsync.when(
+      body: AsyncValueBuilder<AuthUser>(
+        value: authAsync,
+        isEmpty: (authUser) =>
+            !authUser.isAuthenticated || authUser.firebaseUser == null,
+        empty: () => EmptyStates.genericEmpty(
+          context,
+          title: 'Not signed in',
+          message:
+              'Sign in to access your account settings and manage your orders',
+          icon: Icons.person_off_outlined,
+          actionLabel: 'Sign In',
+          onAction: () => context.go('/SignInPage'),
+        ),
         data: (authUser) {
-          if (!authUser.isAuthenticated || authUser.firebaseUser == null) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.person_off,
-                    size: 64,
-                    color: theme.colorScheme.error,
-                  ),
-                  const SizedBox(height: 16),
-                  const Text('Not signed in'),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: () => context.go('/SignInPage'),
-                    child: const Text('Sign In'),
-                  ),
-                ],
-              ),
-            );
-          }
-
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // User Profile Card
-                Card(
-                  elevation: 2,
+                CloudCard(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
@@ -229,7 +230,7 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                           child: authUser.photoUrl == null ||
                                   authUser.photoUrl!.isEmpty
                               ? Icon(
-                                  Icons.person,
+                                  Icons.person_rounded,
                                   size: 40,
                                   color: theme.colorScheme.primary,
                                 )
@@ -267,10 +268,10 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer.withOpacity(0.3),
+                    color: theme.colorScheme.primaryContainer.withOpacity(0.08),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: theme.colorScheme.primary.withOpacity(0.3),
+                      color: theme.colorScheme.primary.withOpacity(0.2),
                     ),
                   ),
                   child: Row(
@@ -278,13 +279,13 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(8),
+                          color: theme.colorScheme.primary.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: Icon(
                           authUser.isStoreOwner
-                              ? Icons.storefront
-                              : Icons.shopping_bag,
+                              ? Icons.storefront_rounded
+                              : Icons.shopping_bag_rounded,
                           color: theme.colorScheme.primary,
                         ),
                       ),
@@ -332,13 +333,15 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                               strokeWidth: 2,
                             ),
                           )
-                        : const Icon(Icons.swap_horiz),
+                        : const Icon(Icons.swap_horiz_rounded),
                     label: Text(_isProcessing
                         ? 'Switching...'
                         : 'Switch to ${authUser.isStoreOwner ? 'Customer' : 'Store Owner'}'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.orange,
                       padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
                 ),
@@ -351,19 +354,19 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                Card(
+                CloudCard(
                   child: Column(
                     children: [
                       ListTile(
-                        leading: const Icon(Icons.email_outlined),
+                        leading: const Icon(Icons.email_rounded),
                         title: const Text('Email'),
                         subtitle: Text(authUser.email ?? 'Not set'),
-                        trailing:
-                            const Icon(Icons.check_circle, color: Colors.green),
+                        trailing: const Icon(Icons.check_circle_rounded,
+                            color: Colors.green),
                       ),
-                      Divider(height: 1),
+                      Divider(height: 1, indent: 56),
                       ListTile(
-                        leading: const Icon(Icons.phone_outlined),
+                        leading: const Icon(Icons.phone_rounded),
                         title: const Text('Phone'),
                         subtitle: Text(
                             authUser.firebaseUser?.phoneNumber ?? 'Not set'),
@@ -381,15 +384,20 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () => _signOut(context, ref),
-                    icon: const Icon(Icons.logout),
-                    label: const Text('Sign Out'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: theme.colorScheme.error,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () => _signOut(context, ref),
+                      icon: const Icon(Icons.logout_rounded),
+                      label: const Text('Sign Out'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: theme.colorScheme.error,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                      ),
                     ),
                   ),
                 ),
@@ -397,22 +405,9 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
             ),
           );
         },
-        loading: () => const Center(
-          child: CircularProgressIndicator(),
-        ),
-        error: (error, stack) => Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.error_outline,
-                size: 64,
-                color: theme.colorScheme.error,
-              ),
-              const SizedBox(height: 16),
-              Text('Error: $error'),
-            ],
-          ),
+        error: (error, stack) => ActionableErrorWidget(
+          error: error,
+          onRetry: () => ref.refresh(authProvider),
         ),
       ),
     );

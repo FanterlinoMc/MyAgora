@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:uuid/uuid.dart';
 
@@ -17,9 +18,12 @@ class LocalNotificationService {
 
   final FlutterLocalNotificationsPlugin _flutterLocalNotificationsPlugin =
       FlutterLocalNotificationsPlugin();
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+
+  FirebaseFirestore get _firestore => FirebaseFirestore.instance;
+
   final Uuid _uuid = const Uuid();
-  final FirebaseAuth _auth = FirebaseAuth.instance;
+
+  FirebaseAuth get _auth => FirebaseAuth.instance;
 
   // Collection names
   static const String _userCollection = 'User';
@@ -235,6 +239,9 @@ class LocalNotificationService {
         ),
         payload: notificationPayload,
       );
+
+      // Trigger haptic feedback
+      await HapticFeedback.lightImpact();
 
       AppLogger.debug('✅ Local notification shown: $title');
     } catch (e) {

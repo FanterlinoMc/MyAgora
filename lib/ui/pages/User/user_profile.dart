@@ -1,6 +1,7 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:Myagoraz/Widgets/card.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:extended_image/extended_image.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +12,13 @@ import '../../../Widgets/coming_soon.dart';
 import '../../../Widgets/text_styles.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
+import '../../../providers/auth_provider.dart';
+import '../../../providers/onboarding_providers.dart';
+import '../../../helpers/error_mapper.dart';
+import '../../../Widgets/state_builders.dart';
+import '../../../Widgets/empty_states.dart';
+import '../../../Widgets/guidance_bar.dart';
+import '../../../providers/notification_provider.dart';
 
 // Simple ResponsiveHelper class
 class ResponsiveHelper {
@@ -32,26 +40,62 @@ class UserProfile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final authState = ref.watch(authStateProvider);
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
-      body: Consumer(builder: (context, ref, child) {
-        final user = ref.watch(getUserInfo);
+      body: AsyncValueBuilder<User?>(
+        value: authState,
+        data: (user) {
+          if (user == null) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.lock_outline,
+                      size: 64, color: theme.colorScheme.primary),
+                  const SizedBox(height: 16),
+                  Text(
+                    ref.l((localizations) =>
+                        localizations.authenticationRequired ??
+                        'Please sign in'),
+                    style: headingSmall,
+                  ),
+                  const SizedBox(height: 24),
+                  CloudButton(
+                    isPrimary: true,
+                    name: ref.l(
+                        (localizations) => localizations.signIn ?? 'Sign In'),
+                    onPressed: () => context.push('/SignInPage'),
+                  ),
+                ],
+              ),
+            );
+          }
 
-        return user.when(
-          data: (DocumentSnapshot value) {
-            return _buildProfileContent(context, value, theme, ref);
-          },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stack) => Center(
-            child: CloudButton(
-              isPrimary: false,
-              name: ref.l((localizations) => localizations.refresh),
-              onPressed: () => ref.refresh(getUserInfo),
+          final userDocAsync = ref.watch(appUserStreamProvider);
+
+          return AsyncValueBuilder<DocumentSnapshot?>(
+            value: userDocAsync,
+            data: (value) {
+              if (value == null || !value.exists) {
+                return Center(
+                    child: Text(ref.l((localizations) =>
+                        localizations.noDataAvailable ?? 'Profile not found')));
+              }
+              return _buildProfileContent(context, value, theme, ref);
+            },
+            error: (error, stack) => ErrorRetryWidget(
+              message: ErrorMapper.mapFirebaseException(error),
+              onRetry: () => ref.invalidate(appUserStreamProvider),
             ),
-          ),
-        );
-      }),
+          );
+        },
+        error: (error, stack) => ErrorRetryWidget(
+          message: ErrorMapper.mapFirebaseException(error),
+          onRetry: () => ref.refresh(authStateProvider),
+        ),
+      ),
     );
   }
 
@@ -64,14 +108,45 @@ class UserProfile extends ConsumerWidget {
         return CustomScrollView(
           slivers: [
             AdaptiveSliverAppBar(
+              automaticallyImplyLeading: false,
               actions: [
+                IconButton(
+                  onPressed: () {
+                    context.push('/NotificationsPage');
+                  },
+                  icon: Consumer(
+                    builder: (context, ref, child) {
+                      final unreadCountAsync =
+                          ref.watch(unreadNotificationsCountProvider);
+                      return unreadCountAsync.when(
+                        data: (count) => count > 0
+                            ? Badge(
+                                label: Text(count.toString()),
+                                child: const Icon(Icons.notifications),
+                              )
+                            : const Icon(Icons.notifications),
+                        loading: () => const Icon(Icons.notifications),
+                        error: (_, __) => const Icon(Icons.notifications),
+                      );
+                    },
+                  ),
+                ),
                 IconButton(
                   onPressed: () {
                     context.push('/Settings');
                   },
-                  icon: Icon(Icons.settings),
+                  icon: const Icon(Icons.settings),
                 )
               ],
+            ),
+            SliverToBoxAdapter(
+              child: GuidanceBar(
+                message:
+                    'Help local stores find you! Keep your profile updated for faster checkouts and personalized offers.',
+                icon: Icons.badge_outlined,
+                actionLabel: 'Edit Profile',
+                onAction: () => context.push('/EditProfilePage'),
+              ),
             ),
             SliverToBoxAdapter(
               child: Transform.translate(
@@ -107,39 +182,73 @@ class UserProfile extends ConsumerWidget {
       ThemeData theme, bool isSmall) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+
+    // Safely get user data with fallbacks using data() method
+    final data = value.data() as Map<String, dynamic>? ?? {};
+    final photoUrl = data['photoUrl'] as String? ?? '';
+    final userName = data['userName'] as String? ?? 'User';
+    final email = data['email'] as String? ?? 'Not provided';
+    final phone = data['phone'] as String? ?? '';
+
     return CloudCard(
       child: Padding(
         padding: const EdgeInsets.all(12.0),
         child: Column(
           children: [
             ClipOval(
-              child: ExtendedImage.network(
-                value['photoUrl'],
-                width: ResponsiveHelper.responsiveValue(context, 60, 100),
-                height: ResponsiveHelper.responsiveValue(context, 60, 100),
-                fit: BoxFit.cover,
-                cache: true,
-                loadStateChanged: (state) {
-                  if (state.extendedImageLoadState == LoadState.loading) {
-                    return Container(
-                      width: ResponsiveHelper.responsiveValue(context, 60, 100),
+              child: photoUrl.isEmpty
+                  ? Container(
+                      width: ResponsiveHelper.responsiveValue(context, 80, 150),
                       height:
-                          ResponsiveHelper.responsiveValue(context, 60, 100),
+                          ResponsiveHelper.responsiveValue(context, 80, 150),
                       decoration: BoxDecoration(
                         color: theme.colorScheme.surfaceVariant,
-                        shape: BoxShape.circle,
+                        shape: BoxShape.rectangle,
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Center(
-                          child: CircularProgressIndicator(strokeWidth: 2)),
-                    );
-                  }
-                  return null;
-                },
-              ),
+                      child: Center(
+                        child: Icon(
+                          Icons.person,
+                          size:
+                              ResponsiveHelper.responsiveValue(context, 30, 50),
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    )
+                  : ExtendedImage.network(
+                      photoUrl,
+                      width:
+                          ResponsiveHelper.responsiveValue(context, 180, 150),
+                      height:
+                          ResponsiveHelper.responsiveValue(context, 180, 150),
+                      fit: BoxFit.cover,
+                      shape: BoxShape.rectangle,
+                      borderRadius: BorderRadius.circular(12),
+                      cache: true,
+                      loadStateChanged: (state) {
+                        if (state.extendedImageLoadState == LoadState.loading) {
+                          return Container(
+                            width: ResponsiveHelper.responsiveValue(
+                                context, 180, 150),
+                            height: ResponsiveHelper.responsiveValue(
+                                context, 180, 150),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surfaceVariant,
+                              shape: BoxShape.rectangle,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: const Center(
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2)),
+                          );
+                        }
+                        return null;
+                      },
+                    ),
             ),
             SizedBox(height: isSmall ? 8 : 16),
             Text(
-              value['userName'],
+              userName,
               style: headingLarge.copyWith(
                 fontSize: ResponsiveHelper.fontSize(context, 16, 24),
                 fontWeight: FontWeight.w700,
@@ -157,7 +266,7 @@ class UserProfile extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(isSmall ? 12 : 20),
               ),
               child: Text(
-                value['email'],
+                email,
                 style: bodyLarge.copyWith(
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
                   fontSize: ResponsiveHelper.fontSize(context, 10, 14),
@@ -167,6 +276,38 @@ class UserProfile extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            if (phone.isNotEmpty) ...[
+              SizedBox(height: isSmall ? 4 : 8),
+              Container(
+                padding: EdgeInsets.symmetric(
+                    horizontal: isSmall ? 8 : 12, vertical: isSmall ? 3 : 6),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primaryContainer.withOpacity(0.3),
+                  borderRadius: BorderRadius.circular(isSmall ? 12 : 20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.phone,
+                      size: isSmall ? 12 : 16,
+                      color: theme.colorScheme.primary,
+                    ),
+                    SizedBox(width: isSmall ? 4 : 8),
+                    Text(
+                      phone,
+                      style: bodyLarge.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontSize: ResponsiveHelper.fontSize(context, 10, 14),
+                      ),
+                      textDirection: TextDirection.ltr,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
         ),
       ),

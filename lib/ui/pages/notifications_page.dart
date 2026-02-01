@@ -7,6 +7,10 @@ import '../../helpers/localization_helper.dart';
 import '../../providers/notification_provider.dart';
 import '../widgets/notification_tile.dart';
 
+import '../../Widgets/state_builders.dart';
+import '../../Widgets/empty_states.dart';
+import '../../helpers/error_mapper.dart';
+
 class NotificationsPage extends ConsumerStatefulWidget {
   const NotificationsPage({super.key});
 
@@ -23,6 +27,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title: Text(ref.l((localizations) => localizations.notifications)),
         actions: [
           PopupMenuButton<String>(
@@ -44,7 +49,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                 value: 'mark_all_read',
                 child: Row(
                   children: [
-                    Icon(Icons.mark_email_read),
+                    Icon(Icons.mark_email_read_rounded),
                     SizedBox(width: 8),
                     Text(ref.l((localizations) => localizations.markAllAsRead)),
                   ],
@@ -54,7 +59,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                 value: 'filters',
                 child: Row(
                   children: [
-                    Icon(Icons.filter_list),
+                    Icon(Icons.filter_list_rounded),
                     SizedBox(width: 8),
                     Text(ref.l((localizations) => localizations.filters)),
                   ],
@@ -64,9 +69,10 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                 value: 'settings',
                 child: Row(
                   children: [
-                    Icon(Icons.settings),
+                    Icon(Icons.settings_rounded),
                     SizedBox(width: 8),
-                    Text(ref.l((localizations) => localizations.settings)),
+                    Text(ref.l(
+                        (localizations) => localizations.notificationSettings)),
                   ],
                 ),
               ),
@@ -74,19 +80,17 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
           ),
         ],
       ),
-      body: notificationsAsync.when(
+      body: AsyncValueBuilder<List<NotificationModel>>(
+        value: notificationsAsync,
+        isEmpty: (notifications) => notifications.isEmpty,
+        empty: () => EmptyStates.noNotifications(context),
         data: (notifications) {
-          if (notifications.isEmpty) {
-            return _buildEmptyState();
-          }
-
           return Column(
             children: [
               _buildUnreadCountHeader(unreadCountAsync),
               Expanded(
                 child: RefreshIndicator(
                   onRefresh: () async {
-                    // Refresh notifications
                     ref.invalidate(userNotificationsProvider);
                   },
                   child: ListView.builder(
@@ -97,9 +101,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                         notification: notification,
                         onTap: () => _handleNotificationTap(notification),
                         onDismiss: () {
-                          setState(() {
-                            // List will be updated automatically
-                          });
+                          setState(() {});
                         },
                       );
                     },
@@ -109,59 +111,12 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
             ],
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.error_outline,
-                  size: 64, color: Theme.of(context).colorScheme.error),
-              const SizedBox(height: 16),
-              Text(
-                  '${ref.l((localizations) => localizations.errorLoadingNotifications)}: $error'),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () {
-                  ref.invalidate(userNotificationsProvider);
-                },
-                child: Text(ref.l((localizations) => localizations.retry)),
-              ),
-            ],
-          ),
+        error: (error, stack) =>
+            // Treat errors (often empty collections) as empty state
+            EmptyStates.noNotifications(
+          context,
+          // onRetry: () => ref.invalidate(userNotificationsProvider),
         ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState() {
-    final theme = Theme.of(context);
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.notifications_none,
-            size: 64,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            ref.l((localizations) => localizations.noNotifications),
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            ref.l((localizations) => localizations.noNotificationsMessage),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -175,7 +130,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         final cs = theme.colorScheme;
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          color: cs.primary.withValues(alpha: 0.1),
+          color: cs.primary.withOpacity(0.1),
           child: Row(
             children: [
               Icon(
@@ -302,8 +257,13 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text(ref.l((localizations) =>
-                  localizations.allNotificationsMarkedAsRead))),
+            content: Text(ref.l(
+                (localizations) => localizations.allNotificationsMarkedAsRead)),
+            behavior: SnackBarBehavior.floating,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            backgroundColor: Theme.of(context).colorScheme.primary,
+          ),
         );
       }
     }
@@ -336,16 +296,24 @@ class NotificationSettingsPage extends ConsumerWidget {
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         title:
             Text(ref.l((localizations) => localizations.notificationSettings)),
+        actions: [
+          IconButton(
+            onPressed: () => Navigator.of(context).pop(),
+            icon: const Icon(Icons.close),
+          ),
+        ],
       ),
       body: settingsAsync == null
           ? const Center(child: CircularProgressIndicator())
-          : _buildSettingsContent(settingsAsync, ref),
+          : _buildSettingsContent(context, settingsAsync, ref),
     );
   }
 
-  Widget _buildSettingsContent(NotificationSettings? settings, WidgetRef ref) {
+  Widget _buildSettingsContent(
+      BuildContext context, NotificationSettings? settings, WidgetRef ref) {
     if (settings == null) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -354,8 +322,9 @@ class NotificationSettingsPage extends ConsumerWidget {
       padding: const EdgeInsets.all(16),
       children: [
         _buildSectionHeader(
-            ref.l((localizations) => localizations.notificationTypes)),
+            context, ref.l((localizations) => localizations.notificationTypes)),
         _buildSwitchTile(
+          context,
           title: ref.l((localizations) => localizations.newOrders),
           subtitle: ref.l((localizations) => localizations.newOrdersSubtitle),
           value: settings.newOrderNotifications,
@@ -366,6 +335,7 @@ class NotificationSettingsPage extends ConsumerWidget {
           },
         ),
         _buildSwitchTile(
+          context,
           title: ref.l((localizations) => localizations.newMessages),
           subtitle: ref.l((localizations) => localizations.newMessagesSubtitle),
           value: settings.newMessageNotifications,
@@ -376,6 +346,7 @@ class NotificationSettingsPage extends ConsumerWidget {
           },
         ),
         _buildSwitchTile(
+          context,
           title: ref.l((localizations) => localizations.orderStatusUpdates),
           subtitle: ref
               .l((localizations) => localizations.orderStatusUpdatesSubtitle),
@@ -387,6 +358,7 @@ class NotificationSettingsPage extends ConsumerWidget {
           },
         ),
         _buildSwitchTile(
+          context,
           title: ref.l((localizations) => localizations.dailySummary),
           subtitle:
               ref.l((localizations) => localizations.dailySummarySubtitle),
@@ -398,9 +370,10 @@ class NotificationSettingsPage extends ConsumerWidget {
           },
         ),
         const SizedBox(height: 24),
-        _buildSectionHeader(
+        _buildSectionHeader(context,
             ref.l((localizations) => localizations.notificationPreferences)),
         _buildSwitchTile(
+          context,
           title: ref.l((localizations) => localizations.sound),
           subtitle: ref.l((localizations) => localizations.soundSubtitle),
           value: settings.soundEnabled,
@@ -409,6 +382,7 @@ class NotificationSettingsPage extends ConsumerWidget {
           },
         ),
         _buildSwitchTile(
+          context,
           title: ref.l((localizations) => localizations.vibration),
           subtitle: ref.l((localizations) => localizations.vibrationSubtitle),
           value: settings.vibrationEnabled,
@@ -422,29 +396,39 @@ class NotificationSettingsPage extends ConsumerWidget {
     );
   }
 
-  Widget _buildSectionHeader(String title) {
+  Widget _buildSectionHeader(BuildContext context, String title) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.bold,
-          color: Colors.grey,
+          color: Theme.of(context)
+              .colorScheme
+              .primary, // Used primary color for better visibility
         ),
       ),
     );
   }
 
-  Widget _buildSwitchTile({
+  Widget _buildSwitchTile(
+    BuildContext context, {
     required String title,
     required String subtitle,
     required bool value,
     required ValueChanged<bool> onChanged,
   }) {
     return SwitchListTile(
-      title: Text(title),
-      subtitle: Text(subtitle),
+      title: Text(title,
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface)),
+      subtitle: Text(subtitle,
+          style: TextStyle(
+              // Use a specific visible color for subtitles instead of just opacity
+              // to ensure visibility on dark backgrounds
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.grey[400]
+                  : Colors.grey[600])),
       value: value,
       onChanged: onChanged,
     );

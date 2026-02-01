@@ -13,22 +13,18 @@ const Color lightText = Color(0xFF6C757D);
 const Color lightGreenBackground = Color(0xFFccedff);
 const Color priceCardColor = Color(0xFF66b6d2);
 // bool isDarkMode = false;
-final isDarkMode = ThemeMode.system == ThemeMode.dark;
-
 // English Base TextStyle
 final _baseTextStyle = TextStyle(
-  color: isDarkMode ? Colors.black : Colors.white,
   fontFamily: 'Roboto',
-  letterSpacing: 0.2,
-  height: 1.2,
+  letterSpacing: 0,
+  height: 1.5,
 );
 
 // Arabic Base TextStyle
 final _arabicBaseTextStyle = TextStyle(
-  color: isDarkMode ? Colors.black : Colors.white,
   fontFamily: 'Alexandria',
-  letterSpacing: 0.2,
-  height: 1.2,
+  letterSpacing: 0,
+  height: 1.5,
 );
 
 /// Generic function to adapt based on locale/language code (optional)
@@ -40,74 +36,107 @@ TextStyle getLocalizedStyle(TextStyle en, TextStyle ar,
 // ------------ ENGLISH STYLES ------------
 final TextStyle headingLarge = _baseTextStyle.copyWith(
   fontSize: kIsWeb ? 24 : 18,
-  fontWeight: FontWeight.w500,
-  letterSpacing: -0.5,
+  fontWeight: FontWeight.w700, // Bold for strong hierarchy
+  letterSpacing: -0.3, // Tighter for headings
+  height: 1.25, // Slightly tighter for headings
   leadingDistribution: TextLeadingDistribution.even,
 );
 
 final TextStyle headingMedium = _baseTextStyle.copyWith(
-  
   fontSize: kIsWeb ? 20 : 18,
-  fontWeight: FontWeight.w200,
+  fontWeight: FontWeight.w600, // SemiBold for clear hierarchy
+  letterSpacing: 0,
+  height: 1.3,
   leadingDistribution: TextLeadingDistribution.even,
 );
 
 final TextStyle headingSmall = _baseTextStyle.copyWith(
   fontSize: kIsWeb ? 18 : 16,
-  fontWeight: FontWeight.w200,
+  fontWeight: FontWeight.w600, // SemiBold for consistency
+  letterSpacing: 0,
+  height: 1.3,
   leadingDistribution: TextLeadingDistribution.even,
 );
 
 final TextStyle bodyLarge = _baseTextStyle.copyWith(
   fontSize: kIsWeb ? 16 : 15,
   fontWeight: FontWeight.normal,
+  letterSpacing: 0.15,
+  height: 1.5, // Better readability
   leadingDistribution: TextLeadingDistribution.even,
-  // color intentionally omitted to inherit theme
 );
 
 final TextStyle bodyMedium = _baseTextStyle.copyWith(
   fontSize: kIsWeb ? 14 : 13,
+  fontWeight: FontWeight.normal,
+  letterSpacing: 0.1,
+  height: 1.5,
   leadingDistribution: TextLeadingDistribution.even,
 );
 
 final TextStyle bodySmall = _baseTextStyle.copyWith(
   fontSize: kIsWeb ? 12 : 11,
+  fontWeight: FontWeight.normal,
+  letterSpacing: 0.05,
+  height: 1.4,
   leadingDistribution: TextLeadingDistribution.even,
 );
 
 final TextStyle buttonStyle = _baseTextStyle.copyWith(
   fontSize: kIsWeb ? 16 : 14,
-  fontWeight: FontWeight.w500,
+  fontWeight: FontWeight.w600, // SemiBold for confidence
+  letterSpacing: 0.5, // Wider for buttons
+  height: 1.2,
   leadingDistribution: TextLeadingDistribution.even,
 );
 
 final TextStyle labelStyle = _baseTextStyle.copyWith(
   fontSize: kIsWeb ? 14 : 12,
-  fontWeight: FontWeight.w500,
+  fontWeight: FontWeight.w500, // Medium weight
+  letterSpacing: 0.1,
+  height: 1.3,
   leadingDistribution: TextLeadingDistribution.even,
+);
+
+final TextStyle labelLarge = labelStyle.copyWith(
+  fontSize: kIsWeb ? 16 : 14,
+  fontWeight: FontWeight.w700,
+);
+
+final TextStyle labelMedium = labelStyle.copyWith(
+  fontSize: kIsWeb ? 14 : 12,
+  fontWeight: FontWeight.w600,
 );
 
 final TextStyle cardTitle = _baseTextStyle.copyWith(
   fontSize: kIsWeb ? 16 : 14,
-  fontWeight: FontWeight.w500,
+  fontWeight: FontWeight.w600, // SemiBold for emphasis
+  letterSpacing: 0,
+  height: 1.3,
   leadingDistribution: TextLeadingDistribution.even,
 );
 
 final TextStyle rowTextStyle = _baseTextStyle.copyWith(
   fontSize: kIsWeb ? 14 : 13,
   fontWeight: FontWeight.w400,
+  letterSpacing: 0.1,
+  height: 1.5,
   leadingDistribution: TextLeadingDistribution.even,
 );
 
 final TextStyle appBarTitle = _baseTextStyle.copyWith(
-  fontSize: kIsWeb ? 14 : 12,
-  fontWeight: FontWeight.w400,
+  fontSize: kIsWeb ? 18 : 16, // Larger for prominence
+  fontWeight: FontWeight.w600, // SemiBold for hierarchy
+  letterSpacing: 0,
+  height: 1.2,
   leadingDistribution: TextLeadingDistribution.even,
 );
 
 final TextStyle subTextStyle = _baseTextStyle.copyWith(
   fontSize: kIsWeb ? 12 : 10,
-  fontWeight: FontWeight.w300,
+  fontWeight: FontWeight.w400, // Regular, not too light
+  letterSpacing: 0.05,
+  height: 1.4,
   leadingDistribution: TextLeadingDistribution.even,
 );
 
@@ -131,6 +160,35 @@ final TextStyle rowTextStyleAr =
 final TextStyle appBarTitleAr = appBarTitle.copyWith(fontFamily: 'Alexandria');
 final TextStyle subTextStyleAr =
     subTextStyle.copyWith(fontFamily: 'Alexandria');
+
+// ------------ LANDING PAGE THEME ------------
+const LinearGradient landingPageGradient = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [lightGreenBackground, Colors.white],
+);
+
+ButtonStyle landingPageButtonStyle(BuildContext context) =>
+    ElevatedButton.styleFrom(
+      backgroundColor: accentColor,
+      foregroundColor: Colors.white,
+      elevation: 8,
+      shadowColor: accentColor.withValues(alpha: 0.5),
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(50), // Pill shape
+      ),
+    );
+
+ButtonStyle landingPageOutlineButtonStyle(BuildContext context) =>
+    OutlinedButton.styleFrom(
+      foregroundColor: Colors.white,
+      side: const BorderSide(color: Colors.white, width: 1.5),
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(50), // Pill shape
+      ),
+    );
 
 // ------------ DEPRECATED ------------
 @Deprecated('Use bodyLarge instead')

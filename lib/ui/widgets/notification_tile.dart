@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../Models/notification_model.dart';
 import '../../helpers/localization_helper.dart';
+import '../../Widgets/card.dart';
 
 class NotificationTile extends ConsumerWidget {
   final NotificationModel notification;
@@ -29,53 +30,59 @@ class NotificationTile extends ConsumerWidget {
         padding: const EdgeInsets.only(right: 20),
         color: Theme.of(context).colorScheme.error,
         child: Icon(
-          Icons.delete,
+          Icons.delete_rounded,
           color: Theme.of(context).colorScheme.onError,
         ),
       ),
-      child: Card(
-        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: ListTile(
-          leading: _buildNotificationIcon(context),
-          title: Text(
-            notification.title,
-            style: TextStyle(
-              fontWeight:
-                  notification.isRead ? FontWeight.normal : FontWeight.bold,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: CloudCard(
+          child: ListTile(
+            leading: _buildNotificationIcon(context),
+            title: Text(
+              notification.title,
+              style: TextStyle(
+                fontWeight:
+                    notification.isRead ? FontWeight.normal : FontWeight.bold,
+              ),
             ),
-          ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                notification.body,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                _formatTimestamp(notification.createdAt, ref),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Theme.of(context)
-                      .colorScheme
-                      .onSurface
-                      .withValues(alpha: 0.6),
-                ),
-              ),
-            ],
-          ),
-          trailing: notification.isRead
-              ? null
-              : Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary,
-                    shape: BoxShape.circle,
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  notification.body,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Colors.grey[400]
+                        : Colors.grey[600],
                   ),
                 ),
-          onTap: onTap,
+                const SizedBox(height: 4),
+                Text(
+                  _formatTimestamp(notification.createdAt, ref),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Colors.grey[500]
+                        : Colors.grey[600],
+                  ),
+                ),
+              ],
+            ),
+            trailing: notification.isRead
+                ? null
+                : Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+            onTap: onTap,
+          ),
         ),
       ),
     );
@@ -87,27 +94,34 @@ class NotificationTile extends ConsumerWidget {
 
     switch (notification.type) {
       case NotificationType.newOrder:
-        iconData = Icons.shopping_cart;
+        iconData = Icons.shopping_cart_rounded;
         iconColor = Colors.green;
         break;
       case NotificationType.newMessage:
-        iconData = Icons.message;
+        iconData = Icons.message_rounded;
         iconColor = Colors.blue;
         break;
       case NotificationType.orderStatusUpdate:
-        iconData = Icons.update;
+        iconData = Icons.update_rounded;
         iconColor = Colors.orange;
         break;
       case NotificationType.dailySummary:
-        iconData = Icons.summarize;
+        iconData = Icons.summarize_rounded;
         iconColor = Colors.purple;
         break;
     }
 
-    return Icon(
-      iconData,
-      color: Theme.of(context).colorScheme.onSurface,
-      size: 20,
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: iconColor.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Icon(
+        iconData,
+        color: iconColor,
+        size: 20,
+      ),
     );
   }
 
@@ -158,7 +172,12 @@ class NotificationTileCompact extends ConsumerWidget {
         notification.body,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 12),
+        style: TextStyle(
+          fontSize: 12,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? Colors.grey[400]
+              : Colors.grey[600],
+        ),
       ),
       trailing: notification.isRead
           ? null

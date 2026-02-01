@@ -7,6 +7,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../helpers/error_mapper.dart';
+import '../../../Widgets/state_builders.dart';
+import '../../../Widgets/empty_states.dart';
+
 // ResponsiveCardGrid and ResponsiveCard widgets
 class ResponsiveCardGrid extends StatelessWidget {
   final List<Widget> cards;
@@ -29,8 +33,7 @@ class ResponsiveCardGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final columns = _calculateColumnCount(size.width);
+    final columns = _calculateColumnCount(MediaQuery.of(context).size.width);
     return LayoutBuilder(
       builder: (context, constraints) {
         return CustomScrollView(
@@ -179,7 +182,6 @@ class _ProductRowViewState extends State<ProductRowView>
   @override
   void initState() {
     super.initState();
-    // Do not initialize TabController here. It will be created in build based on product type count.
   }
 
   @override
@@ -190,24 +192,15 @@ class _ProductRowViewState extends State<ProductRowView>
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
     return Consumer(builder: (context, ref, child) {
-      final product = ref.watch(productRowView);
+      final productState = ref.watch(productRowView);
       final router = ref.read(cacheState);
 
-      return product.when(
-        data: (QuerySnapshot val) {
-          if (val.docs.isEmpty) {
-            return Center(
-              child: Text(
-                ref.l((localizations) =>
-                    localizations.noProductsAvailable ??
-                    'No products available'),
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            );
-          }
-
+      return AsyncValueBuilder<QuerySnapshot>(
+        value: productState,
+        isEmpty: (val) => val.docs.isEmpty,
+        empty: () => EmptyStates.noProducts(context),
+        data: (val) {
           _storeId = val.docs[0]['storeId'];
           _productTypes = [
             val.docs[0]['productType0'] ?? 'Type 1',
@@ -218,10 +211,8 @@ class _ProductRowViewState extends State<ProductRowView>
               .map((e) => e.toString())
               .toList();
 
-          // Update TabController to match tab count (product types)
           _updateTabController(_productTypes.length);
 
-          // Eagerly set cache and invalidate getProducts for the first tab (only once)
           if (_currentTabIndex == 0 && _productTypes.isNotEmpty) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               router.chanageRouterId(_storeId);
@@ -231,7 +222,6 @@ class _ProductRowViewState extends State<ProductRowView>
             });
           }
 
-          // Update cache and invalidate provider for the selected tab (if not first tab)
           if (_currentTabIndex > 0 && _currentTabIndex < _productTypes.length) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               router.chanageRouterId(_storeId);
@@ -268,8 +258,10 @@ class _ProductRowViewState extends State<ProductRowView>
             ],
           );
         },
-        loading: () => const Center(child: SizedBox()),
-        error: (val, stack) => const Center(child: Text('Erorr')),
+        error: (err, stack) => EmptyStates.noProducts(
+          context,
+          onRetry: () => ref.refresh(productRowView),
+        ),
       );
     });
   }
@@ -282,16 +274,20 @@ class _ProductTypeGrid extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final products = ref.watch(getProducts);
-    return products.when(
-      data: (QuerySnapshot value) {
+    final productsState = ref.watch(getProducts);
+
+    return AsyncValueBuilder<QuerySnapshot>(
+      value: productsState,
+      data: (value) {
         final filtered = value.docs.where((doc) {
           final data = doc.data() as Map<String, dynamic>;
           return data['productType'] == productType;
         }).toList();
-        // if (filtered.isEmpty)  {
-        // return const Center(child: CircularProgressIndicator.adaptive());
-        // }
+
+        if (filtered.isEmpty) {
+          return EmptyStates.noProducts(context);
+        }
+
         return ResponsiveCardGrid(
           cards: List.generate(filtered.length, (index) {
             final doc = filtered[index];
@@ -426,8 +422,10 @@ class _ProductTypeGrid extends ConsumerWidget {
           }),
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stack) => Center(child: Text('Error: $error')),
+      error: (error, stack) => EmptyStates.noProducts(
+        context,
+        onRetry: () => ref.refresh(getProducts),
+      ),
     );
   }
 }

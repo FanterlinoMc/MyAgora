@@ -118,7 +118,7 @@ class _ProductState extends State<AddProduct> {
                         AdaptiveSliverAppBar(
                           title: Text(ref.l((localizations) =>
                                   localizations.addProduct) ??
-                              'Add Product'),
+                              'Add Your First Product'),
                         ),
                         SliverList(
                           delegate: SliverChildListDelegate([
@@ -296,6 +296,25 @@ class _ProductState extends State<AddProduct> {
                                 ),
                               ),
                             const SizedBox(height: 20),
+                            // What's Next Hint
+                            Center(
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 8.0),
+                                child: Text(
+                                  'Next: Your product will be live on Agora Market',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelMedium
+                                      ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary
+                                            .withOpacity(0.8),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                ),
+                              ),
+                            ),
                             CloudButton(
                               isPrimary: false,
                               // color: _validateForm(validators)
@@ -449,6 +468,11 @@ class _ProductState extends State<AddProduct> {
       product.uploadPhoto(downloadUrl);
     }
     await product.saveProduct();
+
+    // Clear local cache after successful upload and save
+    if (_cachedMediaPath != null) {
+      await MediaUploaderHelper.clearCache(_cachedMediaPath!);
+    }
   }
 
   void _clearForm() {

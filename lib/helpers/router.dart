@@ -11,7 +11,6 @@ import '../Widgets/Froms/edit_store.dart';
 import '../Widgets/Froms/product.dart';
 import '../Widgets/Froms/product_type.dart';
 import '../Widgets/Froms/sign_in_page.dart';
-import '../Widgets/Froms/user_from.dart';
 import '../Widgets/navigation_bar.dart';
 import '../Widgets/tab.dart';
 import '../helpers/change_notifiiers.dart';
@@ -24,18 +23,22 @@ import '../systems/table_models.dart';
 import '../systems/table_page_v2.dart';
 import '../ui/categroise/categroise.dart';
 import '../ui/checkout/checkout.dart';
-import '../ui/pages/StoerViews/peowfile_view.dart';
+import '../ui/pages/StoerViews/profile_view.dart';
 import '../ui/pages/User/cart.dart';
 import '../ui/pages/User/favorite.dart';
 import '../ui/pages/User/orders.dart';
 import '../ui/pages/User/settings_page.dart';
 import '../ui/pages/User/user_profile.dart';
+import '../ui/pages/User/edit_profile_screen.dart';
 import '../ui/pages/chat_list.dart';
 import '../ui/pages/chat_screen.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
 import '../ui/pages/notification_test_page.dart';
 import '../ui/pages/notifications_page.dart';
+import '../ui/pages/onboarding_business_setup_screen.dart';
+import '../ui/pages/onboarding_profile_setup_screen.dart';
+import '../ui/pages/onboarding_role_selection_screen.dart';
 import '../ui/pages/profile/profile_page.dart';
 import '../ui/pages/search_page.dart';
 import '../ui/reviews/store_reviews_page.dart';
@@ -47,6 +50,7 @@ import '../ui/store/products/product_view.dart';
 import 'privacy_policy.dart';
 import 'seo_meta.dart';
 import 'splash_screen.dart';
+import '../ui/app_gate.dart';
 import 'streams_providers.dart';
 
 // Optimized transition builder to reduce performance overhead
@@ -91,7 +95,7 @@ class SeoNavigatorObserver extends NavigatorObserver {
     SeoMetaHelper.setMeta(
       name: 'description',
       content:
-          'اكتشف أفضل العروض من العلامات والمتاجر المصرية. قارن الأسعار بسهولة في القاهرة والإسكندرية وباقي المحافظات.',
+          'اكتشف أفضل العروض من العلامات والمتاجر المصرية. قارن الأسعار بسهولت.',
     );
     SeoMetaHelper.setProperty(property: 'og:title', content: title);
     SeoMetaHelper.setProperty(property: 'og:url', content: uri.toString());
@@ -135,6 +139,39 @@ final GoRouter clowdRouter =
     path: '/',
     builder: (BuildContext context, GoRouterState state) {
       return kIsWeb ? const MyTab() : const MyCustomSplashScreen();
+    },
+  ),
+  GoRoute(
+    path: '/onboarding/role-selection',
+    name: 'onboarding-role-selection',
+    pageBuilder: (context, state) {
+      return CustomTransitionPage(
+        key: ValueKey('onboarding-role-selection_${state.uri}'),
+        child: const OnboardingRoleSelectionScreen(),
+        transitionsBuilder: _buildOptimizedTransition,
+      );
+    },
+  ),
+  GoRoute(
+    path: '/onboarding/business-setup',
+    name: 'onboarding-business-setup',
+    pageBuilder: (context, state) {
+      return CustomTransitionPage(
+        key: ValueKey('onboarding-business-setup_${state.uri}'),
+        child: const OnboardingBusinessSetupScreen(),
+        transitionsBuilder: _buildOptimizedTransition,
+      );
+    },
+  ),
+  GoRoute(
+    path: '/onboarding/profile-setup',
+    name: 'onboarding-profile-setup',
+    pageBuilder: (context, state) {
+      return CustomTransitionPage(
+        key: ValueKey('onboarding-profile-setup_${state.uri}'),
+        child: const OnboardingProfileSetupScreen(),
+        transitionsBuilder: _buildOptimizedTransition,
+      );
     },
   ),
   GoRoute(
@@ -421,29 +458,6 @@ final GoRouter clowdRouter =
         key: state.pageKey,
         // transitionDuration: Duration(milliseconds: 100),
         child: const SignInPage(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/UserLogIn',
-    name: 'UserLogIn',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const UserLogIn(),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           // Change the opacity of the screen using a Curve based on the the animation's
           // value
@@ -835,6 +849,17 @@ final GoRouter clowdRouter =
     },
   ),
   GoRoute(
+    path: '/EditProfilePage',
+    name: 'EditProfilePage',
+    pageBuilder: (context, state) {
+      return CustomTransitionPage(
+        key: state.pageKey,
+        child: const EditProfilePage(),
+        transitionsBuilder: _buildOptimizedTransition,
+      );
+    },
+  ),
+  GoRoute(
     path: '/EditProduct',
     name: 'EditProduct',
     pageBuilder: (context, state) {
@@ -883,8 +908,8 @@ final GoRouter clowdRouter =
     },
   ),
   GoRoute(
-    path: '/Notifications',
-    name: 'Notifications',
+    path: '/NotificationsPage',
+    name: 'NotificationsPage',
     pageBuilder: (context, state) {
       return CustomTransitionPage(
         key: state.pageKey,

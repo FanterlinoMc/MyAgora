@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -95,293 +94,314 @@ class _EditStoreState extends ConsumerState<EditStore> {
       final isSmallScreen = MediaQuery.of(context).size.width < 600;
       return Scaffold(
         resizeToAvoidBottomInset: false,
-        appBar: const AdaptiveAppBar(),
+        appBar: const AdaptiveAppBar(automaticallyImplyLeading: false),
         backgroundColor: Theme.of(context).colorScheme.surface,
         body: KeyboardVisibilityBuilder(
           builder: (context, isKeyboardVisible) {
             return AnimatedPadding(
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOut,
-              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+              padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(context).viewInsets.bottom),
               child: Consumer(
                 builder: (context, ref, child) {
-              final store = ref.watch(storeNotifer.notifier);
-              final getStoreData = ref.watch(getStore);
+                  final store = ref.watch(storeNotifer.notifier);
+                  final getStoreData = ref.watch(getStore);
 
-              return getStoreData.when(
-                data: (QuerySnapshot value) {
-                  final data = value.docs[0];
-                  final docId = data.id;
-                  final originalData = data.data() as Map<String, dynamic>;
-                  _businessName.text = originalData['businessName'] ?? '';
-                  _businessPhone.text = originalData['businessPhone'] ?? '';
-                  _businessAdress.text = originalData['businesaddress'] ?? '';
-                  _city.text = originalData['city'] ?? '';
-                  _workingHours.text = originalData['workingHours'] ?? '';
+                  return getStoreData.when(
+                    data: (QuerySnapshot value) {
+                      final data = value.docs[0];
+                      final docId = data.id;
+                      final originalData = data.data() as Map<String, dynamic>;
+                      _businessName.text = originalData['businessName'] ?? '';
+                      _businessPhone.text = originalData['businessPhone'] ?? '';
+                      _businessAdress.text =
+                          originalData['businesaddress'] ?? '';
+                      _city.text = originalData['city'] ?? '';
+                      _workingHours.text = originalData['workingHours'] ?? '';
 
-                  _webAdress.text = originalData['businessEmail'] ?? '';
-                  return Center(
-                    child: SizedBox(
-                      width: isSmallScreen
-                          ? double.infinity
-                          : _getResponsiveWidth(context),
-                      child: CustomScrollView(
-                        slivers: <Widget>[
-                          const AdaptiveAppBar(isSliver: true),
-                          SliverList(
-                            delegate: SliverChildListDelegate(
-                              <Widget>[
-                                Padding(
-                                  padding: const EdgeInsets.all(16.0),
-                                  child: Text(
-                                    ref.l((l) => l.editBusinessDetails) ??
-                                        'Edit your Business Details',
-                                    style:
-                                        Theme.of(context).textTheme.titleLarge,
-                                  ),
-                                ),
-                                MyTextfiled(
-                                  labelText: originalData['businessName'],
-                                  hintText: originalData['businessName'],
-                                  onChanged: (value) {
-                                    final normalizedName =
-                                        TextNormalizer.normalizeForStorage(
-                                            value);
-                                    store.changeBusinessName(normalizedName);
-                                  },
-                                  controller: _businessName,
-                                  focusNode: _nameFocus,
-                                  autofocus: true,
-                                  textInputAction: TextInputAction.next,
-                                  onFieldSubmitted: (_) =>
-                                      FocusScope.of(context)
-                                          .requestFocus(_phoneFocus),
-                                ),
-                                MyTextfiled(
-                                  maxLength: 11,
-                                  labelText: ref.l((localizations) =>
-                                      localizations.businessPhone ??
-                                      'Business Phone'),
-                                  hintText: ref.l((localizations) =>
-                                      localizations.enterPhone ??
-                                      'Enter phone number'),
-                                  keyboardType: TextInputType.phone,
-                                  onChanged: (value) =>
-                                      store.changeBusinessPhone(value),
-                                  controller: _businessPhone,
-                                  focusNode: _phoneFocus,
-                                  textInputAction: TextInputAction.next,
-                                  onFieldSubmitted: (_) =>
-                                      FocusScope.of(context)
-                                          .requestFocus(_addressFocus),
-                                ),
-                                MyTextfiled(
-                                  labelText: ref.l((localizations) =>
-                                      localizations.businessAddress ??
-                                      'Business Address'),
-                                  hintText: ref.l((localizations) =>
-                                      localizations.enterAddress ??
-                                      'Enter address'),
-                                  onChanged: (value) {
-                                    final normalizedAddress =
-                                        TextNormalizer.normalizeForStorage(
-                                            value);
-                                    store.cahangeBusinessAdress(
-                                        normalizedAddress);
-                                  },
-                                  controller: _businessAdress,
-                                  focusNode: _addressFocus,
-                                  textInputAction: TextInputAction.next,
-                                  onFieldSubmitted: (_) =>
-                                      FocusScope.of(context)
-                                          .requestFocus(_cityFocus),
-                                ),
-                                const Padding(
-                                  padding: EdgeInsets.only(
-                                      top: 10, bottom: 10, left: 10, right: 10),
-                                  child: DropDown(),
-                                ),
-                                MyTextfiled(
-                                  labelText: ref.l((localizations) =>
-                                      localizations.city ?? 'City'),
-                                  hintText: ref.l((localizations) =>
-                                      localizations.enterCity ?? 'Enter city'),
-                                  onChanged: (value) {
-                                    final normalizedCity =
-                                        TextNormalizer.normalizeForStorage(
-                                            value);
-                                    store.changeCity(normalizedCity);
-                                  },
-                                  controller: _city,
-                                  focusNode: _cityFocus,
-                                  textInputAction: TextInputAction.next,
-                                  onFieldSubmitted: (_) =>
-                                      FocusScope.of(context)
-                                          .requestFocus(_hoursFocus),
-                                ),
-                                MyTextfiled(
-                                  labelText: ref.l((localizations) =>
-                                      localizations.workingHours ??
-                                      'Working Hours'),
-                                  hintText: ref.l((localizations) =>
-                                      localizations.enterHours ??
-                                      'Enter working hours'),
-                                  onChanged: (value) {
-                                    final normalizedHours =
-                                        TextNormalizer.normalizeForStorage(
-                                            value);
-                                    store.changeWorkingHours(normalizedHours);
-                                  },
-                                  controller: _workingHours,
-                                  focusNode: _hoursFocus,
-                                  textInputAction: TextInputAction.done,
-                                  onFieldSubmitted: (_) =>
-                                      FocusScope.of(context).unfocus(),
-                                ),
+                      _webAdress.text = originalData['businessEmail'] ?? '';
+                      return Center(
+                        child: SizedBox(
+                          width: isSmallScreen
+                              ? double.infinity
+                              : _getResponsiveWidth(context),
+                          child: CustomScrollView(
+                            slivers: <Widget>[
+                              const AdaptiveAppBar(
+                                isSliver: true,
+                                automaticallyImplyLeading: false,
+                              ),
+                              SliverList(
+                                delegate: SliverChildListDelegate(
+                                  <Widget>[
+                                    Padding(
+                                      padding: const EdgeInsets.all(16.0),
+                                      child: Text(
+                                        ref.l((l) => l.editBusinessDetails) ??
+                                            'Edit your Business Details',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleLarge,
+                                      ),
+                                    ),
+                                    MyTextfiled(
+                                      labelText: originalData['businessName'],
+                                      hintText: originalData['businessName'],
+                                      onChanged: (value) {
+                                        final normalizedName =
+                                            TextNormalizer.normalizeForStorage(
+                                                value);
+                                        store
+                                            .changeBusinessName(normalizedName);
+                                      },
+                                      controller: _businessName,
+                                      focusNode: _nameFocus,
+                                      autofocus: true,
+                                      textInputAction: TextInputAction.next,
+                                      onFieldSubmitted: (_) =>
+                                          FocusScope.of(context)
+                                              .requestFocus(_phoneFocus),
+                                    ),
+                                    MyTextfiled(
+                                      maxLength: 11,
+                                      labelText: ref.l((localizations) =>
+                                          localizations.businessPhone ??
+                                          'Business Phone'),
+                                      hintText: ref.l((localizations) =>
+                                          localizations.enterPhone ??
+                                          'Enter phone number'),
+                                      keyboardType: TextInputType.phone,
+                                      onChanged: (value) =>
+                                          store.changeBusinessPhone(value),
+                                      controller: _businessPhone,
+                                      focusNode: _phoneFocus,
+                                      textInputAction: TextInputAction.next,
+                                      onFieldSubmitted: (_) =>
+                                          FocusScope.of(context)
+                                              .requestFocus(_addressFocus),
+                                    ),
+                                    MyTextfiled(
+                                      labelText: ref.l((localizations) =>
+                                          localizations.businessAddress ??
+                                          'Business Address'),
+                                      hintText: ref.l((localizations) =>
+                                          localizations.enterAddress ??
+                                          'Enter address'),
+                                      onChanged: (value) {
+                                        final normalizedAddress =
+                                            TextNormalizer.normalizeForStorage(
+                                                value);
+                                        store.cahangeBusinessAdress(
+                                            normalizedAddress);
+                                      },
+                                      controller: _businessAdress,
+                                      focusNode: _addressFocus,
+                                      textInputAction: TextInputAction.next,
+                                      onFieldSubmitted: (_) =>
+                                          FocusScope.of(context)
+                                              .requestFocus(_cityFocus),
+                                    ),
+                                    const Padding(
+                                      padding: EdgeInsets.only(
+                                          top: 10,
+                                          bottom: 10,
+                                          left: 10,
+                                          right: 10),
+                                      child: DropDown(),
+                                    ),
+                                    MyTextfiled(
+                                      labelText: ref.l((localizations) =>
+                                          localizations.city ?? 'City'),
+                                      hintText: ref.l((localizations) =>
+                                          localizations.enterCity ??
+                                          'Enter city'),
+                                      onChanged: (value) {
+                                        final normalizedCity =
+                                            TextNormalizer.normalizeForStorage(
+                                                value);
+                                        store.changeCity(normalizedCity);
+                                      },
+                                      controller: _city,
+                                      focusNode: _cityFocus,
+                                      textInputAction: TextInputAction.next,
+                                      onFieldSubmitted: (_) =>
+                                          FocusScope.of(context)
+                                              .requestFocus(_hoursFocus),
+                                    ),
+                                    MyTextfiled(
+                                      labelText: ref.l((localizations) =>
+                                          localizations.workingHours ??
+                                          'Working Hours'),
+                                      hintText: ref.l((localizations) =>
+                                          localizations.enterHours ??
+                                          'Enter working hours'),
+                                      onChanged: (value) {
+                                        final normalizedHours =
+                                            TextNormalizer.normalizeForStorage(
+                                                value);
+                                        store.changeWorkingHours(
+                                            normalizedHours);
+                                      },
+                                      controller: _workingHours,
+                                      focusNode: _hoursFocus,
+                                      textInputAction: TextInputAction.done,
+                                      onFieldSubmitted: (_) =>
+                                          FocusScope.of(context).unfocus(),
+                                    ),
 
-                                // Example usage in a widget
-                                MediaUploader(
-                                  updateUpload: originalData['photoUrl'],
-                                  storageFolder: 'business',
-                                  onMediaSelected: (String localPath,
-                                      String fileName, bool isVideo) {
-                                    setState(() {
-                                      _cachedMediaPath = localPath;
-                                      _cachedFileName = fileName;
-                                      _isVideo = isVideo;
-                                    });
-                                  },
-                                  onUploadSuccess: (String url) {
-                                    // store.upoadPhoto(url); // This line is removed
-                                    // Handle the download URL
-                                    AppLogger.debug('File uploaded: $url');
-                                  },
-                                  maxFileSizeMB: 10.0,
-                                  allowedExtensions: const [
-                                    'jpg',
-                                    'jpeg',
-                                    'png',
-                                    'gif'
+                                    // Example usage in a widget
+                                    MediaUploader(
+                                      updateUpload: originalData['photoUrl'],
+                                      storageFolder: 'business',
+                                      onMediaSelected: (String localPath,
+                                          String fileName, bool isVideo) {
+                                        setState(() {
+                                          _cachedMediaPath = localPath;
+                                          _cachedFileName = fileName;
+                                          _isVideo = isVideo;
+                                        });
+                                      },
+                                      onUploadSuccess: (String url) {
+                                        // store.upoadPhoto(url); // This line is removed
+                                        // Handle the download URL
+                                        AppLogger.debug('File uploaded: $url');
+                                      },
+                                      maxFileSizeMB: 10.0,
+                                      allowedExtensions: const [
+                                        'jpg',
+                                        'jpeg',
+                                        'png',
+                                        'gif'
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                          left: 50, right: 50),
+                                      child: CloudButton(
+                                          width: 60,
+                                          isPrimary: false,
+                                          name: ref.l((l) => l.updateStore) ??
+                                              'Update Store',
+                                          onPressed: () async {
+                                            String? downloadUrl;
+                                            if (_cachedMediaPath != null &&
+                                                _cachedFileName != null &&
+                                                isImageFile(_cachedFileName!) &&
+                                                !_isVideo) {
+                                              try {
+                                                downloadUrl =
+                                                    await MediaUploaderHelper
+                                                        .uploadToFirebaseStorage(
+                                                  localPath: _cachedMediaPath!,
+                                                  fileName: _cachedFileName!,
+                                                  storageFolder: 'business',
+                                                  isVideo: false,
+                                                  onProgress: (progress) {
+                                                    // Optionally update UI
+                                                  },
+                                                );
+                                              } catch (e) {
+                                                AppLogger.debug(
+                                                    'Upload failed: $e');
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(
+                                                  SnackBar(
+                                                      content: Text(ref.l((l) =>
+                                                              l.imageUploadFailed) ??
+                                                          'Image upload failed. Please try again.')),
+                                                );
+                                                return; // Do not proceed to save Firestore
+                                              }
+                                            }
+
+                                            // Prepare updated fields
+                                            final Map<String, dynamic>
+                                                updatedFields = {};
+                                            if (downloadUrl != null &&
+                                                downloadUrl.isNotEmpty) {
+                                              updatedFields['photoUrl'] =
+                                                  downloadUrl;
+                                            }
+                                            if (_businessName.text.isNotEmpty)
+                                              updatedFields['businessName'] =
+                                                  _businessName.text;
+                                            if (_businessPhone.text.isNotEmpty)
+                                              updatedFields['businessPhone'] =
+                                                  _businessPhone.text;
+                                            if (_businessAdress.text.isNotEmpty)
+                                              updatedFields['businesaddress'] =
+                                                  _businessAdress.text;
+                                            if (_city.text.isNotEmpty)
+                                              updatedFields['city'] =
+                                                  _city.text;
+                                            if (_workingHours.text.isNotEmpty)
+                                              updatedFields['workingHours'] =
+                                                  _workingHours.text;
+                                            if (_webAdress.text.isNotEmpty)
+                                              updatedFields['webAddress'] =
+                                                  _webAdress.text;
+
+                                            // Update Firestore
+                                            if (updatedFields.isNotEmpty) {
+                                              await FirebaseFirestore.instance
+                                                  .collection('Stores')
+                                                  .doc(docId)
+                                                  .update(updatedFields);
+
+                                              // Clear local cache after successful upload and save
+                                              if (_cachedMediaPath != null) {
+                                                await MediaUploaderHelper
+                                                    .clearCache(
+                                                        _cachedMediaPath!);
+                                              }
+
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(
+                                                  SnackBar(
+                                                      content: Text(ref.l((l) =>
+                                                              l.storeUpdatedSuccessfully) ??
+                                                          'Store updated successfully!')),
+                                                );
+                                              }
+                                            } else {
+                                              if (context.mounted) {
+                                                ScaffoldMessenger.of(context)
+                                                    .showSnackBar(
+                                                  SnackBar(
+                                                      content: Text(ref.l((l) =>
+                                                              l.noChangesToUpdate) ??
+                                                          'No changes to update.')),
+                                                );
+                                              }
+                                            }
+                                          }),
+                                    ),
                                   ],
                                 ),
-                                const SizedBox(height: 12),
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                      left: 50, right: 50),
-                                  child: CloudButton(
-                                      width: 60,
-                                      isPrimary: false,
-                                      name: ref.l((l) => l.updateStore) ??
-                                          'Update Store',
-                                      onPressed: () async {
-                                        String? downloadUrl;
-                                        if (_cachedMediaPath != null &&
-                                            _cachedFileName != null &&
-                                            isImageFile(_cachedFileName!) &&
-                                            !_isVideo) {
-                                          try {
-                                            downloadUrl =
-                                                await MediaUploaderHelper
-                                                    .uploadToFirebaseStorage(
-                                              localPath: _cachedMediaPath!,
-                                              fileName: _cachedFileName!,
-                                              storageFolder: 'business',
-                                              isVideo: false,
-                                              onProgress: (progress) {
-                                                // Optionally update UI
-                                              },
-                                            );
-                                          } catch (e) {
-                                            AppLogger.debug(
-                                                'Upload failed: $e');
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              SnackBar(
-                                                  content: Text(ref.l((l) => l
-                                                          .imageUploadFailed) ??
-                                                      'Image upload failed. Please try again.')),
-                                            );
-                                            return; // Do not proceed to save Firestore
-                                          }
-                                        }
-
-                                        // Prepare updated fields
-                                        final Map<String, dynamic>
-                                            updatedFields = {};
-                                        if (downloadUrl != null &&
-                                            downloadUrl.isNotEmpty) {
-                                          updatedFields['photoUrl'] =
-                                              downloadUrl;
-                                        }
-                                        if (_businessName.text.isNotEmpty)
-                                          updatedFields['businessName'] =
-                                              _businessName.text;
-                                        if (_businessPhone.text.isNotEmpty)
-                                          updatedFields['businessPhone'] =
-                                              _businessPhone.text;
-                                        if (_businessAdress.text.isNotEmpty)
-                                          updatedFields['businesaddress'] =
-                                              _businessAdress.text;
-                                        if (_city.text.isNotEmpty)
-                                          updatedFields['city'] = _city.text;
-                                        if (_workingHours.text.isNotEmpty)
-                                          updatedFields['workingHours'] =
-                                              _workingHours.text;
-                                        if (_webAdress.text.isNotEmpty)
-                                          updatedFields['webAddress'] =
-                                              _webAdress.text;
-
-                                        // Update Firestore
-                                        if (updatedFields.isNotEmpty) {
-                                          await FirebaseFirestore.instance
-                                              .collection('Stores')
-                                              .doc(docId)
-                                              .update(updatedFields);
-                                          if (context.mounted) {
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              SnackBar(
-                                                  content: Text(ref.l((l) => l
-                                                          .storeUpdatedSuccessfully) ??
-                                                      'Store updated successfully!')),
-                                            );
-                                          }
-                                        } else {
-                                          if (context.mounted) {
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              SnackBar(
-                                                  content: Text(ref.l((l) => l
-                                                          .noChangesToUpdate) ??
-                                                      'No changes to update.')),
-                                            );
-                                          }
-                                        }
-                                      }),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                      );
+                    },
+                    error: (error, stack) {
+                      return Text(
+                        'something went wrong',
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.error),
+                      );
+                    },
+                    loading: () => const Center(
+                      child: CircularProgressIndicator(),
                     ),
                   );
                 },
-                error: (error, stack) {
-                  return Text(
-                    'something went wrong',
-                    style:
-                        TextStyle(color: Theme.of(context).colorScheme.error),
-                  );
-                },
-                loading: () => const Center(
-                  child: CircularProgressIndicator(),
-                ),
-              );
-            },
-          ),
+              ),
             );
-            },
+          },
         ),
       );
     });

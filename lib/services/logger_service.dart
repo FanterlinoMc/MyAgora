@@ -2,9 +2,10 @@ import 'package:logger/logger.dart';
 
 class AppLogger {
   static final Logger _logger = Logger(
+    level: Level.warning, // Only show warnings and errors to clear console log
     printer: PrettyPrinter(
       methodCount: 0,
-      errorMethodCount: 5,
+      errorMethodCount: 0, // Disable stack trace printing
       lineLength: 80,
       colors: true,
       printEmojis: true,

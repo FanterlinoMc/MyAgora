@@ -104,7 +104,7 @@ class _EditProductFieldsState extends State<EditProductFields> {
     return Scaffold(
       resizeToAvoidBottomInset: false,
       backgroundColor: Theme.of(context).colorScheme.surface,
-      appBar: const AdaptiveAppBar(),
+      appBar: const AdaptiveAppBar(automaticallyImplyLeading: false),
       body: KeyboardVisibilityBuilder(
         builder: (context, isKeyboardVisible) {
           return AnimatedPadding(
@@ -403,6 +403,13 @@ class _EditProductFieldsState extends State<EditProductFields> {
                                                 .collection('product')
                                                 .doc(data['productId'])
                                                 .update(updateData);
+
+                                            // Clear local cache after successful upload and save
+                                            if (_cachedMediaPath != null) {
+                                              await MediaUploaderHelper
+                                                  .clearCache(
+                                                      _cachedMediaPath!);
+                                            }
 
                                             if (context.mounted) {
                                               ScaffoldMessenger.of(context)

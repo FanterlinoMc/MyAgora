@@ -1,3 +1,4 @@
+// Generated localization file
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -8,27 +9,13 @@ class AppLocalizations {
 
   AppLocalizations(this.deviceLanguage);
 
-  String get loginRequired => _translate('loginRequired');
-  String get loginMessage => _translate('loginMessage');
-  String get cancel => _translate('cancel');
-  String get loginSignUp => _translate('loginSignUp');
-  String get addPost => _translate('addPost');
-  String get preview => _translate('preview');
-  String get signUpWithGoogle => _translate('signUpWithGoogle');
-  String get pleaseEnterDescription => _translate('pleaseEnterDescription');
-  String get pleaseSelectMedia => _translate('pleaseSelectMedia');
-  String get postCreatedSuccessfully => _translate('postCreatedSuccessfully');
-  String get errorCreatingPost => _translate('errorCreatingPost');
-  String get discoverStores => _translate('discoverStores');
-  String get storesAvailableCount => _translate('storesAvailableCount');
-  String get loadingStores => _translate('loadingStores');
-  String get errorLoadingStores => _translate('errorLoadingStores');
-  String get open => _translate('open');
-  String get closed => _translate('closed');
+  static AppLocalizations? of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations);
+  }
 
   static final _localizedValues = {
     'en': {
-      'welcomeTitle': 'Welcome to Myagoraz — Where Your Store Shines!',
+      'welcomeTitle': 'Welcome to Agroa — Where Your Store Shines!',
       'welcomeSubtitle1': 'From Egypt to Egypt: We\'re Your Growth Partner!',
       'welcomeSubtitle2': 'A unified platform that\'s fast and easy to use',
       'customer': 'Customer',
@@ -37,7 +24,7 @@ class AppLocalizations {
       'storeOwnerDesc':
           'List products, manage orders, and reach more customers.',
       'choose': 'Choose',
-      'welcomeSignUp': 'Welcome to Myagorazz',
+      'welcomeSignUp': 'Welcome to Agroa',
       'loginAsCustomer': 'Logging in as customer...',
       'loginAsStore': 'Logging in as store owner...',
       'customerButton': 'Customer',
@@ -108,18 +95,44 @@ class AppLocalizations {
       'noStores': 'No stores found',
       'refresh': 'Refresh',
       'dismiss': 'Dismiss',
-      'error': 'Error',
-      'errorLoading': 'Error loading data',
-      'errorLoadingNotifications': 'Error loading notifications',
-      'myCart': 'My Cart',
-      'storeName': 'Store Name',
-      'currency': 'Currency',
-      'noImage': 'No Image',
-      'appTitle': 'Myagoraz',
+      'totalAmountTotalAmount':
+          'Total Amount: {amount} EGP', // Duplicate but keeping for compatibility
+      'welcome': 'Welcome',
+      'joinCommunityAndExplore':
+          'Join the community and explore the marketplace',
+      'continueWithGoogle': 'Continue with Google',
+      'defineYourJourney': 'Define Your Journey',
+      'selectRoleDescription':
+          'Select the role that best describes your goals in Agora',
+      'becomeAShopper': 'Become a Shopper',
+      'igniteYourBusiness': 'Ignite Your Business',
+      'shopperDescription':
+          'Unlock a world of local products and exclusive deals tailor-made for you.',
+      'businessDescription':
+          'Take your physical store to the digital frontlines and scale your presence.',
+      'personalFeed': 'Personalized Shopping Feed',
+      'directChat': 'Direct Chat with Store Owners',
+      'nearMeDeals': 'Exclusive "Near Me" Local Deals',
+      'secureCheckout': 'Secure & Fast Digital Checkout',
+      'zeroCommission': 'Zero-Commission Marketplace',
+      'businessAnalytics': 'Advanced Business Analytics',
+      'inventoryManagement': 'Inventory & Order Management',
+      'instantStoreUrl': 'Instant Store URL (agora.com/you)',
+      'continueToProfileSetup': 'Continue to Profile Setup',
+      'step1of2': 'Step 1 of 2',
+      'step2of2': 'Step 2 of 2',
+      'step3of3': 'Step 3 of 3',
+      'addPhoto': 'Add Photo',
+      'completeProfile': 'Complete Your Profile',
+      'skipForNow': 'Skip for Now',
+      'saveAndContinue': 'Save & Continue',
+      'profileSavedSuccessfully': 'Profile saved successfully!',
+      'errorSavingProfile': 'Error Saving Profile',
+      'appTitle': 'Agroa',
       'searchHint': 'Search for products, brands, categories...',
       // near_me page specific
       'searchStoresHint': 'Search stores, categories, locations',
-      'discoverStores': 'Discover Stores',
+      'discoverStores': 'Agora Explore',
       'storesAvailableCount': '{count} stores available',
       'loadingStores': 'Loading stores...',
       'errorLoadingStores': 'Error loading stores',
@@ -151,6 +164,17 @@ class AppLocalizations {
       'retry': 'Retry',
       'noNotificationsDescription':
           'You\'ll see notifications here when you receive new orders or messages',
+      'noFavoritesYet': 'No favorites yet',
+      'allCaughtUp': 'You\'re all caught up!',
+      'noNewNotifications': 'No new notifications at the moment',
+      'noResultsFound': 'No results found',
+      'tryDifferentKeywords': 'Try different keywords or browse all stores',
+      'noConversationsYet': 'No conversations yet',
+      'startConversationMessage':
+          'Start a conversation with a store to ask about their products!',
+      'findStores': 'Find Stores',
+      'noFeedPostsMessage':
+          'Stay tuned! New products and updates will appear here soon.',
       'markAllAsRead': 'Mark All as Read',
       'unreadNotification': '1 unread notification',
       'unreadNotifications': '{count} unread notifications',
@@ -185,7 +209,7 @@ class AppLocalizations {
       'orderStatus': 'Order Status',
       'newMessage': 'New Message',
       'dailySummary': 'Daily Summary',
-      'welcomeToMyagoraz': 'Welcome to Myagoraz',
+      'welcomeToAgroa': 'Welcome to Agroa',
       'shopWorldsBestBrands': 'Shop the world\'s best brands',
       'searchForProductsBrandsCategories':
           'Search for products, brands, categories...',
@@ -318,10 +342,43 @@ class AppLocalizations {
       'missingFieldsLabel': 'Missing: {fields}',
       'saveProduct': 'Save Product',
       'notificationTypes': 'Notification Types',
+      'noPostsYet': "There's no post yet",
+      'tryAgain': 'Try Again',
       //'remove': 'Remove',
+      'shoppingFeed': 'Agora Market',
+      'customerOrderHistoryHint':
+          'Your order history will appear here once you make your first purchase',
+      'storeNoOrdersHint':
+          'Customer orders will appear here. Make sure your products are visible!',
+      'noStoresCategoryHint':
+          'We couldn\'t find any stores in this category yet. Check back later!',
+      'offlineBannerMessage':
+          'You are offline. Some features may be unavailable.',
+      'notificationPreferences': 'Notification Preferences',
+      'newOrdersSubtitle': 'Get notified when customers place new orders',
+      'newMessagesSubtitle': 'Get notified when customers send messages',
+      'orderStatusUpdatesSubtitle': 'Get notified when an order status changes',
+      'dailySummarySubtitle': 'Get a daily summary of your orders and messages',
+      'sound': 'Sound',
+      'soundSubtitle': 'Play sound for notifications',
+      'vibration': 'Vibration',
+      'vibrationSubtitle': 'Vibrate for notifications',
+      'filterNotifications': 'Filter Notifications',
+      'markAllRead': 'Mark All Read',
+      'noNotificationsYet': 'No notifications yet',
+      'markAsRead': 'Mark as read',
+      'mark_read': 'Mark as read',
+      'justNow': 'Just now',
+      'minutesAgo': '{minutes}m ago',
+      'hoursAgo': '{hours}h ago',
+      'daysAgo': '{days}d ago',
+      'orderNotifications': 'Order Notifications',
+      'communication': 'Communication',
+      'summaryNotifications': 'Summary Notifications',
+      'resetToDefaults': 'Reset to Defaults',
     },
     'ar': {
-      'welcomeTitle': 'أهلاً بكم في Myagoraz — حيث يتألق متجركم!',
+      'welcomeTitle': 'أهلاً بكم في Agroa — حيث يتألق متجركم!',
       'welcomeSubtitle1': 'من مصر إلى مصر: نحن شريككم في النمو!',
       'welcomeSubtitle2': 'منصة موحدة سريعة وسهلة الاستخدام',
       'customer': 'عميل',
@@ -330,7 +387,7 @@ class AppLocalizations {
       'storeOwnerDesc':
           'أضف المنتجات، أدِر الطلبات، ووصل إلى المزيد من العملاء.',
       'choose': 'اختيار',
-      'welcomeSignUp': 'مرحبًا بك في Myagorazz',
+      'welcomeSignUp': 'مرحبًا بك في Agroa',
       'loginAsCustomer': 'جاري تسجيل الدخول كعميل...',
       'loginAsStore': 'جاري تسجيل الدخول كصاحب متجر...',
       'customerButton': 'عميل',
@@ -414,10 +471,11 @@ class AppLocalizations {
       'storeName': 'اسم المتجر',
       'currency': 'ج.م',
       'noImage': 'لا توجد صورة',
-      'appTitle': 'Myagoraz',
+      'appTitle': 'Agroa',
       'searchHint': 'ابحث عن المتاجر القريبة...',
       // near_me page specific
       'searchStoresHint': 'ابحث عن المتاجر والفئات والمواقع',
+      'discoverStores': 'استكشاف أجورا',
       'list': 'قائمة',
       'map': 'خريطة',
       'storesLabel': 'المتاجر',
@@ -478,7 +536,7 @@ class AppLocalizations {
       'delivered': 'تم التوصيل',
       'cancelled': 'تم الإلغاء',
       'from': 'من: {storeName}',
-      'shoppingFeed': 'تغذية التسوق',
+      'shoppingFeed': 'سوق أجورا',
       'productDiscovery': 'اكتشاف المنتجات',
       'selectDeliveryLocation': 'اختر موقع التوصيل',
       'selectedLocation': 'الموقع المحدد',
@@ -592,11 +650,35 @@ class AppLocalizations {
       'orderStatusUpdates': 'تحديثات حالة الطلب',
       'dailySummaries': 'الملخصات اليومية',
       'readNotifications': 'الإشعارات المقروءة',
-      'addressNotFound': 'العنوان غير موجود',
-      'noName': 'لا يوجد اسم',
-      'noPrice': 'لا يوجد سعر',
-      'noDescription': 'لا يوجد وصف',
-      'noInfo': 'لا يوجد معلومات',
+      'welcome': 'مرحباً',
+      'joinCommunityAndExplore': 'انضم إلى المجتمع واستكشف السوق',
+      'continueWithGoogle': 'المتابعة باستخدام جوجل',
+      'defineYourJourney': 'حدد مسارك',
+      'selectRoleDescription': 'اختر الدور الذي يصف أهدافك في أجورا بشكل أفضل',
+      'becomeAShopper': 'كن متسوقاً',
+      'igniteYourBusiness': 'أطلق عملك التجاري',
+      'shopperDescription':
+          'افتح عالماً من المنتجات المحلية والعروض الحصرية المصممة خصيصاً لك.',
+      'businessDescription':
+          'انطلق بمتجرك الفعلي إلى الواجهة الرقمية ووسع نطاق تواجدك.',
+      'personalFeed': 'موجز تسوق مخصص',
+      'directChat': 'دردشة مباشرة مع أصحاب المتاجر',
+      'nearMeDeals': 'عروض محلية حصرية "بالقرب مني"',
+      'secureCheckout': 'دفع رقمي آمن وسريع',
+      'zeroCommission': 'سوق بدون عمولة',
+      'businessAnalytics': 'تحليلات أعمال متقدمة',
+      'inventoryManagement': 'إدارة المخزون والطلبات',
+      'instantStoreUrl': 'رابط متجر فوري (agora.com/you)',
+      'continueToProfileSetup': 'المتابعة لإعداد الملف الشخصي',
+      'step1of2': 'الخطوة 1 من 2',
+      'step2of2': 'الخطوة 2 من 2',
+      'step3of3': 'الخطوة 3 من 3',
+      'addPhoto': 'إضافة صورة',
+      'completeProfile': 'أكمل ملفك الشخصي',
+      'skipForNow': 'التخطي الآن',
+      'saveAndContinue': 'حفظ ومتابعة',
+      'profileSavedSuccessfully': 'تم حفظ الملف الشخصي بنجاح!',
+      'errorSavingProfile': 'خطأ في حفظ الملف الشخصي',
       'egp': 'ج.م',
       'missingRequiredChatData': 'البيانات المطلوبة للمحادثة مفقودة',
       'user': 'المستخدم',
@@ -619,7 +701,7 @@ class AppLocalizations {
       'newOrderNotificationSent': 'تم إرسال إشعار طلب جديد!',
       'newMessageNotificationSent': 'تم إرسال إشعار رسالة جديدة!',
       'orderStatusUpdateNotificationSent': 'تم إرسال إشعار تحديث حالة الطلب!',
-      'welcomeToMyagoraz': 'مرحباً بكم في Myagoraz',
+      'welcomeToAgroa': 'مرحباً بكم في Agroa',
       'shopWorldsBestBrands':
           'تسوق أفضل العلامات التجارية والعروض والتجارب في العالم.',
       'searchForProductsBrandsCategories':
@@ -716,89 +798,71 @@ class AppLocalizations {
       'orderPlacedSuccessfullyWithNumber': 'تم وضع الطلب #{orderNumber} بنجاح!',
       'totalAmountEGP': 'المبلغ الإجمالي: {amount} جنيه',
       'productPriceLabel': 'سعر المنتج',
+      'noPostsYet': 'لا توجد منشورات حتى الآن',
+      'customerOrderHistoryHint':
+          'سوف يظهر تاريخ طلباتك هنا بمجرد إجراء أول عملية شراء لك',
+      'storeNoOrdersHint':
+          'سوف تظهر طلبات العملاء هنا. تأكد من أن منتجاتك مرئية!',
+      'noStoresCategoryHint':
+          'لم نتمكن من العثور على أي متاجر في هذه الفئة حتى الآن. تحقق مرة أخرى لاحقاً!',
+      'offlineBannerMessage':
+          'أنت غير متصل بالإنترنت. قد تكون بعض الميزات غير متاحة.',
+      'allCaughtUp': 'أنت متابع لكل شيء!',
+      'noNewNotifications': 'لا توجد إشعارات جديدة في الوقت الحالي',
     }
   };
 
+  // Map-based translations
   String _translate(String key) {
     final langMap = _localizedValues[deviceLanguage] ?? _localizedValues['en'];
     return langMap?[key] ?? '';
   }
 
+  // Common Getters
+  String get welcome => _translate('welcome');
   String get welcomeTitle => _translate('welcomeTitle');
+  String get welcomeSignUp => _translate('welcomeSignUp');
+  String get welcomeToAgroa => _translate('welcomeToAgroa');
   String get welcomeSubtitle1 => _translate('welcomeSubtitle1');
   String get welcomeSubtitle2 => _translate('welcomeSubtitle2');
-  String get customer => _translate('customer');
+  String get welcomeCustomer => _translate('welcomeCustomer');
+  String get welcomeStoreOwner => _translate('welcomeStoreOwner');
   String get customerDesc => _translate('customerDesc');
-  String get storeOwner => _translate('storeOwner');
   String get storeOwnerDesc => _translate('storeOwnerDesc');
   String get choose => _translate('choose');
-  String get welcomeSignUp => _translate('welcomeSignUp');
   String get loginAsCustomer => _translate('loginAsCustomer');
   String get loginAsStore => _translate('loginAsStore');
-  String get customerButton => _translate('customerButton');
-  String get storeOwnerButton => _translate('storeOwnerButton');
-  String get shopSmart => _translate('shopSmart');
-  String get addProduct => _translate('addProduct');
-  String get editProduct => _translate('editProduct');
-  String get productName => _translate('productName');
-  String get productDescription => _translate('productDescription');
-  String get enterDescription => _translate('enterDescription');
-  String get settings => _translate('settings');
-  String get theme => _translate('theme');
-  String get system => _translate('system');
-  String get light => _translate('light');
-  String get dark => _translate('dark');
-  String get language => _translate('language');
-  String get resetLanguageToDevice => _translate('resetLanguageToDevice');
-  String get reset => _translate('reset');
-  // near_me getters
+  String get joinCommunityAndExplore => _translate('joinCommunityAndExplore');
+  String get continueWithGoogle => _translate('continueWithGoogle');
+  String get defineYourJourney => _translate('defineYourJourney');
+  String get selectRoleDescription => _translate('selectRoleDescription');
+  String get becomeAShopper => _translate('becomeAShopper');
+  String get igniteYourBusiness => _translate('igniteYourBusiness');
+  String get shopperDescription => _translate('shopperDescription');
+  String get businessDescription => _translate('businessDescription');
+  String get personalFeed => _translate('personalFeed');
+  String get directChat => _translate('directChat');
+  String get nearMeDeals => _translate('nearMeDeals');
+  String get secureCheckout => _translate('secureCheckout');
+  String get zeroCommission => _translate('zeroCommission');
+  String get businessAnalytics => _translate('businessAnalytics');
+  String get inventoryManagement => _translate('inventoryManagement');
+  String get instantStoreUrl => _translate('instantStoreUrl');
+  String get continueToProfileSetup => _translate('continueToProfileSetup');
+  String get step1of2 => _translate('step1of2');
+  String get step2of2 => _translate('step2of2');
+  String get step3of3 => _translate('step3of3');
+  String get addPhoto => _translate('addPhoto');
+  String get completeProfile => _translate('completeProfile');
+  String get skipForNow => _translate('skipForNow');
+  String get saveAndContinue => _translate('saveAndContinue');
+  String get profileSavedSuccessfully => _translate('profileSavedSuccessfully');
+  String get errorSavingProfile => _translate('errorSavingProfile');
+  String get egp => _translate('egp');
+  String get searchHint => _translate('searchHint');
+  String get searchForProductsBrandsCategories =>
+      _translate('searchForProductsBrandsCategories');
   String get searchStoresHint => _translate('searchStoresHint');
-  String get list => _translate('list');
-  String get map => _translate('map');
-  String get storesLabel => _translate('storesLabel');
-  String get noStoresShort => _translate('noStoresShort');
-  String get noStoresMatchYourSearch => _translate('noStoresMatchYourSearch');
-  String get locateMe => _translate('locateMe');
-  String get storeProfile => _translate('storeProfile');
-  // enhanced_feed getters
-  String get commentsComingSoon => _translate('commentsComingSoon');
-  String get shareComingSoon => _translate('shareComingSoon');
-  String get liked => _translate('liked');
-  String get moreOptionsComingSoon => _translate('moreOptionsComingSoon');
-  String get youAreOffline => _translate('youAreOffline');
-  String get offlineConnectMessage => _translate('offlineConnectMessage');
-  String get retryConnection => _translate('retryConnection');
-  String get backToFeed => _translate('backToFeed');
-  String get loadingOptimizedVideo => _translate('loadingOptimizedVideo');
-  String get videoFailedToPlay => _translate('videoFailedToPlay');
-  String get originalAudio => _translate('originalAudio');
-  String get follow => _translate('follow');
-  String get signOut => _translate('signOut');
-  String get price => _translate('price');
-  String get enterPrice => _translate('enterPrice');
-  String get quantity => _translate('quantity');
-  String get enterQuantity => _translate('enterQuantity');
-  String get createOffer => _translate('createOffer');
-  String get offerDetails => _translate('offerDetails');
-  String get describeOfferHint => _translate('describeOfferHint');
-  String get productSavedSuccessfully => _translate('productSavedSuccessfully');
-  String get visitStore => _translate('visitStore');
-  String get addToCart => _translate('addToCart');
-  String get checkout => _translate('checkout');
-  String get savingProduct => _translate('savingProduct');
-  String get fillFields => _translate('fillFields');
-  String get businessPhone => _translate('businessPhone');
-  String get businessName => _translate('businessName');
-  String get enterPhone => _translate('enterPhone');
-  String get businessAddress => _translate('businessAddress');
-  String get enterAddress => _translate('enterAddress');
-  String get city => _translate('city');
-  String get enterCity => _translate('enterCity');
-  String get workingHours => _translate('workingHours');
-  String get enterHours => _translate('enterHours');
-  String get webAddress => _translate('webAddress');
-  String get enterWeb => _translate('enterWeb');
-  String get more => _translate('more');
   String get categories => _translate('categories');
   String get fashion => _translate('fashion');
   String get techStores => _translate('techStores');
@@ -811,52 +875,27 @@ class AppLocalizations {
   String get localFlavor => _translate('localFlavor');
   String get restaurant => _translate('restaurant');
   String get eventPlanning => _translate('eventPlanning');
-  String get orders => _translate('orders');
-  String get myOrder => _translate('myOrder');
-  String get cart => _translate('cart');
-  String get favorite => _translate('favorite');
-  String get chats => _translate('chats');
-  String get chatList => _translate('chatList');
-  String get typeMessage => _translate('typeMessage');
-  String get noMessages => _translate('noMessages');
-  String get recentActivity => _translate('recentActivity');
-  String get about => _translate('about');
-  String get review => _translate('review');
-  String get location => _translate('location');
-  String get trackOrder => _translate('trackOrder');
-  String get details => _translate('details');
-  String get noStores => _translate('noStores');
-  String get refresh => _translate('refresh');
-  String get dismiss => _translate('dismiss');
-  String get error => _translate('error');
-  String get errorLoading => _translate('errorLoading');
-  String get errorLoadingNotifications =>
-      _translate('errorLoadingNotifications');
-  String get myCart => _translate('myCart');
-  String get storeName => _translate('storeName');
-  String get currency => _translate('currency');
-  String get noImage => _translate('noImage');
-  String get appTitle => _translate('appTitle');
-  String get searchHint => _translate('searchHint');
-  String get nearbyStores => _translate('nearbyStores');
-  String get storeDetails => _translate('storeDetails');
-  String get noStoresFound => _translate('noStoresFound');
-  String get errorOccurred => _translate('errorOccurred');
-  String get tryAgain => _translate('tryAgain');
-  String get loading => _translate('loading');
-  String get distance => _translate('distance');
-  String get activeLife => _translate('activeLife');
-  String get artEntertainment => _translate('artEntertainment');
-  String get beautySpas => _translate('beautySpas');
-  String get searcProducthHint => _translate('searcProducthHint');
-  String get noProductFound => _translate('noProductFound');
-  String get favouredProducts => _translate('favouredProducts');
-  String get favouredStores => _translate('favouredStores');
-  // Notifications
+  String get featured => _translate('featured');
+  String get featuredProduct => _translate('featuredProduct');
+  String get amazingDealOnTopBrands => _translate('amazingDealOnTopBrands');
+  String get loginRequired => _translate('loginRequired');
+  String get loginMessage => _translate('loginMessage');
+  String get cancel => _translate('cancel');
+  String get loginSignUp => _translate('loginSignUp');
+  String get settings => _translate('settings');
+  String get theme => _translate('theme');
+  String get system => _translate('system');
+  String get light => _translate('light');
+  String get dark => _translate('dark');
+  String get language => _translate('language');
+  String get resetLanguageToDevice => _translate('resetLanguageToDevice');
+  String get reset => _translate('reset');
   String get notifications => _translate('notifications');
+  String get noNotifications => _translate('noNotifications');
+  String get noNotificationsMessage => _translate('noNotificationsMessage');
   String get markAllAsRead => _translate('markAllAsRead');
+  String get markAllRead => _translate('markAllRead');
   String get filters => _translate('filters');
-
   String get notificationSettings => _translate('notificationSettings');
   String get notificationTypes => _translate('notificationTypes');
   String get notificationPreferences => _translate('notificationPreferences');
@@ -867,147 +906,93 @@ class AppLocalizations {
   String get orderStatusUpdates => _translate('orderStatusUpdates');
   String get orderStatusUpdatesSubtitle =>
       _translate('orderStatusUpdatesSubtitle');
-  String get dailySummaries => _translate('dailySummaries');
   String get dailySummary => _translate('dailySummary');
-  String get readNotifications => _translate('readNotifications');
   String get dailySummarySubtitle => _translate('dailySummarySubtitle');
+  String get dailySummaryTitle => _translate('dailySummaryTitle');
+  String get dailySummaries => _translate('dailySummaries');
   String get sound => _translate('sound');
   String get soundSubtitle => _translate('soundSubtitle');
   String get vibration => _translate('vibration');
   String get vibrationSubtitle => _translate('vibrationSubtitle');
-  String get newOrderReceived => _translate('newOrderReceived');
-  String get newMessageFrom => _translate('newMessageFrom');
-  String get orderStatusUpdated => _translate('orderStatusUpdated');
-  String get dailySummaryTitle => _translate('dailySummaryTitle');
-  String get orderNumber => _translate('orderNumber');
-  String get noOrdersYet => _translate('noOrdersYet');
-  String get processing => _translate('processing');
-  String get shipped => _translate('shipped');
-  String get delivered => _translate('delivered');
-  String get cancelled => _translate('cancelled');
-  String get from => _translate('from');
-  String get shoppingFeed => _translate('shoppingFeed');
-  String get productDiscovery => _translate('productDiscovery');
-  String get selectDeliveryLocation => _translate('selectDeliveryLocation');
-  String get selectedLocation => _translate('selectedLocation');
-  String get storeLocation => _translate('storeLocation');
-  String get editProducts => _translate('editProducts');
-  String get myOrders => _translate('myOrders');
-  String get commentFeatureComingSoon => _translate('commentFeatureComingSoon');
-  String get shareFeatureComingSoon => _translate('shareFeatureComingSoon');
-  String get comingSoon => _translate('comingSoon');
-  String get comingSoonMessage => _translate('comingSoonMessage');
-  String get editPost => _translate('editPost');
-  String get savePost => _translate('savePost');
-  String get deletePost => _translate('deletePost');
-  String get done => _translate('done');
-  String get profileError => _translate('profileError');
-  String get selectProductCategory => _translate('selectProductCategory');
-  String get noDataAvailable => _translate('noDataAvailable');
-  String get privacyPolicy => _translate('privacyPolicy');
-  String get signInCancelled => _translate('signInCancelled');
-  String get signInFailed => _translate('signInFailed');
-  String get welcomeUser => _translate('welcomeUser');
-  String get signInError => _translate('signInError');
-  String get noProductsAvailable => _translate('noProductsAvailable');
-  String get imageUploadFailed => _translate('imageUploadFailed');
-  String get updateStore => _translate('updateStore');
-  String get nameRequired => _translate('nameRequired');
-  String get incompleteProductData => _translate('incompleteProductData');
-  String get missingFieldsLabel => _translate('missingFieldsLabel');
-  String get saveProduct => _translate('saveProduct');
-  String get failedToUpdateProduct => _translate('failedToUpdateProduct');
-  String get priceRequired => _translate('priceRequired');
-  String get priceValidNumber => _translate('priceValidNumber');
-  String get quantityValidInteger => _translate('quantityValidInteger');
-  String get noProductDataFound => _translate('noProductDataFound');
-  String get fillMissingInfo => _translate('fillMissingInfo');
-  String get storeUpdatedSuccessfully => _translate('storeUpdatedSuccessfully');
-  String get noChangesToUpdate => _translate('noChangesToUpdate');
-  String get editBusinessDetails => _translate('editBusinessDetails');
-  String get savingBusinessDetails => _translate('savingBusinessDetails');
-  String get businessSavedSuccessfully =>
-      _translate('businessSavedSuccessfully');
-  String get signedOutSuccessfully => _translate('signedOutSuccessfully');
-  String get errorSigningOut => _translate('errorSigningOut');
-  String get noPostsFound => _translate('noPostsFound');
-  String get unableToLoadProducts => _translate('unableToLoadProducts');
-  String get notificationTest => _translate('notificationTest');
-  String get manageYourBusiness => _translate('manageYourBusiness');
-  String get discoverAndShop => _translate('discoverAndShop');
-  String get orderFrom => _translate('orderFrom');
-  String get orderStatusBody => _translate('orderStatusBody');
-  String get dailySummaryBody => _translate('dailySummaryBody');
-  String get navigateToOrder => _translate('navigateToOrder');
-  String get navigateToChat => _translate('navigateToChat');
-  String get allNotificationsMarkedAsRead =>
-      _translate('allNotificationsMarkedAsRead');
-  // Additional notification getters
-  String get orderNotifications => _translate('orderNotifications');
-  String get communication => _translate('communication');
-  String get summaryNotifications => _translate('summaryNotifications');
-  String get resetToDefaults => _translate('resetToDefaults');
-  String get noNotificationsYet => _translate('noNotificationsYet');
-  String get markAsRead => _translate('markAsRead');
-  String get delete => _translate('delete');
-  String get mark_read => _translate('mark_read');
-  String get justNow => _translate('justNow');
-  String get minutesAgo => _translate('minutesAgo');
-  String get hoursAgo => _translate('hoursAgo');
-  String get daysAgo => _translate('daysAgo');
-  String get retry => _translate('retry');
-  // Additional common UI strings
-  String get testNotification => _translate('testNotification');
-  String get pleaseLogInToTestNotifications =>
-      _translate('pleaseLogInToTestNotifications');
-  String get testNotificationSent => _translate('testNotificationSent');
-  String get errorSendingTestNotification =>
-      _translate('errorSendingTestNotification');
-  String get testFCMNotification => _translate('testFCMNotification');
-  String get somethingWentWrong => _translate('somethingWentWrong');
-  String get noData => _translate('noData');
-  String get updateAddress => _translate('updateAddress');
-  String get noProductsFound => _translate('noProductsFound');
-  String get deleteProduct => _translate('deleteProduct');
-  String get areYouSureYouWantToDeleteThisProduct =>
-      _translate('areYouSureYouWantToDeleteThisProduct');
-  String get back => _translate('back');
-  String get productAlreadyInCart => _translate('productAlreadyInCart');
-
-  String get userNotAuthenticated => _translate('userNotAuthenticated');
-  String get itemRemovedFromCart => _translate('itemRemovedFromCart');
-  String get failedToRemoveItem => _translate('failedToRemoveItem');
-  String get cartEmpty => _translate('cartEmpty');
-  String get remove => _translate('remove');
-  String get totalItems => _translate('totalItems');
-  String get totalPrice => _translate('totalPrice');
-  String get errorView => _translate('errorView');
-  String get errorLoadingProfile => _translate('errorLoadingProfile');
-  String get noAboutInfoAvailable => _translate('noAboutInfoAvailable');
-  String get noStoreDataAvailable => _translate('noStoreDataAvailable');
-  String get orderSummary => _translate('orderSummary');
-  String get errorLoadingProductPrice => _translate('errorLoadingProductPrice');
-  String get proceedToConfirm => _translate('proceedToConfirm');
-  String get orderPlacedSuccessfully => _translate('orderPlacedSuccessfully');
-  String get orderNumberPlacedSuccessfully =>
-      _translate('orderNumberPlacedSuccessfully');
-  String get noStoresAvailable => _translate('noStoresAvailable');
+  String get readNotifications => _translate('readNotifications');
   String get filterNotifications => _translate('filterNotifications');
-  String get markAllRead => _translate('markAllRead');
-  String get noNotifications => _translate('noNotifications');
-  String get noNotificationsMessage => _translate('noNotificationsMessage');
-  String get unreadNotificationCount => _translate('unreadNotificationCount');
   String get date => _translate('date');
   String get totalOrders => _translate('totalOrders');
   String get totalMessages => _translate('totalMessages');
-  String get addressNotFound => _translate('addressNotFound');
-  String get noName => _translate('noName');
-  String get noPrice => _translate('noPrice');
-  String get noDescription => _translate('noDescription');
-  String get noInfo => _translate('noInfo');
-  String get egp => _translate('egp');
-  String get missingRequiredChatData => _translate('missingRequiredChatData');
-  String get user => _translate('user');
+  String get allNotificationsMarkedAsRead =>
+      _translate('allNotificationsMarkedAsRead');
+  String get commentsComingSoon => _translate('commentsComingSoon');
+  String get shareComingSoon => _translate('shareComingSoon');
+  String get liked => _translate('liked');
+  String get moreOptionsComingSoon => _translate('moreOptionsComingSoon');
+  String get pleaseEnterYourName => _translate('pleaseEnterYourName');
+  String get pleaseEnterYourPhoneNumber =>
+      _translate('pleaseEnterYourPhoneNumber');
+  String get pleaseEnterYourDeliveryAddress =>
+      _translate('pleaseEnterYourDeliveryAddress');
+  String get userNotAuthenticated => _translate('userNotAuthenticated');
+  String get orderPlacedSuccessfully => _translate('orderPlacedSuccessfully');
+  String get orderPlacedSuccessfullyWithNumber =>
+      _translate('orderPlacedSuccessfullyWithNumber');
+  String get item => _translate('item');
+  String get items => _translate('items');
+  String get totalAmountEGP => _translate('totalAmountEGP');
+  String get noCheckoutDataFound => _translate('noCheckoutDataFound');
+  String get youHaveAlreadyPlacedOrderForProduct =>
+      _translate('youHaveAlreadyPlacedOrderForProduct');
+  String get failedToPlaceOrder => _translate('failedToPlaceOrder');
+  String get errorPlacingOrder => _translate('errorPlacingOrder');
+  String get gettingCurrentLocation => _translate('gettingCurrentLocation');
+  String get locationFound => _translate('locationFound');
+  String get failedToGetLocation => _translate('failedToGetLocation');
+  String get deliveryInformation => _translate('deliveryInformation');
+  String get distanceLabel => _translate('distanceLabel');
+  String get deliveryFeeLabel => _translate('deliveryFeeLabel');
+  String get enterYourName => _translate('enterYourName');
+  String get nameIsRequired => _translate('nameIsRequired');
+  String get name => _translate('name');
+  String get phoneNumber => _translate('phoneNumber');
+  String get enterYourPhoneNumber => _translate('enterYourPhoneNumber');
+  String get checkOutTitle => _translate('checkOutTitle');
+  String get products => _translate('products');
+  String get confirm => _translate('confirm');
+  String get confirmOrder => _translate('confirmOrder');
+  String get itemsOrder => _translate('itemsOrder');
+  String get singleItemOrder => _translate('singleItemOrder');
+  String get enterYourDeliveryAddress => _translate('enterYourDeliveryAddress');
+  String get enterYourCompleteAddress => _translate('enterYourCompleteAddress');
+  String get clearAddress => _translate('clearAddress');
+  String get useCurrentLocation => _translate('useCurrentLocation');
+  String get pleaseEnterYourAddress => _translate('pleaseEnterYourAddress');
+  String get totalAmount => _translate('totalAmount');
+  String get pleaseCompleteFollowingSteps =>
+      _translate('pleaseCompleteFollowingSteps');
+  String get orderSummary => _translate('orderSummary');
+  String get productPrice => _translate('productPrice');
+  String get deliveryFee => _translate('deliveryFee');
+  String get distance => _translate('distance');
+  String get cardHolderName => _translate('cardHolderName');
+  String get pleaseEnterCardHolderName =>
+      _translate('pleaseEnterCardHolderName');
+  String get cardNumber => _translate('cardNumber');
+  String get pleaseEnterCardNumber => _translate('pleaseEnterCardNumber');
+  String get validUntil => _translate('validUntil');
+  String get pleaseEnterExpiryDate => _translate('pleaseEnterExpiryDate');
+  String get cvc => _translate('cvc');
+  String get pleaseEnterCvc => _translate('pleaseEnterCvc');
+  String get saveCardDataForFuturePayments =>
+      _translate('saveCardDataForFuturePayments');
+  String get personalInformation => _translate('personalInformation');
+  String get fullName => _translate('fullName');
+  String get deliveryAddress => _translate('deliveryAddress');
+  String get viewOnMap => _translate('viewOnMap');
+  String get confirmedAddress => _translate('confirmedAddress');
+  String get estimatedDistance => _translate('estimatedDistance');
+  String get proceedToConfirm => _translate('proceedToConfirm');
+  String get noProductsFound => _translate('noProductsFound');
+  String get productPriceLabel => _translate('productPriceLabel');
+  String get errorLoadingProductPrice => _translate('errorLoadingProductPrice');
+  String get notificationTest => _translate('notificationTest');
   String get localNotificationSystemTest =>
       _translate('localNotificationSystemTest');
   String get loggedInAs => _translate('loggedInAs');
@@ -1015,73 +1000,95 @@ class AppLocalizations {
   String get testNewMessageNotification =>
       _translate('testNewMessageNotification');
   String get testOrderStatusUpdate => _translate('testOrderStatusUpdate');
-  String get testDailySummaryNotification =>
-      _translate('testDailySummaryNotification');
-  String get newOrder => _translate('newOrder');
-  String get orderStatus => _translate('orderStatus');
-  String get newMessage => _translate('newMessage');
+  String get instructions => _translate('instructions');
+  String get tapAnyTestButton => _translate('tapAnyTestButton');
+  String get checkDeviceForNotification =>
+      _translate('checkDeviceForNotification');
+  String get tapNotificationToTestNavigation =>
+      _translate('tapNotificationToTestNavigation');
+  String get notificationsSavedToFirestore =>
+      _translate('notificationsSavedToFirestore');
+  String get pleaseLogInToTestNotifications =>
+      _translate('pleaseLogInToTestNotifications');
   String get newOrderNotificationSent => _translate('newOrderNotificationSent');
-  String get welcomeToMyagoraz => _translate('welcomeToMyagoraz');
-  String get shopWorldsBestBrands => _translate('shopWorldsBestBrands');
-  String get searchForProductsBrandsCategories =>
-      _translate('searchForProductsBrandsCategories');
-  String get featured => _translate('featured');
-  String get featuredProduct => _translate('featuredProduct');
-  String get amazingDealOnTopBrands => _translate('amazingDealOnTopBrands');
-  String get pleaseCompleteFollowingSteps =>
-      _translate('pleaseCompleteFollowingSteps');
-  String get productPrice => _translate('productPrice');
-  String get deliveryFee => _translate('deliveryFee');
-  String get totalAmount => _translate('totalAmount');
-  String get viewAllComments => _translate('viewAllComments');
-  String get timeAgo => _translate('timeAgo');
-  String get view => _translate('view');
-  String get close => _translate('close');
-
-  String get enterYourName => _translate('enterYourName');
-  String get nameIsRequired => _translate('nameIsRequired');
-  String get name => _translate('name');
-  String get pleaseEnterYourName => _translate('pleaseEnterYourName');
-  String get enterYourPhoneNumber => _translate('enterYourPhoneNumber');
-  String get phoneNumber => _translate('phoneNumber');
-  String get enterYourDeliveryAddress => _translate('enterYourDeliveryAddress');
-  String get enterYourCompleteAddress => _translate('enterYourCompleteAddress');
-  String get defaultCity => _translate('defaultCity');
-  String get clearAddress => _translate('clearAddress');
-  String get useCurrentLocation => _translate('useCurrentLocation');
-  String get pleaseEnterYourAddress => _translate('pleaseEnterYourAddress');
-  String get checkOut => _translate('checkOut');
-  String get products => _translate('products');
-  String get dashboard => _translate('dashboard');
+  String get newMessageNotificationSent =>
+      _translate('newMessageNotificationSent');
+  String get orderStatusUpdateNotificationSent =>
+      _translate('orderStatusUpdateNotificationSent');
+  String get addToCart => _translate('addToCart');
+  String get noStoresFound => _translate('noStoresFound');
+  String get about => _translate('about');
   String get share => _translate('share');
-  String get confirm => _translate('confirm');
-  String get confirmOrder => _translate('confirmOrder');
-  String get feed => _translate('feed');
-  String get enterbusinessdetails => _translate('enterbusinessdetails');
-  // String get productDiscovery => _translate('productDiscovery');
-  // String get unableToLoadProducts => _translate('unableToLoadProducts');
-  // String get searcProducthHint => _translate('searcProducthHint');
-  // String get filters => _translate('filters');
-  // String get noProductStreamAvailable => _translate('noProductStreamAvailable');
-  // String get noProductFound => _translate('noProductFound');
-  // String get tryAdjustingYourSearch => _translate('tryAdjustingYourSearch');
-  // String get refresh => _translate('refresh');
-  // String get signOut => _translate('signOut');
-  // String get recentActivity => _translate('recentActivity');
-  // String get noMessages => _translate('noMessages');
-  // String get loading => _translate('loading');
-  // String get back => _translate('back');
-  // String get error => _translate('error');
-  // String get productAlreadyInCart => _translate('productAlreadyInCart');
-  // String get defaultCity => _translate('defaultCity');
-  // String get somethingWentWrong => _translate('somethingWentWrong');
-  // String get comingSoon => _translate('comingSoon');
-  String get weAreWorkingHard => _translate('weAreWorkingHard');
-  String get stayTuned => _translate('stayTuned');
-  // String get editPost => _translate('editPost');
-  // String get savePost => _translate('savePost');
-  // String get deletePost => _translate('deletePost');
-  // String get done => _translate('done');
+  String get noAboutInfoAvailable => _translate('noAboutInfoAvailable');
+  String get review => _translate('review');
+  String get location => _translate('location');
+  String get order => _translate('order');
+  String get from => _translate('from');
+  String get deliveryTo => _translate('deliveryTo');
+  String get trackOrder => _translate('trackOrder');
+  String get details => _translate('details');
+  String get shoppingFeed => _translate('shoppingFeed');
+  String get orders => _translate('orders');
+  String get myOrder => _translate('myOrder');
+  String get myOrders => _translate('myOrders');
+  String get cart => _translate('cart');
+  String get myCart => _translate('myCart');
+  String get cartEmpty => _translate('cartEmpty');
+  String get favorite => _translate('favorite');
+  String get chats => _translate('chats');
+  String get chatList => _translate('chatList');
+  String get typeMessage => _translate('typeMessage');
+  String get noMessages => _translate('noMessages');
+  String get dashboard => _translate('dashboard');
+  String get editProfile => _translate('editProfile');
+  String get addProduct => _translate('addProduct');
+  String get addProducts => _translate('addProducts');
+  String get editProduct => _translate('editProduct');
+  String get saveProduct => _translate('saveProduct');
+  String get deleteProduct => _translate('deleteProduct');
+  String get post => _translate('post');
+  String get addPost => _translate('addPost');
+  String get editPost => _translate('editPost');
+  String get savePost => _translate('savePost');
+  String get deletePost => _translate('deletePost');
+  String get preview => _translate('preview');
+  String get retry => _translate('retry');
+  String get refresh => _translate('refresh');
+  String get dismiss => _translate('dismiss');
+  String get error => _translate('error');
+  String get errorLoading => _translate('errorLoading');
+  String get errorOccurred => _translate('errorOccurred');
+  String get somethingWentWrong => _translate('somethingWentWrong');
+  String get close => _translate('close');
+  String get ok => _translate('ok');
+  String get privacyPolicy => _translate('privacyPolicy');
+  String get signOut => _translate('signOut');
+  String get done => _translate('done');
+  String get productName => _translate('productName');
+  String get productDescription => _translate('productDescription');
+  String get enterDescription => _translate('enterDescription');
+  String get price => _translate('price');
+  String get enterPrice => _translate('enterPrice');
+  String get quantity => _translate('quantity');
+  String get enterQuantity => _translate('enterQuantity');
+  String get businessName => _translate('businessName');
+  String get businessPhone => _translate('businessPhone');
+  String get businessAddress => _translate('businessAddress');
+  String get city => _translate('city');
+  String get workingHours => _translate('workingHours');
+  String get enterWeb => _translate('enterWeb');
+  String get website => _translate('webAddress');
+  String get selectProductCategory => _translate('selectProductCategory');
+  String get list => _translate('list');
+  String get map => _translate('map');
+  String get storesLabel => _translate('storesLabel');
+  String get locateMe => _translate('locateMe');
+  String get noProductsAvailable => _translate('noProductsAvailable');
+  String get noName => _translate('noName');
+  String get noPrice => _translate('noPrice');
+  String get noDescription => _translate('noDescription');
+  String get noInfo => _translate('noInfo');
+  String get active => _translate('active');
   String get pleaseEnterValidBusinessName =>
       _translate('pleaseEnterValidBusinessName');
   String get pleaseEnterValidPhoneNumber =>
@@ -1097,13 +1104,137 @@ class AppLocalizations {
       _translate('pleaseEnterValidWebsiteURL');
   String get pleaseFillAllRequiredFieldsCorrectly =>
       _translate('pleaseFillAllRequiredFieldsCorrectly');
-  // String get businessPhone => _translate('businessPhone');
-  // String get enterPhone => _translate('enterPhone');
-  // String get businessAddress => _translate('businessAddress');
-  // String get enterAddress => _translate('enterAddress');
-  // String get enterCity => _translate('enterCity');
-  // String get workingHours => _translate('workingHours');
-  // String get enterHours => _translate('enterHours');
+  String get businessSavedSuccessfully =>
+      _translate('businessSavedSuccessfully');
+  String get enterbusinessdetails => _translate('enterbusinessdetails');
+  String get enterPhone => _translate('enterPhone');
+  String get enterAddress => _translate('enterAddress');
+  String get enterCity => _translate('enterCity');
+  String get enterHours => _translate('enterHours');
+  String get authenticationRequired => _translate('authenticationRequired');
+  String get signIn => _translate('signIn');
+  String get noDataAvailable => _translate('noDataAvailable');
+  String get recentActivity => _translate('recentActivity');
+  String get loading => _translate('loading');
+  String get noStoreDataAvailable => _translate('noStoreDataAvailable');
+  String get noPostsFound => _translate('noPostsFound');
+  String get shopWorldsBestBrands => _translate('shopWorldsBestBrands');
+  String get missingRequiredChatData => _translate('missingRequiredChatData');
+  String get signUpWithGoogle => _translate('signUpWithGoogle');
+  String get pleaseEnterDescription => _translate('pleaseEnterDescription');
+  String get pleaseSelectMedia => _translate('pleaseSelectMedia');
+  String get postCreatedSuccessfully => _translate('postCreatedSuccessfully');
+  String get errorCreatingPost => _translate('errorCreatingPost');
+  String get discoverStores => _translate('discoverStores');
+  String get storesAvailableCount => _translate('storesAvailableCount');
+  String get loadingStores => _translate('loadingStores');
+  String get errorLoadingStores => _translate('errorLoadingStores');
+  String get open => _translate('open');
+  String get closed => _translate('closed');
+  String get customer => _translate('customer');
+  String get storeOwner => _translate('storeOwner');
+  String get remove => _translate('remove');
+  String get totalItems => _translate('totalItems');
+  String get totalPrice => _translate('totalPrice');
+  String get checkout => _translate('checkout');
+  String get itemRemovedFromCart => _translate('itemRemovedFromCart');
+  String get failedToRemoveItem => _translate('failedToRemoveItem');
+  String get noOrdersYet => _translate('noOrdersYet');
+  String get visitStore => _translate('visitStore');
+  String get back => _translate('back');
+  String get productAlreadyInCart => _translate('productAlreadyInCart');
+  String get defaultCity => _translate('defaultCity');
+  String get areYouSureYouWantToDeleteThisProduct =>
+      _translate('areYouSureYouWantToDeleteThisProduct');
+  String get delete => _translate('delete');
+  String get addressNotFound => _translate('addressNotFound');
+  String get selectDeliveryLocation => _translate('selectDeliveryLocation');
+  String get selectedLocation => _translate('selectedLocation');
+  String get storeLocation => _translate('storeLocation');
+  String get noData => _translate('noData');
+  String get shopSmart => _translate('shopSmart');
+  String get noStores => _translate('noStores');
+  String get tryAgain => _translate('tryAgain');
+  String get noNotificationsYet => _translate('noNotificationsYet');
+  String get markAsRead => _translate('markAsRead');
+  String get orderNotifications => _translate('orderNotifications');
+  String get newOrder => _translate('newOrder');
+  String get orderStatus => _translate('orderStatus');
+  String get communication => _translate('communication');
+  String get newMessage => _translate('newMessage');
+  String get summaryNotifications => _translate('summaryNotifications');
+  String get resetToDefaults => _translate('resetToDefaults');
+  String get testNotificationSent => _translate('testNotificationSent');
+  String get errorSendingTestNotification =>
+      _translate('errorSendingTestNotification');
+  String get testFCMNotification => _translate('testFCMNotification');
+  String get hoursAgo => _translate('hoursAgo');
+  String get daysAgo => _translate('daysAgo');
+  String get minutesAgo => _translate('minutesAgo');
+  String get justNow => _translate('justNow');
+  String get mark_read => _translate('mark_read');
+  String get testNotification => _translate('testNotification');
+  String get priceRequired => _translate('priceRequired');
+  String get priceValidNumber => _translate('priceValidNumber');
+  String get quantityValidInteger => _translate('quantityValidInteger');
+  String get noProductDataFound => _translate('noProductDataFound');
+  String get incompleteProductData => _translate('incompleteProductData');
+  String get missingFieldsLabel => _translate('missingFieldsLabel');
+  String get fillMissingInfo => _translate('fillMissingInfo');
+  String get createOffer => _translate('createOffer');
+  String get offerDetails => _translate('offerDetails');
+  String get describeOfferHint => _translate('describeOfferHint');
+  String get imageUploadFailed => _translate('imageUploadFailed');
+  String get storeUpdatedSuccessfully => _translate('storeUpdatedSuccessfully');
+  String get failedToUpdateProduct => _translate('failedToUpdateProduct');
+  String get noChangesToUpdate => _translate('noChangesToUpdate');
+  String get editBusinessDetails => _translate('editBusinessDetails');
+  String get updateStore => _translate('updateStore');
+  String get savingProduct => _translate('savingProduct');
+  String get productSavedSuccessfully => _translate('productSavedSuccessfully');
+  String get fillFields => _translate('fillFields');
+  String get comingSoon => _translate('comingSoon');
+  String get weAreWorkingHard => _translate('weAreWorkingHard');
+  String get stayTuned => _translate('stayTuned');
+  String get view => _translate('view');
+  String get noPostsYet => _translate('noPostsYet');
+  String get startSharingToAppearHere => _translate('startSharingToAppearHere');
+  String get learnMore => _translate('learnMore');
+  String get connectionIssue => _translate('connectionIssue');
+  String get checkYourConnection => _translate('checkYourConnection');
+  String get youNeedToCompleteYourProfileToPost =>
+      _translate('youNeedToCompleteYourProfileToPost');
+  String get oops => _translate('oops');
+  String get accessDenied => _translate('accessDenied');
+  String get exploreProducts => _translate('exploreProducts');
+  String get startShopping => _translate('startShopping');
+  String get browseAsGuest => _translate('browseAsGuest');
+  String get viewDeals => _translate('viewDeals');
+  String get readyToStartSelling => _translate('readyToStartSelling');
+  String get importProducts => _translate('importProducts');
+  String get shareFirstPost => _translate('shareFirstPost');
+  String get createPost => _translate('createPost');
+  String get tips => _translate('tips');
+  String get browseStoresMessage => _translate('browseStoresMessage');
+  String get loginToSeeCart => _translate('loginToSeeCart');
+  String get viewMoreDeals => _translate('viewMoreDeals');
+  String get saveItemsYouLove => _translate('saveItemsYouLove');
+  String get noFavoritesYet => _translate('noFavoritesYet');
+  String get allCaughtUp => _translate('allCaughtUp');
+  String get noNewNotifications => _translate('noNewNotifications');
+  String get noResultsFound => _translate('noResultsFound');
+  String get tryDifferentKeywords => _translate('tryDifferentKeywords');
+  String get noConversationsYet => _translate('noConversationsYet');
+  String get startConversationMessage => _translate('startConversationMessage');
+  String get findStores => _translate('findStores');
+  String get noFeedPostsMessage => _translate('noFeedPostsMessage');
+  String get customerOrderHistoryHint => _translate('customerOrderHistoryHint');
+  String get storeNoOrdersHint => _translate('storeNoOrdersHint');
+  String get noStoresCategoryHint => _translate('noStoresCategoryHint');
+  String get offlineBannerMessage => _translate('offlineBannerMessage');
+  String get feed => _translate('feed');
+
+  // Dynamic strings
   String unreadNotificationsCount(int count) {
     if (count == 1) {
       return _translate('unreadNotification');
@@ -1113,85 +1244,10 @@ class AppLocalizations {
     }
   }
 
-  String get addSomeProductsToGetStarted =>
-      _translate('addSomeProductsToGetStarted');
-  String get order => _translate('order');
-  String get deliveryTo => _translate('deliveryTo');
-  String get cardHolderName => _translate('cardHolderName');
-  String get pleaseEnterCardHolderName =>
-      _translate('pleaseEnterCardHolderName');
-  String get cardNumber => _translate('cardNumber');
-  String get pleaseEnterCardNumber => _translate('pleaseEnterCardNumber');
-  String get validUntil => _translate('validUntil');
-  String get pleaseEnterExpiryDate => _translate('pleaseEnterExpiryDate');
-  String get cvc => _translate('cvc');
-  String get pleaseEnterCvc => _translate('pleaseEnterCvc');
-  String get saveCardDataForFuturePayments =>
-      _translate('saveCardDataForFuturePayments');
-  String get personalInformation => _translate('personalInformation');
-  String get fullName => _translate('fullName');
-  String get pleaseEnterYourPhoneNumber =>
-      _translate('pleaseEnterYourPhoneNumber');
-  String get pleaseEnterYourDeliveryAddress =>
-      _translate('pleaseEnterYourDeliveryAddress');
-  String get deliveryAddress => _translate('deliveryAddress');
-  String get viewOnMap => _translate('viewOnMap');
-  String get confirmedAddress => _translate('confirmedAddress');
-  String get estimatedDistance => _translate('estimatedDistance');
-  String get active => _translate('active');
-  String get noProductStreamAvailable => _translate('noProductStreamAvailable');
-  String get tryAdjustingYourSearch => _translate('tryAdjustingYourSearch');
-  String get addProducts => _translate('addProducts');
-  String get editProfile => _translate('editProfile');
-  String get post => _translate('post');
-  String get signIn => _translate('signIn');
-  String get manageYourBusinessAndProducts =>
-      _translate('manageYourBusinessAndProducts');
-  String get discoverAndShopAmazingProducts =>
-      _translate('discoverAndShopAmazingProducts');
-  String get authenticationRequired => _translate('authenticationRequired');
-  String get settingUpCustomerAccount => _translate('settingUpCustomerAccount');
-  String get settingUpStoreAccount => _translate('settingUpStoreAccount');
-  String get welcomeCustomer => _translate('welcomeCustomer');
-  String get welcomeStoreOwner => _translate('welcomeStoreOwner');
-  String get errorPrefix => _translate('errorPrefix');
-  String get ok => _translate('ok');
-  String get item => _translate('item');
-  String get items => _translate('items');
-  String get noCheckoutDataFound => _translate('noCheckoutDataFound');
-  String get pending => _translate('pending');
-  String get unknownStore => _translate('unknownStore');
-  String get deliveryInformation => _translate('deliveryInformation');
-  String get instructions => _translate('instructions');
-  String get tapAnyTestButton => _translate('tapAnyTestButton');
-  String get checkDeviceForNotification =>
-      _translate('checkDeviceForNotification');
-  String get tapNotificationToTestNavigation =>
-      _translate('tapNotificationToTestNavigation');
-  String get notificationsSavedToFirestore =>
-      _translate('notificationsSavedToFirestore');
-  String get newMessageNotificationSent =>
-      _translate('newMessageNotificationSent');
-  String get orderStatusUpdateNotificationSent =>
-      _translate('orderStatusUpdateNotificationSent');
-
-  // Checkout-related getters
-  String get youHaveAlreadyPlacedOrderForProduct =>
-      _translate('youHaveAlreadyPlacedOrderForProduct');
-  String get failedToPlaceOrder => _translate('failedToPlaceOrder');
-  String get errorPlacingOrder => _translate('errorPlacingOrder');
-  String get gettingCurrentLocation => _translate('gettingCurrentLocation');
-  String get locationFound => _translate('locationFound');
-  String get failedToGetLocation => _translate('failedToGetLocation');
-  String get itemsOrder => _translate('itemsOrder');
-  String get singleItemOrder => _translate('singleItemOrder');
-  String get checkOutTitle => _translate('checkOutTitle');
-  String get distanceLabel => _translate('distanceLabel');
-  String get deliveryFeeLabel => _translate('deliveryFeeLabel');
-  String get orderPlacedSuccessfullyWithNumber =>
-      _translate('orderPlacedSuccessfullyWithNumber');
-  String get totalAmountEGP => _translate('totalAmountEGP');
-  String get productPriceLabel => _translate('productPriceLabel');
+  String orderNumberPlacedSuccessfully(String number) {
+    return _translate('orderPlacedSuccessfullyWithNumber')
+        .replaceAll('{orderNumber}', number);
+  }
 }
 
 class _AppLocalizationsDelegate

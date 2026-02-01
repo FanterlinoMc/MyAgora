@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
+import 'spacing.dart';
 
 class CloudCard extends StatefulWidget {
   final Widget child;
   final double? height;
-  // final Function? onTap;
+  final VoidCallback? onTap;
   const CloudCard({
     super.key,
     required this.child,
     this.height,
+    this.onTap,
   });
 
   @override
@@ -21,7 +23,6 @@ class _CloudCardState extends State<CloudCard> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     Matrix4 transformValue;
     if (_pressed) {
       transformValue = Matrix4.identity()..scale(0.98);
@@ -38,14 +39,14 @@ class _CloudCardState extends State<CloudCard> {
         onTapUp: (_) => setState(() => _pressed = false),
         onTapCancel: () => setState(() => _pressed = false),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
+          duration: AppDuration.standard,
+          curve: AppCurves.stateChange,
           decoration: BoxDecoration(
             color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(AppRadius.card),
             boxShadow: [
               BoxShadow(
-                color: theme.colorScheme.shadow.withOpacity(0.1),
+                color: theme.colorScheme.shadow.withValues(alpha: 0.08),
                 blurRadius: _hovering ? 18 : 8,
                 offset: const Offset(0, 4),
               ),
@@ -53,17 +54,20 @@ class _CloudCardState extends State<CloudCard> {
             border: Border.all(
               color: _hovering
                   ? theme.colorScheme.primary.withOpacity(0.3)
-                  : theme.colorScheme.outline.withOpacity(0.1),
+                  : theme.colorScheme.outline.withOpacity(0.08),
               width: 1.5,
             ),
           ),
           transform: transformValue,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            splashColor: theme.colorScheme.onSurface,
-            highlightColor: theme.colorScheme.surface,
-            // onTap: widget.onTap,
-            child: SizedBox(height: widget.height, child: widget.child),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              splashColor: theme.colorScheme.primary.withOpacity(0.1),
+              highlightColor: theme.colorScheme.primary.withOpacity(0.05),
+              onTap: widget.onTap,
+              child: SizedBox(height: widget.height, child: widget.child),
+            ),
           ),
         ),
       ),

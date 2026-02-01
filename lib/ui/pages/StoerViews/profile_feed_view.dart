@@ -1,9 +1,14 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../Models/shopping_feed_model.dart';
+import '../../../Widgets/state_builders.dart';
 import '../../../Widgets/text_styles.dart';
+import '../../../helpers/error_mapper.dart';
+import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
+import '../../../Widgets/empty_states.dart';
 import '../../categroise/views/enhanced_feed.dart';
 
 class ProfileFeedSliver extends ConsumerWidget {
@@ -12,21 +17,28 @@ class ProfileFeedSliver extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final store = ref.watch(getUserPostView);
-    // final likeProviders = ref.watch(likeProvider.notifier); // Not used here
 
-    return store.when(
+    return AsyncValueSliverBuilder<QuerySnapshot>(
+      value: store,
+      isEmpty: (snapshot) => snapshot.docs.isEmpty,
+      empty: () => SliverToBoxAdapter(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32.0),
+            child: Text(
+              ref.l((localizations) =>
+                  localizations.noPostsFound ?? 'No posts found'),
+              style: headingMedium,
+            ),
+          ),
+        ),
+      ),
       data: (value) {
         final posts = value.docs
-            .map((doc) => ShoppingFeedModel.fromMap(doc.data()))
+            .map((doc) =>
+                ShoppingFeedModel.fromMap(doc.data() as Map<String, dynamic>))
             .toList();
-        if (posts.isEmpty) {
-          return SliverToBoxAdapter(
-              child: Center(
-                  child: Text(
-            'No posts found',
-            style: headingMedium,
-          )));
-        }
+
         return SliverList(
           delegate: SliverChildBuilderDelegate(
             (context, index) => EnhancedFeedPost(
@@ -38,8 +50,12 @@ class ProfileFeedSliver extends ConsumerWidget {
           ),
         );
       },
-      loading: () => const SliverToBoxAdapter(child: Text('Loading...')),
-      error: (_, __) => const SliverToBoxAdapter(child: Text('_ErrorView')),
+      error: (error, stack) => SliverToBoxAdapter(
+        child: EmptyStates.noFeedPosts(
+          context,
+          onRetry: () => ref.refresh(getUserPostView),
+        ),
+      ),
     );
   }
 }
@@ -54,10 +70,3 @@ class ProfileFeedView extends StatelessWidget {
     return const SizedBox(); // No-op, use ProfileFeedSliver instead
   }
 }
-
-
-
-
-
-
-

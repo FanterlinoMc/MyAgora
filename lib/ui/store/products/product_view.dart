@@ -23,6 +23,7 @@ class ProductView extends ConsumerWidget {
       body: CustomScrollView(
         slivers: [
           AdaptiveAppBar(
+            automaticallyImplyLeading: false,
             isSliver: true,
             title: Text(ref
                 .l((localizations) => localizations.shopSmart ?? 'Shop Smart')),

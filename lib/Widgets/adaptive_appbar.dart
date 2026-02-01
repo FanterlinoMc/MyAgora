@@ -10,6 +10,7 @@ class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
   final Color? backgroundColor;
   final double? elevation;
   final bool isSliver;
+  final bool automaticallyImplyLeading;
 
   const AdaptiveAppBar({
     super.key,
@@ -20,6 +21,7 @@ class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.backgroundColor,
     this.elevation,
     this.isSliver = false,
+    this.automaticallyImplyLeading = false,
   });
 
   @override
@@ -29,43 +31,32 @@ class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final defaultBg =
-        theme.appBarTheme.backgroundColor ?? theme.colorScheme.surface;
-    final effectiveBackground = backgroundColor ?? defaultBg;
     final onBackground =
         theme.appBarTheme.foregroundColor ?? theme.colorScheme.onSurface;
 
-    final appBarTheme = AppBarTheme(
-      backgroundColor: effectiveBackground,
-      elevation: elevation ?? 2,
-      iconTheme: IconThemeData(
-        color: onBackground,
-      ),
-      actionsIconTheme: IconThemeData(
-        color: onBackground,
-      ),
-    );
+    final effectiveBackground = backgroundColor ?? theme.colorScheme.surface;
 
     final effectiveTitle = title is Text
         ? Text(
             (title as Text).data ?? '',
-            style: appBarTitle.copyWith(color: onBackground, fontSize: 20),
+            style: appBarTitle.copyWith(
+              color: onBackground,
+              fontWeight: FontWeight.w600,
+            ),
           )
         : title;
-    // Respect the provided leading. If null, AppBar/SliverAppBar will use
-    // their own defaults (like the automatic back button when possible).
-    final leadingWidget = leading ?? SizedBox.shrink();
 
     if (isSliver) {
       return SliverAppBar(
+        automaticallyImplyLeading: automaticallyImplyLeading,
         centerTitle: centerTitle,
         title: effectiveTitle,
         actions: actions,
-        leading: leadingWidget,
+        leading: leading,
         backgroundColor: effectiveBackground,
-        elevation: elevation,
-        iconTheme: appBarTheme.iconTheme,
-        actionsIconTheme: appBarTheme.actionsIconTheme,
+        surfaceTintColor: effectiveBackground,
+        elevation: elevation ?? 0,
+        scrolledUnderElevation: 0,
         pinned: true,
         floating: true,
         snap: false,
@@ -73,14 +64,15 @@ class AdaptiveAppBar extends StatelessWidget implements PreferredSizeWidget {
     }
 
     return AppBar(
+      automaticallyImplyLeading: automaticallyImplyLeading,
       centerTitle: centerTitle,
       title: effectiveTitle,
       actions: actions,
-      leading: leadingWidget,
+      leading: leading,
       backgroundColor: effectiveBackground,
-      elevation: elevation,
-      iconTheme: appBarTheme.iconTheme,
-      actionsIconTheme: appBarTheme.actionsIconTheme,
+      surfaceTintColor: effectiveBackground,
+      elevation: elevation ?? 0,
+      scrolledUnderElevation: 0,
     );
   }
 }
@@ -94,5 +86,6 @@ class AdaptiveSliverAppBar extends AdaptiveAppBar {
     super.centerTitle,
     super.backgroundColor,
     super.elevation,
+    super.automaticallyImplyLeading,
   }) : super(isSliver: true);
 }

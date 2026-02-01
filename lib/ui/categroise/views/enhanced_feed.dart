@@ -27,6 +27,7 @@ import '../../../services/video_cache_service.dart';
 import '../../../services/video_prefetch_service.dart';
 import '../../../services/video_state_sync_service.dart';
 import '../../../widgets/video_loading_indicators.dart';
+import '../../../Widgets/spacing.dart';
 
 final videoPlaybackStateProvider =
     StateProvider<VideoPlaybackState?>((ref) => null);
@@ -58,6 +59,7 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
     with TickerProviderStateMixin {
   VideoPlayerController? _videoController;
   bool _isVideoVisible = false;
+  bool _isHovered = false;
   bool _showHeart = false;
   String? _videoError;
 
@@ -178,628 +180,662 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
                 : 12.0;
         final verticalPadding = isSmallScreen ? 20.0 : 30.0;
 
-        return Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: horizontalPadding,
-            vertical: verticalPadding,
-          ),
-          child: CloudCard(
-            height: size.height * 0.9,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Network Status Indicator (for debugging)
-                if (kDebugMode)
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    margin: const EdgeInsets.only(bottom: 8),
-                    decoration: BoxDecoration(
-                      color: isOnline
-                          ? Colors.green.shade100
-                          : Colors.red.shade100,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isOnline ? Icons.wifi : Icons.wifi_off,
-                          color: isOnline ? Colors.green : Colors.red,
-                          size: 16,
+        return MouseRegion(
+          onEnter: (_) => setState(() => _isHovered = true),
+          onExit: (_) => setState(() => _isHovered = false),
+          child: AnimatedScale(
+            scale: _isHovered ? 1.01 : 1.0,
+            duration: AppDuration.standard,
+            curve: AppCurves.stateChange,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: horizontalPadding,
+                vertical: verticalPadding,
+              ),
+              child: CloudCard(
+                height: size.height * 0.9,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Network Status Indicator (for debugging)
+                    if (kDebugMode)
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        margin: const EdgeInsets.only(bottom: 8),
+                        decoration: BoxDecoration(
+                          color: isOnline
+                              ? Colors.green.shade100
+                              : Colors.red.shade100,
+                          borderRadius: BorderRadius.circular(4),
                         ),
-                        const SizedBox(width: 4),
-                        Text(
-                          isOnline ? networkQuality : 'Offline',
-                          style: TextStyle(
-                            color: isOnline
-                                ? Colors.green.shade800
-                                : Colors.red.shade800,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                // Store Info Header - Responsive
-                Padding(
-                  padding: EdgeInsets.all(isSmallScreen ? 8 : 12),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: isSmallScreen ? 16 : 18,
-                        backgroundImage: NetworkImage(
-                          widget.post.storeProfile,
-                          headers:
-                              kIsWeb ? null : {'Cache-Control': 'max-age=3600'},
-                        ),
-                        onBackgroundImageError: (_, __) {},
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              widget.post.storeName,
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: isSmallScreen ? 14 : 16,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                              maxLines: 1,
+                            Icon(
+                              isOnline ? Icons.wifi : Icons.wifi_off,
+                              color: isOnline ? Colors.green : Colors.red,
+                              size: 16,
                             ),
+                            const SizedBox(width: 4),
                             Text(
-                              DateFormat('MMM d, y').format(DateTime.now()),
+                              isOnline ? networkQuality : 'Offline',
                               style: TextStyle(
-                                color: Colors.grey[600],
-                                fontSize: isSmallScreen ? 10 : 12,
+                                color: isOnline
+                                    ? Colors.green.shade800
+                                    : Colors.red.shade800,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      // Network Quality Indicator
-                      // Container(
-                      // padding:
-                      // const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      // decoration: BoxDecoration(
-                      // color: _getNetworkQualityColor(networkQuality),
-                      // borderRadius: BorderRadius.circular(12),
-                      // ),
-                      // child: Text(
-                      // networkQuality.toUpperCase(),
-                      // style: const TextStyle(
-                      // color: Colors.white,
-                      // fontSize: 10,
-                      // fontWeight: FontWeight.bold,
-                      // ),
-                      // ),
-                      // ),
-                    ],
-                  ),
-                ),
 
-                // Media Content (Video or Image) - Responsive
-                if (widget.post.postVideo.isNotEmpty)
-                  // Video Content
-                  Flexible(
-                    child: Center(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: VisibilityDetector(
-                          key: Key('video_${widget.post.postId}'),
-                          onVisibilityChanged: _onVisibilityChanged,
-                          child: GestureDetector(
-                            onDoubleTap: _onDoubleTapLike,
-                            onTap: _navigateToReelScreen,
-                            child: Stack(
+                    // Store Info Header - Responsive
+                    Padding(
+                      padding: EdgeInsets.all(isSmallScreen ? 8 : 12),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: isSmallScreen ? 16 : 18,
+                            backgroundImage: NetworkImage(
+                              widget.post.storeProfile,
+                              headers: kIsWeb
+                                  ? null
+                                  : {'Cache-Control': 'max-age=3600'},
+                            ),
+                            onBackgroundImageError: (_, __) {},
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // Robust Video Player
-                                RobustVideoPlayer(
-                                  videoUrl: widget.post.postVideo,
-                                  postId: widget.post.postId,
-                                  autoPlay: _isVideoVisible,
-                                  looping: true,
-                                  showControls: false,
-                                  loadingWidget: VideoLoadingIndicator(
-                                    thumbnailUrl:
-                                        widget.post.postImage.isNotEmpty
-                                            ? widget.post.postImage
-                                            : null,
-                                    videoUrl: widget.post.postVideo,
-                                    //  statusText: 'Loading optimized video...',
-                                    showThumbnail: true,
-                                    showProgress: true,
+                                Text(
+                                  widget.post.storeName,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: isSmallScreen ? 14 : 16,
                                   ),
-                                  errorWidget: Container(
-                                    height: size.height * 0.8,
-                                    color: Colors.grey[900],
-                                    child: Center(
-                                      child: Column(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Icon(
-                                            Icons.error_outline,
-                                            color: Colors.white,
-                                            size: 48,
-                                          ),
-                                          const SizedBox(height: 16),
-                                          Text(
-                                            'Video failed to load',
-                                            style:
-                                                TextStyle(color: Colors.white),
-                                          ),
-                                          const SizedBox(height: 8),
-                                          Text(
-                                            _videoError ?? 'Unknown error',
-                                            style: TextStyle(
-                                                color: Colors.white70,
-                                                fontSize: 12),
-                                          ),
-                                          const SizedBox(height: 16),
-                                          ElevatedButton(
-                                            onPressed: () {
-                                              setState(() {
-                                                _videoError = null;
-                                              });
-                                            },
-                                            child: const Text('Retry'),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  onControllerReady: (controller) {
-                                    _videoController = controller;
-                                  },
-                                  onError: (error) {
-                                    setState(() {
-                                      _videoError = error;
-                                    });
-                                  },
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
                                 ),
-
-                                // Heart Animation Overlay
-                                if (_showHeart)
-                                  Center(
-                                    child: Lottie.asset(
-                                      'assets/heart_animation.json', // Add your heart animation
-                                      width: 100,
-                                      height: 100,
-                                    ),
+                                Text(
+                                  DateFormat('MMM d, y').format(DateTime.now()),
+                                  style: TextStyle(
+                                    color: Colors.grey[600],
+                                    fontSize: isSmallScreen ? 10 : 12,
                                   ),
-
-                                // Full-screen navigation overlay
-                                Positioned(
-                                  top: 10,
-                                  left: 16,
-                                  child: (_isVideoVisible &&
-                                          _videoController != null)
-                                      ? AnimatedBuilder(
-                                          animation: _indicatorAnimation,
-                                          builder: (context, child) {
-                                            return Transform.scale(
-                                              scale: _indicatorAnimation.value,
-                                              child: Container(
-                                                padding:
-                                                    const EdgeInsets.all(12),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.black
-                                                      .withOpacity(0.6),
-                                                  borderRadius:
-                                                      BorderRadius.circular(20),
-                                                ),
-                                                child: Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Icon(
-                                                      Icons.fullscreen,
-                                                      color: Colors.white,
-                                                      size: 16,
-                                                    ),
-                                                    const SizedBox(width: 4),
-                                                    Text(
-                                                      'Tap for full screen',
-                                                      style: TextStyle(
-                                                        color: Colors.white,
-                                                        fontSize: 12,
-                                                        fontWeight:
-                                                            FontWeight.w500,
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            );
-                                          },
-                                        )
-                                      : const SizedBox.shrink(),
-                                ),
-
-                                // Video Controls Overlay - Responsive
-                                Positioned(
-                                  bottom: isSmallScreen ? 8 : 16,
-                                  right: isSmallScreen ? 8 : 16,
-                                  child: (_isVideoVisible &&
-                                          _videoController != null)
-                                      ? Container(
-                                          padding: EdgeInsets.all(
-                                              isSmallScreen ? 6 : 8),
-                                          decoration: BoxDecoration(
-                                            color:
-                                                Colors.black.withOpacity(0.5),
-                                            borderRadius: BorderRadius.circular(
-                                                isSmallScreen ? 16 : 20),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              IconButton(
-                                                onPressed: () {
-                                                  if (_videoController !=
-                                                      null) {
-                                                    if (_videoController!
-                                                        .value.isPlaying) {
-                                                      _videoController!.pause();
-                                                    } else {
-                                                      _videoController!.play();
-                                                    }
-                                                  }
-                                                },
-                                                icon: Icon(
-                                                  _videoController?.value
-                                                              .isPlaying ==
-                                                          true
-                                                      ? Icons.pause
-                                                      : Icons.play_arrow,
-                                                  color: Colors.white,
-                                                ),
-                                              ),
-                                              IconButton(
-                                                onPressed: () {
-                                                  // Toggle mute
-                                                  final isMuted = ref.read(
-                                                      video_providers
-                                                          .isMutedProvider);
-                                                  ref
-                                                      .read(video_providers
-                                                          .isMutedProvider
-                                                          .notifier)
-                                                      .state = !isMuted;
-                                                  _videoController?.setVolume(
-                                                      isMuted ? 1.0 : 0.0);
-                                                },
-                                                icon: Icon(
-                                                  ref.watch(video_providers
-                                                          .isMutedProvider)
-                                                      ? Icons.volume_off
-                                                      : Icons.volume_up,
-                                                  color: Colors.white,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        )
-                                      : const SizedBox.shrink(),
                                 ),
                               ],
                             ),
                           ),
-                        ),
+                          // Network Quality Indicator
+                          // Container(
+                          // padding:
+                          // const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          // decoration: BoxDecoration(
+                          // color: _getNetworkQualityColor(networkQuality),
+                          // borderRadius: BorderRadius.circular(12),
+                          // ),
+                          // child: Text(
+                          // networkQuality.toUpperCase(),
+                          // style: const TextStyle(
+                          // color: Colors.white,
+                          // fontSize: 10,
+                          // fontWeight: FontWeight.bold,
+                          // ),
+                          // ),
+                          // ),
+                        ],
                       ),
                     ),
-                  ),
 
-                if (widget.post.postImage.isNotEmpty)
-                  // Image Content - Responsive
-                  Flexible(
-                    child: GestureDetector(
-                      onDoubleTap: _onDoubleTapLike,
-                      onTap: _navigateToImageFullScreen,
-                      child: Stack(
-                        children: [
-                          // Optimized Image Display
-                          Center(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: Image.network(
-                                widget.post.postImage,
-                                fit: BoxFit.fill,
-                                headers: kIsWeb
-                                    ? null
-                                    : {'Cache-Control': 'max-age=3600'},
-                                loadingBuilder:
-                                    (context, child, loadingProgress) {
-                                  if (loadingProgress == null) return child;
-                                  return Container(
-                                    color: Colors.grey[200],
-                                    child: Center(
-                                      child: Column(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          CircularProgressIndicator(
-                                            value: loadingProgress
-                                                        .expectedTotalBytes !=
-                                                    null
-                                                ? loadingProgress
-                                                        .cumulativeBytesLoaded /
-                                                    loadingProgress
-                                                        .expectedTotalBytes!
+                    // Media Content (Video or Image) - Responsive
+                    if (widget.post.postVideo.isNotEmpty)
+                      // Video Content
+                      Flexible(
+                        child: Center(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: VisibilityDetector(
+                              key: Key('video_${widget.post.postId}'),
+                              onVisibilityChanged: _onVisibilityChanged,
+                              child: GestureDetector(
+                                onDoubleTap: _onDoubleTapLike,
+                                onTap: _navigateToReelScreen,
+                                child: Stack(
+                                  children: [
+                                    // Robust Video Player
+                                    RobustVideoPlayer(
+                                      videoUrl: widget.post.postVideo,
+                                      postId: widget.post.postId,
+                                      autoPlay: _isVideoVisible,
+                                      looping: true,
+                                      showControls: false,
+                                      loadingWidget: VideoLoadingIndicator(
+                                        thumbnailUrl:
+                                            widget.post.postImage.isNotEmpty
+                                                ? widget.post.postImage
                                                 : null,
-                                          ),
-                                          const SizedBox(height: 16),
-                                          Text(
-                                            'Loading image...',
-                                            style: TextStyle(
-                                              color: Colors.grey[600],
-                                              fontSize: 14,
-                                            ),
-                                          ),
-                                        ],
+                                        videoUrl: widget.post.postVideo,
+                                        //  statusText: 'Loading optimized video...',
+                                        showThumbnail: true,
+                                        showProgress: true,
                                       ),
-                                    ),
-                                  );
-                                },
-                                errorBuilder: (context, error, stackTrace) {
-                                  return Container(
-                                    color: Colors.grey[200],
-                                    child: Center(
-                                      child: Column(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          Icon(
-                                            Icons.broken_image,
-                                            size: 48,
-                                            color: Colors.grey[400],
+                                      errorWidget: Container(
+                                        height: size.height * 0.8,
+                                        color: Colors.grey[900],
+                                        child: Center(
+                                          child: Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Icon(
+                                                Icons.error_outline,
+                                                color: Colors.white,
+                                                size: 48,
+                                              ),
+                                              const SizedBox(height: 16),
+                                              Text(
+                                                'Video failed to load',
+                                                style: TextStyle(
+                                                    color: Colors.white),
+                                              ),
+                                              const SizedBox(height: 8),
+                                              Text(
+                                                _videoError ?? 'Unknown error',
+                                                style: TextStyle(
+                                                    color: Colors.white70,
+                                                    fontSize: 12),
+                                              ),
+                                              const SizedBox(height: 16),
+                                              ElevatedButton(
+                                                onPressed: () {
+                                                  setState(() {
+                                                    _videoError = null;
+                                                  });
+                                                },
+                                                child: const Text('Retry'),
+                                              ),
+                                            ],
                                           ),
-                                          const SizedBox(height: 16),
-                                          const Text(
-                                            'Failed to load image',
-                                            style: TextStyle(
-                                              color: Colors.grey,
-                                              fontSize: 14,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 8),
-                                          ElevatedButton(
-                                            onPressed: () {
-                                              setState(() {
-                                                // Trigger rebuild to retry loading
-                                              });
-                                            },
-                                            child: const Text('Retry'),
-                                          ),
-                                        ],
+                                        ),
                                       ),
+                                      onControllerReady: (controller) {
+                                        _videoController = controller;
+                                      },
+                                      onError: (error) {
+                                        setState(() {
+                                          _videoError = error;
+                                        });
+                                      },
                                     ),
-                                  );
-                                },
+
+                                    // Heart Animation Overlay
+                                    if (_showHeart)
+                                      Center(
+                                        child: Lottie.asset(
+                                          'assets/heart_animation.json', // Add your heart animation
+                                          width: 100,
+                                          height: 100,
+                                        ),
+                                      ),
+
+                                    // Full-screen navigation overlay
+                                    Positioned(
+                                      top: 10,
+                                      left: 16,
+                                      child: (_isVideoVisible &&
+                                              _videoController != null)
+                                          ? AnimatedBuilder(
+                                              animation: _indicatorAnimation,
+                                              builder: (context, child) {
+                                                return Transform.scale(
+                                                  scale:
+                                                      _indicatorAnimation.value,
+                                                  child: Container(
+                                                    padding:
+                                                        const EdgeInsets.all(
+                                                            12),
+                                                    decoration: BoxDecoration(
+                                                      color: Colors.black
+                                                          .withOpacity(0.6),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              20),
+                                                    ),
+                                                    child: Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        Icon(
+                                                          Icons.fullscreen,
+                                                          color: Colors.white,
+                                                          size: 16,
+                                                        ),
+                                                        const SizedBox(
+                                                            width: 4),
+                                                        Text(
+                                                          'Tap for full screen',
+                                                          style: TextStyle(
+                                                            color: Colors.white,
+                                                            fontSize: 12,
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                );
+                                              },
+                                            )
+                                          : const SizedBox.shrink(),
+                                    ),
+
+                                    // Video Controls Overlay - Responsive
+                                    Positioned(
+                                      bottom: isSmallScreen ? 8 : 16,
+                                      right: isSmallScreen ? 8 : 16,
+                                      child: (_isVideoVisible &&
+                                              _videoController != null)
+                                          ? Container(
+                                              padding: EdgeInsets.all(
+                                                  isSmallScreen ? 6 : 8),
+                                              decoration: BoxDecoration(
+                                                color: Colors.black
+                                                    .withOpacity(0.5),
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                        isSmallScreen
+                                                            ? 16
+                                                            : 20),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  IconButton(
+                                                    onPressed: () {
+                                                      if (_videoController !=
+                                                          null) {
+                                                        if (_videoController!
+                                                            .value.isPlaying) {
+                                                          _videoController!
+                                                              .pause();
+                                                        } else {
+                                                          _videoController!
+                                                              .play();
+                                                        }
+                                                      }
+                                                    },
+                                                    icon: Icon(
+                                                      _videoController?.value
+                                                                  .isPlaying ==
+                                                              true
+                                                          ? Icons.pause
+                                                          : Icons.play_arrow,
+                                                      color: Colors.white,
+                                                    ),
+                                                  ),
+                                                  IconButton(
+                                                    onPressed: () {
+                                                      // Toggle mute
+                                                      final isMuted = ref.read(
+                                                          video_providers
+                                                              .isMutedProvider);
+                                                      ref
+                                                          .read(video_providers
+                                                              .isMutedProvider
+                                                              .notifier)
+                                                          .state = !isMuted;
+                                                      _videoController
+                                                          ?.setVolume(isMuted
+                                                              ? 1.0
+                                                              : 0.0);
+                                                    },
+                                                    icon: Icon(
+                                                      ref.watch(video_providers
+                                                              .isMutedProvider)
+                                                          ? Icons.volume_off
+                                                          : Icons.volume_up,
+                                                      color: Colors.white,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            )
+                                          : const SizedBox.shrink(),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
+                        ),
+                      ),
 
-                          // Heart Animation Overlay
-                          if (_showHeart)
-                            Center(
-                              child: Lottie.asset(
-                                'assets/heart_animation.json',
-                                width: 100,
-                                height: 100,
-                              ),
-                            ),
-
-                          // Full-screen indicator for images
-                          Positioned(
-                            top: 10,
-                            left: 16,
-                            child: AnimatedBuilder(
-                              animation: _indicatorAnimation,
-                              builder: (context, child) {
-                                return Transform.scale(
-                                  scale: _indicatorAnimation.value,
-                                  child: Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withOpacity(0.6),
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.zoom_in,
-                                          color: Colors.white,
-                                          size: 16,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          'Tap to view full size',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w500,
+                    if (widget.post.postImage.isNotEmpty)
+                      // Image Content - Responsive
+                      Flexible(
+                        child: GestureDetector(
+                          onDoubleTap: _onDoubleTapLike,
+                          onTap: _navigateToImageFullScreen,
+                          child: Stack(
+                            children: [
+                              // Optimized Image Display
+                              Center(
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: Image.network(
+                                    widget.post.postImage,
+                                    fit: BoxFit.fill,
+                                    headers: kIsWeb
+                                        ? null
+                                        : {'Cache-Control': 'max-age=3600'},
+                                    loadingBuilder:
+                                        (context, child, loadingProgress) {
+                                      if (loadingProgress == null) return child;
+                                      return Container(
+                                        color: Colors.grey[200],
+                                        child: Center(
+                                          child: Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              CircularProgressIndicator(
+                                                value: loadingProgress
+                                                            .expectedTotalBytes !=
+                                                        null
+                                                    ? loadingProgress
+                                                            .cumulativeBytesLoaded /
+                                                        loadingProgress
+                                                            .expectedTotalBytes!
+                                                    : null,
+                                              ),
+                                              const SizedBox(height: 16),
+                                              Text(
+                                                'Loading image...',
+                                                style: TextStyle(
+                                                  color: Colors.grey[600],
+                                                  fontSize: 14,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                      ],
-                                    ),
+                                      );
+                                    },
+                                    errorBuilder: (context, error, stackTrace) {
+                                      return Container(
+                                        color: Colors.grey[200],
+                                        child: Center(
+                                          child: Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Icon(
+                                                Icons.broken_image,
+                                                size: 48,
+                                                color: Colors.grey[400],
+                                              ),
+                                              const SizedBox(height: 16),
+                                              const Text(
+                                                'Failed to load image',
+                                                style: TextStyle(
+                                                  color: Colors.grey,
+                                                  fontSize: 14,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 8),
+                                              ElevatedButton(
+                                                onPressed: () {
+                                                  setState(() {
+                                                    // Trigger rebuild to retry loading
+                                                  });
+                                                },
+                                                child: const Text('Retry'),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    },
                                   ),
-                                );
-                              },
+                                ),
+                              ),
+
+                              // Heart Animation Overlay
+                              if (_showHeart)
+                                Center(
+                                  child: Lottie.asset(
+                                    'assets/heart_animation.json',
+                                    width: 100,
+                                    height: 100,
+                                  ),
+                                ),
+
+                              // Full-screen indicator for images
+                              Positioned(
+                                top: 10,
+                                left: 16,
+                                child: AnimatedBuilder(
+                                  animation: _indicatorAnimation,
+                                  builder: (context, child) {
+                                    return Transform.scale(
+                                      scale: _indicatorAnimation.value,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(
+                                          color: Colors.black.withOpacity(0.6),
+                                          borderRadius:
+                                              BorderRadius.circular(20),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.zoom_in,
+                                              color: Colors.white,
+                                              size: 16,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              'Tap to view full size',
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                    // Post Content - Responsive
+                    Padding(
+                      padding: EdgeInsets.all(isSmallScreen ? 8 : 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Post Caption - Responsive text
+                          Text(
+                            widget.post.postContent,
+                            style: TextStyle(
+                              fontSize: isSmallScreen ? 13 : 14,
+                              height: isSmallScreen ? 1.3 : 1.4,
                             ),
+                            maxLines: isSmallScreen ? 2 : 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Post Stats - Responsive layout
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              return constraints.maxWidth < 300
+                                  ? Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        // Stats row
+                                        Row(
+                                          children: [
+                                            Icon(Icons.favorite_border_rounded,
+                                                size: 18,
+                                                color: Colors.grey[600]),
+                                            const SizedBox(width: 6),
+                                            Text('0',
+                                                style: TextStyle(
+                                                    color: Colors.grey[600],
+                                                    fontSize: 12)),
+                                            const SizedBox(width: 12),
+                                            Icon(Icons.comment_outlined,
+                                                size: 18,
+                                                color: Colors.grey[600]),
+                                            const SizedBox(width: 6),
+                                            Text('0',
+                                                style: TextStyle(
+                                                    color: Colors.grey[600],
+                                                    fontSize: 12)),
+                                            const SizedBox(width: 12),
+                                            Icon(Icons.share_rounded,
+                                                size: 18,
+                                                color: Colors.grey[600]),
+                                          ],
+                                        ),
+                                        // Debug indicator on new line for small screens
+                                        if (kDebugMode) ...[
+                                          const SizedBox(height: 8),
+                                          Consumer(
+                                            builder: (context, ref, child) {
+                                              final cacheStats = ref.watch(
+                                                  video_providers
+                                                      .videoCacheStatsProvider);
+                                              return cacheStats.when(
+                                                data: (stats) => Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.blue.shade100,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            8),
+                                                  ),
+                                                  child: Text(
+                                                    'C: ${stats['files'] ?? 0}',
+                                                    style: TextStyle(
+                                                      color:
+                                                          Colors.blue.shade800,
+                                                      fontSize: 10,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                    ),
+                                                  ),
+                                                ),
+                                                loading: () =>
+                                                    const SizedBox.shrink(),
+                                                error: (_, __) =>
+                                                    const SizedBox.shrink(),
+                                              );
+                                            },
+                                          ),
+                                        ],
+                                      ],
+                                    )
+                                  : Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        // Left side stats
+                                        Flexible(
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                  Icons.favorite_border_rounded,
+                                                  size: 20,
+                                                  color: Colors.grey[600]),
+                                              const SizedBox(width: 8),
+                                              Text('0',
+                                                  style: TextStyle(
+                                                      color: Colors.grey[600])),
+                                              const SizedBox(width: 16),
+                                              Icon(Icons.comment_outlined,
+                                                  size: 20,
+                                                  color: Colors.grey[600]),
+                                              const SizedBox(width: 8),
+                                              Text('0',
+                                                  style: TextStyle(
+                                                      color: Colors.grey[600])),
+                                              const SizedBox(width: 16),
+                                              Icon(Icons.share_rounded,
+                                                  size: 20,
+                                                  color: Colors.grey[600]),
+                                            ],
+                                          ),
+                                        ),
+                                        // Right side - Cache Status Indicator (for debugging)
+                                        if (kDebugMode)
+                                          Flexible(
+                                            child: Consumer(
+                                              builder: (context, ref, child) {
+                                                final cacheStats = ref.watch(
+                                                    video_providers
+                                                        .videoCacheStatsProvider);
+                                                return cacheStats.when(
+                                                  data: (stats) => Container(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                        horizontal: 6,
+                                                        vertical: 2),
+                                                    decoration: BoxDecoration(
+                                                      color:
+                                                          Colors.blue.shade100,
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              8),
+                                                    ),
+                                                    child: Text(
+                                                      'C: ${stats['files'] ?? 0}',
+                                                      style: TextStyle(
+                                                        color: Colors
+                                                            .blue.shade800,
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  loading: () =>
+                                                      const SizedBox.shrink(),
+                                                  error: (_, __) =>
+                                                      const SizedBox.shrink(),
+                                                );
+                                              },
+                                            ),
+                                          ),
+                                      ],
+                                    );
+                            },
                           ),
                         ],
                       ),
                     ),
-                  ),
-
-                // Post Content - Responsive
-                Padding(
-                  padding: EdgeInsets.all(isSmallScreen ? 8 : 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Post Caption - Responsive text
-                      Text(
-                        widget.post.postContent,
-                        style: TextStyle(
-                          fontSize: isSmallScreen ? 13 : 14,
-                          height: isSmallScreen ? 1.3 : 1.4,
-                        ),
-                        maxLines: isSmallScreen ? 2 : 3,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Post Stats - Responsive layout
-                      LayoutBuilder(
-                        builder: (context, constraints) {
-                          return constraints.maxWidth < 300
-                              ? Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    // Stats row
-                                    Row(
-                                      children: [
-                                        Icon(Icons.favorite_border,
-                                            size: 18, color: Colors.grey[600]),
-                                        const SizedBox(width: 6),
-                                        Text('0',
-                                            style: TextStyle(
-                                                color: Colors.grey[600],
-                                                fontSize: 12)),
-                                        const SizedBox(width: 12),
-                                        Icon(Icons.comment_outlined,
-                                            size: 18, color: Colors.grey[600]),
-                                        const SizedBox(width: 6),
-                                        Text('0',
-                                            style: TextStyle(
-                                                color: Colors.grey[600],
-                                                fontSize: 12)),
-                                        const SizedBox(width: 12),
-                                        Icon(Icons.share_outlined,
-                                            size: 18, color: Colors.grey[600]),
-                                      ],
-                                    ),
-                                    // Debug indicator on new line for small screens
-                                    if (kDebugMode) ...[
-                                      const SizedBox(height: 8),
-                                      Consumer(
-                                        builder: (context, ref, child) {
-                                          final cacheStats = ref.watch(
-                                              video_providers
-                                                  .videoCacheStatsProvider);
-                                          return cacheStats.when(
-                                            data: (stats) => Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 6,
-                                                      vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: Colors.blue.shade100,
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                              child: Text(
-                                                'C: ${stats['files'] ?? 0}',
-                                                style: TextStyle(
-                                                  color: Colors.blue.shade800,
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                            ),
-                                            loading: () =>
-                                                const SizedBox.shrink(),
-                                            error: (_, __) =>
-                                                const SizedBox.shrink(),
-                                          );
-                                        },
-                                      ),
-                                    ],
-                                  ],
-                                )
-                              : Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    // Left side stats
-                                    Flexible(
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(Icons.favorite_border,
-                                              size: 20,
-                                              color: Colors.grey[600]),
-                                          const SizedBox(width: 8),
-                                          Text('0',
-                                              style: TextStyle(
-                                                  color: Colors.grey[600])),
-                                          const SizedBox(width: 16),
-                                          Icon(Icons.comment_outlined,
-                                              size: 20,
-                                              color: Colors.grey[600]),
-                                          const SizedBox(width: 8),
-                                          Text('0',
-                                              style: TextStyle(
-                                                  color: Colors.grey[600])),
-                                          const SizedBox(width: 16),
-                                          Icon(Icons.share_outlined,
-                                              size: 20,
-                                              color: Colors.grey[600]),
-                                        ],
-                                      ),
-                                    ),
-                                    // Right side - Cache Status Indicator (for debugging)
-                                    if (kDebugMode)
-                                      Flexible(
-                                        child: Consumer(
-                                          builder: (context, ref, child) {
-                                            final cacheStats = ref.watch(
-                                                video_providers
-                                                    .videoCacheStatsProvider);
-                                            return cacheStats.when(
-                                              data: (stats) => Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        horizontal: 6,
-                                                        vertical: 2),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.blue.shade100,
-                                                  borderRadius:
-                                                      BorderRadius.circular(8),
-                                                ),
-                                                child: Text(
-                                                  'C: ${stats['files'] ?? 0}',
-                                                  style: TextStyle(
-                                                    color: Colors.blue.shade800,
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
-                                                ),
-                                              ),
-                                              loading: () =>
-                                                  const SizedBox.shrink(),
-                                              error: (_, __) =>
-                                                  const SizedBox.shrink(),
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                  ],
-                                );
-                        },
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         );

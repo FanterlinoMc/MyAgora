@@ -9,8 +9,13 @@ import '../../../Widgets/adaptive_appbar.dart';
 import '../../../Widgets/button.dart';
 import '../../../Widgets/card.dart';
 import '../../../Widgets/text_styles.dart';
+import '../../../Widgets/state_builders.dart';
+import '../../../Widgets/empty_states.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
+import '../../../helpers/error_mapper.dart';
+import '../../../helpers/error_action_mapper.dart';
+import '../../../Widgets/spacing.dart';
 import '../../../ui/checkout/checkout.dart';
 
 class CartPage extends ConsumerWidget {
@@ -19,123 +24,61 @@ class CartPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final size = MediaQuery.of(context).size;
+    final cartState = ref.watch(getCart);
 
-    return Consumer(builder: (context, ref, child) {
-      final getCartPro = ref.watch(getCart);
-      return Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        body: getCartPro.when(
-            data: (QuerySnapshot value) {
-              if (value.docs.isEmpty) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.shopping_cart_outlined,
-                        size: 64,
-                        color: Theme.of(context).colorScheme.outline,
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      body: AsyncValueBuilder<QuerySnapshot>(
+        value: cartState,
+        isEmpty: (value) => value.docs.isEmpty,
+        empty: () =>
+            EmptyStates.emptyCart(context, isAuthenticated: uid != null),
+        data: (value) {
+          return CustomScrollView(
+            slivers: [
+              AdaptiveSliverAppBar(
+                automaticallyImplyLeading: false,
+                backgroundColor: Theme.of(context).colorScheme.surface,
+                title: Text(
+                  ref.l((localizations) => localizations.cart ?? 'My Cart'),
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurface,
+                        fontWeight: FontWeight.bold,
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        ref.l((localizations) =>
-                            localizations.cartEmpty ?? 'Your cart is empty'),
-                        style: headingMedium.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        ref.l((localizations) =>
-                            localizations.addSomeProductsToGetStarted ??
-                            'Add some products to get started'),
-                        style: bodyMedium.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface),
-                      ),
-                    ],
+                ),
+              ),
+              SliverPadding(
+                padding: EdgeInsets.all(AppSpacing.base),
+                sliver: SliverGrid(
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: size.width < 400 ? 250 : 280,
+                    mainAxisSpacing: size.width < 400 ? 15 : 12.0,
+                    crossAxisSpacing: size.width < 400 ? 14 : 11.0,
+                    childAspectRatio: size.width < 400 ? 0.50 : 0.65,
                   ),
-                );
-              }
-
-              return CustomScrollView(
-                slivers: [
-                  AdaptiveSliverAppBar(
-                    backgroundColor: Theme.of(context).colorScheme.surface,
-                    title: Text(
-                      'My Cart',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface,
-                            fontWeight: FontWeight.bold,
-                          ),
-                    ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.all(16),
-                    sliver: SliverGrid(
-                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                        maxCrossAxisExtent: size.width < 400 ? 250 : 280,
-                        mainAxisSpacing: size.width < 400 ? 15 : 12.0,
-                        crossAxisSpacing: size.width < 400 ? 14 : 11.0,
-                        childAspectRatio: size.width < 400 ? 0.50 : 0.65,
-                      ),
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final doc = value.docs[index];
-                          final data = doc.data() as Map<String, dynamic>;
-                          return _buildCartItem(context, data, doc.id, ref);
-                        },
-                        childCount: value.docs.length,
-                      ),
-                    ),
-                  ),
-                  // Cart summary section
-                  SliverToBoxAdapter(
-                    child: _buildCartSummary(context, value.docs, ref),
-                  ),
-                ],
-              );
-            },
-            loading: () => Center(
-                  child: CircularProgressIndicator(
-                    color: Theme.of(context).colorScheme.primary,
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final doc = value.docs[index];
+                      final data = doc.data() as Map<String, dynamic>;
+                      return _buildCartItem(context, data, doc.id, ref);
+                    },
+                    childCount: value.docs.length,
                   ),
                 ),
-            error: (value, stack) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.error_outline,
-                      size: 64,
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      ref.l((localizations) => localizations.error ?? 'Error'),
-                      style: headingMedium.copyWith(
-                          color: Theme.of(context).colorScheme.onSurface),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      ref.l((localizations) =>
-                          localizations.somethingWentWrong ??
-                          'Something went wrong'),
-                      style: bodyMedium.copyWith(
-                          color: Theme.of(context).colorScheme.onSurface),
-                    ),
-                    const SizedBox(height: 16),
-                    CloudButton(
-                      isPrimary: false,
-                      name: ref
-                          .l((localizations) => localizations.retry ?? 'Retry'),
-                      onPressed: () => ref.refresh(getCart),
-                    ),
-                  ],
-                ),
-              );
-            }),
-      );
-    });
+              ),
+              // Cart summary section
+              SliverToBoxAdapter(
+                child: _buildCartSummary(context, value.docs, ref),
+              ),
+            ],
+          );
+        },
+        error: (err, stack) => ActionableErrorWidget(
+          error: err,
+          onRetry: () => ref.refresh(getCart),
+        ),
+      ),
+    );
   }
 
   Widget _buildCartItem(BuildContext context, Map<String, dynamic> data,
@@ -149,11 +92,15 @@ class CartPage extends ConsumerWidget {
             flex: 3,
             child: Hero(
               tag: 'cart_${data['productId'] ?? docId}',
-              child: ExtendedImage.network(
-                data['productPhotoUrl'] ?? data['photoUrl'] ?? '',
-                cache: true,
-                fit: BoxFit.cover,
-                width: double.infinity,
+              child: ClipRRect(
+                borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(AppRadius.medium)),
+                child: ExtendedImage.network(
+                  data['productPhotoUrl'] ?? data['photoUrl'] ?? '',
+                  cache: true,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                ),
               ),
             ),
           ),
@@ -162,7 +109,7 @@ class CartPage extends ConsumerWidget {
           Expanded(
             flex: 2,
             child: Padding(
-              padding: const EdgeInsets.all(12.0),
+              padding: EdgeInsets.all(AppSpacing.small),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -212,7 +159,7 @@ class CartPage extends ConsumerWidget {
                     child: Row(
                       children: [
                         Icon(
-                          Icons.store_outlined,
+                          Icons.store_rounded,
                           size: 14,
                           color: Theme.of(context).colorScheme.secondary,
                         ),
@@ -277,7 +224,6 @@ class CartPage extends ConsumerWidget {
                             onPressed: () {
                               _removeFromCart(context, docId, ref);
                             },
-                            // color: Theme.of(context).colorScheme.error,
                           ),
                         ],
                       ),
@@ -401,7 +347,7 @@ class CartPage extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
-                    Icons.shopping_cart_checkout,
+                    Icons.shopping_cart_checkout_rounded,
                     size: 18,
                     color: colorScheme.onPrimary,
                   ),
@@ -430,7 +376,6 @@ class CartPage extends ConsumerWidget {
 
   void _removeFromCart(
       BuildContext context, String docId, WidgetRef ref) async {
-    final container = ProviderScope.containerOf(context);
     final userId = uid;
 
     if (userId == null || userId.isEmpty) {
@@ -456,7 +401,7 @@ class CartPage extends ConsumerWidget {
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.check_circle, color: Colors.white),
+                const Icon(Icons.check_circle_rounded, color: Colors.white),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -510,7 +455,7 @@ class CartPage extends ConsumerWidget {
         SnackBar(
           content: Row(
             children: [
-              const Icon(Icons.error_outline, color: Colors.white),
+              const Icon(Icons.error_outline_rounded, color: Colors.white),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -533,8 +478,7 @@ class CartPage extends ConsumerWidget {
     }
 
     // Set cart items in the provider
-    final container = ProviderScope.containerOf(context);
-    container.read(cartCheckoutProvider.notifier).setCartItems(docs);
+    ref.read(cartCheckoutProvider.notifier).setCartItems(docs);
 
     // Navigate to checkout page
     Navigator.of(context).push(

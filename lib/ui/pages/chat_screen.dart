@@ -10,6 +10,8 @@ import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/streams_providers.dart';
 import '../../providers/messages_pro.dart';
+import '../../Widgets/state_builders.dart';
+import '../../helpers/error_mapper.dart';
 
 class ChatPage extends ConsumerStatefulWidget {
   final String messages;
@@ -70,7 +72,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   PreferredSizeWidget _buildAppBar() {
     return AdaptiveAppBar(
       title: Text(widget.messages),
-      leading: const SizedBox.shrink(),
+      automaticallyImplyLeading: false,
     );
   }
 
@@ -92,51 +94,41 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   }
 
   Widget _buildMessagesList() {
-    return Consumer(
-      builder: (context, ref, _) {
-        final chat = ref.watch(getMessages);
+    final chatState = ref.watch(getMessages);
 
-        return chat.when(
-          data: (QuerySnapshot value) {
-            if (value.docs.isEmpty) {
-              return Center(
-                child: Text(
-                  ref.l((localizations) =>
-                      localizations.noMessages ?? 'No messages'),
-                  style: bodyLarge.copyWith(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withValues(alpha: 0.6)),
-                ),
-              );
-            }
+    return AsyncValueBuilder<QuerySnapshot>(
+      value: chatState,
+      data: (value) {
+        if (value.docs.isEmpty) {
+          return Center(
+            child: Text(
+              ref.l(
+                  (localizations) => localizations.noMessages ?? 'No messages'),
+              style: bodyLarge.copyWith(
+                  color:
+                      Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+            ),
+          );
+        }
 
-            return ListView.builder(
-              controller: _scrollController,
-              reverse: true,
-              itemCount: value.docs.length,
-              itemBuilder: (context, index) {
-                final doc = value.docs[index];
-                return _buildMessageBubble(
-                  message: doc['message'] as String,
-                  isMe: doc['isMe'] as bool,
-                  timestamp: doc['newMassage'] as Timestamp,
-                );
-              },
+        return ListView.builder(
+          controller: _scrollController,
+          reverse: true,
+          itemCount: value.docs.length,
+          itemBuilder: (context, index) {
+            final doc = value.docs[index];
+            return _buildMessageBubble(
+              message: doc['message'] as String,
+              isMe: doc['isMe'] as bool,
+              timestamp: doc['newMassage'] as Timestamp,
             );
           },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, stackTrace) => Center(
-            child: CloudButton(
-              isPrimary: false,
-              name:
-                  ref.l((localizations) => localizations.refresh ?? 'Refresh'),
-              onPressed: () => ref.refresh(getMessages),
-            ),
-          ),
         );
       },
+      error: (error, stack) => ErrorRetryWidget(
+        message: ErrorMapper.mapFirebaseException(error),
+        onRetry: () => ref.refresh(getMessages),
+      ),
     );
   }
 

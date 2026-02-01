@@ -60,7 +60,7 @@ class _EditProductState extends ConsumerState<EditProduct> {
                 localizations.editProduct ?? 'Edit Products'),
             style: appBarTitle.copyWith(
                 color: Theme.of(context).colorScheme.onSurface)),
-        leading: const SizedBox.shrink(),
+        automaticallyImplyLeading: false,
         centerTitle: true,
         actions: [
           IconButton(

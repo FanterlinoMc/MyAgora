@@ -778,31 +778,35 @@ class MediaUploaderHelper {
       // Wait for upload to complete
       final snapshot = await task;
       final downloadUrl = await snapshot.ref.getDownloadURL();
-      // Attempt to clean up local cache after successful upload to avoid
-      // hitting storage/quota limits. Be defensive and ignore errors.
-      try {
-        if (kIsWeb) {
-          // For web we stored the base64 string under the cache key
-          try {
-            await WriteCache.setString(key: localPath, value: '');
-          } catch (e) {
-            // ignore
-          }
-        } else {
-          try {
-            final file = File(localPath);
-            if (await file.exists()) {
-              await file.delete();
-            }
-          } catch (e) {
-            // ignore
-          }
-        }
-      } catch (_) {}
 
       return downloadUrl;
     } catch (e) {
-      throw Exception('Error uploading to Firebase Storage: $e');
+      throw Exception('Upload failed: $e');
+    }
+  }
+
+  static Future<void> clearCache(String path) async {
+    try {
+      if (kIsWeb) {
+        try {
+          await WriteCache.setString(key: path, value: '');
+        } catch (e) {
+          debugPrint('Error clearing web cache: $e');
+        }
+      } else {
+        final file = File(path);
+        if (await file.exists()) {
+          // Evict from ImageCache before deleting to free memory
+          try {
+            await FileImage(file).evict();
+          } catch (e) {
+            debugPrint('Error evicting image from cache: $e');
+          }
+          await file.delete();
+        }
+      }
+    } catch (e) {
+      debugPrint('Error clearing cache: $e');
     }
   }
 }

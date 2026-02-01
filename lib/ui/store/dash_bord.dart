@@ -8,6 +8,7 @@ import '../../Widgets/adaptive_appbar.dart';
 import '../../Widgets/button.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
+import '../../Widgets/guidance_bar.dart';
 
 /// Dashboard for store owners with state management fixes
 /// - Uses ConsumerStatefulWidget to properly manage state across navigation
@@ -48,10 +49,10 @@ class _DashBrodState extends ConsumerState<DashBrod> {
     final category = ref.watch(cacheState);
     final bool show = category.randomMap == 'Coffee Shops' ? true : false;
 
-
     // Debug logging
     debugPrint('DashBrod build - routeId: ${category.routeId}, show: $show');
-      debugPrint('DashBrod build - randomMap: ${category.randomMap}, show: $show');
+    debugPrint(
+        'DashBrod build - randomMap: ${category.randomMap}, show: $show');
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
@@ -60,7 +61,7 @@ class _DashBrodState extends ConsumerState<DashBrod> {
         slivers: [
           // App bar with settings button
           AdaptiveSliverAppBar(
-            leading: kIsWeb ? null : const BackButton(),
+            automaticallyImplyLeading: false,
             actions: [
               IconButton(
                 onPressed: () {
@@ -74,6 +75,15 @@ class _DashBrodState extends ConsumerState<DashBrod> {
           SliverList(
             delegate: SliverChildListDelegate(
               [
+                // Store Setup Guidance
+                GuidanceBar(
+                  message:
+                      'Your store is live! Next: List your first product to start reaching customers.',
+                  icon: Icons.rocket_launch_outlined,
+                  actionLabel: 'Add Product',
+                  onAction: () => context.push('/EditProduct'),
+                ),
+
                 // Analytics Button (only for Coffee Shops)
                 if (show)
                   Padding(

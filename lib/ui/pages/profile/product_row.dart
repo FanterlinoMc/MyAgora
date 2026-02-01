@@ -1,12 +1,15 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:Myagoraz/Widgets/button.dart';
-import 'package:Myagoraz/Widgets/card.dart';
-import 'package:Myagoraz/helpers/change_notifiiers.dart';
-import 'package:Myagoraz/helpers/streams_providers.dart';
+import '../../../Widgets/button.dart';
+import '../../../Widgets/card.dart';
+import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/streams_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../Widgets/state_builders.dart';
+import '../../../Widgets/empty_states.dart';
+import '../../../helpers/error_mapper.dart';
 import '../../../helpers/localization_helper.dart';
 
 // ResponsiveCardGrid and ResponsiveCard widgets
@@ -193,11 +196,13 @@ class _ProductRowState extends ConsumerState<ProductRow>
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     return Consumer(builder: (context, ref, child) {
+      final theme = Theme.of(context);
       final product = ref.watch(productRow);
       final router = ref.read(cacheState);
 
-      return product.when(
-        data: (QuerySnapshot val) {
+      return AsyncValueBuilder<QuerySnapshot>(
+        value: product,
+        data: (val) {
           if (val.docs.isEmpty) {
             return Center(
               child: CloudButton(
@@ -249,12 +254,10 @@ class _ProductRowState extends ConsumerState<ProductRow>
                 tabs: [
                   for (final type in _productTypes) Tab(text: type),
                 ],
-                labelColor: Theme.of(context).colorScheme.onSurface,
-                unselectedLabelColor: Theme.of(context)
-                    .colorScheme
-                    .onSurface
-                    .withValues(alpha: 0.6),
-                indicatorColor: Theme.of(context).colorScheme.primary,
+                labelColor: theme.colorScheme.onSurface,
+                unselectedLabelColor:
+                    theme.colorScheme.onSurface.withOpacity(0.6),
+                indicatorColor: theme.colorScheme.primary,
               ),
               Expanded(
                 child: TabBarView(
@@ -271,10 +274,10 @@ class _ProductRowState extends ConsumerState<ProductRow>
             ],
           );
         },
-        loading: () => const Center(child: SizedBox()),
-        error: (val, stack) => Center(
-            child:
-                Text(ref.l((localizations) => localizations.error ?? 'Error'))),
+        error: (error, stack) => ErrorRetryWidget(
+          message: ErrorMapper.mapFirebaseException(error),
+          onRetry: () => ref.refresh(productRow),
+        ),
       );
     });
   }
@@ -288,15 +291,18 @@ class _ProductTypeGrid extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final products = ref.watch(getProducts);
-    return products.when(
-      data: (QuerySnapshot value) {
+    return AsyncValueBuilder<QuerySnapshot>(
+      value: products,
+      data: (value) {
         final filtered = value.docs.where((doc) {
           final data = doc.data() as Map<String, dynamic>;
           return data['productType'] == productType;
         }).toList();
-        // if (filtered.isEmpty)  {
-        // return const Center(child: CircularProgressIndicator.adaptive());
-        // }
+
+        if (filtered.isEmpty) {
+          return EmptyStates.noProducts(context);
+        }
+
         return ResponsiveCardGrid(
           cards: List.generate(filtered.length, (index) {
             final doc = filtered[index];
@@ -416,7 +422,7 @@ class _ProductTypeGrid extends ConsumerWidget {
                             color: Theme.of(context)
                                 .colorScheme
                                 .onSurface
-                                .withValues(alpha: 0.7)),
+                                .withOpacity(0.7)),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -440,8 +446,10 @@ class _ProductTypeGrid extends ConsumerWidget {
           }),
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stack) => Center(child: Text('Error: $error')),
+      error: (error, stack) => ErrorRetryWidget(
+        message: ErrorMapper.mapFirebaseException(error),
+        onRetry: () => ref.refresh(getProducts),
+      ),
     );
   }
 }

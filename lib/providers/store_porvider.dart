@@ -6,9 +6,12 @@ import 'package:flutter/foundation.dart';
 import 'package:location/location.dart';
 
 import '../Data/fire_store_streams.dart';
+import '../Data/firestore_service.dart';
 import '../Models/store.dart';
 import '../helpers/app_logger.dart';
 import '../helpers/change_notifiiers.dart';
+
+final FirestoreService firestoreService = FirestoreService();
 
 class StoreProvider extends ChangeNotifier {
   // Throttling mechanism for notifications
@@ -287,5 +290,3 @@ class StoreProvider extends ChangeNotifier {
     super.dispose();
   }
 }
-
-
