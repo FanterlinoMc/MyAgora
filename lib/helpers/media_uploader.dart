@@ -138,45 +138,16 @@ class _MediaUploaderState extends State<MediaUploader> {
 
   Future<void> _processWebVideo(Uint8List videoBytes, String fileName) async {
     try {
-      setState(() {
-        _currentOperation = 'Caching video...';
-      });
-
-      // Check file size before base64 encoding
+      // Check file size (no base64 encoding needed for in-memory)
       final fileSizeMB = videoBytes.length / (1024 * 1024);
-      if (fileSizeMB > 5.0) {
-        // Limit to 5MB for web video caching
-        _showError(
-            'Video too large for web caching. Please use a smaller video (max 30MB).');
+      if (fileSizeMB > 100.0) {
+        _showError('Video too large. Please use a smaller video (max 100MB).');
         return;
       }
 
-      // Clean up old cached media before adding new one
-      await _cleanupOldCachedMedia();
-
-      // For web, store in memory (temporary solution)
-      // In production, you might want to use IndexedDB or localStorage
-      final cacheKey = 'media_$fileName';
-      // Store the bytes as base64 string for web compatibility
-      final base64String = base64Encode(videoBytes);
-
-      try {
-        await WriteCache.setString(key: cacheKey, value: base64String);
-      } catch (e) {
-        if (e.toString().contains('QuotaExceededError')) {
-          // If quota exceeded, try to clean up more aggressively
-          await _aggressiveCleanup();
-          try {
-            await WriteCache.setString(key: cacheKey, value: base64String);
-          } catch (e2) {
-            _showError(
-                'Storage quota exceeded. Please clear browser data or use a smaller video.');
-            return;
-          }
-        } else {
-          rethrow;
-        }
-      }
+      // Store in memory for web (no quota issues)
+      final cacheKey = 'mem_media_$fileName';
+      MediaUploaderHelper.storeWebMedia(cacheKey, videoBytes);
 
       setState(() {
         _selectedMediaPath = cacheKey;
@@ -292,43 +263,16 @@ class _MediaUploaderState extends State<MediaUploader> {
 
   Future<void> _processWebImage(Uint8List imageBytes, String fileName) async {
     try {
-      setState(() {
-        _currentOperation = 'Caching image...';
-      });
-
-      // Check file size before base64 encoding
+      // Check file size (in-memory handles larger files)
       final fileSizeMB = imageBytes.length / (1024 * 1024);
-      if (fileSizeMB > 2.0) {
-        // Limit to 2MB for web caching
-        _showError(
-            'Image too large for web caching. Please use a smaller image (max 2MB).');
+      if (fileSizeMB > 20.0) {
+        _showError('Image too large. Please use a smaller image (max 20MB).');
         return;
       }
 
-      // Clean up old cached media before adding new one
-      await _cleanupOldCachedMedia();
-
-      // For web, store in cache manager as base64 string
-      final cacheKey = 'media_$fileName';
-      final base64String = base64Encode(imageBytes);
-
-      try {
-        await WriteCache.setString(key: cacheKey, value: base64String);
-      } catch (e) {
-        if (e.toString().contains('QuotaExceededError')) {
-          // If quota exceeded, try to clean up more aggressively
-          await _aggressiveCleanup();
-          try {
-            await WriteCache.setString(key: cacheKey, value: base64String);
-          } catch (e2) {
-            _showError(
-                'Storage quota exceeded. Please clear browser data or use a smaller image.');
-            return;
-          }
-        } else {
-          rethrow;
-        }
-      }
+      // Store in memory for web
+      final cacheKey = 'mem_media_$fileName';
+      MediaUploaderHelper.storeWebMedia(cacheKey, imageBytes);
 
       setState(() {
         _selectedMediaPath = cacheKey;
@@ -596,95 +540,116 @@ class _MediaUploaderState extends State<MediaUploader> {
           ),
         const SizedBox(height: 16),
         if (_selectedMediaPath != null) ...[
-          // Show selected media preview
+          // Show selected media preview with a more premium design
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              border: Border.all(color: Colors.green),
-              borderRadius: BorderRadius.circular(8),
+              color: Theme.of(context)
+                  .colorScheme
+                  .primaryContainer
+                  .withOpacity(0.1),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withOpacity(0.3),
+                width: 1,
+              ),
             ),
-            child: Column(
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Icon(
-                      _isVideo ? Icons.videocam : Icons.image,
-                      color: Colors.green,
-                    ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'Media ready for posting',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.green,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.clear, color: Colors.red),
-                      onPressed: _clearSelection,
-                    ),
-                  ],
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    _isVideo ? Icons.videocam_rounded : Icons.image_rounded,
+                    color: Theme.of(context).colorScheme.primary,
+                    size: 24,
+                  ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  _selectedFileName ?? '',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Media Selected',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _selectedFileName ?? '',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurface
+                                  .withOpacity(0.6),
+                            ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: Icon(
+                    Icons.remove_circle_outline_rounded,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  onPressed: _clearSelection,
+                  tooltip: 'Remove',
                 ),
               ],
             ),
           ),
           const SizedBox(height: 16),
         ],
-        // Cache management is automatic (periodic cleanup); manual cache
-        // buttons were removed to simplify the UI.
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            Expanded(
-              child: ElevatedButton.icon(
-                onPressed: _isProcessing ? null : _pickAndCacheFile,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor:
-                      _selectedMediaPath != null ? Colors.green : primaryColor,
-                ),
-                icon: Icon(
-                  _selectedMediaPath != null ? Icons.check : Icons.upload,
-                  color: Colors.white,
-                ),
-                label: Text(
-                  _selectedMediaPath != null
-                      ? 'Media Selected'
-                      : 'Select Media',
-                  style: const TextStyle(color: Colors.white),
-                ),
+        // Selection Button
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: _isProcessing ? null : _pickAndCacheFile,
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              side: BorderSide(
+                color: _selectedMediaPath != null
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context)
+                        .colorScheme
+                        .outline
+                        .withOpacity(0.5),
               ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              backgroundColor: _selectedMediaPath != null
+                  ? Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withOpacity(0.05)
+                  : Colors.transparent,
             ),
-            if (widget.enableVideoUpload) ...[
-              const SizedBox(width: 8),
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: _isProcessing ? null : _pickAndCacheVideo,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _selectedMediaPath != null
-                        ? Colors.green
-                        : Colors.orange,
-                  ),
-                  icon: Icon(
-                    _selectedMediaPath != null ? Icons.check : Icons.videocam,
-                    color: Colors.white,
-                  ),
-                  label: Text(
-                    _selectedMediaPath != null
-                        ? 'Video Selected'
-                        : 'Select Video',
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                ),
-              ),
-            ],
-          ],
+            icon: Icon(
+              _selectedMediaPath != null
+                  ? Icons.change_circle_outlined
+                  : Icons.add_photo_alternate_outlined,
+              size: 22,
+            ),
+            label: Text(
+              _selectedMediaPath != null ? 'Change Media' : 'Add Product Media',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
         ),
       ],
     );
@@ -730,6 +695,23 @@ class _MediaUploaderState extends State<MediaUploader> {
 
 // Extension class to handle Firebase Storage uploads
 class MediaUploaderHelper {
+  // In-memory cache for web to handle large files and avoid localStorage limits
+  static final Map<String, Uint8List> _webMemoryCache = {};
+
+  static void storeWebMedia(String key, Uint8List data) {
+    if (kIsWeb) {
+      _webMemoryCache[key] = data;
+    }
+  }
+
+  static Uint8List? getWebMedia(String key) {
+    return _webMemoryCache[key];
+  }
+
+  static void removeWebMedia(String key) {
+    _webMemoryCache.remove(key);
+  }
+
   static Future<String> uploadToFirebaseStorage({
     required String localPath,
     required String fileName,
@@ -741,12 +723,17 @@ class MediaUploaderHelper {
       UploadTask task;
 
       if (kIsWeb) {
-        // For web, read from cache as base64 string
-        final base64String = await ReadCache.getString(key: localPath);
-        if (base64String == null) {
-          throw Exception('Cached media not found');
+        // For web, check memory cache first, then fall back to ReadCache
+        Uint8List? bytes = getWebMedia(localPath);
+
+        if (bytes == null) {
+          // Fallback to legacy base64 localStorage for backward compatibility
+          final base64String = await ReadCache.getString(key: localPath);
+          if (base64String == null) {
+            throw Exception('Cached media not found');
+          }
+          bytes = base64Decode(base64String);
         }
-        final bytes = base64Decode(base64String);
         task = FirebaseStorage.instance
             .ref()
             .child('$storageFolder/$fileName')
@@ -788,10 +775,12 @@ class MediaUploaderHelper {
   static Future<void> clearCache(String path) async {
     try {
       if (kIsWeb) {
+        removeWebMedia(path);
         try {
+          // Also clear from legacy localStorage if present
           await WriteCache.setString(key: path, value: '');
         } catch (e) {
-          debugPrint('Error clearing web cache: $e');
+          debugPrint('Error clearing legacy web cache: $e');
         }
       } else {
         final file = File(path);

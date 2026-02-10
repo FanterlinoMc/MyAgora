@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../discover_top_ranks_provider.dart';
+import '../../../../providers/realtime_ranking_providers.dart';
 
 // Small helpers for display name and initials when top_ranks lacks store fields
 String _readableNameFrom(Map<String, dynamic> data) {
@@ -71,55 +72,15 @@ class _TopRanksSectionState extends ConsumerState<TopRanksSection>
   @override
   Widget build(BuildContext context) {
     final category = ref.watch(selectedCategoryProvider);
-    final rankingsAsync = ref.watch(topRanksWithStoreProvider(category));
+    // Use the real-time ranking stream which calculates scores on the fly
+    final validCategory = category ?? 'All';
+    final rankingsAsync = ref.watch(rankingStreamProvider(validCategory));
     final theme = Theme.of(context);
     final isSmallScreen = MediaQuery.of(context).size.width < 600;
 
     return rankingsAsync.when(
-      data: (rankingState) {
-        // Handle all 4 states: loading, data, empty, error
-        if (rankingState.isLoading) {
-          return Padding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16.0, vertical: 0.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Loading rankings...',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurface
-                            .withOpacity(0.5))),
-                SizedBox(
-                  height: 180,
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        CircularProgressIndicator.adaptive(
-                            valueColor: AlwaysStoppedAnimation(
-                                Theme.of(context).colorScheme.primary)),
-                        const SizedBox(height: 12),
-                        Text('Fetching top stores...',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurface
-                                        .withOpacity(0.6))),
-                      ],
-                    ),
-                  ),
-                )
-              ],
-            ),
-          );
-        }
-
-        if (rankingState.isEmpty) {
+      data: (rankedStores) {
+        if (rankedStores.isEmpty) {
           return Padding(
             padding: const EdgeInsets.all(5.0),
             child: Center(
@@ -133,24 +94,13 @@ class _TopRanksSectionState extends ConsumerState<TopRanksSection>
           );
         }
 
-        final ranks = rankingState.items;
-        if (ranks.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Center(
-              child: Text('No rankings available',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withOpacity(0.5))),
-            ),
-          );
-        }
+        // Convert domain objects to maps for the existing UI widgets
+        final ranks = rankedStores.map((s) => s.toMap()).toList();
 
         WidgetsBinding.instance.addPostFrameCallback((_) {
           final newScores = <String, double>{};
           final newIndices = <String, int>{};
+          bool anyChanges = false;
 
           for (int i = 0; i < ranks.length; i++) {
             final rank = ranks[i];
@@ -164,6 +114,7 @@ class _TopRanksSectionState extends ConsumerState<TopRanksSection>
             if (_lastScores.containsKey(id) &&
                 (_lastScores[id]! - score).abs() > 0.01) {
               _recentlyUpdated.add(id);
+              anyChanges = true;
               Future.delayed(const Duration(milliseconds: 500), () {
                 if (mounted) {
                   setState(() => _recentlyUpdated.remove(id));
@@ -175,6 +126,7 @@ class _TopRanksSectionState extends ConsumerState<TopRanksSection>
             if (_lastIndices.containsKey(id) && _lastIndices[id] != i) {
               _recentlyMoved.add(id);
               _moveOffsets[id] = (_lastIndices[id]! - i).toDouble();
+              anyChanges = true;
               Future.delayed(const Duration(milliseconds: 500), () {
                 if (mounted) {
                   setState(() {
@@ -188,6 +140,10 @@ class _TopRanksSectionState extends ConsumerState<TopRanksSection>
 
           _lastScores = newScores;
           _lastIndices = newIndices;
+
+          if (anyChanges && mounted) {
+            setState(() {});
+          }
         });
 
         final top3 = ranks.take(3).toList();
@@ -248,9 +204,13 @@ class _TopRanksSectionState extends ConsumerState<TopRanksSection>
                   final rank = top3[index];
                   final id = (rank['id'] ?? rank['storeId'] ?? rank.hashCode)
                       .toString();
-                  return _FeaturedCard(
-                    rankData: rank,
-                    rank: index + 1,
+                  return _MovingWrapper(
+                    offset: _moveOffsets[id] ?? 0.0,
+                    child: _FeaturedCard(
+                      key: ValueKey(id),
+                      rankData: rank,
+                      rank: index + 1,
+                    ),
                   );
                 },
                 separatorBuilder: (_, __) => const SizedBox(width: 12),
@@ -275,6 +235,7 @@ class _FeaturedCard extends StatelessWidget {
   final int rank;
 
   const _FeaturedCard({
+    super.key,
     required this.rankData,
     required this.rank,
   });
@@ -380,11 +341,11 @@ class _FeaturedCard extends StatelessWidget {
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          Icon(Icons.star_rounded,
-                              color: Colors.amber[700], size: 14),
+                          Icon(Icons.trending_up,
+                              color: theme.colorScheme.primary, size: 16),
                           const SizedBox(width: 4),
                           Text(
-                            rating.toStringAsFixed(1),
+                            rankingScore.toStringAsFixed(1),
                             style: theme.textTheme.labelMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                             ),
@@ -516,7 +477,8 @@ class _MovingWrapper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fraction = (offset.clamp(-3.0, 3.0) * 0.20).toDouble();
+    // 1.05 approximates "100% width + gap" for standard cards
+    final fraction = (offset.clamp(-3.0, 3.0) * 1.05).toDouble();
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: fraction, end: 0.0),
       duration: const Duration(milliseconds: 250),

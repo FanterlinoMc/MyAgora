@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'dart:ui';
 import '../../../helpers/error_mapper.dart';
 import '../../../Widgets/state_builders.dart';
 import '../../../Widgets/empty_states.dart';
@@ -21,7 +22,7 @@ class ResponsiveCardGrid extends StatelessWidget {
     super.key,
     required this.cards,
     this.minCardWidth = 220,
-    this.cardSpacing = 16,
+    this.cardSpacing = 12,
   });
 
   int _calculateColumnCount(double width) {
@@ -42,14 +43,10 @@ class ResponsiveCardGrid extends StatelessWidget {
               padding: EdgeInsets.all(cardSpacing),
               sliver: SliverGrid(
                 gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent:
-                      MediaQuery.of(context).size.width < 450 ? 220 : 220.0,
-                  mainAxisSpacing:
-                      MediaQuery.of(context).size.width < 450 ? 4 : 4.0,
-                  crossAxisSpacing:
-                      MediaQuery.of(context).size.width < 450 ? 4 : 4.0,
-                  childAspectRatio:
-                      MediaQuery.of(context).size.width < 450 ? 0.70 : 0.70,
+                  maxCrossAxisExtent: 220.0,
+                  mainAxisSpacing: 8.0,
+                  crossAxisSpacing: 8.0,
+                  childAspectRatio: 0.63,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, index) => CloudCard(
@@ -107,33 +104,32 @@ class _ResponsiveCardState extends State<ResponsiveCard> {
             boxShadow: [
               BoxShadow(
                 color: isDark
-                    ? theme.colorScheme.onSurface.withValues(alpha: 0.10)
-                    : theme.colorScheme.onSurface.withValues(alpha: 0.10),
+                    ? theme.colorScheme.onSurface.withOpacity(0.10)
+                    : theme.colorScheme.onSurface.withOpacity(0.10),
                 blurRadius: _hovering ? 18 : 8,
                 offset: const Offset(0, 4),
               ),
             ],
             border: Border.all(
               color: _hovering
-                  ? theme.colorScheme.primary.withValues(alpha: 0.18)
-                  : theme.colorScheme.onSurface.withValues(alpha: 0.10),
+                  ? theme.colorScheme.primary.withOpacity(0.18)
+                  : theme.colorScheme.onSurface.withOpacity(0.10),
               width: 1.5,
             ),
           ),
           transform: transformValue,
           child: Material(
-            color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.0),
+            color: Theme.of(context).colorScheme.surface.withOpacity(0.0),
             child: InkWell(
               borderRadius: BorderRadius.circular(18),
-              splashColor: theme.colorScheme.primary.withValues(alpha: 0.08),
+              splashColor: theme.colorScheme.primary.withOpacity(0.08),
               highlightColor:
-                  Theme.of(context).colorScheme.surface.withValues(alpha: 0.0),
+                  Theme.of(context).colorScheme.surface.withOpacity(0.0),
               onTap: () {}, // Provide your onTap logic here
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
-                child: IntrinsicHeight(
-                  child: widget.child,
-                ),
+                // Removed IntrinsicHeight to prevent layout errors with Expanded children
+                child: widget.child,
               ),
             ),
           ),
@@ -147,11 +143,13 @@ class ProductRowView extends StatefulWidget {
   final Function()? onRefresh;
   final bool? actionType;
   final String? productProfile;
+  final Map<String, dynamic>? storeData;
   const ProductRowView({
     this.actionType,
     super.key,
     this.productProfile,
     this.onRefresh,
+    this.storeData,
   });
 
   @override
@@ -162,10 +160,11 @@ class _ProductRowViewState extends State<ProductRowView>
     with SingleTickerProviderStateMixin {
   TabController? _tabController;
   int _currentTabIndex = 0;
-  List<String> _productTypes = ['Type 1', 'Type 2', 'Type 3'];
+  List<String> _productTypes = [];
   String? _storeId;
 
   void _updateTabController(int tabCount) {
+    if (tabCount == 0) return;
     if (_tabController == null || _tabController!.length != tabCount) {
       _tabController?.dispose();
       final controller = TabController(length: tabCount, vsync: this);
@@ -182,6 +181,35 @@ class _ProductRowViewState extends State<ProductRowView>
   @override
   void initState() {
     super.initState();
+    _initProductTypes();
+  }
+
+  void _initProductTypes() {
+    if (widget.storeData != null) {
+      final data = widget.storeData!;
+      // Dynamically extract all productTypeN fields (excluding the 'productType' service mode field)
+      final types = data.keys
+          .where((k) => k.startsWith('productType') && k != 'productType')
+          .map((k) => data[k]?.toString())
+          .where((v) => v != null && v.isNotEmpty)
+          .cast<String>()
+          .toSet()
+          .toList()
+        ..sort();
+
+      if (types.isNotEmpty) {
+        _productTypes = types;
+        _updateTabController(_productTypes.length);
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(ProductRowView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.storeData != oldWidget.storeData) {
+      _initProductTypes();
+    }
   }
 
   @override
@@ -196,61 +224,75 @@ class _ProductRowViewState extends State<ProductRowView>
       final productState = ref.watch(productRowView);
       final router = ref.read(cacheState);
 
-      return AsyncValueBuilder<QuerySnapshot>(
+      return AsyncValueBuilder<
+          List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
         value: productState,
-        isEmpty: (val) => val.docs.isEmpty,
-        empty: () => EmptyStates.noProducts(context),
         data: (val) {
-          _storeId = val.docs[0]['storeId'];
-          _productTypes = [
-            val.docs[0]['productType0'] ?? 'Type 1',
-            val.docs[0]['productType1'] ?? 'Type 2',
-            val.docs[0]['productType2'] ?? 'Type 3',
-          ]
-              .where((e) => e != null && e.toString().isNotEmpty)
-              .map((e) => e.toString())
-              .toList();
+          // If product types weren't provided or are empty, try to extract from products
+          if (_productTypes.isEmpty && val.isNotEmpty) {
+            _storeId = val[0]['storeId'];
+            final extractedTypes = val
+                .map((doc) => doc['productType']?.toString())
+                .where((e) => e != null && e.isNotEmpty)
+                .toSet()
+                .cast<String>()
+                .toList()
+              ..sort();
+
+            if (extractedTypes.isNotEmpty) {
+              _productTypes = extractedTypes;
+              _updateTabController(_productTypes.length);
+            }
+          }
+
+          if (_storeId == null && val.isNotEmpty) {
+            _storeId = val[0]['storeId'];
+          } else if (_storeId == null && widget.storeData != null) {
+            _storeId =
+                widget.storeData!['storeId'] ?? widget.storeData!['userId'];
+          }
+
+          // If we still have no product types, we can't show tabs
+          if (_productTypes.isEmpty) {
+            return EmptyStates.noProducts(context, false);
+          }
 
           _updateTabController(_productTypes.length);
 
-          if (_currentTabIndex == 0 && _productTypes.isNotEmpty) {
+          // Update cache and invalidate providers for the selected tab
+          if (_productTypes.isNotEmpty && _storeId != null) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              router.chanageRouterId(_storeId);
-              router.chanagesubRouterId(_productTypes[0]);
-              router.routeSates();
-              ref.invalidate(getProducts);
-            });
-          }
-
-          if (_currentTabIndex > 0 && _currentTabIndex < _productTypes.length) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              router.chanageRouterId(_storeId);
-              router.chanagesubRouterId(_productTypes[_currentTabIndex]);
-              router.routeSates();
-              ref.invalidate(getProducts);
+              if (!mounted) return;
+              if (_currentTabIndex < _productTypes.length) {
+                router.chanageRouterId(_storeId);
+                router.chanagesubRouterId(_productTypes[_currentTabIndex]);
+                router.routeSates();
+                ref.invalidate(getProducts);
+              }
             });
           }
 
           return Column(
             children: [
               TabBar(
-                controller: _tabController!,
+                controller: _tabController,
+                isScrollable: _productTypes.length > 3,
                 tabs: [
                   for (final type in _productTypes) Tab(text: type),
                 ],
-                labelColor: Theme.of(context).colorScheme.onSurface,
+                labelColor: Theme.of(context).colorScheme.primary,
                 unselectedLabelColor: Theme.of(context).colorScheme.onSurface,
                 indicatorColor: Theme.of(context).colorScheme.primary,
-                indicatorWeight: 2,
+                indicatorWeight: 3,
               ),
               Expanded(
                 child: TabBarView(
-                  controller: _tabController!,
+                  controller: _tabController,
                   children: [
                     for (int i = 0; i < _productTypes.length; i++)
                       _ProductTypeGrid(
                         productType: _productTypes[i],
-                        storeId: _storeId!,
+                        storeId: _storeId ?? '',
                       ),
                   ],
                 ),
@@ -260,6 +302,7 @@ class _ProductRowViewState extends State<ProductRowView>
         },
         error: (err, stack) => EmptyStates.noProducts(
           context,
+          false,
           onRetry: () => ref.refresh(productRowView),
         ),
       );
@@ -276,22 +319,24 @@ class _ProductTypeGrid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final productsState = ref.watch(getProducts);
 
-    return AsyncValueBuilder<QuerySnapshot>(
+    return AsyncValueBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
       value: productsState,
-      data: (value) {
-        final filtered = value.docs.where((doc) {
-          final data = doc.data() as Map<String, dynamic>;
-          return data['productType'] == productType;
+      data: (docs) {
+        final filtered = docs.where((doc) {
+          final data = doc.data();
+          return data['productType'].toString() == productType;
         }).toList();
 
         if (filtered.isEmpty) {
-          return EmptyStates.noProducts(context);
+          return EmptyStates.noProducts(context, false);
         }
 
         return ResponsiveCardGrid(
           cards: List.generate(filtered.length, (index) {
             final doc = filtered[index];
-            final data = doc.data() as Map<String, dynamic>;
+            final data = doc.data();
+            final theme = Theme.of(context);
+
             return InkWell(
               onTap: () {
                 final router = ref.read(cacheState.notifier);
@@ -303,120 +348,173 @@ class _ProductTypeGrid extends ConsumerWidget {
                   context.push('/DetaliPage');
                 }
               },
-              child: Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      flex: 7,
-                      child: Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: data['photoUrl'] != null
-                                ? Image.network(
-                                    data['photoUrl'],
-                                    fit: BoxFit.cover,
-                                    width: double.infinity,
-                                    height: 220,
-                                  )
-                                : Container(
-                                    color: Colors.grey[200],
-                                    child: const Icon(Icons.image,
-                                        size: 48, color: Colors.grey),
-                                  ),
-                          ),
-                          // Offer Badge Overlay
-                          if (data['hasOffer'] == true &&
-                              (data['offerText']?.toString().isNotEmpty ??
-                                  false))
-                            Positioned(
-                              top: 6,
-                              left: 6,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.error,
-                                  borderRadius: BorderRadius.circular(8),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.3),
-                                      blurRadius: 3,
-                                      offset: const Offset(0, 1),
-                                    ),
-                                  ],
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.local_offer,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Image Section with premium badges
+                  Expanded(
+                    flex: 5,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ClipRRect(
+                          borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(16)),
+                          child: data['photoUrl'] != null
+                              ? Image.network(
+                                  data['photoUrl'],
+                                  fit: BoxFit.cover,
+                                )
+                              : Container(
+                                  color: theme.colorScheme.surfaceVariant,
+                                  child: Icon(Icons.broken_image,
                                       color:
-                                          Theme.of(context).colorScheme.onError,
-                                      size: 10,
+                                          theme.colorScheme.onSurfaceVariant),
+                                ),
+                        ),
+                        // Premium Offer Badge with Blur Effect
+                        if (data['hasOffer'] == true &&
+                            (data['offerText']?.toString().isNotEmpty ?? false))
+                          Positioned(
+                            top: 8,
+                            left: 8,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: BackdropFilter(
+                                filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.error
+                                        .withOpacity(0.85),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: Colors.white.withOpacity(0.2),
+                                      width: 0.5,
                                     ),
-                                    const SizedBox(width: 3),
-                                    Text(
-                                      data['offerText']?.toString() ?? '',
-                                      style: TextStyle(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onError,
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.bold,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.local_offer_rounded,
+                                        color: Colors.white,
+                                        size: 10,
                                       ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        data['offerText']
+                                                ?.toString()
+                                                .toUpperCase() ??
+                                            '',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: 0.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
+                          ),
+                      ],
+                    ),
+                  ),
+
+                  // Enhanced Content Section
+                  Expanded(
+                    flex: 2,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            data['name'] ?? 'Untitled Product',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const Spacer(),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    ref.l((l) => l.price ?? 'Price'),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: theme.colorScheme.onSurface
+                                          .withOpacity(0.5),
+                                    ),
+                                  ),
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.baseline,
+                                    textBaseline: TextBaseline.alphabetic,
+                                    children: [
+                                      Text(
+                                        data['price']?.toString() ?? '0',
+                                        style: theme.textTheme.titleLarge
+                                            ?.copyWith(
+                                          color: theme.colorScheme.primary,
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 18,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        ref.l((l) => l.egp ?? 'EGP'),
+                                        style: TextStyle(
+                                          color: theme.colorScheme.primary,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 10,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+
+                              // Quick Add Button
+                              Container(
+                                height: 36,
+                                width: 36,
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.primary,
+                                  borderRadius: BorderRadius.circular(12),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: theme.colorScheme.primary
+                                          .withOpacity(0.3),
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: const Icon(
+                                  Icons.add_rounded,
+                                  color: Colors.white,
+                                  size: 22,
+                                ),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Expanded(
-                      child: Text(data['name'] ?? 'No Name',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: Theme.of(context).colorScheme.onSurface,
-                              ),
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 1),
-                    ),
-                    const SizedBox(height: 4),
-                    Expanded(
-                      child: Text(data['description'] ?? '',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurface,
-                              ),
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 1),
-                    ),
-                    const SizedBox(height: 4),
-                    Expanded(
-                      child: Text(
-                        data['price'] != null
-                            ? '${data['price']} ${ref.l((localizations) => localizations.egp ?? 'EGP')}'
-                            : ref.l((localizations) =>
-                                localizations.noPrice ?? 'No Price'),
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             );
           }),
@@ -424,6 +522,7 @@ class _ProductTypeGrid extends ConsumerWidget {
       },
       error: (error, stack) => EmptyStates.noProducts(
         context,
+        false,
         onRetry: () => ref.refresh(getProducts),
       ),
     );

@@ -117,7 +117,7 @@ class AppLocalizations {
       'zeroCommission': 'Zero-Commission Marketplace',
       'businessAnalytics': 'Advanced Business Analytics',
       'inventoryManagement': 'Inventory & Order Management',
-      'instantStoreUrl': 'Instant Store URL (agora.com/you)',
+      'instantStoreUrl': 'Instant Store URL (myagoraz.com/you)',
       'continueToProfileSetup': 'Continue to Profile Setup',
       'step1of2': 'Step 1 of 2',
       'step2of2': 'Step 2 of 2',
@@ -376,6 +376,43 @@ class AppLocalizations {
       'communication': 'Communication',
       'summaryNotifications': 'Summary Notifications',
       'resetToDefaults': 'Reset to Defaults',
+      'validatingForm': 'Validating form...',
+      'pleaseSelectPhoto': 'Please select a photo for your store storefront.',
+      'uploadingIdentity': 'Uploading identity...',
+      'pinpointingLocation': 'Pinpointing location...',
+      'launchingStore': 'Launching store...',
+      'identityUploadFailed': 'Identity upload failed. Please try again.',
+      'invalidBusinessName': 'Invalid Business Name (min 3 chars)',
+      'invalidPhoneFormat': 'Invalid Phone Number format',
+      'pleaseProvideFullAddress': 'Please provide a full shop address',
+      'cityNameTooShort': 'City name is too short',
+      'workingHoursFormatIncorrect': 'Working hours format incorrect',
+      'invalidEmailWebsite': 'Invalid Email/Website address',
+      'correctHighlightedErrors':
+          'Please correct the highlighted errors in the form.',
+      'successStoreLaunched': 'Success! Store launched.',
+      'digitalIdentity': 'Digital Identity',
+      'setupStorefrontMinutes': 'Set up your global storefront in minutes.',
+      'synchronizingUpdates': 'Synchronizing store updates...',
+      'businessIdentity': 'Business Identity',
+      'businessNameExample': 'e.g. Zenit Fine Goods',
+      'storeContact': 'Store Contact',
+      'emailWebAddress': 'E-mail / Web address',
+      'physicalLocation': 'Physical Location',
+      'addressHint': 'Street, Building, Flat',
+      'cityServiceArea': 'City Service Area',
+      'operatingHours': 'Operating Hours',
+      'storefrontBanner': 'Storefront Banner',
+      'establishStore': 'ESTABLISH STORE',
+      'saveUpdates': 'SAVE UPDATES',
+      'notBusinessOwner': 'Not a business owner? Switch profile',
+      'switchToShopper': 'Switch to Shopper?',
+      'switchToShopperDesc': 'This will update your account type to Customer.',
+      'stay': 'Stay',
+      'switch_text': 'Switch',
+      'deleteProduct': 'Delete Product',
+      'confirmDeleteProduct': 'Are you sure you want to delete this product?',
+      'selectProductCategory': 'Add Product Category',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بكم في Agroa — حيث يتألق متجركم!',
@@ -668,7 +705,7 @@ class AppLocalizations {
       'zeroCommission': 'سوق بدون عمولة',
       'businessAnalytics': 'تحليلات أعمال متقدمة',
       'inventoryManagement': 'إدارة المخزون والطلبات',
-      'instantStoreUrl': 'رابط متجر فوري (agora.com/you)',
+      'instantStoreUrl': 'رابط متجر فوري (myagoraz.com/you)',
       'continueToProfileSetup': 'المتابعة لإعداد الملف الشخصي',
       'step1of2': 'الخطوة 1 من 2',
       'step2of2': 'الخطوة 2 من 2',
@@ -809,6 +846,40 @@ class AppLocalizations {
           'أنت غير متصل بالإنترنت. قد تكون بعض الميزات غير متاحة.',
       'allCaughtUp': 'أنت متابع لكل شيء!',
       'noNewNotifications': 'لا توجد إشعارات جديدة في الوقت الحالي',
+      'validatingForm': 'جاري التحقق من النموذج...',
+      'pleaseSelectPhoto': 'يرجى اختيار صورة لواجهة متجرك.',
+      'uploadingIdentity': 'جاري رفع الهوية...',
+      'pinpointingLocation': 'جاري تحديد الموقع...',
+      'launchingStore': 'جاري إطلاق المتجر...',
+      'identityUploadFailed': 'فشل رفع الهوية. يرجى المحاولة مرة أخرى.',
+      'invalidBusinessName': 'اسم تجاري غير صالح (3 أحرف على الأقل)',
+      'invalidPhoneFormat': 'تنسيق رقم الهاتف غير صالح',
+      'pleaseProvideFullAddress': 'يرجى تقديم عنوان كامل للمحل',
+      'cityNameTooShort': 'اسم المدينة قصير جداً',
+      'workingHoursFormatIncorrect': 'تنسيق ساعات العمل غير صحيح',
+      'invalidEmailWebsite': 'عنوان بريد إلكتروني/موقع غير صالح',
+      'correctHighlightedErrors': 'يرجى تصحيح الأخطاء الموضحة في النموذج.',
+      'successStoreLaunched': 'نجاح! تم إطلاق المتجر.',
+      'digitalIdentity': 'الهوية الرقمية',
+      'setupStorefrontMinutes': 'قم بإعداد واجهة متجرك العالمية في دقائق.',
+      'synchronizingUpdates': 'جاري مزامنة تحديثات المتجر...',
+      'businessIdentity': 'هوية العمل',
+      'businessNameExample': 'مثلاً: زينيت للسلع الفاخرة',
+      'storeContact': 'جهة اتصال المتجر',
+      'emailWebAddress': 'البريد الإلكتروني / موقع الويب',
+      'physicalLocation': 'الموقع الجغرافي',
+      'addressHint': 'الشارع، المبنى، الشقة',
+      'cityServiceArea': 'منطقة خدمة المدينة',
+      'operatingHours': 'ساعات العمل',
+      'storefrontBanner': 'بنر واجهة المتجر',
+      'establishStore': 'إنشاء المتجر',
+      'saveUpdates': 'حفظ التحديثات',
+      'notBusinessOwner': 'لست صاحب عمل؟ تبديل الملف الشخصي',
+      'switchToShopper': 'التبديل إلى متسوق؟',
+      'switchToShopperDesc': 'سيؤدي هذا إلى تحديث نوع حسابك إلى عميل.',
+      'stay': 'بقاء',
+      'switch_text': 'تبديل',
+      'confirmDeleteProduct': 'هل أنت متأكد من أنك تريد حذف هذا المنتج؟',
     }
   };
 
@@ -817,6 +888,41 @@ class AppLocalizations {
     final langMap = _localizedValues[deviceLanguage] ?? _localizedValues['en'];
     return langMap?[key] ?? '';
   }
+
+  String get validatingForm => _translate('validatingForm');
+  String get pleaseSelectPhoto => _translate('pleaseSelectPhoto');
+  String get uploadingIdentity => _translate('uploadingIdentity');
+  String get pinpointingLocation => _translate('pinpointingLocation');
+  String get launchingStore => _translate('launchingStore');
+  String get identityUploadFailed => _translate('identityUploadFailed');
+  String get invalidBusinessName => _translate('invalidBusinessName');
+  String get invalidPhoneFormat => _translate('invalidPhoneFormat');
+  String get pleaseProvideFullAddress => _translate('pleaseProvideFullAddress');
+  String get cityNameTooShort => _translate('cityNameTooShort');
+  String get workingHoursFormatIncorrect =>
+      _translate('workingHoursFormatIncorrect');
+  String get invalidEmailWebsite => _translate('invalidEmailWebsite');
+  String get correctHighlightedErrors => _translate('correctHighlightedErrors');
+  String get successStoreLaunched => _translate('successStoreLaunched');
+  String get digitalIdentity => _translate('digitalIdentity');
+  String get setupStorefrontMinutes => _translate('setupStorefrontMinutes');
+  String get synchronizingUpdates => _translate('synchronizingUpdates');
+  String get businessIdentity => _translate('businessIdentity');
+  String get businessNameExample => _translate('businessNameExample');
+  String get storeContact => _translate('storeContact');
+  String get emailWebAddress => _translate('emailWebAddress');
+  String get physicalLocation => _translate('physicalLocation');
+  String get addressHint => _translate('addressHint');
+  String get cityServiceArea => _translate('cityServiceArea');
+  String get operatingHours => _translate('operatingHours');
+  String get storefrontBanner => _translate('storefrontBanner');
+  String get establishStore => _translate('establishStore');
+  String get saveUpdates => _translate('saveUpdates');
+  String get notBusinessOwner => _translate('notBusinessOwner');
+  String get switchToShopper => _translate('switchToShopper');
+  String get switchToShopperDesc => _translate('switchToShopperDesc');
+  String get stay => _translate('stay');
+  String get switch_text => _translate('switch_text');
 
   // Common Getters
   String get welcome => _translate('welcome');
@@ -1233,6 +1339,7 @@ class AppLocalizations {
   String get noStoresCategoryHint => _translate('noStoresCategoryHint');
   String get offlineBannerMessage => _translate('offlineBannerMessage');
   String get feed => _translate('feed');
+  String get confirmDeleteProduct => _translate('confirmDeleteProduct');
 
   // Dynamic strings
   String unreadNotificationsCount(int count) {

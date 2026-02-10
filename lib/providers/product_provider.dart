@@ -17,7 +17,7 @@ class ProductProvider with ChangeNotifier {
   late String _name = '';
   late String _city = '';
   late String _store = '';
-  late String _storeCategory;
+  late String _storeCategory = '';
 
   late String _description = '';
   late double _price = 0;
@@ -71,10 +71,11 @@ class ProductProvider with ChangeNotifier {
     _store = value;
     notifyListeners();
   }
+
   changeStoreCategory(String value) {
-  _storeCategory = value;
-  notifyListeners();
-}
+    _storeCategory = value;
+    notifyListeners();
+  }
 
   changeStorePhotoUrl(String value) {
     _storephotoUrl = value;
@@ -128,19 +129,7 @@ class ProductProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  productCheck() {
-    if (_name.isEmpty &&
-        _description.isEmpty &&
-        _price.isNaN &&
-        _photoUrl.isEmpty) {
-      ClowdSliverAppBar()
-          .showSnackBar(message: 'Please enter complete product details');
-    } else {
-      ClowdSliverAppBar().showSnackBar(message: 'Product added successfully');
-    }
-  }
-
-  saveProduct() {
+  saveProduct() async {
     try {
       var newProduct = ProductModel(
         city: city,
@@ -168,7 +157,10 @@ class ProductProvider with ChangeNotifier {
       WriteCache.setString(key: 'storeCategory', value: storeCategory);
 
       WriteCache.setString(key: 'storephotoUrl', value: storephotoUrl);
-      firestoreService.saveProduct(newProduct);
+
+      // Use new Riverpod architecture for product creation
+      // This will automatically route to the correct subcollection based on storeCategory
+      await firestoreService.saveProduct(newProduct);
     } catch (e) {
       throw Exption(
         erorr: e.toString(),
@@ -189,13 +181,12 @@ class ProductProvider with ChangeNotifier {
       latitude: latitude,
       longitude: longitude,
       name: name,
-        storeCategory: storeCategory,
+      storeCategory: storeCategory,
       storeName: storeName,
       storephotoUrl: storephotoUrl,
       description: description,
       storeId: auth!.uid,
       productId: productId,
-
       price: price,
       quantity: quantity,
       productType: productType,
@@ -242,7 +233,7 @@ class ProductProducttypProvider with ChangeNotifier {
     notifyListeners();
   } // changePhoto({UploadTask? uploadingTask, String? value}) async {  //   UploadTask uploadTask;  //   final Uint8List?
 
-  createProductType() {
+  Future<void> createProductType() async {
     var newType = ProductModelT(
       productType0: _productType0,
       productType1: _productType1,
@@ -250,6 +241,6 @@ class ProductProducttypProvider with ChangeNotifier {
       storeId: uid,
       onCreated: Timestamp.now(),
     );
-    firestoreService.createProduct(newType);
+    await firestoreService.createProduct(newType);
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,6 +26,12 @@ class VideoCacheService {
   /// Initialize the enhanced cache service
   Future<void> initialize() async {
     try {
+      if (kIsWeb) {
+        AppLogger.debug(
+            'VideoCacheService: Skipping directory initialization on web');
+        return;
+      }
+
       // Get cache directory
       _cacheDirectory = await getTemporaryDirectory();
       final videoCacheDir = Directory('${_cacheDirectory!.path}/video_cache');

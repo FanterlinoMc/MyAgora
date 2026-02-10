@@ -1,12 +1,13 @@
+import 'package:Myagoraz/ui/app_gate.dart';
 import 'package:bottom_navy_bar/bottom_navy_bar.dart';
 import 'package:Myagoraz/ui/pages/shopping_feed.dart';
 import 'package:flutter/material.dart';
 
 import '../providers/deep_link.dart';
+import '../ui/WebUI/web_profile.dart';
 import '../ui/pages/product discovery/discovery_page.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
-import 'users.dart';
 
 class NaviBar extends StatefulWidget {
   const NaviBar({
@@ -30,7 +31,7 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
 
   // Cache the pages to improve performance
   final List<Widget> _pageView = const [
-    UserState(),
+    WebProfile(),
     DiscoveryPage(),
     ShoppingFeed(),
     NearMePage(),
@@ -76,7 +77,7 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
           color: theme.colorScheme.surface,
           boxShadow: [
             BoxShadow(
-              color: theme.shadowColor.withValues(alpha: 0.08),
+              color: theme.shadowColor.withOpacity(0.08),
               blurRadius: 10,
               offset: const Offset(0, -5),
             ),

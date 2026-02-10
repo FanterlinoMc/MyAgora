@@ -61,7 +61,7 @@ class OrderPage extends ConsumerWidget {
                             decoration: BoxDecoration(
                               color: Theme.of(context)
                                   .primaryColor
-                                  .withValues(alpha: 0.1),
+                                  .withOpacity(0.1),
                               borderRadius: const BorderRadius.only(
                                 topLeft: Radius.circular(4),
                                 topRight: Radius.circular(4),
@@ -235,7 +235,7 @@ class OrderPage extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: chipColor.withValues(alpha: 0.1),
+        color: chipColor.withOpacity(0.1),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: chipColor),
       ),

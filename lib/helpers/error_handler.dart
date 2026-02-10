@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'app_logger.dart';
 import 'error_mapper.dart';
+import 'snackbar_helper.dart';
 
 /// Error categories for different handling strategies
 enum ErrorCategory {
@@ -58,23 +59,11 @@ class ErrorHandler {
     if (!context.mounted) return;
 
     final message = customMessage ?? ErrorMapper.mapFirebaseException(error);
-    final isRecoverable = ErrorMapper.isRecoverable(error);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.red[600],
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.all(16),
-        duration: const Duration(seconds: 5),
-        action: isRecoverable && onRetry != null
-            ? SnackBarAction(
-                label: 'Retry',
-                textColor: Colors.white,
-                onPressed: onRetry,
-              )
-            : null,
-      ),
+    SnackBarHelper.error(
+      context,
+      message,
+      onRetry: onRetry,
     );
   }
 
@@ -145,12 +134,8 @@ class ErrorHandler {
               TextButton.icon(
                 onPressed: () {
                   Clipboard.setData(ClipboardData(text: error.toString()));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Error details copied to clipboard'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
+                  SnackBarHelper.info(
+                      context, 'Error details copied to clipboard');
                 },
                 icon: const Icon(Icons.copy, size: 16),
                 label: const Text('Copy Error Details'),

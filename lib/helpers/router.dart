@@ -1,5 +1,6 @@
 import 'package:Myagoraz/Widgets/Froms/post_from.dart';
 import 'package:Myagoraz/ui/store/dash_bord.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,7 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../Widgets/Froms/add_business_from.dart';
 import '../Widgets/Froms/edit_product_fileds.dart';
-import '../Widgets/Froms/edit_store.dart';
+
 import '../Widgets/Froms/product.dart';
 import '../Widgets/Froms/product_type.dart';
 import '../Widgets/Froms/sign_in_page.dart';
@@ -158,7 +159,9 @@ final GoRouter clowdRouter =
     pageBuilder: (context, state) {
       return CustomTransitionPage(
         key: ValueKey('onboarding-business-setup_${state.uri}'),
-        child: const OnboardingBusinessSetupScreen(),
+        child: OnboardingBusinessSetupScreen(
+          storeInfo: state.extra as DocumentSnapshot?,
+        ),
         transitionsBuilder: _buildOptimizedTransition,
       );
     },
@@ -866,7 +869,7 @@ final GoRouter clowdRouter =
       return CustomTransitionPage(
         key: state.pageKey,
         // transitionDuration: Duration(milliseconds: 100),
-        child: const EditProduct(),
+        child: const EditProductFields(),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           // Change the opacity of the screen using a Curve based on the the animation's
           // value
@@ -882,31 +885,31 @@ final GoRouter clowdRouter =
       );
     },
   ),
-  GoRoute(
-    path: '/EditStore',
-    name: 'EditStore',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: EditStore(
-          storeInfo: state.extra,
-        ),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
+  // GoRoute(
+  //   path: '/EditStore',
+  //   name: 'EditStore',
+  //   pageBuilder: (context, state) {
+  //     return CustomTransitionPage(
+  //       key: state.pageKey,
+  //       // transitionDuration: Duration(milliseconds: 100),
+  //       child: EditStore(
+  //         storeInfo: state.extra,
+  //       ),
+  //       transitionsBuilder: (context, animation, secondaryAnimation, child) {
+  //         // Change the opacity of the screen using a Curve based on the the animation's
+  //         // value
+  //         return ScaleTransition(
+  //           alignment: Alignment.bottomCenter,
+  //           scale: animation,
+  //           child: FadeTransition(
+  //             opacity: animation,
+  //             child: child,
+  //           ),
+  //         );
+  //       },
+  //     );
+  //   },
+  // ),
   GoRoute(
     path: '/NotificationsPage',
     name: 'NotificationsPage',

@@ -7,8 +7,9 @@ class EditProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const UserProfileForm(
-      isOnboarding: false,
-    );
+    return const Text("YO Gotwhatcha doin Edit");
+    //UserProfileForm(
+    // isOnboarding: false,
+    //);
   }
 }

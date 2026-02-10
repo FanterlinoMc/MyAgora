@@ -41,7 +41,7 @@ class NotificationSnackBar extends ConsumerWidget {
                 Text(
                   notification.body,
                   style: TextStyle(
-                    color: cs.onPrimary.withValues(alpha: 0.8),
+                    color: cs.onPrimary.withOpacity(0.8),
                     fontSize: 12,
                   ),
                   maxLines: 2,
@@ -147,7 +147,7 @@ class NotificationSnackBarService {
                   Text(
                     notification.body,
                     style: TextStyle(
-                      color: cs.onPrimary.withValues(alpha: 0.8),
+                      color: cs.onPrimary.withOpacity(0.8),
                       fontSize: 12,
                     ),
                     maxLines: 2,

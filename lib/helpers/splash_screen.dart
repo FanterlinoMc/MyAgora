@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 class MyCustomSplashScreen extends StatefulWidget {
-  const MyCustomSplashScreen({super.key});
+  final VoidCallback? onFinish;
+  const MyCustomSplashScreen({super.key, this.onFinish});
 
   @override
   _MyCustomSplashScreenState createState() => _MyCustomSplashScreenState();
@@ -76,8 +77,12 @@ class _MyCustomSplashScreenState extends State<MyCustomSplashScreen>
   }
 
   void _navigateToMain() {
-    if (context.mounted) if (context.mounted) {
-      context.go('/NaviBar');
+    if (context.mounted) {
+      if (widget.onFinish != null) {
+        widget.onFinish!();
+      } else {
+        context.go('/NaviBar');
+      }
     }
   }
 

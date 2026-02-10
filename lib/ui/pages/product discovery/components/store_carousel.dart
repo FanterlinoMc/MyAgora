@@ -108,7 +108,7 @@ class StoreCard extends ConsumerWidget {
                   color: Theme.of(context)
                       .colorScheme
                       .onSurface
-                      .withValues(alpha: 0.6),
+                      .withOpacity(0.6),
                   fontSize: 11,
                 ),
                 textAlign: TextAlign.center,

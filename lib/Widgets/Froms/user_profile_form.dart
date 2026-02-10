@@ -59,30 +59,7 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
       vsync: this,
     );
 
-    // PREFILL FROM FIRESTORE (Backend state wins)
-    // We check the current value of the stream
-    final userDoc = ref.read(appUserStreamProvider).value;
-    bool prefilled = false;
-
-    if (userDoc != null && userDoc.exists) {
-      final data = userDoc.data();
-      if (data != null) {
-        if (data['userName'] != null) {
-          _nameController.text = data['userName'];
-          prefilled = true;
-        }
-        if (data['phone'] != null) {
-          _phoneController.text = data['phone'];
-        }
-        if (data['photoUrl'] != null) {
-          _existingPhotoUrl = data['photoUrl'];
-        }
-      }
-    }
-
-    // NO FALLBACK TO AUTH DATA (Per strict explicit creation rules)
-    // We want the user to manually enter their name/phone to define the profile.
-
+    // Start animation immediately - form displays right away
     _fadeController.forward();
   }
 
@@ -214,19 +191,50 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
     final isSmallScreen = size.width < 600;
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      resizeToAvoidBottomInset: false,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      appBar: widget.isOnboarding
+          ? AppBar(
+              automaticallyImplyLeading: false,
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              title: Column(
+                children: [
+                  Text(
+                    'Step 2 of 2',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.white70,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    width: 100,
+                    child: LinearProgressIndicator(
+                      value: 1.0,
+                      backgroundColor: Colors.white10,
+                      valueColor: AlwaysStoppedAnimation<Color>(cs.primary),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ],
+              ),
+              centerTitle: true,
+            )
+          : null,
       body: ModernInteractiveBackground(
         child: KeyboardVisibilityBuilder(
           builder: (context, isKeyboardVisible) {
-            return SafeArea(
-              child: AnimatedPadding(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                padding: EdgeInsets.only(
-                    bottom: MediaQuery.of(context).viewInsets.bottom),
+            return AnimatedPadding(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(context).viewInsets.bottom),
+              child: SafeArea(
                 child: Center(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                    padding: const EdgeInsets.all(24.0),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 500),
                       child: Form(
@@ -236,18 +244,7 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              const SizedBox(height: 20),
-                              if (!widget.isOnboarding)
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: IconButton(
-                                    onPressed: () => context.pop(),
-                                    icon: const Icon(Icons.arrow_back_rounded,
-                                        color: Colors.white, size: 28),
-                                    padding: EdgeInsets.zero,
-                                  ),
-                                ),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 15),
                               // Header
                               Text(
                                 widget.isOnboarding
@@ -266,7 +263,7 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
                                     ? 'Tell us a bit about yourself to get started.'
                                     : 'Keep your information up to date.',
                                 style: bodyMedium.copyWith(
-                                    color: Colors.white.withValues(alpha: 0.7)),
+                                    color: Colors.white.withOpacity(0.7)),
                                 textAlign: TextAlign.center,
                               ),
                               const SizedBox(height: 40),
@@ -295,7 +292,7 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
                                               boxShadow: [
                                                 BoxShadow(
                                                   color: cs.primary
-                                                      .withValues(alpha: 0.3),
+                                                      .withOpacity(0.3),
                                                   blurRadius: 15,
                                                   offset: const Offset(0, 5),
                                                 ),
@@ -387,6 +384,7 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
                                       keyboardType: TextInputType.phone,
                                       isLoading: _isLoading,
                                     ),
+                                    const SizedBox(height: 15),
                                   ],
                                 ),
                               ),
@@ -398,22 +396,22 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 16, vertical: 12),
                                   decoration: BoxDecoration(
-                                    color: cs.errorContainer
-                                        .withValues(alpha: 0.2),
+                                    color: Colors.red.withOpacity(0.15),
                                     borderRadius: BorderRadius.circular(16),
-                                    border:
-                                        Border.all(color: cs.errorContainer),
+                                    border: Border.all(
+                                        color:
+                                            Colors.redAccent.withOpacity(0.5)),
                                   ),
                                   child: Row(
                                     children: [
-                                      Icon(Icons.error_outline_rounded,
-                                          color: cs.error, size: 20),
+                                      const Icon(Icons.error_outline_rounded,
+                                          color: Colors.redAccent, size: 20),
                                       const SizedBox(width: 12),
                                       Expanded(
                                         child: Text(
                                           _errorMessage!,
                                           style: bodySmall.copyWith(
-                                              color: cs.error),
+                                              color: Colors.redAccent),
                                         ),
                                       ),
                                     ],
@@ -434,18 +432,20 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
                                                 _profileImageBytes != null)
                                             ? _uploadProgress / 100
                                             : null,
-                                        backgroundColor: cs.surfaceVariant,
+                                        backgroundColor: Colors.white10,
+                                        valueColor:
+                                            AlwaysStoppedAnimation(cs.primary),
                                         minHeight: 8,
                                       ),
                                       const SizedBox(height: 12),
                                       Text(
                                         (_profileImage != null ||
                                                 _profileImageBytes != null)
-                                            ? 'Uploading Identity: ${_uploadProgress.toInt()}%'
-                                            : 'Securing your profile...',
+                                            ? 'Uploading photo: ${_uploadProgress.toInt()}%'
+                                            : 'Saving your profile...',
                                         style: labelMedium.copyWith(
-                                          color: cs.primary,
-                                          fontWeight: FontWeight.w900,
+                                          color: Colors.white70,
+                                          fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                     ],
@@ -455,29 +455,38 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
                               // Submit Button
                               SizedBox(
                                 width: double.infinity,
-                                height: 64,
+                                height: 56,
                                 child: ElevatedButton(
                                   onPressed: _isLoading ? null : _submitForm,
-                                  style: landingPageButtonStyle(context),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.white,
+                                    foregroundColor: const Color(0xFF020817),
+                                    disabledBackgroundColor:
+                                        Colors.white.withOpacity(0.5),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    elevation: 0,
+                                  ),
                                   child: _isLoading
                                       ? SizedBox(
-                                          width: 24,
-                                          height: 24,
+                                          width: 20,
+                                          height: 20,
                                           child: CircularProgressIndicator(
                                             strokeWidth: 2,
-                                            valueColor: AlwaysStoppedAnimation(
-                                              cs.onPrimary,
+                                            valueColor:
+                                                const AlwaysStoppedAnimation(
+                                              Color(0xFF020817),
                                             ),
                                           ),
                                         )
                                       : Text(
                                           widget.isOnboarding
-                                              ? 'Continue to Agora'
+                                              ? 'Complete Setup'
                                               : 'Save Changes',
-                                          style: bodyLarge.copyWith(
-                                            fontWeight: FontWeight.w900,
-                                            color: cs.onPrimary,
-                                            fontSize: 18,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 16,
                                           ),
                                         ),
                                 ),
@@ -548,11 +557,13 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
                   final uid = FirebaseAuth.instance.currentUser?.uid;
                   final changeUserNotifier = ref.read(isChangeUserNotifer);
 
+                  if (uid == null) {
+                    throw Exception('User authentication lost');
+                  }
+
                   // Toggle to business profile (true = business/store owner)
                   await changeUserNotifier.chageUser(true);
-                  if (uid != null) {
-                    await changeUserNotifier.changeUserid(uid);
-                  }
+                  await changeUserNotifier.changeUserid(uid);
                   await changeUserNotifier.saveChanageUser();
 
                   if (context.mounted) {
@@ -615,7 +626,7 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
           label,
           style: labelLarge.copyWith(
             fontWeight: FontWeight.w700,
-            color: cs.onSurface.withValues(alpha: 0.8),
+            color: Colors.white,
           ),
         ),
         const SizedBox(height: 10),
@@ -624,12 +635,17 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
           enabled: !isLoading,
           validator: validator,
           keyboardType: keyboardType,
-          style: bodyMedium.copyWith(fontWeight: FontWeight.w600),
+          style: bodyMedium.copyWith(
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
           decoration: InputDecoration(
             hintText: hint,
-            prefixIcon: Icon(icon, size: 20),
+            hintStyle: TextStyle(color: Colors.white.withOpacity(0.4)),
+            prefixIcon:
+                Icon(icon, size: 20, color: Colors.white.withOpacity(0.7)),
             filled: true,
-            fillColor: cs.surfaceVariant.withValues(alpha: 0.3),
+            fillColor: Colors.white.withOpacity(0.08),
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
             border: OutlineInputBorder(
@@ -639,7 +655,7 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide: BorderSide(
-                color: cs.outlineVariant.withValues(alpha: 0.3),
+                color: Colors.white.withOpacity(0.1),
               ),
             ),
             focusedBorder: OutlineInputBorder(
@@ -648,8 +664,9 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: cs.error),
+              borderSide: const BorderSide(color: Colors.redAccent),
             ),
+            errorStyle: const TextStyle(color: Colors.redAccent),
           ),
         ),
       ],

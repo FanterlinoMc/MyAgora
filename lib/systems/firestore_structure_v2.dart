@@ -8,14 +8,13 @@ import '../Data/fire_store_streams.dart';
 class CoffeeShopFirestore {
   static final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-
   // ==================== STORES ====================
   /// Uses same structure as fashion stores
   /// Can use 'Stores' collection or 'CoffeeShops' for coffee shops
   static CollectionReference storesCollection() => _db.collection('Stores');
 
-
-  static CollectionReference coffeeShopsCollection() => _db.collection('CoffeeShops');
+  static CollectionReference coffeeShopsCollection() =>
+      _db.collection('CoffeeShops');
 
   /// Get store document - uses Stores collection (same as fashion stores)
   static DocumentReference storeDoc(String storeId) =>
@@ -27,27 +26,27 @@ class CoffeeShopFirestore {
 
   // ==================== MENU ITEMS (from product collection) ====================
   /// Products collection - menu items are stored here
-  /// Structure matches fashion stores: product/{storeId}/product/{productId}
-  static CollectionReference productsCollection(String storeId) =>
-      _db.collection('product').doc(storeId).collection('product');
+  /// Updated to use top-level in_store_products collection (as coffee shops are in-store)
+  static Query productsCollection(String storeId) =>
+      _db.collection('in_store_products').where('storeId', isEqualTo: storeId);
 
-  static Query productsByStore(String storeId) =>
-      productsCollection(storeId);
+  static Query productsByStore(String storeId) => productsCollection(storeId);
 
   static DocumentReference productDoc(String storeId, String productId) =>
-      productsCollection(storeId).doc(productId);
+      _db.collection('in_store_products').doc(productId);
 
-  /// Collection group query for products across all stores
-  static Query productsCollectionGroup() =>
-      _db.collectionGroup('product');
+  /// Note: Support for collectionGroup is replaced by direct top-level collection access
+  static Query productsCollectionGroup() => _db.collection('in_store_products');
 
   /// Query products by productType across all stores
-  static Query productsByType(String productType) =>
-      productsCollectionGroup().where('productType', isEqualTo: productType);
+  static Query productsByType(String productType) => _db
+      .collection('in_store_products')
+      .where('productType', isEqualTo: productType);
 
   /// Query products by storeCategory
-  static Query productsByStoreCategory(String storeCategory) =>
-      productsCollectionGroup().where('storeCategory', isEqualTo: storeCategory);
+  static Query productsByStoreCategory(String storeCategory) => _db
+      .collection('in_store_products')
+      .where('storeCategory', isEqualTo: storeCategory);
 
   // Legacy menu_items collection (kept for backward compatibility)
   static CollectionReference menuItemsCollection() =>
@@ -76,30 +75,28 @@ class CoffeeShopFirestore {
 
   // ==================== ORDERS ====================
   /// Orders collection with composite indexes for efficient queries
-  static CollectionReference ordersCollection() =>
-      _db.collection('orders');
+  static CollectionReference ordersCollection() => _db.collection('orders');
 
   static Query ordersByStore(String storeId) =>
       ordersCollection().where('storeId', isEqualTo: storeId);
 
   static Query ordersByTable(String storeId, String tableId) =>
       ordersCollection()
-        // .where('storeId', isEqualTo: storeId)
+          // .where('storeId', isEqualTo: storeId)
           .where('tableId', isEqualTo: tableId);
 
   // static Query activeOrdersByStore(String storeId) =>
   //     ordersCollection()
-          // .where('storeId', isEqualTo: storeId)
-          // .where('status', whereIn: ['pending', 'preparing', 'ready'])
-          // .orderBy('createdAt', descending: true);
+  // .where('storeId', isEqualTo: storeId)
+  // .where('status', whereIn: ['pending', 'preparing', 'ready'])
+  // .orderBy('createdAt', descending: true);
 
   static DocumentReference orderDoc(String orderId) =>
       ordersCollection().doc(orderId);
 
   // ==================== CARTS ====================
   /// Carts collection with user+table composite ID
-  static CollectionReference cartsCollection() =>
-      _db.collection('carts');
+  static CollectionReference cartsCollection() => _db.collection('carts');
 
   static DocumentReference cartDoc(String compositeId) =>
       cartsCollection().doc(compositeId);
@@ -108,10 +105,9 @@ class CoffeeShopFirestore {
   static String generateCartId(String storeId, String tableId, String userId) =>
       '${storeId}_${tableId}_$userId';
 
-  static Query cartsByTable(String storeId, String tableId) =>
-      cartsCollection()
-          .where('storeId', isEqualTo: storeId)
-          .where('tableId', isEqualTo: tableId);
+  static Query cartsByTable(String storeId, String tableId) => cartsCollection()
+      .where('storeId', isEqualTo: storeId)
+      .where('tableId', isEqualTo: tableId);
 
   // ==================== CATEGORIES ====================
   /// Categories are derived from productType field in products
@@ -124,8 +120,7 @@ class CoffeeShopFirestore {
       categoriesCollection(storeId).doc(categoryId);
 
   // ==================== PRODUCT TYPES ====================
-  /// Product types are stored in product/{storeId}/product document
-  /// Structure matches ProductModelT: productType0, productType1, productType2
+  /// Product types are stored in store documents or as metadata
   static DocumentReference productTypesDoc(String storeId) =>
-      _db.collection('product').doc(storeId);
+      _db.collection('Stores').doc(storeId);
 }

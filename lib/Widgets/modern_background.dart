@@ -13,6 +13,7 @@ class ModernInteractiveBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Stack(
+      fit: StackFit.expand,
       children: [
         // Base background color - using the primary navy color
         Container(color: primaryColor),
@@ -28,8 +29,8 @@ class ModernInteractiveBackground extends StatelessWidget {
               shape: BoxShape.circle,
               gradient: RadialGradient(
                 colors: [
-                  accentColor.withValues(alpha: 0.3),
-                  accentColor.withValues(alpha: 0),
+                  accentColor.withOpacity(0.3),
+                  accentColor.withOpacity(0),
                 ],
               ),
             ),
@@ -47,8 +48,8 @@ class ModernInteractiveBackground extends StatelessWidget {
               shape: BoxShape.circle,
               gradient: RadialGradient(
                 colors: [
-                  accentColor.withValues(alpha: 0.2),
-                  accentColor.withValues(alpha: 0),
+                  accentColor.withOpacity(0.2),
+                  accentColor.withOpacity(0),
                 ],
               ),
             ),
@@ -66,8 +67,8 @@ class ModernInteractiveBackground extends StatelessWidget {
               shape: BoxShape.circle,
               gradient: RadialGradient(
                 colors: [
-                  Colors.white.withValues(alpha: 0.05),
-                  Colors.white.withValues(alpha: 0),
+                  Colors.white.withOpacity(0.05),
+                  Colors.white.withOpacity(0),
                 ],
               ),
             ),
@@ -76,9 +77,9 @@ class ModernInteractiveBackground extends StatelessWidget {
 
         // Frosted Glass Layer
         BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 100, sigmaY: 100),
+          filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
           child: Container(
-            color: Colors.black.withValues(alpha: 0.2),
+            color: Colors.black.withOpacity(0.3),
           ),
         ),
 
@@ -109,15 +110,15 @@ class GlassCard extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: opacity),
+        color: Colors.white.withOpacity(opacity),
         borderRadius: BorderRadius.circular(borderRadius),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.1),
+          color: Colors.white.withOpacity(0.1),
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.2),
+            color: Colors.black.withOpacity(0.2),
             blurRadius: 30,
             offset: const Offset(0, 15),
           ),

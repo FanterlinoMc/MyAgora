@@ -63,49 +63,41 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
   bool _showHeart = false;
   String? _videoError;
 
-  // Animation for full-screen indicator
-  late AnimationController _indicatorAnimationController;
-  late Animation<double> _indicatorAnimation;
-
   @override
   void initState() {
     super.initState();
     // Video initialization is now handled by OptimizedVideoPlayer
-
-    // Initialize animation for full-screen indicator
-    _indicatorAnimationController = AnimationController(
-      duration: const Duration(seconds: 2),
-      vsync: this,
-    );
-    _indicatorAnimation = Tween<double>(
-      begin: 0.8,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _indicatorAnimationController,
-      curve: Curves.easeInOut,
-    ));
-
-    // Start pulsing animation
-    _indicatorAnimationController.repeat(reverse: true);
   }
 
   @override
   void dispose() {
     // Controller disposal is handled by OptimizedVideoPlayer
-    _indicatorAnimationController.dispose();
     super.dispose();
   }
 
   void _onVisibilityChanged(VisibilityInfo info) {
-    if (_videoController == null || !_videoController!.value.isInitialized)
-      return;
-    final isVisible = info.visibleFraction > 0.6;
-    if (isVisible && !_videoController!.value.isPlaying) {
-      _videoController!.play();
-    } else if (!isVisible && _videoController!.value.isPlaying) {
-      _videoController!.pause();
+    if (_videoController == null) return;
+
+    try {
+      if (!_videoController!.value.isInitialized) return;
+
+      final isVisible = info.visibleFraction > 0.6;
+      if (isVisible && !_videoController!.value.isPlaying) {
+        _videoController!.play();
+      } else if (!isVisible && _videoController!.value.isPlaying) {
+        _videoController!.pause();
+      }
+      if (mounted) setState(() => _isVideoVisible = isVisible);
+    } catch (e) {
+      // Handle disposed controller or other errors gracefully
+      if (kDebugMode) {
+        print('Error in _onVisibilityChanged: $e');
+      }
+      // If controller is disposed, we can't use it anymore
+      if (e.toString().contains('disposed')) {
+        _videoController = null;
+      }
     }
-    if (context.mounted) setState(() => _isVideoVisible = isVisible);
   }
 
   void _onDoubleTapLike() {
@@ -308,69 +300,74 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
                                 child: Stack(
                                   children: [
                                     // Robust Video Player
-                                    RobustVideoPlayer(
-                                      videoUrl: widget.post.postVideo,
-                                      postId: widget.post.postId,
-                                      autoPlay: _isVideoVisible,
-                                      looping: true,
-                                      showControls: false,
-                                      loadingWidget: VideoLoadingIndicator(
-                                        thumbnailUrl:
-                                            widget.post.postImage.isNotEmpty
-                                                ? widget.post.postImage
-                                                : null,
+                                    Center(
+                                      child: RobustVideoPlayer(
+                                        aspectRatio: 1,
                                         videoUrl: widget.post.postVideo,
-                                        //  statusText: 'Loading optimized video...',
-                                        showThumbnail: true,
-                                        showProgress: true,
-                                      ),
-                                      errorWidget: Container(
-                                        height: size.height * 0.8,
-                                        color: Colors.grey[900],
-                                        child: Center(
-                                          child: Column(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Icon(
-                                                Icons.error_outline,
-                                                color: Colors.white,
-                                                size: 48,
-                                              ),
-                                              const SizedBox(height: 16),
-                                              Text(
-                                                'Video failed to load',
-                                                style: TextStyle(
-                                                    color: Colors.white),
-                                              ),
-                                              const SizedBox(height: 8),
-                                              Text(
-                                                _videoError ?? 'Unknown error',
-                                                style: TextStyle(
-                                                    color: Colors.white70,
-                                                    fontSize: 12),
-                                              ),
-                                              const SizedBox(height: 16),
-                                              ElevatedButton(
-                                                onPressed: () {
-                                                  setState(() {
-                                                    _videoError = null;
-                                                  });
-                                                },
-                                                child: const Text('Retry'),
-                                              ),
-                                            ],
+                                        postId: widget.post.postId,
+                                        autoPlay: _isVideoVisible,
+                                        looping: true,
+                                        showControls: true,
+                                        onFullScreenTap: _navigateToReelScreen,
+                                        loadingWidget: VideoLoadingIndicator(
+                                          thumbnailUrl:
+                                              widget.post.postImage.isNotEmpty
+                                                  ? widget.post.postImage
+                                                  : null,
+                                          videoUrl: widget.post.postVideo,
+                                          //  statusText: 'Loading optimized video...',
+                                          showThumbnail: true,
+                                          showProgress: true,
+                                        ),
+                                        errorWidget: Container(
+                                          height: size.height * 0.8,
+                                          color: Colors.grey[900],
+                                          child: Center(
+                                            child: Column(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
+                                                Icon(
+                                                  Icons.error_outline,
+                                                  color: Colors.white,
+                                                  size: 48,
+                                                ),
+                                                const SizedBox(height: 16),
+                                                Text(
+                                                  'Video failed to load',
+                                                  style: TextStyle(
+                                                      color: Colors.white),
+                                                ),
+                                                const SizedBox(height: 8),
+                                                Text(
+                                                  _videoError ??
+                                                      'Unknown error',
+                                                  style: TextStyle(
+                                                      color: Colors.white70,
+                                                      fontSize: 12),
+                                                ),
+                                                const SizedBox(height: 16),
+                                                ElevatedButton(
+                                                  onPressed: () {
+                                                    setState(() {
+                                                      _videoError = null;
+                                                    });
+                                                  },
+                                                  child: const Text('Retry'),
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
+                                        onControllerReady: (controller) {
+                                          _videoController = controller;
+                                        },
+                                        onError: (error) {
+                                          setState(() {
+                                            _videoError = error;
+                                          });
+                                        },
                                       ),
-                                      onControllerReady: (controller) {
-                                        _videoController = controller;
-                                      },
-                                      onError: (error) {
-                                        setState(() {
-                                          _videoError = error;
-                                        });
-                                      },
                                     ),
 
                                     // Heart Animation Overlay
@@ -382,132 +379,6 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
                                           height: 100,
                                         ),
                                       ),
-
-                                    // Full-screen navigation overlay
-                                    Positioned(
-                                      top: 10,
-                                      left: 16,
-                                      child: (_isVideoVisible &&
-                                              _videoController != null)
-                                          ? AnimatedBuilder(
-                                              animation: _indicatorAnimation,
-                                              builder: (context, child) {
-                                                return Transform.scale(
-                                                  scale:
-                                                      _indicatorAnimation.value,
-                                                  child: Container(
-                                                    padding:
-                                                        const EdgeInsets.all(
-                                                            12),
-                                                    decoration: BoxDecoration(
-                                                      color: Colors.black
-                                                          .withOpacity(0.6),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                              20),
-                                                    ),
-                                                    child: Row(
-                                                      mainAxisSize:
-                                                          MainAxisSize.min,
-                                                      children: [
-                                                        Icon(
-                                                          Icons.fullscreen,
-                                                          color: Colors.white,
-                                                          size: 16,
-                                                        ),
-                                                        const SizedBox(
-                                                            width: 4),
-                                                        Text(
-                                                          'Tap for full screen',
-                                                          style: TextStyle(
-                                                            color: Colors.white,
-                                                            fontSize: 12,
-                                                            fontWeight:
-                                                                FontWeight.w500,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                );
-                                              },
-                                            )
-                                          : const SizedBox.shrink(),
-                                    ),
-
-                                    // Video Controls Overlay - Responsive
-                                    Positioned(
-                                      bottom: isSmallScreen ? 8 : 16,
-                                      right: isSmallScreen ? 8 : 16,
-                                      child: (_isVideoVisible &&
-                                              _videoController != null)
-                                          ? Container(
-                                              padding: EdgeInsets.all(
-                                                  isSmallScreen ? 6 : 8),
-                                              decoration: BoxDecoration(
-                                                color: Colors.black
-                                                    .withOpacity(0.5),
-                                                borderRadius:
-                                                    BorderRadius.circular(
-                                                        isSmallScreen
-                                                            ? 16
-                                                            : 20),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  IconButton(
-                                                    onPressed: () {
-                                                      if (_videoController !=
-                                                          null) {
-                                                        if (_videoController!
-                                                            .value.isPlaying) {
-                                                          _videoController!
-                                                              .pause();
-                                                        } else {
-                                                          _videoController!
-                                                              .play();
-                                                        }
-                                                      }
-                                                    },
-                                                    icon: Icon(
-                                                      _videoController?.value
-                                                                  .isPlaying ==
-                                                              true
-                                                          ? Icons.pause
-                                                          : Icons.play_arrow,
-                                                      color: Colors.white,
-                                                    ),
-                                                  ),
-                                                  IconButton(
-                                                    onPressed: () {
-                                                      // Toggle mute
-                                                      final isMuted = ref.read(
-                                                          video_providers
-                                                              .isMutedProvider);
-                                                      ref
-                                                          .read(video_providers
-                                                              .isMutedProvider
-                                                              .notifier)
-                                                          .state = !isMuted;
-                                                      _videoController
-                                                          ?.setVolume(isMuted
-                                                              ? 1.0
-                                                              : 0.0);
-                                                    },
-                                                    icon: Icon(
-                                                      ref.watch(video_providers
-                                                              .isMutedProvider)
-                                                          ? Icons.volume_off
-                                                          : Icons.volume_up,
-                                                      color: Colors.white,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            )
-                                          : const SizedBox.shrink(),
-                                    ),
                                   ],
                                 ),
                               ),
@@ -620,40 +491,31 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
                               Positioned(
                                 top: 10,
                                 left: 16,
-                                child: AnimatedBuilder(
-                                  animation: _indicatorAnimation,
-                                  builder: (context, child) {
-                                    return Transform.scale(
-                                      scale: _indicatorAnimation.value,
-                                      child: Container(
-                                        padding: const EdgeInsets.all(8),
-                                        decoration: BoxDecoration(
-                                          color: Colors.black.withOpacity(0.6),
-                                          borderRadius:
-                                              BorderRadius.circular(20),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              Icons.zoom_in,
-                                              color: Colors.white,
-                                              size: 16,
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              'Tap to view full size',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                            ),
-                                          ],
+                                child: Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withOpacity(0.6),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.zoom_in,
+                                        color: Colors.white,
+                                        size: 16,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'Tap to view full size',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500,
                                         ),
                                       ),
-                                    );
-                                  },
+                                    ],
+                                  ),
                                 ),
                               ),
                             ],
@@ -1062,6 +924,7 @@ class _EnhancedReelsFeedScreenState
   late List<ShoppingFeedModel> _videoOnlyPosts;
   late int _initialVideoIndex;
   final Map<int, VideoPlayerController?> controllers = {};
+  final Map<int, String> controllerUrls = {}; // Track URLs for releasing
   // Track controllers that are currently initializing to avoid disposing them
   // while they're still being created.
   final Set<int> _initializingControllers = {};
@@ -1366,9 +1229,7 @@ class _EnhancedReelsFeedScreenState
 
       // If a dispose happened while we were initializing, bail out
       if (!_initializingControllers.contains(index)) {
-        try {
-          controller.dispose();
-        } catch (_) {}
+        controllerManager.releaseController(optimizedUrl);
         return;
       }
 
@@ -1380,6 +1241,7 @@ class _EnhancedReelsFeedScreenState
 
       // Add controller to map
       controllers[index] = controller;
+      controllerUrls[index] = optimizedUrl;
 
       // Add listener with error handling
       listener() {
@@ -1419,9 +1281,13 @@ class _EnhancedReelsFeedScreenState
       _initializingControllers.remove(index);
     } catch (error) {
       // Error initializing optimized video controller: $error
-      // Clean up failed controller
-      controllers[index]?.dispose();
+      // Release failed controller
+      final optimizedUrl = controllerUrls[index];
+      if (optimizedUrl != null) {
+        controllerManager.releaseController(optimizedUrl);
+      }
       controllers[index] = null;
+      controllerUrls.remove(index);
       controllerListeners.remove(index);
       _initializingControllers.remove(index);
       if (mounted) setState(() {});
@@ -1512,14 +1378,13 @@ class _EnhancedReelsFeedScreenState
         positionSubscriptions.remove(index);
       }
 
-      // Dispose controller safely
-      try {
-        controller.dispose();
-      } catch (e) {
-        // Error disposing controller: $e
-      } finally {
-        controllers[index] = null;
+      // Release controller safely via manager
+      final url = controllerUrls[index];
+      if (url != null) {
+        controllerManager.releaseController(url);
+        controllerUrls.remove(index);
       }
+      controllers[index] = null;
     } catch (e) {
       // Error in _disposeController: $e
       // Force cleanup even if disposal fails
@@ -1531,25 +1396,17 @@ class _EnhancedReelsFeedScreenState
 
   /// Cleanup all resources with enhanced error handling
   void cleanupResources() {
-    // Dispose all controllers safely
-    controllers.forEach((index, controller) {
-      if (controller != null) {
-        try {
-          final listener = controllerListeners[index];
-          if (listener != null) {
-            controller.removeListener(listener);
-          }
-          controller.dispose();
-        } catch (e) {
-          // Force cleanup even if disposal fails
-        } finally {
-          controllers[index] = null;
-        }
+    // Release all controllers safely via manager
+    controllers.forEach((index, _) {
+      final url = controllerUrls[index];
+      if (url != null) {
+        controllerManager.releaseController(url);
       }
     });
 
     // Clear all maps and collections
     controllers.clear();
+    controllerUrls.clear();
     controllerListeners.clear();
 
     // Cancel all subscriptions
@@ -2065,13 +1922,13 @@ class _EnhancedReelItemState extends ConsumerState<EnhancedReelItem>
                         color: Theme.of(context)
                             .colorScheme
                             .surface
-                            .withValues(alpha: 0.6),
+                            .withOpacity(0.6),
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: Theme.of(context)
                               .colorScheme
                               .onSurface
-                              .withValues(alpha: 0.3),
+                              .withOpacity(0.3),
                           width: 2,
                         ),
                       ),
@@ -2187,7 +2044,7 @@ class _EnhancedReelItemState extends ConsumerState<EnhancedReelItem>
                                 color: Theme.of(context)
                                     .colorScheme
                                     .onSurface
-                                    .withValues(alpha: 0.7),
+                                    .withOpacity(0.7),
                                 fontSize: 14,
                               ),
                             ),
@@ -2281,7 +2138,7 @@ class _ActionButton extends StatelessWidget {
         width: 50,
         height: 50,
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.3),
+          color: Theme.of(context).colorScheme.surface.withOpacity(0.3),
           shape: BoxShape.circle,
         ),
         child: Icon(
@@ -2315,7 +2172,7 @@ class VideoProgressBar extends StatelessWidget {
           height: 3,
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [Colors.white, Colors.white.withValues(alpha: 0.5)],
+              colors: [Colors.white, Colors.white.withOpacity(0.5)],
               stops: [progress, progress],
             ),
           ),

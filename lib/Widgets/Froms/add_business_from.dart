@@ -6,23 +6,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:responsive_framework/responsive_framework.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../Data/firestore_service.dart';
-import '../../providers/onboarding_providers.dart';
 import '../../helpers/app_logger.dart';
 import '../../helpers/error_handler.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/media_uploader.dart';
 import '../../providers/validator_provider.dart';
-import '../adaptive_appbar.dart';
+import '../../providers/store_porvider.dart';
 import '../button.dart';
 import '../drop_down.dart';
 import '../text_filed.dart';
 import '../text_styles.dart';
-import '../modern_background.dart';
+import '../../helpers/snackbar_helper.dart';
+import '../../systems/providers.dart';
 
 class AddBusiness extends ConsumerStatefulWidget {
   final StoreModel? storeModel;
@@ -43,51 +42,47 @@ class AddBusiness extends ConsumerStatefulWidget {
 }
 
 class _AddBusinessState extends ConsumerState<AddBusiness> {
-  final TextEditingController _businessName = TextEditingController();
-  final TextEditingController _city = TextEditingController();
-  final TextEditingController _businessPhone = TextEditingController();
-  final TextEditingController _businessAdress = TextEditingController();
-  final TextEditingController _webAdress = TextEditingController();
-  final TextEditingController _workingHours = TextEditingController();
-  final TextEditingController _productTypeController0 = TextEditingController();
-  final TextEditingController _productTypeController1 = TextEditingController();
-  final TextEditingController _productTypeController2 = TextEditingController();
-  late FocusNode _nameFocus;
-  late FocusNode _phoneFocus;
-  late FocusNode _addressFocus;
-  late FocusNode _cityFocus;
-  late FocusNode _hoursFocus;
+  // --- Controllers & FocusNodes ---
+  final _nameController = TextEditingController();
+  final _phoneController = TextEditingController();
+  final _addressController = TextEditingController();
+  final _cityController = TextEditingController();
+  final _hoursController = TextEditingController();
+  final _webController = TextEditingController();
 
-  bool _isSubmitting = false;
-  bool _hasPhotoUploaded = false;
-  String? _photoUrl;
+  final _nameFocus = FocusNode();
+  final _phoneFocus = FocusNode();
+  final _addressFocus = FocusNode();
+  final _cityFocus = FocusNode();
+  final _hoursFocus = FocusNode();
+
+  // --- Form State ---
+  bool _isProcessing = false;
+  String _currentStepStatus = '';
+  double _uploadProgress = 0.0;
+
+  // Media State
   String? _cachedMediaPath;
   String? _cachedFileName;
   bool _isVideo = false;
-  double _uploadProgress = 0.0; // Track upload progress
-  bool _isUploading = false; // Track if upload is in progress
+  bool _hasMediaSelected = false;
+  String? _finalMediaUrl;
+  int _mediaUploaderKey = 0;
 
   @override
   void initState() {
     super.initState();
-    _nameFocus = FocusNode();
-    _phoneFocus = FocusNode();
-    _addressFocus = FocusNode();
-    _cityFocus = FocusNode();
-    _hoursFocus = FocusNode();
+    _setupInitialData();
   }
 
   @override
   void dispose() {
-    _businessName.dispose();
-    _city.dispose();
-    _businessPhone.dispose();
-    _businessAdress.dispose();
-    _webAdress.dispose();
-    _workingHours.dispose();
-    _productTypeController0.dispose();
-    _productTypeController1.dispose();
-    _productTypeController2.dispose();
+    _nameController.dispose();
+    _phoneController.dispose();
+    _addressController.dispose();
+    _cityController.dispose();
+    _hoursController.dispose();
+    _webController.dispose();
     _nameFocus.dispose();
     _phoneFocus.dispose();
     _addressFocus.dispose();
@@ -96,696 +91,564 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     super.dispose();
   }
 
-  UploadTask? task;
+  // --- Initialization Logic ---
 
-  // Enhanced form validation
-  bool _isFormValid(ValidatorProvider validators) {
-    return validators.isNameValid &&
+  void _setupInitialData() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
+      final store = ref.read(storeNotifer.notifier);
+      final validators = ref.read(validatorProvider);
+
+      if (widget.storeModel != null) {
+        _populateFromModel(widget.storeModel!, store, validators);
+      } else if (widget.storeInfo != null) {
+        _populateFromSnapshot(widget.storeInfo!, store, validators);
+      }
+
+      // Initial validation reset to clear any stale state
+      if (widget.storeModel == null && widget.storeInfo == null) {
+        validators.reset();
+      }
+    });
+  }
+
+  void _populateFromModel(
+      StoreModel model, StoreProvider store, ValidatorProvider validators) {
+    setState(() {
+      _nameController.text = model.businessName;
+      _phoneController.text = model.businessPhone;
+      _addressController.text = model.businesaddress;
+      _cityController.text = model.city;
+      _hoursController.text = model.workingHours;
+      _webController.text = model.businessEmail;
+      _finalMediaUrl = model.photoUrl;
+      _hasMediaSelected = model.photoUrl.isNotEmpty;
+    });
+
+    // Update Provider
+    store.changeBusinessName(model.businessName);
+    store.changeBusinessPhone(model.businessPhone);
+    store.cahangeBusinessAdress(model.businesaddress);
+    store.changeCity(model.city);
+    store.changeWorkingHours(model.workingHours);
+    store.changeBusinessEmail(model.businessEmail);
+    store.changeCategorise(model.categories);
+    ref.read(selectedCategoryProvider.notifier).state = model.categories;
+    if (model.photoUrl.isNotEmpty) store.upoadPhoto(model.photoUrl);
+
+    // Warm up validators
+    _syncAllToValidators(validators);
+  }
+
+  void _populateFromSnapshot(DocumentSnapshot snapshot, StoreProvider store,
+      ValidatorProvider validators) {
+    final data = snapshot.data() as Map<String, dynamic>? ?? {};
+    setState(() {
+      _nameController.text = data['businessName'] ?? '';
+      _phoneController.text = data['businessPhone'] ?? '';
+      _addressController.text = data['businesaddress'] ?? '';
+      _cityController.text = data['city'] ?? '';
+      _hoursController.text = data['workingHours'] ?? '';
+      _webController.text = data['businessEmail'] ?? '';
+      _finalMediaUrl = data['photoUrl'] ?? '';
+      _hasMediaSelected = (_finalMediaUrl ?? '').isNotEmpty;
+    });
+
+    store.changeBusinessName(_nameController.text);
+    store.changeBusinessPhone(_phoneController.text);
+    store.cahangeBusinessAdress(_addressController.text);
+    store.changeCity(_cityController.text);
+    store.changeWorkingHours(_hoursController.text);
+    store.changeBusinessEmail(_webController.text);
+    store.changeCategorise(data['categories'] ?? '');
+    ref.read(selectedCategoryProvider.notifier).state = data['categories'];
+    if (_hasMediaSelected) store.upoadPhoto(_finalMediaUrl!);
+
+    _syncAllToValidators(validators);
+  }
+
+  void _syncAllToValidators(ValidatorProvider validators) {
+    validators.validateBusinessName(_nameController.text);
+    validators.validateBusinessPhone(_phoneController.text);
+    validators.validateBusinessAddress(_addressController.text);
+    validators.validateBusinessCity(_cityController.text);
+    validators.validateWorkingHours(_hoursController.text);
+    validators.validateBusinessEmail(_webController.text);
+  }
+
+  // --- Form Logic ---
+
+  Future<void> _handleProcess() async {
+    final store = ref.read(storeNotifer.notifier);
+    final validators = ref.read(validatorProvider);
+
+    // 1. Final Sync & Validation
+    _updateStatus(ref.l((l) => l.validatingForm));
+    _syncControllerToStore(store);
+
+    final currentValues = {
+      'name': _nameController.text,
+      'phone': _phoneController.text,
+      'address': _addressController.text,
+      'city': _cityController.text,
+      'hours': _hoursController.text,
+      'email': _webController.text, // mapped to email validator
+    };
+
+    validators.validateAll(currentValues);
+
+    final isBusinessValid = validators.isNameValid &&
         validators.isPhoneValid &&
         validators.isAddressValid &&
         validators.isCityValid &&
         validators.isHoursValid &&
-        _hasPhotoUploaded && // Require photo upload
-        (validators.isWebValid || _webAdress.text.isEmpty); // Web is optional
-  }
+        validators.isEmailValid;
 
-  // Get validation error messages
-  String _getValidationErrorMessage(ValidatorProvider validators) {
-    if (!validators.isNameValid) {
-      return ref.l((localizations) =>
-          localizations.pleaseEnterValidBusinessName ??
-          'Please enter a valid business name (minimum 3 characters)');
-    }
-    if (!validators.isPhoneValid) {
-      return ref.l((localizations) =>
-          localizations.pleaseEnterValidPhoneNumber ??
-          'Please enter a valid phone number');
-    }
-    if (!validators.isAddressValid) {
-      return ref.l((localizations) =>
-          localizations.pleaseEnterValidBusinessAddress ??
-          'Please enter a valid business address');
-    }
-    if (!validators.isCityValid) {
-      return ref.l((localizations) =>
-          localizations.pleaseEnterValidCityName ??
-          'Please enter a valid city name');
-    }
-    if (!validators.isHoursValid) {
-      return ref.l((localizations) =>
-          localizations.pleaseEnterValidWorkingHours ??
-          'Please enter valid working hours');
-    }
-    if (!_hasPhotoUploaded) {
-      return ref.l((localizations) =>
-          localizations.pleaseUploadBusinessPhoto ??
-          'Please upload a business photo');
-    }
-    if (_webAdress.text.isNotEmpty && !validators.isWebValid) {
-      return ref.l((localizations) =>
-          localizations.pleaseEnterValidWebsiteURL ??
-          'Please enter a valid website URL');
-    }
-    return ref.l((localizations) =>
-        localizations.pleaseFillAllRequiredFieldsCorrectly ??
-        'Please fill in all required fields correctly');
-  }
-
-  bool isImageFile(String fileName) {
-    final ext = fileName.toLowerCase();
-    return ext.endsWith('.jpg') ||
-        ext.endsWith('.jpeg') ||
-        ext.endsWith('.png') ||
-        ext.endsWith('.gif');
-  }
-
-  // Handle switching roles - toggle user type and update profile
-  void _handleSwitchRole(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (BuildContext dialogContext) => AnimatedPadding(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-        padding: MediaQuery.of(dialogContext).viewInsets,
-        child: AlertDialog(
-          backgroundColor: primaryColor,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: const Text('Switch Profile?',
-              style:
-                  TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-          content: const Text(
-            'Are you sure you want to switch to a customer profile? Your account type will be updated.',
-            style: TextStyle(color: Colors.white70),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child:
-                  const Text('Cancel', style: TextStyle(color: Colors.white60)),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                Navigator.of(dialogContext).pop();
-
-                try {
-                  setState(() {
-                    _isSubmitting = true;
-                  });
-
-                  final uid = FirebaseAuth.instance.currentUser?.uid;
-                  final changeUserNotifier = ref.read(isChangeUserNotifer);
-
-                  // Toggle to customer profile (false = customer)
-                  await changeUserNotifier.chageUser(false);
-                  if (uid != null) {
-                    await changeUserNotifier.changeUserid(uid);
-                  }
-                  await changeUserNotifier.saveChanageUser();
-
-                  AppLogger.debug('Profile switched successfully');
-
-                  if (context.mounted) {
-                    // Show success message
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Profile switched to Customer!'),
-                        backgroundColor: Colors.green,
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-
-                    // Navigate to home or appropriate page
-                    await Future.delayed(const Duration(milliseconds: 500));
-                    if (context.mounted) {
-                      context.go('/');
-                    }
-                  }
-                } catch (e) {
-                  AppLogger.debug('Error switching profile: $e');
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content:
-                            Text('Error switching profile: ${e.toString()}'),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
-                    setState(() {
-                      _isSubmitting = false;
-                    });
-                  }
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: accentColor,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-              ),
-              child: const Text('Switch to Customer'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // Enhanced submit handler with comprehensive validation and feedback
-  void _handleSubmit(
-      dynamic store, BuildContext context, ValidatorProvider validators) async {
-    // Collect current values for validation
-    final currentValues = {
-      'name': _businessName.text,
-      'phone': _businessPhone.text,
-      'address': _businessAdress.text,
-      'city': _city.text,
-      'hours': _workingHours.text,
-      'web': _webAdress.text,
-    };
-
-    // Force validate all fields to show inline errors
-    final isValidatorValid = validators.validateAll(currentValues);
-
-    // Check custom requirements (like photo)
-    if (!isValidatorValid || !_hasPhotoUploaded) {
-      String message = 'Please correct the errors in the form';
-      if (!_hasPhotoUploaded) {
-        message = 'Please upload a business photo';
-      } else if (!isValidatorValid) {
-        message = _getValidationErrorMessage(validators);
-      }
-      _showValidationError(message);
+    if (!isBusinessValid) {
+      _showErrorFeedback(_getValidationError(validators));
       return;
     }
 
-    setState(() {
-      _isSubmitting = true;
-    });
+    if (!_hasMediaSelected) {
+      _showErrorFeedback(ref.l((l) => l.pleaseSelectPhoto));
+      return;
+    }
+
+    setState(() => _isProcessing = true);
 
     try {
-      // Show loading feedback
-      _showLoadingFeedback();
-
-      // Only upload if a photo is selected and not yet uploaded
-
-      String? downloadUrl;
-      if (_cachedMediaPath != null &&
-          _cachedFileName != null &&
-          isImageFile(_cachedFileName!) &&
-          !_isVideo) {
-        try {
-          setState(() {
-            _isUploading = true;
-            _uploadProgress = 0.0;
-          });
-
-          downloadUrl = await MediaUploaderHelper.uploadToFirebaseStorage(
-            localPath: _cachedMediaPath!,
-            fileName: _cachedFileName!,
-            storageFolder: 'business',
-            isVideo: _isVideo,
-            onProgress: (progress) {
-              // Update upload progress in real-time
-              if (mounted) {
-                setState(() {
-                  _uploadProgress = progress;
-                });
-              }
-            },
-          );
-
-          setState(() {
-            _isUploading = false;
-          });
-        } catch (e) {
-          AppLogger.debug('Upload failed: $e');
-          setState(() {
-            _isUploading = false;
-            _uploadProgress = 0.0;
-          });
-
-          if (context.mounted) {
-            // Use ErrorHandler for better error messages
-            await ErrorHandler.showErrorDialog(
-              context,
-              e,
-              title: 'Photo Upload Failed',
-              onRetry: () {
-                setState(() {
-                  _isSubmitting = false;
-                });
-                // User can retry the entire form submission
-              },
-            );
-            setState(() {
-              _isSubmitting = false;
-            });
-          }
-          return;
-        }
-        if (downloadUrl.isEmpty) {
-          setState(() {
-            _isSubmitting = false;
-          });
-          return;
-        }
-        setState(() {
-          _photoUrl = downloadUrl;
-          _hasPhotoUploaded = true;
-        });
-        store.upoadPhoto(downloadUrl);
+      // 2. Media Upload
+      if (_cachedMediaPath != null) {
+        _updateStatus(ref.l((l) => l.uploadingIdentity));
+        await _uploadMedia(store);
       }
 
-      // Get location
+      // 3. Location Acquisition
+      _updateStatus(ref.l((l) => l.pinpointingLocation));
       await store.getLocationPro();
 
-      // Save business
+      // 4. Persistence
+      _updateStatus(widget.isOnboarding
+          ? ref.l((l) => l.launchingStore)
+          : ref.l((l) => l.synchronizingUpdates));
       await store.saveUserBusiness();
 
-      // NO AUTOMATIC CUSTOMER PROFILE CREATION FOR BUSINESS OWNERS
-      // The existence of the Stores document is enough to track completion
-      // of the business onboarding step per the new strict role separation rules.
+      // 5. Completion
+      _onSuccess();
+    } catch (e) {
+      AppLogger.debug('Setup Error: $e');
+      _showErrorFeedback(e.toString().replaceAll('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
 
-      // Clear local cache after successful upload and save
-      if (_cachedMediaPath != null) {
-        await MediaUploaderHelper.clearCache(_cachedMediaPath!);
-      }
+  void _syncControllerToStore(StoreProvider store) {
+    store.changeBusinessName(_nameController.text);
+    store.changeBusinessPhone(_phoneController.text);
+    store.cahangeBusinessAdress(_addressController.text);
+    store.changeCity(_cityController.text);
+    store.changeWorkingHours(_hoursController.text);
+    store.changeBusinessEmail(_webController.text);
+  }
 
-      // Show success feedback
-      _showSuccessFeedback();
+  Future<void> _uploadMedia(StoreProvider store) async {
+    final url = await MediaUploaderHelper.uploadToFirebaseStorage(
+      localPath: _cachedMediaPath!,
+      fileName: _cachedFileName!,
+      storageFolder: 'business',
+      isVideo: _isVideo,
+      onProgress: (p) => setState(() => _uploadProgress = p),
+    );
 
-      // Navigate after success
-      await Future.delayed(const Duration(seconds: 2)); // Show success message
+    if (url.isEmpty) throw Exception(ref.l((l) => l.identityUploadFailed));
 
+    _finalMediaUrl = url;
+    store.upoadPhoto(url);
+
+    // Clear cache
+    await MediaUploaderHelper.clearCache(_cachedMediaPath!);
+  }
+
+  void _onSuccess() async {
+    _showSuccessFeedback();
+
+    // Reset media uploader state by changing key
+    setState(() {
+      _mediaUploaderKey++;
+      _cachedMediaPath = null;
+      _cachedFileName = null;
+      _hasMediaSelected = false;
+      _uploadProgress = 0.0;
+    });
+
+    await Future.delayed(const Duration(seconds: 2));
+    if (mounted) {
       if (widget.onComplete != null) {
         widget.onComplete!();
-      } else if (context.mounted) {
+      } else {
         context.go('/ProductType');
-      }
-    } catch (e) {
-      AppLogger.debug('Error saving business: $e');
-      _showErrorFeedback('Failed to save business: ${e.toString()}');
-    } finally {
-      if (context.mounted) {
-        setState(() {
-          _isSubmitting = false;
-        });
       }
     }
   }
 
-  // Show validation error
-  void _showValidationError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(Icons.warning_amber_rounded,
-                color: Theme.of(context).colorScheme.onSurface),
-            const SizedBox(width: 16),
-            Expanded(child: Text(message)),
-          ],
-        ),
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        duration: const Duration(seconds: 4),
-        action: SnackBarAction(
-          label: 'OK',
-          textColor: Theme.of(context).colorScheme.onSurface,
-          onPressed: () {
-            ScaffoldMessenger.of(context).hideCurrentSnackBar();
-          },
-        ),
-      ),
-    );
+  // --- Helper UI Methods ---
+
+  void _updateStatus(String status) {
+    if (mounted) setState(() => _currentStepStatus = status);
   }
 
-  // Show loading feedback
-  void _showLoadingFeedback() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(
-                  Theme.of(context).colorScheme.onSurface),
-            ),
-            SizedBox(width: 16),
-            Text('Saving your business details...',
-                style: bodySmall.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface)),
-          ],
-        ),
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        duration: Duration(seconds: 10), // Long duration for loading
-      ),
-    );
+  String _getValidationError(ValidatorProvider validators) {
+    if (!validators.isNameValid) return ref.l((l) => l.invalidBusinessName);
+    if (!validators.isPhoneValid) return ref.l((l) => l.invalidPhoneFormat);
+    if (!validators.isAddressValid)
+      return ref.l((l) => l.pleaseProvideFullAddress);
+    if (!validators.isCityValid) return ref.l((l) => l.cityNameTooShort);
+    if (!validators.isHoursValid)
+      return ref.l((l) => l.workingHoursFormatIncorrect);
+    if (!validators.isEmailValid) return ref.l((l) => l.invalidEmailWebsite);
+    return ref.l((l) => l.correctHighlightedErrors);
   }
 
-  // Show success feedback
-  void _showSuccessFeedback() {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar(); // Hide loading
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(Icons.check_circle,
-                color: Theme.of(context).colorScheme.onSurface),
-            SizedBox(width: 16),
-            Text(
-                ref.l((localizations) =>
-                    localizations.businessSavedSuccessfully ??
-                    'Business saved successfully!'),
-                style: bodySmall.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface)),
-          ],
-        ),
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        duration: Duration(seconds: 3),
-      ),
-    );
-  }
-
-  // Show error feedback
   void _showErrorFeedback(String message) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar(); // Hide loading
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(Icons.error_outline,
-                color: Theme.of(context).colorScheme.onSurface),
-            const SizedBox(width: 16),
-            Expanded(child: Text(message)),
-          ],
-        ),
-        backgroundColor: Theme.of(context).colorScheme.error,
-        duration: const Duration(seconds: 5),
-        action: SnackBarAction(
-          label: 'Retry',
-          textColor: Theme.of(context).colorScheme.onSurface,
-          onPressed: () {
-            // Could implement retry logic here
-          },
-        ),
-      ),
+    SnackBarHelper.error(context, message);
+  }
+
+  void _showSuccessFeedback() {
+    SnackBarHelper.success(
+      context,
+      widget.isOnboarding
+          ? ref.l((l) => l.successStoreLaunched)
+          : ref.l((l) => l.storeUpdatedSuccessfully),
     );
   }
+
+  // --- Build ---
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isSmallScreen = MediaQuery.of(context).size.width < 600;
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: ModernInteractiveBackground(
-        child: KeyboardVisibilityBuilder(
-          builder: (context, isKeyboardVisible) {
-            return SafeArea(
-              child: AnimatedPadding(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                padding: EdgeInsets.only(
-                    bottom: MediaQuery.of(context).viewInsets.bottom),
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 24.0, vertical: 20),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                          maxWidth: isSmallScreen ? double.infinity : 600),
-                      child: Consumer(
-                        builder: (context, ref, child) {
-                          final store = ref.watch(storeNotifer.notifier);
-                          final validators = ref.watch(validatorProvider);
-
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              // Header
-                              Text(
-                                ref.l((l) =>
-                                    l.enterbusinessdetails ??
-                                    'Setup Your Store'),
-                                style: headingLarge.copyWith(
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
-                                  fontSize: 32,
-                                  letterSpacing: -0.5,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                widget.isOnboarding
-                                    ? 'Define your digital storefront identity.'
-                                    : 'Update your business information.',
-                                style: bodyMedium.copyWith(
-                                    color: Colors.white.withOpacity(0.7)),
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 40),
-
-                              // Form Card
-                              GlassCard(
-                                padding: const EdgeInsets.all(24),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    // Progress for uploads
-                                    if (_isUploading || _isSubmitting)
-                                      Padding(
-                                        padding:
-                                            const EdgeInsets.only(bottom: 24.0),
-                                        child: Column(
-                                          children: [
-                                            LinearProgressIndicator(
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                              value: _isUploading
-                                                  ? _uploadProgress / 100
-                                                  : null,
-                                              backgroundColor:
-                                                  cs.surfaceVariant,
-                                              minHeight: 6,
-                                            ),
-                                            const SizedBox(height: 12),
-                                            Text(
-                                              _isUploading
-                                                  ? 'Uploading Store Identity: ${_uploadProgress.toInt()}%'
-                                                  : 'Broadcasting your business...',
-                                              style: labelMedium.copyWith(
-                                                  color: cs.primary,
-                                                  fontWeight: FontWeight.bold),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-
-                                    // Fields
-                                    MyTextfiled(
-                                      validator: (value) => validators
-                                          .validateBusinessName(value!),
-                                      labelText: ref.l((l) =>
-                                          l.productName ?? 'Business Name'),
-                                      hintText: 'e.g. Agora Fine Goods',
-                                      prefixIcon: Icons.store_rounded,
-                                      controller: _businessName,
-                                      focusNode: _nameFocus,
-                                      onChanged: (value) {
-                                        if (value.isNotEmpty) {
-                                          store.changeBusinessName(value[0]
-                                                  .toUpperCase() +
-                                              value.substring(1).toLowerCase());
-                                        }
-                                        validators.validateBusinessName(value);
-                                      },
-                                    ),
-
-                                    MyTextfiled(
-                                      labelText: ref.l((l) =>
-                                          l.businessPhone ?? 'Business Phone'),
-                                      hintText: '+1 234 567 8900',
-                                      prefixIcon: Icons.phone_rounded,
-                                      keyboardType: TextInputType.phone,
-                                      controller: _businessPhone,
-                                      focusNode: _phoneFocus,
-                                      onChanged: (value) {
-                                        store.changeBusinessPhone(value);
-                                        validators.validateBusinessPhone(value);
-                                      },
-                                    ),
-
-                                    MyTextfiled(
-                                      labelText: ref.l((l) =>
-                                          l.businessAddress ?? 'Full Address'),
-                                      hintText: 'Enter shop location',
-                                      prefixIcon: Icons.location_on_rounded,
-                                      controller: _businessAdress,
-                                      focusNode: _addressFocus,
-                                      onChanged: (value) {
-                                        store.cahangeBusinessAdress(value);
-                                        validators
-                                            .validateBusinessAddress(value);
-                                      },
-                                    ),
-
-                                    const Padding(
-                                      padding: EdgeInsets.symmetric(
-                                          horizontal: 10, vertical: 8),
-                                      child: DropDown(),
-                                    ),
-
-                                    MyTextfiled(
-                                      labelText: ref.l((l) => l.city ?? 'City'),
-                                      hintText: 'e.g. New York',
-                                      prefixIcon: Icons.location_city_rounded,
-                                      controller: _city,
-                                      focusNode: _cityFocus,
-                                      onChanged: (value) {
-                                        store.changeCity(value);
-                                        validators.validateBusinessCity(value);
-                                      },
-                                    ),
-
-                                    MyTextfiled(
-                                      labelText: ref.l((l) =>
-                                          l.workingHours ?? 'Working Hours'),
-                                      hintText: 'e.g. 9:00 AM - 6:00 PM',
-                                      prefixIcon: Icons.access_time_rounded,
-                                      controller: _workingHours,
-                                      focusNode: _hoursFocus,
-                                      onChanged: (value) {
-                                        store.changeWorkingHours(value);
-                                        validators.validateWorkingHours(value);
-                                      },
-                                    ),
-
-                                    const SizedBox(height: 24),
-
-                                    // Photo Upload
-                                    Container(
-                                      padding: const EdgeInsets.all(20),
-                                      decoration: BoxDecoration(
-                                        color: cs.surfaceVariant
-                                            .withValues(alpha: 0.2),
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(
-                                          color: _hasPhotoUploaded
-                                              ? cs.primary
-                                                  .withValues(alpha: 0.5)
-                                              : cs.outlineVariant
-                                                  .withValues(alpha: 0.5),
-                                        ),
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Icon(
-                                                _hasPhotoUploaded
-                                                    ? Icons.verified_rounded
-                                                    : Icons.camera_rounded,
-                                                color: _hasPhotoUploaded
-                                                    ? cs.primary
-                                                    : cs.onSurfaceVariant,
-                                                size: 20,
-                                              ),
-                                              const SizedBox(width: 12),
-                                              Text(
-                                                'Store Storefront Photo',
-                                                style: labelLarge.copyWith(
-                                                    fontWeight:
-                                                        FontWeight.w800),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 16),
-                                          MediaUploader(
-                                            storageFolder: 'business',
-                                            onMediaSelected: (String localPath,
-                                                String fileName, bool isVideo) {
-                                              setState(() {
-                                                _cachedMediaPath = localPath;
-                                                _cachedFileName = fileName;
-                                                _isVideo = isVideo;
-                                                _hasPhotoUploaded = true;
-                                              });
-                                            },
-                                            onUploadSuccess: (String url) =>
-                                                _photoUrl = url,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 32),
-
-                              // Submit Button
-                              SizedBox(
-                                width: double.infinity,
-                                height: 64,
-                                child: ElevatedButton(
-                                  onPressed: _isSubmitting
-                                      ? null
-                                      : () => _handleSubmit(
-                                          store, context, validators),
-                                  style: landingPageButtonStyle(context),
-                                  child: _isSubmitting
-                                      ? const CircularProgressIndicator(
-                                          color: Colors.white)
-                                      : Text(
-                                          widget.isOnboarding
-                                              ? 'Launch Store'
-                                              : 'Update Store',
-                                          style: bodyLarge.copyWith(
-                                            fontWeight: FontWeight.w900,
-                                            color: cs.onPrimary,
-                                            fontSize: 18,
-                                          ),
-                                        ),
-                                ),
-                              ),
-
-                              if (widget.isOnboarding)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 20),
-                                  child: TextButton(
-                                    onPressed: () => _handleSwitchRole(context),
-                                    child: Text(
-                                      'Not a business? Switch to Customer',
-                                      style: labelMedium.copyWith(
-                                        color: Colors.white70,
-                                        decoration: TextDecoration.underline,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              const SizedBox(height: 40),
-                            ],
-                          );
-                        },
-                      ),
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      appBar: widget.isOnboarding
+          ? AppBar(
+              automaticallyImplyLeading: false,
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              title: Column(
+                children: [
+                  Text(
+                    ref.l((l) => l.step2of2 ?? 'Step 2 of 2'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.white70,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
-                ),
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    width: 100,
+                    child: LinearProgressIndicator(
+                      value: 1.0,
+                      backgroundColor: Colors.white10,
+                      valueColor: AlwaysStoppedAnimation<Color>(cs.primary),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ],
               ),
-            );
-          },
+              centerTitle: true,
+            )
+          : null,
+      body: KeyboardVisibilityBuilder(builder: (context, isVisible) {
+        return SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 550),
+                child: Consumer(builder: (context, ref, _) {
+                  final store = ref.watch(storeNotifer.notifier);
+                  final validators = ref.watch(validatorProvider);
+
+                  return Column(
+                    children: [
+                      _buildHeader(cs),
+                      const SizedBox(height: 48),
+                      _buildFormCard(store, validators, cs),
+                      const SizedBox(height: 32),
+                      _buildSubmitButton(cs),
+                      if (widget.isOnboarding) _buildRoleSwitch(cs),
+                    ],
+                  );
+                }),
+              ),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _buildHeader(ColorScheme cs) {
+    return Column(
+      children: [
+        Text(
+          widget.isOnboarding
+              ? ref.l((l) => l.digitalIdentity)
+              : ref.l((l) => l.updateStore),
+          style: headingLarge.copyWith(
+              fontWeight: FontWeight.w900, color: Colors.white, fontSize: 34),
         ),
+        const SizedBox(height: 8),
+        Text(
+          widget.isOnboarding
+              ? ref.l((l) => l.setupStorefrontMinutes)
+              : ref.l((l) => l.synchronizingUpdates),
+          style: bodyMedium.copyWith(color: Colors.white.withOpacity(0.7)),
+          textAlign: TextAlign.center,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFormCard(
+      StoreProvider store, ValidatorProvider validators, ColorScheme cs) {
+    return Container(
+      padding: const EdgeInsets.all(28),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: cs.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_isProcessing) _buildProgressBar(cs),
+          _buildField(
+            controller: _nameController,
+            focusNode: _nameFocus,
+            label: ref.l((l) => l.businessIdentity),
+            hint: ref.l((l) => l.businessNameExample),
+            icon: Icons.storefront_rounded,
+            validator: (v) => validators.validateBusinessName(v!),
+            onChanged: (v) {
+              if (v.isNotEmpty) {
+                store.changeBusinessName(
+                    v[0].toUpperCase() + v.substring(1).toLowerCase());
+              }
+              validators.validateBusinessName(v);
+            },
+          ),
+          _buildField(
+            controller: _phoneController,
+            focusNode: _phoneFocus,
+            label: ref.l((l) => l.storeContact),
+            hint: '+1 800 123 4567',
+            icon: Icons.phone_iphone_rounded,
+            type: TextInputType.phone,
+            onChanged: (v) {
+              store.changeBusinessPhone(v);
+              validators.validateBusinessPhone(v);
+            },
+          ),
+          _buildField(
+            controller: _webController,
+            label: ref.l((l) => l.emailWebAddress),
+            hint: 'contact@store.com',
+            icon: Icons.alternate_email_rounded,
+            type: TextInputType.emailAddress,
+            onChanged: (v) {
+              store.changeBusinessEmail(v);
+              validators.validateBusinessEmail(v);
+            },
+          ),
+          _buildField(
+            controller: _addressController,
+            focusNode: _addressFocus,
+            label: ref.l((l) => l.physicalLocation),
+            hint: ref.l((l) => l.addressHint),
+            icon: Icons.map_rounded,
+            onChanged: (v) {
+              store.cahangeBusinessAdress(v);
+              validators.validateBusinessAddress(v);
+            },
+          ),
+          const DropDown(),
+          _buildField(
+            controller: _cityController,
+            focusNode: _cityFocus,
+            label: ref.l((l) => l.cityServiceArea),
+            hint: ref.l((l) => l.enterCity),
+            icon: Icons.location_city_rounded,
+            onChanged: (v) {
+              store.changeCity(v);
+              validators.validateBusinessCity(v);
+            },
+          ),
+          _buildField(
+            controller: _hoursController,
+            focusNode: _hoursFocus,
+            label: ref.l((l) => l.operatingHours),
+            hint: ref.l((l) => l.enterHours),
+            icon: Icons.timer_rounded,
+            onChanged: (v) {
+              store.changeWorkingHours(v);
+              validators.validateWorkingHours(v);
+            },
+          ),
+          const SizedBox(height: 24),
+          _buildMediaSection(cs),
+        ],
       ),
     );
   }
 
-  double _getResponsiveWidth(BuildContext context) {
-    double width = MediaQuery.of(context).size.width;
-    if (width > 1200) return 600;
-    if (width > 800) return 500;
-    return width;
+  Widget _buildField({
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+    required IconData icon,
+    FocusNode? focusNode,
+    TextInputType type = TextInputType.text,
+    String? Function(String?)? validator,
+    required Function(String) onChanged,
+  }) {
+    return MyTextfiled(
+      controller: controller,
+      focusNode: focusNode,
+      labelText: label,
+      hintText: hint,
+      prefixIcon: icon,
+      keyboardType: type,
+      validator: validator,
+      onChanged: onChanged,
+    );
+  }
+
+  Widget _buildProgressBar(ColorScheme cs) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        children: [
+          LinearProgressIndicator(
+            value: _uploadProgress > 0 ? _uploadProgress / 100 : null,
+            backgroundColor: cs.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(12),
+            minHeight: 8,
+          ),
+          const SizedBox(height: 12),
+          Text(_currentStepStatus,
+              style: labelLarge.copyWith(
+                  color: cs.primary,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.5)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMediaSection(ColorScheme cs) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: cs.primary.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+            color: _hasMediaSelected
+                ? cs.primary.withOpacity(0.3)
+                : cs.outlineVariant),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Icon(_hasMediaSelected ? Icons.check_circle : Icons.add_a_photo,
+                  color:
+                      _hasMediaSelected ? Colors.green : cs.onSurfaceVariant),
+              const SizedBox(width: 12),
+              Text(ref.l((l) => l.storefrontBanner),
+                  style: labelLarge.copyWith(fontWeight: FontWeight.w800)),
+            ],
+          ),
+          const SizedBox(height: 16),
+          MediaUploader(
+            key: ValueKey('media_$_mediaUploaderKey'),
+            storageFolder: 'business',
+            onMediaSelected: (path, name, video) => setState(() {
+              _cachedMediaPath = path;
+              _cachedFileName = name;
+              _isVideo = video;
+              _hasMediaSelected = true;
+            }),
+            onUploadSuccess: (url) => _finalMediaUrl = url,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSubmitButton(ColorScheme cs) {
+    return CloudButton(
+      name: widget.isOnboarding
+          ? ref.l((l) => l.establishStore)
+          : ref.l((l) => l.saveUpdates),
+      isPrimary: true,
+      state:
+          _isProcessing ? CloudButtonState.processing : CloudButtonState.idle,
+      onPressed: _handleProcess,
+    );
+  }
+
+  Widget _buildRoleSwitch(ColorScheme cs) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: TextButton(
+        onPressed: () => _handleSwitchRole(context),
+        child: Text(ref.l((l) => l.notBusinessOwner),
+            style: TextStyle(
+                color: cs.onSurface.withOpacity(0.6),
+                decoration: TextDecoration.underline)),
+      ),
+    );
+  }
+
+  void _handleSwitchRole(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ref.l((l) => l.switchToShopper)),
+        content: Text(ref.l((l) => l.switchToShopperDesc)),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(ref.l((l) => l.stay))),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final uid = FirebaseAuth.instance.currentUser?.uid;
+              if (uid == null) {
+                // Should not happen if authenticated, but safety check
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Error: User not found')),
+                );
+                return;
+              }
+
+              final changeUserNotifier = ref.read(isChangeUserNotifer);
+              await changeUserNotifier.chageUser(false);
+              await changeUserNotifier.changeUserid(uid);
+              await changeUserNotifier.saveChanageUser();
+
+              // Rely on stream updates, but go('/') enforces re-evaluation at root if needed
+              if (mounted) context.go('/');
+            },
+            child: Text(ref.l((l) => l.switch_text)),
+          ),
+        ],
+      ),
+    );
   }
 }

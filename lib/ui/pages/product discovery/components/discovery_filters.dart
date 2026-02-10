@@ -8,6 +8,7 @@ import '../../../../Widgets/state_builders.dart';
 import '../../../../Widgets/empty_states.dart';
 import '../../../../helpers/error_mapper.dart';
 import '../../../../helpers/streams_providers.dart';
+import '../../../../helpers/text_normalizer.dart';
 
 class DiscoveryFilters extends ConsumerWidget {
   final String selectedCategory;
@@ -75,16 +76,27 @@ class DiscoveryFilters extends ConsumerWidget {
               fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
-        AsyncValueBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        AsyncValueBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
           value: ref.watch(allProductsStreamProvider),
-          data: (snapshot) {
+          data: (docs) {
             // Extract unique categories from products
             final Set<String> categories = {'All'};
-            for (var doc in snapshot.docs) {
+            for (var doc in docs) {
               final data = doc.data();
-              final category = data['productType']?.toString();
-              if (category != null && category.isNotEmpty) {
-                categories.add(category);
+              final productType = data['productType']?.toString();
+              final storeCategory = data['storeCategory']?.toString();
+
+              if (productType != null && productType.trim().isNotEmpty) {
+                final normalized = TextNormalizer.toTitleCase(productType);
+                if (_isValidFilter(normalized)) {
+                  categories.add(normalized);
+                }
+              }
+              if (storeCategory != null && storeCategory.trim().isNotEmpty) {
+                final normalized = TextNormalizer.toTitleCase(storeCategory);
+                if (_isValidFilter(normalized)) {
+                  categories.add(normalized);
+                }
               }
             }
 
@@ -97,29 +109,39 @@ class DiscoveryFilters extends ConsumerWidget {
               runSpacing: 8,
               children: categoryList.map((category) {
                 final isSelected = selectedCategory == category;
-                return ChoiceChip(
+                return FilterChip(
+                  showCheckmark: false,
                   label: Text(
                     category,
                     style: bodySmall.copyWith(
                       color: isSelected ? cs.onPrimary : cs.onSurface,
                       fontWeight:
-                          isSelected ? FontWeight.w600 : FontWeight.normal,
+                          isSelected ? FontWeight.w600 : FontWeight.w500,
                     ),
                   ),
+                  avatar: isSelected
+                      ? Icon(Icons.check, size: 18, color: cs.onPrimary)
+                      : null,
                   selected: isSelected,
                   onSelected: (selected) {
                     if (selected) {
                       onCategoryChanged(category);
                     }
                   },
-                  backgroundColor: cs.surfaceContainerHighest,
+                  backgroundColor: cs.surface,
                   selectedColor: cs.primary,
                   side: BorderSide(
-                    color: isSelected ? cs.primary : cs.outline,
+                    color: isSelected
+                        ? Colors.transparent
+                        : cs.outline.withOpacity(0.3),
                   ),
-                  shape: const StadiumBorder(),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
                   elevation: isSelected ? 2 : 0,
-                  pressElevation: 4,
+                  pressElevation: 2,
                 );
               }).toList(),
             );
@@ -208,50 +230,59 @@ class DiscoveryFilters extends ConsumerWidget {
             final Set<String> locations = {'All'};
             for (var doc in snapshot.docs) {
               final data = doc.data();
-              final location = data['city']?.toString();
-              if (location != null && location.isNotEmpty) {
-                locations.add(location);
+              final city = data['city']?.toString();
+              if (city != null && city.trim().isNotEmpty) {
+                final normalized = TextNormalizer.toTitleCase(city);
+                if (_isValidFilter(normalized)) {
+                  locations.add(normalized);
+                }
               }
             }
 
             final locationList = locations.toList()..sort();
-
             final theme = Theme.of(context);
             final cs = theme.colorScheme;
-            return DropdownButtonFormField<String>(
-              value: selectedLocation,
-              decoration: InputDecoration(
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: cs.outline),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: cs.outline),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: cs.primary, width: 2),
-                ),
-                filled: true,
-                fillColor: cs.surface,
-              ),
-              items: locationList.map((location) {
-                return DropdownMenuItem(
-                  value: location,
-                  child: Text(
+
+            return Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: locationList.map((location) {
+                final isSelected = selectedLocation == location;
+                return FilterChip(
+                  showCheckmark: false,
+                  label: Text(
                     location,
-                    style: bodyMedium.copyWith(color: cs.onSurface),
+                    style: bodySmall.copyWith(
+                      color: isSelected ? cs.onPrimary : cs.onSurface,
+                      fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.w500,
+                    ),
                   ),
+                  avatar: isSelected
+                      ? Icon(Icons.check, size: 16, color: cs.onPrimary)
+                      : null,
+                  selected: isSelected,
+                  onSelected: (selected) {
+                    if (selected) {
+                      onLocationChanged(location);
+                    }
+                  },
+                  backgroundColor: cs.surface,
+                  selectedColor: cs.primary,
+                  side: BorderSide(
+                    color: isSelected
+                        ? Colors.transparent
+                        : cs.outline.withOpacity(0.3),
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                  elevation: isSelected ? 2 : 0,
+                  pressElevation: 2,
                 );
               }).toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  onLocationChanged(value);
-                }
-              },
             );
           },
           error: (error, stack) => _buildCompactError(
@@ -336,6 +367,51 @@ class DiscoveryFilters extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  bool _isValidFilter(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return false;
+
+    // Filter out obvious noise and testing data
+    final lower = trimmed.toLowerCase();
+    const noise = {
+      'asdf',
+      'test',
+      'none',
+      'null',
+      'undefined',
+      'werr',
+      'qwer',
+      'zxcv',
+      'unknown'
+    };
+    if (noise.contains(lower)) return false;
+
+    // Filter out long strings that look like IDs (no spaces, alphanumeric)
+    // Most categories and cities are under 20 chars and use spaces if multi-word
+    if (trimmed.length > 18 && !trimmed.contains(' ')) {
+      return false;
+    }
+
+    // High entropy check: if it contains both letters and numbers and is long with no spaces
+    // This is a common pattern for automatically generated IDs
+    if (trimmed.length > 10 &&
+        !trimmed.contains(' ') &&
+        RegExp(r'[0-9]').hasMatch(trimmed) &&
+        RegExp(r'[a-zA-Z]').hasMatch(trimmed)) {
+      return false;
+    }
+
+    // Filter out purely numeric strings (unless they are very short categories, but unlikely)
+    if (RegExp(r'^\d+$').hasMatch(trimmed) && trimmed.length > 2) {
+      return false;
+    }
+
+    // Minimum length for a valid entry (avoid "a", "x", etc. unless specific)
+    if (trimmed.length < 2) return false;
+
+    return true;
   }
 
   Widget _buildCompactError(

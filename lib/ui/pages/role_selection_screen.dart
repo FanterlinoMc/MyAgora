@@ -333,9 +333,6 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen>
                                 ref.l((l) =>
                                     l.inventoryManagement ??
                                     'Inventory & Order Management'),
-                                ref.l((l) =>
-                                    l.instantStoreUrl ??
-                                    'Instant Store URL (agora.com/you)'),
                               ],
                             ),
                           ],

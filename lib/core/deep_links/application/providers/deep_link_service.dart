@@ -97,7 +97,7 @@ class DeepLinkService extends Notifier<DeepLinkState> {
       String? title,
       String? description,
       String? imageUrl}) async {
-    final uri = Uri.parse('https://Agora.com/product/$productId')
+    final uri = Uri.parse('https://myagoraz.com/product/$productId')
         .replace(queryParameters: {
       'storeId': storeId,
       if (title != null) 'title': title,
@@ -108,14 +108,14 @@ class DeepLinkService extends Notifier<DeepLinkState> {
   }
 
   Future<String> generateStoreLink(String userId) async =>
-      'https://Myagorazrofile/$userId';
+      'https://myagoraz.com/profile/$userId';
 
   Future<String> generateTableLink({
     required String tableId,
     required String storeId,
   }) async {
-    final uri =
-        Uri.parse('https://Myagorazable/$tableId').replace(queryParameters: {
+    final uri = Uri.parse('https://myagoraz.com/table/$tableId')
+        .replace(queryParameters: {
       'storeId': storeId,
     });
     return uri.toString();

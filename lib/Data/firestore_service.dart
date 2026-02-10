@@ -22,6 +22,7 @@ import '../Models/shopping_feed_model.dart';
 import '../Models/store.dart';
 import '../Widgets/coming_soon.dart';
 import 'local_notification_service.dart';
+import '../core/utils/store_type_resolver.dart';
 
 class FirestoreService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -175,62 +176,160 @@ class FirestoreService {
         .set(cartModel.toMap());
   }
 
-  ///*Product Collection
+  ///*Product Category Metadata
   ///
-  ///
-  createProduct(ProductModelT productModelT) async {
-    return await _db.collection('product').doc(uid).set(productModelT.toMap());
+  /// Saves product categories (tabs) directly to the store document
+  Future createProduct(ProductModelT productModelT) async {
+    final curUid = uid;
+    if (curUid == null) throw Exception('Not authenticated');
+
+    // Get current store data to resolve type if needed
+    final storeDoc = await _db.collection('Stores').doc(curUid).get();
+    String category = '';
+    if (storeDoc.exists) {
+      category = storeDoc.data()?['categories'] ?? '';
+    }
+
+    final type = resolveProductType(category);
+    final typeString = type == ProductType.delivery ? 'DELIVERY' : 'IN_STORE';
+
+    final data = {
+      ...productModelT.toMap(),
+      'productType': typeString, // The "Product Separation" aspect
+    };
+
+    return await _db
+        .collection('Stores')
+        .doc(curUid)
+        .set(data, SetOptions(merge: true));
   }
 
   Future saveProduct(ProductModel productModel) async {
+    final curUid = uid;
+    if (curUid == null) {
+      throw Exception('User not authenticated. Cannot save product.');
+    }
+
     var id = productModel.productId;
+    var finalModel = productModel;
+
     try {
-      final result = await _db
-          .collection('product')
-          .doc(uid)
-          .collection('product')
-          .doc(id)
-          .set(productModel.toMap())
-          .whenComplete(
-              () => const Exption(erorr: 'Product added successfully'));
+      // 1. Fetch store data to ensure we have the correct service mode and missing info
+      final storeDoc = await _db.collection('Stores').doc(curUid).get();
+      if (!storeDoc.exists) {
+        throw Exception('Store document not found for UI: $curUid');
+      }
+      final storeData = storeDoc.data()!;
+
+      // 2. Determine service mode (Collection)
+      // We prioritize the explicit 'productType' field set during onboarding
+      final storeMode = storeData['productType']?.toString().toUpperCase();
+      String collectionName;
+
+      if (storeMode == 'DELIVERY') {
+        collectionName = 'delivery_products';
+      } else if (storeMode == 'IN_STORE') {
+        collectionName = 'in_store_products';
+      } else {
+        // Fallback: Resolve from store category if explicit mode is missing
+        final category = storeData['categories'] ?? finalModel.storeCategory;
+        final type = resolveProductType(category);
+        collectionName = type == ProductType.delivery
+            ? 'delivery_products'
+            : 'in_store_products';
+      }
+
+      // 3. Ensure city, storeName, and other metadata are added from Stores collection
+      finalModel = ProductModel(
+        name: finalModel.name,
+        city: finalModel.city.isEmpty
+            ? (storeData['city'] ?? '')
+            : finalModel.city,
+        storeName: finalModel.storeName.isEmpty
+            ? (storeData['businessName'] ?? '')
+            : finalModel.storeName,
+        storeCategory: (storeData['categories'] as String?)?.isNotEmpty == true
+            ? storeData['categories']
+            : finalModel.storeCategory,
+        description: finalModel.description,
+        storeId: finalModel.storeId,
+        productId: finalModel.productId,
+        price: finalModel.price,
+        quantity: finalModel.quantity,
+        photoUrl: finalModel.photoUrl,
+        storephotoUrl: finalModel.storephotoUrl.isEmpty
+            ? (storeData['photoUrl'] ?? '')
+            : finalModel.storephotoUrl,
+        productType: finalModel.productType,
+        latitude: finalModel.latitude == 0
+            ? (storeData['latitude'] ?? 0.0)
+            : finalModel.latitude,
+        longitude: finalModel.longitude == 0
+            ? (storeData['longitude'] ?? 0.0)
+            : finalModel.longitude,
+        onCreated: finalModel.onCreated,
+        hasOffer: finalModel.hasOffer,
+        offerText: finalModel.offerText,
+      );
+
+      // 4. Save to the determined collection
+      final result =
+          await _db.collection(collectionName).doc(id).set(finalModel.toMap());
 
       // Trigger notification for store owner about new product
-      if (uid != null) {
-        await _notificationService.sendNotification(
-          recipientId: uid!,
-          title: 'Product Added',
-          body: 'Product ${productModel.name} has been added successfully',
-          type: NotificationType.newOrder, // Using newOrder as closest type
-          data: {
-            'productId': id,
-            'productName': productModel.name,
-            'type': 'productAdded',
-          },
-        );
-      }
+      await _notificationService.sendNotification(
+        recipientId: curUid,
+        title: 'Product Added',
+        body: 'Product ${finalModel.name} has been added to $collectionName',
+        type: NotificationType.newOrder,
+        data: {
+          'productId': id,
+          'productName': finalModel.name,
+          'collection': collectionName,
+          'type': 'productAdded',
+        },
+      );
 
       return result;
     } catch (e) {
-      // AppLogger.debug(e);
+      AppLogger.debug('Error saving product: $e');
+      rethrow;
     }
   }
 
-  updatProduct(ProductModelT productModelT) async {
-    return await _db
-        .collection('product')
-        .doc(uid)
-        .update(productModelT.toMap());
-  }
-
   Future updateProduct({ProductModel? productModel, String? id}) async {
-    return await _db
-        .collection('product')
-        .doc(uid)
-        .collection('product')
-        .doc(id)
-        .update(productModel!.toMap());
+    if (productModel == null || id == null) return;
 
-    // .set(productModel!.toMap());
+    final curUid = uid;
+    String collectionName;
+
+    // Check store's explicit mode first
+    if (curUid != null) {
+      final storeDoc = await _db.collection('Stores').doc(curUid).get();
+      final storeMode =
+          storeDoc.data()?['productType']?.toString().toUpperCase();
+
+      if (storeMode == 'DELIVERY') {
+        collectionName = 'delivery_products';
+      } else if (storeMode == 'IN_STORE') {
+        collectionName = 'in_store_products';
+      } else {
+        final type = resolveProductType(productModel.storeCategory);
+        collectionName = type == ProductType.delivery
+            ? 'delivery_products'
+            : 'in_store_products';
+      }
+    } else {
+      final type = resolveProductType(productModel.storeCategory);
+      collectionName = type == ProductType.delivery
+          ? 'delivery_products'
+          : 'in_store_products';
+    }
+
+    return await _db
+        .collection(collectionName)
+        .doc(id)
+        .update(productModel.toMap());
   }
 
   ///* Review Collection
@@ -925,6 +1024,65 @@ class FirestoreService {
       return false;
     } else {
       await addFavorite(userId: userId, favorite: favorite);
+      return true;
+    }
+  }
+
+  /// Favorite Stores API
+  Future<void> addFavoriteStore({
+    required String userId,
+    required Map<String, dynamic> storeData,
+  }) async {
+    await _db
+        .collection('Favorites')
+        .doc(userId)
+        .collection('Stores')
+        .doc(storeData['storeId'])
+        .set({
+      ...storeData,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> removeFavoriteStore({
+    required String userId,
+    required String storeId,
+  }) async {
+    await _db
+        .collection('Favorites')
+        .doc(userId)
+        .collection('Stores')
+        .doc(storeId)
+        .delete();
+  }
+
+  Future<bool> isFavoriteStore({
+    required String userId,
+    required String storeId,
+  }) async {
+    final doc = await _db
+        .collection('Favorites')
+        .doc(userId)
+        .collection('Stores')
+        .doc(storeId)
+        .get();
+    return doc.exists;
+  }
+
+  Future<bool> toggleFavoriteStore({
+    required String userId,
+    required Map<String, dynamic> storeData,
+  }) async {
+    final storeId = storeData['storeId'];
+    final already = await isFavoriteStore(
+      userId: userId,
+      storeId: storeId,
+    );
+    if (already) {
+      await removeFavoriteStore(userId: userId, storeId: storeId);
+      return false;
+    } else {
+      await addFavoriteStore(userId: userId, storeData: storeData);
       return true;
     }
   }

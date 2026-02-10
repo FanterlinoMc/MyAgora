@@ -94,95 +94,95 @@ class ValidatorProvider with ChangeNotifier {
   }
 
   // Validation methods
-  String validateBusinessName(String value) {
+  String? validateBusinessName(String value) {
     final isValid = value.trim().length >= _minLength;
     _isValid['name'] = isValid;
     _errors['name'] = isValid
         ? null
         : 'Business name must be at least $_minLength characters';
     _touched['name'] = true;
-    notifyListeners();
+    _safeNotify();
     return _getMessage('name');
   }
 
-  String validateBusinessAddress(String value) {
+  String? validateBusinessAddress(String value) {
     final isValid = value.trim().length >= _minLength;
     _isValid['address'] = isValid;
     _errors['address'] =
         isValid ? null : 'Address must be at least $_minLength characters';
     _touched['address'] = true;
-    notifyListeners();
+    _safeNotify();
     return _getMessage('address');
   }
 
-  String validateBusinessCity(String value) {
+  String? validateBusinessCity(String value) {
     final isValid = value.trim().length >= _minLength;
     _isValid['city'] = isValid;
     _errors['city'] =
         isValid ? null : 'City must be at least $_minLength characters';
     _touched['city'] = true;
-    notifyListeners();
+    _safeNotify();
     return _getMessage('city');
   }
 
-  String validateBusinessWeb(String value) {
+  String? validateBusinessWeb(String value) {
     final isValid = value.trim().isEmpty || _urlRegex.hasMatch(value.trim());
     _isValid['web'] = isValid;
     _errors['web'] = isValid ? null : 'Please enter a valid website URL';
     _touched['web'] = true;
-    notifyListeners();
+    _safeNotify();
     return _getMessage('web');
   }
 
-  String validateBusinessEmail(String value) {
+  String? validateBusinessEmail(String value) {
     final isValid = value.trim().isEmpty || _emailRegex.hasMatch(value.trim());
     _isValid['email'] = isValid;
     _errors['email'] = isValid ? null : 'Please enter a valid email address';
     _touched['email'] = true;
-    notifyListeners();
+    _safeNotify();
     return _getMessage('email');
   }
 
-  String validateBusinessPhone(String value) {
+  String? validateBusinessPhone(String value) {
     final isValid = value.trim().isEmpty || _phoneRegex.hasMatch(value.trim());
     _isValid['phone'] = isValid;
     _errors['phone'] = isValid ? null : 'Please enter a valid phone number';
     _touched['phone'] = true;
-    notifyListeners();
+    _safeNotify();
     return _getMessage('phone');
   }
 
-  String validateWorkingHours(String value) {
+  String? validateWorkingHours(String value) {
     final isValid = value.trim().length >= _minLength;
     _isValid['hours'] = isValid;
     _errors['hours'] = isValid ? null : 'Please enter valid working hours';
     _touched['hours'] = true;
-    notifyListeners();
+    _safeNotify();
     return _getMessage('hours');
   }
 
-  String validateProductType(String value, int index) {
+  String? validateProductType(String value, int index) {
     final key = 'productType$index';
     final isValid = value.trim().length >= _minLength;
     _isValid[key] = isValid;
     _errors[key] =
         isValid ? null : 'Product type must be at least $_minLength characters';
     _touched[key] = true;
-    notifyListeners();
+    _safeNotify();
     return _getMessage(key);
   }
 
-  String validateProductName(String value) {
+  String? validateProductName(String value) {
     final isValid = value.trim().length >= _minLength;
     _isValid['productName'] = isValid;
     _errors['productName'] =
         isValid ? null : 'Product name must be at least $_minLength characters';
     _touched['productName'] = true;
-    notifyListeners();
+    _safeNotify();
     return _getMessage('productName');
   }
 
-  String validatePrice(String value) {
+  String? validatePrice(String value) {
     try {
       final price = double.parse(value.trim());
       final isValid = price > 0 && price <= _maxPrice;
@@ -190,28 +190,28 @@ class ValidatorProvider with ChangeNotifier {
       _errors['price'] =
           isValid ? null : 'Price must be between 0 and $_maxPrice';
       _touched['price'] = true;
-      notifyListeners();
+      _safeNotify();
       return _getMessage('price');
     } catch (e) {
       _isValid['price'] = false;
       _errors['price'] = 'Invalid price format';
       _touched['price'] = true;
-      notifyListeners();
+      _safeNotify();
       return _getMessage('price');
     }
   }
 
-  String validateDescription(String value) {
+  String? validateDescription(String value) {
     final isValid = value.trim().length >= _minLength;
     _isValid['description'] = isValid;
     _errors['description'] =
         isValid ? null : 'Description must be at least $_minLength characters';
     _touched['description'] = true;
-    notifyListeners();
+    _safeNotify();
     return _getMessage('description');
   }
 
-  String validateQuantity(String value) {
+  String? validateQuantity(String value) {
     try {
       final quantity = int.parse(value.trim());
       final isValid = quantity > 0 && quantity <= _maxQuantity;
@@ -219,26 +219,31 @@ class ValidatorProvider with ChangeNotifier {
       _errors['quantity'] =
           isValid ? null : 'Quantity must be between 0 and $_maxQuantity';
       _touched['quantity'] = true;
-      notifyListeners();
+      _safeNotify();
       return _getMessage('quantity');
     } catch (e) {
       _isValid['quantity'] = false;
       _errors['quantity'] = 'Invalid quantity format';
       _touched['quantity'] = true;
-      notifyListeners();
+      _safeNotify();
       return _getMessage('quantity');
     }
   }
 
   // Helper method: return either the error message (if invalid) or the
   // checkmark. We only show the error message when the field is touched.
-  String _getMessage(String key) {
+  String? _getMessage(String key) {
     final valid = _isValid[key] ?? false;
     final error = _errors[key];
-    if (valid) return '✔';
+    if (valid) return null;
     // show error only if touched
     if (_touched[key] == true) return error ?? 'Invalid';
-    return '';
+    return null;
+  }
+
+  // Safe notification to avoid "Tried to modify a provider while the widget tree was building"
+  void _safeNotify() {
+    Future.microtask(() => notifyListeners());
   }
 
   // Force-validate all fields (useful on submit). Returns whether the form
@@ -259,7 +264,7 @@ class ValidatorProvider with ChangeNotifier {
 
     // mark all as touched
     _touched.updateAll((key, value) => true);
-    notifyListeners();
+    _safeNotify();
     return isValid;
   }
 
@@ -268,6 +273,6 @@ class ValidatorProvider with ChangeNotifier {
     _isValid.updateAll((key, value) => false);
     _touched.updateAll((key, value) => false);
     _errors.updateAll((key, value) => null);
-    notifyListeners();
+    _safeNotify();
   }
 }

@@ -13,14 +13,25 @@ class FavoritesProvider extends ChangeNotifier {
 
   // Local cache of favorite productIds for quick lookup
   final Set<String> _favoriteProductIds = <String>{};
+  // Local cache of favorite storeIds
+  final Set<String> _favoriteStoreIds = <String>{};
 
   bool isAdded(String productId) => _favoriteProductIds.contains(productId);
+  bool isStoreAdded(String storeId) => _favoriteStoreIds.contains(storeId);
 
   void seedFromSnapshot(QuerySnapshot<Map<String, dynamic>> snapshot) {
     _favoriteProductIds
       ..clear()
       ..addAll(
           snapshot.docs.map((d) => d.data()['productId'] as String? ?? d.id));
+    notifyListeners();
+  }
+
+  void seedStoresFromSnapshot(QuerySnapshot<Map<String, dynamic>> snapshot) {
+    _favoriteStoreIds
+      ..clear()
+      ..addAll(
+          snapshot.docs.map((d) => d.data()['storeId'] as String? ?? d.id));
     notifyListeners();
   }
 
@@ -49,6 +60,26 @@ class FavoritesProvider extends ChangeNotifier {
       _favoriteProductIds.add(productId);
     } else {
       _favoriteProductIds.remove(productId);
+    }
+    notifyListeners();
+    return added;
+  }
+
+  Future<bool> toggleStore({
+    required String userId,
+    required Map<String, dynamic> storeData,
+  }) async {
+    final storeId = storeData['storeId'] as String;
+
+    final added = await _service.toggleFavoriteStore(
+      userId: userId,
+      storeData: storeData,
+    );
+
+    if (added) {
+      _favoriteStoreIds.add(storeId);
+    } else {
+      _favoriteStoreIds.remove(storeId);
     }
     notifyListeners();
     return added;

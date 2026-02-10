@@ -45,7 +45,7 @@ class DefaultFirebaseOptions {
     appId: '1:729176181120:web:76330429b656a73b175965',
     messagingSenderId: '729176181120',
     projectId: 'myagoraz',
-    authDomain: 'myagoraz.firebaseapp.com',
+    authDomain: 'myagoraz.com',
     storageBucket: 'myagoraz.firebasestorage.app',
     measurementId: 'G-LTCWT02N2E',
   );
@@ -64,7 +64,8 @@ class DefaultFirebaseOptions {
     messagingSenderId: '729176181120',
     projectId: 'myagoraz',
     storageBucket: 'myagoraz.firebasestorage.app',
-    iosClientId: '729176181120-ptpijio89d5fn58mjbcv0b7qfm4j3n8o.apps.googleusercontent.com',
+    iosClientId:
+        '729176181120-ptpijio89d5fn58mjbcv0b7qfm4j3n8o.apps.googleusercontent.com',
     iosBundleId: 'com.believers.Myagoraz',
   );
 
@@ -74,7 +75,8 @@ class DefaultFirebaseOptions {
     messagingSenderId: '729176181120',
     projectId: 'myagoraz',
     storageBucket: 'myagoraz.firebasestorage.app',
-    iosClientId: '729176181120-ptpijio89d5fn58mjbcv0b7qfm4j3n8o.apps.googleusercontent.com',
+    iosClientId:
+        '729176181120-ptpijio89d5fn58mjbcv0b7qfm4j3n8o.apps.googleusercontent.com',
     iosBundleId: 'com.believers.Myagoraz',
   );
 
@@ -83,7 +85,7 @@ class DefaultFirebaseOptions {
     appId: '1:729176181120:web:87b58fd92ce1d7a5175965',
     messagingSenderId: '729176181120',
     projectId: 'myagoraz',
-    authDomain: 'myagoraz.firebaseapp.com',
+    authDomain: 'myagoraz.com',
     storageBucket: 'myagoraz.firebasestorage.app',
     measurementId: 'G-HFCFT2HVQS',
   );

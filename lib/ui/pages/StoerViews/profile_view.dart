@@ -198,7 +198,7 @@ class _ProfileContentState extends ConsumerState<_ProfileContent>
                   ],
                 ),
                 // Products tab
-                ProductRowView(), // <-- This is all you need!
+                ProductRowView(storeData: store), // <-- Pass the store data!
               ],
             ),
           ),

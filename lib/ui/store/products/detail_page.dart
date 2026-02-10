@@ -45,11 +45,11 @@ class DetailPage extends ConsumerWidget {
           final router = ref.read(cacheState);
 
           return productDetail.when(
-            data: (QuerySnapshot value) {
-              if (value.docs.isEmpty) {
+            data: (docs) {
+              if (docs.isEmpty) {
                 return _buildErrorState(context, ref);
               }
-              final doc = value.docs.first;
+              final doc = docs.first;
               // Enrich SEO for product detail
               final name = (doc['name'] ?? 'منتج').toString();
               final description = (doc['description'] ?? '').toString();
@@ -291,7 +291,7 @@ class DetailPage extends ConsumerWidget {
                 Chip(
                   label: Text(doc['productType'] ?? ''),
                   backgroundColor:
-                      Theme.of(context).primaryColor.withValues(alpha: 0.1),
+                      Theme.of(context).primaryColor.withOpacity(0.1),
                 ),
               ],
             ],
@@ -402,7 +402,7 @@ class DetailPage extends ConsumerWidget {
   Widget _buildFavoriteButton(
       BuildContext context, DocumentSnapshot doc, WidgetRef ref) {
     return Material(
-      color: Colors.black.withValues(alpha: 0.3),
+      color: Colors.black.withOpacity(0.3),
       shape: const CircleBorder(),
       child: IconButton(
         icon: Builder(builder: (_) {
@@ -474,7 +474,7 @@ class DetailPage extends ConsumerWidget {
   Widget _buildShareButton(
       BuildContext context, DocumentSnapshot doc, WidgetRef ref) {
     return Material(
-      color: Colors.black.withValues(alpha: 0.3),
+      color: Colors.black.withOpacity(0.3),
       shape: const CircleBorder(),
       child: IconButton(
         icon: Icon(

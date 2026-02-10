@@ -17,17 +17,25 @@ class ProductTextView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Consumer(builder: (context, ref, child) {
+      final favoriteStoresAsync = ref.watch(getFavoriteStores);
       final saveRoom = ref.watch(sendMessageNotifer);
       final router = ref.read(cacheState);
+      final storeId = searchInfo?['userId'];
+      final isFavorite = favoriteStoresAsync.asData?.value.docs
+              .any((doc) => doc.id == storeId) ??
+          false;
 
       return Row(
         children: [
           _buildActionCard(
             context: context,
-            icon: Icon(Icons.favorite_outline_outlined,
-                size: 15, color: Theme.of(context).colorScheme.primary),
+            icon: Icon(
+              isFavorite ? Icons.favorite : Icons.favorite_border,
+              size: 15,
+              color: Theme.of(context).colorScheme.primary,
+            ),
             label: ref.l((localizations) => localizations.favorite),
-            onTap: () => _showComingSoon(context),
+            onTap: () => _handleFavoriteTap(context, ref),
           ),
           _buildActionCard(
             context: context,
@@ -53,6 +61,57 @@ class ProductTextView extends ConsumerWidget {
         ],
       );
     });
+  }
+
+  void _handleFavoriteTap(BuildContext context, WidgetRef ref) {
+    if (searchInfo == null) return;
+
+    final authState = ref.read(authStateStraem);
+    authState.when(
+      data: (user) async {
+        if (user == null) {
+          _showAuthDialog(context, ref);
+        } else {
+          // Prepare store data for saving
+          final storeData = {
+            'storeId': searchInfo!['userId'],
+            'businessName': searchInfo!['businessName'],
+            'photoUrl': searchInfo!['photoUrl'],
+            'userId': user.uid, // The user who is favoriting
+          };
+
+          await ref.read(favoritesProvider).toggleStore(
+                userId: user.uid,
+                storeData: storeData,
+              );
+        }
+      },
+      loading: () {},
+      error: (_, __) {},
+    );
+  }
+
+  void _showAuthDialog(BuildContext context, WidgetRef ref) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(ref.l((l) => l.authenticationRequired)),
+        content: Text(ref.l((l) => l.authenticationRequired)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(ref.l((l) => l.dismiss)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              context.push('/SignInPage');
+            },
+            child: Text(ref.l((l) => l.signIn)),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildActionCard({
@@ -141,7 +200,8 @@ class ProductTextView extends ConsumerWidget {
               if (storeId.isNotEmpty) {
                 context.push('/store/$storeId/reviews');
               } else {
-                AppLogger.debug('storeId missing in searchInfo, fallback to /ReviewPage');
+                AppLogger.debug(
+                    'storeId missing in searchInfo, fallback to /ReviewPage');
                 context.push('/ReviewPage');
               }
             }

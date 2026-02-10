@@ -172,7 +172,7 @@ class CheckoutPayment extends ConsumerWidget {
               onChanged: (bool value) => checkout.setSaveCardData(value),
               activeColor: Theme.of(context).colorScheme.primary,
               activeTrackColor:
-                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
+                  Theme.of(context).colorScheme.primary.withOpacity(0.3),
               inactiveThumbColor:
                   Theme.of(context).colorScheme.onSurfaceVariant,
               inactiveTrackColor: Theme.of(context).colorScheme.surfaceVariant,

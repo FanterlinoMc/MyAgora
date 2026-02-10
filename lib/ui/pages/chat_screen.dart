@@ -173,11 +173,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                         ? Theme.of(context)
                             .colorScheme
                             .onPrimary
-                            .withValues(alpha: 0.7)
+                            .withOpacity(0.7)
                         : Theme.of(context)
                             .colorScheme
                             .onPrimaryContainer
-                            .withValues(alpha: 0.7),
+                            .withOpacity(0.7),
                   ),
                 ),
               ],
@@ -211,7 +211,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           BoxShadow(
             offset: const Offset(0, -2),
             blurRadius: 4,
-            color: Theme.of(context).shadowColor.withValues(alpha: 0.1),
+            color: Theme.of(context).shadowColor.withOpacity(0.1),
           ),
         ],
       ),

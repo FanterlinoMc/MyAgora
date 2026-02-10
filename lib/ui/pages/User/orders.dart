@@ -52,7 +52,7 @@ class UserOrders extends ConsumerWidget {
                         color: Theme.of(context)
                             .colorScheme
                             .primary
-                            .withValues(alpha: 0.1),
+                            .withOpacity(0.1),
                         borderRadius: const BorderRadius.only(
                           topLeft: Radius.circular(4),
                           topRight: Radius.circular(4),
@@ -96,7 +96,7 @@ class UserOrders extends ConsumerWidget {
                                       color: Theme.of(context)
                                           .colorScheme
                                           .onSurface
-                                          .withValues(alpha: 0.1),
+                                          .withOpacity(0.1),
                                       child: Icon(Icons.image_not_supported,
                                           color: Theme.of(context)
                                               .colorScheme
@@ -240,14 +240,14 @@ class UserOrders extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: chipColor.withValues(alpha: 0.1),
+        color: chipColor.withOpacity(0.1),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: chipColor.withValues(alpha: 0.5)),
+        border: Border.all(color: chipColor.withOpacity(0.5)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(iconData, size: 16, color: chipColor.withValues(alpha: 0.5)),
+          Icon(iconData, size: 16, color: chipColor.withOpacity(0.5)),
           const SizedBox(width: 4),
           Text(
             status,

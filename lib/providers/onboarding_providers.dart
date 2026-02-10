@@ -14,6 +14,9 @@ enum AppOnboardingStep {
   error, // New: explicit error state
 }
 
+/// Tracks if the splash screen has been shown in this session
+final splashShownProvider = StateProvider<bool>((ref) => false);
+
 /// Stream of Firebase auth changes - imported from auth_provider.dart
 /// Note: Use authProvider for full auth state with role information
 final authStateProvider = StreamProvider<User?>(
@@ -23,35 +26,33 @@ final authStateProvider = StreamProvider<User?>(
 /// Stream of the authoritative user document from Firestore (Customer Profile).
 final appUserStreamProvider =
     StreamProvider<DocumentSnapshot<Map<String, dynamic>>?>((ref) {
-  final authState = ref.watch(authStateProvider);
-  return authState.when(
-    data: (user) {
-      if (user == null) return Stream.value(null);
-      return FirebaseFirestore.instance
-          .collection('User')
-          .doc(user.uid)
-          .snapshots();
-    },
-    loading: () => const Stream.empty(),
-    error: (_, __) => const Stream.empty(),
-  );
+  return ref.watch(authStateProvider).when(
+        data: (user) {
+          if (user == null) return Stream.value(null);
+          return FirebaseFirestore.instance
+              .collection('User')
+              .doc(user.uid)
+              .snapshots();
+        },
+        loading: () => const Stream.empty(),
+        error: (e, st) => Stream.error(e, st),
+      );
 });
 
 /// Stream of the authoritative store document from Firestore (Business Profile).
 final appStoreStreamProvider =
     StreamProvider<DocumentSnapshot<Map<String, dynamic>>?>((ref) {
-  final authState = ref.watch(authStateProvider);
-  return authState.when(
-    data: (user) {
-      if (user == null) return Stream.value(null);
-      return FirebaseFirestore.instance
-          .collection('Stores')
-          .doc(user.uid)
-          .snapshots();
-    },
-    loading: () => const Stream.empty(),
-    error: (_, __) => const Stream.empty(),
-  );
+  return ref.watch(authStateProvider).when(
+        data: (user) {
+          if (user == null) return Stream.value(null);
+          return FirebaseFirestore.instance
+              .collection('Stores')
+              .doc(user.uid)
+              .snapshots();
+        },
+        loading: () => const Stream.empty(),
+        error: (e, st) => Stream.error(e, st),
+      );
 });
 
 /// Stream of the role selection intent from Firestore.

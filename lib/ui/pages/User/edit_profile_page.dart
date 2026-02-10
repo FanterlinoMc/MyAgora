@@ -377,7 +377,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                         ),
                         filled: true,
                         fillColor: theme.colorScheme.surfaceVariant
-                            .withValues(alpha: 0.5),
+                            .withOpacity(0.5),
                       ),
                     ),
                     SizedBox(height: isSmall ? 24 : 32),

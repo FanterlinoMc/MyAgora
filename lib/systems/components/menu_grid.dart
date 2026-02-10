@@ -218,10 +218,8 @@ class MenuItemCard extends StatelessWidget {
               Flexible(
                 child: Row(
                   children: [
-                    const Icon(Icons.star, color: Colors.amber, size: 14),
-                    const SizedBox(width: 6),
                     Text(
-                      (item.rating > 0) ? item.rating.toStringAsFixed(1) : '—',
+                      ('${item.price} EGP').toString(),
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: theme.colorScheme.primary,
                         fontWeight: FontWeight.bold,

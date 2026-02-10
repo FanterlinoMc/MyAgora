@@ -9,6 +9,7 @@ import 'package:responsive_framework/responsive_framework.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/media_uploader.dart';
 import '../../helpers/text_normalizer.dart';
+import '../../helpers/snackbar_helper.dart'; // Added import
 import '../button.dart';
 import '../card.dart';
 import '../text_filed.dart';
@@ -19,10 +20,10 @@ class AddPost extends StatefulWidget {
   const AddPost({super.key, this.storeInfo, this.postImage});
 
   @override
-  State<AddPost> createState() => _ProductState();
+  State<AddPost> createState() => _AddPostState(); // Renamed for clarity
 }
 
-class _ProductState extends State<AddPost> {
+class _AddPostState extends State<AddPost> {
   final TextEditingController _description = TextEditingController();
   String? _uploadedImageUrl;
   String? _uploadedVideoUrl;
@@ -30,39 +31,14 @@ class _ProductState extends State<AddPost> {
   String? _cachedMediaFileName;
   bool _isVideo = false;
   bool _isLoading = false;
+  int _mediaKey = 0; // Added key
 
-  void _showFeedback(BuildContext context, String message, bool isSuccess,
-      {String? dismissLabel}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(
-              isSuccess ? Icons.check_circle : Icons.error_outline,
-              color: Colors.white,
-            ),
-            const SizedBox(width: 8),
-            Expanded(child: Text(message)),
-          ],
-        ),
-        backgroundColor: isSuccess
-            ? Theme.of(context).colorScheme.secondary
-            : Theme.of(context).colorScheme.error,
-        duration: const Duration(seconds: 3),
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
-        action: SnackBarAction(
-          label: dismissLabel ?? 'Dismiss',
-          textColor: Colors.white,
-          onPressed: () {
-            ScaffoldMessenger.of(context).hideCurrentSnackBar();
-          },
-        ),
-      ),
-    );
+  void _showFeedback(BuildContext context, String message, bool isSuccess) {
+    if (isSuccess) {
+      SnackBarHelper.success(context, message);
+    } else {
+      SnackBarHelper.error(context, message);
+    }
   }
 
   void _clearForm() {
@@ -70,6 +46,10 @@ class _ProductState extends State<AddPost> {
       _description.clear();
       _uploadedImageUrl = null;
       _uploadedVideoUrl = null;
+      _cachedMediaPath = null;
+      _cachedMediaFileName = null;
+      _isVideo = false;
+      _mediaKey++; // Increment key to reset uploader
     });
   }
 
@@ -124,10 +104,10 @@ class _ProductState extends State<AddPost> {
                               Padding(
                                 padding: const EdgeInsets.all(16),
                                 child: MediaUploader(
+                                  key: ValueKey('media_$_mediaKey'), // Use key
                                   enableVideoUpload: true,
                                   storageFolder: 'Posts',
-                                  onUploadSuccess:
-                                      (_) {}, // Not used in cache-first mode
+                                  onUploadSuccess: (_) {},
                                   onMediaSelected: (String localPath,
                                       String fileName, bool isVideo) {
                                     setState(() {
@@ -136,7 +116,7 @@ class _ProductState extends State<AddPost> {
                                       _isVideo = isVideo;
                                     });
                                   },
-                                  maxFileSizeMB: 100.0, // Increased for videos
+                                  maxFileSizeMB: 100.0,
                                   allowedExtensions: const [
                                     'jpg',
                                     'jpeg',
@@ -169,14 +149,11 @@ class _ProductState extends State<AddPost> {
                                 },
                               ),
                               const SizedBox(height: 20),
-                              // Post Preview Section
+
                               if (_uploadedImageUrl != null ||
                                   _uploadedVideoUrl != null ||
                                   _description.text.isNotEmpty)
                                 CloudCard(
-                                  // height: 400,
-                                  // margin:
-                                  // const EdgeInsets.symmetric(horizontal: 16),
                                   child: Padding(
                                     padding: const EdgeInsets.all(16),
                                     child: Column(
@@ -220,11 +197,9 @@ class _ProductState extends State<AddPost> {
                                                 ),
                                               ),
                                               IconButton(
-                                                icon: const Icon(
-                                                  Icons.cancel,
-                                                  color: Colors.white,
-                                                  size: 24,
-                                                ),
+                                                icon: const Icon(Icons.cancel,
+                                                    color: Colors.white,
+                                                    size: 24),
                                                 onPressed: () {
                                                   setState(() {
                                                     _uploadedImageUrl = null;
@@ -252,7 +227,6 @@ class _ProductState extends State<AddPost> {
                                                       BorderRadius.circular(8),
                                                   child: Stack(
                                                     children: [
-                                                      // Video thumbnail or placeholder
                                                       Container(
                                                         width: double.infinity,
                                                         height: 200,
@@ -286,7 +260,6 @@ class _ProductState extends State<AddPost> {
                                                           ],
                                                         ),
                                                       ),
-                                                      // Play button overlay
                                                       Center(
                                                         child: Container(
                                                           width: 60,
@@ -297,8 +270,8 @@ class _ProductState extends State<AddPost> {
                                                                     context)
                                                                 .colorScheme
                                                                 .surface
-                                                                .withValues(
-                                                                    alpha: 0.2),
+                                                                .withOpacity(
+                                                                    0.2),
                                                             shape:
                                                                 BoxShape.circle,
                                                           ),
@@ -314,11 +287,9 @@ class _ProductState extends State<AddPost> {
                                                 ),
                                               ),
                                               IconButton(
-                                                icon: const Icon(
-                                                  Icons.cancel,
-                                                  color: Colors.white,
-                                                  size: 24,
-                                                ),
+                                                icon: const Icon(Icons.cancel,
+                                                    color: Colors.white,
+                                                    size: 24),
                                                 onPressed: () {
                                                   setState(() {
                                                     _uploadedVideoUrl = null;
@@ -333,129 +304,104 @@ class _ProductState extends State<AddPost> {
                                   ),
                                 ),
                               const SizedBox(height: 20),
-                              // Media Upload Section
 
-                              const SizedBox(height: 20),
-                              if (_isLoading)
-                                const Padding(
-                                  padding: EdgeInsets.all(16.0),
-                                  child: CircularProgressIndicator(),
-                                )
-                              else
-                                CloudButton(
-                                  isPrimary: false,
-                                  name: ref.l((l) => l.post) ?? 'Post',
-                                  onPressed: () async {
-                                    if (!validators.isDescriptionValid) {
-                                      _showFeedback(
-                                        context,
-                                        ref.l((l) =>
-                                                l.pleaseEnterDescription) ??
-                                            'Please enter a description',
-                                        false,
-                                        dismissLabel: ref.l((l) => l.dismiss) ??
-                                            'Dismiss',
-                                      );
-                                      return;
+                              // Submit Button
+                              CloudButton(
+                                isPrimary: false,
+                                state: _isLoading
+                                    ? CloudButtonState.processing
+                                    : CloudButtonState.idle,
+                                name: ref.l((l) => l.post) ?? 'Post',
+                                onPressed: () async {
+                                  if (!validators.isDescriptionValid) {
+                                    _showFeedback(
+                                      context,
+                                      ref.l((l) => l.pleaseEnterDescription) ??
+                                          'Please enter a description',
+                                      false,
+                                    );
+                                    return;
+                                  }
+                                  if (_cachedMediaPath == null ||
+                                      _cachedMediaFileName == null) {
+                                    _showFeedback(
+                                      context,
+                                      ref.l((l) => l.pleaseSelectMedia) ??
+                                          'Please select an image or video',
+                                      false,
+                                    );
+                                    return;
+                                  }
+
+                                  setState(() => _isLoading = true);
+                                  try {
+                                    // Upload cached media to Firebase Storage
+                                    String downloadUrl =
+                                        await MediaUploaderHelper
+                                            .uploadToFirebaseStorage(
+                                      localPath: _cachedMediaPath!,
+                                      fileName: _cachedMediaFileName!,
+                                      storageFolder: 'Posts',
+                                      isVideo: _isVideo,
+                                      onProgress: (progress) {},
+                                    );
+                                    if (_isVideo) {
+                                      _uploadedVideoUrl = downloadUrl;
+                                      _uploadedImageUrl = null;
+                                    } else {
+                                      _uploadedImageUrl = downloadUrl;
+                                      _uploadedVideoUrl = null;
                                     }
-                                    if (_cachedMediaPath == null ||
-                                        _cachedMediaFileName == null) {
-                                      _showFeedback(
-                                        context,
-                                        ref.l((l) => l.pleaseSelectMedia) ??
-                                            'Please select an image or video',
-                                        false,
-                                        dismissLabel: ref.l((l) => l.dismiss) ??
-                                            'Dismiss',
-                                      );
-                                      return;
+
+                                    post.changeStoreName(
+                                      await ReadCache.getString(key: 'name') ??
+                                          '',
+                                    );
+                                    post.changeStoreProfile(
+                                      await ReadCache.getString(
+                                              key: 'photoUrl') ??
+                                          '',
+                                    );
+                                    post.changePostCategory(
+                                      await ReadCache.getString(
+                                              key: 'routeId') ??
+                                          '',
+                                    );
+                                    post.changePostImage(
+                                        _uploadedImageUrl ?? '');
+                                    post.changePostVideo(
+                                        _uploadedVideoUrl ?? '');
+                                    post.savePost();
+
+                                    if (_cachedMediaPath != null) {
+                                      await MediaUploaderHelper.clearCache(
+                                          _cachedMediaPath!);
                                     }
 
-                                    setState(() => _isLoading = true);
-                                    try {
-                                      // Upload cached media to Firebase Storage
-                                      String downloadUrl =
-                                          await MediaUploaderHelper
-                                              .uploadToFirebaseStorage(
-                                        localPath: _cachedMediaPath!,
-                                        fileName: _cachedMediaFileName!,
-                                        storageFolder: 'Posts',
-                                        isVideo: _isVideo,
-                                        onProgress: (progress) {
-                                          // Optionally, show upload progress
-                                        },
-                                      );
-                                      if (_isVideo) {
-                                        _uploadedVideoUrl = downloadUrl;
-                                        _uploadedImageUrl = null;
-                                      } else {
-                                        _uploadedImageUrl = downloadUrl;
-                                        _uploadedVideoUrl = null;
-                                      }
-
-                                      post.changeStoreName(
-                                        await ReadCache.getString(
-                                                key: 'name') ??
-                                            '',
-                                      );
-                                      post.changeStoreProfile(
-                                        await ReadCache.getString(
-                                                key: 'photoUrl') ??
-                                            '',
-                                      );
-                                      post.changePostCategory(
-                                        await ReadCache.getString(
-                                                key: 'routeId') ??
-                                            '',
-                                      );
-                                      post.changePostImage(
-                                          _uploadedImageUrl ?? '');
-                                      // Add video URL to post data
-                                      post.changePostVideo(
-                                          _uploadedVideoUrl ?? '');
-                                      post.savePost();
-
-                                      // Clear local cache after successful upload and save
-                                      if (_cachedMediaPath != null) {
-                                        await MediaUploaderHelper.clearCache(
-                                            _cachedMediaPath!);
-                                      }
-
-                                      _showFeedback(
-                                        context,
-                                        ref.l((l) =>
-                                                l.postCreatedSuccessfully) ??
-                                            'Post created successfully!',
-                                        true,
-                                        dismissLabel: ref.l((l) => l.dismiss) ??
-                                            'Dismiss',
-                                      );
-                                      _clearForm();
-                                      setState(() {
-                                        _cachedMediaPath = null;
-                                        _cachedMediaFileName = null;
-                                        _isVideo = false;
-                                      });
-                                      // Refresh the posts list
-                                      ref.refresh(productPro);
-                                    } catch (e) {
-                                      _showFeedback(
-                                        context,
-                                        (ref.l((l) => l.errorCreatingPost) ??
-                                                'Error creating post: {error}')
-                                            .replaceAll(
-                                                '{error}', e.toString()),
-                                        false,
-                                        dismissLabel: ref.l((l) => l.dismiss) ??
-                                            'Dismiss',
-                                      );
-                                    } finally {
-                                      if (context.mounted) {
-                                        setState(() => _isLoading = false);
-                                      }
+                                    _showFeedback(
+                                      context,
+                                      ref.l((l) => l.postCreatedSuccessfully) ??
+                                          'Post created successfully!',
+                                      true,
+                                    );
+                                    _clearForm();
+                                    ref.refresh(productPro);
+                                  } catch (e) {
+                                    _showFeedback(
+                                      context,
+                                      (ref.l((l) => l.errorCreatingPost) ??
+                                              'Error creating post: {error}')
+                                          .replaceAll('{error}', e.toString()),
+                                      false,
+                                    );
+                                    // Don't clear form on error so user can retry
+                                  } finally {
+                                    if (context.mounted) {
+                                      setState(() => _isLoading = false);
                                     }
-                                  },
-                                ),
+                                  }
+                                },
+                              ),
                             ],
                           ),
                         ),

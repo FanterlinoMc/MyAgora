@@ -265,7 +265,7 @@ class _IntegratedReelsFeedScreenState
       // Fallback to a default color if extraction fails
       if (context.mounted) {
         ref.read(dominantColorProvider.notifier).state =
-            Theme.of(context).colorScheme.surface.withValues(alpha: 0.3);
+            Theme.of(context).colorScheme.surface.withOpacity(0.3);
       }
     }
   }
@@ -627,13 +627,13 @@ class _IntegratedReelItemState extends ConsumerState<IntegratedReelItem>
                             color: Theme.of(context)
                                 .colorScheme
                                 .surface
-                                .withValues(alpha: 0.6),
+                                .withOpacity(0.6),
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: Theme.of(context)
                                   .colorScheme
                                   .onSurface
-                                  .withValues(alpha: 0.3),
+                                  .withOpacity(0.3),
                               width: 2,
                             ),
                           ),
@@ -746,7 +746,7 @@ class _IntegratedReelItemState extends ConsumerState<IntegratedReelItem>
                                 color: Theme.of(context)
                                     .colorScheme
                                     .onSurface
-                                    .withValues(alpha: 0.7),
+                                    .withOpacity(0.7),
                                 fontSize: 14,
                               ),
                             ),
@@ -876,7 +876,7 @@ class _ActionButton extends StatelessWidget {
         width: 50,
         height: 50,
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.3),
+          color: Theme.of(context).colorScheme.surface.withOpacity(0.3),
           shape: BoxShape.circle,
         ),
         child: Icon(
@@ -921,7 +921,7 @@ class VideoProgressBar extends StatelessWidget {
           height: 3,
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: [Colors.white, Colors.white.withValues(alpha: 0.5)],
+              colors: [Colors.white, Colors.white.withOpacity(0.5)],
               stops: [progress, progress],
             ),
           ),

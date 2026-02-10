@@ -26,7 +26,7 @@ class StoreProvider extends ChangeNotifier {
   String _city = '';
   String _categories = '';
   String _businessPhone = '';
-  String _webAddress = '';
+  String _businessEmail = '';
   String _businesaddress = '';
 
   String _workingHours = '';
@@ -48,7 +48,7 @@ class StoreProvider extends ChangeNotifier {
   String get city => _city;
   String get categories => _categories;
   String get businessPhone => _businessPhone;
-  String get webAddress => _webAddress;
+  String get businessEmail => _businessEmail;
   String get businesaddress => _businesaddress;
 
   String get workingHours => _workingHours;
@@ -94,9 +94,9 @@ class StoreProvider extends ChangeNotifier {
     }
   }
 
-  void changeBusinessWeb(String value) {
-    if (_webAddress != value) {
-      _webAddress = value;
+  void changeBusinessEmail(String value) {
+    if (_businessEmail != value) {
+      _businessEmail = value;
       _notifyListenersThrottled();
     }
   }
@@ -254,32 +254,47 @@ class StoreProvider extends ChangeNotifier {
     }
   }
 
-  // Optimized store saving with validation
-  Future<bool> saveUserBusiness() async {
-    if (_businessName.isEmpty || _city.isEmpty || _categories.isEmpty) {
-      return false;
+  // Enhanced store saving with better error handling and validation
+  Future<void> saveUserBusiness() async {
+    final currentUid = uid;
+    if (currentUid == null) {
+      throw Exception('No authenticated user found. Please sign in again.');
+    }
+
+    if (_businessName.trim().isEmpty) {
+      throw Exception('Business name is required.');
+    }
+
+    if (_city.trim().isEmpty) {
+      throw Exception('City is required.');
+    }
+
+    // Default to 'shopping' if categories is empty, as it's a required field in Firestore
+    if (_categories.trim().isEmpty) {
+      _categories = 'shopping';
     }
 
     try {
       final newStore = StoreModel(
-        userId: uid,
-        businessName: _businessName,
-        city: _city,
-        categories: _categories,
-        businessPhone: _businessPhone,
-        businesaddress: _businesaddress,
-        workingHours: _workingHours,
+        userId: currentUid,
+        businessName: _businessName.trim(),
+        city: _city.trim(),
+        categories: _categories.trim(),
+        businessPhone: _businessPhone.trim(),
+        businesaddress: _businesaddress.trim(),
+        workingHours: _workingHours.trim(),
+        photoUrl: _photoUrl ?? '',
+        businessEmail: _businessEmail.trim(),
+        onCreated: Timestamp.now(),
         longitude: _longitude,
         latitude: _latitude,
-        photoUrl: _photoUrl ?? '',
-        onCreated: Timestamp.now(),
       );
 
+      AppLogger.debug('Saving store to Firestore for UID: $currentUid');
       await firestoreService.saveStore(newStore);
-      return true;
     } catch (e) {
-      AppLogger.debug('Store save error: $e');
-      return false;
+      AppLogger.debug('Store save error exception: $e');
+      throw Exception('Failed to save to database: ${e.toString()}');
     }
   }
 

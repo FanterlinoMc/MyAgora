@@ -23,7 +23,7 @@ When you create a table, here's what you see:
 │                                             │
 ├─────────────────────────────────────────────┤
 │ QR Code URL:                                │
-│ https://Agora.com/cloudehub/menu... │  ← Full URL (selectable)
+│ https://myagoraz.com/cloudehub/menu... │  ← Full URL (selectable)
 └─────────────────────────────────────────────┘
 ```
 

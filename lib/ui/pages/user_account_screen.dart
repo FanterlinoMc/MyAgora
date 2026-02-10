@@ -8,6 +8,7 @@ import '../../Widgets/state_builders.dart';
 import '../../Widgets/spacing.dart';
 import '../../Widgets/card.dart';
 import '../../helpers/error_mapper.dart';
+import '../../helpers/snackbar_helper.dart';
 
 /// Improved user profile and account settings screen
 class UserAccountScreen extends ConsumerStatefulWidget {
@@ -66,27 +67,11 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
       final success = await authNotifier.switchRole();
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(Icons.check_circle_rounded, color: Colors.white),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    success
-                        ? 'Role switched successfully!'
-                        : 'Failed to switch role',
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: success ? Colors.green : Colors.red,
-            behavior: SnackBarBehavior.floating,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        );
+        if (success) {
+          SnackBarHelper.success(context, 'Role switched successfully!');
+        } else {
+          SnackBarHelper.error(context, 'Failed to switch role');
+        }
 
         if (success) {
           // Refresh the page to show updated role
@@ -99,12 +84,7 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        SnackBarHelper.error(context, 'Error: $e');
       }
     } finally {
       if (mounted) {
@@ -148,15 +128,7 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
       await authNotifier.signOut();
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Signed out successfully'),
-            backgroundColor: Colors.green,
-            behavior: SnackBarBehavior.floating,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        );
+        SnackBarHelper.success(context, 'Signed out successfully');
 
         Future.delayed(const Duration(milliseconds: 500), () {
           if (mounted) {
@@ -166,12 +138,7 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        SnackBarHelper.error(context, 'Error: $e');
       }
     }
   }

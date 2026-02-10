@@ -11,6 +11,7 @@ import '../Widgets/tab.dart'; // Contains MyTab
 import '../Widgets/navigation_bar.dart'; // Contains NaviBar
 
 import 'pages/onboarding_business_setup_screen.dart';
+import '../helpers/splash_screen.dart'; // Import Splash Screen
 
 /// AppGate is the top-level controller for the application's view state.
 /// It enforces the routing rules based on authentication and onboarding state
@@ -27,6 +28,17 @@ class _AppGateState extends ConsumerState<AppGate> {
 
   @override
   Widget build(BuildContext context) {
+    if (!kIsWeb) {
+      final splashShown = ref.watch(splashShownProvider);
+      if (!splashShown) {
+        return MyCustomSplashScreen(
+          onFinish: () {
+            ref.read(splashShownProvider.notifier).state = true;
+          },
+        );
+      }
+    }
+
     final onboardingStep = ref.watch(onboardingStateProvider);
 
     // Track loading time for timeout detection
@@ -87,8 +99,7 @@ class _AppGateState extends ConsumerState<AppGate> {
       case AppOnboardingStep.needsStoreProfileSetup:
         return const OnboardingBusinessSetupScreen();
       case AppOnboardingStep.completed:
-        // Use top-tab layout for Web/Desktop and bottom-navy layout for Mobile
-        return kIsWeb ? const MyTab() : const NaviBar();
+        return _getLandingPage(ref);
       case AppOnboardingStep.error:
         // Show error screen with retry
         return Scaffold(
@@ -144,4 +155,28 @@ class _AppGateState extends ConsumerState<AppGate> {
         );
     }
   }
+}
+
+Widget _getLandingPage(WidgetRef ref) {
+  final roleIntent = ref.watch(appRoleIntentStreamProvider);
+  return roleIntent.when(
+    data: (data) {
+      final isStoreOwner = data?.data()?['isStoreOwner'] == true;
+      if (isStoreOwner) {
+        return const StoreProfile();
+      } else {
+        return const UserProfile();
+      }
+    },
+    loading: () => const Scaffold(
+      body: Center(
+        child: CircularProgressIndicator(),
+      ),
+    ),
+    error: (e, s) => const Scaffold(
+      body: Center(
+        child: Text('Error loading profile'),
+      ),
+    ),
+  );
 }

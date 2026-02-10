@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:rxdart/rxdart.dart';
 
 class FirestoreStatsRepository {
   final FirebaseFirestore _db;
@@ -112,22 +113,44 @@ class FirestoreStatsRepository {
       });
 
   // Products
-  Stream<int> totalProducts() =>
-      _db.collectionGroup('product').snapshots().map((s) => s.docs.length);
-  Stream<int> newProductsSince(DateTime from) => _db
-      .collectionGroup('product')
-      .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(from))
-      .snapshots()
-      .map((s) => s.docs.length);
-  Stream<Map<String, int>> productsByCategory() =>
-      _db.collectionGroup('product').snapshots().map((s) {
+  Stream<int> totalProducts() {
+    return Rx.combineLatest2(
+      _db.collection('delivery_products').snapshots(),
+      _db.collection('in_store_products').snapshots(),
+      (a, b) => a.docs.length + b.docs.length,
+    );
+  }
+
+  Stream<int> newProductsSince(DateTime from) {
+    final start = Timestamp.fromDate(from);
+    return Rx.combineLatest2(
+      _db
+          .collection('delivery_products')
+          .where('createdAt', isGreaterThanOrEqualTo: start)
+          .snapshots(),
+      _db
+          .collection('in_store_products')
+          .where('createdAt', isGreaterThanOrEqualTo: start)
+          .snapshots(),
+      (a, b) => a.docs.length + b.docs.length,
+    );
+  }
+
+  Stream<Map<String, int>> productsByCategory() {
+    return Rx.combineLatest2(
+      _db.collection('delivery_products').snapshots(),
+      _db.collection('in_store_products').snapshots(),
+      (a, b) {
         final Map<String, int> m = {};
-        for (final d in s.docs) {
+        for (final d in [...a.docs, ...b.docs]) {
           final cat = (d.data()['productType'] as String?) ?? 'Other';
           m[cat] = (m[cat] ?? 0) + 1;
         }
         return m;
-      });
+      },
+    );
+  }
+
   Stream<List<MapEntry<String, int>>> mostSoldProducts({int limit = 10}) =>
       _ordersCG.snapshots().map((s) {
         final Map<String, int> counts = {};
@@ -163,12 +186,13 @@ class FirestoreStatsRepository {
   Stream<Map<String, int>> overviewCounts() async* {
     final stores = await _db.collection('Stores').get();
     final users = await _db.collection('User').get();
-    final products = await _db.collectionGroup('product').get();
+    final deliveryProducts = await _db.collection('delivery_products').get();
+    final inStoreProducts = await _db.collection('in_store_products').get();
     final orders = await _db.collectionGroup('StoreOrders').get();
     yield {
       'stores': stores.size,
       'users': users.size,
-      'products': products.size,
+      'products': deliveryProducts.size + inStoreProducts.size,
       'orders': orders.size,
     };
   }

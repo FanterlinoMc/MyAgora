@@ -9,10 +9,12 @@ import '../../../../Widgets/spacing.dart';
 
 import '../../../../Data/fire_store_streams.dart';
 import '../../../../Data/firestore_service.dart';
+import 'dart:ui';
 import '../../../../Widgets/text_styles.dart';
 import '../../../../helpers/change_notifiiers.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../helpers/streams_providers.dart';
+import '../../../../helpers/text_normalizer.dart';
 
 class ProductGrid extends ConsumerWidget {
   final List<DocumentSnapshot> products;
@@ -20,6 +22,7 @@ class ProductGrid extends ConsumerWidget {
   final RangeValues? priceRange;
   final String? selectedLocation;
   final String? selectedSort;
+  final String? selectedCategory;
 
   const ProductGrid({
     super.key,
@@ -28,6 +31,7 @@ class ProductGrid extends ConsumerWidget {
     this.priceRange,
     this.selectedLocation,
     this.selectedSort,
+    this.selectedCategory,
   });
 
   @override
@@ -66,8 +70,19 @@ class ProductGrid extends ConsumerWidget {
 
       // Apply location filter (client-side) with normalized comparison
       if (selectedLocation != null && selectedLocation != 'All') {
-        final normalizedCity = _toTitleCase(city);
+        final normalizedCity = TextNormalizer.toTitleCase(city);
         if (normalizedCity != selectedLocation) {
+          return false;
+        }
+      }
+
+      // Apply category filter (client-side) with normalization
+      if (selectedCategory != null && selectedCategory != 'All') {
+        final productCat =
+            TextNormalizer.toTitleCase(data['productType']?.toString() ?? '');
+        final storeCat =
+            TextNormalizer.toTitleCase(data['storeCategory']?.toString() ?? '');
+        if (productCat != selectedCategory && storeCat != selectedCategory) {
           return false;
         }
       }
@@ -131,7 +146,6 @@ class ProductGrid extends ConsumerWidget {
       BuildContext context, DocumentSnapshot doc, WidgetRef ref) {
     final data = doc.data() as Map<String, dynamic>;
     final size = MediaQuery.of(context).size;
-    // Handle type conversion safely for different data types
     final photoUrl = data['photoUrl']?.toString() ?? '';
     final productName = data['name']?.toString() ?? '';
     final storeName = data['storeName']?.toString() ?? '';
@@ -139,13 +153,14 @@ class ProductGrid extends ConsumerWidget {
     final storeId = data['storeId']?.toString() ?? '';
     final productId = data['productId']?.toString() ?? '';
 
-    // Create unique hero tag by combining photoUrl and productId
     final uniqueHeroTag = '${photoUrl}_${productId}_${doc.id}';
 
     final theme = Theme.of(context);
     final onSurface = theme.colorScheme.onSurface;
+    final primary = theme.colorScheme.primary;
+
     return Padding(
-      padding: const EdgeInsets.all(8.0),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
       child: CloudCard(
         onTap: () {
           final router = ref.read(cacheState);
@@ -157,170 +172,202 @@ class ProductGrid extends ConsumerWidget {
           }
         },
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Product Image with Offer Badge Overlay
+            // Image Section with Overlays
             Expanded(
-              flex: _getImageFlex(size.width),
+              flex: 3,
               child: Stack(
+                fit: StackFit.expand,
                 children: [
                   // Product Image
                   Hero(
                     tag: uniqueHeroTag,
-                    child: Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(12)),
-                        image: DecorationImage(
-                          image: ExtendedNetworkImageProvider(
-                            photoUrl,
-                            cache: true,
-                          ),
-                          fit: BoxFit.cover,
-                        ),
+                    child: ClipRRect(
+                      borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(AppRadius.large)),
+                      child: ExtendedImage.network(
+                        photoUrl,
+                        cache: true,
+                        fit: BoxFit.cover,
                       ),
                     ),
                   ),
-                  // Enhanced Offer Badge Overlay
+
+                  // Glassmorphism Offer Badge
                   if (data['hasOffer'] == true &&
                       (data['offerText']?.toString().isNotEmpty ?? false))
                     Positioned(
-                      top: 5,
-                      left: 5,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 3),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              theme.colorScheme.error,
-                              theme.colorScheme.error.withOpacity(0.8),
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(8),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.2),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.local_offer_rounded,
-                              color: theme.colorScheme.onError,
-                              size: _getOfferIconSize(size.width),
-                            ),
-                            const SizedBox(width: 2),
-                            Text(
-                              data['offerText']?.toString() ?? '',
-                              style: TextStyle(
-                                color: theme.colorScheme.onError,
-                                fontSize: _getOfferFontSize(size.width),
-                                fontWeight: FontWeight.bold,
+                      top: 8,
+                      left: 8,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(AppRadius.small),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.error.withOpacity(0.85),
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.small),
+                              border: Border.all(
+                                color: Colors.white.withOpacity(0.2),
+                                width: 0.5,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
-                          ],
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.local_offer_rounded,
+                                  color: Colors.white,
+                                  size: 10,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  data['offerText']?.toString().toUpperCase() ??
+                                      '',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
+
+                  // Favorite Button Overlay
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.2),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.favorite_border_rounded,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
-            // const Spacer(),
-            // Product Details
+
+            // Content Section
             Expanded(
-              flex: _getContentFlex(size.width),
+              flex: 2,
               child: Padding(
-                padding: const EdgeInsets.all(8.0),
+                padding: const EdgeInsets.all(10.0),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    // Product Name - Fixed height
-                    SizedBox(
-                      height: 20,
-                      child: Text(
-                        productName,
-                        style: cardTitle.copyWith(
-                          color: onSurface,
-                          fontSize: _getProductNameFontSize(size.width),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-
-                    const SizedBox(height: 4),
-
-                    // Store Name - Fixed height
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.center,
+                    // Product Name and Store
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.store_rounded,
-                          size: _getIconSize(size.width),
-                          color: theme.colorScheme.secondary,
-                        ),
-                        const SizedBox(width: 4),
                         Text(
-                          storeName,
-                          style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.copyWith(
-                                    color: theme.colorScheme.secondary,
-                                    fontWeight: FontWeight.w500,
-                                    fontSize: _getStoreNameFontSize(size.width),
-                                  ) ??
-                              bodySmall.copyWith(
-                                color: theme.colorScheme.secondary,
-                                fontSize: _getStoreNameFontSize(size.width),
-                              ),
+                          productName,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: onSurface,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            height: 1.2,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.store_rounded,
+                              size: 12,
+                              color: onSurface.withOpacity(0.4),
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                storeName,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: onSurface.withOpacity(0.5),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
 
-                    const SizedBox(height: 8),
-
-                    // Price and Add to Cart - Fixed layout
-
-                    Expanded(
-                      child: Text(
-                        '$price ${ref.l((localizations) => localizations.egp ?? 'EGP')}',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: theme.colorScheme.primary,
-                                  fontSize: _getPriceFontSize(size.width),
-                                ) ??
-                            bodyMedium.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: theme.colorScheme.primary,
-                              fontSize: _getPriceFontSize(size.width),
+                    // Price and Add Button
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(
+                              price,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: primary,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 15,
+                              ),
                             ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    CloudButton(
-                      width: double.infinity,
-                      name: ref.l(
-                          (localizations) => localizations.addToCart ?? 'Add'),
-                      onPressed: () {
-                        _handleAddToCart(context, doc, ref);
-                      },
+                            const SizedBox(width: 2),
+                            Text(
+                              ref.l((localizations) =>
+                                  localizations.egp ?? 'EGP'),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: primary.withOpacity(0.8),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 9,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        // Icon-style Add to Cart Button
+                        GestureDetector(
+                          onTap: () => _handleAddToCart(context, doc, ref),
+                          child: Container(
+                            height: 34,
+                            width: 34,
+                            decoration: BoxDecoration(
+                              color: primary,
+                              borderRadius: BorderRadius.circular(12),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: primary.withOpacity(0.3),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.add_rounded,
+                              color: Colors.white,
+                              size: 22,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -375,7 +422,7 @@ class ProductGrid extends ConsumerWidget {
                 children: [
                   Icon(
                     Icons.shopping_cart_rounded,
-                    color: theme.colorScheme.onPrimary,
+                    color: theme.colorScheme.onSurface,
                     size: AppIconSize.medium,
                   ),
                   Positioned(
@@ -414,7 +461,7 @@ class ProductGrid extends ConsumerWidget {
                     Text(
                       'Item added to cart',
                       style: TextStyle(
-                        color: theme.colorScheme.onPrimary,
+                        color: theme.colorScheme.onSurface,
                         fontWeight: FontWeight.bold,
                         fontSize: 14,
                       ),
@@ -422,7 +469,7 @@ class ProductGrid extends ConsumerWidget {
                     Text(
                       cartNotifier.productName,
                       style: TextStyle(
-                        color: theme.colorScheme.onPrimary.withOpacity(0.8),
+                        color: theme.colorScheme.onSurface.withOpacity(0.8),
                         fontSize: 12,
                       ),
                       maxLines: 1,
@@ -437,7 +484,7 @@ class ProductGrid extends ConsumerWidget {
                 onPressed: () => _showClearCartDialog(context, ref),
                 icon: Icon(
                   Icons.close_rounded,
-                  color: theme.colorScheme.onPrimary,
+                  color: theme.colorScheme.onSurface,
                   size: 20,
                 ),
                 style: IconButton.styleFrom(
@@ -810,53 +857,55 @@ class ProductGrid extends ConsumerWidget {
 // Helper methods for responsive grid configuration
   double _getMaxCrossAxisExtent(double screenWidth) {
     if (screenWidth < 400) {
-      return 333; // Very small screens
+      return 245; // Very small screens
     } else if (screenWidth < 600) {
-      return 270; // Medium phones
+      return 250; // Medium phones
     } else if (screenWidth < 900) {
-      return 265; // Large phones/small tablets
+      return 250; // Large phones/small tablets
     } else if (screenWidth < 1200) {
-      return 265; // Tablets
+      return 250; // Tablets
     } else {
-      return 265; // Desktop
+      return 250; // Desktop
     }
   }
 
   double _getMainAxisSpacing(double screenWidth) {
     if (screenWidth < 400) {
-      return 3.0;
+      return 20.0; // Increased spacing for better visual separation
     } else if (screenWidth < 600) {
-      return 3.0;
+      return 20.0;
     } else if (screenWidth < 900) {
-      return 3.0;
+      return 20.0;
     } else {
-      return 3.0;
+      return 20.0;
     }
   }
 
   double _getCrossAxisSpacing(double screenWidth) {
     if (screenWidth < 400) {
-      return 1.0;
+      return 5.0; // Increased spacing for better card separation
     } else if (screenWidth < 600) {
-      return 1.0;
+      return 5.0;
     } else if (screenWidth < 900) {
-      return 1.0;
+      return 5.0;
     } else {
-      return 1.0;
+      return 5.0;
     }
   }
 
   double _getChildAspectRatio(double screenWidth) {
-    if (screenWidth < 400) {
-      return 0.50; // Improved aspect ratio for small screens
+    if (screenWidth < 300) {
+      return 0.60; // More vertical space for tiny screens
+    } else if (screenWidth < 400) {
+      return 0.65; // Taller cards for very small screens
     } else if (screenWidth < 600) {
-      return 0.52; // Better proportions for medium phones
+      return 0.65;
     } else if (screenWidth < 900) {
-      return 0.58; // Enhanced for large phones/small tablets
+      return 0.92;
     } else if (screenWidth < 1200) {
-      return 0.67; // Consistent for tablets
+      return 0.92;
     } else {
-      return 0.65; // Optimized for desktop
+      return 0.92;
     }
   }
 
@@ -911,13 +960,13 @@ class ProductGrid extends ConsumerWidget {
 
   double _getVerticalSpacing(double screenWidth) {
     if (screenWidth < 400) {
-      return 1.0;
+      return 8.0;
     } else if (screenWidth < 600) {
-      return 2.0;
+      return 8.0;
     } else if (screenWidth < 900) {
-      return 2.0;
+      return 8.0;
     } else {
-      return 2.0;
+      return 8.0;
     }
   }
 
@@ -933,13 +982,13 @@ class ProductGrid extends ConsumerWidget {
 
   double _getButtonHeight(double screenWidth) {
     if (screenWidth < 400) {
-      return 22.0;
+      return 12.0;
     } else if (screenWidth < 600) {
-      return 26.0;
+      return 16.0;
     } else if (screenWidth < 900) {
-      return 26.0;
+      return 16.0;
     } else {
-      return 26.0;
+      return 16.0;
     }
   }
 
@@ -980,21 +1029,21 @@ class ProductGrid extends ConsumerWidget {
 // Helper methods for flex values
   int _getImageFlex(double screenWidth) {
     if (screenWidth < 400) {
-      return 4; // Improved image-to-content ratio
+      return 8; // Improved image-to-content ratio
     } else if (screenWidth < 600) {
-      return 5;
+      return 8;
     } else if (screenWidth < 900) {
-      return 6;
+      return 9;
     } else {
-      return 6; // Consistent image space
+      return 9; // Consistent image space
     }
   }
 
   int _getContentFlex(double screenWidth) {
     if (screenWidth < 400) {
-      return 3; // More space for content on small screens
+      return 4; // More space for content on small screens
     } else if (screenWidth < 600) {
-      return 3;
+      return 4;
     } else if (screenWidth < 900) {
       return 4;
     } else {
@@ -1073,19 +1122,5 @@ class ProductGrid extends ConsumerWidget {
       default:
         return products;
     }
-  }
-
-// Helper method to convert text to title case
-  String _toTitleCase(String text) {
-    if (text.isEmpty) return text;
-
-    // Split by spaces and capitalize each word
-    final words = text.toLowerCase().split(' ');
-    final titleCaseWords = words.map((word) {
-      if (word.isEmpty) return word;
-      return word[0].toUpperCase() + word.substring(1);
-    }).toList();
-
-    return titleCaseWords.join(' ');
   }
 }

@@ -137,7 +137,7 @@ class Categories extends StatelessWidget {
                                         color: Theme.of(context)
                                             .colorScheme
                                             .onSurface
-                                            .withValues(alpha: 0.6)),
+                                            .withOpacity(0.6)),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),

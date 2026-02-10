@@ -35,8 +35,8 @@ class ProductSuggestion extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final products = ref.watch(getRandomProduct);
     return products.when(
-      data: (snapshot) => _ProductList(
-        snapshot: snapshot,
+      data: (docs) => _ProductList(
+        docs: docs,
         scrollDirection: scrollDirection ?? Axis.vertical,
         giredCount: girdCount,
         aspectRatio: aspectRatio,
@@ -71,13 +71,13 @@ class ProductSuggestion extends ConsumerWidget {
 }
 
 class _ProductList extends StatelessWidget {
-  final QuerySnapshot snapshot;
+  final List<QueryDocumentSnapshot> docs;
   final Axis scrollDirection;
   final int? giredCount;
   final double? aspectRatio;
 
   const _ProductList({
-    required this.snapshot,
+    required this.docs,
     required this.scrollDirection,
     this.giredCount,
     this.aspectRatio,
@@ -85,7 +85,7 @@ class _ProductList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (snapshot.docs.isEmpty) {
+    if (docs.isEmpty) {
       return buildEmptyState(MediaQuery.of(context).size);
     }
 
@@ -135,9 +135,9 @@ class _ProductList extends StatelessWidget {
           ),
       scrollDirection: scrollDirection,
       physics: const BouncingScrollPhysics(),
-      itemCount: snapshot.docs.length,
+      itemCount: docs.length,
       itemBuilder: (context, index) => _ProductCard(
-        document: snapshot.docs[index],
+        document: docs[index],
         index: index,
         width: isHorizontal ? 120 : kFixedCardWidth,
         height: isHorizontal ? 220 : 220,

@@ -31,56 +31,28 @@ class StoreProfile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Consumer(builder: (context, ref, child) {
-      final authState = ref.watch(authStateProvider);
+      final storeDocAsync = ref.watch(appStoreStreamProvider);
 
-      return AsyncValueBuilder<auth.User?>(
-        value: authState,
-        data: (user) {
-          if (user == null) {
-            return Scaffold(
-              body: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      ref.l((localizations) =>
-                          localizations.authenticationRequired),
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: () => context.go('/login'),
-                      child:
-                          Text(ref.l((localizations) => localizations.signIn)),
-                    ),
-                  ],
-                ),
-              ),
+      return Scaffold(
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        body: AsyncValueBuilder<DocumentSnapshot<Map<String, dynamic>>?>(
+          value: storeDocAsync,
+          data: (doc) {
+            if (doc == null || !doc.exists) {
+              return const AddBusiness();
+            }
+            return _ProfileContent(
+              storeData: doc,
+              clowdlink: ref.read(clowdLink),
             );
-          }
-
-          final storeDocAsync = ref.watch(appStoreStreamProvider);
-
-          return AsyncValueBuilder<DocumentSnapshot?>(
-            value: storeDocAsync,
-            data: (doc) {
-              if (doc == null || !doc.exists) {
-                return const AddBusiness();
-              }
-              return _ProfileContent(
-                storeData: doc,
-                clowdlink: ref.read(clowdLink),
-              );
-            },
-            error: (error, stack) => ErrorRetryWidget(
-              message: ErrorMapper.mapFirebaseException(error),
-              onRetry: () => ref.invalidate(appStoreStreamProvider),
-            ),
-          );
-        },
-        error: (error, stack) => ErrorRetryWidget(
-          message: ErrorMapper.mapFirebaseException(error),
-          onRetry: () => ref.refresh(authStateProvider),
+          },
+          loading: () => const Center(
+            child: CircularProgressIndicator(),
+          ),
+          error: (error, stack) => ErrorRetryWidget(
+            message: ErrorMapper.mapFirebaseException(error),
+            onRetry: () => ref.invalidate(appStoreStreamProvider),
+          ),
         ),
       );
     });
@@ -260,7 +232,7 @@ class _ProfileContentState extends ConsumerState<_ProfileContent>
                   ],
                 ),
                 // Products tab
-                ProductRow(), // <-- This is all you need!
+                ProductRow(storeData: store), // <-- Pass the store data!
               ],
             ),
           ),

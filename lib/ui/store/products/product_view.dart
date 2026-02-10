@@ -29,8 +29,8 @@ class ProductView extends ConsumerWidget {
                 .l((localizations) => localizations.shopSmart ?? 'Shop Smart')),
           ),
           products.when(
-            data: (QuerySnapshot value) {
-              if (value.docs.isEmpty) {
+            data: (docs) {
+              if (docs.isEmpty) {
                 return SliverToBoxAdapter(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.center,
@@ -38,11 +38,6 @@ class ProductView extends ConsumerWidget {
                       const SizedBox(height: 250),
                       Text(ref.l((localizations) =>
                           localizations.noStores ?? 'No stores')),
-                      // CloudButton(
-                      // name: 'add Product',
-                      // isPrimary: true,
-                      // onPressed: () => context.push('/AddProduct'),
-                      // ),
                     ],
                   ),
                 );
@@ -61,10 +56,10 @@ class ProductView extends ConsumerWidget {
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (BuildContext context, int index) {
-                    final doc = value.docs[index];
+                    final doc = docs[index];
                     return _ProductCard(document: doc);
                   },
-                  childCount: value.docs.length,
+                  childCount: docs.length,
                 ),
               );
             },

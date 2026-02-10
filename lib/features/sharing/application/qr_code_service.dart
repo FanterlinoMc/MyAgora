@@ -27,12 +27,22 @@ class QRCodeService {
   /// Save image bytes to temporary file and share using platform share sheet.
   Future<void> shareQr(String data, {String? subject}) async {
     final bytes = await generateQrPngBytes(data, size: 800);
-    final tmp = await getTemporaryDirectory();
-    final file =
-        File('${tmp.path}/qr_${DateTime.now().millisecondsSinceEpoch}.png');
-    await file.writeAsBytes(bytes, flush: true);
-    await Share.shareXFiles([XFile(file.path)],
-        text: data, subject: subject ?? '');
+
+    if (kIsWeb) {
+      final xFile = XFile.fromData(
+        bytes,
+        name: 'qr_code.png',
+        mimeType: 'image/png',
+      );
+      await Share.shareXFiles([xFile], text: data, subject: subject ?? '');
+    } else {
+      final tmp = await getTemporaryDirectory();
+      final file =
+          File('${tmp.path}/qr_${DateTime.now().millisecondsSinceEpoch}.png');
+      await file.writeAsBytes(bytes, flush: true);
+      await Share.shareXFiles([XFile(file.path)],
+          text: data, subject: subject ?? '');
+    }
   }
 
   /// Save QR code image to device storage.
@@ -52,29 +62,23 @@ class QRCodeService {
   }
 
   Future<String> _saveQrCodeWeb(Uint8List bytes, String fileName) async {
-    // For web, create a blob URL and trigger download
+    // For web, use XFile.fromData which is supported without a temporary file
     try {
-      // Create a temporary file
-      final tmp = await getTemporaryDirectory();
-      final file = File('${tmp.path}/$fileName');
-      await file.writeAsBytes(bytes, flush: true);
+      final xFile = XFile.fromData(
+        bytes,
+        name: fileName,
+        mimeType: 'image/png',
+      );
 
       // Use share_plus which will trigger browser download on web
       await Share.shareXFiles(
-        [XFile(file.path, mimeType: 'image/png')],
+        [xFile],
         text: 'QR Code: $fileName',
       );
 
-      return file.path;
+      return 'web_download_triggered';
     } catch (e) {
-      // If share fails, try alternative approach
-      try {
-        // Alternative: use html package for direct download (if available)
-        // For now, just throw the original error
-        throw Exception('Failed to save QR code on web: $e');
-      } catch (e2) {
-        throw Exception('Failed to save QR code on web: $e');
-      }
+      throw Exception('Failed to save QR code on web: $e');
     }
   }
 

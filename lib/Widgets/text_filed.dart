@@ -17,9 +17,12 @@ class MyTextfiled extends StatefulWidget {
   final ValueChanged<String>? onFieldSubmitted;
   final bool autofocus;
   final double? width;
-  final String Function(String?)? validator;
+  final String? Function(String?)? validator;
   final IconData? prefixIcon;
   final Iterable<String>? autofillHints;
+  final String? helperText; // Persistent guidance
+  final bool isValid; // To show "Looks good" state
+
   const MyTextfiled({
     super.key,
     required this.labelText,
@@ -39,6 +42,8 @@ class MyTextfiled extends StatefulWidget {
     this.color,
     this.prefixIcon,
     this.autofillHints,
+    this.helperText,
+    this.isValid = false,
   });
 
   @override
@@ -46,6 +51,20 @@ class MyTextfiled extends StatefulWidget {
 }
 
 class _MyTextfiledState extends State<MyTextfiled> {
+  bool _isFocused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.focusNode?.addListener(_onFocusChange);
+  }
+
+  void _onFocusChange() {
+    setState(() {
+      _isFocused = widget.focusNode?.hasFocus ?? false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -56,16 +75,39 @@ class _MyTextfiledState extends State<MyTextfiled> {
         return SizedBox(
           width: widget.width ?? 550,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  widget.labelText,
-                  style: labelMedium.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: cs.onSurface.withValues(alpha: 0.8),
-                  ),
+                Row(
+                  children: [
+                    Text(
+                      widget.labelText,
+                      style: labelMedium.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: _isFocused
+                            ? cs.primary
+                            : cs.onSurface.withOpacity(0.8),
+                      ),
+                    ),
+                    const Spacer(),
+                    if (widget.isValid)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 300),
+                        child: Row(
+                          children: [
+                            Icon(Icons.check_circle_rounded,
+                                size: 14, color: cs.secondary),
+                            const SizedBox(width: 4),
+                            Text(
+                              "Looking good",
+                              style: bodySmall.copyWith(
+                                  color: cs.secondary, fontSize: 10),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 TextFormField(
@@ -90,18 +132,31 @@ class _MyTextfiledState extends State<MyTextfiled> {
                   decoration: InputDecoration(
                     hintText: widget.hintText,
                     hintStyle: bodyMedium.copyWith(
-                        color: cs.onSurface.withValues(alpha: 0.3)),
+                        color: cs.onSurface.withOpacity(0.3)),
                     prefixIcon: widget.prefixIcon != null
-                        ? Icon(widget.prefixIcon,
-                            size: 20,
-                            color: cs.onSurface.withValues(alpha: 0.5))
+                        ? AnimatedContainer(
+                            duration: const Duration(milliseconds: 300),
+                            child: Icon(widget.prefixIcon,
+                                size: 20,
+                                color: _isFocused
+                                    ? cs.primary
+                                    : cs.onSurface.withOpacity(0.4)),
+                          )
                         : null,
                     filled: true,
-                    fillColor: cs.surfaceVariant.withValues(alpha: 0.2),
-                    counterText: "", // Hide character counter for cleaner look
+                    fillColor: _isFocused
+                        ? cs.primary.withOpacity(0.03)
+                        : cs.surfaceVariant.withOpacity(0.2),
+                    counterText: "",
                     contentPadding: const EdgeInsets.symmetric(
                         horizontal: 20, vertical: 16),
-                    errorStyle: bodySmall.copyWith(color: cs.error),
+                    helperText: widget.helperText,
+                    helperStyle: bodySmall.copyWith(
+                        color: cs.onSurface.withOpacity(0.5)),
+                    errorStyle: bodySmall.copyWith(
+                      color: cs.error.withOpacity(0.8),
+                      fontWeight: FontWeight.w500,
+                    ),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
                       borderSide: BorderSide.none,
@@ -109,7 +164,7 @@ class _MyTextfiledState extends State<MyTextfiled> {
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
                       borderSide: BorderSide(
-                        color: cs.outlineVariant.withValues(alpha: 0.3),
+                        color: cs.outlineVariant.withOpacity(0.3),
                       ),
                     ),
                     focusedBorder: OutlineInputBorder(
@@ -118,7 +173,12 @@ class _MyTextfiledState extends State<MyTextfiled> {
                     ),
                     errorBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
-                      borderSide: BorderSide(color: cs.error),
+                      borderSide:
+                          BorderSide(color: cs.error.withOpacity(0.5)),
+                    ),
+                    focusedErrorBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      borderSide: BorderSide(color: cs.error, width: 2),
                     ),
                   ),
                 ),

@@ -111,19 +111,19 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
 
               // Products
               Expanded(
-                child: AsyncValueBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                child: AsyncValueBuilder<
+                    List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
                   value: productsAsync,
-                  data: (snapshot) {
-                    if (snapshot.docs.isEmpty) {
+                  data: (docs) {
+                    if (docs.isEmpty) {
                       return Center(
                         child: EmptyStates.noFeedPosts(context),
                       );
                     }
 
                     // Apply client-side search filtering (case-insensitive substring match)
-                    // Note: We also do this even if server-side filtering is partially implemented
                     final query = searchQuery.toLowerCase();
-                    final filteredDocs = snapshot.docs.where((doc) {
+                    final filteredDocs = docs.where((doc) {
                       try {
                         final data = doc.data();
                         final name =
@@ -139,16 +139,13 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
                       );
                     }
 
-                    // if (filteredDocs.isEmpty) {
-                    //   return _buildEmptyState();
-                    // }
-
                     return ProductGrid(
                       products: filteredDocs,
                       ref: ref,
                       priceRange: ref.watch(discoveryPriceRangeProvider),
                       selectedLocation: ref.watch(discoveryLocationProvider),
                       selectedSort: ref.watch(discoverySortProvider),
+                      selectedCategory: ref.watch(discoveryCategoryProvider),
                     );
                   },
                   error: (error, stack) => EmptyStates.noFeedPosts(
@@ -297,19 +294,5 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
       context,
       query: searchQuery.isNotEmpty ? searchQuery : null,
     );
-  }
-
-  // Helper method to convert text to title case
-  String _toTitleCase(String text) {
-    if (text.isEmpty) return text;
-
-    // Split by spaces and capitalize each word
-    final words = text.toLowerCase().split(' ');
-    final titleCaseWords = words.map((word) {
-      if (word.isEmpty) return word;
-      return word[0].toUpperCase() + word.substring(1);
-    }).toList();
-
-    return titleCaseWords.join(' ');
   }
 }

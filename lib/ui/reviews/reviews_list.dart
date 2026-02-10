@@ -2,6 +2,7 @@ import 'package:Myagoraz/Widgets/card.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../Models/review.dart';
@@ -19,373 +20,483 @@ class ReviewsListPage extends ConsumerStatefulWidget {
 
 class _ReviewsListPageState extends ConsumerState<ReviewsListPage> {
   String sort = 'best';
-  final Map<String, Review> _optimisticReviews = {};
-  final Map<String, Map<String, int>> _optimisticReactionDeltas = {};
-  final Map<String, String?> _optimisticMyReaction = {};
+  String? filterStar;
 
   @override
   Widget build(BuildContext context) {
-    final reviewsRaw =
-        ref.watch(storeReviewsProvider(widget.storeId)).value ?? [];
-    // apply client-side sorting
-    final reviews = List.of(reviewsRaw);
-    if (sort == 'best') {
-      reviews.sort((a, b) => b.rating.compareTo(a.rating));
-    } else if (sort == 'helpful') {
-      reviews.sort((a, b) => b.helpfulCount.compareTo(a.helpfulCount));
-    } else if (sort == 'newest') {
-      reviews.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    } else if (sort == 'lowest') {
-      reviews.sort((a, b) => a.rating.compareTo(b.rating));
-    }
+    final reviewsAsync = ref.watch(storeReviewsProvider(widget.storeId));
 
-    // Empty state
-    if (reviews.isEmpty) {
-      return Center(
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(Icons.rate_review, size: 64, color: Colors.grey.shade300),
-          const SizedBox(height: 16),
-          Text('No reviews yet',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge!
-                  .copyWith(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          Text('Be the first to share your experience',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium!
-                  .copyWith(color: Colors.grey.shade600))
-        ]),
-      );
-    }
+    return reviewsAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (err, _) => Center(child: Text('Error: $err')),
+      data: (reviewsRaw) {
+        // Apply client-side sorting and filtering for star
+        Iterable<Review> filtered = reviewsRaw;
+        if (filterStar != null) {
+          filtered =
+              filtered.where((r) => r.rating == int.tryParse(filterStar!));
+        }
 
-    return CustomScrollView(slivers: [
-      SliverToBoxAdapter(
-          child: StoreReviewsOverview(
-              storeId: widget.storeId, onBarTap: (s) => _applyFilterByStar(s))),
-      SliverToBoxAdapter(child: _buildSortTabs()),
-      SliverList(
-        delegate: SliverChildBuilderDelegate((context, index) {
-          final r = reviews[index];
-          final displayed = _optimisticReviews[r.id] ?? r;
+        final reviewsL = filtered.toList();
 
-          return Consumer(builder: (context, ref, _) {
-            final reactionsAsync = ref
-                .watch(reviewReactionsProvider((widget.storeId, displayed.id)));
-            final backendList = reactionsAsync.maybeWhen(
-                data: (d) => d, orElse: () => <dynamic>[]);
-            final Map<String, int> counts = {
-              'helpful': 0,
-              'love': 0,
-              'angry': 0,
-              'confusing': 0,
-            };
-            String? myType;
-            for (final rep in backendList) {
-              counts[rep.type] = (counts[rep.type] ?? 0) + 1;
-              final user = FirebaseAuth.instance.currentUser;
-              if (user != null && rep.userId == user.uid) myType = rep.type;
-            }
+        // Sorting logic
+        if (sort == 'best') {
+          reviewsL.sort((a, b) => b.rating.compareTo(a.rating));
+        } else if (sort == 'helpful') {
+          reviewsL.sort((a, b) => b.helpfulCount.compareTo(a.helpfulCount));
+        } else if (sort == 'newest') {
+          reviewsL.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        } else if (sort == 'lowest') {
+          reviewsL.sort((a, b) => a.rating.compareTo(b.rating));
+        }
 
-            // apply optimistic deltas per-review
-            final localDeltas = _optimisticReactionDeltas[displayed.id] ?? {};
-            final effectiveCounts = Map<String, int>.from(counts);
-            localDeltas.forEach((k, v) {
-              effectiveCounts[k] = (effectiveCounts[k] ?? 0) + v;
-              if (effectiveCounts[k]! < 0) effectiveCounts[k] = 0;
-            });
-
-            return Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8),
-              child: CloudCard(
-                child: Padding(
-                  padding: const EdgeInsets.all(12.0),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              CircleAvatar(
-                                radius: 20,
-                                backgroundColor: Colors.grey.shade200,
-                                backgroundImage: (displayed.photoUrl != null &&
-                                        displayed.photoUrl!.isNotEmpty)
-                                    ? NetworkImage(displayed.photoUrl!)
-                                    : null,
-                                child: (displayed.photoUrl == null ||
-                                        displayed.photoUrl!.isEmpty)
-                                    ? Icon(Icons.person,
-                                        color: Colors.grey.shade600)
-                                    : null,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Expanded(
-                                          child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                    displayed.displayName ??
-                                                        displayed.userId ??
-                                                        'Anonymous',
-                                                    style: Theme.of(context)
-                                                        .textTheme
-                                                        .titleMedium!
-                                                        .copyWith(
-                                                            fontWeight:
-                                                                FontWeight
-                                                                    .w700),
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis),
-                                              ]),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          '${displayed.createdAt.month}/${displayed.createdAt.day}/${displayed.createdAt.year}',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall!
-                                              .copyWith(color: Colors.grey),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Row(
-                                        children: List.generate(5, (i) {
-                                      return Icon(
-                                        i < displayed.rating
-                                            ? Icons.star
-                                            : Icons.star_border,
-                                        color: i < displayed.rating
-                                            ? Colors.red
-                                            : Colors.grey.shade300,
-                                        size: 16,
-                                      );
-                                    })),
-                                  ],
-                                ),
-                              ),
-                            ]),
-                        const SizedBox(height: 12),
-                        Text(displayed.text ?? '',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                            maxLines: 4,
-                            overflow: TextOverflow.ellipsis),
-                        const SizedBox(height: 12),
-                        Divider(height: 1, color: Colors.grey.shade200),
-                        const SizedBox(height: 8),
-                        Wrap(spacing: 12, runSpacing: 8, children: [
-                          _reactionButton(
-                              icon: Icons.lightbulb_outline,
-                              label: 'Helpful',
-                              count: effectiveCounts['helpful'] ?? 0,
-                              onTap: () =>
-                                  _onReact(ref, displayed, 'helpful', myType)),
-                          _reactionButton(
-                              icon: Icons.favorite_border,
-                              label: 'Love',
-                              count: effectiveCounts['love'] ?? 0,
-                              onTap: () =>
-                                  _onReact(ref, displayed, 'love', myType)),
-                          _reactionButton(
-                              icon: Icons.sentiment_dissatisfied,
-                              label: 'Oh no',
-                              count: effectiveCounts['confusing'] ?? 0,
-                              onTap: () => _onReact(
-                                  ref, displayed, 'confusing', myType)),
-                        ])
-                      ]),
+        return CustomScrollView(
+          physics: const BouncingScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: StoreReviewsOverview(
+                storeId: widget.storeId,
+                onBarTap: _applyFilterByStar,
+              ),
+            ),
+            SliverToBoxAdapter(child: _buildFilters()),
+            if (reviewsL.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: _buildEmptyState(),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.only(bottom: 24),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) => ReviewCard(
+                      review: reviewsL[index],
+                      storeId: widget.storeId,
+                    ),
+                    childCount: reviewsL.length,
+                  ),
                 ),
               ),
-            );
-          });
-        }, childCount: reviews.length),
-      )
-    ]);
-  }
-
-  Widget _buildSortTabs() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12.0, horizontal: 12),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          SegmentedButton<String>(
-            segments: const <ButtonSegment<String>>[
-              ButtonSegment<String>(value: 'best', label: Text('Best')),
-              ButtonSegment<String>(value: 'helpful', label: Text('Helpful')),
-              ButtonSegment<String>(value: 'newest', label: Text('Newest')),
-              ButtonSegment<String>(value: 'lowest', label: Text('Lowest')),
-            ],
-            selected: <String>{sort},
-            onSelectionChanged: (Set<String> newSelection) {
-              setState(() => sort = newSelection.first);
-            },
-          )
-        ]),
-      ),
+          ],
+        );
+      },
     );
   }
 
-  Widget _tab(String label, String unusedKey) {
-    // Deprecated: use SegmentedButton instead
-    return const SizedBox.shrink();
+  Widget _buildFilters() {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _SortChip(
+                  label: 'Best',
+                  isSelected: sort == 'best',
+                  onSelected: () => setState(() => sort = 'best'),
+                ),
+                const SizedBox(width: 8),
+                _SortChip(
+                  label: 'Helpful',
+                  isSelected: sort == 'helpful',
+                  onSelected: () => setState(() => sort = 'helpful'),
+                ),
+                const SizedBox(width: 8),
+                _SortChip(
+                  label: 'Newest',
+                  isSelected: sort == 'newest',
+                  onSelected: () => setState(() => sort = 'newest'),
+                ),
+                const SizedBox(width: 8),
+                _SortChip(
+                  label: 'Lowest',
+                  isSelected: sort == 'lowest',
+                  onSelected: () => setState(() => sort = 'lowest'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   void _applyFilterByStar(int star) {
-    // UI-only: visual filter state (not touching providers)
-    // Could pass to provider in the future
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Filter by $star stars (UI-only)')));
-  }
-
-  void _onHelpful(Review r) {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Sign in to mark helpful')));
-      return;
-    }
-    // optimistic update: increment locally and revert on failure
-    final prev = _optimisticReviews[r.id] ?? r;
-    final optimistic = prev.copyWith(helpfulCount: prev.helpfulCount + 1);
-    setState(() => _optimisticReviews[r.id] = optimistic);
-    ref
-        .read(reviewActionProvider.notifier)
-        .likeReview(r.storeId, r.id, user.uid)
-        .then((_) {
-      // Invalidate rankings for this store's categories
-      _invalidateRankingForStore(r.storeId);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Marked helpful')));
-    }).catchError((e) {
-      setState(() => _optimisticReviews[r.id] = prev);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Failed to mark helpful: $e')));
+    setState(() {
+      if (filterStar == star.toString()) {
+        filterStar = null;
+      } else {
+        filterStar = star.toString();
+      }
     });
   }
 
-  Future<void> _onReact(
-      WidgetRef ref, Review r, String type, String? backendMyType) async {
+  Widget _buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.rate_review_outlined,
+              size: 64, color: Colors.grey.shade300),
+          const SizedBox(height: 16),
+          Text(
+            'No reviews found',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: Colors.grey.shade400,
+                  fontWeight: FontWeight.bold,
+                ),
+          ),
+          const SizedBox(height: 8),
+          if (filterStar != null)
+            TextButton.icon(
+              onPressed: () => setState(() => filterStar = null),
+              icon: const Icon(Icons.close, size: 16),
+              label: Text('Clear $filterStar star filter'),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SortChip extends StatelessWidget {
+  final String label;
+  final bool isSelected;
+  final VoidCallback onSelected;
+
+  const _SortChip({
+    required this.label,
+    required this.isSelected,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ActionChip(
+      onPressed: onSelected,
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (isSelected) ...[
+            const Icon(Icons.check, size: 14),
+            const SizedBox(width: 4),
+          ],
+          Text(label),
+        ],
+      ),
+      labelStyle: TextStyle(
+        color: isSelected
+            ? theme.colorScheme.onSurface
+            : theme.colorScheme.onSurface.withOpacity(0.7),
+        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        fontSize: 13,
+      ),
+      backgroundColor: isSelected
+          ? theme.colorScheme.onSurface.withOpacity(0.05)
+          : Colors.transparent,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(25),
+        side: BorderSide(
+          color: isSelected
+              ? theme.colorScheme.onSurface.withOpacity(0.4)
+              : theme.colorScheme.outline.withOpacity(0.08),
+        ),
+      ),
+    );
+  }
+}
+
+class ReviewCard extends ConsumerStatefulWidget {
+  final Review review;
+  final String storeId;
+  const ReviewCard({super.key, required this.review, required this.storeId});
+
+  @override
+  ConsumerState<ReviewCard> createState() => _ReviewCardState();
+}
+
+class _ReviewCardState extends ConsumerState<ReviewCard> {
+  String? _optimisticType; // 'helpful', 'love', 'funny', 'none', null
+
+  @override
+  Widget build(BuildContext context) {
+    final reactionsAsync =
+        ref.watch(reviewReactionsProvider((widget.storeId, widget.review.id)));
+
+    return reactionsAsync.maybeWhen(
+      orElse: () => const SizedBox.shrink(),
+      data: (backendReactions) {
+        final Map<String, int> counts = {'helpful': 0, 'love': 0, 'funny': 0};
+        String? backendMyType;
+        final user = FirebaseAuth.instance.currentUser;
+
+        for (final r in backendReactions) {
+          counts[r.type] = (counts[r.type] ?? 0) + 1;
+          if (user != null && r.userId == user.uid) backendMyType = r.type;
+        }
+
+        // --- SMOOTH OPTIMISTIC LOGIC ---
+        // If we have a pending type that matches backend, we are in sync! Clear it.
+        if (_optimisticType != null &&
+            _optimisticType == (backendMyType ?? 'none')) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _optimisticType != null) {
+              setState(() => _optimisticType = null);
+            }
+          });
+        }
+
+        final effectiveMyType = _optimisticType == 'none'
+            ? null
+            : (_optimisticType ?? backendMyType);
+        final effectiveCounts = Map<String, int>.from(counts);
+
+        // Map pending state to visual adjustments if out of sync
+        if (_optimisticType != null &&
+            _optimisticType != (backendMyType ?? 'none')) {
+          if (backendMyType != null) {
+            effectiveCounts[backendMyType] =
+                (effectiveCounts[backendMyType] ?? 1) - 1;
+          }
+          if (_optimisticType != 'none') {
+            effectiveCounts[_optimisticType!] =
+                (effectiveCounts[_optimisticType!] ?? 0) + 1;
+          }
+        }
+        // -------------------------------
+
+        return Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outline.withOpacity(0.05),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.02),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    _buildAvatar(widget.review.photoUrl),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.review.displayName?.isNotEmpty == true
+                                ? widget.review.displayName!
+                                : 'User',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 14),
+                          ),
+                          const SizedBox(height: 2),
+                          Row(
+                            children: [
+                              ...List.generate(5, (i) {
+                                return Icon(
+                                  i < widget.review.rating
+                                      ? Icons.star_rounded
+                                      : Icons.star_outline_rounded,
+                                  color: i < widget.review.rating
+                                      ? const Color(0xFF64B5F6)
+                                      : Colors.grey.shade300,
+                                  size: 16,
+                                );
+                              }),
+                              const SizedBox(width: 8),
+                              Text(
+                                '${widget.review.createdAt.day}/${widget.review.createdAt.month}/${widget.review.createdAt.year}',
+                                style: const TextStyle(
+                                    color: Colors.grey, fontSize: 11),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  widget.review.text,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        height: 1.5,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withOpacity(0.8),
+                      ),
+                ),
+                const SizedBox(height: 16),
+                const Divider(height: 1, thickness: 0.5),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    _ReactionButton(
+                      icon: Icons.lightbulb_outline,
+                      activeIcon: Icons.lightbulb,
+                      label: 'Helpful',
+                      count: effectiveCounts['helpful'] ?? 0,
+                      isActive: effectiveMyType == 'helpful',
+                      onTap: () => _toggleReaction('helpful', backendMyType),
+                    ),
+                    const SizedBox(width: 24),
+                    _ReactionButton(
+                      icon: Icons.favorite_border_rounded,
+                      activeIcon: Icons.favorite_rounded,
+                      label: 'Love',
+                      count: effectiveCounts['love'] ?? 0,
+                      isActive: effectiveMyType == 'love',
+                      onTap: () => _toggleReaction('love', backendMyType),
+                    ),
+                    const SizedBox(width: 24),
+                    _ReactionButton(
+                      icon: Icons.sentiment_satisfied_alt_outlined,
+                      activeIcon: Icons.sentiment_satisfied_alt_rounded,
+                      label: 'Funny',
+                      count: effectiveCounts['funny'] ?? 0,
+                      isActive: effectiveMyType == 'funny',
+                      onTap: () => _toggleReaction('funny', backendMyType),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAvatar(String? url) {
+    final hasUrl = url != null &&
+        url.isNotEmpty &&
+        (url.startsWith('http') || url.startsWith('https'));
+
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: Colors.grey.shade100,
+        shape: BoxShape.circle,
+        image: hasUrl
+            ? DecorationImage(
+                image: NetworkImage(url),
+                fit: BoxFit.cover,
+              )
+            : null,
+      ),
+      child: !hasUrl
+          ? Icon(Icons.person, size: 24, color: Colors.grey.shade400)
+          : null,
+    );
+  }
+
+  Future<void> _toggleReaction(String type, String? backendMyType) async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Sign in to react')));
-      return;
-    }
-    if (_optimisticReactionDeltas[r.id] == null)
-      _optimisticReactionDeltas[r.id] = {};
-    final localDeltas = _optimisticReactionDeltas[r.id]!;
-    final prev = _optimisticMyReaction[r.id] ?? backendMyType;
+    if (user == null) return;
+
+    final currentDesired = _optimisticType ?? backendMyType;
+    final String nextDesired = currentDesired == type ? 'none' : type;
 
     setState(() {
-      // optimistic move: decrement prev (if any) and increment new
-      if (prev != null && prev != type) {
-        localDeltas[prev] = (localDeltas[prev] ?? 0) - 1;
-      }
-      if (prev == type) {
-        // toggle off
-        localDeltas[type] = (localDeltas[type] ?? 0) - 1;
-        _optimisticMyReaction[r.id] = null;
-      } else {
-        localDeltas[type] = (localDeltas[type] ?? 0) + 1;
-        _optimisticMyReaction[r.id] = type;
-      }
+      _optimisticType = nextDesired;
     });
 
     try {
-      // perform replace flow: if prev exists and different, remove then add
       final repo = ref.read(reviewRepositoryProvider);
-      if (prev != null && prev != type) {
-        try {
-          await repo.removeReaction(r.storeId, r.id, user.uid);
-        } catch (_) {}
-        try {
-          await repo.addReaction(r.storeId, r.id, user.uid, type);
-        } catch (_) {}
-      } else if (prev == type) {
-        try {
-          await ref
-              .read(reviewRepositoryProvider)
-              .removeReaction(r.storeId, r.id, user.uid);
-        } catch (_) {}
-      } else {
-        try {
-          await repo.addReaction(r.storeId, r.id, user.uid, type);
-        } catch (_) {}
+      if (backendMyType != null) {
+        await repo.removeReaction(widget.storeId, widget.review.id, user.uid);
       }
-    } finally {
-      // clear local optimistic deltas so upstream provider data shows
-      setState(() {
-        _optimisticReactionDeltas.remove(r.id);
-        _optimisticMyReaction.remove(r.id);
-      });
-      // Invalidate rankings after reactions
-      _invalidateRankingForStore(r.storeId);
+      if (nextDesired != 'none') {
+        await repo.addReaction(
+            widget.storeId, widget.review.id, user.uid, nextDesired);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _optimisticType = null;
+        });
+      }
     }
   }
+}
 
-  Future<void> _invalidateRankingForStore(String storeId) async {
-    try {
-      final doc = await FirebaseFirestore.instance
-          .collection('stores')
-          .doc(storeId)
-          .get();
-      if (!doc.exists) {
-        // Ranking invalidation removed - undefined providers
-        // ref.read(topStoresRepositoryProvider).invalidateCategory('All');
-        // ref.invalidate(topStoresByCategoryProvider('All'));
-        return;
-      }
-      // Ranking invalidation removed - undefined providers
-      /*
-      final data = doc.data() ?? {};
-      final primary = (data['storeCategory'] ?? data['primaryCategory'] ?? '') as String;
-      final categories = List.from(data['categories'] ?? []);
-      final toInvalidate = <String>{'All'};
-      if (primary.isNotEmpty) toInvalidate.add(primary);
-      for (final c in categories) {
-        if (c is String && c.isNotEmpty) toInvalidate.add(c);
-      }
-      final repo = ref.read(topStoresRepositoryProvider);
-      for (final c in toInvalidate) {
-        try {
-          repo.invalidateCategory(c);
-          ref.invalidate(topStoresByCategoryProvider(c));
-        } catch (_) {}
-      }
-      */
-    } catch (_) {}
-  }
+class _ReactionButton extends StatelessWidget {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final int count;
+  final bool isActive;
+  final VoidCallback onTap;
 
-  Widget _reactionButton(
-      {required IconData icon,
-      required String label,
-      required int count,
-      required VoidCallback onTap}) {
+  const _ReactionButton({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    required this.count,
+    required this.isActive,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const activeColor = Color(0xFF64B5F6);
+    final inactiveColor = Colors.grey.shade600;
+
     return InkWell(
-      onTap: onTap,
-      child: Row(children: [
-        Icon(icon, size: 18, color: Colors.grey.shade600),
-        const SizedBox(width: 6),
-        Text('$count',
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall!
-                .copyWith(color: Colors.grey)),
-      ]),
+      onTap: () {
+        HapticFeedback.lightImpact();
+        onTap();
+      },
+      borderRadius: BorderRadius.circular(20),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+        decoration: BoxDecoration(
+          color: isActive ? activeColor : Colors.grey.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isActive ? activeIcon : icon,
+              size: 18,
+              color: isActive ? Colors.white : inactiveColor,
+            ),
+            if (count > 0) ...[
+              const SizedBox(width: 8),
+              Text(
+                count.toString(),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: isActive ? Colors.white : inactiveColor,
+                  fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

@@ -156,8 +156,12 @@ final rankingStreamProvider =
 
         // Extract photoUrl with proper null safety
         String? photoUrl;
-        final photoUrlField =
-            data['photoUrl'] ?? data['imageUrl'] ?? data['photo'];
+        final photoUrlField = data['photoUrl'] ??
+            data['imageUrl'] ??
+            data['photo'] ??
+            data['profilePhoto'] ??
+            data['logo'] ??
+            data['storeLogo'];
         if (photoUrlField is String && photoUrlField.isNotEmpty) {
           photoUrl = photoUrlField;
         }
@@ -244,13 +248,16 @@ final rankingStreamProvider =
     if (isDisposed || controller.isClosed) return;
 
     // Build list of chosen top_ranks docs depending on category
-    final chosenDocs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+    final chosenDocs = <dynamic>[];
 
     // If topRanksMap is empty, fall back to using store data directly
     if (topRanksMap.isEmpty && storesMap.isNotEmpty) {
       // Fallback: use store documents directly
       for (final storeDoc in storesMap.values) {
-        final storeData = storeDoc.data();
+        final storeData =
+            (storeDoc is QueryDocumentSnapshot || storeDoc is DocumentSnapshot)
+                ? (storeDoc as dynamic).data()
+                : storeDoc;
         final cat =
             (storeData['storeCategory'] ?? storeData['primaryCategory'] ?? '')
                 .toString();
@@ -261,17 +268,27 @@ final rankingStreamProvider =
       }
     } else if (category == 'All') {
       // For each store, pick the top_ranks doc with the highest rankingScore
-      final Map<String, QueryDocumentSnapshot<Map<String, dynamic>>>
-          bestByStore = {};
+      final Map<String, dynamic> bestByStore = {};
       for (final doc in topRanksMap.values) {
-        final data = doc.data();
-        final sid = data['storeId']?.toString() ?? doc.id;
+        final data = (doc is QueryDocumentSnapshot || doc is DocumentSnapshot)
+            ? (doc as dynamic).data()
+            : doc;
+        if (data == null) continue;
+
+        final sid = data['storeId']?.toString() ??
+            ((doc is QueryDocumentSnapshot || doc is DocumentSnapshot)
+                ? (doc as dynamic).id
+                : (data['id']?.toString() ?? ''));
         final rs = (data['rankingScore'] ?? 0) as num? ?? 0;
         final existing = bestByStore[sid];
         if (existing == null) {
           bestByStore[sid] = doc;
         } else {
-          final ers = (existing.data()['rankingScore'] ?? 0) as num? ?? 0;
+          final existingData = (existing is QueryDocumentSnapshot ||
+                  existing is DocumentSnapshot)
+              ? (existing as dynamic).data()
+              : existing;
+          final ers = (existingData['rankingScore'] ?? 0) as num? ?? 0;
           if (rs.toDouble() > ers.toDouble()) bestByStore[sid] = doc;
         }
       }
@@ -279,7 +296,10 @@ final rankingStreamProvider =
     } else {
       final keyLower = category.toLowerCase();
       for (final doc in topRanksMap.values) {
-        final data = doc.data();
+        final data = (doc is QueryDocumentSnapshot || doc is DocumentSnapshot)
+            ? (doc as dynamic).data()
+            : doc;
+        if (data == null) continue;
         final cat =
             (data['category'] ?? data['storeCategory'] ?? '').toString();
         if (cat.toLowerCase() == keyLower) chosenDocs.add(doc);
@@ -290,8 +310,15 @@ final rankingStreamProvider =
     final stores = <RankedStoreWithMovement>[];
     for (final doc in chosenDocs) {
       try {
-        final data = doc.data();
-        final sid = data['storeId']?.toString() ?? '';
+        final data = (doc is QueryDocumentSnapshot || doc is DocumentSnapshot)
+            ? (doc as dynamic).data()
+            : doc;
+        if (data == null) continue;
+
+        final sid = data['storeId']?.toString() ??
+            ((doc is QueryDocumentSnapshot || doc is DocumentSnapshot)
+                ? (doc as dynamic).id
+                : (data['id']?.toString() ?? ''));
         final storeDoc = storesMap[sid];
         final storeData = storeDoc?.data() ?? <String, dynamic>{};
         final dynamic rs = data['rankingScore'] ?? 0.0;
@@ -314,13 +341,26 @@ final rankingStreamProvider =
         String? photoUrl;
         final photoUrlField = storeData['photoUrl'] ??
             storeData['imageUrl'] ??
-            storeData['photo'];
+            storeData['photo'] ??
+            storeData['profilePhoto'] ??
+            storeData['logo'] ??
+            storeData['storeLogo'] ??
+            data['photoUrl'] ??
+            data['imageUrl'] ??
+            data['photo'] ??
+            data['profilePhoto'] ??
+            data['logo'] ??
+            data['storeLogo'];
         if (photoUrlField is String && photoUrlField.isNotEmpty) {
           photoUrl = photoUrlField;
         }
 
         stores.add(RankedStoreWithMovement(
-          id: sid.isNotEmpty ? sid : doc.id,
+          id: sid.isNotEmpty
+              ? sid
+              : ((doc is QueryDocumentSnapshot || doc is DocumentSnapshot)
+                  ? (doc as dynamic).id
+                  : (data['id']?.toString() ?? '')),
           name: storeData['storeName'] ??
               storeData['businessName'] ??
               storeData['name'] ??

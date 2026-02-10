@@ -1,13 +1,14 @@
+import 'package:Myagoraz/ui/app_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../ui/WebUI/web_profile.dart';
 import '../ui/pages/product discovery/discovery_page.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
 import '../ui/pages/shopping_feed.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/notification_provider.dart';
-import 'users.dart';
 
 class MyTab extends ConsumerStatefulWidget {
   const MyTab({super.key});
@@ -22,9 +23,9 @@ class _MyTabState extends ConsumerState<MyTab>
   final List<TabItem> _tabs = [
     const TabItem(icon: Icons.person_outline, label: 'Agora Hub'),
     const TabItem(icon: Icons.search, label: 'Agora Explore'),
-    const TabItem(icon: Icons.home_outlined, label: 'Agora Market'),
+    const TabItem(icon: Icons.home_outlined, label: 'Agora Feed'),
     const TabItem(icon: Icons.location_on_outlined, label: 'Agora Nearby'),
-    const TabItem(icon: Icons.menu, label: 'Agora Panel'),
+    const TabItem(icon: Icons.menu, label: 'Agora Discover'),
   ];
 
   @override
@@ -56,7 +57,7 @@ class _MyTabState extends ConsumerState<MyTab>
               color: theme.colorScheme.surface,
               boxShadow: [
                 BoxShadow(
-                  color: theme.shadowColor.withValues(alpha: 0.08),
+                  color: theme.shadowColor.withOpacity(0.08),
                   blurRadius: 10,
                   offset: const Offset(0, 2),
                 ),
@@ -64,7 +65,7 @@ class _MyTabState extends ConsumerState<MyTab>
             ),
             child: TabBar(
               unselectedLabelColor:
-                  theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                  theme.colorScheme.onSurface.withOpacity(0.6),
               labelColor: theme.colorScheme.primary,
               indicatorColor: theme.colorScheme.primary,
               indicatorWeight: 3,
@@ -82,7 +83,7 @@ class _MyTabState extends ConsumerState<MyTab>
               physics: const NeverScrollableScrollPhysics(),
               controller: tabController,
               children: const [
-                UserState(),
+                WebProfile(),
                 DiscoveryPage(),
                 ShoppingFeed(),
                 NearMePage(),

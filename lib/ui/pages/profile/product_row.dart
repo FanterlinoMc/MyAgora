@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../Widgets/button.dart';
 import '../../../Widgets/card.dart';
@@ -44,14 +45,10 @@ class ResponsiveCardGrid extends StatelessWidget {
               padding: EdgeInsets.all(cardSpacing),
               sliver: SliverGrid(
                 gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent:
-                      MediaQuery.of(context).size.width < 400 ? 220 : 220.0,
-                  mainAxisSpacing:
-                      MediaQuery.of(context).size.width < 400 ? 3.5 : 3.5,
-                  crossAxisSpacing:
-                      MediaQuery.of(context).size.width < 400 ? 3.5 : 3.5,
-                  childAspectRatio:
-                      MediaQuery.of(context).size.width < 400 ? 0.70 : 0.70,
+                  maxCrossAxisExtent: 220.0,
+                  mainAxisSpacing: 12.0,
+                  crossAxisSpacing: 12.0,
+                  childAspectRatio: 0.65,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, index) => CloudCard(
@@ -109,15 +106,15 @@ class _ResponsiveCardState extends State<ResponsiveCard> {
             boxShadow: [
               BoxShadow(
                 color: isDark
-                    ? Colors.black.withValues(alpha: _hovering ? 0.18 : 0.10)
-                    : Colors.grey.withValues(alpha: _hovering ? 0.18 : 0.10),
+                    ? Colors.black.withOpacity(_hovering ? 0.18 : 0.10)
+                    : Colors.grey.withOpacity(_hovering ? 0.18 : 0.10),
                 blurRadius: _hovering ? 18 : 8,
                 offset: const Offset(0, 4),
               ),
             ],
             border: Border.all(
               color: _hovering
-                  ? theme.colorScheme.primary.withValues(alpha: 0.18)
+                  ? theme.colorScheme.primary.withOpacity(0.18)
                   : Colors.transparent,
               width: 1.5,
             ),
@@ -127,7 +124,7 @@ class _ResponsiveCardState extends State<ResponsiveCard> {
             color: Colors.transparent,
             child: InkWell(
               borderRadius: BorderRadius.circular(18),
-              splashColor: theme.colorScheme.primary.withValues(alpha: 0.08),
+              splashColor: theme.colorScheme.primary.withOpacity(0.08),
               highlightColor: Colors.transparent,
               onTap: () {}, // Provide your onTap logic here
               child: Padding(
@@ -148,11 +145,13 @@ class ProductRow extends ConsumerStatefulWidget {
   final Function()? onRefresh;
   final bool? actionType;
   final String? productProfile;
+  final Map<String, dynamic>? storeData;
   const ProductRow({
     this.actionType,
     super.key,
     this.productProfile,
     this.onRefresh,
+    this.storeData,
   });
 
   @override
@@ -163,10 +162,11 @@ class _ProductRowState extends ConsumerState<ProductRow>
     with SingleTickerProviderStateMixin {
   TabController? _tabController;
   int _currentTabIndex = 0;
-  List<String> _productTypes = ['Type 1', 'Type 2', 'Type 3'];
+  List<String> _productTypes = [];
   String? _storeId;
 
   void _updateTabController(int tabCount) {
+    if (tabCount == 0) return;
     if (_tabController == null || _tabController!.length != tabCount) {
       _tabController?.dispose();
       final controller = TabController(length: tabCount, vsync: this);
@@ -183,7 +183,36 @@ class _ProductRowState extends ConsumerState<ProductRow>
   @override
   void initState() {
     super.initState();
-    // Do not initialize TabController here. It will be created in build based on product type count.
+    // Initialize product types from store data if available
+    _initProductTypes();
+  }
+
+  void _initProductTypes() {
+    if (widget.storeData != null) {
+      final data = widget.storeData!;
+      // Dynamically extract all productTypeN fields (excluding the 'productType' service mode field)
+      final types = data.keys
+          .where((k) => k.startsWith('productType') && k != 'productType')
+          .map((k) => data[k]?.toString())
+          .where((v) => v != null && v.isNotEmpty)
+          .cast<String>()
+          .toSet()
+          .toList()
+        ..sort();
+
+      if (types.isNotEmpty) {
+        _productTypes = types;
+        _updateTabController(_productTypes.length);
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(ProductRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.storeData != oldWidget.storeData) {
+      _initProductTypes();
+    }
   }
 
   @override
@@ -200,73 +229,99 @@ class _ProductRowState extends ConsumerState<ProductRow>
       final product = ref.watch(productRow);
       final router = ref.read(cacheState);
 
-      return AsyncValueBuilder<QuerySnapshot>(
+      return AsyncValueBuilder<
+          List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
         value: product,
         data: (val) {
-          if (val.docs.isEmpty) {
+          // If product types weren't provided or are empty, try to extract from products
+          if (_productTypes.isEmpty && val.isNotEmpty) {
+            _storeId = val[0]['storeId'];
+            final extractedTypes = val
+                .map((doc) => doc['productType']?.toString())
+                .where((e) => e != null && e.isNotEmpty)
+                .toSet()
+                .cast<String>()
+                .toList()
+              ..sort();
+
+            if (extractedTypes.isNotEmpty) {
+              _productTypes = extractedTypes;
+              _updateTabController(_productTypes.length);
+            }
+          }
+
+          if (_storeId == null && val.isNotEmpty) {
+            _storeId = val[0]['storeId'];
+          } else if (_storeId == null && widget.storeData != null) {
+            _storeId =
+                widget.storeData!['storeId'] ?? widget.storeData!['userId'];
+          }
+
+          // If we still have no product types, we can't show tabs
+          if (_productTypes.isEmpty) {
             return Center(
-              child: CloudButton(
-                name: ref.l((localizations) =>
-                    localizations.addProduct ?? 'Add Product'),
-                isPrimary: true,
-                onPressed: () => context.push('/ProductType'),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  EmptyStates.noProducts(
+                      context, false), // Disable default button
+                  const SizedBox(height: 16),
+                  CloudButton(
+                    name: ref.l((localizations) =>
+                        localizations.selectProductCategory ??
+                        'Add Product Category'),
+                    isPrimary: true,
+                    onPressed: () => context.push('/ProductType'),
+                  ),
+                  const SizedBox(height: 12),
+                  // CloudButton(
+                  //   name: ref.l((localizations) =>
+                  //       localizations.addProduct ?? 'Add Product'),
+                  //   isPrimary: false,
+                  //   onPressed: () => context.push('/AddProduct'),
+                  // ),
+                ],
               ),
             );
           }
 
-          _storeId = val.docs[0]['storeId'];
-          _productTypes = [
-            val.docs[0]['productType0'] ?? 'Type 1',
-            val.docs[0]['productType1'] ?? 'Type 2',
-            val.docs[0]['productType2'] ?? 'Type 3',
-          ]
-              .where((e) => e != null && e.toString().isNotEmpty)
-              .map((e) => e.toString())
-              .toList();
-
-          // Update TabController to match tab count (product types)
           _updateTabController(_productTypes.length);
 
-          // Eagerly set cache and invalidate getProducts for the first tab (only once)
-          if (_currentTabIndex == 0 && _productTypes.isNotEmpty) {
+          // Update cache and invalidate providers for the selected tab
+          if (_productTypes.isNotEmpty && _storeId != null) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              router.chanageRouterId(_storeId);
-              router.chanagesubRouterId(_productTypes[0]);
-              router.routeSates();
-              ref.invalidate(getProducts);
-            });
-          }
-
-          // Update cache and invalidate provider for the selected tab (if not first tab)
-          if (_currentTabIndex > 0 && _currentTabIndex < _productTypes.length) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              router.chanageRouterId(_storeId);
-              router.chanagesubRouterId(_productTypes[_currentTabIndex]);
-              router.routeSates();
-              ref.invalidate(getProducts);
+              if (_currentTabIndex < _productTypes.length) {
+                router.chanageRouterId(_storeId);
+                router.chanagesubRouterId(_productTypes[_currentTabIndex]);
+                router.routeSates();
+                // Invalidate getProducts to trigger a refresh for the current category
+                ref.invalidate(getProducts);
+              }
             });
           }
 
           return Column(
             children: [
               TabBar(
-                controller: _tabController!,
+                controller: _tabController,
+                isScrollable: _productTypes.length > 3,
                 tabs: [
                   for (final type in _productTypes) Tab(text: type),
                 ],
-                labelColor: theme.colorScheme.onSurface,
+                labelColor: theme.colorScheme.primary,
                 unselectedLabelColor:
                     theme.colorScheme.onSurface.withOpacity(0.6),
                 indicatorColor: theme.colorScheme.primary,
+                indicatorWeight: 3,
               ),
               Expanded(
                 child: TabBarView(
-                  controller: _tabController!,
+                  controller: _tabController,
                   children: [
                     for (int i = 0; i < _productTypes.length; i++)
                       _ProductTypeGrid(
                         productType: _productTypes[i],
-                        storeId: _storeId!,
+                        storeId: _storeId ?? '',
                       ),
                   ],
                 ),
@@ -291,22 +346,22 @@ class _ProductTypeGrid extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final products = ref.watch(getProducts);
-    return AsyncValueBuilder<QuerySnapshot>(
+    return AsyncValueBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
       value: products,
-      data: (value) {
-        final filtered = value.docs.where((doc) {
-          final data = doc.data() as Map<String, dynamic>;
+      data: (docs) {
+        final filtered = docs.where((doc) {
+          final data = doc.data();
           return data['productType'] == productType;
         }).toList();
 
         if (filtered.isEmpty) {
-          return EmptyStates.noProducts(context);
+          return EmptyStates.noProducts(context, true);
         }
 
         return ResponsiveCardGrid(
           cards: List.generate(filtered.length, (index) {
             final doc = filtered[index];
-            final data = doc.data() as Map<String, dynamic>;
+            final data = doc.data();
             return InkWell(
               onTap: () {
                 final router = ref.read(cacheState.notifier);
@@ -315,132 +370,187 @@ class _ProductTypeGrid extends ConsumerWidget {
                 router.routeSates();
                 ref.invalidate(getProductDetail);
                 if (context.mounted) {
-                  context.push('/DetaliPage');
+                  context.push('/EditProductFields');
                 }
               },
-              child: Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      flex: 10,
-                      child: Stack(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: data['photoUrl'] != null
-                                ? Image.network(
-                                    data['photoUrl'],
-                                    fit: BoxFit.cover,
-                                    width: double.infinity,
-                                    height: 220,
-                                  )
-                                : Container(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Image Section with premium badges
+                  Expanded(
+                    flex: 3,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ClipRRect(
+                          borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(16)),
+                          child: data['photoUrl'] != null
+                              ? Image.network(
+                                  data['photoUrl'],
+                                  fit: BoxFit.cover,
+                                )
+                              : Container(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .surfaceVariant,
+                                  child: Icon(Icons.broken_image,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant),
+                                ),
+                        ),
+                        // Premium Offer Badge with Blur Effect
+                        if (data['hasOffer'] == true &&
+                            (data['offerText']?.toString().isNotEmpty ?? false))
+                          Positioned(
+                            top: 8,
+                            left: 8,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: BackdropFilter(
+                                filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
                                     color: Theme.of(context)
                                         .colorScheme
-                                        .surfaceVariant,
-                                    child: Icon(Icons.image,
-                                        size: 48,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurfaceVariant),
+                                        .error
+                                        .withOpacity(0.85),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: Colors.white.withOpacity(0.2),
+                                      width: 0.5,
+                                    ),
                                   ),
-                          ),
-                          // Offer Badge Overlay
-                          if (data['hasOffer'] == true &&
-                              (data['offerText']?.toString().isNotEmpty ??
-                                  false))
-                            Positioned(
-                              top: 6,
-                              left: 6,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.error,
-                                  borderRadius: BorderRadius.circular(8),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.3),
-                                      blurRadius: 3,
-                                      offset: const Offset(0, 1),
-                                    ),
-                                  ],
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.local_offer,
-                                      color:
-                                          Theme.of(context).colorScheme.onError,
-                                      size: 10,
-                                    ),
-                                    const SizedBox(width: 3),
-                                    Text(
-                                      data['offerText']?.toString() ?? '',
-                                      style: TextStyle(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onError,
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.bold,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.local_offer_rounded,
+                                        color: Colors.white,
+                                        size: 10,
                                       ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        data['offerText']
+                                                ?.toString()
+                                                .toUpperCase() ??
+                                            '',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: 0.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
+                          ),
+                      ],
+                    ),
+                  ),
+
+                  // Enhanced Content Section
+                  Expanded(
+                    flex: 2,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            data['name'] ?? 'Untitled Product',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleSmall
+                                ?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                  color:
+                                      Theme.of(context).colorScheme.onSurface,
+                                ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const Spacer(),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    ref.l((l) => l.price ?? 'Price'),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface
+                                          .withOpacity(0.5),
+                                    ),
+                                  ),
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.baseline,
+                                    textBaseline: TextBaseline.alphabetic,
+                                    children: [
+                                      Text(
+                                        data['price']?.toString() ?? '0',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleLarge
+                                            ?.copyWith(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
+                                              fontWeight: FontWeight.w900,
+                                              fontSize: 18,
+                                            ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        ref.l((l) => l.egp ?? 'EGP'),
+                                        style: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 10,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+
+                              // Edit Icon Button for Merchant View
+                              Container(
+                                height: 36,
+                                width: 36,
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primaryContainer,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
+                                  Icons.edit_note_rounded,
+                                  color: Theme.of(context).colorScheme.primary,
+                                  size: 22,
+                                ),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Expanded(
-                      child: Text(
-                        data['name'] ??
-                            ref.l((localizations) =>
-                                localizations.noName ?? 'No Name'),
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Expanded(
-                      child: Text(
-                        data['description'] ??
-                            ref.l((localizations) =>
-                                localizations.noDescription ??
-                                'No Description'),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurface
-                                .withOpacity(0.7)),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Expanded(
-                      child: Text(
-                        data['price'] != null
-                            ? '${data['price']} ${ref.l((localizations) => localizations.egp ?? 'EGP')}'
-                            : ref.l((localizations) =>
-                                localizations.noPrice ?? 'No Price'),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             );
           }),

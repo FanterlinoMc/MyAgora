@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../Models/shopping_feed_model.dart';
+import '../../../Widgets/empty_states.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../Widgets/state_builders.dart';
@@ -37,6 +38,14 @@ class ProfileFeed extends ConsumerWidget {
         final posts = value.docs
             .map((doc) => ShoppingFeedModel.fromMap(doc.data()))
             .toList();
+        if (posts.isEmpty) {
+          return SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(32.0),
+              child: Center(child: EmptyStates.noFeedPosts(context)),
+            ),
+          );
+        }
 
         return SliverList(
           delegate: SliverChildBuilderDelegate(
@@ -52,10 +61,7 @@ class ProfileFeed extends ConsumerWidget {
       error: (error, stack) => SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.all(16.0),
-          child: ErrorRetryWidget(
-            message: ErrorMapper.mapFirebaseException(error),
-            onRetry: () => ref.refresh(getUserPost),
-          ),
+          child: EmptyStates.noFeedPosts(context),
         ),
       ),
     );

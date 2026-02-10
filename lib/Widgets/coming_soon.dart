@@ -45,9 +45,9 @@ class ComingSoon extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: cs.primary.withValues(alpha: 0.06),
+                color: cs.primary.withOpacity(0.06),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: cs.primary.withValues(alpha: 0.3)),
+                border: Border.all(color: cs.primary.withOpacity(0.3)),
               ),
               child: Column(
                 children: [

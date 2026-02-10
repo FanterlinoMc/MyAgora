@@ -14,6 +14,7 @@ import '../../Widgets/button.dart';
 import '../../Widgets/card.dart';
 import '../../helpers/app_logger.dart';
 import '../../helpers/change_notifiiers.dart';
+import '../../helpers/snackbar_helper.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/responsive.dart';
 import 'widgets/cart_product_widget.dart';
@@ -116,28 +117,9 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     return null;
   }
 
-  void _showErrorSnackBar(String message, {WidgetRef? ref}) {
+  void _showErrorSnackBar(String message) {
     if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(Icons.error_outline,
-                color: Theme.of(context).colorScheme.onError),
-            const SizedBox(width: 8),
-            Expanded(child: Text(message)),
-          ],
-        ),
-        backgroundColor: Theme.of(context).colorScheme.error,
-        behavior: SnackBarBehavior.floating,
-        action: SnackBarAction(
-          label: ref?.l((localizations) => localizations.ok) ?? 'OK',
-          onPressed: () => ScaffoldMessenger.of(context).hideCurrentSnackBar(),
-          textColor: Theme.of(context).colorScheme.onError,
-        ),
-      ),
-    );
+    SnackBarHelper.error(context, message);
   }
 
   void _showSuccessDialog(
@@ -294,14 +276,33 @@ class _CheckOutState extends ConsumerState<CheckOut> {
 
   void _updateProductInfo(dynamic delivery, dynamic productData) {
     delivery.changeName(productData['name'] ?? '');
-    delivery.changePrice((productData['price'] ?? 0.0));
+
+    // Safely convert price to double then to string (changePrice expects String)
+    final priceValue = productData['price'];
+    final price = priceValue is int
+        ? priceValue.toDouble()
+        : (priceValue is double ? priceValue : 0.0);
+    delivery.changePrice(price.toString());
+
     delivery.changPhotoUrl(productData['photoUrl'] ?? '');
     delivery.changeProductId(productData['productId'] ?? '');
     delivery.changeStoreId(productData['storeId'] ?? '');
     delivery.changeDescription(productData['description'] ?? '');
     delivery.changeProductType(productData['productType'] ?? '');
-    delivery.changeLatitude(productData['latitude'] ?? 0.0);
-    delivery.changeLongitude(productData['longitude'] ?? 0.0);
+
+    // Safely convert latitude and longitude (handles both int and double from Firestore)
+    final latValue = productData['latitude'];
+    final lat = latValue is int
+        ? latValue.toDouble()
+        : (latValue is double ? latValue : 0.0);
+    delivery.changeLatitude(lat);
+
+    final lngValue = productData['longitude'];
+    final lng = lngValue is int
+        ? lngValue.toDouble()
+        : (lngValue is double ? lngValue : 0.0);
+    delivery.changeLongitude(lng);
+
     delivery.changeCity('Cairo');
     delivery.changeStore(productData['storeName'] ?? 'Unknown Store');
     delivery.changeStorephotoUrl(productData['storephotoUrl'] ?? '');
@@ -311,11 +312,13 @@ class _CheckOutState extends ConsumerState<CheckOut> {
       Map<String, dynamic> productData, dynamic delivery) async {
     try {
       final notificationService = LocalNotificationService();
+      // delivery.price is a String, parse it to double for notification
+      final priceDouble = double.tryParse(delivery.price) ?? 0.0;
       await notificationService.triggerNewOrderNotification(
         storeId: productData['storeId'],
         customerName: nameController.text,
         orderNumber: delivery.orderNumber,
-        totalAmount: double.tryParse(delivery.price) ?? 0.0,
+        totalAmount: priceDouble,
       );
     } catch (e) {
       AppLogger.debug('Error sending order notification: $e');
@@ -434,44 +437,21 @@ class _CheckOutState extends ConsumerState<CheckOut> {
   }
 
   void _showLocationLoadingSnackBar(WidgetRef ref) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-            const SizedBox(width: 8),
-            Text(
-                ref.l((localizations) => localizations.gettingCurrentLocation)),
-          ],
-        ),
-        duration: const Duration(seconds: 2),
-      ),
+    SnackBarHelper.info(
+      context,
+      ref.l((localizations) => localizations.gettingCurrentLocation),
+      duration: const Duration(seconds: 2),
     );
   }
 
   void _showLocationSuccessSnackBar(String address, WidgetRef ref) {
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(Icons.check_circle,
-                color: Theme.of(context).colorScheme.onSecondary),
-            const SizedBox(width: 8),
-            Expanded(
-                child: Text(ref
-                    .l((localizations) => localizations.locationFound)
-                    .replaceAll('{address}', address))),
-          ],
-        ),
-        backgroundColor: Theme.of(context).colorScheme.secondary,
-        duration: const Duration(seconds: 3),
-      ),
+    SnackBarHelper.success(
+      context,
+      ref
+          .l((localizations) => localizations.locationFound)
+          .replaceAll('{address}', address),
     );
   }
 
@@ -481,25 +461,7 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     final errorMessage =
         error ?? ref.l((localizations) => localizations.failedToGetLocation);
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(Icons.error_outline,
-                color: Theme.of(context).colorScheme.onError),
-            const SizedBox(width: 8),
-            Expanded(child: Text(errorMessage)),
-          ],
-        ),
-        backgroundColor: Theme.of(context).colorScheme.error,
-        duration: const Duration(seconds: 4),
-        action: SnackBarAction(
-          label: ref.l((localizations) => localizations.ok),
-          onPressed: () => ScaffoldMessenger.of(context).hideCurrentSnackBar(),
-          textColor: Theme.of(context).colorScheme.onError,
-        ),
-      ),
-    );
+    SnackBarHelper.error(context, errorMessage);
   }
 
   Widget _buildDeliveryInfoCard(
@@ -508,11 +470,11 @@ class _CheckOutState extends ConsumerState<CheckOut> {
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+        color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
             color:
-                Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
+                Theme.of(context).colorScheme.primary.withOpacity(0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -558,7 +520,7 @@ class _CheckOutState extends ConsumerState<CheckOut> {
               color: Theme.of(context)
                   .colorScheme
                   .onSurface
-                  .withValues(alpha: 0.6)),
+                  .withOpacity(0.6)),
         ),
         Text(
           value,
@@ -700,7 +662,13 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     } else {
       // Use single product checkout
       subtotal = checkoutData.when(
-        data: (value) => value.docs.isNotEmpty ? value.docs[0]['price'] : 0.0,
+        data: (value) {
+          if (value.docs.isEmpty) return 0.0;
+          final priceValue = value.docs[0]['price'];
+          if (priceValue is int) return priceValue.toDouble();
+          if (priceValue is double) return priceValue;
+          return double.tryParse(priceValue?.toString() ?? '0') ?? 0.0;
+        },
         loading: () => 0.0,
         error: (_, __) => 0.0,
       );
@@ -950,7 +918,7 @@ class _ChecklistTile extends StatelessWidget {
                   : Theme.of(context)
                       .colorScheme
                       .onSurface
-                      .withValues(alpha: 0.5),
+                      .withOpacity(0.5),
               size: 20,
             ),
             const SizedBox(width: 8),

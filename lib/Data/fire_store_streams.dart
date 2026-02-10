@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'package:cache_manager/cache_manager.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:rxdart/rxdart.dart';
 // import 'package:provider/provider.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
+import '../core/utils/store_type_resolver.dart';
 
 FirebaseAuth auth = FirebaseAuth.instance;
 
@@ -58,21 +62,62 @@ class CloudStreams {
     return _firestore.collection('Stores').doc(id).snapshots();
   }
 
-  Stream<QuerySnapshot<Map<String, dynamic>>> productRow() async* {
-    final curUid = _currentUid;
-    if (curUid == null) return;
+  Stream<QuerySnapshot<Map<String, dynamic>>>
+      getStoreProductCategories() async* {
+    String? randomString = await ReadCache.getString(key: 'randomString');
+    if (randomString == null) return;
     yield* _firestore
-        .collection('product')
-        .where('storeId', isEqualTo: curUid)
+        .collection('Stores')
+        .where('userId', isEqualTo: uid)
         .snapshots();
   }
 
-  Stream<QuerySnapshot<Map<String, dynamic>>> getProductSuggtion() async* {
-    yield* _firestore
-        .collection('product')
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+      productRow() async* {
+    final curUid = _currentUid;
+    if (curUid == null) return;
 
-        //   .orderBy('onCreated', descending: true)
-        .snapshots();
+    // First fetch the store to know what collection to use
+    final storeDoc = await _firestore.collection('Stores').doc(curUid).get();
+    if (storeDoc.exists) {
+      final storeData = storeDoc.data()!;
+      final storeMode = storeData['productType']?.toString().toUpperCase();
+      String collectionName;
+
+      if (storeMode == 'DELIVERY') {
+        collectionName = 'delivery_products';
+      } else if (storeMode == 'IN_STORE') {
+        collectionName = 'in_store_products';
+      } else {
+        // Fallback to category resolver
+        final category = storeData['categories'] ?? '';
+        final type = resolveProductType(category);
+        collectionName = type == ProductType.delivery
+            ? 'delivery_products'
+            : 'in_store_products';
+      }
+
+      yield* _firestore
+          .collection(collectionName)
+          .where('storeId', isEqualTo: curUid)
+          .snapshots()
+          .map((snap) => snap.docs);
+    } else {
+      // Fallback if store doc doesn't exist yet
+      yield [];
+    }
+  }
+
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+      getProductSuggtion() {
+    return Rx.combineLatest2(
+      _firestore.collection('delivery_products').limit(5).snapshots(),
+      _firestore.collection('in_store_products').limit(5).snapshots(),
+      (QuerySnapshot<Map<String, dynamic>> delivery,
+          QuerySnapshot<Map<String, dynamic>> inStore) {
+        return [...delivery.docs, ...inStore.docs];
+      },
+    );
   }
 
 //**View Streams */
@@ -94,98 +139,133 @@ class CloudStreams {
         .snapshots();
   }
 
-  Future<QuerySnapshot<Map<String, dynamic>>> productRowView() async {
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+      productRowView() async {
     String? randomString = await ReadCache.getString(key: 'randomString');
-    return _firestore
-        .collection('product')
-        .where('storeId', isEqualTo: randomString)
+    if (randomString == null || randomString.isEmpty) return [];
 
-        //   .orderBy('onCreated', descending: true)
-        .get();
+    final storeDoc =
+        await _firestore.collection('Stores').doc(randomString).get();
+    if (storeDoc.exists) {
+      final storeData = storeDoc.data()!;
+      final storeMode = storeData['productType']?.toString().toUpperCase();
+      String collectionName;
+
+      if (storeMode == 'DELIVERY') {
+        collectionName = 'delivery_products';
+      } else if (storeMode == 'IN_STORE') {
+        collectionName = 'in_store_products';
+      } else {
+        // Fallback to category resolver
+        final category = storeData['categories'] ?? '';
+        final type = resolveProductType(category);
+        collectionName = type == ProductType.delivery
+            ? 'delivery_products'
+            : 'in_store_products';
+      }
+
+      final snap = await _firestore
+          .collection(collectionName)
+          .where('storeId', isEqualTo: randomString)
+          .get();
+      return snap.docs;
+    }
+    return [];
   }
 
-  Stream<QuerySnapshot<Map<String, dynamic>>> getRandomProduct() async* {
-    var proType = await ReadCache.getString(key: 'proType');
-    // Use a Set to track unique product IDs and filter duplicates
-    await for (var snapshot in _firestore
-        .collectionGroup('product')
-        .where('productType', isEqualTo: proType ?? 'Phones')
-        .snapshots()) {
-      // Remove duplicate documents by productId
-      final seen = <dynamic>{};
-      final uniqueDocs = snapshot.docs.where((doc) {
-        final id = doc.data()['productId'] ?? doc.id;
-        if (seen.contains(id)) {
-          return false;
-        } else {
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> getRandomProduct() {
+    return Rx.combineLatest2(
+      _firestore.collection('delivery_products').snapshots(),
+      _firestore.collection('in_store_products').snapshots(),
+      (QuerySnapshot<Map<String, dynamic>> delivery,
+          QuerySnapshot<Map<String, dynamic>> inStore) {
+        final allDocs = [...delivery.docs, ...inStore.docs];
+        final seen = <dynamic>{};
+        return allDocs.where((doc) {
+          final id = doc.data()['productId'] ?? doc.id;
+          if (seen.contains(id)) return false;
           seen.add(id);
           return true;
-        }
-      }).toList();
-
-      // Create a new QuerySnapshot-like object with uniqueDocs
-      // Since QuerySnapshot cannot be constructed directly, yield a custom snapshot
-      // For compatibility, yield a QuerySnapshot with filtered docs if possible
-      // Otherwise, yield the original snapshot if no duplicates found
-      if (uniqueDocs.length == snapshot.docs.length) {
-        yield snapshot;
-      } else {
-        // Create a fake QuerySnapshot with uniqueDocs
-        // This requires a workaround since QuerySnapshot is not constructible
-        // Instead, yield the original snapshot if no duplicates found,
-        // otherwise yield a filtered snapshot using a helper method.
-        //  yield _createFilteredQuerySnapshot(snapshot, uniqueDocs);
-      }
-    }
+        }).toList();
+      },
+    );
   }
 
-  Stream<QuerySnapshot<Map<String, dynamic>>> getProductDetail() async* {
-    String? collectionId = await ReadCache.getString(key: 'collectionId');
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+      getProductDetail() async* {
     String? docId = await ReadCache.getString(key: 'docId');
-    yield* _firestore
-        .collection('product')
-        .doc(collectionId)
-        .collection('product')
-        .where('productId', isEqualTo: docId)
-        .snapshots();
+    if (docId == null) {
+      yield [];
+      return;
+    }
+
+    yield* Rx.combineLatest2(
+      _firestore
+          .collection('delivery_products')
+          .where('productId', isEqualTo: docId)
+          .snapshots(),
+      _firestore
+          .collection('in_store_products')
+          .where('productId', isEqualTo: docId)
+          .snapshots(),
+      (QuerySnapshot<Map<String, dynamic>> delivery,
+          QuerySnapshot<Map<String, dynamic>> inStore) {
+        return [...delivery.docs, ...inStore.docs];
+      },
+    );
   }
 
   // New method that accepts parameters directly instead of reading from cache
-  Stream<QuerySnapshot<Map<String, dynamic>>> getProductDetailById({
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+      getProductDetailById({
     required String productId,
     String? storeId,
-  }) async* {
-    if (storeId == null || storeId.isEmpty) {
-      // If no storeId, try to find product across all stores
-      yield* _firestore
-          .collectionGroup('product')
+  }) {
+    return Rx.combineLatest2(
+      _firestore
+          .collection('delivery_products')
           .where('productId', isEqualTo: productId)
-          .snapshots();
-    } else {
-      yield* _firestore
-          .collection('product')
-          .doc(storeId)
-          .collection('product')
+          .snapshots(),
+      _firestore
+          .collection('in_store_products')
           .where('productId', isEqualTo: productId)
-          .snapshots();
-    }
+          .snapshots(),
+      (QuerySnapshot<Map<String, dynamic>> delivery,
+          QuerySnapshot<Map<String, dynamic>> inStore) {
+        return [...delivery.docs, ...inStore.docs];
+      },
+    );
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getCheckOut() async* {
-    String? collectionId = await ReadCache.getString(key: 'collectionId');
+    String? collectionId = await ReadCache.getString(
+        key: 'collectionId'); // This is usually storeId
     String? docId = await ReadCache.getString(key: 'docId');
     if (collectionId == null ||
         collectionId.isEmpty ||
         docId == null ||
         docId.isEmpty) {
-      // Yield an empty stream to avoid assertion error
       yield* const Stream.empty();
       return;
     }
+
+    // Try finding in delivery_products first
+    final deliverySnap = await _firestore
+        .collection('delivery_products')
+        .where('productId', isEqualTo: docId)
+        .get();
+
+    if (deliverySnap.docs.isNotEmpty) {
+      yield* _firestore
+          .collection('delivery_products')
+          .where('productId', isEqualTo: docId)
+          .snapshots();
+      return;
+    }
+
+    // If not found, try in_store_products
     yield* _firestore
-        .collection('product')
-        .doc(collectionId)
-        .collection('product')
+        .collection('in_store_products')
         .where('productId', isEqualTo: docId)
         .snapshots();
   }
@@ -213,7 +293,10 @@ class CloudStreams {
   Stream<QuerySnapshot<Map<String, dynamic>>> storeMapByCategory(
       String? category) {
     final collection = _firestore.collection('Stores');
-    if (category == null || category.isEmpty || category == 'All') {
+    if (category == null ||
+        category.isEmpty ||
+        category == 'All' ||
+        category == 'all') {
       return collection.snapshots();
     }
     return collection.where('categories', isEqualTo: category).snapshots();
@@ -273,16 +356,44 @@ class CloudStreams {
         .snapshots();
   }
 
-  Stream<QuerySnapshot<Map<String, dynamic>>> getProduct() async* {
-    String? routecId = await ReadCache.getString(key: 'routeId');
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+      getProduct() async* {
     String? subRouteId = await ReadCache.getString(key: 'subRouteId');
-    yield* _firestore
-        .collection('product')
-        .doc(routecId)
-        .collection('product')
-        //   .orderBy('onCreated', descending: true)
-        .where('productType', isEqualTo: subRouteId)
-        .snapshots();
+    String? storeId = await ReadCache.getString(key: 'routeId');
+
+    if (storeId == null || storeId.isEmpty) {
+      yield [];
+      return;
+    }
+
+    final storeDoc = await _firestore.collection('Stores').doc(storeId).get();
+    if (storeDoc.exists) {
+      final storeData = storeDoc.data()!;
+      final storeMode = storeData['productType']?.toString().toUpperCase();
+      String collectionName;
+
+      if (storeMode == 'DELIVERY') {
+        collectionName = 'delivery_products';
+      } else if (storeMode == 'IN_STORE') {
+        collectionName = 'in_store_products';
+      } else {
+        // Fallback to category resolver
+        final category = storeData['categories'] ?? '';
+        final type = resolveProductType(category);
+        collectionName = type == ProductType.delivery
+            ? 'delivery_products'
+            : 'in_store_products';
+      }
+
+      yield* _firestore
+          .collection(collectionName)
+          .where('storeId', isEqualTo: storeId)
+          .where('productType', isEqualTo: subRouteId)
+          .snapshots()
+          .map((snap) => snap.docs);
+    } else {
+      yield [];
+    }
   }
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getCart() {
@@ -317,82 +428,40 @@ class CloudStreams {
         .snapshots();
   }
 
-  static Stream<QuerySnapshot<Map<String, dynamic>>> searchProduct(
-      String productName) {
+  // Get all products from separated top-level collections
+  // Updated to only return delivery products as requested
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+      getCombinedProducts() {
+    return Rx.combineLatest2(
+      _firestore
+          .collection('delivery_products')
+          .orderBy('onCreated', descending: true)
+          .snapshots(),
+      _firestore
+          .collection('in_store_products')
+          .orderBy('onCreated', descending: true)
+          .snapshots(),
+      (QuerySnapshot<Map<String, dynamic>> delivery,
+          QuerySnapshot<Map<String, dynamic>> inStore) {
+        final combined = [...delivery.docs, ...inStore.docs];
+        combined.sort((a, b) {
+          final aTime = a.data()['onCreated'] as Timestamp?;
+          final bTime = b.data()['onCreated'] as Timestamp?;
+          if (aTime == null || bTime == null) return 0;
+          return bTime.compareTo(aTime);
+        });
+        return combined;
+      },
+    );
+  }
+
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+      getDeliveryProducts() {
     return _firestore
-        .collectionGroup('product')
-        //.where('name', isGreaterThanOrEqualTo: productName)
-        .where('name', isLessThanOrEqualTo: productName)
-        .snapshots();
-  }
-
-  static Stream<QuerySnapshot<Map<String, dynamic>>> searchStores(
-      String productName) {
-    return _firestore
-        .collection('Stores')
-        .where('businessName',
-            isGreaterThanOrEqualTo: productName.toUpperCase())
-        .where('businessName', isLessThan: '${productName.toLowerCase()}z')
-        .snapshots();
-  }
-
-  // Filter functions for discovery page
-  static Stream<QuerySnapshot<Map<String, dynamic>>> getFilteredProducts({
-    String? category,
-    RangeValues? priceRange,
-    String? location,
-    String? searchQuery,
-  }) {
-    // Build a base collectionGroup query. Avoid server-side range queries
-    // on `name` to prevent missing-index errors. Search will be applied
-    // client-side for more predictable behavior.
-    Query<Map<String, dynamic>> query = _firestore.collectionGroup('product');
-
-    // Apply category filter (server-side) if provided
-    if (category != null && category != 'All') {
-      query = query.where('storeCategory', isEqualTo: category);
-    } else {
-      // Keep previous behavior of defaulting to 'Fashion' category
-      query = query.where('storeCategory', isEqualTo: 'Fashion');
-    }
-
-    // Note: Price range, location and name search are applied client-side
-    // to avoid complex Firestore index requirements and to support
-    // case-insensitive/partial matches.
-    return query.snapshots();
-  }
-
-  // Filter functions for discovery page
-  static Stream<QuerySnapshot<Map<String, dynamic>>> getFilteredStore({
-    String? category,
-    RangeValues? priceRange,
-    String? location,
-    String? searchQuery,
-    String? storeId,
-  }) {
-    Query<Map<String, dynamic>> query = _firestore.collectionGroup('product');
-
-    // Apply category filter
-    if (category != null && category != 'Fashion') {
-      query = query.where('storeCategory', isEqualTo: 'Fashion');
-    }
-
-    // Apply search query
-    if (searchQuery != null && searchQuery.isNotEmpty) {
-      query = query.where('name', isLessThanOrEqualTo: searchQuery);
-    }
-
-    // Note: Firestore has limitations on compound queries
-    // Price range and location filters are applied client-side for now
-    return query.snapshots();
-  }
-
-  // Get all products for discovery page
-  static Stream<QuerySnapshot<Map<String, dynamic>>> getAllProducts() {
-    return _firestore
-        .collectionGroup('product')
-        .where('storeCategory', isEqualTo: 'Fashion')
-        .snapshots();
+        .collection('delivery_products')
+        .orderBy('onCreated', descending: true)
+        .snapshots()
+        .map((snap) => snap.docs);
   }
 
   // Get all locations from stores
@@ -447,6 +516,16 @@ class CloudStreams {
         .collection('Favorites')
         .doc(curUid)
         .collection('Products')
+        .snapshots();
+  }
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> getFavoriteStores() async* {
+    final curUid = _currentUid;
+    if (curUid == null) return;
+    yield* _firestore
+        .collection('Favorites')
+        .doc(curUid)
+        .collection('Stores')
         .snapshots();
   }
 }

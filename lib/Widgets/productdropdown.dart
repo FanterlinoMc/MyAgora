@@ -22,10 +22,11 @@ class _ProductSuggestonPro extends State<ProductSuggestonPro> {
   dynamic selectedType;
 
   // Function to filter out duplicate product types
-  List<String> getUniqueProductTypes(QuerySnapshot snapshot) {
+  List<String> getUniqueProductTypes(
+      List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
     Set<String> uniqueTypes = {};
 
-    for (var doc in snapshot.docs) {
+    for (var doc in docs) {
       // Add all product types from each document to the set
       if (doc['productType0'] != null &&
           doc['productType0'].toString().isNotEmpty) {
@@ -52,7 +53,7 @@ class _ProductSuggestonPro extends State<ProductSuggestonPro> {
         final productT = ref.watch(getProductSuggtion);
         // final productTypeChange = ref(productPro);
         return productT.when(
-            data: (QuerySnapshot value) {
+            data: (List<QueryDocumentSnapshot<Map<String, dynamic>>> value) {
               // Get unique product types
               List<String> uniqueProductTypes = getUniqueProductTypes(value);
 

@@ -17,10 +17,14 @@ class ProductWidget extends StatelessWidget {
         final checkOut = ref.watch(getCheckOut);
         return checkOut.when(
           data: (QuerySnapshot value) {
-            final productPrice =
-                value.docs.isNotEmpty ? value.docs[0]['price'] : '';
+            // Safely extract and convert price (handles both int and double from Firestore)
+            final priceValue =
+                value.docs.isNotEmpty ? value.docs[0]['price'] : 0;
+            final productPrice = priceValue is int
+                ? priceValue.toDouble()
+                : (priceValue is double ? priceValue : 0.0);
             final formattedPrice =
-                intl.NumberFormat.currency(symbol: 'EGP', decimalDigits: 2)
+                intl.NumberFormat.currency(symbol: 'EGP ', decimalDigits: 2)
                     .format(productPrice);
 
             return Column(
@@ -102,10 +106,3 @@ class ProductWidget extends StatelessWidget {
     );
   }
 }
-
-
-
-
-
-
-

@@ -40,61 +40,67 @@ class UserProfile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final authState = ref.watch(authStateProvider);
+    final userDocAsync = ref.watch(appUserStreamProvider);
 
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      body: AsyncValueBuilder<User?>(
-        value: authState,
-        data: (user) {
-          if (user == null) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.lock_outline,
-                      size: 64, color: theme.colorScheme.primary),
-                  const SizedBox(height: 16),
-                  Text(
-                    ref.l((localizations) =>
-                        localizations.authenticationRequired ??
-                        'Please sign in'),
-                    style: headingSmall,
-                  ),
-                  const SizedBox(height: 24),
-                  CloudButton(
-                    isPrimary: true,
-                    name: ref.l(
-                        (localizations) => localizations.signIn ?? 'Sign In'),
-                    onPressed: () => context.push('/SignInPage'),
-                  ),
-                ],
+      backgroundColor: theme.colorScheme.surface,
+      body: CustomScrollView(
+        slivers: [
+          AdaptiveSliverAppBar(
+            automaticallyImplyLeading: false,
+            title: Text(
+              ref.lf(
+                  (localizations) => localizations.editProfile, 'User Profile'),
+            ),
+            actions: [
+              IconButton(
+                onPressed: () => context.push('/NotificationsPage'),
+                icon: Consumer(
+                  builder: (context, ref, child) {
+                    final unreadCountAsync =
+                        ref.watch(unreadNotificationsCountProvider);
+                    return unreadCountAsync.when(
+                      data: (count) => count > 0
+                          ? Badge(
+                              label: Text(count.toString()),
+                              child: const Icon(Icons.notifications),
+                            )
+                          : const Icon(Icons.notifications),
+                      loading: () => const Icon(Icons.notifications),
+                      error: (_, __) => const Icon(Icons.notifications),
+                    );
+                  },
+                ),
               ),
-            );
-          }
-
-          final userDocAsync = ref.watch(appUserStreamProvider);
-
-          return AsyncValueBuilder<DocumentSnapshot?>(
+              IconButton(
+                onPressed: () => context.push('/Settings'),
+                icon: const Icon(Icons.settings),
+              )
+            ],
+          ),
+          AsyncValueSliverBuilder<DocumentSnapshot<Map<String, dynamic>>?>(
             value: userDocAsync,
             data: (value) {
               if (value == null || !value.exists) {
-                return Center(
+                return SliverFillRemaining(
+                  child: Center(
                     child: Text(ref.l((localizations) =>
-                        localizations.noDataAvailable ?? 'Profile not found')));
+                        localizations.noDataAvailable ?? 'Profile not found')),
+                  ),
+                );
               }
-              return _buildProfileContent(context, value, theme, ref);
+              return SliverToBoxAdapter(
+                child: _buildProfileContent(context, value, theme, ref),
+              );
             },
-            error: (error, stack) => ErrorRetryWidget(
-              message: ErrorMapper.mapFirebaseException(error),
-              onRetry: () => ref.invalidate(appUserStreamProvider),
+            error: (error, stack) => SliverToBoxAdapter(
+              child: ErrorRetryWidget(
+                message: ErrorMapper.mapFirebaseException(error),
+                onRetry: () => ref.invalidate(appUserStreamProvider),
+              ),
             ),
-          );
-        },
-        error: (error, stack) => ErrorRetryWidget(
-          message: ErrorMapper.mapFirebaseException(error),
-          onRetry: () => ref.refresh(authStateProvider),
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -105,71 +111,31 @@ class UserProfile extends ConsumerWidget {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final isSmall = width <= 350;
-        return CustomScrollView(
-          slivers: [
-            AdaptiveSliverAppBar(
-              automaticallyImplyLeading: false,
-              actions: [
-                IconButton(
-                  onPressed: () {
-                    context.push('/NotificationsPage');
-                  },
-                  icon: Consumer(
-                    builder: (context, ref, child) {
-                      final unreadCountAsync =
-                          ref.watch(unreadNotificationsCountProvider);
-                      return unreadCountAsync.when(
-                        data: (count) => count > 0
-                            ? Badge(
-                                label: Text(count.toString()),
-                                child: const Icon(Icons.notifications),
-                              )
-                            : const Icon(Icons.notifications),
-                        loading: () => const Icon(Icons.notifications),
-                        error: (_, __) => const Icon(Icons.notifications),
-                      );
-                    },
-                  ),
-                ),
-                IconButton(
-                  onPressed: () {
-                    context.push('/Settings');
-                  },
-                  icon: const Icon(Icons.settings),
-                )
-              ],
+        return Column(
+          children: [
+            GuidanceBar(
+              message:
+                  'Help local stores find you! Keep your profile updated for faster checkouts and personalized offers.',
+              icon: Icons.badge_outlined,
+              actionLabel: 'Edit Profile',
+              onAction: () => context.push('/EditProfilePage'),
             ),
-            SliverToBoxAdapter(
-              child: GuidanceBar(
-                message:
-                    'Help local stores find you! Keep your profile updated for faster checkouts and personalized offers.',
-                icon: Icons.badge_outlined,
-                actionLabel: 'Edit Profile',
-                onAction: () => context.push('/EditProfilePage'),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Transform.translate(
-                offset: const Offset(0, -60),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                      horizontal: isSmall ? 6 : 20,
-                      vertical: isSmall ? 30 : 35),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SizedBox(height: isSmall ? 10 : 20),
-                      _buildProfileHeader(context, value, theme, isSmall),
-                      SizedBox(height: isSmall ? 16 : 32),
-                      _buildActionButtons(context, ref, isSmall),
-                      SizedBox(height: isSmall ? 16 : 32),
-                      _buildActivitySection(context, theme, ref, isSmall),
-                      SizedBox(height: isSmall ? 10 : 20),
-                      // Sign Out Button
-                    ],
-                  ),
-                ),
+            Padding(
+              padding: EdgeInsets.symmetric(
+                  horizontal: isSmall ? 10 : 24, vertical: isSmall ? 20 : 30),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(height: isSmall ? 10 : 20),
+                  _buildProfileHeader(context, value, theme, isSmall),
+                  SizedBox(height: isSmall ? 16 : 32),
+                  _buildActionButtons(context, ref, isSmall),
+                  SizedBox(height: isSmall ? 16 : 32),
+                  _buildActivitySection(context, theme, ref, isSmall),
+                  SizedBox(height: isSmall ? 10 : 20),
+                  // Sign Out Button
+                ],
               ),
             ),
           ],
@@ -268,7 +234,7 @@ class UserProfile extends ConsumerWidget {
               child: Text(
                 email,
                 style: bodyLarge.copyWith(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                  color: theme.colorScheme.onSurface.withOpacity(0.7),
                   fontSize: ResponsiveHelper.fontSize(context, 10, 14),
                 ),
                 textDirection: TextDirection.ltr,
@@ -387,7 +353,7 @@ class UserProfile extends ConsumerWidget {
                 Container(
                   padding: EdgeInsets.all(isSmall ? 4 : 8),
                   decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.1),
+                    color: cs.primary.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(isSmall ? 6 : 12),
                   ),
                   child: Icon(
@@ -428,14 +394,14 @@ class UserProfile extends ConsumerWidget {
                   Icon(
                     Icons.inbox_outlined,
                     size: ResponsiveHelper.responsiveValue(context, 28, 48),
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                    color: theme.colorScheme.onSurface.withOpacity(0.5),
                   ),
                   SizedBox(
                       height: ResponsiveHelper.responsiveValue(context, 8, 16)),
                   Text(
                     ref.l((localizations) => localizations.noMessages),
                     style: bodyLarge.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                      color: theme.colorScheme.onSurface.withOpacity(0.7),
                       fontSize: ResponsiveHelper.fontSize(context, 11, 16),
                     ),
                     textAlign: TextAlign.center,
@@ -445,7 +411,7 @@ class UserProfile extends ConsumerWidget {
                   Text(
                     ref.l((localizations) => localizations.loading),
                     style: bodySmall.copyWith(
-                      color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+                      color: theme.colorScheme.onSurface.withOpacity(0.6),
                       fontSize: ResponsiveHelper.fontSize(context, 9, 14),
                     ),
                     textAlign: TextAlign.center,
@@ -531,13 +497,13 @@ class _ActionButtonState extends State<_ActionButton>
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [
-                        widget.color.withValues(alpha: 0.1),
-                        widget.color.withValues(alpha: 0.2),
+                        widget.color.withOpacity(0.1),
+                        widget.color.withOpacity(0.2),
                       ],
                     ),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: widget.color.withValues(alpha: 0.2),
+                      color: widget.color.withOpacity(0.2),
                       width: 1,
                     ),
                   ),

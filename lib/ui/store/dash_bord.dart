@@ -130,7 +130,8 @@ class _DashBrodState extends ConsumerState<DashBrod> {
                           localizations.editProfile ?? 'Edit Profile'),
                       onPressed: () {
                         if (context.mounted) {
-                          context.push('/EditStore', extra: widget.storeInfo);
+                          context.push('/onboarding/business-setup',
+                              extra: widget.storeInfo);
                         }
                       },
                     ),

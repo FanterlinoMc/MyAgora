@@ -1,3 +1,4 @@
+import 'package:Myagoraz/Widgets/adaptive_appbar.dart';
 import 'package:Myagoraz/helpers/streams_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
@@ -10,6 +11,9 @@ import '../../helpers/text_normalizer.dart';
 import '../../providers/validator_provider.dart';
 import '../button.dart';
 import '../text_filed.dart';
+import '../../helpers/snackbar_helper.dart';
+import '../../core/utils/store_type_resolver.dart' as resolver;
+import '../../systems/providers.dart';
 
 class ProductType extends StatefulWidget {
   const ProductType({super.key});
@@ -24,38 +28,12 @@ class _ProductTypeState extends State<ProductType> {
   final TextEditingController _productTypeController2 = TextEditingController();
   bool _isLoading = false;
 
-  void _showFeedback(BuildContext context, String message, bool isSuccess,
-      {String? dismissLabel}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            Icon(
-              isSuccess ? Icons.check_circle : Icons.error_outline,
-              color: Colors.white,
-            ),
-            const SizedBox(width: 8),
-            Expanded(child: Text(message)),
-          ],
-        ),
-        backgroundColor: isSuccess
-            ? Theme.of(context).colorScheme.secondary
-            : Theme.of(context).colorScheme.error,
-        duration: const Duration(seconds: 3),
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
-        action: SnackBarAction(
-          label: dismissLabel ?? 'Dismiss',
-          textColor: Colors.white,
-          onPressed: () {
-            ScaffoldMessenger.of(context).hideCurrentSnackBar();
-          },
-        ),
-      ),
-    );
+  void _showFeedback(BuildContext context, String message, bool isSuccess) {
+    if (isSuccess) {
+      SnackBarHelper.success(context, message);
+    } else {
+      SnackBarHelper.error(context, message);
+    }
   }
 
   void _clearForm() {
@@ -81,7 +59,7 @@ class _ProductTypeState extends State<ProductType> {
       return Scaffold(
         resizeToAvoidBottomInset: false,
         backgroundColor: Theme.of(context).colorScheme.surface,
-        appBar: AppBar(
+        appBar: AdaptiveAppBar(
           centerTitle: true,
           title: Column(
             children: [
@@ -134,10 +112,59 @@ class _ProductTypeState extends State<ProductType> {
                           color: Theme.of(context)
                               .colorScheme
                               .onSurface
-                              .withValues(alpha: 0.6),
+                              .withOpacity(0.6),
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 16),
+                      // Product Separation Feedback
+                      Consumer(builder: (context, ref, _) {
+                        final category =
+                            ref.watch(selectedCategoryProvider) ?? '';
+                        final type = resolver.resolveProductType(category);
+                        final isDelivery =
+                            type == resolver.ProductType.delivery;
+
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: isDelivery
+                                ? Colors.blue.withOpacity(0.1)
+                                : Colors.orange.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: isDelivery
+                                  ? Colors.blue.withOpacity(0.3)
+                                  : Colors.orange.withOpacity(0.3),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                isDelivery
+                                    ? Icons.local_shipping_rounded
+                                    : Icons.store_rounded,
+                                size: 16,
+                                color: isDelivery ? Colors.blue : Colors.orange,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                isDelivery
+                                    ? 'Delivery Store Model'
+                                    : 'In-Store Model',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color:
+                                      isDelivery ? Colors.blue : Colors.orange,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                      const SizedBox(height: 12),
                       MyTextfiled(
                         width: 400,
                         color: validators.isProductType0Valid
@@ -229,13 +256,10 @@ class _ProductTypeState extends State<ProductType> {
                                 context,
                                 'Categories saved successfully!',
                                 true,
-                                dismissLabel: LocalizationHelper.getString(
-                                        ref, (l) => l.dismiss) ??
-                                    'Dismiss',
                               );
                               _clearForm();
                               if (context.mounted) {
-                                ref.invalidate(productRow);
+                                ref.invalidate(getStoreProductCategories);
                                 if (context.mounted) {
                                   context.go('/');
                                 }
@@ -245,9 +269,6 @@ class _ProductTypeState extends State<ProductType> {
                                 context,
                                 'Error saving categories: ${e.toString()}',
                                 false,
-                                dismissLabel: LocalizationHelper.getString(
-                                        ref, (l) => l.dismiss) ??
-                                    'Dismiss',
                               );
                             } finally {
                               if (context.mounted) {
@@ -259,9 +280,6 @@ class _ProductTypeState extends State<ProductType> {
                               context,
                               'Please enter at least one category',
                               false,
-                              dismissLabel: LocalizationHelper.getString(
-                                      ref, (l) => l.dismiss) ??
-                                  'Dismiss',
                             );
                           }
                         },

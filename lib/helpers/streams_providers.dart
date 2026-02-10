@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../Data/fire_store_streams.dart';
+import '../systems/providers.dart';
 
 final getStreams = Provider<CloudStreams>((ref) => CloudStreams());
 // Removed getStrea provider as it was using undefined StoreProfile class
@@ -43,7 +44,8 @@ final getUserPostView = StreamProvider.autoDispose((ref) {
   return streams.getUserPostView();
 });
 
-final getStore = StreamProvider.autoDispose<QuerySnapshot>((ref) {
+final getStore =
+    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
   final streams = ref.watch(getStreams);
   return streams.getStore();
 });
@@ -53,24 +55,38 @@ final getStore = StreamProvider.autoDispose<QuerySnapshot>((ref) {
 // });
 //
 final getUserInfo =
-    StreamProvider.autoDispose<DocumentSnapshot<Map<String, dynamic>>>((ref) {
-  final streams = ref.watch(getStreams);
-  return streams.getUsers();
+    StreamProvider.autoDispose<DocumentSnapshot<Map<String, dynamic>>?>((ref) {
+  return ref.watch(authStateStraem).when(
+        data: (user) {
+          if (user == null) return Stream.value(null);
+          final streams = ref.watch(getStreams);
+          return streams.getUsers();
+        },
+        loading: () => const Stream.empty(),
+        error: (e, st) => Stream.error(e, st),
+      );
 });
 
 final getchangeUser =
-    StreamProvider.autoDispose<DocumentSnapshot<Map<String, dynamic>>>((ref) {
-  final streams = ref.watch(getStreams);
-  return streams.getChangeUser();
+    StreamProvider.autoDispose<DocumentSnapshot<Map<String, dynamic>>?>((ref) {
+  return ref.watch(authStateStraem).when(
+        data: (user) {
+          if (user == null) return Stream.value(null);
+          final streams = ref.watch(getStreams);
+          return streams.getChangeUser();
+        },
+        loading: () => const Stream.empty(),
+        error: (e, st) => Stream.error(e, st),
+      );
 });
 
-final productRow =
-    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+final productRow = StreamProvider.autoDispose<
+    List<QueryDocumentSnapshot<Map<String, dynamic>>>>((ref) {
   final streams = ref.watch(getStreams);
   return streams.productRow();
 });
-final getProductSuggtion =
-    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+final getProductSuggtion = StreamProvider.autoDispose<
+    List<QueryDocumentSnapshot<Map<String, dynamic>>>>((ref) {
   final streams = ref.watch(getStreams);
   return streams.getProductSuggtion();
 });
@@ -90,8 +106,8 @@ final storeMap =
 final storeMapFiltered =
     StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
   final streams = ref.watch(getStreams);
-  // Import selectedCategoryProvider from systems/providers.dart
-  return streams.storeMapByCategory(null); // null means 'All' categories
+  final category = ref.watch(selectedCategoryProvider);
+  return streams.storeMapByCategory(category);
 });
 
 // Selected store document stream; null -> empty
@@ -103,8 +119,8 @@ final selectedStoreStream = StreamProvider.autoDispose
   return streams.getStoreById(id);
 });
 
-final productRowView =
-    FutureProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+final productRowView = FutureProvider.autoDispose<
+    List<QueryDocumentSnapshot<Map<String, dynamic>>>>((ref) {
   final streams = ref.watch(getStreams);
   return streams.productRowView();
 });
@@ -155,8 +171,8 @@ final getCart =
 //   return streams.messageLis();
 // });
 
-final getProductDetail =
-    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+final getProductDetail = StreamProvider.autoDispose<
+    List<QueryDocumentSnapshot<Map<String, dynamic>>>>((ref) {
   final streams = ref.watch(getStreams);
   return streams.getProductDetail();
 });
@@ -184,22 +200,22 @@ class ProductDetailParams {
 }
 
 // New provider that accepts productId and storeId as parameters
-final getProductDetailById = StreamProvider.autoDispose
-    .family<QuerySnapshot<Map<String, dynamic>>, ProductDetailParams>(
-        (ref, params) {
+final getProductDetailById = StreamProvider.autoDispose.family<
+    List<QueryDocumentSnapshot<Map<String, dynamic>>>,
+    ProductDetailParams>((ref, params) {
   final streams = ref.watch(getStreams);
   return streams.getProductDetailById(
     productId: params.productId,
     storeId: params.storeId,
   );
 });
-final getRandomProduct =
-    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+final getRandomProduct = StreamProvider.autoDispose<
+    List<QueryDocumentSnapshot<Map<String, dynamic>>>>((ref) {
   final streams = ref.watch(getStreams);
   return streams.getRandomProduct();
 });
-final getProducts =
-    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+final getProducts = StreamProvider.autoDispose<
+    List<QueryDocumentSnapshot<Map<String, dynamic>>>>((ref) {
   final streams = ref.watch(getStreams);
   return streams.getProduct();
 });
@@ -207,6 +223,12 @@ final getMessages =
     StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
   final streams = ref.watch(getStreams);
   return streams.chatRoom();
+});
+
+final getStoreProductCategories =
+    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+  final streams = ref.watch(getStreams);
+  return streams.getStoreProductCategories();
 });
 final reviewstream =
     StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
@@ -237,6 +259,12 @@ final getFavorites =
   return streams.getFavorites();
 });
 
+final getFavoriteStores =
+    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
+  final streams = ref.watch(getStreams);
+  return streams.getFavoriteStores();
+});
+
 // Offers streams
 final offersForMyStoreProvider =
     StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
@@ -265,24 +293,16 @@ final discoveryPriceRangeProvider =
 final discoveryLocationProvider = StateProvider<String>((ref) => 'All');
 final discoverySortProvider = StateProvider<String>((ref) => 'newest');
 
-final discoveryProductsStreamProvider =
-    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
-  final searchQuery = ref.watch(discoverySearchQueryProvider);
-  final category = ref.watch(discoveryCategoryProvider);
-  final priceRange = ref.watch(discoveryPriceRangeProvider);
-  final location = ref.watch(discoveryLocationProvider);
-
-  return CloudStreams.getFilteredProducts(
-    searchQuery: searchQuery.isEmpty ? null : searchQuery,
-    category: category,
-    priceRange: priceRange,
-    location: location,
-  );
+final discoveryProductsStreamProvider = StreamProvider.autoDispose<
+    List<QueryDocumentSnapshot<Map<String, dynamic>>>>((ref) {
+  final streams = ref.watch(getStreams);
+  return streams.getDeliveryProducts();
 });
 
-final allProductsStreamProvider =
-    StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
-  return CloudStreams.getAllProducts();
+final allProductsStreamProvider = StreamProvider.autoDispose<
+    List<QueryDocumentSnapshot<Map<String, dynamic>>>>((ref) {
+  final streams = ref.watch(getStreams);
+  return streams.getDeliveryProducts();
 });
 
 final allStoresLocationsProvider =

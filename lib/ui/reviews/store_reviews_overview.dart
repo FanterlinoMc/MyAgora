@@ -45,104 +45,143 @@ class StoreReviewsOverview extends ConsumerWidget {
         }
 
         // Card-style overview matching design (rounded, elevated, purple accents)
-        return Card(
+        return Container(
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outline.withOpacity(0.1),
+            ),
+          ),
           margin: const EdgeInsets.all(12),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          elevation: 2,
           child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              // Rating header
-              Container(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.all(20.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Rating header
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          agg.average.toStringAsFixed(1),
+                          style: Theme.of(context)
+                              .textTheme
+                              .displaySmall
+                              ?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: List.generate(
+                            5,
+                            (i) => Icon(
+                              i < agg.rounded
+                                  ? Icons.star_rounded
+                                  : Icons.star_outline_rounded,
+                              color: Color(
+                                  0xFF64B5F6), // Light blue from screenshot
+                              size: 24,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      '${agg.count} reviews',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            color: Color(0xFF64B5F6),
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                // Distribution bars
+                Column(
+                  children: List.generate(5, (i) {
+                    final star = 5 - i;
+                    final pc = agg.count == 0
+                        ? 0.0
+                        : (agg.breakdown[star] ?? 0) / agg.count;
+                    return GestureDetector(
+                      onTap: () => onBarTap?.call(star),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8.0),
+                        child: Row(
                           children: [
-                            Text(agg.average.toStringAsFixed(1),
+                            SizedBox(
+                              width: 16,
+                              child: Text(
+                                '$star',
                                 style: Theme.of(context)
                                     .textTheme
-                                    .titleMedium!
-                                    .copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 30,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary)),
-                            const SizedBox(height: 6),
-                            Row(
-                                children: List.generate(
-                                    5,
-                                    (i) => Icon(
-                                        i < agg.rounded
-                                            ? Icons.star_rounded
-                                            : Icons.star_outline_rounded,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                        size: 18))),
-                          ]),
-                      const Spacer(),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text('${agg.count} reviews',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium!
-                                  .copyWith(
-                                      fontWeight: FontWeight.w600,
+                                    .bodyMedium
+                                    ?.copyWith(
                                       color: Theme.of(context)
                                           .colorScheme
-                                          .primary)),
-                          const SizedBox(height: 6),
-                          Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
-                              children: _topChips(reviews))
-                        ],
-                      )
-                    ]),
-              ),
-              const SizedBox(height: 6),
-              // Distribution bars
-              Column(
-                  children: List.generate(5, (i) {
-                final star = 5 - i;
-                final pc = agg.count == 0
-                    ? 0.0
-                    : (agg.breakdown[star] ?? 0) / agg.count;
-                return GestureDetector(
-                  onTap: () => onBarTap?.call(star),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6.0),
-                    child: Row(children: [
-                      SizedBox(width: 28, child: Text('$star')),
-                      const SizedBox(width: 12),
-                      Expanded(
-                          child: ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: LinearProgressIndicator(
-                                  value: pc,
-                                  minHeight: 12,
-                                  backgroundColor: Colors.grey.shade200,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                      Theme.of(context).colorScheme.primary)))),
-                      const SizedBox(width: 12),
-                      SizedBox(
-                          width: 80,
-                          child: Text(_shortNumber(agg.breakdown[star] ?? 0),
-                              textAlign: TextAlign.right,
-                              style: Theme.of(context).textTheme.bodySmall))
-                    ]),
-                  ),
-                );
-              })),
-            ]),
+                                          .onSurface,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: Container(
+                                  height: 12,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Stack(
+                                    children: [
+                                      FractionallySizedBox(
+                                        widthFactor: pc,
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            color: Color(
+                                                0xFF90CAF9), // Lighter blue bar
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            SizedBox(
+                              width: 20,
+                              child: Text(
+                                '${agg.breakdown[star] ?? 0}',
+                                textAlign: TextAlign.right,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface,
+                                    ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ],
+            ),
           ),
         );
       },

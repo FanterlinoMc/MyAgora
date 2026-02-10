@@ -2,129 +2,132 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 
+import '../core/constants/store_categories.dart';
 import '../helpers/change_notifiiers.dart';
 import '../systems/providers.dart';
+import 'text_styles.dart';
 
-class DropDown extends StatefulWidget {
+class DropDown extends ConsumerStatefulWidget {
   const DropDown({super.key});
 
   @override
-  _DropDownState createState() => _DropDownState();
+  ConsumerState<DropDown> createState() => _DropDownState();
 }
 
-class _DropDownState extends State<DropDown> {
-  dynamic selectedCateroy;
-  final List<dynamic> _categoirseListEn = [
-    'Active Life ',
-    'Art & Entertainment',
-    'Beauty & Spa',
-    'Cinema',
-    'Event Planning & Services',
-    'Coffee Shops',
-    'Fashion',
-    'Health & Medical',
-    'Home Services',
-    'Hoteles & Travel',
-    'Local & Flavor',
-    'Pets',
-    'shopping',
-    'Tech Stores',
-  ];
-  final List<dynamic> _categoirseListAr = [
-    'حياة نشطة',
-    'الفن والترفيه',
-    'الجمال والمنتجعات الصحية',
-    'السينما',
-    'تنظيم الفعاليات والخدمات',
-    'مقهى ',
-    'الموضة',
-    'الصحة والطب',
-    'الخدمات المنزلية',
-    'الفنادق والسفر',
-    'المأكولات المحلية والنكهات',
-    'الحيوانات الأليفة',
-    'التسوق',
-    'متاجر التكنولوجيا',
-  ];
+class _DropDownState extends ConsumerState<DropDown> {
+  bool _isFocused = false;
+  final FocusNode _focusNode = FocusNode();
+
+  // Combine all categories for the dropdown
+  late final List<String> _allCategories = [
+    ...deliverableCategories,
+    ...inStoreCategories,
+  ]..sort(); // Sort alphabetically for better UX
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(() {
+      setState(() => _isFocused = _focusNode.hasFocus);
+    });
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      //  final deviceLanguage = ui.PlatformDispatcher.instance.locale.languageCode;
-      // final listLan =
-      // deviceLanguage == 'en' ? _categoirseListEn : _categoirseListAr;
-      return Consumer(
-        builder: (context, ref, child) {
-          final store = ref.watch(storeNotifer);
-          final router = ref.read(cacheState);
-          final selectedCategory = ref.watch(selectedCategoryProvider);
-          final theme = Theme.of(context);
-          final cs = theme.colorScheme;
-          // Build a list that includes an "All" option at the top
-          final List<dynamic> allCategories = ['All', ..._categoirseListEn];
-          return Container(
-            width: constraints.maxWidth,
-            height: 50,
-            decoration: BoxDecoration(
-              border: Border.all(color: theme.dividerColor),
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final store = ref.watch(storeNotifer);
+    final selectedCategory = ref.watch(selectedCategoryProvider);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Business Category',
+            style: labelMedium.copyWith(
+              fontWeight: FontWeight.w700,
+              color:
+                  _isFocused ? cs.primary : cs.onSurface.withOpacity(0.8),
             ),
-            child: Align(
-              child: DropdownButtonHideUnderline(
-                  child: DropdownButton(
-                //    dropdownColor: appBarColor,
-                isExpanded: true,
-                style: TextStyle(
-                  color: theme.textTheme.bodyLarge?.color,
-                  fontSize: 20,
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            focusNode: _focusNode,
+            value: (selectedCategory != null &&
+                    _allCategories.contains(selectedCategory))
+                ? selectedCategory
+                : null,
+            style: bodyLarge.copyWith(
+                fontWeight: FontWeight.w600, color: cs.onSurface),
+            dropdownColor: cs.surfaceContainer,
+            icon: Icon(Icons.arrow_drop_down_rounded, color: cs.primary),
+            decoration: InputDecoration(
+              hintText: 'Select a Category',
+              hintStyle: bodyMedium.copyWith(
+                  color: cs.onSurface.withOpacity(0.3)),
+              prefixIcon: Icon(
+                Icons.category_rounded,
+                size: 20,
+                color: _isFocused
+                    ? cs.primary
+                    : cs.onSurface.withOpacity(0.4),
+              ),
+              filled: true,
+              fillColor: _isFocused
+                  ? cs.primary.withOpacity(0.03)
+                  : cs.surfaceVariant.withOpacity(0.2),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(
+                  color: cs.outlineVariant.withOpacity(0.3),
                 ),
-                items: allCategories
-                    .map(
-                      (value) => DropdownMenuItem(
-                        //   alignment: AlignmentDirectional.,
-                        value: value,
-                        //   alignment: AlignmentDirectional.,
-                        child: Padding(
-                          padding: const EdgeInsets.all(8.0),
-                          child: Text(value),
-                        ),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (selectedCate) {
-                  setState(() {
-                    if (selectedCate == 'All') {
-                      selectedCateroy = null;
-                      ref.read(selectedCategoryProvider.notifier).state = null;
-                    } else {
-                      selectedCateroy = selectedCate;
-                      ref.read(selectedCategoryProvider.notifier).state =
-                          selectedCateroy as String?;
-                      store.changeCategorise(selectedCateroy);
-                    }
-                    // No manual refresh; let list consumer react
-                  });
-                },
-                value: selectedCateroy ?? 'All',
-                hint: Center(
-                    child: Text(
-                  'Selcet a Category',
-                  style: TextStyle(color: theme.hintColor),
-                )),
-              )),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: cs.primary, width: 2),
+              ),
+              errorBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide(color: cs.error.withOpacity(0.5)),
+              ),
             ),
-          );
-        },
-      );
-    });
+            menuMaxHeight: 400,
+            borderRadius: BorderRadius.circular(16),
+            items: _allCategories.map((String value) {
+              return DropdownMenuItem<String>(
+                value: value,
+                child: Text(value),
+              );
+            }).toList(),
+            onChanged: (String? newValue) {
+              if (newValue != null) {
+                ref.read(selectedCategoryProvider.notifier).state = newValue;
+                store.changeCategorise(newValue);
+              }
+            },
+          ),
+        ],
+      ),
+    );
   }
 }
 
 class MapListOption extends StatefulWidget {
-  // final Function onPrees;
-  const MapListOption({
-    super.key,
-    //  this.onPrees,
-  });
+  const MapListOption({super.key});
 
   @override
   _MapListOption createState() => _MapListOption();
@@ -132,59 +135,26 @@ class MapListOption extends StatefulWidget {
 
 class _MapListOption extends State<MapListOption> {
   dynamic selectedCateroy;
-  final List<dynamic> _categoirseListEn = [
-    'Active Life ',
-    'Art & Entertainment',
-    'Beauty & Spa',
-    'Cinema',
-    'Event Planning & Services',
-    'Coffee Shops',
-    'Fashion',
-    'Health & Medical',
-    'Home Services',
-    'Hoteles & Travel',
-    'Local & Flavor',
-    'Pets',
-    'shopping',
-    'Tech Stores',
-  ];
-  final List<dynamic> _categoirseListAr = [
-    'حياة نشطة',
-    'الفن والترفيه',
-    'الجمال والمنتجعات الصحية',
-    'السينما',
-    'تنظيم الفعاليات والخدمات',
-    'مقهى ',
-    'الموضة',
-    'الصحة والطب',
-    'الخدمات المنزلية',
-    'الفنادق والسفر',
-    'المأكولات المحلية والنكهات',
-    'الحيوانات الأليفة',
-    'التسوق',
-    'متاجر التكنولوجيا',
-  ];
+
+  // Use centralized category constants
+  late final List<String> _allCategories = [
+    ...deliverableCategories,
+    ...inStoreCategories,
+  ]..sort();
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
       return Consumer(
         builder: (context, ref, child) {
-          // final deviceLanguage =
-          // ui.PlatformDispatcher.instance.locale.languageCode;
-          // final listLan =
-          // deviceLanguage == 'en' ? _categoirseListEn : _categoirseListAr;
-          //    final store = ref.watch(storeNotifer);
-          final router = ref.read(cacheState);
           final selectedCategory = ref.watch(selectedCategoryProvider);
           return AnimationLimiter(
             child: ListView.builder(
-                // physics: NeverScrollableScrollPhysics(),
                 scrollDirection: Axis.horizontal,
-                itemCount: _categoirseListEn.length + 1,
+                itemCount: _allCategories.length + 1,
                 itemBuilder: (BuildContext context, int index) {
                   final String label =
-                      index == 0 ? 'All' : _categoirseListEn[index - 1];
+                      index == 0 ? 'All' : _allCategories[index - 1];
                   return Padding(
                     padding: const EdgeInsets.all(8.0),
                     child: ChoiceChip(
@@ -198,7 +168,6 @@ class _MapListOption extends State<MapListOption> {
                         });
                         ref.read(selectedCategoryProvider.notifier).state =
                             selectedCateroy as String?;
-                        // No router calls or refreshes here; only list updates
                       },
                       selectedColor:
                           Theme.of(context).colorScheme.primaryContainer,
@@ -211,7 +180,7 @@ class _MapListOption extends State<MapListOption> {
                       side: BorderSide(
                           color: Theme.of(context)
                               .dividerColor
-                              .withValues(alpha: 0.2)),
+                              .withOpacity(0.2)),
                     ),
                   );
                 }),

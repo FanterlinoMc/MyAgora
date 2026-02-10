@@ -5,6 +5,7 @@ import 'text_styles.dart';
 import '../helpers/error_mapper.dart';
 import '../helpers/error_action_mapper.dart';
 import '../l10n/app_localizations.dart';
+import 'shimmer_loading.dart';
 
 /// Reusable widget for handling AsyncValue states with consistent UI
 class AsyncValueBuilder<T> extends StatelessWidget {
@@ -36,7 +37,14 @@ class AsyncValueBuilder<T> extends StatelessWidget {
         }
         return data(d);
       },
-      loading: () => loading?.call() ?? const DefaultLoadingWidget(),
+      loading: () =>
+          loading?.call() ??
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(32.0),
+              child: CircularProgressIndicator(),
+            ),
+          ),
       error: (err, stack) =>
           error?.call(err, stack) ?? DefaultErrorWidget(error: err),
     );
@@ -79,17 +87,39 @@ class AsyncValueSliverBuilder<T> extends StatelessWidget {
   }
 }
 
-/// Sliver-compatible loading widget
+/// Default loading widget with shimmer effect
+// class DefaultLoadingWidget extends StatelessWidget {
+//   final Widget? customShimmer;
+//   const DefaultLoadingWidget({super.key, this.customShimmer});
+
+//   @override
+//   Widget build(BuildContext context) {
+//     return customShimmer ??
+//         const Center(
+//           child: Padding(
+//             padding: EdgeInsets.all(32.0),
+//             child: CircularProgressIndicator(),
+//           ),
+//         );
+//   }
+// }
+
+/// Sliver-compatible loading widget with shimmer
 class SliverLoadingWidget extends StatelessWidget {
-  const SliverLoadingWidget({super.key});
+  final Widget? customShimmer;
+  const SliverLoadingWidget({super.key, this.customShimmer});
 
   @override
   Widget build(BuildContext context) {
-    return const SliverFillRemaining(
+    return SliverFillRemaining(
       hasScrollBody: false,
-      child: Center(
-        child: CircularProgressIndicator(),
-      ),
+      child: customShimmer ??
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(32.0),
+              child: CircularProgressIndicator(),
+            ),
+          ),
     );
   }
 }
@@ -113,18 +143,6 @@ class SliverErrorWidget extends StatelessWidget {
         error: error,
         onRetry: onRetry,
       ),
-    );
-  }
-}
-
-/// Default loading widget with shimmer effect
-class DefaultLoadingWidget extends StatelessWidget {
-  const DefaultLoadingWidget({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const Center(
-      child: CircularProgressIndicator(),
     );
   }
 }

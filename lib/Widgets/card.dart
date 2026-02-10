@@ -46,7 +46,7 @@ class _CloudCardState extends State<CloudCard> {
             borderRadius: BorderRadius.circular(AppRadius.card),
             boxShadow: [
               BoxShadow(
-                color: theme.colorScheme.shadow.withValues(alpha: 0.08),
+                color: theme.colorScheme.shadow.withOpacity(0.08),
                 blurRadius: _hovering ? 18 : 8,
                 offset: const Offset(0, 4),
               ),
@@ -187,7 +187,7 @@ class _CloudCardState extends State<CloudCard> {
           // borderRadius: effectiveRadius,
           // gradient: LinearGradient(
             // colors: [
-              // lightGreenBackground.withValues(alpha: 0.05),
+              // lightGreenBackground.withOpacity(0.05),
               // Colors.white,
             // ],
             // begin: Alignment.topLeft,
@@ -199,7 +199,7 @@ class _CloudCardState extends State<CloudCard> {
           // boxShadow: boxShadow ??
               // [
                 // BoxShadow(
-                  // color: Colors.black.withValues(alpha: 0.04),
+                  // color: Colors.black.withOpacity(0.04),
                   // blurRadius: 8,
                   // offset: const Offset(0, 2),
                 // ),

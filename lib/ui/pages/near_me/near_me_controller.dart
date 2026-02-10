@@ -10,6 +10,7 @@ class NearMeState {
   final LatLng? mapCenter;
   final double zoom;
   final String? selectedStoreId;
+  final bool isInitialized;
 
   const NearMeState({
     this.isLoading = false,
@@ -20,6 +21,7 @@ class NearMeState {
     this.mapCenter,
     this.zoom = 16.0,
     this.selectedStoreId,
+    this.isInitialized = false,
   });
 
   NearMeState copyWith({
@@ -31,6 +33,7 @@ class NearMeState {
     LatLng? mapCenter,
     double? zoom,
     String? selectedStoreId,
+    bool? isInitialized,
     bool clearSelected = false,
   }) {
     return NearMeState(
@@ -43,6 +46,7 @@ class NearMeState {
       zoom: zoom ?? this.zoom,
       selectedStoreId:
           clearSelected ? null : (selectedStoreId ?? this.selectedStoreId),
+      isInitialized: isInitialized ?? this.isInitialized,
     );
   }
 }
@@ -51,9 +55,14 @@ class NearMeController extends StateNotifier<NearMeState> {
   NearMeController() : super(const NearMeState());
 
   void setLoading(bool value) => state = state.copyWith(isLoading: value);
-  void setCategory(String value) =>
-      state = state.copyWith(selectedCategory: value);
-  void setSearch(String value) => state = state.copyWith(searchQuery: value);
+  void setCategory(String value, {bool initialize = true}) =>
+      state = state.copyWith(
+          selectedCategory: value,
+          isInitialized: initialize ? true : state.isInitialized);
+  void setSearch(String value, {bool initialize = true}) =>
+      state = state.copyWith(
+          searchQuery: value,
+          isInitialized: initialize ? true : state.isInitialized);
   void setUserLocation(LatLng? loc) =>
       state = state.copyWith(userLocation: loc);
   void setMapViewport({LatLngBounds? bounds, LatLng? center, double? zoom}) =>
@@ -61,6 +70,7 @@ class NearMeController extends StateNotifier<NearMeState> {
           state.copyWith(visibleBounds: bounds, mapCenter: center, zoom: zoom);
   void selectStore(String? storeId) =>
       state = state.copyWith(selectedStoreId: storeId);
+  void initialize() => state = state.copyWith(isInitialized: true);
 }
 
 final nearMeProvider =

@@ -13,6 +13,7 @@ class StoreModel {
 
   final String workingHours;
   final String photoUrl;
+  final String businessEmail;
   final Timestamp onCreated;
   final double latitude;
   final double longitude;
@@ -28,6 +29,7 @@ class StoreModel {
     required this.businesaddress,
     required this.workingHours,
     required this.photoUrl,
+    required this.businessEmail,
     required this.onCreated,
     required this.longitude,
     required this.latitude,
@@ -46,6 +48,7 @@ class StoreModel {
 
       'workingHours': workingHours,
       'photoUrl': photoUrl,
+      'businessEmail': businessEmail,
       'onCreated': onCreated,
       'longitude': longitude,
       'latitude': latitude,
@@ -63,11 +66,12 @@ class StoreModel {
 
       businesaddress: map['businesaddress'],
 
-      workingHours: map['workingHours'],
-      photoUrl: map['photoUrl'],
+      workingHours: map['workingHours'] ?? '',
+      photoUrl: map['photoUrl'] ?? '',
+      businessEmail: map['businessEmail'] ?? '',
       onCreated: map['onCreated'],
-      longitude: map['longitude'],
-      latitude: map['latitude'],
+      longitude: map['longitude'] ?? 0.0,
+      latitude: map['latitude'] ?? 0.0,
       // // storeToken: map['storeToken'],
     );
   }

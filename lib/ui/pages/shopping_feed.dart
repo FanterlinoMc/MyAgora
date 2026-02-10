@@ -22,6 +22,8 @@ class ShoppingFeed extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final postsState = ref.watch(getPosts);
+    final size = MediaQuery.of(context).size;
+    final isScreenWide = size.width >= 1200;
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
@@ -39,44 +41,49 @@ class ShoppingFeed extends ConsumerWidget {
             );
           }
 
-          return CustomScrollView(
-            slivers: [
-              SliverAppBar(
-                automaticallyImplyLeading: false,
-                surfaceTintColor: theme.colorScheme.surface,
-                backgroundColor: theme.colorScheme.surface,
-                foregroundColor: theme.colorScheme.onSurface,
-                floating: true,
-                snap: true,
-                pinned: false,
-                elevation: 0,
-                centerTitle: true,
-                title: Text(
-                  ref.l((localizations) =>
-                      localizations.shoppingFeed ?? 'Agora Market'),
-                  style: headingSmall,
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: GuidanceBar(
-                  message:
-                      'Your personal shopping feed. Follow stores to see their latest posts and exclusive deals!',
-                  icon: Icons.auto_awesome_outlined,
-                  actionLabel: 'Explore',
-                  onAction: () => context.push('/Categories'),
-                ),
-              ),
-              SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) => EnhancedFeedPost(
-                    post: posts[index],
-                    allPosts: posts,
-                    currentIndex: index,
+          return Center(
+            child: SizedBox(
+              width: isScreenWide ? 400 : size.width,
+              child: CustomScrollView(
+                slivers: [
+                  SliverAppBar(
+                    automaticallyImplyLeading: false,
+                    surfaceTintColor: theme.colorScheme.surface,
+                    backgroundColor: theme.colorScheme.surface,
+                    foregroundColor: theme.colorScheme.onSurface,
+                    floating: true,
+                    snap: true,
+                    pinned: false,
+                    elevation: 0,
+                    centerTitle: true,
+                    title: Text(
+                      ref.l((localizations) =>
+                          localizations.shoppingFeed ?? 'Agora Market'),
+                      style: headingSmall,
+                    ),
                   ),
-                  childCount: posts.length,
-                ),
+                  SliverToBoxAdapter(
+                    child: GuidanceBar(
+                      message:
+                          'Your personal shopping feed. Follow stores to see their latest posts and exclusive deals!',
+                      icon: Icons.auto_awesome_outlined,
+                      actionLabel: 'Explore',
+                      onAction: () => context.push('/Categories'),
+                    ),
+                  ),
+                  SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => EnhancedFeedPost(
+                        post: posts[index],
+                        allPosts: posts,
+                        currentIndex: index,
+                      ),
+                      childCount: posts.length,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           );
         },
         error: (error, stack) => EmptyStates.noFeedPosts(

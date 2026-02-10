@@ -15,6 +15,7 @@ import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../helpers/error_mapper.dart';
 import '../../../helpers/error_action_mapper.dart';
+import '../../../helpers/snackbar_helper.dart';
 import '../../../Widgets/spacing.dart';
 import '../../../ui/checkout/checkout.dart';
 
@@ -379,12 +380,10 @@ class CartPage extends ConsumerWidget {
     final userId = uid;
 
     if (userId == null || userId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(ref.l((localizations) =>
-              localizations.userNotAuthenticated ?? 'User not authenticated')),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
+      SnackBarHelper.error(
+        context,
+        ref.l((localizations) =>
+            localizations.userNotAuthenticated ?? 'User not authenticated'),
       );
       return;
     }
@@ -397,53 +396,22 @@ class CartPage extends ConsumerWidget {
       );
 
       if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Icon(Icons.check_circle_rounded, color: Colors.white),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    ref.l((localizations) =>
-                        localizations.itemRemovedFromCart ??
-                        'Item removed from cart'),
-                    style: bodySmall.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface),
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
+        SnackBarHelper.success(
+          context,
+          ref.l((localizations) =>
+              localizations.itemRemovedFromCart ?? 'Item removed from cart'),
         );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              ref.l((localizations) =>
-                  localizations.failedToRemoveItem ?? 'Failed to remove item'),
-              style: bodySmall.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface),
-            ),
-            backgroundColor: Theme.of(context).colorScheme.error,
-          ),
+        SnackBarHelper.error(
+          context,
+          ref.l((localizations) =>
+              localizations.failedToRemoveItem ?? 'Failed to remove item'),
         );
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            '${ref.l((localizations) => localizations.error ?? 'Error')}: ${e.toString()}',
-            style: bodySmall.copyWith(
-                color: Theme.of(context).colorScheme.onSurface),
-          ),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
+      SnackBarHelper.error(
+        context,
+        '${ref.l((localizations) => localizations.error ?? 'Error')}: ${e.toString()}',
       );
     }
   }
@@ -451,28 +419,9 @@ class CartPage extends ConsumerWidget {
   void _proceedToCheckout(
       BuildContext context, List<QueryDocumentSnapshot> docs, WidgetRef ref) {
     if (docs.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Icon(Icons.error_outline_rounded, color: Colors.white),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  ref.l((localizations) =>
-                      localizations.cartEmpty ?? 'Cart is empty'),
-                  style: bodySmall.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: Theme.of(context).colorScheme.error,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
-        ),
+      SnackBarHelper.error(
+        context,
+        ref.l((localizations) => localizations.cartEmpty ?? 'Cart is empty'),
       );
       return;
     }

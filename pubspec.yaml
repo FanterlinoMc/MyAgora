@@ -101,6 +101,7 @@ dependencies:
 
   flutter_riverpod: ^2.6.1
   provider: ^6.0.5
+  rxdart: ^0.28.0
 
   # deep linking helpers
   app_links: ^7.0.0
@@ -153,7 +154,7 @@ dependencies:
   #flutter_native_splash: ^2.2.7
   url_launcher: ^6.3.1
   flutter_widget_from_html_core: ^0.15.2
-  mobile_scanner: ^7.1.4
+  #mobile_scanner: ^7.1.4
 
   universal_html: ^2.2.4
   qr_flutter: ^4.1.0

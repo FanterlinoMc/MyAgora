@@ -67,6 +67,7 @@ class OptimizedVideoControllerManager {
         controller: preloadedController,
         videoUrl: videoUrl,
         createdAt: DateTime.now(),
+        usageCount: 1,
       );
       _lastAccess[videoUrl] = DateTime.now();
 
@@ -76,7 +77,9 @@ class OptimizedVideoControllerManager {
     // Check if we already have an active controller
     if (_activeControllers.containsKey(videoUrl)) {
       _lastAccess[videoUrl] = DateTime.now();
-      return _activeControllers[videoUrl]!.controller;
+      final wrapper = _activeControllers[videoUrl]!;
+      wrapper.usageCount++;
+      return wrapper.controller;
     }
 
     // Create new controller if we have space
@@ -130,6 +133,7 @@ class OptimizedVideoControllerManager {
         controller: controller,
         videoUrl: videoUrl,
         createdAt: DateTime.now(),
+        usageCount: 1, // Start with 1 usage
       );
       _lastAccess[videoUrl] = DateTime.now();
 
@@ -137,6 +141,20 @@ class OptimizedVideoControllerManager {
     } catch (e) {
       AppLogger.debug('Failed to create controller for $videoUrl: $e');
       return null;
+    }
+  }
+
+  /// Release a controller back to the manager
+  void releaseController(String videoUrl) {
+    if (_activeControllers.containsKey(videoUrl)) {
+      final wrapper = _activeControllers[videoUrl]!;
+      wrapper.usageCount--;
+      AppLogger.debug(
+          'Released controller for $videoUrl (usageCount: ${wrapper.usageCount})');
+
+      if (wrapper.usageCount <= 0) {
+        _lastAccess[videoUrl] = DateTime.now(); // Reset last access for LRU
+      }
     }
   }
 
@@ -170,9 +188,13 @@ class OptimizedVideoControllerManager {
     DateTime? oldestTime;
 
     for (final entry in _lastAccess.entries) {
-      if (oldestTime == null || entry.value.isBefore(oldestTime)) {
-        oldestTime = entry.value;
-        oldestKey = entry.key;
+      final wrapper = _activeControllers[entry.key];
+      // Only consider controllers not in use
+      if (wrapper != null && wrapper.usageCount <= 0) {
+        if (oldestTime == null || entry.value.isBefore(oldestTime)) {
+          oldestTime = entry.value;
+          oldestKey = entry.key;
+        }
       }
     }
 
@@ -187,6 +209,14 @@ class OptimizedVideoControllerManager {
     _lastAccess.remove(videoUrl);
 
     if (wrapper != null) {
+      // Don't dispose if still in use
+      if (wrapper.usageCount > 0) {
+        AppLogger.debug(
+            'Controller still in use, skipping disposal: $videoUrl');
+        _activeControllers[videoUrl] = wrapper; // Put it back
+        return;
+      }
+
       try {
         // Check if controller is still valid
         if (!wrapper.controller.value.isInitialized) {
@@ -305,10 +335,12 @@ class VideoControllerWrapper {
   final VideoPlayerController controller;
   final String videoUrl;
   final DateTime createdAt;
+  int usageCount;
 
   VideoControllerWrapper({
     required this.controller,
     required this.videoUrl,
     required this.createdAt,
+    this.usageCount = 0,
   });
 }

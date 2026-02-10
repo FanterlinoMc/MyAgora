@@ -173,7 +173,7 @@ ButtonStyle landingPageButtonStyle(BuildContext context) =>
       backgroundColor: accentColor,
       foregroundColor: Colors.white,
       elevation: 8,
-      shadowColor: accentColor.withValues(alpha: 0.5),
+      shadowColor: accentColor.withOpacity(0.5),
       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(50), // Pill shape

@@ -10,6 +10,7 @@ import '../widgets/notification_tile.dart';
 import '../../Widgets/state_builders.dart';
 import '../../Widgets/empty_states.dart';
 import '../../helpers/error_mapper.dart';
+import '../../helpers/snackbar_helper.dart';
 
 class NotificationsPage extends ConsumerStatefulWidget {
   const NotificationsPage({super.key});
@@ -255,15 +256,9 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       await notificationActions.markAllAsRead(user.uid);
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(ref.l(
-                (localizations) => localizations.allNotificationsMarkedAsRead)),
-            behavior: SnackBarBehavior.floating,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            backgroundColor: Theme.of(context).colorScheme.primary,
-          ),
+        SnackBarHelper.success(
+          context,
+          ref.l((localizations) => localizations.allNotificationsMarkedAsRead),
         );
       }
     }

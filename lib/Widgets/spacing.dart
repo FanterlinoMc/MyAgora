@@ -80,7 +80,7 @@ class AppRadius {
 
   // Component-specific radius
   static const double button = medium;
-  static const double card = medium;
+  static const double card = large;
   static const double input = medium;
   static const double dialog = large;
   static const double bottomSheet = xlarge;

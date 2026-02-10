@@ -409,7 +409,7 @@ backgroundColor: Theme.of(context).colorScheme.surface,
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.6),
+                color: Colors.black.withOpacity(0.6),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -437,10 +437,10 @@ backgroundColor: Theme.of(context).colorScheme.surface,
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              Colors.black.withValues(alpha: 0.3),
+              Colors.black.withOpacity(0.3),
               Colors.transparent,
               Colors.transparent,
-              Colors.black.withValues(alpha: 0.5),
+              Colors.black.withOpacity(0.5),
             ],
           ),
         ),
@@ -604,7 +604,7 @@ backgroundColor: Theme.of(context).colorScheme.surface,
 
   Widget _buildLoadingIndicator() {
     return Container(
-      color: Colors.black.withValues(alpha: 0.5),
+      color: Colors.black.withOpacity(0.5),
       child: const Center(
         child: CircularProgressIndicator(color: Colors.white),
       ),
@@ -613,7 +613,7 @@ backgroundColor: Theme.of(context).colorScheme.surface,
 
   Widget _buildErrorOverlay() {
     return Container(
-      color: Colors.black.withValues(alpha: 0.8),
+      color: Colors.black.withOpacity(0.8),
       child: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
