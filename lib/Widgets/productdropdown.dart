@@ -1,8 +1,8 @@
 import 'package:cache_manager/cache_manager.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:Myagoraz/Widgets/button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+// import 'package:cloud_firestore/cloud_firestore.dart'; // DEPRECATED - Use Supabase
+import 'package:myagoraz/Widgets/button.dart';
 
 import '../helpers/streams_providers.dart';
 
@@ -53,9 +53,9 @@ class _ProductSuggestonPro extends State<ProductSuggestonPro> {
         final productT = ref.watch(getProductSuggtion);
         // final productTypeChange = ref(productPro);
         return productT.when(
-            data: (List<QueryDocumentSnapshot<Map<String, dynamic>>> value) {
+            data: (snap) {
               // Get unique product types
-              List<String> uniqueProductTypes = getUniqueProductTypes(value);
+              List<String> uniqueProductTypes = getUniqueProductTypes(snap.docs);
 
               return SizedBox(
                 height: 50, // Fixed height constraint for horizontal ListView

@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
+import '../../../../helpers/media_url_resolver.dart';
+
 class ProfileImage extends StatelessWidget {
   final String imageUrl;
   final Size screenSize;
@@ -15,13 +17,18 @@ class ProfileImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedUrl = resolveMediaUrl(
+      imageUrl,
+      bucketCandidates: storeImageBuckets,
+    );
+
     // Handle empty or invalid URLs
-    if (imageUrl.isEmpty) {
+    if (resolvedUrl.isEmpty) {
       return _buildPlaceholder();
     }
 
     return CachedNetworkImage(
-      imageUrl: imageUrl,
+      imageUrl: resolvedUrl,
       imageBuilder: (context, imageProvider) => Container(
         height: _getResponsiveHeight(context),
         width: _getResponsiveWidth(context),

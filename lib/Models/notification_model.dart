@@ -1,119 +1,552 @@
 import 'dart:convert';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 enum NotificationType {
   newOrder,
   newMessage,
   orderStatusUpdate,
   dailySummary,
+  general,
+  test,
 }
 
 class NotificationModel {
   final String id;
+  final NotificationType type;
   final String title;
   final String body;
-  final NotificationType type;
-  final Map<String, dynamic> data;
-  final String recipientId;
-  final String? senderId;
-  final Timestamp createdAt;
+  final String recipientUserId;
+  final String? relatedEntityId;
+  final String? routeName;
+  final Map<String, dynamic> routeParams;
+  final DateTime createdAt;
   final bool isRead;
-  final String? orderId;
-  final String? messageId;
-  final String? customerName;
-  final String? productSummary;
+  final Map<String, dynamic> metadata;
 
-  NotificationModel({
+  const NotificationModel({
     required this.id,
+    required this.type,
     required this.title,
     required this.body,
-    required this.type,
-    required this.data,
-    required this.recipientId,
-    this.senderId,
+    required this.recipientUserId,
     required this.createdAt,
+    this.relatedEntityId,
+    this.routeName,
+    this.routeParams = const <String, dynamic>{},
     this.isRead = false,
-    this.orderId,
-    this.messageId,
-    this.customerName,
-    this.productSummary,
+    this.metadata = const <String, dynamic>{},
   });
+
+  Map<String, dynamic> get data => metadata;
+  String get recipientId => recipientUserId;
+  String? get senderId => _firstString([
+        routeParams['senderId'],
+        routeParams['sender_id'],
+        metadata['sender_id'],
+        metadata['senderId'],
+      ]);
+  String? get senderName => _firstString([
+        routeParams['senderName'],
+        routeParams['sender_name'],
+        metadata['sender_name'],
+        metadata['senderName'],
+      ]);
+  String? get storeId => _firstString([
+        routeParams['storeId'],
+        routeParams['store_id'],
+        metadata['store_id'],
+        metadata['storeId'],
+      ]);
+  String? get storeName => _firstString([
+        routeParams['storeName'],
+        routeParams['store_name'],
+        metadata['store_name'],
+        metadata['storeName'],
+      ]);
+  String? get orderId => _firstString([
+        routeParams['orderId'],
+        routeParams['order_id'],
+        metadata['order_id'],
+        metadata['orderId'],
+        if (type == NotificationType.newOrder ||
+            type == NotificationType.orderStatusUpdate)
+          relatedEntityId,
+      ]);
+  String? get orderNumber => _firstString([
+        routeParams['orderNumber'],
+        routeParams['order_number'],
+        metadata['order_number'],
+        metadata['orderNumber'],
+      ]);
+  String? get messageId => _firstString([
+        routeParams['messageId'],
+        routeParams['message_id'],
+        metadata['message_id'],
+        metadata['messageId'],
+        if (type == NotificationType.newMessage) relatedEntityId,
+      ]);
+  String? get conversationId => _firstString([
+        routeParams['conversationId'],
+        routeParams['conversation_id'],
+        routeParams['chatId'],
+        routeParams['chat_id'],
+        routeParams['roomId'],
+        routeParams['room_id'],
+        metadata['conversation_id'],
+        metadata['conversationId'],
+        metadata['chat_id'],
+        metadata['chatId'],
+        metadata['roomId'],
+        metadata['room_id'],
+      ]);
+  String? get chatId => conversationId;
+  String? get photoUrl => _firstString([
+        routeParams['photoUrl'],
+        routeParams['photo_url'],
+        metadata['photo_url'],
+        metadata['photoUrl'],
+        metadata['sender_photo_url'],
+        metadata['store_photo_url'],
+      ]);
+  String? get customerName => _firstString([
+        routeParams['customerName'],
+        routeParams['customer_name'],
+        metadata['customer_name'],
+        metadata['customerName'],
+      ]);
+  String? get productSummary => _firstString([
+        routeParams['productSummary'],
+        routeParams['product_summary'],
+        metadata['product_summary'],
+        metadata['productSummary'],
+      ]);
+
+  bool get hasRouteTarget =>
+      (routeName?.trim().isNotEmpty ?? false) || relatedEntityId != null;
+
+  List<String> get displayMetadata {
+    final values = <String>[
+      if (orderNumber != null && orderNumber!.trim().isNotEmpty)
+        'Order $orderNumber',
+      if (customerName != null && customerName!.trim().isNotEmpty)
+        customerName!,
+      if (senderName != null && senderName!.trim().isNotEmpty) senderName!,
+      if (storeName != null && storeName!.trim().isNotEmpty) storeName!,
+      if (productSummary != null && productSummary!.trim().isNotEmpty)
+        productSummary!,
+    ];
+    return values.toSet().toList(growable: false);
+  }
 
   Map<String, dynamic> toMap() {
     return {
       'id': id,
+      'type': type.name,
       'title': title,
       'body': body,
-      'type': type.name,
-      'data': data,
-      'recipientId': recipientId,
-      'senderId': senderId,
-      'createdAt': createdAt,
+      'recipientUserId': recipientUserId,
+      'recipientId': recipientUserId,
+      'relatedEntityId': relatedEntityId,
+      'routeName': routeName,
+      'routeParams': routeParams,
+      'createdAt': createdAt.toUtc().toIso8601String(),
+      'created_at': createdAt.toUtc().toIso8601String(),
       'isRead': isRead,
-      'orderId': orderId,
-      'messageId': messageId,
-      'customerName': customerName,
-      'productSummary': productSummary,
+      'is_read': isRead,
+      'data': metadata,
+      'metadata': metadata,
     };
   }
 
-  factory NotificationModel.fromMap(Map<String, dynamic> map) {
+  Map<String, dynamic> toDatabaseMap() {
+    final payload = <String, dynamic>{
+      ...metadata,
+      if (relatedEntityId != null && relatedEntityId!.trim().isNotEmpty)
+        'related_entity_id': relatedEntityId,
+      if (routeName != null && routeName!.trim().isNotEmpty)
+        'route_name': routeName,
+      if (routeParams.isNotEmpty) 'route_params': routeParams,
+      if (orderId != null) 'order_id': orderId,
+      if (messageId != null) 'message_id': messageId,
+      if (senderId != null) 'sender_id': senderId,
+      if (senderName != null) 'sender_name': senderName,
+      if (storeId != null) 'store_id': storeId,
+      if (storeName != null) 'store_name': storeName,
+      if (customerName != null) 'customer_name': customerName,
+      if (productSummary != null) 'product_summary': productSummary,
+      if (orderNumber != null) 'order_number': orderNumber,
+    };
+
+    return {
+      'id': id,
+      'user_id': recipientUserId,
+      'title': title,
+      'body': body,
+      'type': type.name,
+      'is_read': isRead,
+      'data': payload,
+      'created_at': createdAt.toUtc().toIso8601String(),
+    };
+  }
+
+  factory NotificationModel.fromMap(
+    Map<String, dynamic> map, {
+    String? fallbackRecipientUserId,
+  }) {
+    final dataMap = _parseDynamicMap(map['data']);
+    final metadataMap = _parseDynamicMap(map['metadata']);
+    final mergedMetadata = <String, dynamic>{...dataMap, ...metadataMap};
+
+    final rawCreatedAt = map['createdAt'] ?? map['created_at'];
+    final createdAt = _parseDateTime(rawCreatedAt);
+    final resolvedType = parseType(map['type'] ?? mergedMetadata['type']);
+    final title = _stringValue(map['title']) ?? 'Notification';
+    final body = _stringValue(map['body']) ?? '';
+    final recipientUserId = _stringValue(map['recipientUserId']) ??
+        _stringValue(map['recipientId']) ??
+        _stringValue(map['user_id']) ??
+        fallbackRecipientUserId ??
+        '';
+    final relatedEntityId = _stringValue(map['relatedEntityId']) ??
+        _stringValue(map['related_entity_id']) ??
+        _stringValue(mergedMetadata['related_entity_id']) ??
+        _stringValue(mergedMetadata['order_id']) ??
+        _stringValue(mergedMetadata['message_id']);
+    final routeName = _stringValue(map['routeName']) ??
+        _stringValue(map['route_name']) ??
+        _stringValue(mergedMetadata['routeName']) ??
+        _stringValue(mergedMetadata['route_name']) ??
+        _defaultRouteNameForType(resolvedType);
+    final routeParams = _parseDynamicMap(
+      map['routeParams'] ??
+          map['route_params'] ??
+          mergedMetadata['routeParams'] ??
+          mergedMetadata['route_params'],
+    );
+    final isRead = _parseBool(map['isRead'] ?? map['is_read'] ?? map['read']);
+    final normalizedOrderId = _firstString([
+      map['orderId'],
+      map['order_id'],
+      mergedMetadata['orderId'],
+      mergedMetadata['order_id'],
+      if (resolvedType == NotificationType.newOrder ||
+          resolvedType == NotificationType.orderStatusUpdate)
+        relatedEntityId,
+    ]);
+    final normalizedStoreId = _firstString([
+      map['storeId'],
+      map['store_id'],
+      mergedMetadata['storeId'],
+      mergedMetadata['store_id'],
+    ]);
+    final normalizedMessageId = _firstString([
+      map['messageId'],
+      map['message_id'],
+      mergedMetadata['messageId'],
+      mergedMetadata['message_id'],
+      if (resolvedType == NotificationType.newMessage) relatedEntityId,
+    ]);
+    final normalizedConversationId = _firstString([
+      map['conversationId'],
+      map['conversation_id'],
+      map['chatId'],
+      map['chat_id'],
+      map['roomId'],
+      map['room_id'],
+      mergedMetadata['conversationId'],
+      mergedMetadata['conversation_id'],
+      mergedMetadata['chatId'],
+      mergedMetadata['chat_id'],
+      mergedMetadata['roomId'],
+      mergedMetadata['room_id'],
+    ]);
+    final normalizedSenderId = _firstString([
+      map['senderId'],
+      map['sender_id'],
+      mergedMetadata['senderId'],
+      mergedMetadata['sender_id'],
+    ]);
+    final normalizedUserId = _firstString([
+      map['userId'],
+      map['user_id'],
+      mergedMetadata['userId'],
+      mergedMetadata['user_id'],
+    ]);
+    final id = _stringValue(map['id']) ??
+        _stringValue(map['notificationId']) ??
+        _stringValue(map['notification_id']) ??
+        _buildFallbackId(
+          recipientUserId: recipientUserId,
+          type: resolvedType,
+          title: title,
+          body: body,
+          createdAtIdentity: _dateIdentity(rawCreatedAt),
+          relatedEntityId: relatedEntityId,
+        );
+
+    final normalizedRouteParams = <String, dynamic>{
+      ...routeParams,
+      'notificationId': id,
+      if (!routeParams.containsKey('notification_id')) 'notification_id': id,
+      if (normalizedOrderId != null) 'orderId': normalizedOrderId,
+      if (normalizedOrderId != null && !routeParams.containsKey('order_id'))
+        'order_id': normalizedOrderId,
+      if (normalizedStoreId != null) 'storeId': normalizedStoreId,
+      if (normalizedStoreId != null && !routeParams.containsKey('store_id'))
+        'store_id': normalizedStoreId,
+      if (normalizedMessageId != null) 'messageId': normalizedMessageId,
+      if (normalizedMessageId != null && !routeParams.containsKey('message_id'))
+        'message_id': normalizedMessageId,
+      if (normalizedConversationId != null)
+        'conversationId': normalizedConversationId,
+      if (normalizedConversationId != null &&
+          !routeParams.containsKey('conversation_id'))
+        'conversation_id': normalizedConversationId,
+      if (normalizedConversationId != null &&
+          !routeParams.containsKey('chatId'))
+        'chatId': normalizedConversationId,
+      if (normalizedConversationId != null &&
+          !routeParams.containsKey('chat_id'))
+        'chat_id': normalizedConversationId,
+      if (normalizedConversationId != null &&
+          !routeParams.containsKey('roomId'))
+        'roomId': normalizedConversationId,
+      if (normalizedConversationId != null &&
+          !routeParams.containsKey('room_id'))
+        'room_id': normalizedConversationId,
+      if (normalizedSenderId != null) 'senderId': normalizedSenderId,
+      if (normalizedSenderId != null && !routeParams.containsKey('sender_id'))
+        'sender_id': normalizedSenderId,
+      if (normalizedUserId != null) 'userId': normalizedUserId,
+      if (normalizedUserId != null && !routeParams.containsKey('user_id'))
+        'user_id': normalizedUserId,
+      if (routeName == '/OrderDetail' &&
+          !routeParams.containsKey('extra') &&
+          normalizedOrderId != null &&
+          normalizedOrderId.trim().isNotEmpty)
+        'extra': normalizedOrderId,
+    };
+
     return NotificationModel(
-      id: map['id'] ?? '',
-      title: map['title'] ?? '',
-      body: map['body'] ?? '',
-      type: NotificationType.values.firstWhere(
-        (e) => e.name == map['type'],
-        orElse: () => NotificationType.newOrder,
-      ),
-      data: Map<String, dynamic>.from(map['data'] ?? {}),
-      recipientId: map['recipientId'] ?? '',
-      senderId: map['senderId'],
-      createdAt: map['createdAt'] ?? Timestamp.now(),
-      isRead: map['isRead'] ?? false,
-      orderId: map['orderId'],
-      messageId: map['messageId'],
-      customerName: map['customerName'],
-      productSummary: map['productSummary'],
+      id: id,
+      type: resolvedType,
+      title: title,
+      body: body,
+      recipientUserId: recipientUserId,
+      relatedEntityId: relatedEntityId,
+      routeName: routeName,
+      routeParams: normalizedRouteParams,
+      createdAt: createdAt,
+      isRead: isRead,
+      metadata: mergedMetadata,
+    );
+  }
+
+  factory NotificationModel.fromPayload(
+    Map<String, dynamic> payload, {
+    String? fallbackTitle,
+    String? fallbackBody,
+    String? fallbackRecipientUserId,
+  }) {
+    final mergedPayload = <String, dynamic>{
+      ...payload,
+      if ((payload['title'] == null || payload['title'].toString().isEmpty) &&
+          fallbackTitle != null)
+        'title': fallbackTitle,
+      if ((payload['body'] == null || payload['body'].toString().isEmpty) &&
+          fallbackBody != null)
+        'body': fallbackBody,
+      if (fallbackRecipientUserId != null &&
+          (payload['recipientUserId'] == null &&
+              payload['recipientId'] == null &&
+              payload['user_id'] == null))
+        'recipientUserId': fallbackRecipientUserId,
+    };
+    return NotificationModel.fromMap(
+      mergedPayload,
+      fallbackRecipientUserId: fallbackRecipientUserId,
     );
   }
 
   String toJson() => json.encode(toMap());
 
-  factory NotificationModel.fromJson(String source) =>
-      NotificationModel.fromMap(json.decode(source));
+  factory NotificationModel.fromJson(String source) {
+    final decoded = json.decode(source);
+    if (decoded is Map<String, dynamic>) {
+      return NotificationModel.fromMap(decoded);
+    }
+    if (decoded is Map) {
+      return NotificationModel.fromMap(Map<String, dynamic>.from(decoded));
+    }
+    return NotificationModel.fromMap(const <String, dynamic>{});
+  }
 
   NotificationModel copyWith({
     String? id,
+    NotificationType? type,
     String? title,
     String? body,
-    NotificationType? type,
-    Map<String, dynamic>? data,
-    String? recipientId,
-    String? senderId,
-    Timestamp? createdAt,
+    String? recipientUserId,
+    String? relatedEntityId,
+    String? routeName,
+    Map<String, dynamic>? routeParams,
+    DateTime? createdAt,
     bool? isRead,
-    String? orderId,
-    String? messageId,
-    String? customerName,
-    String? productSummary,
+    Map<String, dynamic>? metadata,
   }) {
     return NotificationModel(
       id: id ?? this.id,
+      type: type ?? this.type,
       title: title ?? this.title,
       body: body ?? this.body,
-      type: type ?? this.type,
-      data: data ?? this.data,
-      recipientId: recipientId ?? this.recipientId,
-      senderId: senderId ?? this.senderId,
+      recipientUserId: recipientUserId ?? this.recipientUserId,
+      relatedEntityId: relatedEntityId ?? this.relatedEntityId,
+      routeName: routeName ?? this.routeName,
+      routeParams: routeParams ?? this.routeParams,
       createdAt: createdAt ?? this.createdAt,
       isRead: isRead ?? this.isRead,
-      orderId: orderId ?? this.orderId,
-      messageId: messageId ?? this.messageId,
-      customerName: customerName ?? this.customerName,
-      productSummary: productSummary ?? this.productSummary,
+      metadata: metadata ?? this.metadata,
     );
+  }
+
+  static NotificationType parseType(dynamic rawType) {
+    final normalized = (rawType?.toString() ?? '')
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z]'), '');
+
+    switch (normalized) {
+      case 'neworder':
+      case 'ordercreated':
+        return NotificationType.newOrder;
+      case 'newmessage':
+      case 'messagenew':
+        return NotificationType.newMessage;
+      case 'orderstatusupdate':
+      case 'orderupdated':
+        return NotificationType.orderStatusUpdate;
+      case 'dailysummary':
+        return NotificationType.dailySummary;
+      case 'test':
+        return NotificationType.test;
+      case 'general':
+      default:
+        return NotificationType.general;
+    }
+  }
+
+  static DateTime _parseDateTime(dynamic rawValue) {
+    if (rawValue is DateTime) {
+      return rawValue.toUtc();
+    }
+    if (rawValue is String) {
+      final parsed = DateTime.tryParse(rawValue);
+      if (parsed != null) {
+        return parsed.toUtc();
+      }
+    }
+    if (rawValue is int) {
+      return DateTime.fromMillisecondsSinceEpoch(rawValue, isUtc: true);
+    }
+    return DateTime.now().toUtc();
+  }
+
+  static bool _parseBool(dynamic rawValue) {
+    if (rawValue is bool) {
+      return rawValue;
+    }
+    if (rawValue is num) {
+      return rawValue != 0;
+    }
+    final normalized = rawValue?.toString().trim().toLowerCase();
+    return normalized == 'true' || normalized == '1' || normalized == 'yes';
+  }
+
+  static Map<String, dynamic> _parseDynamicMap(dynamic rawValue) {
+    if (rawValue is Map<String, dynamic>) {
+      return Map<String, dynamic>.from(rawValue);
+    }
+    if (rawValue is Map) {
+      return rawValue.map(
+        (key, value) => MapEntry(key.toString(), value),
+      );
+    }
+    if (rawValue is String && rawValue.trim().isNotEmpty) {
+      try {
+        final decoded = json.decode(rawValue);
+        if (decoded is Map<String, dynamic>) {
+          return Map<String, dynamic>.from(decoded);
+        }
+        if (decoded is Map) {
+          return decoded.map(
+            (key, value) => MapEntry(key.toString(), value),
+          );
+        }
+      } catch (_) {}
+    }
+    return <String, dynamic>{};
+  }
+
+  static String? _stringValue(dynamic rawValue) {
+    if (rawValue == null) {
+      return null;
+    }
+    final normalized = rawValue.toString().trim();
+    return normalized.isEmpty ? null : normalized;
+  }
+
+  static String? _firstString(Iterable<dynamic> values) {
+    for (final value in values) {
+      final normalized = _stringValue(value);
+      if (normalized != null) {
+        return normalized;
+      }
+    }
+    return null;
+  }
+
+  static String? _defaultRouteNameForType(NotificationType type) {
+    switch (type) {
+      case NotificationType.newOrder:
+      case NotificationType.orderStatusUpdate:
+        return '/OrderDetail';
+      case NotificationType.newMessage:
+        return '/ChatList';
+      case NotificationType.dailySummary:
+      case NotificationType.general:
+      case NotificationType.test:
+        return '/NotificationsPage';
+    }
+  }
+
+  static String _buildFallbackId({
+    required String recipientUserId,
+    required NotificationType type,
+    required String title,
+    required String body,
+    required String createdAtIdentity,
+    String? relatedEntityId,
+  }) {
+    return [
+      recipientUserId,
+      type.name,
+      relatedEntityId ?? '',
+      createdAtIdentity,
+      title,
+      body,
+    ].join('|');
+  }
+
+  static String _dateIdentity(dynamic rawValue) {
+    if (rawValue is DateTime) {
+      return rawValue.toUtc().toIso8601String();
+    }
+    if (rawValue is String && rawValue.trim().isNotEmpty) {
+      return rawValue.trim();
+    }
+    if (rawValue is num) {
+      return rawValue.toString();
+    }
+    return 'no-timestamp';
   }
 }
 
@@ -126,7 +559,7 @@ class NotificationSettings {
   final bool soundEnabled;
   final bool vibrationEnabled;
 
-  NotificationSettings({
+  const NotificationSettings({
     required this.userId,
     this.newOrderNotifications = true,
     this.newMessageNotifications = true,
@@ -150,20 +583,32 @@ class NotificationSettings {
 
   factory NotificationSettings.fromMap(Map<String, dynamic> map) {
     return NotificationSettings(
-      userId: map['userId'] ?? '',
-      newOrderNotifications: map['newOrderNotifications'] ?? true,
-      newMessageNotifications: map['newMessageNotifications'] ?? true,
-      orderStatusNotifications: map['orderStatusNotifications'] ?? true,
-      dailySummaryNotifications: map['dailySummaryNotifications'] ?? false,
-      soundEnabled: map['soundEnabled'] ?? true,
-      vibrationEnabled: map['vibrationEnabled'] ?? true,
+      userId: map['userId']?.toString() ?? '',
+      newOrderNotifications:
+          map['newOrderNotifications'] == false ? false : true,
+      newMessageNotifications:
+          map['newMessageNotifications'] == false ? false : true,
+      orderStatusNotifications:
+          map['orderStatusNotifications'] == false ? false : true,
+      dailySummaryNotifications:
+          map['dailySummaryNotifications'] == true ? true : false,
+      soundEnabled: map['soundEnabled'] == false ? false : true,
+      vibrationEnabled: map['vibrationEnabled'] == false ? false : true,
     );
   }
 
   String toJson() => json.encode(toMap());
 
-  factory NotificationSettings.fromJson(String source) =>
-      NotificationSettings.fromMap(json.decode(source));
+  factory NotificationSettings.fromJson(String source) {
+    final decoded = json.decode(source);
+    if (decoded is Map<String, dynamic>) {
+      return NotificationSettings.fromMap(decoded);
+    }
+    if (decoded is Map) {
+      return NotificationSettings.fromMap(Map<String, dynamic>.from(decoded));
+    }
+    return const NotificationSettings(userId: '');
+  }
 
   NotificationSettings copyWith({
     String? userId,
@@ -189,10 +634,3 @@ class NotificationSettings {
     );
   }
 }
-
-
-
-
-
-
-

@@ -1,34 +1,34 @@
-import 'package:Myagoraz/Widgets/adaptive_appbar.dart';
-import 'package:cache_manager/cache_manager.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:myagoraz/Models/product.dart';
+import 'package:myagoraz/Widgets/adaptive_appbar.dart';
+import 'package:uuid/uuid.dart';
 
+import '../../core/utils/store_type_resolver.dart';
 import '../../helpers/app_logger.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/media_uploader.dart';
-import '../../helpers/streams_providers.dart';
-import '../../helpers/text_normalizer.dart';
 import '../../helpers/snackbar_helper.dart';
+import '../../helpers/streams_providers.dart';
+import '../../providers/product_provider.dart';
+import '../../providers/repository_providers.dart';
 import '../../providers/validator_provider.dart';
-import '../../core/utils/store_type_resolver.dart';
 import '../button.dart';
 import '../product_drop.dart';
 import '../text_filed.dart';
 
-class AddProduct extends StatefulWidget {
+class AddProduct extends ConsumerStatefulWidget {
   const AddProduct({
     super.key,
   });
 
   @override
-  State<AddProduct> createState() => _ProductState();
+  ConsumerState<AddProduct> createState() => _ProductState();
 }
 
-class _ProductState extends State<AddProduct> {
+class _ProductState extends ConsumerState<AddProduct> {
   final TextEditingController _name = TextEditingController();
   final TextEditingController _description = TextEditingController();
   final TextEditingController _price = TextEditingController();
@@ -42,6 +42,7 @@ class _ProductState extends State<AddProduct> {
   String? _cachedFileName;
   bool _isVideo = false;
   bool _hasOffer = false;
+  double _uploadProgress = 0.0;
 
   int _mediaKey = 0;
 
@@ -72,10 +73,12 @@ class _ProductState extends State<AddProduct> {
   }
 
   void _showFeedback(String message, bool isSuccess) {
-    if (isSuccess) {
-      SnackBarHelper.success(context, message);
-    } else {
-      SnackBarHelper.error(context, message);
+    if (context.mounted) {
+      if (isSuccess) {
+        SnackBarHelper.success(context, message);
+      } else {
+        SnackBarHelper.error(context, message);
+      }
     }
   }
 
@@ -88,12 +91,29 @@ class _ProductState extends State<AddProduct> {
       backgroundColor: Theme.of(context).colorScheme.surface,
       resizeToAvoidBottomInset: true,
       body: Consumer(
-        builder: (BuildContext context, ref, child) {
+        builder: (BuildContext context, WidgetRef ref, child) {
           final authState = ref.watch(authStateStraem);
-          final product = ref.watch(productPro);
           final existingProducts = ref.watch(productRow);
           final validators = ref.watch(validatorProvider);
-          final storeData = ref.watch(getStore);
+          final user = authState.value;
+          final storeDataAsync = ref.watch(getStore(user?.uid ?? ''));
+
+          // Sync product category with store category if empty
+          ref.listen(getStore(user?.uid ?? ''), (previous, next) {
+            if (next.hasValue && next.value!.isNotEmpty) {
+              final storeData = next.value!.first;
+              final storeCategory = storeData.categories;
+              if (storeCategory.isNotEmpty &&
+                  ref.read(productPro).productType.isEmpty) {
+                // Defer to avoid MouseTracker re-entrancy issues
+                Future.microtask(() {
+                  if (context.mounted) {
+                    ref.read(productPro).changeProductType(storeCategory);
+                  }
+                });
+              }
+            }
+          });
 
           return authState.when(
             loading: () => const Center(child: CircularProgressIndicator()),
@@ -113,7 +133,7 @@ class _ProductState extends State<AddProduct> {
                         name: ref.l((l) => l.signIn) ?? 'Sign In',
                         onPressed: () {
                           if (context.mounted) {
-                            GoRouter.of(context).push('/SignInPage');
+                            GoRouter.of(context).go('/SignInPage');
                           }
                         },
                       ),
@@ -138,102 +158,28 @@ class _ProductState extends State<AddProduct> {
                                 'Add Your First Product'),
                           ),
                           SliverPadding(
-                            padding: const EdgeInsets.all(16.0),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 24),
                             sliver: SliverList(
                               delegate: SliverChildListDelegate([
-                                // Service Mode Display
-                                storeData.when(
-                                  data: (snap) {
-                                    if (snap.docs.isEmpty)
-                                      return const SizedBox.shrink();
-                                    final data = snap.docs.first.data()
-                                        as Map<String, dynamic>;
-                                    final category =
-                                        data['storeCategory'] ?? '';
-                                    if (category.isEmpty)
-                                      return const SizedBox.shrink();
-                                    final type = resolveProductType(category);
-                                    final isDelivery =
-                                        type == ProductType.delivery;
-
-                                    return Container(
-                                      margin: const EdgeInsets.only(bottom: 20),
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                        color: isDelivery
-                                            ? Colors.blue.withOpacity(0.1)
-                                            : Colors.green
-                                                .withOpacity(0.1),
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(
-                                          color: isDelivery
-                                              ? Colors.blue
-                                              : Colors.green,
-                                          width: 1,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            isDelivery
-                                                ? Icons.delivery_dining
-                                                : Icons.storefront,
-                                            color: isDelivery
-                                                ? Colors.blue
-                                                : Colors.green,
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                'Service Mode: ${isDelivery ? "Delivery" : "In-store"}',
-                                                style: const TextStyle(
-                                                    fontWeight:
-                                                        FontWeight.bold),
-                                              ),
-                                              Text(
-                                                'Based on category: $category',
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  color: Theme.of(context)
-                                                      .colorScheme
-                                                      .onSurface
-                                                      .withOpacity(0.7),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  },
-                                  loading: () => const SizedBox.shrink(),
-                                  error: (_, __) => const SizedBox.shrink(),
-                                ),
+                                const SizedBox(height: 8),
                                 MyTextfiled(
-                                  prefixIcon: Icons.shopping_bag_outlined,
                                   color: validators.isProductNameValid
                                       ? Theme.of(context).colorScheme.secondary
                                       : Theme.of(context).colorScheme.error,
                                   validator: (value) =>
                                       validators.validateProductName(value!),
-                                  maxLength: 30,
                                   labelText: ref.l((l) => l.productName) ??
-                                      'Product Name',
+                                      'Product Name *',
                                   hintText: ref.l((l) => l.productName) ??
                                       'Enter product name',
                                   controller: _name,
                                   onChanged: (value) {
-                                    final normalizedName =
-                                        TextNormalizer.normalizeForStorage(
-                                            value);
-                                    product.changeName(normalizedName);
+                                    // Handle normalization if needed, but we use the controller text for submission
                                   },
                                 ),
+                                const SizedBox(height: 16),
                                 MyTextfiled(
-                                  prefixIcon: Icons.description_outlined,
                                   color: validators.isDescriptionValid
                                       ? Theme.of(context).colorScheme.secondary
                                       : Theme.of(context).colorScheme.error,
@@ -241,178 +187,139 @@ class _ProductState extends State<AddProduct> {
                                       validators.validateDescription(value!),
                                   labelText:
                                       ref.l((l) => l.productDescription) ??
-                                          'Description',
+                                          'Description *',
                                   hintText: ref.l((l) => l.enterDescription) ??
-                                      'Enter product description',
+                                      'Tell us about the product',
+                                  maxLines: 3,
                                   controller: _description,
                                   onChanged: (value) {
-                                    final normalizedDescription =
-                                        TextNormalizer.normalizeForStorage(
-                                            value);
-                                    product.changeDescription(
-                                        normalizedDescription);
+                                    // Handle normalization if needed
                                   },
                                 ),
-                                MyTextfiled(
-                                  prefixIcon: Icons.payments_outlined,
-                                  color: validators.isPriceValid
-                                      ? Theme.of(context).colorScheme.secondary
-                                      : Theme.of(context).colorScheme.error,
-                                  validator: (value) =>
-                                      validators.validatePrice(value!),
-                                  keyboardType: TextInputType.number,
-                                  controller: _price,
-                                  onChanged: (value) =>
-                                      product.changePrice(value),
-                                  labelText:
-                                      ref.l((l) => l.price) ?? 'Price (EGP)',
-                                  hintText:
-                                      ref.l((l) => l.enterPrice) ?? '0.00',
+                                const SizedBox(height: 16),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: MyTextfiled(
+                                        color: validators.isPriceValid
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .secondary
+                                            : Theme.of(context)
+                                                .colorScheme
+                                                .error,
+                                        validator: (value) =>
+                                            validators.validatePrice(value!),
+                                        labelText:
+                                            ref.l((l) => l.price) ?? 'Price *',
+                                        hintText: '0.00',
+                                        controller: _price,
+                                        keyboardType: const TextInputType
+                                            .numberWithOptions(decimal: true),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    Expanded(
+                                      child: MyTextfiled(
+                                        color: validators.isQuantityValid
+                                            ? Theme.of(context)
+                                                .colorScheme
+                                                .secondary
+                                            : Theme.of(context)
+                                                .colorScheme
+                                                .error,
+                                        validator: (value) =>
+                                            validators.validateQuantity(value!),
+                                        labelText: ref.l((l) => l.quantity) ??
+                                            'Quantity *',
+                                        hintText: '1',
+                                        controller: _quantity,
+                                        keyboardType: TextInputType.number,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                MyTextfiled(
-                                  prefixIcon: Icons.inventory_2_outlined,
-                                  color: validators.isQuantityValid
-                                      ? Theme.of(context).colorScheme.secondary
-                                      : Theme.of(context).colorScheme.error,
-                                  validator: (value) =>
-                                      validators.validateQuantity(value!),
-                                  keyboardType: TextInputType.number,
-                                  controller: _quantity,
-                                  onChanged: (value) =>
-                                      product.changeQuantity(value),
-                                  labelText: ref.l((l) => l.quantity) ??
-                                      'Stock Quantity',
-                                  hintText: ref.l((l) => l.enterQuantity) ??
-                                      'How many available?',
-                                ),
+                                const SizedBox(height: 24),
                                 const ProDrop(),
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 24),
                                 SwitchListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  title: Text(ref.l((l) => l.createOffer) ??
-                                      'Create Offer'),
+                                  title: const Text('Special Offer'),
+                                  subtitle: const Text(
+                                      'Highlight this product with a badge'),
                                   value: _hasOffer,
-                                  onChanged: (val) {
-                                    setState(() => _hasOffer = val);
-                                  },
+                                  onChanged: (v) =>
+                                      setState(() => _hasOffer = v),
                                 ),
                                 if (_hasOffer)
                                   MyTextfiled(
-                                    labelText: ref.l((l) => l.offerDetails) ??
-                                        'Offer Details',
-                                    hintText:
-                                        ref.l((l) => l.describeOfferHint) ??
-                                            'Describe your offer',
+                                    labelText: 'Offer Text',
+                                    hintText: 'e.g., 20% OFF',
                                     controller: _offerController,
-                                    maxLines: 2,
                                   ),
-                                const SizedBox(height: 20),
+                                const SizedBox(height: 24),
                                 MediaUploader(
                                   key: ValueKey('media_$_mediaKey'),
-                                  storageFolder: 'products',
-                                  onMediaSelected: (String localPath,
-                                      String fileName, bool isVideo) {
+                                  storageFolder: 'product-images',
+                                  onMediaSelected: (path, name, isVideo) {
                                     setState(() {
-                                      _cachedMediaPath = localPath;
-                                      _cachedFileName = fileName;
+                                      _cachedMediaPath = path;
+                                      _cachedFileName = name;
                                       _isVideo = isVideo;
-                                      _uploadedImageUrl = null;
                                     });
                                   },
-                                  onUploadSuccess: (_) {},
-                                  maxFileSizeMB: 30.0,
-                                  allowedExtensions: const [
-                                    'jpg',
-                                    'jpeg',
-                                    'png',
-                                    'gif'
-                                  ],
+                                  onUploadSuccess: (url) {
+                                    setState(() => _uploadedImageUrl = url);
+                                  },
                                 ),
-                                if (_uploadedImageUrl != null &&
-                                    _uploadedImageUrl!.isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        vertical: 16.0),
-                                    child: Column(
-                                      children: [
-                                        Container(
-                                          height: 200,
-                                          decoration: BoxDecoration(
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Theme.of(context)
-                                                    .shadowColor
-                                                    .withOpacity(0.1),
-                                                blurRadius: 8,
-                                                offset: const Offset(0, 2),
-                                              ),
-                                            ],
-                                          ),
-                                          child: ClipRRect(
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                            child: Image.network(
-                                                _uploadedImageUrl!,
-                                                fit: BoxFit.cover),
-                                          ),
-                                        ),
-                                        TextButton.icon(
-                                          onPressed: () {
-                                            setState(() {
-                                              _uploadedImageUrl = null;
-                                              product.uploadPhoto('');
-                                            });
-                                          },
-                                          icon: Icon(Icons.delete_outline,
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .error),
-                                          label: Text(
-                                            ref.l((l) => l.remove) ?? 'Remove',
-                                            style: TextStyle(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .error),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 32),
                                 CloudButton(
                                   isPrimary: true,
                                   state: _isLoading
                                       ? CloudButtonState.processing
                                       : CloudButtonState.idle,
+                                  progress: _isLoading ? _uploadProgress : null,
                                   name: ref.l((l) => l.addProduct) ??
                                       'Save Product',
                                   onPressed: () async {
-                                    final snap = ref.read(getStore).value;
+                                    if (_isLoading) return;
+
+                                    final user =
+                                        ref.read(authStateStraem).value;
+                                    final snap = ref
+                                        .read(getStore(user?.uid ?? ''))
+                                        .value;
+                                    final storeData =
+                                        (snap != null && snap.isNotEmpty)
+                                            ? snap.first
+                                            : null;
                                     final storeCategory =
-                                        (snap != null && snap.docs.isNotEmpty)
-                                            ? (snap.docs.first
-                                                    .data()['categories'] ??
-                                                '')
-                                            : '';
+                                        storeData?.categories ?? '';
 
                                     _triggerAllValidation(validators);
                                     if (_validateForm(validators)) {
                                       setState(() => _isLoading = true);
                                       try {
-                                        await _handleSubmit(
-                                            product, storeCategory);
+                                        final createdProduct =
+                                            await _handleSubmit(
+                                                null, storeCategory);
                                         _showFeedback(
                                             ref.l((l) => l
                                                     .productSavedSuccessfully) ??
                                                 'Product saved!',
                                             true);
                                         _clearForm();
+                                        if (context.mounted) {
+                                          await Future<void>.delayed(
+                                            const Duration(milliseconds: 250),
+                                          );
+                                        }
+                                        if (context.mounted) {
+                                          context.push(
+                                            '/EditProduct',
+                                          );
+                                        }
                                       } catch (e) {
-                                        _showFeedback(
-                                            '${ref.l((l) => l.error) ?? 'Error'}: ${e.toString()}',
-                                            false);
+                                        _showFeedback('Error: $e', false);
                                       } finally {
                                         if (mounted) {
                                           setState(() => _isLoading = false);
@@ -443,50 +350,85 @@ class _ProductState extends State<AddProduct> {
     );
   }
 
-  bool isImageFile(String fileName) {
-    final ext = fileName.toLowerCase();
-    return ext.endsWith('.jpg') ||
-        ext.endsWith('.jpeg') ||
-        ext.endsWith('.png') ||
-        ext.endsWith('.gif');
-  }
+  Future<ProductModel> _handleSubmit(dynamic _, String storeCategory) async {
+    final user = ref.read(authStateStraem).value;
+    if (user == null) throw Exception('User not authenticated');
 
-  Future<void> _handleSubmit(dynamic product, String storeCategory) async {
-    product.changeCity(await ReadCache.getString(key: 'city') ?? '');
-    product.changeStoreName(await ReadCache.getString(key: 'name') ?? '');
-    product.changeLat(await ReadCache.getDouble(key: 'lat') ?? 0.0);
-    product.changeLon(await ReadCache.getDouble(key: 'lng') ?? 0.0);
-    product.changeStoreCategory(storeCategory);
-    product
-        .changeStorePhotoUrl(await ReadCache.getString(key: 'photoUrl') ?? '');
-
-    if (_uploadedImageUrl == null &&
-        _cachedMediaPath != null &&
-        _cachedFileName != null &&
-        isImageFile(_cachedFileName!)) {
-      String? downloadUrl;
-      try {
-        downloadUrl = await MediaUploaderHelper.uploadToFirebaseStorage(
-          localPath: _cachedMediaPath!,
-          fileName: _cachedFileName!,
-          storageFolder: 'products',
-          isVideo: _isVideo,
-          onProgress: (progress) {},
-        );
-      } catch (e) {
-        AppLogger.debug('Upload failed: $e');
-        _showFeedback('Image upload failed. Please try again.', false);
-        return;
-      }
-      if (downloadUrl.isEmpty) return;
-      if (mounted) setState(() => _uploadedImageUrl = downloadUrl);
-      product.uploadPhoto(downloadUrl);
+    final stores = ref.read(getStore(user.uid)).value;
+    if (stores == null || stores.isEmpty) {
+      throw Exception('Store not found. Please complete business setup first.');
     }
-    await product.saveProduct();
 
-    if (_cachedMediaPath != null) {
-      await MediaUploaderHelper.clearCache(_cachedMediaPath!);
+    final storeData = stores.first;
+    final storeId = storeData.id;
+    final storeName = storeData.businessName;
+    final storePhoto = storeData.photoUrl;
+    final storeCategoryVal = storeData.categories;
+    final lat = storeData.latitude;
+    final lng = storeData.longitude;
+
+    String? photoUrl;
+    if (_cachedMediaPath != null && _cachedFileName != null) {
+      photoUrl = await MediaUploaderHelper.uploadToSupabaseStorage(
+        localPath: _cachedMediaPath!,
+        fileName: _cachedFileName!,
+        bucketName: 'product-images',
+        onProgress: (p) => setState(() => _uploadProgress = p / 100),
+      );
     }
+
+    final productRepo = ref.read(productRepositoryProvider);
+    final productId = const Uuid().v4();
+
+    // Get product type (category) from the provider that ProDrop updates
+    final manager = ref.read(productPro);
+    final selectedCategory = manager.productType;
+
+    // Priority:
+    // 1. Manually selected category in ProDrop
+    // 2. Store's main category
+    // 3. Fallback to 'General'
+    String finalCategory = selectedCategory.trim();
+    if (finalCategory.isEmpty) {
+      finalCategory = storeCategoryVal.toString().trim();
+    }
+    if (finalCategory.isEmpty) {
+      finalCategory = 'General';
+    }
+
+    // Resolve type based on the store's properties
+    // Favor the explicit product_type field if the store has it, otherwise resolve from main store category
+    String typeStr = storeData.productType.toUpperCase();
+    if (typeStr != 'DELIVERY' && typeStr != 'IN_STORE') {
+      final type = resolveProductType(storeCategoryVal);
+      typeStr = type == ProductType.delivery ? 'DELIVERY' : 'IN_STORE';
+    }
+
+    AppLogger.info(
+        'Saving product with category: $finalCategory and type: $typeStr');
+
+    final now = DateTime.now();
+    final product = ProductModel(
+      id: productId,
+      storeId: storeId,
+      name: _name.text,
+      description: _description.text,
+      price: double.tryParse(_price.text) ?? 0.0,
+      quantity: int.tryParse(_quantity.text) ?? 0,
+      category: finalCategory,
+      productType: typeStr,
+      photoUrl: photoUrl,
+      storeName: storeName,
+      storePhotoUrl: storePhoto,
+      latitude: lat,
+      longitude: lng,
+      hasOffer: _hasOffer,
+      offerText: _offerController.text,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    return await productRepo.createProduct(product);
   }
 
   void _clearForm() {
@@ -501,8 +443,10 @@ class _ProductState extends State<AddProduct> {
         _cachedMediaPath = null;
         _cachedFileName = null;
         _isVideo = false;
+        _uploadProgress = 0.0;
         _mediaKey++;
       });
+      ref.read(productPro).clear();
     }
   }
 }

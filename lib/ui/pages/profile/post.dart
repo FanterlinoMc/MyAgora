@@ -1,12 +1,16 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:extended_image/extended_image.dart';
+// import 'package:cloud_firestore/cloud_firestore.dart'; // DEPRECATED
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 //import 'package:flutter_meedu_videoplayer/meedu_player.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../Widgets/text_styles.dart';
+import '../../../helpers/router.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../services/optimized_video_player.dart';
+
+import '../../../Models/shopping_feed_model.dart';
 
 class Post extends StatefulWidget {
   const Post({super.key});
@@ -15,26 +19,21 @@ class Post extends StatefulWidget {
   State<Post> createState() => _PostState();
 }
 
-// late VideoPlayerController _videoPlayerController;
-
 class _PostState extends State<Post> {
   /// Build post media (image or video) with optimized handling
-  Widget _buildPostMedia(QueryDocumentSnapshot doc) {
-    final postVideo = doc['postVideo'] as String?;
-    final postImage = doc['postImage'] as String?;
-
+  Widget _buildPostMedia(ShoppingFeedModel post) {
     // If there's a video, show optimized video player
-    if (postVideo != null && postVideo.isNotEmpty) {
+    if (post.videoUrl != null && post.videoUrl!.isNotEmpty) {
       return SizedBox(
         height: 300,
         child: OptimizedVideoPlayer(
-          videoUrl: postVideo,
+          videoUrl: post.videoUrl!,
           autoPlay: false,
           showControls: true,
           onError: (error) {
             // Fallback to image if video fails
-            if (postImage != null && postImage.isNotEmpty) {
-              return ExtendedImage.network(postImage);
+            if (post.postImage.isNotEmpty) {
+              return CachedNetworkImage(imageUrl: post.postImage);
             }
             return Container(
               height: 200,
@@ -49,8 +48,8 @@ class _PostState extends State<Post> {
     }
 
     // Show image if no video or video is empty
-    if (postImage != null && postImage.isNotEmpty) {
-      return ExtendedImage.network(postImage);
+    if (post.postImage.isNotEmpty) {
+      return CachedNetworkImage(imageUrl: post.postImage);
     }
 
     // Fallback if no media
@@ -68,42 +67,43 @@ class _PostState extends State<Post> {
     final size = MediaQuery.of(context).size;
     return Consumer(
       builder: (context, ref, child) {
-        final store = ref.watch(getUserPost);
-        return store.when(
-          data: (QuerySnapshot value) {
+        final postListAsync = ref.watch(getUserPost);
+        return postListAsync.when(
+          data: (List<ShoppingFeedModel> posts) {
+            if (posts.isEmpty) {
+              return const Center(child: Text('No posts yet'));
+            }
             return Padding(
               padding: const EdgeInsets.all(8.0),
               child: SizedBox(
                 height: size.height,
                 width: 500,
                 child: ListView.builder(
-                  // physics: const NeverScrollableScrollPhysics(),
-                  itemCount: value.docs.length,
+                  itemCount: posts.length,
                   itemBuilder: (BuildContext context, int index) {
+                    final post = posts[index];
                     return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 5),
                       child: Card(
                         elevation: 10,
-                        // color: Colors.blue,
-                        // height: 200,
-                        // width: 400,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             ListTile(
                               leading: CircleAvatar(
-                                backgroundImage: NetworkImage(
-                                    value.docs[index]['storeProfile']),
+                                backgroundImage:
+                                    NetworkImage(post.storeProfile),
                               ),
                               title: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    value.docs[index]['storeName'],
+                                    post.storeName,
                                     style:
                                         cardTitle.copyWith(color: appBarColor),
                                   ),
                                   Text(
-                                    value.docs[index]['postCategory'],
+                                    post.category,
                                     style:
                                         bodyMedium.copyWith(color: appBarColor),
                                   ),
@@ -116,24 +116,9 @@ class _PostState extends State<Post> {
                             ),
                             Padding(
                               padding: const EdgeInsets.all(8.0),
-                              child: Text(value.docs[index]['postContent']),
+                              child: Text(post.content),
                             ),
-                            // Check if post has video content
-                            _buildPostMedia(value.docs[index]),
-                            // FloatingActionButton(
-                            //   onPressed: () {
-                            //     setState(() {
-                            //       _controller.value.isPlaying
-                            //           ? _controller.pause()
-                            //           : _controller.play();
-                            //     });
-                            //   },
-                            //   child: Icon(
-                            //     _controller.value.isPlaying
-                            //         ? Icons.pause
-                            //         : Icons.play_arrow,
-                            //   ),
-                            // ),
+                            _buildPostMedia(post),
                             Padding(
                               padding: const EdgeInsets.all(8.0),
                               child: Row(
@@ -144,34 +129,9 @@ class _PostState extends State<Post> {
                                     children: [
                                       IconButton(
                                           onPressed: () {
-                                            //!change the button functionality
-                                            // cart.chnageProductName(value
-                                            //     .docs[index]['name']);
-                                            // cart.chnageProductPrice(
-                                            //     value.docs[index]
-                                            //         ['price']);
-
-                                            // cart.chnageProductproductPhotoUrl(
-                                            //     value.docs[index]
-                                            //         ['photoUrl']);
-                                            // cart
-                                            //     .chnageUserName(
-                                            //       value.docs[index]
-                                            //           ['storeName'],
-                                            //     )
-                                            //     .toString();
-                                            // // cart.chnageStoreNumber(
-                                            // //     value.docs[index]['storeNumber']);
-                                            // cart.chnagestoreId(
-                                            //     value.docs[index]
-                                            //         ['storeId']);
-                                            // cart.chnageProductId(
-                                            //     value.docs[index]
-                                            //         ['productId']);
-                                            // cart.chnageProductType(
-                                            //     value.docs[index]
-                                            //         ['productType']);
-                                            // cart.saveCart();
+                                            context.push(
+                                              profileLocation(post.storeId),
+                                            );
                                           },
                                           icon: const Icon(
                                             Icons.add_shopping_cart_outlined,
@@ -182,7 +142,7 @@ class _PostState extends State<Post> {
                                   ),
                                   Row(
                                     children: [
-                                      const Text('shear'),
+                                      const Text('share'),
                                       IconButton(
                                           onPressed: () {},
                                           icon: const Icon(
@@ -203,10 +163,8 @@ class _PostState extends State<Post> {
               ),
             );
           },
-          loading: () {
-            return const Center(child: CircularProgressIndicator());
-          },
-          error: (value, stack) => const Center(child: Text('error')),
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, stack) => Center(child: Text('Error: $error')),
         );
       },
     );

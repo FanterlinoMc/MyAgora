@@ -1,7 +1,5 @@
-import 'package:Myagoraz/Widgets/card.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:extended_image/extended_image.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:myagoraz/Widgets/card.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +9,7 @@ import '../../../Widgets/button.dart';
 import '../../../Widgets/coming_soon.dart';
 import '../../../Widgets/text_styles.dart';
 import '../../../helpers/localization_helper.dart';
+import '../../../helpers/media_url_resolver.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/onboarding_providers.dart';
@@ -95,7 +94,7 @@ class UserProfile extends ConsumerWidget {
             },
             error: (error, stack) => SliverToBoxAdapter(
               child: ErrorRetryWidget(
-                message: ErrorMapper.mapFirebaseException(error),
+                message: error.toString(),
                 onRetry: () => ref.invalidate(appUserStreamProvider),
               ),
             ),
@@ -151,8 +150,12 @@ class UserProfile extends ConsumerWidget {
 
     // Safely get user data with fallbacks using data() method
     final data = value.data() as Map<String, dynamic>? ?? {};
-    final photoUrl = data['photoUrl'] as String? ?? '';
-    final userName = data['userName'] as String? ?? 'User';
+    final photoUrl = resolveMediaUrl(
+      (data['photo_url'] ?? data['photoUrl']) as String? ?? '',
+      bucketCandidates: profileImageBuckets,
+    );
+    final rawName = (data['name'] ?? data['userName']) as String? ?? '';
+    final userName = rawName.trim().isEmpty ? 'User' : rawName;
     final email = data['email'] as String? ?? 'Not provided';
     final phone = data['phone'] as String? ?? '';
 
@@ -181,35 +184,49 @@ class UserProfile extends ConsumerWidget {
                         ),
                       ),
                     )
-                  : ExtendedImage.network(
-                      photoUrl,
+                  : CachedNetworkImage(
+                      imageUrl: photoUrl,
                       width:
                           ResponsiveHelper.responsiveValue(context, 180, 150),
                       height:
                           ResponsiveHelper.responsiveValue(context, 180, 150),
                       fit: BoxFit.cover,
-                      shape: BoxShape.rectangle,
-                      borderRadius: BorderRadius.circular(12),
-                      cache: true,
-                      loadStateChanged: (state) {
-                        if (state.extendedImageLoadState == LoadState.loading) {
-                          return Container(
-                            width: ResponsiveHelper.responsiveValue(
-                                context, 180, 150),
-                            height: ResponsiveHelper.responsiveValue(
-                                context, 180, 150),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.surfaceVariant,
-                              shape: BoxShape.rectangle,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: const Center(
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2)),
-                          );
-                        }
-                        return null;
-                      },
+                      imageBuilder: (context, imageProvider) => Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.rectangle,
+                          borderRadius: BorderRadius.circular(12),
+                          image: DecorationImage(
+                              image: imageProvider, fit: BoxFit.cover),
+                        ),
+                      ),
+                      placeholder: (context, url) => Container(
+                        width:
+                            ResponsiveHelper.responsiveValue(context, 180, 150),
+                        height:
+                            ResponsiveHelper.responsiveValue(context, 180, 150),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surfaceVariant,
+                          shape: BoxShape.rectangle,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Center(
+                            child: CircularProgressIndicator(strokeWidth: 2)),
+                      ),
+                      errorWidget: (context, url, error) => Container(
+                        width:
+                            ResponsiveHelper.responsiveValue(context, 180, 150),
+                        height:
+                            ResponsiveHelper.responsiveValue(context, 180, 150),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surfaceVariant,
+                          shape: BoxShape.rectangle,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          Icons.error_outline,
+                          color: theme.colorScheme.error,
+                        ),
+                      ),
                     ),
             ),
             SizedBox(height: isSmall ? 8 : 16),
@@ -315,12 +332,24 @@ class UserProfile extends ConsumerWidget {
                   color: cs.tertiary,
                   onTap: () => context.push('/CartPage'),
                 ),
-                _ActionButton(
-                  context: context,
-                  icon: Icons.chat_bubble_outline,
-                  label: ref.l((localizations) => localizations.chats),
-                  color: cs.secondary,
-                  onTap: () => context.go('/ChatList'),
+                Consumer(
+                  builder: (context, ref, child) {
+                    final unreadMessagesAsync =
+                        ref.watch(unreadMessagesCountProvider);
+                    final badgeCount = unreadMessagesAsync.maybeWhen(
+                      data: (count) => count > 0 ? count : null,
+                      orElse: () => null,
+                    );
+
+                    return _ActionButton(
+                      context: context,
+                      icon: Icons.chat_bubble_outline,
+                      label: ref.l((localizations) => localizations.chats),
+                      color: cs.secondary,
+                      badgeCount: badgeCount,
+                      onTap: () => context.go('/ChatList'),
+                    );
+                  },
                 ),
               ],
             ),
@@ -431,6 +460,7 @@ class _ActionButton extends StatefulWidget {
   final IconData icon;
   final String label;
   final Color color;
+  final int? badgeCount;
   final VoidCallback onTap;
 
   const _ActionButton({
@@ -438,6 +468,7 @@ class _ActionButton extends StatefulWidget {
     required this.icon,
     required this.label,
     required this.color,
+    this.badgeCount,
     required this.onTap,
   });
 
@@ -507,11 +538,20 @@ class _ActionButtonState extends State<_ActionButton>
                       width: 1,
                     ),
                   ),
-                  child: Icon(
-                    widget.icon,
-                    color: widget.color,
-                    size: ResponsiveHelper.responsiveValue(
-                        widget.context, 24, 24),
+                  child: Badge(
+                    isLabelVisible:
+                        widget.badgeCount != null && widget.badgeCount! > 0,
+                    label: Text(
+                      (widget.badgeCount ?? 0) > 99
+                          ? '99+'
+                          : (widget.badgeCount ?? 0).toString(),
+                    ),
+                    child: Icon(
+                      widget.icon,
+                      color: widget.color,
+                      size: ResponsiveHelper.responsiveValue(
+                          widget.context, 24, 24),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),

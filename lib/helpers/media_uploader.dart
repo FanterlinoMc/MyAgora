@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:Myagoraz/Widgets/text_styles.dart';
+import 'package:myagoraz/Widgets/text_styles.dart';
 import 'package:cache_manager/cache_manager.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -12,6 +12,8 @@ import 'package:image_cropper/image_cropper.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:video_compress/video_compress.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' as sb;
+import '../services/supabase/supabase_client.dart';
 
 class MediaUploader extends StatefulWidget {
   final dynamic updateUpload;
@@ -550,10 +552,7 @@ class _MediaUploaderState extends State<MediaUploader> {
                   .withOpacity(0.1),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: Theme.of(context)
-                    .colorScheme
-                    .primary
-                    .withOpacity(0.3),
+                color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
                 width: 1,
               ),
             ),
@@ -562,10 +561,8 @@ class _MediaUploaderState extends State<MediaUploader> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .primary
-                        .withOpacity(0.2),
+                    color:
+                        Theme.of(context).colorScheme.primary.withOpacity(0.2),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
@@ -624,19 +621,13 @@ class _MediaUploaderState extends State<MediaUploader> {
               side: BorderSide(
                 color: _selectedMediaPath != null
                     ? Theme.of(context).colorScheme.primary
-                    : Theme.of(context)
-                        .colorScheme
-                        .outline
-                        .withOpacity(0.5),
+                    : Theme.of(context).colorScheme.outline.withOpacity(0.5),
               ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
               backgroundColor: _selectedMediaPath != null
-                  ? Theme.of(context)
-                      .colorScheme
-                      .primary
-                      .withOpacity(0.05)
+                  ? Theme.of(context).colorScheme.primary.withOpacity(0.05)
                   : Colors.transparent,
             ),
             icon: Icon(
@@ -702,6 +693,11 @@ class MediaUploaderHelper {
     if (kIsWeb) {
       _webMemoryCache[key] = data;
     }
+  }
+
+  static String _sanitizeFileName(String fileName) {
+    // Replace spaces and special characters with underscores, keeping dots, hyphens, and slashes for folders
+    return fileName.replaceAll(RegExp(r'[^a-zA-Z0-9.\-_/]'), '_');
   }
 
   static Uint8List? getWebMedia(String key) {
@@ -770,6 +766,61 @@ class MediaUploaderHelper {
     } catch (e) {
       throw Exception('Upload failed: $e');
     }
+  }
+
+  static Future<String> uploadToSupabaseStorage({
+    required String localPath,
+    required String fileName,
+    required String bucketName,
+    String? objectPath,
+    bool upsert = false,
+    Function(double)? onProgress,
+  }) async {
+    try {
+      final sanitizedFileName = _sanitizeFileName(objectPath ?? fileName);
+      final supabase = SupabaseClientManager().client;
+      final file = File(localPath);
+      onProgress?.call(5);
+
+      if (kIsWeb) {
+        Uint8List? bytes = getWebMedia(localPath);
+        if (bytes == null) {
+          final base64String = await ReadCache.getString(key: localPath);
+          if (base64String == null) throw Exception('Cached media not found');
+          bytes = base64Decode(base64String);
+        }
+        onProgress?.call(35);
+        await supabase.storage.from(bucketName).uploadBinary(
+              sanitizedFileName,
+              bytes,
+              fileOptions: sb.FileOptions(upsert: upsert),
+            );
+      } else {
+        if (!await file.exists()) throw Exception('Local media file not found');
+        onProgress?.call(35);
+        await supabase.storage.from(bucketName).upload(
+              sanitizedFileName,
+              file,
+              fileOptions: sb.FileOptions(upsert: upsert),
+            );
+      }
+
+      onProgress?.call(100);
+      final String publicUrl =
+          supabase.storage.from(bucketName).getPublicUrl(sanitizedFileName);
+      return publicUrl;
+    } catch (e) {
+      throw Exception('Supabase Upload failed: $e');
+    }
+  }
+
+  static Future<void> deleteFromSupabaseStorage({
+    required String bucketName,
+    required String objectPath,
+  }) async {
+    final sanitizedPath = _sanitizeFileName(objectPath);
+    final supabase = SupabaseClientManager().client;
+    await supabase.storage.from(bucketName).remove([sanitizedPath]);
   }
 
   static Future<void> clearCache(String path) async {

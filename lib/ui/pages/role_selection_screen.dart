@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../services/supabase/supabase_client.dart';
 import '../../Data/firestore_service.dart';
 import '../../Models/user.dart';
 import '../../Widgets/Froms/add_business_from.dart';
 import '../../providers/onboarding_providers.dart';
+import '../../providers/auth_provider.dart';
 import '../../Widgets/text_styles.dart';
 import '../../helpers/app_logger.dart';
 import '../../helpers/error_handler.dart';
 import '../../helpers/localization_helper.dart';
+import '../../helpers/streams_providers.dart';
 
 class RoleSelectionScreen extends ConsumerStatefulWidget {
   final bool allowRoleSwitch;
@@ -62,34 +65,44 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen>
   }
 
   void _handleContinue() async {
-    // if (_selectedRole == null || _isLoading) return;
+    if (_selectedRole == null || _isLoading) return;
 
-    //setState(() => _isLoading = true);
+    setState(() => _isLoading = true);
 
     try {
       final isStoreOwner = _selectedRole == 'storeOwner';
-      // Use direct instance for imperative actions to ensure we get the latest sync state
-      final currentUser = FirebaseAuth.instance.currentUser;
+
+      // Attempt to get user ID with robust fallbacks:
+      // 1. Direct from the client instance (most authoritative)
+      // 2. From the riverpod provider
+      final directUserId = Supabase.instance.client.auth.currentUser?.id;
+      final providerUserId = ref.read(currentUserIdProvider);
+      final userId = directUserId ?? providerUserId;
 
       AppLogger.debug('=== ROLE SELECTION DEBUG ===');
       AppLogger.debug('Selected role: $_selectedRole');
-      AppLogger.debug('Is store owner: $isStoreOwner');
-      AppLogger.debug('Current user ID: ${currentUser?.uid}');
+      AppLogger.debug(
+          'Current user ID: $userId (Direct: $directUserId, Provider: $providerUserId)');
 
-      if (currentUser == null) {
+      if (userId == null) {
+        AppLogger.error(
+            'CRITICAL: Role selection failed because userId is null.');
         throw Exception('User authentication lost. Please sign in again.');
       }
 
-      final firestoreService = FirestoreService();
+      AppLogger.debug(
+          'Attempting to switch and persist role using optimistic provider logic...');
 
-      // ONLY create ChangeUser document to track role selection (intent)
-      // DO NOT create User or Stores documents yet - that happens in the forms
-      AppLogger.debug('Creating ChangeUser document for intent persistence...');
-      final changeUserModel =
-          ChangeUseModel(userId: currentUser.uid, isUser: isStoreOwner);
+      final success =
+          await ref.read(authProvider.notifier).switchRole(isStoreOwner);
 
-      await firestoreService.changeUser(changeUserModel);
-      AppLogger.debug('✓ ChangeUser document created successfully');
+      if (!success) {
+        throw Exception(
+            'Failed to update role in the database. Please try again.');
+      }
+
+      AppLogger.debug(
+          '✓ Role switched successfully and local state is updated');
 
       // Navigate based on role:
       // If a callback is provided (onboarding flow), we let the caller or AppGate handle navigation.
@@ -106,7 +119,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen>
         } else {
           AppLogger.debug('Navigating to profile setup for customer...');
           // Navigate to user form to set customer account (with auto-fill enabled in UserProfileForm)
-          context.go('/onboarding/profile-setup', extra: isStoreOwner);
+          context.go('/onboarding/customer-setup', extra: isStoreOwner);
         }
       }
       AppLogger.debug('=== ROLE SELECTION COMPLETE ===');

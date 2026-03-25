@@ -1,13 +1,11 @@
-import 'package:firebase_auth/firebase_auth.dart';
-import '../Data/firestore_service.dart';
+import '/services/supabase/supabase_client.dart';
 
 /// Global utility getters to maintain compatibility across the project
 /// without needing to define these variables in every file.
+/// These now use Supabase instead of Firebase
 
-String? get uid => FirebaseAuth.instance.currentUser?.uid;
-String? get fUserP => FirebaseAuth.instance.currentUser?.photoURL;
-String? get fUserN => FirebaseAuth.instance.currentUser?.displayName;
-String? get fUserE => FirebaseAuth.instance.currentUser?.email;
-String? get fUserPhone => FirebaseAuth.instance.currentUser?.phoneNumber;
-
-final FirestoreService firestoreService = FirestoreService();
+String? get uid => SupabaseClientManager().userId;
+String? get fUserP => SupabaseClientManager().user?.userMetadata?['photoURL'] as String?;
+String? get fUserN => SupabaseClientManager().user?.userMetadata?['displayName'] as String?;
+String? get fUserE => SupabaseClientManager().user?.email;
+String? get fUserPhone => SupabaseClientManager().user?.phone;

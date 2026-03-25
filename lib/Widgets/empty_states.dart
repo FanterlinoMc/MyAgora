@@ -76,7 +76,7 @@ class EmptyStates {
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     onPressed: () =>
-                        context.go('/Login'), // or appropriate login route
+                        context.go('/SignInPage'), // or appropriate login route
                     icon: const Icon(Icons.login),
                     label: Text(localizations.signIn),
                     style: OutlinedButton.styleFrom(

@@ -1,22 +1,20 @@
 import 'dart:async';
 
-import 'package:Myagoraz/Widgets/text_styles.dart';
-import 'package:Myagoraz/helpers/streams_providers.dart';
-import 'package:Myagoraz/providers/delivery_fee.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:myagoraz/Widgets/text_styles.dart';
+import 'package:myagoraz/helpers/streams_providers.dart';
+import 'package:myagoraz/providers/delivery_fee.dart';
+import 'package:myagoraz/providers/direct_checkout_provider.dart';
 
-import '../../Data/fire_store_streams.dart';
-import '../../Data/firestore_service.dart';
-import '../../Data/local_notification_service.dart';
 import '../../Widgets/adaptive_appbar.dart';
 import '../../Widgets/button.dart';
 import '../../Widgets/card.dart';
 import '../../helpers/app_logger.dart';
-import '../../helpers/change_notifiiers.dart';
-import '../../helpers/snackbar_helper.dart';
 import '../../helpers/localization_helper.dart';
-import '../../helpers/responsive.dart';
+import '../../helpers/snackbar_helper.dart';
+import '../../providers/repository_providers.dart';
+import '../../services/supabase/supabase_client.dart';
 import 'widgets/cart_product_widget.dart';
 import 'widgets/product_widget.dart';
 
@@ -49,17 +47,8 @@ class _CheckOutState extends ConsumerState<CheckOut> {
   @override
   void initState() {
     super.initState();
-    // Setup initial store location when checkout page loads
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final ref = ProviderScope.containerOf(context);
-      ref.read(getCheckOut.future).then((value) {
-        if (value.docs.isNotEmpty) {
-          ref.read(deliveryFeeProvider.notifier).setStoreLocation(
-                value.docs[0]['latitude'] ?? 0.0,
-                value.docs[0]['longitude'] ?? 0.0,
-              );
-        }
-      });
+      _initializeStoreLocation();
     });
   }
 
@@ -92,11 +81,19 @@ class _CheckOutState extends ConsumerState<CheckOut> {
   }
 
   String? _validateFields(WidgetRef ref) {
+    final checkoutItems = _currentCheckoutItems(ref);
+    final isInStoreOnly = checkoutItems.isNotEmpty &&
+        checkoutItems.every((item) => _orderTypeFromItem(item) == 'in_store');
+
     if (nameController.text.isEmpty) {
       return ref.l((localizations) => localizations.pleaseEnterYourName);
     }
     if (phoneController.text.isEmpty) {
       return ref.l((localizations) => localizations.pleaseEnterYourPhoneNumber);
+    }
+
+    if (isInStoreOnly) {
+      return null;
     }
 
     final deliveryAddress = ref.read(deliveryFeeProvider).customerAddressAr ??
@@ -110,7 +107,8 @@ class _CheckOutState extends ConsumerState<CheckOut> {
   }
 
   Future<String?> _validateUserAuthentication(WidgetRef ref) async {
-    final userId = uid ?? '';
+    final clientManager = SupabaseClientManager();
+    final userId = clientManager.userId ?? '';
     if (userId.isEmpty) {
       return ref.l((localizations) => localizations.userNotAuthenticated);
     }
@@ -182,12 +180,17 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     setState(() => _isPlacingOrder = true);
 
     try {
-      final cartItems = ref.watch(cartCheckoutProvider);
+      final cartItems = ref.read(cartCheckoutProvider);
+      final directCheckoutItem = ref.read(directCheckoutProvider);
 
       if (cartItems.isNotEmpty) {
         await _processMultiProductOrder(ref, cartItems);
+      } else if (directCheckoutItem != null) {
+        await _processSingleProductOrder(ref, directCheckoutItem);
       } else {
-        await _handleSingleProductOrder(ref);
+        throw Exception(
+          ref.l((localizations) => localizations.noCheckoutDataFound),
+        );
       }
     } catch (e) {
       AppLogger.debug('Order confirmation error: $e');
@@ -202,14 +205,8 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     }
   }
 
-  Future<void> _handleSingleProductOrder(WidgetRef ref) async {
-    final checkoutData = await ref.watch(getCheckOut.future);
-    if (checkoutData.docs.isEmpty) {
-      throw Exception(
-          ref.l((localizations) => localizations.noCheckoutDataFound));
-    }
-
-    final productData = checkoutData.docs[0];
+  Future<void> _processSingleProductOrder(
+      WidgetRef ref, Map<String, dynamic> productData) async {
     final authError = await _validateUserAuthentication(ref);
     if (authError != null) {
       _showErrorSnackBar(
@@ -218,191 +215,178 @@ class _CheckOutState extends ConsumerState<CheckOut> {
       return;
     }
 
-    // Check for duplicate order
-    final firestoreService = FirestoreService();
-    final exists = await firestoreService.orderExists(
-      userId: uid!,
-      storeId: productData['storeId'] ?? '',
-      productId: productData['productId'] ?? '',
+    final orderRepo = ref.read(orderRepositoryProvider);
+    final deliveryFee = ref.read(deliveryFeeProvider);
+    final priceValue = productData['productPrice'] ?? productData['price'];
+    final productPrice = priceValue is num
+        ? priceValue.toDouble()
+        : double.tryParse(priceValue?.toString() ?? '0') ?? 0.0;
+    final totalAmount = productPrice + deliveryFee.deliveryFee;
+    final userId = SupabaseClientManager().userId ?? '';
+    final orderType = _orderTypeFromItem(productData);
+
+    final result = await orderRepo.checkoutSingleProduct(
+      userId: userId,
+      productId:
+          (productData['productId'] ?? productData['id'] ?? '').toString(),
+      orderType: orderType,
+      quantity: 1,
+      deliveryAddress: orderType == 'delivery'
+          ? (deliveryFee.customerAddressAr ?? addressController.text)
+          : null,
+      paymentMethod: 'cash',
     );
 
-    if (exists) {
-      _showErrorSnackBar(ref.l((localizations) =>
-          localizations.youHaveAlreadyPlacedOrderForProduct));
+    if (!result.success || result.data == null) {
+      _showErrorSnackBar(
+        result.error?.message ??
+            ref.l((localizations) => localizations.failedToPlaceOrder),
+      );
       return;
     }
 
-    await _processSingleProductOrder(ref, productData.data());
+    ref.read(directCheckoutProvider.notifier).clear();
+    await _sendOrderNotification(
+      ref,
+      orderData: result.data!,
+      customerName: nameController.text,
+      totalAmount: totalAmount,
+      itemCount: 1,
+    );
+    _showSuccessDialog(
+      result.data!['order_number']?.toString() ?? '',
+      1,
+      totalAmount,
+      ref,
+    );
   }
-
-  Future<void> _processSingleProductOrder(
-      WidgetRef ref, Map<String, dynamic> productData) async {
-    final delivery = ref.read(getDelivery);
-    final checkout = ref.read(checkoutProvider);
-    final deliveryFee = ref.read(deliveryFeeProvider);
-
-    // Update delivery information
-    _updateDeliveryInfo(delivery, checkout, deliveryFee);
-    _updateProductInfo(delivery, productData);
-
-    final success = await delivery.placeOrder(storeId: productData['storeId']);
-
-    if (success) {
-      await _sendOrderNotification(productData, delivery);
-      // Calculate total including delivery fee
-      final productPrice =
-          double.tryParse(productData['price']?.toString() ?? '0') ?? 0.0;
-      final deliveryFeeAmount = deliveryFee.deliveryFee;
-      final totalAmount = productPrice + deliveryFeeAmount;
-      _showSuccessDialog(delivery.orderNumber, 1, totalAmount, ref);
-    } else {
-      _showErrorSnackBar(
-          ref.l((localizations) => localizations.failedToPlaceOrder));
-    }
-  }
-
-  void _updateDeliveryInfo(
-      dynamic delivery, dynamic checkout, dynamic deliveryFee) {
-    delivery.changeUserName(checkout.nameController.text);
-    delivery.changeUserPhone(checkout.phoneController.text);
-    delivery.changeUseraddress(
-        deliveryFee.customerAddressAr ?? checkout.addressController.text);
-    delivery.changeUserLat(deliveryFee.customerLat);
-    delivery.changeUserLgn(deliveryFee.customerLng);
-    delivery.changeOrderStatus('Pending');
-    delivery.changeUserName(nameController.text);
-    delivery.changeUserPhone(phoneController.text);
-  }
-
-  void _updateProductInfo(dynamic delivery, dynamic productData) {
-    delivery.changeName(productData['name'] ?? '');
-
-    // Safely convert price to double then to string (changePrice expects String)
-    final priceValue = productData['price'];
-    final price = priceValue is int
-        ? priceValue.toDouble()
-        : (priceValue is double ? priceValue : 0.0);
-    delivery.changePrice(price.toString());
-
-    delivery.changPhotoUrl(productData['photoUrl'] ?? '');
-    delivery.changeProductId(productData['productId'] ?? '');
-    delivery.changeStoreId(productData['storeId'] ?? '');
-    delivery.changeDescription(productData['description'] ?? '');
-    delivery.changeProductType(productData['productType'] ?? '');
-
-    // Safely convert latitude and longitude (handles both int and double from Firestore)
-    final latValue = productData['latitude'];
-    final lat = latValue is int
-        ? latValue.toDouble()
-        : (latValue is double ? latValue : 0.0);
-    delivery.changeLatitude(lat);
-
-    final lngValue = productData['longitude'];
-    final lng = lngValue is int
-        ? lngValue.toDouble()
-        : (lngValue is double ? lngValue : 0.0);
-    delivery.changeLongitude(lng);
-
-    delivery.changeCity('Cairo');
-    delivery.changeStore(productData['storeName'] ?? 'Unknown Store');
-    delivery.changeStorephotoUrl(productData['storephotoUrl'] ?? '');
-  }
-
-  Future<void> _sendOrderNotification(
-      Map<String, dynamic> productData, dynamic delivery) async {
-    try {
-      final notificationService = LocalNotificationService();
-      // delivery.price is a String, parse it to double for notification
-      final priceDouble = double.tryParse(delivery.price) ?? 0.0;
-      await notificationService.triggerNewOrderNotification(
-        storeId: productData['storeId'],
-        customerName: nameController.text,
-        orderNumber: delivery.orderNumber,
-        totalAmount: priceDouble,
-      );
-    } catch (e) {
-      AppLogger.debug('Error sending order notification: $e');
-    }
-  }
-
-  // Future<void> _handleMultiProductOrder(
-  // WidgetRef ref, List<Map<String, dynamic>> cartItems) async {
-  // final authError = await _validateUserAuthentication();
-  // if (authError != null) {
-  // _showErrorSnackBar(authError);
-  // return;
-  // }
-
-  // final validProducts = await _getValidProducts(cartItems);
-  // if (validProducts.isEmpty) {
-  // _showErrorSnackBar(
-  // 'All products in your cart have already been ordered.');
-  // return;
-  // }
-
-  // await _processMultiProductOrder(ref, validProducts);
-  // }
-
-  // Future<List<Map<String, dynamic>>> _getValidProducts(
-  // List<Map<String, dynamic>> cartItems) async {
-  // final firestoreService = FirestoreService();
-  // final productIds =
-  // cartItems.map((item) => item['productId']?.toString() ?? '').toList();
-  // final existingProducts =
-  // await firestoreService.getExistingProductOrders(uid!, productIds);
-//
-  // return cartItems.where((item) {
-  // final productId = item['productId']?.toString() ?? '';
-  // return !existingProducts.contains(productId);
-  // }).toList();
-  // }
 
   Future<void> _processMultiProductOrder(
       WidgetRef ref, List<Map<String, dynamic>> validProducts) async {
-    final delivery = ref.read(getDelivery);
-    final checkout = ref.read(checkoutProvider);
     final deliveryFee = ref.read(deliveryFeeProvider);
-    final sharedOrderNumber = 'ORD-${DateTime.now().millisecondsSinceEpoch}';
-
-    // Update delivery information
-    _updateDeliveryInfo(delivery, checkout, deliveryFee);
-    //   _updateProductInfo(delivery, validProducts);
-
     final productSubtotal = _calculateTotalAmount(validProducts);
     final deliveryFeeAmount = deliveryFee.deliveryFee;
     final totalAmount = productSubtotal + deliveryFeeAmount;
 
     try {
-      final success = await delivery.placeMultipleOrders(
-        userId: uid!,
-        sharedOrderNumber: sharedOrderNumber,
-        products: validProducts,
+      final userId = SupabaseClientManager().userId ?? '';
+      final orderRepo = ref.read(orderRepositoryProvider);
+      final containsInStore = validProducts.any(
+        (product) => _orderTypeFromItem(product) == 'in_store',
+      );
+      final result = await orderRepo.checkoutCart(
+        userId: userId,
+        orderType: containsInStore ? 'in_store' : 'delivery',
+        deliveryAddress: containsInStore
+            ? null
+            : (deliveryFee.customerAddressAr ?? addressController.text),
+        paymentMethod: 'cash',
       );
 
-      if (success) {
-        ref.read(cartCheckoutProvider.notifier).clearCartItems();
+      if (result.success && result.data != null) {
+        final totalItemCount = validProducts.fold<int>(
+          0,
+          (sum, item) =>
+              sum + (int.tryParse(item['quantity']?.toString() ?? '1') ?? 1),
+        );
+        await ref.read(cartCheckoutProvider.notifier).clearCartItems();
+        ref.read(directCheckoutProvider.notifier).clear();
+        await _sendOrderNotification(
+          ref,
+          orderData: result.data!,
+          customerName: nameController.text,
+          totalAmount: totalAmount,
+          itemCount: totalItemCount,
+        );
         _showSuccessDialog(
-            sharedOrderNumber, validProducts.length, totalAmount, ref);
+          result.data!['order_number']?.toString() ?? '',
+          totalItemCount,
+          totalAmount,
+          ref,
+        );
       } else {
         _showErrorSnackBar(
-            ref.l((localizations) => localizations.failedToPlaceOrder));
+          result.error?.message ??
+              ref.l((localizations) => localizations.failedToPlaceOrder),
+        );
       }
     } catch (e) {
       AppLogger.debug('Error placing multi-order: $e');
       _showErrorSnackBar(
-          ref.l((localizations) => localizations.errorPlacingOrder));
+        ref.l((localizations) => localizations.errorPlacingOrder),
+      );
     }
   }
 
   double _calculateTotalAmount(List<Map<String, dynamic>> products) {
     // Calculate only product prices, not including delivery fee
     return products.fold(0.0, (sum, item) {
-      final price = double.tryParse(item['productPrice']?.toString() ??
-              item['price']?.toString() ??
-              '0') ??
-          0.0;
-      return sum + price;
+      final priceValue = item['productPrice'] ?? item['price'];
+      final price = double.tryParse(priceValue?.toString() ?? '0') ?? 0.0;
+      final quantity = int.tryParse(item['quantity']?.toString() ?? '1') ?? 1;
+      return sum + (price * quantity);
     });
+  }
+
+  List<Map<String, dynamic>> _currentCheckoutItems(WidgetRef ref) {
+    final cartItems = ref.read(cartCheckoutProvider);
+    if (cartItems.isNotEmpty) {
+      return cartItems;
+    }
+
+    final directItem = ref.read(directCheckoutProvider);
+    return directItem == null ? const [] : [directItem];
+  }
+
+  String _orderTypeFromItem(Map<String, dynamic> item) {
+    final raw = (item['productType'] ?? item['product_type'] ?? '')
+        .toString()
+        .toUpperCase();
+    return raw == 'IN_STORE' ? 'in_store' : 'delivery';
+  }
+
+  void _initializeStoreLocation() {
+    if (!mounted) {
+      return;
+    }
+
+    final container = ProviderScope.containerOf(context);
+    final cartItems = container.read(cartCheckoutProvider);
+    final directItem = container.read(directCheckoutProvider);
+    final firstItem =
+        cartItems.isNotEmpty ? cartItems.first : (directItem ?? const {});
+    if (firstItem.isEmpty) {
+      return;
+    }
+
+    final lat = (firstItem['latitude'] as num?)?.toDouble() ?? 0.0;
+    final lng = (firstItem['longitude'] as num?)?.toDouble() ?? 0.0;
+    container.read(deliveryFeeProvider.notifier).setStoreLocation(lat, lng);
+  }
+
+  Future<void> _sendOrderNotification(
+    WidgetRef ref, {
+    required Map<String, dynamic> orderData,
+    required String customerName,
+    required double totalAmount,
+    required int itemCount,
+  }) async {
+    try {
+      await ref.read(notificationRepositoryProvider).sendNewOrderNotification(
+            storeId: orderData['store_id']?.toString() ??
+                orderData['storeId']?.toString() ??
+                '',
+            customerName: customerName,
+            orderNumber: orderData['order_number']?.toString() ??
+                orderData['orderNumber']?.toString() ??
+                '',
+            totalAmount: totalAmount,
+            orderId: orderData['id']?.toString(),
+            itemCount: itemCount,
+          );
+    } catch (e) {
+      AppLogger.warning('Checkout succeeded but notification failed: $e');
+    }
   }
 
   Widget _buildLocationIcon(DeliveryFeeNotifier deliveryNotifier) {
@@ -473,8 +457,7 @@ class _CheckOutState extends ConsumerState<CheckOut> {
         color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-            color:
-                Theme.of(context).colorScheme.primary.withOpacity(0.3)),
+            color: Theme.of(context).colorScheme.primary.withOpacity(0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -482,14 +465,14 @@ class _CheckOutState extends ConsumerState<CheckOut> {
           Row(
             children: [
               Icon(Icons.local_shipping,
-                  size: 16, color: Theme.of(context).colorScheme.primary),
+                  size: 16, color: Theme.of(context).colorScheme.onSurface),
               const SizedBox(width: 4),
               Text(
                 ref.l((localizations) => localizations.deliveryInformation),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Theme.of(context).colorScheme.primary,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
             ],
@@ -517,10 +500,7 @@ class _CheckOutState extends ConsumerState<CheckOut> {
           label,
           style: TextStyle(
               fontSize: 12,
-              color: Theme.of(context)
-                  .colorScheme
-                  .onSurface
-                  .withOpacity(0.6)),
+              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
         ),
         Text(
           value,
@@ -528,7 +508,7 @@ class _CheckOutState extends ConsumerState<CheckOut> {
             fontSize: 12,
             fontWeight: isHighlighted ? FontWeight.w600 : FontWeight.w500,
             color: isHighlighted
-                ? Theme.of(context).colorScheme.primary
+                ? Theme.of(context).colorScheme.onSurface
                 : Theme.of(context).colorScheme.onSurface,
           ),
         ),
@@ -585,19 +565,26 @@ class _CheckOutState extends ConsumerState<CheckOut> {
           final deliveryNotifier = ref.watch(deliveryFeeProvider);
           final screenWidth = MediaQuery.of(context).size.width;
           final isMobile = screenWidth < 600;
-          final contentWidth = isMobile ? double.infinity : 500.0;
+          final outerPadding = EdgeInsets.symmetric(
+            horizontal: isMobile ? 8 : 20,
+            vertical: isMobile ? 8 : 16,
+          );
+          final cardPadding = EdgeInsets.symmetric(
+            horizontal: isMobile ? 10 : 20,
+            vertical: isMobile ? 12 : 20,
+          );
+          final buttonPadding = EdgeInsets.symmetric(
+            horizontal: isMobile ? 12 : 50,
+          );
 
           return Center(
             child: Padding(
-              padding: const EdgeInsets.all(16.0),
+              padding: outerPadding,
               child: SizedBox(
-                width: isMobile ? double.infinity : 600,
+                width: isMobile ? double.infinity : 700,
                 child: CloudCard(
-                  // height: double.infinity,
-                  // width: isMobile ? double.infinity : 600,
                   child: SingleChildScrollView(
-                    padding: ResponsiveHelper.responsivePadding(context,
-                        small: 12, large: 20),
+                    padding: cardPadding,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -622,7 +609,7 @@ class _CheckOutState extends ConsumerState<CheckOut> {
                         _buildConfirmStep(deliveryNotifier, ref),
                         const SizedBox(height: 16),
                         Padding(
-                          padding: const EdgeInsets.only(left: 50, right: 50),
+                          padding: buttonPadding,
                           child: CloudButton(
                             width: 150,
                             isPrimary: true,
@@ -645,33 +632,27 @@ class _CheckOutState extends ConsumerState<CheckOut> {
 
   Widget _buildConfirmStep(
       DeliveryFeeNotifier deliveryNotifier, WidgetRef ref) {
-    final checkoutData = ref.watch(getCheckOut);
     final cartItems = ref.watch(cartCheckoutProvider);
+    final directCheckoutItem = ref.watch(directCheckoutProvider);
 
     // Calculate product subtotal
     double subtotal = 0.0;
     if (cartItems.isNotEmpty) {
       // Calculate total from cart items
       for (var item in cartItems) {
-        final price = double.tryParse(item['productPrice']?.toString() ??
-                item['price']?.toString() ??
-                '0') ??
-            0.0;
-        subtotal += price;
+        final priceValue = item['productPrice'] ?? item['price'];
+        final price = double.tryParse(priceValue?.toString() ?? '0') ?? 0.0;
+        final quantity = int.tryParse(item['quantity']?.toString() ?? '1') ?? 1;
+        subtotal += price * quantity;
       }
     } else {
-      // Use single product checkout
-      subtotal = checkoutData.when(
-        data: (value) {
-          if (value.docs.isEmpty) return 0.0;
-          final priceValue = value.docs[0]['price'];
-          if (priceValue is int) return priceValue.toDouble();
-          if (priceValue is double) return priceValue;
-          return double.tryParse(priceValue?.toString() ?? '0') ?? 0.0;
-        },
-        loading: () => 0.0,
-        error: (_, __) => 0.0,
-      );
+      final priceValue =
+          directCheckoutItem?['productPrice'] ?? directCheckoutItem?['price'];
+      if (priceValue is num) {
+        subtotal = priceValue.toDouble();
+      } else {
+        subtotal = double.tryParse(priceValue?.toString() ?? '0') ?? 0.0;
+      }
     }
 
     // Only add delivery fee if address is provided
@@ -686,10 +667,15 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     // Order summary
     String orderSummary;
     if (cartItems.isNotEmpty) {
+      final itemCount = cartItems.fold<int>(
+        0,
+        (sum, item) =>
+            sum + (int.tryParse(item['quantity']?.toString() ?? '1') ?? 1),
+      );
       orderSummary = ref
           .l((localizations) => localizations.itemsOrder)
           .replaceAll('{count}', '1')
-          .replaceAll('{itemCount}', '${cartItems.length}');
+          .replaceAll('{itemCount}', '$itemCount');
     } else {
       orderSummary = ref.l((localizations) => localizations.singleItemOrder);
     }
@@ -915,10 +901,7 @@ class _ChecklistTile extends StatelessWidget {
                   : Icons.radio_button_unchecked,
               color: item.isComplete
                   ? Theme.of(context).colorScheme.secondary
-                  : Theme.of(context)
-                      .colorScheme
-                      .onSurface
-                      .withOpacity(0.5),
+                  : Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
               size: 20,
             ),
             const SizedBox(width: 8),
@@ -966,7 +949,7 @@ Widget _buildSummaryRow(BuildContext context, String label, String value,
           value,
           style: isTotal
               ? headingMedium.copyWith(
-                  color: Theme.of(context).colorScheme.surface)
+                  color: Theme.of(context).colorScheme.primary)
               : bodyLarge.copyWith(
                   color: Theme.of(context).colorScheme.onSurface),
         ),

@@ -1,4 +1,4 @@
-import 'package:Myagoraz/Models/review.dart';
+import 'package:myagoraz/Models/review.dart';
 
 /// Lightweight placeholder sentiment analyzer. Replace with cloud/ML API in production.
 class SentimentService {

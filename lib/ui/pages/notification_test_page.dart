@@ -1,19 +1,22 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../helpers/localization_helper.dart';
-import '../../providers/local_notification_provider.dart';
-import '../widgets/test_notification_button.dart';
+import '../../helpers/streams_providers.dart';
+import '../Notification/test_notification_button.dart';
+import '../../providers/notification_provider.dart';
 
 class NotificationTestPage extends ConsumerWidget {
   const NotificationTestPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = FirebaseAuth.instance.currentUser;
+    final clientManager = ref.watch(supabaseProvider);
+    final userId = clientManager.userId;
+    final userEmail = clientManager.user?.email;
 
-    return Scaffold(backgroundColor: Theme.of(context).colorScheme.surface,
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AppBar(
         title: Text(ref.l((localizations) =>
             localizations.notificationTest ?? 'Notification Test')),
@@ -36,12 +39,12 @@ class NotificationTestPage extends ConsumerWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 20),
-            if (user != null) ...[
+            if (userId != null) ...[
               Text(
                 ref
                     .l((localizations) =>
                         localizations.loggedInAs ?? 'Logged in as')
-                    .replaceAll('{email}', user.email ?? ''),
+                    .replaceAll('{email}', userEmail ?? ''),
                 style: const TextStyle(fontSize: 16),
                 textAlign: TextAlign.center,
               ),
@@ -115,9 +118,10 @@ class NotificationTestPage extends ConsumerWidget {
 
   Future<void> _testNewOrderNotification(
       BuildContext context, WidgetRef ref) async {
-    final user = FirebaseAuth.instance.currentUser;
+    final clientManager = ref.read(supabaseProvider);
+    final userId = clientManager.userId;
 
-    if (user == null) {
+    if (userId == null) {
       _showErrorSnackBar(
           context,
           ref.l((localizations) =>
@@ -129,7 +133,7 @@ class NotificationTestPage extends ConsumerWidget {
     try {
       final notificationActions = ref.read(notificationActionsProvider);
       await notificationActions.sendNewOrderNotification(
-        storeId: user.uid,
+        storeId: userId,
         customerName: 'John Doe',
         orderNumber: 'ORD-${DateTime.now().millisecondsSinceEpoch}',
         totalAmount: 99.99,
@@ -148,9 +152,10 @@ class NotificationTestPage extends ConsumerWidget {
 
   Future<void> _testNewMessageNotification(
       BuildContext context, WidgetRef ref) async {
-    final user = FirebaseAuth.instance.currentUser;
+    final clientManager = ref.read(supabaseProvider);
+    final userId = clientManager.userId;
 
-    if (user == null) {
+    if (userId == null) {
       _showErrorSnackBar(
           context,
           ref.l((localizations) =>
@@ -162,7 +167,7 @@ class NotificationTestPage extends ConsumerWidget {
     try {
       final notificationActions = ref.read(notificationActionsProvider);
       await notificationActions.sendNewMessageNotification(
-        recipientId: user.uid,
+        recipientId: userId,
         senderId: 'sender123',
         senderName: 'Jane Smith',
         messageId: 'MSG-${DateTime.now().millisecondsSinceEpoch}',
@@ -181,9 +186,10 @@ class NotificationTestPage extends ConsumerWidget {
 
   Future<void> _testOrderStatusUpdateNotification(
       BuildContext context, WidgetRef ref) async {
-    final user = FirebaseAuth.instance.currentUser;
+    final clientManager = ref.read(supabaseProvider);
+    final userId = clientManager.userId;
 
-    if (user == null) {
+    if (userId == null) {
       _showErrorSnackBar(
           context,
           ref.l((localizations) =>
@@ -195,7 +201,7 @@ class NotificationTestPage extends ConsumerWidget {
     try {
       final notificationActions = ref.read(notificationActionsProvider);
       await notificationActions.sendOrderStatusUpdateNotification(
-        customerId: user.uid,
+        customerId: userId,
         orderNumber: 'ORD-${DateTime.now().millisecondsSinceEpoch}',
         status: 'Shipped',
         orderId: 'order123',

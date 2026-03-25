@@ -1,20 +1,23 @@
 import 'dart:io';
-import 'package:firebase_auth/firebase_auth.dart';
+
+// import 'package:firebase_auth/firebase_auth.dart'; // DEPRECATED - Use Supabase auth
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../Data/firestore_service.dart';
+import '../../helpers/change_notifiiers.dart';
+import '../../Data/firestore_service.dart'; // Compatibility layer
 import '../../helpers/error_handler.dart';
 import '../../helpers/error_mapper.dart';
 import '../../providers/auth_provider.dart';
-import '../../providers/onboarding_providers.dart';
-import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
-import '../text_styles.dart';
+import '../../providers/auth_user_state.dart';
+import '../button.dart';
 import '../modern_background.dart';
-import '../../helpers/change_notifiiers.dart';
+import '../text_styles.dart';
 
 /// User Profile Setup Form for Onboarding
 /// Allows users to add:
@@ -48,6 +51,7 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
   double _uploadProgress = 0.0;
   String? _errorMessage;
   final _formKey = GlobalKey<FormState>();
+  bool _hasCompletedNavigation = false;
 
   @override
   void initState() {
@@ -109,6 +113,8 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
 // ...
 
   Future<void> _submitForm() async {
+    if (_isLoading) return;
+
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -119,15 +125,17 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
     });
 
     try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) {
+      final userId = ref.read(currentUserIdProvider) ?? 
+                    Supabase.instance.client.auth.currentUser?.id;
+                    
+      if (userId == null) {
         throw Exception('User authentication lost. Please sign in again.');
       }
 
       final firestoreService = FirestoreService();
 
       await firestoreService.updateUserProfile(
-        userId: user.uid,
+        userId: userId,
         name: _nameController.text.trim(),
         phone: _phoneController.text.trim(),
         profileImage: _profileImage,
@@ -136,24 +144,33 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
         onProgress: (progress) {
           if (mounted) {
             setState(() {
-              _uploadProgress = progress;
+              _uploadProgress = progress; // Already normalized or handled
             });
           }
         },
       );
 
+      final refreshedProfile =
+          await ref.refresh(authUserProfileProvider(userId).future);
+      ref.invalidate(authUserStateProvider);
+
+      if (refreshedProfile.role != 'customer' ||
+          !refreshedProfile.hasCustomerProfile) {
+        throw Exception(
+          'Your profile was saved, but we could not confirm your account setup. Please try again.',
+        );
+      }
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Profile saved successfully!'),
+            content: Text("You're all set 🎉"),
             backgroundColor: Colors.green,
-            duration: Duration(seconds: 2),
+            duration: Duration(milliseconds: 1200),
           ),
         );
 
-        if (widget.onComplete != null) {
-          widget.onComplete!();
-        }
+        await _navigateAfterSuccessfulSetup();
       }
     } catch (e) {
       if (mounted) {
@@ -185,6 +202,24 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AsyncValue<AuthUserState>>(authUserStateProvider, (previous, next) {
+      if (!widget.isOnboarding || _hasCompletedNavigation) return;
+
+      next.whenData((resolved) {
+        final profile = resolved.profile;
+        if (resolved.user != null &&
+            !resolved.isLoading &&
+            profile != null &&
+            profile.role == 'customer' &&
+            profile.hasCustomerProfile) {
+          Future.microtask(() async {
+            if (!mounted || _hasCompletedNavigation) return;
+            await _navigateAfterSuccessfulSetup();
+          });
+        }
+      });
+    });
+
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final size = MediaQuery.of(context).size;
@@ -430,7 +465,7 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
                                         borderRadius: BorderRadius.circular(10),
                                         value: (_profileImage != null ||
                                                 _profileImageBytes != null)
-                                            ? _uploadProgress / 100
+                                            ? _uploadProgress
                                             : null,
                                         backgroundColor: Colors.white10,
                                         valueColor:
@@ -438,58 +473,46 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
                                         minHeight: 8,
                                       ),
                                       const SizedBox(height: 12),
-                                      Text(
-                                        (_profileImage != null ||
-                                                _profileImageBytes != null)
-                                            ? 'Uploading photo: ${_uploadProgress.toInt()}%'
-                                            : 'Saving your profile...',
-                                        style: labelMedium.copyWith(
-                                          color: Colors.white70,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            (_profileImage != null ||
+                                                    _profileImageBytes != null)
+                                                ? 'Uploading photo...'
+                                                : 'Saving your profile...',
+                                            style: labelMedium.copyWith(
+                                              color: Colors.white70,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          if (_profileImage != null ||
+                                              _profileImageBytes != null)
+                                            Text(
+                                              '${(_uploadProgress * 100).toInt()}%',
+                                              style: labelMedium.copyWith(
+                                                color: cs.primary,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                     ],
                                   ),
                                 ),
 
                               // Submit Button
-                              SizedBox(
-                                width: double.infinity,
-                                height: 56,
-                                child: ElevatedButton(
-                                  onPressed: _isLoading ? null : _submitForm,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.white,
-                                    foregroundColor: const Color(0xFF020817),
-                                    disabledBackgroundColor:
-                                        Colors.white.withOpacity(0.5),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(16),
-                                    ),
-                                    elevation: 0,
-                                  ),
-                                  child: _isLoading
-                                      ? SizedBox(
-                                          width: 20,
-                                          height: 20,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            valueColor:
-                                                const AlwaysStoppedAnimation(
-                                              Color(0xFF020817),
-                                            ),
-                                          ),
-                                        )
-                                      : Text(
-                                          widget.isOnboarding
-                                              ? 'Complete Setup'
-                                              : 'Save Changes',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 16,
-                                          ),
-                                        ),
-                                ),
+                              CloudButton(
+                                isPrimary: true,
+                                state: _isLoading
+                                    ? CloudButtonState.processing
+                                    : CloudButtonState.idle,
+                                progress: _isLoading ? _uploadProgress : null,
+                                name: widget.isOnboarding
+                                    ? 'Complete Setup'
+                                    : 'Save Changes',
+                                onPressed: _submitForm,
                               ),
                               if (widget.isOnboarding)
                                 Padding(
@@ -519,6 +542,21 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
         ),
       ),
     );
+  }
+
+  Future<void> _navigateAfterSuccessfulSetup() async {
+    if (!mounted || _hasCompletedNavigation) return;
+    _hasCompletedNavigation = true;
+
+    await Future.delayed(const Duration(milliseconds: 200));
+    if (!mounted) return;
+
+    if (widget.onComplete != null) {
+      widget.onComplete!();
+      return;
+    }
+
+    context.go('/');
   }
 
   void _handleSwitchRole(BuildContext context) {
@@ -554,17 +592,15 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
                     _isLoading = true;
                   });
 
-                  final uid = FirebaseAuth.instance.currentUser?.uid;
-                  final changeUserNotifier = ref.read(isChangeUserNotifer);
-
-                  if (uid == null) {
+                  final userId = ref.read(currentUserIdProvider) ?? 
+                                Supabase.instance.client.auth.currentUser?.id;
+                  
+                  if (userId == null) {
                     throw Exception('User authentication lost');
                   }
 
-                  // Toggle to business profile (true = business/store owner)
-                  await changeUserNotifier.chageUser(true);
-                  await changeUserNotifier.changeUserid(uid);
-                  await changeUserNotifier.saveChanageUser();
+                  // Switch to business (true = store owner)
+                  await ref.read(authProvider.notifier).switchRole(true);
 
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(

@@ -71,13 +71,14 @@ class ClowdLink with ChangeNotifier {
         final userId = _userId ?? '';
         return svc.generateStoreLink(userId);
       } catch (e, st) {
-        AppLogger.debug('deepLink adapter: failed to use provider: $e $st');
+        AppLogger.warning(
+            'deepLink adapter: failed to use provider: $e', e, st);
       }
     }
 
-    // Fallback: return a stable legacy-style URL (not a short Dynamic Link)
+    // Fallback: return the canonical public profile link.
     final uid = Uri.encodeComponent(_userId ?? '');
-    final uri = Uri.parse('https://Myagoraz.com/profile/$uid');
+    final uri = Uri.parse('https://myagoraz.com/p/$uid');
     return uri.toString();
   }
 
@@ -96,16 +97,21 @@ class ClowdLink with ChangeNotifier {
             description: _description,
             imageUrl: _image);
       } catch (e, st) {
-        AppLogger.debug('deepLink adapter: failed to use provider: $e $st');
+        AppLogger.warning(
+            'deepLink adapter: failed to use provider: $e', e, st);
       }
     }
 
-    // Legacy fallback query format used previously by Dynamic Links
-    final q = {
-      if ((_userId ?? '').isNotEmpty) 'docsId': _userId,
-      if ((_productId ?? '').isNotEmpty) 'ProductId': _productId,
-    };
-    final uri = Uri.https('Myagoraz.com', '/', q);
+    // Fallback: keep the canonical product route when no context is available.
+    final uri = Uri.parse(
+      'https://myagoraz.com/product/${Uri.encodeComponent(_productId ?? '')}',
+    ).replace(
+      queryParameters: {
+        if ((_userId ?? '').isNotEmpty) 'storeId': _userId,
+        if ((_title ?? '').isNotEmpty) 'title': _title,
+        if ((_description ?? '').isNotEmpty) 'desc': _description,
+      },
+    );
     return uri.toString();
   }
 
@@ -120,8 +126,9 @@ class ClowdLink with ChangeNotifier {
       final container = ProviderScope.containerOf(context);
       // force initialization
       container.read(deepLinkServiceProvider);
+      AppLogger.info('deep_link_bridge_warmup');
     } catch (e, st) {
-      AppLogger.debug('deepLink adapter: initalDynamic failed: $e $st');
+      AppLogger.warning('deepLink adapter: initalDynamic failed: $e', e, st);
     }
   }
 }

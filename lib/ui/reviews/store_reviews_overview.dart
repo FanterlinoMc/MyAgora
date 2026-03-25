@@ -14,6 +14,8 @@ class StoreReviewsOverview extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reviewsAsync = ref.watch(storeReviewsProvider(storeId));
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
 
     return reviewsAsync.when(
       loading: () => const Padding(
@@ -27,39 +29,77 @@ class StoreReviewsOverview extends ConsumerWidget {
         final agg = _computeAggregates(reviews);
         if (reviews.isEmpty) {
           return Container(
-              color: ReviewsColors.background,
-              padding: const EdgeInsets.all(16),
-              child: Center(
-                  child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                    Icon(Icons.rate_review,
-                        size: 56, color: Colors.grey.shade300),
-                    const SizedBox(height: 12),
-                    Text('No reviews yet',
-                        style: Theme.of(context).textTheme.titleLarge),
-                    const SizedBox(height: 4),
-                    Text('Be the first to share your experience',
-                        style: Theme.of(context).textTheme.bodyMedium)
-                  ])));
+            margin: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  cs.surfaceContainerHighest.withOpacity(0.7),
+                  cs.surface.withOpacity(0.96),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: cs.outline.withOpacity(0.12)),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(
+                    color: cs.primary.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Icon(
+                    Icons.rate_review_outlined,
+                    size: 42,
+                    color: cs.primary,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'No reviews yet',
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Be the first to share your experience',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: cs.onSurface.withOpacity(0.68),
+                  ),
+                ),
+              ],
+            ),
+          );
         }
 
-        // Card-style overview matching design (rounded, elevated, purple accents)
         return Container(
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: BorderRadius.circular(16),
+            gradient: LinearGradient(
+              colors: [
+                cs.surfaceContainerHighest.withOpacity(0.55),
+                cs.surface.withOpacity(0.98),
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: Theme.of(context).colorScheme.outline.withOpacity(0.1),
+              color: cs.outline.withOpacity(0.12),
             ),
           ),
-          margin: const EdgeInsets.all(12),
+          margin: const EdgeInsets.fromLTRB(16, 8, 16, 12),
           child: Padding(
-            padding: const EdgeInsets.all(20.0),
+            padding: const EdgeInsets.all(22.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Rating header
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -68,13 +108,10 @@ class StoreReviewsOverview extends ConsumerWidget {
                       children: [
                         Text(
                           agg.average.toStringAsFixed(1),
-                          style: Theme.of(context)
-                              .textTheme
-                              .displaySmall
-                              ?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: Theme.of(context).colorScheme.onSurface,
-                              ),
+                          style: theme.textTheme.displaySmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: cs.onSurface,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Row(
@@ -84,8 +121,7 @@ class StoreReviewsOverview extends ConsumerWidget {
                               i < agg.rounded
                                   ? Icons.star_rounded
                                   : Icons.star_outline_rounded,
-                              color: Color(
-                                  0xFF64B5F6), // Light blue from screenshot
+                              color: cs.primary,
                               size: 24,
                             ),
                           ),
@@ -94,15 +130,14 @@ class StoreReviewsOverview extends ConsumerWidget {
                     ),
                     Text(
                       '${agg.count} reviews',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: Color(0xFF64B5F6),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                            color: cs.primary,
                             fontWeight: FontWeight.w600,
                           ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 24),
-                // Distribution bars
                 Column(
                   children: List.generate(5, (i) {
                     final star = 5 - i;
@@ -119,15 +154,10 @@ class StoreReviewsOverview extends ConsumerWidget {
                               width: 16,
                               child: Text(
                                 '$star',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
-                                    ?.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface,
-                                      fontWeight: FontWeight.w500,
-                                    ),
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: cs.onSurface,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 16),
@@ -137,7 +167,7 @@ class StoreReviewsOverview extends ConsumerWidget {
                                 child: Container(
                                   height: 12,
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
+                                    color: cs.surfaceContainerHighest,
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Stack(
@@ -146,8 +176,7 @@ class StoreReviewsOverview extends ConsumerWidget {
                                         widthFactor: pc,
                                         child: Container(
                                           decoration: BoxDecoration(
-                                            color: Color(
-                                                0xFF90CAF9), // Lighter blue bar
+                                            color: cs.primary.withOpacity(0.88),
                                             borderRadius:
                                                 BorderRadius.circular(10),
                                           ),
@@ -164,14 +193,9 @@ class StoreReviewsOverview extends ConsumerWidget {
                               child: Text(
                                 '${agg.breakdown[star] ?? 0}',
                                 textAlign: TextAlign.right,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface,
-                                    ),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: cs.onSurface.withOpacity(0.72),
+                                ),
                               ),
                             ),
                           ],

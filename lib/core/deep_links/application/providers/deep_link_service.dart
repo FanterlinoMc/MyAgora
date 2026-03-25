@@ -11,6 +11,7 @@ import '../../data/use_app_links.dart';
 import '../../domain/models/deep_link.dart';
 import '../deep_link_parser.dart';
 import 'link_router_provider.dart';
+import '../../../../helpers/app_logger.dart';
 
 /// Platform-aware provider that selects repository implementation.
 final deepLinkRepositorySelector = Provider<DeepLinkRepository>((ref) {
@@ -59,6 +60,7 @@ class DeepLinkState {
 class DeepLinkService extends Notifier<DeepLinkState> {
   @override
   DeepLinkState build() {
+    AppLogger.info('deep_link_service_initialized');
     _init();
     return DeepLinkState();
   }
@@ -67,24 +69,46 @@ class DeepLinkService extends Notifier<DeepLinkState> {
 
   Future<void> _init() async {
     final repo = ref.read(deepLinkRepositorySelector);
+    AppLogger.info('deep_link_stream_attached');
     final initial = await repo.getInitialLink();
-    if (initial != null) _handle(initial);
-    _sub = repo.getLinkStream().listen((uri) => _handle(uri));
+    if (initial != null) {
+      _handle(initial, source: 'initial');
+    }
+    _sub = repo.getLinkStream().listen((uri) => _handle(uri, source: 'stream'));
     // Ensure subscription is cancelled when provider is disposed.
     ref.onDispose(() {
       _sub?.cancel();
     });
   }
 
-  void _handle(Uri uri) {
+  void _handle(Uri uri, {required String source}) {
     try {
+      AppLogger.info(
+        'deep_link_received source=$source uri=${uri.toString()}',
+      );
+
       final parsed = DeepLinkParser.parse(uri);
       state =
           state.copyWith(current: parsed, history: [...state.history, parsed]);
-      // Notify router
+
+      if (parsed is UnsupportedDeepLink) {
+        AppLogger.warning(
+          'deep_link_unsupported source=$source uri=${uri.toString()}',
+        );
+        return;
+      }
+
+      AppLogger.info(
+        'deep_link_resolved source=$source type=${parsed.type}',
+      );
+
       ref.read(linkRouterProvider.notifier).navigateToDeepLink(parsed);
     } catch (e) {
       // Handle any unexpected errors in deep link processing
+      AppLogger.warning(
+        'deep_link_processing_failed source=$source error=$e',
+        e,
+      );
       final unsupported = UnsupportedDeepLink(uri);
       state = state.copyWith(
           current: unsupported, history: [...state.history, unsupported]);
@@ -108,7 +132,7 @@ class DeepLinkService extends Notifier<DeepLinkState> {
   }
 
   Future<String> generateStoreLink(String userId) async =>
-      'https://myagoraz.com/profile/$userId';
+      'https://myagoraz.com/p/$userId';
 
   Future<String> generateTableLink({
     required String tableId,

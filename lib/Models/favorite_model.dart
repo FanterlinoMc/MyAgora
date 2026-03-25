@@ -1,4 +1,5 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../Data/firestore_service.dart';
+import '../compat/firestore_adapter.dart';
 
 class FavoriteModel {
   final String favoriteId; // Usually same as productId for idempotency
@@ -22,7 +23,7 @@ class FavoriteModel {
   });
 
   factory FavoriteModel.fromFirestore(
-      DocumentSnapshot<Map<String, dynamic>> doc) {
+      DocumentSnapshot doc) {
     final data = doc.data() ?? <String, dynamic>{};
     return FavoriteModel(
       favoriteId: doc.id,

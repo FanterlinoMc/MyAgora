@@ -1,8 +1,9 @@
-import 'package:Myagoraz/providers/review_providers.dart';
+import 'package:myagoraz/providers/review_providers.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../l10n/app_localizations.dart';
 import 'review_form.dart';
 import 'review_item.dart';
 
@@ -15,6 +16,7 @@ class StoreReviewsWidget extends ConsumerWidget {
     final reviewsAsync = ref.watch(storeReviewsProvider(storeId));
     final user = FirebaseAuth.instance.currentUser;
     final isOwner = user?.uid == storeId;
+    final l = AppLocalizations.of(context)!;
 
     return Column(
       children: [
@@ -24,7 +26,7 @@ class StoreReviewsWidget extends ConsumerWidget {
         reviewsAsync.when(
           data: (reviews) {
             if (reviews.isEmpty)
-              return const Center(child: Text('No reviews yet'));
+              return Center(child: Text(l.noReviewsYet));
             return ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -38,7 +40,7 @@ class StoreReviewsWidget extends ConsumerWidget {
             );
           },
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, st) => Center(child: Text('Error loading reviews')),
+          error: (e, st) => Center(child: Text('${l.errorPrefix}$e')),
         ),
       ],
     );

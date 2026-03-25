@@ -1,29 +1,28 @@
-import 'package:Myagoraz/ui/app_gate.dart';
 import 'package:bottom_navy_bar/bottom_navy_bar.dart';
-import 'package:Myagoraz/ui/pages/shopping_feed.dart';
 import 'package:flutter/material.dart';
-
-import '../providers/deep_link.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:myagoraz/ui/pages/shopping_feed.dart';
+import '../providers/onboarding_providers.dart';
 import '../ui/WebUI/web_profile.dart';
 import '../ui/pages/product discovery/discovery_page.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
 
-class NaviBar extends StatefulWidget {
+class NaviBar extends ConsumerStatefulWidget {
   const NaviBar({
     super.key,
   });
 
   @override
-  _NaviBarState createState() => _NaviBarState();
+  ConsumerState<NaviBar> createState() => _NaviBarState();
 }
 
-class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
+class _NaviBarState extends ConsumerState<NaviBar>
+    with AutomaticKeepAliveClientMixin {
   @override
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: _selectedPage);
-    ClowdLink().initalDynamic(context);
   }
 
   int _selectedPage = 2;
@@ -63,13 +62,16 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
   Widget build(BuildContext context) {
     super.build(context);
     final theme = Theme.of(context);
+    final onboardingState = ref.watch(onboardingStateProvider);
+    final isStoreOwner =
+        onboardingState == AppOnboardingStep.completedStoreOwner;
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       body: PageView(
         controller: _pageController,
         onPageChanged: _onPageChanged,
-        physics: const NeverScrollableScrollPhysics(),
+        // physics: const NeverScrollableScrollPhysics(),
         children: _pageView,
       ),
       bottomNavigationBar: Container(
@@ -91,7 +93,11 @@ class _NaviBarState extends State<NaviBar> with AutomaticKeepAliveClientMixin {
             selectedIndex: _selectedPage,
             onItemSelected: _onItemSelected,
             items: [
-              _buildNavItem(Icons.account_circle_rounded, 'Me'),
+              _buildNavItem(
+                  isStoreOwner
+                      ? Icons.store_rounded
+                      : Icons.account_circle_rounded,
+                  isStoreOwner ? 'Hub' : 'Me'),
               _buildNavItem(Icons.search_rounded, 'Search'),
               _buildNavItem(Icons.home_rounded, 'Shopping'),
               _buildNavItem(Icons.near_me_rounded, 'Near Me'),

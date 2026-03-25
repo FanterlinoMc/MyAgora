@@ -97,7 +97,7 @@ A **clean, Firestore-backed ranking system** has been fully implemented followin
 4. **Use in UI**
 
    ```dart
-   import 'package:Myagoraz/ui/widgets/top_ranks_list.dart';
+   import 'package:myagoraz/ui/widgets/top_ranks_list.dart';
 
    RealtimeRankingList(
      category: 'Coffee Shops',

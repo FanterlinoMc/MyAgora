@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_speed_dial/flutter_speed_dial.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../Models/store.dart';
 import '../../../Widgets/text_styles.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/localization_helper.dart';
@@ -14,7 +15,8 @@ class ProfileRadio extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final store = ref.watch(getStore);
+    final user = ref.watch(authStateStraem).value;
+    final store = ref.watch(getStore(user?.uid ?? ''));
     final cachwRoute = ref.read(cacheState.notifier);
     final clowdlink = ref.read(clowdLink.notifier);
 
@@ -28,18 +30,18 @@ class ProfileRadio extends ConsumerWidget {
             child: const Icon(Icons.dashboard),
             label: ref.l((localizations) => localizations.dashboard),
             onTap: () async {
-              if (value.docs.isNotEmpty) {
-                final doc = value.docs[0];
-                cachwRoute.chanagePhotoUrl(doc['photoUrl']);
-                cachwRoute.chanagecity(doc['city']);
-                cachwRoute.chanageRandomMap(doc['categories']);
-                cachwRoute.chanageName(doc['businessName']);
-                cachwRoute.chanageLat(doc['latitude']);
-                cachwRoute.chanageLng(doc['longitude']);
-                // cachwRoute.dcoId(doc['categories']);
+              if (value.isNotEmpty) {
+                final doc = value[0];
+                cachwRoute.chanagePhotoUrl(doc.photoUrl);
+                cachwRoute.chanagecity(doc.city);
+                cachwRoute.chanageRandomMap(doc.categories);
+                cachwRoute.chanageName(doc.businessName);
+                cachwRoute.chanageLat(doc.latitude);
+                cachwRoute.chanageLng(doc.longitude);
                 await cachwRoute.routeSates(); // Wait for state to be saved
                 if (context.mounted) {
-                  context.push('/DashBrod', extra: doc);
+                  // Pass the StoreModel map representation since Dashboard might expect it or pass the object 
+                  context.push('/Dashboard', extra: doc.toMap());
                 }
               }
             },
@@ -49,21 +51,15 @@ class ProfileRadio extends ConsumerWidget {
               child: const Icon(Icons.share_sharp),
               label: ref.l((localizations) => localizations.share),
               onTap: () async {
-                final doc = value.docs[0];
+                if (value.isNotEmpty) {
+                  final doc = value[0];
 
-                clowdlink.changeUserId(
-                  doc['userId'],
-                );
-                clowdlink.changeDescription(
-                  doc['categories'],
-                );
-                clowdlink.changeImage(
-                  doc['photoUrl'],
-                );
-                clowdlink.changeTitle(
-                  doc['businessName'],
-                );
-                clowdlink.createStoreLink();
+                  clowdlink.changeUserId(doc.ownerId);
+                  clowdlink.changeDescription(doc.categories);
+                  clowdlink.changeImage(doc.photoUrl);
+                  clowdlink.changeTitle(doc.businessName);
+                  clowdlink.createStoreLink();
+                }
               },
             ),
           SpeedDialChild(
@@ -77,14 +73,13 @@ class ProfileRadio extends ConsumerWidget {
                   borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
                 ),
                 builder: (context) {
-                  final doc = value.docs.isNotEmpty ? value.docs[0] : null;
+                  final doc = value.isNotEmpty ? value[0] : null;
                   return doc == null
                       ? Padding(
                           padding: const EdgeInsets.all(24.0),
                           child: Text(ref.l((localizations) =>
-                              localizations.noAboutInfoAvailable.isNotEmpty
-                                  ? localizations.noAboutInfoAvailable
-                                  : 'No information available')),
+                              localizations.noAboutInfoAvailable ??
+                                  'No information available')),
                         )
                       : Padding(
                           padding: const EdgeInsets.all(24.0),
@@ -96,9 +91,9 @@ class ProfileRadio extends ConsumerWidget {
                                   ref.l((localizations) => localizations.about),
                                   style: headingLarge),
                               const SizedBox(height: 8),
-                              Text(doc['categories'], style: textStyle),
+                              Text(doc.categories, style: textStyle),
                               const SizedBox(height: 8),
-                              Text(doc['city'], style: textStyle),
+                              Text(doc.city, style: textStyle),
                             ],
                           ),
                         );
@@ -112,3 +107,4 @@ class ProfileRadio extends ConsumerWidget {
     );
   }
 }
+

@@ -1,11 +1,20 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Maps technical exceptions to user-friendly error messages
 class ErrorMapper {
-  /// Map Firebase exception to user-friendly message
+  /// Map exception to user-friendly message (handles Firebase and Supabase)
   static String mapFirebaseException(dynamic exception) {
+    if (exception is PostgrestException) {
+      return _mapSupabaseDbError(exception);
+    }
+
+    if (exception is AuthException) {
+      return _mapSupabaseAuthError(exception);
+    }
+
     if (exception is FirebaseException) {
       return _mapFirebaseExceptionCode(exception.code, exception.message);
     }
@@ -30,6 +39,37 @@ class ErrorMapper {
       return 'An error occurred: ${exception.toString()}';
     }
     return 'Something went wrong. Please try again later.';
+  }
+
+  static String _mapSupabaseDbError(PostgrestException error) {
+    // Supabase codes: https://postgrest.org/en/stable/errors.html and Postgres codes
+    switch (error.code) {
+      case 'PGRST116':
+        return "Multiple results found where only one was expected.";
+      case 'PGRST205':
+        return "Database table or column not found. It might be under maintenance.";
+      case '23505': // Unique violation
+        return "This item already exists.";
+      case '23503': // Foreign key violation
+        return "This action cannot be completed because related data depends on it.";
+      case '42P01': // Undefined table
+        return "Service is under maintenance. Please try again later.";
+      default:
+        if (kDebugMode) return 'Database Error (${error.code}): ${error.message}';
+        return "A database error occurred. Please try again later.";
+    }
+  }
+
+  static String _mapSupabaseAuthError(AuthException error) {
+    switch (error.message) {
+      case 'Invalid login credentials':
+        return "Incorrect email or password.";
+      case 'Email not confirmed':
+        return "Please confirm your email address before signing in.";
+      default:
+        if (kDebugMode) return 'Auth Error: ${error.message}';
+        return error.message;
+    }
   }
 
   /// Map Firestore error codes to friendly messages

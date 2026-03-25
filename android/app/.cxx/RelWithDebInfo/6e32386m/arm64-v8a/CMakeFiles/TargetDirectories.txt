@@ -1,2 +1,0 @@
-F:/Projects/GitHub/Myagoraz/android/app/.cxx/RelWithDebInfo/6e32386m/arm64-v8a/CMakeFiles/edit_cache.dir
-F:/Projects/GitHub/Myagoraz/android/app/.cxx/RelWithDebInfo/6e32386m/arm64-v8a/CMakeFiles/rebuild_cache.dir

@@ -1,24 +1,23 @@
-import 'package:Myagoraz/Widgets/button.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:uuid/uuid.dart';
 import '../../../../Widgets/card.dart';
 import '../../../../Widgets/spacing.dart';
 
-import '../../../../Data/fire_store_streams.dart';
-import '../../../../Data/firestore_service.dart';
 import 'dart:ui';
 import '../../../../Widgets/text_styles.dart';
 import '../../../../helpers/change_notifiiers.dart';
 import '../../../../helpers/localization_helper.dart';
+import '../../../../helpers/media_url_resolver.dart';
+import '../../../../providers/order_cart_provider.dart';
+import '../../../../providers/repository_providers.dart';
 import '../../../../helpers/streams_providers.dart';
 import '../../../../helpers/text_normalizer.dart';
+import '../../../Notification/commerce_ui.dart';
 
 class ProductGrid extends ConsumerWidget {
-  final List<DocumentSnapshot> products;
-  final WidgetRef ref;
+  final List<Map<String, dynamic>> products;
   final RangeValues? priceRange;
   final String? selectedLocation;
   final String? selectedSort;
@@ -27,7 +26,6 @@ class ProductGrid extends ConsumerWidget {
   const ProductGrid({
     super.key,
     required this.products,
-    required this.ref,
     this.priceRange,
     this.selectedLocation,
     this.selectedSort,
@@ -39,9 +37,7 @@ class ProductGrid extends ConsumerWidget {
     final size = MediaQuery.of(context).size;
 
     // Filter out products with null or empty essential data and apply client-side filters
-    final validProducts = products.where((doc) {
-      final data = doc.data() as Map<String, dynamic>;
-      final photoUrl = data['photoUrl']?.toString() ?? '';
+    final validProducts = products.where((data) {
       final productName = data['name']?.toString() ?? '';
       final storeName = data['storeName']?.toString() ?? '';
       final price = _convertToString(data['price']);
@@ -50,8 +46,7 @@ class ProductGrid extends ConsumerWidget {
       final city = data['city']?.toString() ?? '';
 
       // Only include products with all essential data
-      if (photoUrl.isEmpty ||
-          productName.isEmpty ||
+      if (productName.isEmpty ||
           storeName.isEmpty ||
           price.isEmpty ||
           storeId.isEmpty ||
@@ -79,7 +74,7 @@ class ProductGrid extends ConsumerWidget {
       // Apply category filter (client-side) with normalization
       if (selectedCategory != null && selectedCategory != 'All') {
         final productCat =
-            TextNormalizer.toTitleCase(data['productType']?.toString() ?? '');
+            TextNormalizer.toTitleCase(data['category']?.toString() ?? '');
         final storeCat =
             TextNormalizer.toTitleCase(data['storeCategory']?.toString() ?? '');
         if (productCat != selectedCategory && storeCat != selectedCategory) {
@@ -143,17 +138,17 @@ class ProductGrid extends ConsumerWidget {
   }
 
   Widget _buildProductCard(
-      BuildContext context, DocumentSnapshot doc, WidgetRef ref) {
-    final data = doc.data() as Map<String, dynamic>;
+      BuildContext context, Map<String, dynamic> data, WidgetRef ref) {
     final size = MediaQuery.of(context).size;
-    final photoUrl = data['photoUrl']?.toString() ?? '';
+    final photoUrl = _resolveProductPhotoUrl(data);
     final productName = data['name']?.toString() ?? '';
     final storeName = data['storeName']?.toString() ?? '';
     final price = _convertToString(data['price']);
     final storeId = data['storeId']?.toString() ?? '';
     final productId = data['productId']?.toString() ?? '';
 
-    final uniqueHeroTag = '${photoUrl}_${productId}_${doc.id}';
+    final uniqueHeroTag =
+        '${photoUrl}_${productId}_${data['id'] ?? data['productId'] ?? ''}';
 
     final theme = Theme.of(context);
     final onSurface = theme.colorScheme.onSurface;
@@ -168,7 +163,7 @@ class ProductGrid extends ConsumerWidget {
           router.chanageDocId(productId);
           router.routeSates();
           if (context.mounted) {
-            context.push('/DetaliPage');
+            context.push('/DetailPage');
           }
         },
         child: Column(
@@ -186,10 +181,14 @@ class ProductGrid extends ConsumerWidget {
                     child: ClipRRect(
                       borderRadius: const BorderRadius.vertical(
                           top: Radius.circular(AppRadius.large)),
-                      child: ExtendedImage.network(
-                        photoUrl,
-                        cache: true,
+                      child: AdaptiveRemoteImage(
+                        imageUrl: photoUrl,
                         fit: BoxFit.cover,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(AppRadius.large),
+                        ),
+                        placeholderIcon: Icons.photo_outlined,
+                        errorIcon: Icons.broken_image_outlined,
                       ),
                     ),
                   ),
@@ -345,7 +344,7 @@ class ProductGrid extends ConsumerWidget {
 
                         // Icon-style Add to Cart Button
                         GestureDetector(
-                          onTap: () => _handleAddToCart(context, doc, ref),
+                          onTap: () => _handleAddToCart(context, data, ref),
                           child: Container(
                             height: 34,
                             width: 34,
@@ -386,6 +385,16 @@ class ProductGrid extends ConsumerWidget {
     if (value is int) return value.toString();
     if (value is double) return value.toString();
     return value.toString();
+  }
+
+  String _resolveProductPhotoUrl(Map<String, dynamic> data) {
+    return resolveMediaUrl(
+      data['photoUrl'] ??
+          data['photo_url'] ??
+          data['productPhotoUrl'] ??
+          data['imageUrl'],
+      bucketCandidates: productImageBuckets,
+    );
   }
 
   Widget _buildCartSummary(BuildContext context, WidgetRef ref) {
@@ -618,7 +627,7 @@ class ProductGrid extends ConsumerWidget {
   }
 
   void _handleAddToCart(
-      BuildContext context, DocumentSnapshot doc, WidgetRef ref) {
+      BuildContext context, Map<String, dynamic> doc, WidgetRef ref) {
     final authState = ref.read(authStateStraem);
     final addTOCart = ref.read(cartNotifer);
     authState.when(
@@ -664,7 +673,7 @@ class ProductGrid extends ConsumerWidget {
                     onPressed: () {
                       Navigator.of(context).pop();
                       if (context.mounted) {
-                        context.push('/SignInPage');
+                        context.go('/SignInPage');
                       }
                     },
                     style: ElevatedButton.styleFrom(
@@ -679,9 +688,20 @@ class ProductGrid extends ConsumerWidget {
           );
         } else {
           final productId = doc['productId'] ?? '';
-          final userId = uid ?? '';
-          final firestoreService = FirestoreService();
-          final alreadyInCart = await firestoreService.cartContainsProduct(
+          if (productId.toString().isEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: const Text('This product is missing an id and cannot be added.'),
+                backgroundColor: Theme.of(context).colorScheme.error,
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+            return;
+          }
+
+          final userId = user.uid;
+          final cartRepository = ref.read(cartRepositoryProvider);
+          final alreadyInCart = await cartRepository.isProductInCart(
             userId: userId,
             productId: productId,
           );
@@ -737,22 +757,55 @@ class ProductGrid extends ConsumerWidget {
               ? (doc['longitude'] as num).toDouble()
               : 0.0;
 
-          // Update cart with proper type handling
-          addTOCart.chnageProductName(doc['name'] ?? '');
-          addTOCart.chnageProductPrice(price.toString());
-          addTOCart.chnageProductPhotoUrl(doc['photoUrl'] ?? '');
-          addTOCart.chnageStoreName(doc['storeName'] ?? '');
-          addTOCart.chnagestoreId(doc['storeId'] ?? '');
-          addTOCart.chnageProductId(doc['productId'] ?? '');
-          addTOCart.chnageProductType(doc['productType'] ?? '');
-          addTOCart.changeCity(doc['city'] ?? 'Cairo');
-          addTOCart.changeDescription(doc['description'] ?? '');
-          addTOCart.changeQuantity((doc['quantity'] is num)
-              ? (doc['quantity'] as num).toDouble()
-              : 1.0);
-          addTOCart.changeStorephotoUrl(doc['storephotoUrl'] ?? '');
-          addTOCart.changeCoordinates(lat, lng);
-          addTOCart.saveCart();
+          final quantity = (doc['quantity'] is num)
+              ? (doc['quantity'] as num).toInt()
+              : 1;
+
+          try {
+            await cartRepository.addToCart(
+              cartId: const Uuid().v4(),
+              userId: userId,
+              productId: productId,
+              quantity: quantity,
+              price: price,
+            );
+
+            ref.invalidate(cartItemsProvider(userId));
+            ref.invalidate(cartTotalProvider(userId));
+            ref.invalidate(cartItemCountProvider(userId));
+
+            // Keep the legacy local notifier in sync for the cart summary banner.
+            addTOCart.chnageProductName(doc['name'] ?? '');
+            addTOCart.chnageProductPrice(price.toString());
+            addTOCart.chnageProductPhotoUrl(doc['photoUrl'] ?? '');
+            addTOCart.chnageStoreName(doc['storeName'] ?? '');
+            addTOCart.chnagestoreId(doc['storeId'] ?? '');
+            addTOCart.chnageProductId(doc['productId'] ?? '');
+            addTOCart.chnageProductType(doc['productType'] ?? '');
+            addTOCart.changeCity(doc['city'] ?? 'Cairo');
+            addTOCart.changeDescription(doc['description'] ?? '');
+            addTOCart.changeQuantity(quantity.toDouble());
+            addTOCart.changeStorephotoUrl(doc['storephotoUrl'] ?? '');
+            addTOCart.changeCoordinates(lat, lng);
+          } catch (error) {
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'Could not add this product to the cart right now.',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onError,
+                  ),
+                ),
+                backgroundColor: Theme.of(context).colorScheme.error,
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            );
+            return;
+          }
 
           // Show success message
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1054,73 +1107,70 @@ class ProductGrid extends ConsumerWidget {
 // Old sorting method removed due to type casting issues
 
 // Simplified sorting method
-  List<DocumentSnapshot> _applySorting(
-      List<DocumentSnapshot> products, String? sortOption) {
+  List<Map<String, dynamic>> _applySorting(
+      List<Map<String, dynamic>> products, String? sortOption) {
     if (products.isEmpty || sortOption == null) return products;
 
     switch (sortOption) {
       case 'newest':
         return products
           ..sort((a, b) {
-            final aData = a.data() as Map<String, dynamic>?;
-            final bData = b.data() as Map<String, dynamic>?;
-            final aTime = aData?['onCreated'] as Timestamp?;
-            final bTime = bData?['onCreated'] as Timestamp?;
+            final aTime = _parseDateTime(a['onCreated'] ?? a['created_at']);
+            final bTime = _parseDateTime(b['onCreated'] ?? b['created_at']);
             if (aTime == null || bTime == null) return 0;
             return bTime.compareTo(aTime);
           });
       case 'oldest':
         return products
           ..sort((a, b) {
-            final aData = a.data() as Map<String, dynamic>?;
-            final bData = b.data() as Map<String, dynamic>?;
-            final aTime = aData?['onCreated'] as Timestamp?;
-            final bTime = bData?['onCreated'] as Timestamp?;
+            final aTime = _parseDateTime(a['onCreated'] ?? a['created_at']);
+            final bTime = _parseDateTime(b['onCreated'] ?? b['created_at']);
             if (aTime == null || bTime == null) return 0;
             return aTime.compareTo(bTime);
           });
       case 'price_low_high':
         return products
           ..sort((a, b) {
-            final aData = a.data() as Map<String, dynamic>?;
-            final bData = b.data() as Map<String, dynamic>?;
             final aPrice =
-                double.tryParse(_convertToString(aData?['price'])) ?? 0.0;
+                double.tryParse(_convertToString(a['price'])) ?? 0.0;
             final bPrice =
-                double.tryParse(_convertToString(bData?['price'])) ?? 0.0;
+                double.tryParse(_convertToString(b['price'])) ?? 0.0;
             return aPrice.compareTo(bPrice);
           });
       case 'price_high_low':
         return products
           ..sort((a, b) {
-            final aData = a.data() as Map<String, dynamic>?;
-            final bData = b.data() as Map<String, dynamic>?;
             final aPrice =
-                double.tryParse(_convertToString(aData?['price'])) ?? 0.0;
+                double.tryParse(_convertToString(a['price'])) ?? 0.0;
             final bPrice =
-                double.tryParse(_convertToString(bData?['price'])) ?? 0.0;
+                double.tryParse(_convertToString(b['price'])) ?? 0.0;
             return bPrice.compareTo(aPrice);
           });
       case 'name_a_z':
         return products
           ..sort((a, b) {
-            final aData = a.data() as Map<String, dynamic>?;
-            final bData = b.data() as Map<String, dynamic>?;
-            final aName = aData?['name']?.toString() ?? '';
-            final bName = bData?['name']?.toString() ?? '';
+            final aName = a['name']?.toString() ?? '';
+            final bName = b['name']?.toString() ?? '';
             return aName.compareTo(bName);
           });
       case 'name_z_a':
         return products
           ..sort((a, b) {
-            final aData = a.data() as Map<String, dynamic>?;
-            final bData = b.data() as Map<String, dynamic>?;
-            final aName = aData?['name']?.toString() ?? '';
-            final bName = bData?['name']?.toString() ?? '';
+            final aName = a['name']?.toString() ?? '';
+            final bName = b['name']?.toString() ?? '';
             return bName.compareTo(aName);
           });
       default:
         return products;
     }
+  }
+
+  DateTime? _parseDateTime(dynamic value) {
+    if (value == null) return null;
+    if (value is DateTime) return value;
+    if (value is String && value.isNotEmpty) {
+      return DateTime.tryParse(value);
+    }
+    return null;
   }
 }

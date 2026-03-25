@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+// import 'package:cloud_firestore/cloud_firestore.dart'; // DEPRECATED
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -27,14 +27,9 @@ class ShoppingFeed extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
-      body: AsyncValueBuilder<QuerySnapshot>(
+      body: AsyncValueBuilder<List<ShoppingFeedModel>>(
         value: postsState,
-        data: (value) {
-          final posts = value.docs
-              .map((doc) =>
-                  ShoppingFeedModel.fromMap(doc.data() as Map<String, dynamic>))
-              .toList();
-
+        data: (posts) {
           if (posts.isEmpty) {
             return Center(
               child: EmptyStates.noFeedPosts(context),
@@ -43,7 +38,7 @@ class ShoppingFeed extends ConsumerWidget {
 
           return Center(
             child: SizedBox(
-              width: isScreenWide ? 400 : size.width,
+              width: isScreenWide ? 412 : size.width,
               child: CustomScrollView(
                 slivers: [
                   SliverAppBar(
@@ -68,7 +63,7 @@ class ShoppingFeed extends ConsumerWidget {
                           'Your personal shopping feed. Follow stores to see their latest posts and exclusive deals!',
                       icon: Icons.auto_awesome_outlined,
                       actionLabel: 'Explore',
-                      onAction: () => context.push('/Categories'),
+                      onAction: () => context.push('/SearchScreen'),
                     ),
                   ),
                   SliverList(

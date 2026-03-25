@@ -2,6 +2,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../helpers/media_url_resolver.dart';
+
 class CoffeeShop {
   final String id;
   final String name;
@@ -22,7 +24,10 @@ class CoffeeShop {
   factory CoffeeShop.fromMap(Map<String, dynamic> map) => CoffeeShop(
         id: map['id'] as String,
         name: map['name'] as String,
-        logoUrl: map['logoUrl'] as String?,
+        logoUrl: resolveMediaUrl(
+          map['logoUrl'] as String?,
+          bucketCandidates: storeImageBuckets,
+        ),
         address: map['address'] as String?,
         isActive: (map['isActive'] as bool?) ?? true,
         createdAt: (map['createdAt'] as Timestamp).toDate(),
@@ -149,7 +154,10 @@ class MenuItem {
       name: map['name'] as String? ?? '',
       description: map['description'] as String? ?? '',
       price: (map['price'] as num?)?.toDouble() ?? 0.0,
-      imageUrl: map['imageUrl'] as String? ?? map['photoUrl'] as String?,
+      imageUrl: resolveMediaUrl(
+        map['imageUrl'] as String? ?? map['photoUrl'] as String?,
+        bucketCandidates: productImageBuckets,
+      ),
       isAvailable: (map['isAvailable'] as bool?) ?? true,
       order: (map['order'] as int?) ?? 0,
       customizations: map['customizations'] != null
@@ -163,7 +171,10 @@ class MenuItem {
       city: map['city'] as String?,
       storeName: map['storeName'] as String?,
       storeCategory: map['storeCategory'] as String?,
-      storephotoUrl: map['storephotoUrl'] as String?,
+      storephotoUrl: resolveMediaUrl(
+        map['storephotoUrl'] as String?,
+        bucketCandidates: storeImageBuckets,
+      ),
       quantity: (map['quantity'] as num?)?.toDouble(),
       latitude: (map['latitude'] as num?)?.toDouble(),
       longitude: (map['longitude'] as num?)?.toDouble(),

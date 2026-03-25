@@ -15,16 +15,27 @@ class AppLocalizations {
 
   static final _localizedValues = {
     'en': {
-      'welcomeTitle': 'Welcome to Agroa — Where Your Store Shines!',
-      'welcomeSubtitle1': 'From Egypt to Egypt: We\'re Your Growth Partner!',
-      'welcomeSubtitle2': 'A unified platform that\'s fast and easy to use',
+      'welcomeTitle': 'Welcome to MyAgoraz',
+      'welcomeSubtitle1': 'Discover. Compare. Order smarter.',
+      'welcomeSubtitle2':
+          'Find useful products faster, explore nearby stores, and shop with less friction.',
+      'signInIntroBody':
+          'Sign in to unlock discovery feeds, favorites, order history, and a profile that makes the app more useful every time you return.',
+      'signInFeatureDiscover': 'Discover local finds',
+      'signInFeatureSave': 'Save what matters',
+      'signInFeatureCheckout': 'Checkout with less friction',
+      'signInFooter':
+          'One sign-in gives you your profile, orders, and personalized discovery across MyAgoraz.',
+      'openingGoogleSignIn': 'Opening Google sign-in...',
+      'googleSignInOpenFailed':
+          'Could not open Google sign-in. Please check your connection and try again.',
       'customer': 'Customer',
       'customerDesc': 'Shop, explore offers, and checkout faster.',
       'storeOwner': 'Store Owner',
       'storeOwnerDesc':
           'List products, manage orders, and reach more customers.',
       'choose': 'Choose',
-      'welcomeSignUp': 'Welcome to Agroa',
+      'welcomeSignUp': 'Welcome to MyAgoraz',
       'loginAsCustomer': 'Logging in as customer...',
       'loginAsStore': 'Logging in as store owner...',
       'customerButton': 'Customer',
@@ -209,7 +220,7 @@ class AppLocalizations {
       'orderStatus': 'Order Status',
       'newMessage': 'New Message',
       'dailySummary': 'Daily Summary',
-      'welcomeToAgroa': 'Welcome to Agroa',
+      'welcomeToAgroa': 'Welcome to MyAgoraz',
       'shopWorldsBestBrands': 'Shop the world\'s best brands',
       'searchForProductsBrandsCategories':
           'Search for products, brands, categories...',
@@ -413,18 +424,137 @@ class AppLocalizations {
       'deleteProduct': 'Delete Product',
       'confirmDeleteProduct': 'Are you sure you want to delete this product?',
       'selectProductCategory': 'Add Product Category',
+      'authError': 'Auth Error: {error}',
+      'errorLoadingAuthentication': 'Error loading authentication',
+      'pleaseSignInToAccessThisFeature':
+          'Please sign in to access this feature',
+      'signInCouldNotBeCompleted': 'Sign-in could not be completed',
+      'pleaseWaitWhileWeConfirmYourGoogleSession':
+          'Please wait while we confirm your Google session.',
+      'signedInButCouldNotLoadSavedAccountDataYet':
+          'We signed you in, but could not load your saved account data yet.',
+      'couldNotFinishLoadingYourAccountAfterGoogleSignIn':
+          'We could not finish loading your account after Google sign-in.',
+      'googleSignInDidNotFinishInTimePleaseTryAgain':
+          'Google sign-in did not finish in time. Please try again.',
+      'signingYouIn': 'Signing you in...',
+      'finishingYourAccountSetup': 'Finishing your account setup...',
+      'preparingYourAccount': 'Preparing your account...',
+      'copyErrorDetails': 'Copy Error Details',
+      'errorDetailsCopied': 'Error details copied to clipboard',
+      'reviews': 'Reviews',
+      'writeReview': 'Write Review',
+      'noReviewsYet': 'No reviews yet',
+      'storeOwnersCannotWriteReviews': 'Store owners cannot write reviews.',
+      'ratingLabel': 'Rating:',
+      'reviewTitleOptional': 'Title (optional)',
+      'reviewTextLabel': 'Review',
+      'pleaseWriteAtLeastFiveCharacters':
+          'Please write at least 5 characters',
+      'submitReview': 'Submit Review',
+      'pleaseSignInToSubmitReview': 'Please sign in to submit a review',
+      'reviewSubmitted': 'Review submitted',
+      'failedToSubmitReview': 'Failed to submit review: {error}',
+      'verifiedPurchase': 'Verified Purchase',
+      'edit': 'Edit',
+      'editReview': 'Edit Review',
+      'save': 'Save',
+      'responseFromStoreOwner': 'Response from Store Owner',
+      'rateYourExperience': 'Rate your experience',
+      'shareDetails': 'Share details...',
+      'noText': 'No text',
+      'next': 'Next',
+      'accountSettings': 'Account Settings',
+      'notSignedIn': 'Not signed in',
+      'signInToAccessYourAccountSettingsAndManageYourOrders':
+          'Sign in to access your account settings and manage your orders',
+      'userAccount': 'User account',
+      'noEmail': 'No email',
+      'accountType': 'Account Type',
+      'manageYourStoreAndReachCustomers':
+          'Manage your store and reach customers',
+      'browseProductsAndPlaceOrders': 'Browse products and place orders',
+      'switching': 'Switching...',
+      'switchRole': 'Switch Role',
+      'switchRoleDialogContent':
+          'You are currently a {currentRole}.\n\nSwitch to {targetRole}?',
+      'switchToRoleButton': 'Switch to {role}',
+      'roleSwitchedSuccessfully': 'Role switched successfully!',
+      'failedToSwitchRole': 'Failed to switch role',
+      'security': 'Security',
+      'dangerZone': 'Danger Zone',
+      'notSet': 'Not set',
+      'areYouSureYouWantToSignOut': 'Are you sure you want to sign out?',
+      'favoriteStore': 'Favorite store',
+      'noReviewsFound': 'No reviews found',
+      'showingStarReviews': 'Showing {stars}-star reviews',
+      'clearStarFilter': 'Clear {stars} star filter',
+      'best': 'Best',
+      'helpful': 'Helpful',
+      'loveReaction': 'Love',
+      'funnyReaction': 'Funny',
+      'newest': 'Newest',
+      'lowest': 'Lowest',
+      'thisFeatureIsOnlyAvailableForStoreOwners':
+          'This feature is only available for Store Owners',
+      'emailLabel': 'Email',
+      'selectCategoryToViewMap': 'Select a category to view the map',
+      'errorTitle': 'Error',
+      'copyLink': 'Copy Link',
+      'shareVia': 'Share via...',
+      'showQrCode': 'Show QR Code',
+      'linkCopied': 'Link copied',
+      'checkThisProduct': 'Check this product',
+      'enableNotifications': 'Enable Notifications',
+      'notificationPermissionPrompt':
+          'To receive important updates about your orders and messages, please enable notifications for MyAgoraz.',
+      'notNow': 'Not Now',
+      'enable': 'Enable',
+      'notificationPermissions': 'Notification Permissions',
+      'notificationPermissionsRequired':
+          'Notification permissions are required to receive important updates. Please enable them in your device settings.',
+      'openSettings': 'Open Settings',
+      'notificationsEnabled': 'Notifications are enabled',
+      'notificationsDisabled': 'Notifications are disabled',
+      'notificationPermissionNotDetermined':
+          'Notification permission not determined',
+      'provisionalNotificationsEnabled':
+          'Provisional notifications enabled',
+      'browseCuratedPicksNearby': 'Browse curated picks nearby',
+      'recommendationForYou': 'Recommendation for you',
+      'noRankingsAvailable': 'No rankings available',
+      'agoraRatings': 'Agora Ratings',
+      'viewAll': 'View All',
+      'errorLoadingProfile': 'Error loading profile',
+      'noStoresAvailable': 'No stores available',
+      'freshRecommendationsWillAppearHereAsNearbyStoresGoLive':
+          'Fresh recommendations will appear here as nearby stores go live.',
+      'storesUnavailable': 'Stores unavailable',
+      'couldNotLoadStoreRecommendationsRightNow':
+          'We could not load store recommendations right now.',
     },
     'ar': {
-      'welcomeTitle': 'أهلاً بكم في Agroa — حيث يتألق متجركم!',
-      'welcomeSubtitle1': 'من مصر إلى مصر: نحن شريككم في النمو!',
-      'welcomeSubtitle2': 'منصة موحدة سريعة وسهلة الاستخدام',
+      'welcomeTitle': 'أهلاً بك في MyAgoraz',
+      'welcomeSubtitle1': 'اكتشف. قارن. اطلب بذكاء أكبر.',
+      'welcomeSubtitle2':
+          'اعثر على المنتجات المفيدة بسرعة، واستكشف المتاجر القريبة، وتسوق بسهولة أكبر.',
+      'signInIntroBody':
+          'سجل الدخول لفتح موجز الاكتشاف والمفضلة وسجل الطلبات وملف شخصي يجعل التطبيق أكثر فائدة في كل مرة تعود فيها.',
+      'signInFeatureDiscover': 'اكتشف منتجات ومتاجر قريبة',
+      'signInFeatureSave': 'احفظ ما يهمك',
+      'signInFeatureCheckout': 'ادفع بسهولة أكبر',
+      'signInFooter':
+          'تسجيل دخول واحد يمنحك ملفك الشخصي وطلباتك وتجربة اكتشاف مخصصة داخل MyAgoraz.',
+      'openingGoogleSignIn': 'جارٍ فتح تسجيل الدخول عبر Google...',
+      'googleSignInOpenFailed':
+          'تعذر فتح تسجيل الدخول عبر Google. يرجى التحقق من الاتصال والمحاولة مرة أخرى.',
       'customer': 'عميل',
       'customerDesc': 'تسوق، اكتشف العروض، وادفع بسهولة.',
       'storeOwner': 'صاحب متجر',
       'storeOwnerDesc':
           'أضف المنتجات، أدِر الطلبات، ووصل إلى المزيد من العملاء.',
       'choose': 'اختيار',
-      'welcomeSignUp': 'مرحبًا بك في Agroa',
+      'welcomeSignUp': 'مرحبًا بك في MyAgoraz',
       'loginAsCustomer': 'جاري تسجيل الدخول كعميل...',
       'loginAsStore': 'جاري تسجيل الدخول كصاحب متجر...',
       'customerButton': 'عميل',
@@ -738,7 +868,7 @@ class AppLocalizations {
       'newOrderNotificationSent': 'تم إرسال إشعار طلب جديد!',
       'newMessageNotificationSent': 'تم إرسال إشعار رسالة جديدة!',
       'orderStatusUpdateNotificationSent': 'تم إرسال إشعار تحديث حالة الطلب!',
-      'welcomeToAgroa': 'مرحباً بكم في Agroa',
+      'welcomeToAgroa': 'مرحباً بك في MyAgoraz',
       'shopWorldsBestBrands':
           'تسوق أفضل العلامات التجارية والعروض والتجارب في العالم.',
       'searchForProductsBrandsCategories':
@@ -880,6 +1010,108 @@ class AppLocalizations {
       'stay': 'بقاء',
       'switch_text': 'تبديل',
       'confirmDeleteProduct': 'هل أنت متأكد من أنك تريد حذف هذا المنتج؟',
+      'authError': 'خطأ في المصادقة: {error}',
+      'errorLoadingAuthentication': 'خطأ في تحميل بيانات المصادقة',
+      'pleaseSignInToAccessThisFeature':
+          'يرجى تسجيل الدخول للوصول إلى هذه الميزة',
+      'signInCouldNotBeCompleted': 'تعذر إكمال تسجيل الدخول',
+      'pleaseWaitWhileWeConfirmYourGoogleSession':
+          'يرجى الانتظار بينما نؤكد جلسة Google الخاصة بك.',
+      'signedInButCouldNotLoadSavedAccountDataYet':
+          'تم تسجيل دخولك، لكن تعذر تحميل بيانات حسابك المحفوظة حالياً.',
+      'couldNotFinishLoadingYourAccountAfterGoogleSignIn':
+          'تعذر إكمال تحميل حسابك بعد تسجيل الدخول عبر Google.',
+      'googleSignInDidNotFinishInTimePleaseTryAgain':
+          'لم يكتمل تسجيل الدخول عبر Google في الوقت المحدد. يرجى المحاولة مرة أخرى.',
+      'signingYouIn': 'جارٍ تسجيل دخولك...',
+      'finishingYourAccountSetup': 'جارٍ إكمال إعداد حسابك...',
+      'preparingYourAccount': 'جارٍ تجهيز حسابك...',
+      'copyErrorDetails': 'نسخ تفاصيل الخطأ',
+      'errorDetailsCopied': 'تم نسخ تفاصيل الخطأ إلى الحافظة',
+      'reviews': 'التقييمات',
+      'writeReview': 'اكتب تقييماً',
+      'noReviewsYet': 'لا توجد تقييمات بعد',
+      'storeOwnersCannotWriteReviews': 'لا يمكن لأصحاب المتاجر كتابة تقييمات.',
+      'ratingLabel': 'التقييم:',
+      'reviewTitleOptional': 'العنوان (اختياري)',
+      'reviewTextLabel': 'التقييم',
+      'pleaseWriteAtLeastFiveCharacters': 'يرجى كتابة 5 أحرف على الأقل',
+      'submitReview': 'إرسال التقييم',
+      'pleaseSignInToSubmitReview': 'يرجى تسجيل الدخول لإرسال تقييم',
+      'reviewSubmitted': 'تم إرسال التقييم',
+      'failedToSubmitReview': 'فشل إرسال التقييم: {error}',
+      'verifiedPurchase': 'عملية شراء موثقة',
+      'edit': 'تعديل',
+      'editReview': 'تعديل التقييم',
+      'save': 'حفظ',
+      'responseFromStoreOwner': 'رد من صاحب المتجر',
+      'rateYourExperience': 'قيّم تجربتك',
+      'shareDetails': 'شارك التفاصيل...',
+      'noText': 'لا يوجد نص',
+      'next': 'التالي',
+      'accountSettings': 'إعدادات الحساب',
+      'notSignedIn': 'لم يتم تسجيل الدخول',
+      'signInToAccessYourAccountSettingsAndManageYourOrders':
+          'سجّل الدخول للوصول إلى إعدادات حسابك وإدارة طلباتك',
+      'userAccount': 'حساب المستخدم',
+      'noEmail': 'لا يوجد بريد إلكتروني',
+      'accountType': 'نوع الحساب',
+      'manageYourStoreAndReachCustomers': 'أدر متجرك واصل إلى العملاء',
+      'browseProductsAndPlaceOrders': 'تصفح المنتجات وقدّم الطلبات',
+      'switching': 'جارٍ التبديل...',
+      'switchRole': 'تبديل الدور',
+      'switchRoleDialogContent':
+          'أنت حالياً {currentRole}.\n\nهل تريد التبديل إلى {targetRole}؟',
+      'switchToRoleButton': 'التبديل إلى {role}',
+      'roleSwitchedSuccessfully': 'تم تبديل الدور بنجاح!',
+      'failedToSwitchRole': 'فشل تبديل الدور',
+      'security': 'الأمان',
+      'dangerZone': 'منطقة خطرة',
+      'notSet': 'غير محدد',
+      'areYouSureYouWantToSignOut': 'هل أنت متأكد أنك تريد تسجيل الخروج؟',
+      'favoriteStore': 'إضافة المتجر إلى المفضلة',
+      'noReviewsFound': 'لم يتم العثور على تقييمات',
+      'showingStarReviews': 'عرض تقييمات {stars} نجوم',
+      'clearStarFilter': 'مسح فلتر {stars} نجوم',
+      'best': 'الأفضل',
+      'helpful': 'الأكثر فائدة',
+      'loveReaction': 'إعجاب',
+      'funnyReaction': 'مضحك',
+      'newest': 'الأحدث',
+      'lowest': 'الأقل',
+      'thisFeatureIsOnlyAvailableForStoreOwners':
+          'هذه الميزة متاحة فقط لأصحاب المتاجر',
+      'emailLabel': 'البريد الإلكتروني',
+      'selectCategoryToViewMap': 'اختر فئة لعرض الخريطة',
+      'errorTitle': 'خطأ',
+      'copyLink': 'نسخ الرابط',
+      'shareVia': 'مشاركة عبر...',
+      'showQrCode': 'عرض رمز QR',
+      'linkCopied': 'تم نسخ الرابط',
+      'checkThisProduct': 'اطلع على هذا المنتج',
+      'enableNotifications': 'تفعيل الإشعارات',
+      'notificationPermissionPrompt':
+          'لتلقي التحديثات المهمة حول طلباتك ورسائلك، يرجى تفعيل الإشعارات لتطبيق MyAgoraz.',
+      'notNow': 'ليس الآن',
+      'enable': 'تفعيل',
+      'notificationPermissions': 'أذونات الإشعارات',
+      'notificationPermissionsRequired':
+          'أذونات الإشعارات مطلوبة لتلقي التحديثات المهمة. يرجى تفعيلها من إعدادات جهازك.',
+      'openSettings': 'فتح الإعدادات',
+      'notificationsEnabled': 'الإشعارات مفعلة',
+      'notificationsDisabled': 'الإشعارات معطلة',
+      'notificationPermissionNotDetermined': 'لم يتم تحديد إذن الإشعارات',
+      'provisionalNotificationsEnabled': 'الإشعارات المؤقتة مفعلة',
+      'browseCuratedPicksNearby': 'تصفح اختيارات منسقة قريبة منك',
+      'recommendationForYou': 'اقتراحات لك',
+      'noRankingsAvailable': 'لا توجد تصنيفات متاحة',
+      'agoraRatings': 'تقييمات أغورا',
+      'viewAll': 'عرض الكل',
+      'freshRecommendationsWillAppearHereAsNearbyStoresGoLive':
+          'ستظهر التوصيات الجديدة هنا عندما تصبح المتاجر القريبة متاحة.',
+      'storesUnavailable': 'المتاجر غير متاحة',
+      'couldNotLoadStoreRecommendationsRightNow':
+          'تعذر تحميل توصيات المتاجر حالياً.',
     }
   };
 
@@ -931,6 +1163,14 @@ class AppLocalizations {
   String get welcomeToAgroa => _translate('welcomeToAgroa');
   String get welcomeSubtitle1 => _translate('welcomeSubtitle1');
   String get welcomeSubtitle2 => _translate('welcomeSubtitle2');
+  String get signInIntroBody => _translate('signInIntroBody');
+  String get signInFeatureDiscover => _translate('signInFeatureDiscover');
+  String get signInFeatureSave => _translate('signInFeatureSave');
+  String get signInFeatureCheckout => _translate('signInFeatureCheckout');
+  String get signInFooter => _translate('signInFooter');
+  String get openingGoogleSignIn => _translate('openingGoogleSignIn');
+  String get googleSignInOpenFailed => _translate('googleSignInOpenFailed');
+  String get errorPrefix => _translate('errorPrefix');
   String get welcomeCustomer => _translate('welcomeCustomer');
   String get welcomeStoreOwner => _translate('welcomeStoreOwner');
   String get customerDesc => _translate('customerDesc');
@@ -1169,7 +1409,120 @@ class AppLocalizations {
   String get ok => _translate('ok');
   String get privacyPolicy => _translate('privacyPolicy');
   String get signOut => _translate('signOut');
+  String get signedOutSuccessfully => _translate('signedOutSuccessfully');
   String get done => _translate('done');
+  String get reviews => _translate('reviews');
+  String get writeReview => _translate('writeReview');
+  String get noReviewsYet => _translate('noReviewsYet');
+  String get storeOwnersCannotWriteReviews =>
+      _translate('storeOwnersCannotWriteReviews');
+  String get ratingLabel => _translate('ratingLabel');
+  String get reviewTitleOptional => _translate('reviewTitleOptional');
+  String get reviewTextLabel => _translate('reviewTextLabel');
+  String get pleaseWriteAtLeastFiveCharacters =>
+      _translate('pleaseWriteAtLeastFiveCharacters');
+  String get submitReview => _translate('submitReview');
+  String get pleaseSignInToSubmitReview =>
+      _translate('pleaseSignInToSubmitReview');
+  String get reviewSubmitted => _translate('reviewSubmitted');
+  String get verifiedPurchase => _translate('verifiedPurchase');
+  String get edit => _translate('edit');
+  String get editReview => _translate('editReview');
+  String get save => _translate('save');
+  String get responseFromStoreOwner => _translate('responseFromStoreOwner');
+  String get rateYourExperience => _translate('rateYourExperience');
+  String get shareDetails => _translate('shareDetails');
+  String get noText => _translate('noText');
+  String get next => _translate('next');
+  String get accountSettings => _translate('accountSettings');
+  String get notSignedIn => _translate('notSignedIn');
+  String get signInToAccessYourAccountSettingsAndManageYourOrders =>
+      _translate('signInToAccessYourAccountSettingsAndManageYourOrders');
+  String get userAccount => _translate('userAccount');
+  String get user => _translate('user');
+  String get noEmail => _translate('noEmail');
+  String get accountType => _translate('accountType');
+  String get manageYourStoreAndReachCustomers =>
+      _translate('manageYourStoreAndReachCustomers');
+  String get browseProductsAndPlaceOrders =>
+      _translate('browseProductsAndPlaceOrders');
+  String get switching => _translate('switching');
+  String get switchRole => _translate('switchRole');
+  String get roleSwitchedSuccessfully =>
+      _translate('roleSwitchedSuccessfully');
+  String get failedToSwitchRole => _translate('failedToSwitchRole');
+  String get security => _translate('security');
+  String get dangerZone => _translate('dangerZone');
+  String get notSet => _translate('notSet');
+  String get areYouSureYouWantToSignOut =>
+      _translate('areYouSureYouWantToSignOut');
+  String get favoriteStore => _translate('favoriteStore');
+  String get noReviewsFound => _translate('noReviewsFound');
+  String get best => _translate('best');
+  String get helpful => _translate('helpful');
+  String get loveReaction => _translate('loveReaction');
+  String get funnyReaction => _translate('funnyReaction');
+  String get newest => _translate('newest');
+  String get lowest => _translate('lowest');
+  String get thisFeatureIsOnlyAvailableForStoreOwners =>
+      _translate('thisFeatureIsOnlyAvailableForStoreOwners');
+  String get emailLabel => _translate('emailLabel');
+  String get selectCategoryToViewMap => _translate('selectCategoryToViewMap');
+  String get errorTitle => _translate('errorTitle');
+  String get copyLink => _translate('copyLink');
+  String get shareVia => _translate('shareVia');
+  String get showQrCode => _translate('showQrCode');
+  String get linkCopied => _translate('linkCopied');
+  String get checkThisProduct => _translate('checkThisProduct');
+  String get enableNotifications => _translate('enableNotifications');
+  String get notificationPermissionPrompt =>
+      _translate('notificationPermissionPrompt');
+  String get notNow => _translate('notNow');
+  String get enable => _translate('enable');
+  String get notificationPermissions => _translate('notificationPermissions');
+  String get notificationPermissionsRequired =>
+      _translate('notificationPermissionsRequired');
+  String get openSettings => _translate('openSettings');
+  String get notificationsEnabled => _translate('notificationsEnabled');
+  String get notificationsDisabled => _translate('notificationsDisabled');
+  String get notificationPermissionNotDetermined =>
+      _translate('notificationPermissionNotDetermined');
+  String get provisionalNotificationsEnabled =>
+      _translate('provisionalNotificationsEnabled');
+  String get browseCuratedPicksNearby =>
+      _translate('browseCuratedPicksNearby');
+  String get recommendationForYou => _translate('recommendationForYou');
+  String get noRankingsAvailable => _translate('noRankingsAvailable');
+  String get agoraRatings => _translate('agoraRatings');
+  String get viewAll => _translate('viewAll');
+  String get errorLoadingProfile => _translate('errorLoadingProfile');
+  String get noStoresMatchYourSearch => _translate('noStoresMatchYourSearch');
+  String get noStoresAvailable => _translate('noStoresAvailable');
+  String get freshRecommendationsWillAppearHereAsNearbyStoresGoLive =>
+      _translate('freshRecommendationsWillAppearHereAsNearbyStoresGoLive');
+  String get storesUnavailable => _translate('storesUnavailable');
+  String get couldNotLoadStoreRecommendationsRightNow =>
+      _translate('couldNotLoadStoreRecommendationsRightNow');
+  String get copyErrorDetails => _translate('copyErrorDetails');
+  String get errorDetailsCopied => _translate('errorDetailsCopied');
+  String get errorLoadingAuthentication =>
+      _translate('errorLoadingAuthentication');
+  String get pleaseSignInToAccessThisFeature =>
+      _translate('pleaseSignInToAccessThisFeature');
+  String get signInCouldNotBeCompleted =>
+      _translate('signInCouldNotBeCompleted');
+  String get pleaseWaitWhileWeConfirmYourGoogleSession =>
+      _translate('pleaseWaitWhileWeConfirmYourGoogleSession');
+  String get signedInButCouldNotLoadSavedAccountDataYet =>
+      _translate('signedInButCouldNotLoadSavedAccountDataYet');
+  String get couldNotFinishLoadingYourAccountAfterGoogleSignIn =>
+      _translate('couldNotFinishLoadingYourAccountAfterGoogleSignIn');
+  String get googleSignInDidNotFinishInTimePleaseTryAgain =>
+      _translate('googleSignInDidNotFinishInTimePleaseTryAgain');
+  String get signingYouIn => _translate('signingYouIn');
+  String get finishingYourAccountSetup =>
+      _translate('finishingYourAccountSetup');
+  String get preparingYourAccount => _translate('preparingYourAccount');
   String get productName => _translate('productName');
   String get productDescription => _translate('productDescription');
   String get enterDescription => _translate('enterDescription');
@@ -1235,6 +1588,7 @@ class AppLocalizations {
   String get storesAvailableCount => _translate('storesAvailableCount');
   String get loadingStores => _translate('loadingStores');
   String get errorLoadingStores => _translate('errorLoadingStores');
+  String get storeProfile => _translate('storeProfile');
   String get open => _translate('open');
   String get closed => _translate('closed');
   String get customer => _translate('customer');
@@ -1342,6 +1696,34 @@ class AppLocalizations {
   String get confirmDeleteProduct => _translate('confirmDeleteProduct');
 
   // Dynamic strings
+  String authErrorMessage(String error) {
+    return _translate('authError').replaceAll('{error}', error);
+  }
+
+  String failedToSubmitReviewMessage(String error) {
+    return _translate('failedToSubmitReview').replaceAll('{error}', error);
+  }
+
+  String switchRoleDialogContent(String currentRole, String targetRole) {
+    return _translate('switchRoleDialogContent')
+        .replaceAll('{currentRole}', currentRole)
+        .replaceAll('{targetRole}', targetRole);
+  }
+
+  String switchToRoleButton(String role) {
+    return _translate('switchToRoleButton').replaceAll('{role}', role);
+  }
+
+  String showingStarReviews(int stars) {
+    return _translate('showingStarReviews')
+        .replaceAll('{stars}', stars.toString());
+  }
+
+  String clearStarFilter(int stars) {
+    return _translate('clearStarFilter')
+        .replaceAll('{stars}', stars.toString());
+  }
+
   String unreadNotificationsCount(int count) {
     if (count == 1) {
       return _translate('unreadNotification');

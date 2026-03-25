@@ -1,252 +1,194 @@
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_sign_in/google_sign_in.dart';
+import 'package:myagoraz/compat/firestore_adapter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../Models/auth_user.dart';
+import '../helpers/app_logger.dart';
+import '../services/supabase/auth/auth_service.dart';
 import '../Data/firestore_service.dart';
 import '../Models/user.dart';
+import 'auth_user_state.dart';
 
-/// Auth user state - includes both authentication and role info
-class AuthUser {
-  final User? firebaseUser;
-  final bool isStoreOwner;
-  final bool isAuthenticated;
-  final Map<String, dynamic>? userData;
+// Core reactive auth pieces extracted to break circular dependency
+export 'supabase_auth_providers.dart';
+import 'supabase_auth_providers.dart';
 
-  AuthUser({
-    this.firebaseUser,
-    this.isStoreOwner = false,
-    this.isAuthenticated = false,
-    this.userData,
-  });
+/// Auth Service Provider
+final authServiceProvider = Provider((ref) {
+  return SupabaseAuthService();
+});
 
-  String? get uid => firebaseUser?.uid;
-  String? get email => firebaseUser?.email;
-  String? get displayName => firebaseUser?.displayName;
-  String? get photoUrl => firebaseUser?.photoURL;
+/// Auth state status provider (unauthenticated, authenticated, loading, error)
+final authStatusProvider = Provider<AuthState>((ref) {
+  final authState = ref.watch(authProvider);
+  return authState.when(
+    data: (user) => user.isAuthenticated ? AuthState.authenticated : AuthState.unauthenticated,
+    loading: () => AuthState.loading,
+    error: (_, __) => AuthState.error,
+  );
+});
 
-  AuthUser copyWith({
-    User? firebaseUser,
-    bool? isStoreOwner,
-    bool? isAuthenticated,
-    Map<String, dynamic>? userData,
-  }) {
-    return AuthUser(
-      firebaseUser: firebaseUser ?? this.firebaseUser,
-      isStoreOwner: isStoreOwner ?? this.isStoreOwner,
-      isAuthenticated: isAuthenticated ?? this.isAuthenticated,
-      userData: userData ?? this.userData,
+/// Raw stream of the user's profile document from the 'users' table.
+final appUserStreamProvider = StreamProvider.autoDispose<DocumentSnapshot<Map<String, dynamic>>?>((ref) {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return Stream.value(null);
+
+  final client = Supabase.instance.client;
+  return client
+      .from('users')
+      .stream(primaryKey: ['id'])
+      .eq('id', userId)
+      .map((data) {
+        if (data.isEmpty) return DocumentSnapshot(userId, null, false);
+        return DocumentSnapshot(userId, data.first, true);
+      });
+});
+
+/// Raw stream of the user's store document from the 'stores' table.
+final appStoreStreamProvider = StreamProvider.autoDispose<DocumentSnapshot<Map<String, dynamic>>?>((ref) {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) return Stream.value(null);
+
+  final client = Supabase.instance.client;
+  return client
+      .from('stores')
+      .stream(primaryKey: ['id'])
+      .eq('owner_id', userId)
+      .map((data) {
+        if (data.isEmpty) return DocumentSnapshot(userId, null, false);
+        final storeData = data.first;
+        return DocumentSnapshot(storeData['id']?.toString() ?? userId, storeData, true);
+      });
+});
+
+// Enum for auth states
+enum AuthState {
+  unauthenticated,
+  authenticated,
+  loading,
+  error,
+}
+
+
+/// Main auth provider that returns the current authenticated user
+/// Used by UI layers to access user information
+/// Main auth provider that returns the current authenticated user
+/// Used by UI layers to access user information
+final authProvider = StateNotifierProvider<AuthNotifier, AsyncValue<AppAuthUser>>((ref) {
+  final authService = ref.watch(authServiceProvider);
+  return AuthNotifier(ref, authService);
+});
+
+class AuthNotifier extends StateNotifier<AsyncValue<AppAuthUser>> {
+  final Ref _ref;
+  final SupabaseAuthService _authService;
+
+  AuthNotifier(this._ref, this._authService) : super(const AsyncValue.loading()) {
+    _init();
+  }
+
+  void _init() {
+    _ref.listen<AsyncValue<AuthUserState>>(
+      authUserStateProvider,
+      (previous, next) {
+        Future.microtask(() {
+          if (!mounted) return;
+
+          next.when(
+            loading: () {
+              state = const AsyncValue.loading();
+            },
+            error: (error, stackTrace) {
+              state = AsyncValue.error(error, stackTrace);
+            },
+            data: (resolved) {
+              if (resolved.user == null) {
+                state = AsyncValue.data(AppAuthUser.empty());
+                return;
+              }
+
+              if (resolved.isLoading || resolved.profile == null) {
+                state = const AsyncValue.loading();
+                return;
+              }
+
+              final role = resolved.profile!.role;
+              state = AsyncValue.data(
+                AppAuthUser.fromSupabaseUser(
+                  resolved.user!,
+                  isStoreOwner: role == 'store_owner',
+                  role: role,
+                ),
+              );
+            },
+          );
+        });
+      },
+      fireImmediately: true,
     );
   }
-}
 
-/// Authentication state notifier for centralized auth management
-class AuthNotifier extends StateNotifier<AsyncValue<AuthUser>> {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirestoreService _firestore = FirestoreService();
-  final GoogleSignIn _googleSignIn = GoogleSignIn();
-
-  AuthNotifier() : super(const AsyncValue.loading()) {
-    _initializeAuth();
-  }
-
-  /// Initialize auth state on app startup
-  void _initializeAuth() {
-    _auth.authStateChanges().listen((firebaseUser) async {
-      if (firebaseUser != null) {
-        await _loadUserData(firebaseUser);
-      } else {
-        state = AsyncValue.data(AuthUser());
-      }
-    });
-  }
-
-  /// Load user data and role from Firestore
-  Future<void> _loadUserData(User firebaseUser) async {
+  Future<void> signOut() async {
+    state = const AsyncValue.loading();
     try {
-      final uid = firebaseUser.uid;
-
-      // Fetch both role and user data in parallel to reduce total time
-      final results = await Future.wait<dynamic>(
-        [
-          _firestore.getChangeUserData(uid),
-          _firestore.getUserData(uid),
-        ],
-        eagerError: false,
-      );
-
-      final roleData = results[0] as Map<String, dynamic>?;
-      var userData = results[1] as Map<String, dynamic>?;
-
-      final isStoreOwner = roleData?['isStoreOwner'] ?? false;
-
-      final authUser = AuthUser(
-        firebaseUser: firebaseUser,
-        isStoreOwner: isStoreOwner,
-        isAuthenticated: true,
-        userData: userData,
-      );
-
-      state = AsyncValue.data(authUser);
-    } catch (e) {
-      state = AsyncValue.error(e, StackTrace.current);
+      await _authService.signOut();
+      state = AsyncValue.data(AppAuthUser.empty());
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
     }
   }
 
-  /// Sign in with Google
+  /// Launches Google OAuth sign-in.
+  /// Returns [true] once the browser was successfully opened.
+  /// Returns [false] if an exception was thrown (e.g. no internet, app not configured).
   ///
-  /// On Web: Uses signInSilently() first (recommended approach to avoid deprecation warnings),
-  ///         then falls back to signIn() if needed
-  /// On Native: Uses standard signIn() flow
+  /// The actual user ID and authentication state are set asynchronously via
+  /// [onAuthStateChange] \u2014 do NOT read [currentUserIdProvider] immediately after
+  /// this call returns.
   Future<bool> signInWithGoogle() async {
+    // Do NOT set state to loading here \u2014 it causes the UI to rebuild and
+    // hides any info snackbar shown before this call.
     try {
-      state = const AsyncValue.loading();
-
-      if (kIsWeb) {
-        // Web: Use Firebase Auth popup directly for more reliable ID tokens
-        // and to avoid deprecated google_sign_in plugin issues on web.
-        final googleProvider = GoogleAuthProvider();
-        googleProvider.setCustomParameters({'prompt': 'select_account'});
-
-        try {
-          final userCredential = await _auth.signInWithPopup(googleProvider);
-          final firebaseUser = userCredential.user;
-
-          if (firebaseUser != null) {
-            await _loadUserData(firebaseUser);
-            return true;
-          }
-        } catch (e) {
-          // Handle web specific errors like popup blocked
-          debugPrint('Google Sign-In Web Error: $e');
-          if (e.toString().contains('popup-closed-by-user')) {
-            // User closed the popup, not a hard error
-            state = AsyncValue.data(AuthUser());
-            return false;
-          }
-          rethrow;
-        }
-      } else {
-        // Native platforms: Use standard flow
-        await _googleSignIn.signOut();
-        final googleUser = await _googleSignIn.signIn();
-
-        if (googleUser == null) {
-          // User cancelled sign-in
-          state = AsyncValue.data(AuthUser());
-          return false;
-        }
-
-        final googleAuth = await googleUser.authentication;
-        final credential = GoogleAuthProvider.credential(
-          accessToken: googleAuth.accessToken,
-          idToken: googleAuth.idToken,
-        );
-
-        final userCredential = await _auth.signInWithCredential(credential);
-        final firebaseUser = userCredential.user;
-
-        if (firebaseUser != null) {
-          await _loadUserData(firebaseUser);
-          return true;
-        }
-      }
-
-      state = AsyncValue.data(AuthUser());
-      return false;
-    } catch (e) {
-      state = AsyncValue.error(e, StackTrace.current);
+      await _authService.signInWithGoogle();
+      // The OAuth flow has been launched in an external browser.
+      // Auth state (including user ID) will be updated by _init()'s
+      // onAuthStateChange listener once the user completes sign-in.
+      return true;
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
       return false;
     }
   }
 
-  /// Switch user role (customer ↔ store owner)
-  Future<bool> switchRole() async {
+
+
+  /// Switches the user's role intent
+  Future<bool> switchRole(bool toStoreOwner) async {
+    final userId = _ref.read(currentUserIdProvider);
+    if (userId == null) return false;
+
     try {
-      final currentState = state;
-      if (currentState is! AsyncData) return false;
-
-      final authUser = currentState.value;
-      if (authUser?.firebaseUser == null) return false;
-
-      final uid = authUser!.firebaseUser!.uid;
-      final newIsStoreOwner = !authUser.isStoreOwner;
-
-      // Update in Firestore
-      final model = ChangeUseModel(
-        isUser: newIsStoreOwner,
-        userId: uid,
-      );
-
-      await FirestoreService().updateChangeuser(model, newIsStoreOwner);
-
-      // Update local state
-      final updatedUser = authUser.copyWith(isStoreOwner: newIsStoreOwner);
-      state = AsyncValue.data(updatedUser);
-
+      final firestoreService = FirestoreService();
+      await firestoreService.changeUser(ChangeUseModel(
+        userId: userId,
+        isUser: toStoreOwner,
+      ));
+      
+      // OPTIMISTIC UPDATE: Update local state immediately so UI reacts faster.
+      // This helps bridge the gap before the database stream emits the change.
+      final currentUser = _authService.currentUser;
+      if (currentUser != null) {
+        state = AsyncValue.data(AppAuthUser.fromSupabaseUser(
+          currentUser,
+          isStoreOwner: toStoreOwner,
+          role: toStoreOwner ? 'store_owner' : 'customer',
+        ));
+      }
+      
       return true;
     } catch (e) {
-      state = AsyncValue.error(e, StackTrace.current);
+      AppLogger.error('Failed to switch role: $e');
       return false;
     }
   }
-
-  /// Sign out
-  Future<void> signOut() async {
-    try {
-      await _auth.signOut();
-      state = AsyncValue.data(AuthUser());
-    } catch (e) {
-      state = AsyncValue.error(e, StackTrace.current);
-    }
-  }
-
-  /// Check if this is a new user (no role set yet)
-  bool get isNewUser {
-    final currentState = state;
-    if (currentState is! AsyncData) return false;
-    final authUser = currentState.value;
-    return authUser?.isAuthenticated == true && authUser?.isStoreOwner != true;
-  }
-
-  /// Refresh auth state
-  Future<void> refresh() async {
-    final firebaseUser = _auth.currentUser;
-    if (firebaseUser != null) {
-      await _loadUserData(firebaseUser);
-    } else {
-      state = AsyncValue.data(AuthUser());
-    }
-  }
 }
-
-/// Central auth provider
-final authProvider = StateNotifierProvider<AuthNotifier, AsyncValue<AuthUser>>(
-  (ref) => AuthNotifier(),
-);
-
-/// Convenient getters for specific auth data
-final currentUserProvider = Provider<AuthUser?>((ref) {
-  final authAsync = ref.watch(authProvider);
-  return authAsync.whenData((auth) => auth.isAuthenticated ? auth : null).value;
-});
-
-final isAuthenticatedProvider = Provider<bool>((ref) {
-  final auth = ref.watch(authProvider).value;
-  return auth?.isAuthenticated ?? false;
-});
-
-final isStoreOwnerProvider = Provider<bool>((ref) {
-  final auth = ref.watch(authProvider).value;
-  return auth?.isStoreOwner ?? false;
-});
-
-final isCustomerProvider = Provider<bool>((ref) {
-  final auth = ref.watch(authProvider).value;
-  return (auth?.isAuthenticated ?? false) && !(auth?.isStoreOwner ?? false);
-});
-
-final currentUserIdProvider = Provider<String?>((ref) {
-  final auth = ref.watch(authProvider).value;
-  return auth?.uid;
-});

@@ -1,37 +1,56 @@
-import 'package:Myagoraz/providers/validator_provider.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:myagoraz/providers/validator_provider.dart';
+import 'package:uuid/uuid.dart';
 
-import '../Data/firestore_service.dart';
+// Note: Firebase imports removed - use Supabase services instead
 import '../providers/cache_provider.dart';
 import '../providers/checkout_provider.dart';
 import '../providers/deep_link.dart';
 import '../providers/delivery_fee.dart';
-import '../providers/delivery_provider.dart';
-import '../providers/favorites_provider.dart';
-import '../providers/like_provider.dart';
-import '../providers/messages_pro.dart';
 import '../providers/order.dart';
-import '../providers/product_provider.dart';
+import '../providers/repository_providers.dart';
 import '../providers/shoppingfeed_pro.dart';
 import '../providers/store_porvider.dart';
-import '../providers/user_provider.dart';
-
-final firestoreService = FirestoreService();
+import '../providers/messages_pro.dart';
+import '../services/marketplace/operation_result.dart';
+import '../services/supabase/supabase_client.dart';
+import '../services/supabase/database/repositories/user_repository.dart';
 
 final checkoutProvider = ChangeNotifierProvider((ref) => CheckoutProvider());
 
-final sendMessageNotifer =
-    ChangeNotifierProvider<MessagesPro>((ref) => MessagesPro());
+final sendMessageNotifer = Provider((ref) => ref.read(messagesProvider));
 
-//final fcmNotifer = ChangeNotifierProvider<FcmProvider>((ref) => FcmProvider());
+class UserRoleProvider extends ChangeNotifier {
+  final _supabase = SupabaseClientManager();
+  bool? _pendingIsStoreOwner;
+  String? _overrideUserId;
 
-final productPro =
-    ChangeNotifierProvider<ProductProvider>((ref) => ProductProvider());
-final productTypePro = ChangeNotifierProvider<ProductProducttypProvider>(
-    (ref) => ProductProducttypProvider());
+  Future<void> chageUser(bool isStoreOwner) async {
+    _pendingIsStoreOwner = isStoreOwner;
+    await saveChanageUser();
+  }
 
-final isChangeUserNotifer =
-    ChangeNotifierProvider<ChangeUserPro>((ref) => ChangeUserPro());
+  Future<void> changeUserid(String uid) async {
+    _overrideUserId = uid.trim().isEmpty ? null : uid.trim();
+    notifyListeners();
+  }
+
+  Future<void> saveChanageUser() async {
+    final userId = _overrideUserId ?? _supabase.userId;
+    final isStoreOwner = _pendingIsStoreOwner;
+    if (userId == null || isStoreOwner == null) {
+      return;
+    }
+
+    final role = isStoreOwner ? 'store_owner' : 'customer';
+    await UserRepository().updateUserRole(userId: userId, newRole: role);
+    _pendingIsStoreOwner = null;
+    notifyListeners();
+  }
+}
+
+final isChangeUserNotifer = ChangeNotifierProvider((ref) => UserRoleProvider());
 
 // final orderNotifer =
 // ChangeNotifierProvider<OrderProvider>((ref) => OrderProvider());
@@ -39,8 +58,9 @@ final isChangeUserNotifer =
 final cartNotifer =
     ChangeNotifierProvider<CartProvider>((ref) => CartProvider());
 
-final storeNotifer =
-    ChangeNotifierProvider<StoreProvider>((ref) => StoreProvider());
+// DEPRECATED: Old StoreProvider using ChangeNotifier
+// Use StoreManager from providers/store_porvider.dart instead
+final storeNotifer = storeManagerProvider;
 
 // DEPRECATED: Old review provider using ChangeNotifier pattern
 // Use review_providers.dart and reviewActionProvider instead
@@ -51,17 +71,141 @@ final cacheState =
 final validatorProvider =
     ChangeNotifierProvider<ValidatorProvider>((ref) => ValidatorProvider());
 final clowdLink = ChangeNotifierProvider<ClowdLink>((ref) => ClowdLink());
-final postNotifire = ChangeNotifierProvider<ShoppingFeedProvider>(
-    (ref) => ShoppingFeedProvider());
-final getDelivery = ChangeNotifierProvider<Delivery>((ref) => Delivery());
 
-final likeProvider = ChangeNotifierProvider<LikeProvider>((ref) {
-  return LikeProvider();
-});
+// DEPRECATED: Old ShoppingFeedProvider using ChangeNotifier
+// Use ShoppingFeedManager from providers/shoppingfeed_pro.dart instead
+final postNotifire = shoppingFeedManagerProvider;
 
-final favoritesProvider = ChangeNotifierProvider<FavoritesProvider>((ref) {
-  return FavoritesProvider();
-});
+// Lightweight Delivery manager used during migration to satisfy UI calls
+class DeliveryManager {
+  final Ref _ref;
+
+  DeliveryManager(this._ref);
+
+  String orderNumber = '';
+  String price = '0';
+  String _userName = '';
+  String _userPhone = '';
+  String _userAddress = '';
+  String _orderStatus = 'pending';
+  String _notes = '';
+  MarketplaceOperationResult<Map<String, dynamic>>? lastCheckoutResult;
+
+  void changeUserName(String v) {
+    _userName = v;
+  }
+
+  void changeUserPhone(String v) {
+    _userPhone = v;
+  }
+
+  void changeUseraddress(String v) {
+    _userAddress = v;
+  }
+
+  void changeUserLat(double v) {}
+  void changeUserLgn(double v) {}
+  void changeOrderStatus(String v) {
+    _orderStatus = v;
+  }
+
+  void changeName(String v) {}
+  void changePrice(String v) {
+    price = v;
+  }
+
+  void changPhotoUrl(String v) {}
+  void changeProductId(String v) {}
+  void changeStoreId(String v) {}
+  void changeDescription(String v) {}
+  void changeProductType(String v) {}
+  void changeLatitude(double v) {}
+  void changeLongitude(double v) {}
+  void changeCity(String v) {}
+  void changeStore(String v) {}
+  void changeStorephotoUrl(String v) {}
+  void changeTotalprice(String v) {
+    price = v;
+  }
+
+  void changeDeliverFee(String v) {
+    _notes = 'delivery_fee:$v';
+  }
+
+  Future<bool> placeOrder({required String storeId}) async {
+    final userId = SupabaseClientManager().userId;
+    if (userId == null || userId.isEmpty) {
+      lastCheckoutResult = MarketplaceOperationResult.failure(
+        code: 'user_not_authenticated',
+        message: 'You need to sign in before placing an order.',
+        action: 'Sign in and try checkout again.',
+      );
+      return false;
+    }
+
+    final orderRepo = _ref.read(orderRepositoryProvider);
+    final createdOrderId = const Uuid().v4();
+
+    try {
+      final order = await orderRepo.createOrder(
+        orderId: createdOrderId,
+        userId: userId,
+        storeId: storeId,
+        totalPrice: double.tryParse(price) ?? 0.0,
+        status: _orderStatus.toLowerCase(),
+        orderType: 'delivery',
+        orderNumber: createdOrderId,
+        deliveryAddress: _userAddress,
+        notes: _notes,
+      );
+      orderNumber = order['order_number']?.toString() ?? createdOrderId;
+      lastCheckoutResult = MarketplaceOperationResult.success(order);
+      return true;
+    } catch (error) {
+      lastCheckoutResult = MarketplaceOperationResult.failure(
+        code: 'single_order_failed',
+        message: 'The order could not be confirmed.',
+        action: 'Refresh and try again.',
+      );
+      return false;
+    }
+  }
+
+  Future<bool> placeMultipleOrders({
+    required String userId,
+    required String sharedOrderNumber,
+    required List<Map<String, dynamic>> products,
+  }) async {
+    final orderRepo = _ref.read(orderRepositoryProvider);
+    final containsInStore = products.any(
+      (product) =>
+          (product['productType']?.toString().toUpperCase() ?? '') ==
+          'IN_STORE',
+    );
+
+    final checkoutResult = await orderRepo.checkoutCart(
+      userId: userId,
+      orderType: containsInStore ? 'in_store' : 'delivery',
+      deliveryAddress: containsInStore ? null : _userAddress,
+      notes: _notes,
+    );
+
+    lastCheckoutResult = checkoutResult;
+    if (!checkoutResult.success || checkoutResult.data == null) {
+      return false;
+    }
+
+    orderNumber =
+        checkoutResult.data!['order_number']?.toString() ?? sharedOrderNumber;
+    return true;
+  }
+}
+
+final getDelivery = Provider((ref) => DeliveryManager(ref));
+
+final likeProvider = Provider((ref) => ref.watch(likeRepositoryProvider));
+
+// favoritesProvider moved to lib/providers/favorites_provider.dart
 
 /// Riverpod ChangeNotifierProvider for DeliveryFeeNotifier
 final deliveryFeeNotifierProvider =

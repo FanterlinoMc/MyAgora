@@ -10,7 +10,7 @@ import 'package:video_player/video_player.dart';
 import '../helpers/app_logger.dart';
 
 /// Network handling service for graceful video playback during network fluctuations
-class NetworkHandlingService {
+class NetworkHandlingService extends ChangeNotifier {
   static final NetworkHandlingService _instance =
       NetworkHandlingService._internal();
   factory NetworkHandlingService() => _instance;
@@ -23,11 +23,18 @@ class NetworkHandlingService {
   Timer? _networkCheckTimer;
   bool _isOnline = true;
   ConnectivityResult _currentConnectionType = ConnectivityResult.none;
+  final _onlineController = StreamController<bool>.broadcast();
+  Stream<bool> get onlineStream => _onlineController.stream;
 
   /// Initialize network monitoring
   Future<void> initialize() async {
     _startConnectivityMonitoring();
     _startNetworkQualityCheck();
+
+    // Initial check
+    final results = await Connectivity().checkConnectivity();
+    _handleConnectivityChange(
+        results.isNotEmpty ? results.first : ConnectivityResult.none);
   }
 
   /// Start monitoring connectivity changes
@@ -46,13 +53,17 @@ class NetworkHandlingService {
     final wasOnline = _isOnline;
 
     // Enhanced mobile connectivity detection
-    _isOnline = result != ConnectivityResult.none;
     _currentConnectionType = result;
+    _isOnline = result != ConnectivityResult.none;
 
     // For mobile devices, be more lenient with connectivity detection
     if (!kIsWeb && result == ConnectivityResult.mobile) {
       _isOnline = true; // Assume mobile data is available
     }
+
+    // Broadcast the change
+    _onlineController.add(_isOnline);
+    notifyListeners();
 
     AppLogger.debug(
         'Network status changed: ${_isOnline ? "Online" : "Offline"} ($result)');
@@ -63,6 +74,22 @@ class NetworkHandlingService {
     } else if (wasOnline && !_isOnline) {
       // Network lost - pause and save state
       _pausePlaybackOnDisconnect();
+
+      // If we think we are offline, double check after a short delay
+      // This helps with false negatives from connectivity_plus
+      Future.delayed(const Duration(seconds: 2), () {
+        if (!_isOnline) {
+          _performNetworkTest().then((actuallyOnline) {
+            if (actuallyOnline && !_isOnline) {
+              _isOnline = true;
+              _onlineController.add(true);
+              notifyListeners();
+              _resumePlaybackAfterReconnect();
+              AppLogger.debug('Network recovered after manual test');
+            }
+          });
+        }
+      });
     }
   }
 
@@ -75,14 +102,26 @@ class NetworkHandlingService {
     }
 
     _networkCheckTimer = Timer.periodic(
-      const Duration(seconds: 10),
+      const Duration(seconds: 15),
       (_) => _checkNetworkQuality(),
     );
   }
 
   /// Check network quality and adjust video settings
   Future<void> _checkNetworkQuality() async {
-    if (!_isOnline) return;
+    // Even if we think we are offline, periodically check if we can actually reach the internet
+    // This helps recover from false offline states
+    if (!_isOnline) {
+      final actuallyOnline = await _performNetworkTest();
+      if (actuallyOnline) {
+        _isOnline = true;
+        _onlineController.add(true);
+        notifyListeners();
+        _resumePlaybackAfterReconnect();
+      } else {
+        return;
+      }
+    }
 
     try {
       // Test network speed with a small request
@@ -93,7 +132,7 @@ class NetworkHandlingService {
         try {
           final response = await http.get(
             Uri.parse('https://www.google.com'),
-            headers: {'User-Agent': 'Myagoraz/1.0'},
+            headers: {'User-Agent': 'myagoraz/1.0'},
           ).timeout(const Duration(seconds: 5));
 
           stopwatch.stop();
@@ -259,13 +298,20 @@ class NetworkHandlingService {
       }
     }
 
-    // For mobile devices, be more lenient with network detection
-    // Sometimes connectivity_plus reports false negatives on mobile
-    if (_currentConnectionType == ConnectivityResult.none) {
-      // Double-check with a simple network test
-      return _performNetworkTest();
-    }
+    return _isOnline;
+  }
 
+  /// Manually trigger a network connection check
+  Future<bool> checkConnection() async {
+    final actuallyOnline = await _performNetworkTest();
+    if (actuallyOnline != _isOnline) {
+      _isOnline = actuallyOnline;
+      _onlineController.add(_isOnline);
+      notifyListeners();
+      if (_isOnline) {
+        _resumePlaybackAfterReconnect();
+      }
+    }
     return _isOnline;
   }
 
@@ -276,10 +322,25 @@ class NetworkHandlingService {
     return true;
   }
 
-  /// Perform a simple network test for mobile devices
-  bool _performNetworkTest() {
-    // For mobile, assume online if we have any connection type
-    return _currentConnectionType != ConnectivityResult.none;
+  /// Perform a real network test by attempting to reach a known reliable host
+  Future<bool> _performNetworkTest() async {
+    try {
+      if (kIsWeb) return true;
+
+      final results = await InternetAddress.lookup('google.com')
+          .timeout(const Duration(seconds: 3));
+      return results.isNotEmpty && results[0].rawAddress.isNotEmpty;
+    } catch (_) {
+      try {
+        // Fallback check
+        final response = await http
+            .get(Uri.parse('https://www.google.com'))
+            .timeout(const Duration(seconds: 3));
+        return response.statusCode == 200;
+      } catch (__) {
+        return false;
+      }
+    }
   }
 
   ConnectivityResult get connectionType => _currentConnectionType;
@@ -328,18 +389,21 @@ class NetworkHandlingService {
     }
   }
 
-  /// Dispose resources
+  @override
   void dispose() {
     _connectivitySubscription?.cancel();
     _networkCheckTimer?.cancel();
     _activeControllers.clear();
     _lastPlaybackPositions.clear();
     _wasPlayingBeforeDisconnect.clear();
+    _onlineController.close();
+    super.dispose();
   }
 }
 
 /// Riverpod provider for NetworkHandlingService
-final networkHandlingServiceProvider = Provider<NetworkHandlingService>((ref) {
+final networkHandlingServiceProvider =
+    ChangeNotifierProvider<NetworkHandlingService>((ref) {
   return NetworkHandlingService();
 });
 
@@ -349,13 +413,13 @@ final networkStatusProvider = StreamProvider<List<ConnectivityResult>>((ref) {
 });
 
 /// Provider for network quality
-final networkQualityProvider = StateProvider<String>((ref) {
+final networkQualityProvider = Provider<String>((ref) {
   final networkService = ref.watch(networkHandlingServiceProvider);
   return networkService.networkQuality;
 });
 
 /// Provider for online status
-final isOnlineProvider = StateProvider<bool>((ref) {
+final isOnlineProvider = Provider<bool>((ref) {
   final networkService = ref.watch(networkHandlingServiceProvider);
   return networkService.isOnline;
 });
@@ -393,8 +457,8 @@ class VideoRetryHandler {
 
   static Future<bool> retryWithBackoff(
     Future<bool> Function() operation, {
-    int maxRetries = maxRetries,
-    Duration baseDelay = baseDelay,
+    int maxRetries = VideoRetryHandler.maxRetries,
+    Duration baseDelay = VideoRetryHandler.baseDelay,
   }) async {
     for (int attempt = 1; attempt <= maxRetries; attempt++) {
       try {

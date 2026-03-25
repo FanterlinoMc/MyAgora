@@ -1,83 +1,79 @@
-import 'package:Myagoraz/Data/firestore_service.dart';
-import 'package:Myagoraz/Models/review.dart';
-import 'package:Myagoraz/ui/reviews/sentiment_service.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:myagoraz/Models/review.dart';
+import 'package:myagoraz/ui/reviews/sentiment_service.dart';
+import 'package:myagoraz/compat/firestore_adapter.dart';
 
 import '../../Models/review_reaction.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
+import '../../services/supabase/database/repositories/review_repository.dart'
+    as supabase;
+import '../../services/supabase/database/repositories/user_repository.dart';
+import '../../helpers/app_logger.dart';
+
 class ReviewRepository {
-  final FirestoreService _fs = FirestoreService();
+  final supabase.ReviewRepository _supabaseRepo = supabase.ReviewRepository();
+  final UserRepository _userRepository = UserRepository();
 
   Stream<List<Review>> watchStoreReviews(String storeId) {
-    return _fs.watchStoreReviews(storeId).map((list) =>
-        list.map((m) => Review.fromMap(Map<String, dynamic>.from(m))).toList());
+    return Supabase.instance.client
+        .from('reviews')
+        .stream(primaryKey: ['id'])
+        .eq('store_id', storeId)
+        .order('created_at', ascending: false)
+        .asyncMap((list) async {
+          final reviews = list
+              .map((m) => Review.fromMap(Map<String, dynamic>.from(m)))
+              .toList();
+          return _hydrateReviewAuthors(reviews);
+        });
   }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
   Future addReview(Review review) async {
     final map = review.toMap();
-    map.remove('id');
     // analyze sentiment before saving
     final sentiment = await SentimentService().analyze(review.text);
-    map['sentiment'] = sentiment.toMap();
-    // mark verified purchase if order exists - best-effort check omitted here
-    return _fs.addReviewMap(_wrapLegacyMap(map), review.storeId);
+
+    return _supabaseRepo.createReview(
+      reviewId: const Uuid().v4(), // Generate proper UUID
+      userId: review.userId,
+      storeId: review.storeId,
+      rating: review.rating.toInt(),
+      comment: review.text,
+      photoUrl: review.photoUrl,
+      displayName: review.displayName,
+    );
   }
 
-
-
-
-
-
-
   Future addLike(String storeId, String reviewId, String userId) async {
-    return _fs.addReviewLike(storeId, reviewId, userId);
+    return _supabaseRepo.addReviewLike(storeId, reviewId, userId);
   }
 
   Future removeLike(String storeId, String reviewId, String userId) async {
-    return _fs.removeReviewLike(storeId, reviewId, userId);
+    return _supabaseRepo.removeReviewLike(storeId, reviewId, userId);
   }
 
   Future addReaction(
       String storeId, String reviewId, String userId, String type) async {
-    return _fs.addReviewReaction(storeId, reviewId, userId, type);
+    return _supabaseRepo.addReviewReaction(storeId, reviewId, userId, type);
   }
 
   Future removeReaction(String storeId, String reviewId, String userId) async {
-    return _fs.removeReviewReaction(storeId, reviewId, userId);
+    return _supabaseRepo.removeReviewReaction(storeId, reviewId, userId);
   }
 
   Stream<List<ReviewReaction>> watchReviewReactions(
       String storeId, String reviewId) {
-    return _fs.watchReviewReactions(storeId, reviewId).map((list) => list
-        .map((m) => ReviewReaction.fromMap(Map<String, dynamic>.from(m)))
-        .toList());
+    return _supabaseRepo.watchReviewReactions(reviewId).map(
+          (list) => list
+              .map((m) => ReviewReaction.fromMap(Map<String, dynamic>.from(m)))
+              .toList(),
+        );
   }
 
   Future<List<Review>> getStoreReviewsOnce(String storeId) async {
-    final snap = await FirebaseFirestore.instance
-        .collection('Reviews')
-        .doc(storeId)
-        .collection('Reviews')
-        .orderBy('createdAt', descending: true)
-        .get();
-    return snap.docs
-        .map((d) => Review.fromMap({...d.data(), 'id': d.id}))
-        .toList();
+    final list = await _supabaseRepo.getStoreReviews(storeId);
+    return list.map((m) => Review.fromMap(m)).toList();
   }
 
   /// Anti-fraud: limit reviews per account in 24 hours
@@ -86,14 +82,11 @@ class ReviewRepository {
     try {
       // Avoid composite index requirement by querying only on userId
       // and filtering createdAt client-side.
-      final snap = await FirebaseFirestore.instance
-          .collectionGroup('Reviews')
-          .where('userId', isEqualTo: userId)
-          .get();
+      final list = await _supabaseRepo.getUserReviews(userId);
 
       int recent = 0;
-      for (final d in snap.docs) {
-        final raw = d.data()['createdAt'];
+      for (final d in list) {
+        final raw = d['created_at'];
         DateTime dt;
         if (raw is Timestamp) {
           dt = raw.toDate();
@@ -114,7 +107,12 @@ class ReviewRepository {
   /// Update an existing review map
   Future updateReview(
       String storeId, String reviewId, Map<String, dynamic> updateMap) async {
-    return _fs.updateReviewMap(storeId, reviewId, updateMap);
+    return _supabaseRepo.updateReview(
+      reviewId: reviewId,
+      rating: updateMap['rating']?.toInt(),
+      comment: updateMap['comment'],
+      photoUrl: updateMap['photo_url'],
+    );
   }
 
   // Adapter for legacy ReviewModel maps
@@ -122,5 +120,52 @@ class ReviewRepository {
     // ensure required fields exist
     m['createdAt'] = m['createdAt'] ?? DateTime.now();
     return m;
+  }
+
+  Future<List<Review>> _hydrateReviewAuthors(List<Review> reviews) async {
+    final missingUserIds = reviews
+        .where((review) => (review.displayName ?? '').trim().isEmpty)
+        .map((review) => review.userId)
+        .where((userId) => userId.trim().isNotEmpty)
+        .toSet()
+        .toList();
+
+    if (missingUserIds.isEmpty) {
+      return reviews;
+    }
+
+    final resolvedUsers = <String, Map<String, dynamic>?>{};
+    await Future.wait(
+      missingUserIds.map((userId) async {
+        try {
+          resolvedUsers[userId] = await _userRepository.getUserById(userId);
+        } catch (error) {
+          AppLogger.debug('Failed to load review author $userId: $error');
+          resolvedUsers[userId] = null;
+        }
+      }),
+    );
+
+    return reviews.map((review) {
+      final user = resolvedUsers[review.userId];
+      if (user == null) {
+        return review;
+      }
+
+      final resolvedName =
+          (user['name'] ?? user['display_name'] ?? '').toString().trim();
+      final resolvedPhoto =
+          (user['photo_url'] ?? user['photoUrl'] ?? '').toString().trim();
+
+      if (resolvedName.isEmpty && resolvedPhoto.isEmpty) {
+        return review;
+      }
+
+      return review.copyWith(
+        displayName:
+            resolvedName.isNotEmpty ? resolvedName : review.displayName,
+        photoUrl: resolvedPhoto.isNotEmpty ? resolvedPhoto : review.photoUrl,
+      );
+    }).toList();
   }
 }

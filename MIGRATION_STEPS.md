@@ -1,6 +1,6 @@
 # Video Optimization Migration Steps
 
-Follow these steps to integrate video optimizations into your existing Myagoraz app.
+Follow these steps to integrate video optimizations into your existing myagoraz app.
 
 ## 🚀 Quick Start (5 minutes)
 
@@ -101,7 +101,7 @@ import 'helpers/video_integration_helper.dart';
 
 // In your AppBar or any widget
 AppBar(
-  title: Text('Myagoraz'),
+  title: Text('myagoraz'),
   actions: [
     VideoOptimizationStatus(),
     SizedBox(width: 8),

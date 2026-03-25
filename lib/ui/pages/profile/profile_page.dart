@@ -1,6 +1,6 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:extended_image/extended_image.dart';
-import 'package:firebase_auth/firebase_auth.dart' as auth;
+import 'package:myagoraz/compat/firestore_adapter.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,8 +9,10 @@ import '../../../Widgets/Froms/add_business_from.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/firestore_utils.dart';
 import '../../../helpers/streams_providers.dart';
-import '../../../providers/onboarding_providers.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../providers/onboarding_providers.dart';
+
+import '../../../Models/store.dart';
 import 'product_row.dart';
 import 'profile_feed.dart';
 import 'profile_radio.dart';
@@ -50,7 +52,7 @@ class StoreProfile extends StatelessWidget {
             child: CircularProgressIndicator(),
           ),
           error: (error, stack) => ErrorRetryWidget(
-            message: ErrorMapper.mapFirebaseException(error),
+            message: error.toString(),
             onRetry: () => ref.invalidate(appStoreStreamProvider),
           ),
         ),
@@ -101,7 +103,12 @@ class _ProfileContentState extends ConsumerState<_ProfileContent>
       return const AddBusiness();
     }
 
-    final store = widget.storeData.data() as Map<String, dynamic>? ?? {};
+    final storeMap = widget.storeData.data() as Map<String, dynamic>? ?? {};
+    if (widget.storeData.id.isNotEmpty) {
+      storeMap['id'] = widget.storeData.id;
+    }
+    final store = StoreModel.fromMap(storeMap);
+
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       //  floatingActionButtonLocation: FloatingActionButtonLocation.,
@@ -156,15 +163,20 @@ class _ProfileContentState extends ConsumerState<_ProfileContent>
                     isSmallScreen ? size.height / 2.4 : size.height * 0.55,
                 flexibleSpace: FlexibleSpaceBar(
                   background: Column(
-                    //  alignment: WrapAlignment.spaceBetween,
                     children: [
-                      _buildHeroImage(size, isSmallScreen, store),
-                      Expanded(child: TextProRow(searchInfo: store)),
+                      Expanded(
+                        flex: 4,
+                        child: _buildHeroImage(size, isSmallScreen, store),
+                      ),
+                      Expanded(
+                        flex: 1,
+                        child: TextProRow(searchInfo: store),
+                      ),
                     ],
                   ),
                 ),
                 title: Text(
-                  store['businessName']?.toString() ?? 'Store',
+                  store.businessName.isNotEmpty ? store.businessName : 'Store',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         color: Theme.of(context).colorScheme.onSurface,
                         fontWeight: FontWeight.bold,
@@ -242,12 +254,11 @@ class _ProfileContentState extends ConsumerState<_ProfileContent>
   }
 
   Widget _buildHeroImage(
-      Size size, bool isSmallScreen, Map<String, dynamic> store) {
+      Size size, bool isSmallScreen, StoreModel store) {
     // Add null safety check for store data and photoUrl
     if (!widget.storeData.exists) {
       return Container(
-        height: isSmallScreen ? size.height / 2.8 : size.height * 0.5,
-        width: isSmallScreen ? size.width / 1 : size.width,
+        width: double.infinity,
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.onSurface,
           borderRadius: BorderRadius.vertical(
@@ -262,11 +273,10 @@ class _ProfileContentState extends ConsumerState<_ProfileContent>
       );
     }
 
-    final photoUrl = (store['photoUrl'] as String?);
-    if (photoUrl == null || photoUrl.isEmpty) {
+    final photoUrl = store.photoUrl;
+    if (photoUrl.isEmpty) {
       return Container(
-        height: isSmallScreen ? size.height / 2.8 : size.height * 0.5,
-        width: isSmallScreen ? size.width / 1 : size.width,
+        width: double.infinity,
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceVariant,
           borderRadius: BorderRadius.vertical(
@@ -283,15 +293,30 @@ class _ProfileContentState extends ConsumerState<_ProfileContent>
 
     return Hero(
       tag: 'store-$photoUrl',
-      child: ExtendedImage.network(
-        photoUrl,
+      child: CachedNetworkImage(
+        imageUrl: photoUrl,
         fit: BoxFit.cover,
-        cache: true,
-        shape: BoxShape.rectangle,
-        height: isSmallScreen ? size.height / 2.8 : size.height * 0.5,
-        width: isSmallScreen ? size.width / 1 : size.width,
-        borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(isSmallScreen ? 5 : 20),
+        width: double.infinity,
+        imageBuilder: (context, imageProvider) => Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.vertical(
+              bottom: Radius.circular(isSmallScreen ? 5 : 20),
+            ),
+            image: DecorationImage(image: imageProvider, fit: BoxFit.cover),
+          ),
+        ),
+        placeholder: (context, url) => Container(
+          color: Theme.of(context).colorScheme.surfaceVariant,
+          alignment: Alignment.center,
+          child: const CircularProgressIndicator(strokeWidth: 2),
+        ),
+        errorWidget: (context, url, error) => Container(
+          color: Theme.of(context).colorScheme.surfaceVariant,
+          alignment: Alignment.center,
+          child: Icon(
+            Icons.image_not_supported_outlined,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ),
     );

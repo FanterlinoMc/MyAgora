@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/deep_links/application/providers/deep_link_service.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../application/qr_code_service.dart';
 
 enum ShareOption { copyLink, shareNative, qrCode }
@@ -17,14 +18,17 @@ class ShareButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final deep = ref.read(deepLinkServiceProvider.notifier);
+    final l = AppLocalizations.of(context)!;
 
     return PopupMenuButton<ShareOption>(
       onSelected: (opt) => _handle(opt, context, ref, deep),
-        itemBuilder: (c) => const [
-        PopupMenuItem(value: ShareOption.copyLink, child: Text('Copy Link')),
+      itemBuilder: (c) => [
+        PopupMenuItem(value: ShareOption.copyLink, child: Text(l.copyLink)),
         PopupMenuItem(
-            value: ShareOption.shareNative, child: Text('Share via...')),
-        PopupMenuItem(value: ShareOption.qrCode, child: Text('Show QR Code')),
+          value: ShareOption.shareNative,
+          child: Text(l.shareVia),
+        ),
+        PopupMenuItem(value: ShareOption.qrCode, child: Text(l.showQrCode)),
       ],
       icon: const Icon(Icons.share),
     );
@@ -37,13 +41,16 @@ class ShareButton extends ConsumerWidget {
     switch (option) {
       case ShareOption.copyLink:
         await Clipboard.setData(ClipboardData(text: url));
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Link copied')));
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(AppLocalizations.of(context)!.linkCopied)),
+          );
+        }
         break;
       case ShareOption.shareNative:
         await ref
             .read(qrCodeServiceProvider)
-            .shareQr(url, subject: 'Check this product');
+            .shareQr(url, subject: AppLocalizations.of(context)!.checkThisProduct);
         break;
       case ShareOption.qrCode:
         _showQrDialog(context, ref, url);

@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.believers" "\0"
-            VALUE "FileDescription", "Myagoraz" "\0"
+            VALUE "FileDescription", "myagoraz" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "Myagoraz" "\0"
+            VALUE "InternalName", "myagoraz" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2023 com.believers. All rights reserved." "\0"
-            VALUE "OriginalFilename", "Myagoraz.exe" "\0"
-            VALUE "ProductName", "Myagoraz" "\0"
+            VALUE "OriginalFilename", "myagoraz.exe" "\0"
+            VALUE "ProductName", "myagoraz" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

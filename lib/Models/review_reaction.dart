@@ -22,13 +22,17 @@ class ReviewReaction {
       };
 
   static ReviewReaction fromMap(Map<String, dynamic> m) => ReviewReaction(
-        id: m['id'] as String,
-        reviewId: m['reviewId'] as String,
-        userId: m['userId'] as String,
-        type: m['type'] as String,
-        createdAt: m['createdAt'] is DateTime
-            ? m['createdAt'] as DateTime
-            : DateTime.tryParse(m['createdAt']?.toString() ?? '') ??
-                DateTime.now(),
+        id: (m['id'] ?? '${m['review_id']}_${m['user_id']}').toString(),
+        reviewId: (m['review_id'] ?? m['reviewId'] ?? '').toString(),
+        userId: (m['user_id'] ?? m['userId'] ?? '').toString(),
+        type: (m['reaction_type'] ?? m['type'] ?? '').toString(),
+        createdAt: m['created_at'] is DateTime
+            ? m['created_at'] as DateTime
+            : m['createdAt'] is DateTime
+                ? m['createdAt'] as DateTime
+                : DateTime.tryParse(
+                      (m['created_at'] ?? m['createdAt'] ?? '').toString(),
+                    ) ??
+                    DateTime.now(),
       );
 }

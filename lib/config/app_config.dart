@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 class AppConfig {
   // App Information
-  static const String appName = 'Myagoraz';
+  static const String appName = 'myagoraz';
   static const String appVersion = '1.0.0';
 
   // Environment Configuration
@@ -13,9 +13,9 @@ class AppConfig {
   // API Configuration
   static String get baseUrl {
     if (isProduction) {
-      return 'https://api.Myagoraz.com';
+      return 'https://api.myagoraz.com';
     } else {
-      return 'https://dev-api.Myagoraz.com';
+      return 'https://dev-api.myagoraz.com';
     }
   }
 

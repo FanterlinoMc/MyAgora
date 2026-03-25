@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../helpers/media_url_resolver.dart';
 import '../services/robust_video_player.dart';
 import 'video_loading_indicators.dart';
 
@@ -41,38 +42,45 @@ class _MediaDisplayWidgetState extends ConsumerState<MediaDisplayWidget> {
   @override
   Widget build(BuildContext context) {
     // Determine what type of media to display
-    final hasVideo = widget.videoUrl != null && widget.videoUrl!.isNotEmpty;
-    final hasImage = widget.imageUrl != null && widget.imageUrl!.isNotEmpty;
+    final resolvedVideoUrl = resolveMediaUrl(
+      widget.videoUrl,
+      bucketCandidates: postMediaBuckets,
+    );
+    final resolvedImageUrl = resolveMediaUrl(
+      widget.imageUrl,
+      bucketCandidates: postMediaBuckets,
+    );
+    final hasVideo = resolvedVideoUrl.isNotEmpty;
+    final hasImage = resolvedImageUrl.isNotEmpty;
 
     if (hasVideo) {
-      return _buildVideoWidget();
+      return _buildVideoWidget(resolvedVideoUrl, resolvedImageUrl);
     } else if (hasImage) {
-      return _buildImageWidget();
+      return _buildImageWidget(resolvedImageUrl, resolvedVideoUrl);
     } else {
       return _buildNoMediaWidget();
     }
   }
 
   /// Build video widget with robust error handling
-  Widget _buildVideoWidget() {
+  Widget _buildVideoWidget(String videoUrl, String imageUrl) {
     return RobustVideoPlayer(
-      videoUrl: widget.videoUrl!,
+      videoUrl: videoUrl,
       postId: widget.postId,
       autoPlay: widget.autoPlay,
       looping: true,
       showControls: widget.showControls,
-      aspectRatio: widget.aspectRatio,
       loadingWidget: widget.loadingWidget ??
           VideoLoadingIndicator(
-            thumbnailUrl: widget.imageUrl,
-            videoUrl: widget.videoUrl,
+            thumbnailUrl: imageUrl.isNotEmpty ? imageUrl : null,
+            videoUrl: videoUrl,
             showThumbnail: true,
             showProgress: true,
           ),
       errorWidget: widget.errorWidget ??
           VideoLoadingIndicator(
-            thumbnailUrl: widget.imageUrl,
-            videoUrl: widget.videoUrl,
+            thumbnailUrl: imageUrl.isNotEmpty ? imageUrl : null,
+            videoUrl: videoUrl,
             showThumbnail: true,
             showProgress: true,
           ),
@@ -96,21 +104,21 @@ class _MediaDisplayWidgetState extends ConsumerState<MediaDisplayWidget> {
   }
 
   /// Build image widget with caching and error handling
-  Widget _buildImageWidget() {
+  Widget _buildImageWidget(String imageUrl, String videoUrl) {
     return AspectRatio(
       aspectRatio: widget.aspectRatio ?? 16 / 9,
       child: CachedNetworkImage(
-        imageUrl: widget.imageUrl!,
+        imageUrl: imageUrl,
         fit: BoxFit.cover,
         placeholder: (context, url) => VideoLoadingIndicator(
-          thumbnailUrl: widget.imageUrl,
-          videoUrl: widget.videoUrl,
+          thumbnailUrl: imageUrl,
+          videoUrl: videoUrl.isNotEmpty ? videoUrl : null,
           showThumbnail: true,
           showProgress: true,
         ),
         errorWidget: (context, url, error) => VideoLoadingIndicator(
-          thumbnailUrl: widget.imageUrl,
-          videoUrl: widget.videoUrl,
+          thumbnailUrl: imageUrl,
+          videoUrl: videoUrl.isNotEmpty ? videoUrl : null,
           showThumbnail: true,
           showProgress: true,
         ),

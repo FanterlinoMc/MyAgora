@@ -1,4 +1,3 @@
-import 'package:Myagoraz/ui/app_gate.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -9,6 +8,7 @@ import '../ui/pages/near_me_page.dart';
 import '../ui/pages/shopping_feed.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/notification_provider.dart';
+import '../providers/onboarding_providers.dart';
 
 class MyTab extends ConsumerStatefulWidget {
   const MyTab({super.key});
@@ -20,18 +20,9 @@ class MyTab extends ConsumerStatefulWidget {
 class _MyTabState extends ConsumerState<MyTab>
     with SingleTickerProviderStateMixin {
   late TabController tabController;
-  final List<TabItem> _tabs = [
-    const TabItem(icon: Icons.person_outline, label: 'Agora Hub'),
-    const TabItem(icon: Icons.search, label: 'Agora Explore'),
-    const TabItem(icon: Icons.home_outlined, label: 'Agora Feed'),
-    const TabItem(icon: Icons.location_on_outlined, label: 'Agora Nearby'),
-    const TabItem(icon: Icons.menu, label: 'Agora Discover'),
-  ];
-
   @override
   void initState() {
-    tabController =
-        TabController(length: _tabs.length, vsync: this, initialIndex: 2);
+    tabController = TabController(length: 5, vsync: this, initialIndex: 2);
     super.initState();
   }
 
@@ -43,6 +34,20 @@ class _MyTabState extends ConsumerState<MyTab>
 
   @override
   Widget build(BuildContext context) {
+    final onboardingState = ref.watch(onboardingStateProvider);
+    final isStoreOwner = onboardingState == AppOnboardingStep.completedStoreOwner;
+    
+    final List<TabItem> tabs = [
+      TabItem(
+        icon: isStoreOwner ? Icons.store_rounded : Icons.person_outline, 
+        label: isStoreOwner ? 'Business Hub' : 'Agora Hub'
+      ),
+      const TabItem(icon: Icons.search, label: 'Agora Explore'),
+      const TabItem(icon: Icons.home_outlined, label: 'Agora Feed'),
+      const TabItem(icon: Icons.location_on_outlined, label: 'Agora Nearby'),
+      const TabItem(icon: Icons.menu, label: 'Agora Discover'),
+    ];
+
     final theme = Theme.of(context);
     final size = MediaQuery.of(context).size;
     final isDesktop = size.width > 1200;
@@ -75,12 +80,12 @@ class _MyTabState extends ConsumerState<MyTab>
               ),
               padding: EdgeInsets.zero,
               controller: tabController,
-              tabs: _tabs.map((tab) => _buildTab(tab, size)).toList(),
+              tabs: tabs.map((tab) => _buildTab(tab, size)).toList(),
             ),
           ),
           Expanded(
             child: TabBarView(
-              physics: const NeverScrollableScrollPhysics(),
+              // physics: const NeverScrollableScrollPhysics(),
               controller: tabController,
               children: const [
                 WebProfile(),

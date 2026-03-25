@@ -1,126 +1,129 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:uuid/uuid.dart';
+import '../services/supabase/supabase_client.dart';
 
-import '../Data/fire_store_streams.dart';
+/// Supabase structure for System
+/// Tables are designed for efficient queries and minimal nesting
+class SystemDatabase {
+  static final _supabase = SupabaseClientManager();
 
-/// Optimized Firestore structure for Coffee Shop System
-/// Collections are designed for efficient queries and minimal nesting
-class CoffeeShopFirestore {
-  static final FirebaseFirestore _db = FirebaseFirestore.instance;
+  static String? _getUserId() => _supabase.userId;
 
   // ==================== STORES ====================
-  /// Uses same structure as fashion stores
-  /// Can use 'Stores' collection or 'CoffeeShops' for coffee shops
-  static CollectionReference storesCollection() => _db.collection('Stores');
+  static const String _storesTable = 'stores';
 
-  static CollectionReference coffeeShopsCollection() =>
-      _db.collection('CoffeeShops');
-
-  /// Get store document - uses Stores collection (same as fashion stores)
-  static DocumentReference storeDoc(String storeId) =>
-      storesCollection().doc(storeId);
-
-  /// Get coffee shop document - uses CoffeeShops collection
-  static DocumentReference coffeeShopDoc(String storeId) =>
-      coffeeShopsCollection().doc(storeId);
-
-  // ==================== MENU ITEMS (from product collection) ====================
-  /// Products collection - menu items are stored here
-  /// Updated to use top-level in_store_products collection (as coffee shops are in-store)
-  static Query productsCollection(String storeId) =>
-      _db.collection('in_store_products').where('storeId', isEqualTo: storeId);
-
-  static Query productsByStore(String storeId) => productsCollection(storeId);
-
-  static DocumentReference productDoc(String storeId, String productId) =>
-      _db.collection('in_store_products').doc(productId);
-
-  /// Note: Support for collectionGroup is replaced by direct top-level collection access
-  static Query productsCollectionGroup() => _db.collection('in_store_products');
-
-  /// Query products by productType across all stores
-  static Query productsByType(String productType) => _db
-      .collection('in_store_products')
-      .where('productType', isEqualTo: productType);
-
-  /// Query products by storeCategory
-  static Query productsByStoreCategory(String storeCategory) => _db
-      .collection('in_store_products')
-      .where('storeCategory', isEqualTo: storeCategory);
-
-  // Legacy menu_items collection (kept for backward compatibility)
-  static CollectionReference menuItemsCollection() =>
-      _db.collection('menu_items');
-
-  static Query menuItemsByStore(String storeId) =>
-      menuItemsCollection().where('storeId', isEqualTo: storeId);
-
-  static DocumentReference menuItemDoc(String itemId) =>
-      menuItemsCollection().doc(itemId);
-
-  // ==================== TABLES ====================
-  static CollectionReference tablesCollection() {
-    if (uid == null || uid!.trim().isEmpty) {
-      throw StateError('User must be logged in to access tables');
+  static Future<List<dynamic>?> getStore(String storeId) async {
+    try {
+      final data = await _supabase.client
+          .from(_storesTable)
+          .select()
+          .eq('id', storeId)
+          .maybeSingle();
+      return data != null ? [data] : null;
+    } catch (e) {
+      print('Error fetching store: $e');
+      return null;
     }
-    return storeDoc(uid!).collection('Tables');
   }
 
-  static DocumentReference tableDoc(String tableId) {
-    if (tableId.trim().isEmpty) {
-      throw ArgumentError('tableId must not be empty');
+  // ==================== PRODUCTS/MENU ITEMS ====================
+  static const String _productsTable = 'products';
+
+  static Future<List<dynamic>> getProductsByStore(String storeId) async {
+    try {
+      final data = await _supabase.client
+          .from(_productsTable)
+          .select()
+          .eq('store_id', storeId);
+      return data ?? [];
+    } catch (e) {
+      print('Error fetching products: $e');
+      return [];
     }
-    return tablesCollection().doc(tableId);
+  }
+
+  static Future<List<dynamic>> getProductsByType(String productType) async {
+    try {
+      final data = await _supabase.client
+          .from(_productsTable)
+          .select()
+          .eq('product_type', productType);
+      return data ?? [];
+    } catch (e) {
+      print('Error fetching products by type: $e');
+      return [];
+    }
+  }
+
+  // ==================== TABLES ====================
+  static const String _tablesTable = 'tables';
+
+  static Future<List<dynamic>> getTables(String storeId) async {
+    final userId = _getUserId();
+    if (userId == null || userId.trim().isEmpty) {
+      throw StateError('User must be logged in to access tables');
+    }
+
+    try {
+      final data = await _supabase.client
+          .from(_tablesTable)
+          .select()
+          .eq('store_id', storeId);
+      return data ?? [];
+    } catch (e) {
+      print('Error fetching tables: $e');
+      return [];
+    }
   }
 
   // ==================== ORDERS ====================
-  /// Orders collection with composite indexes for efficient queries
-  static CollectionReference ordersCollection() => _db.collection('orders');
+  static const String _ordersTable = 'orders';
 
-  static Query ordersByStore(String storeId) =>
-      ordersCollection().where('storeId', isEqualTo: storeId);
-
-  static Query ordersByTable(String storeId, String tableId) =>
-      ordersCollection()
-          // .where('storeId', isEqualTo: storeId)
-          .where('tableId', isEqualTo: tableId);
-
-  // static Query activeOrdersByStore(String storeId) =>
-  //     ordersCollection()
-  // .where('storeId', isEqualTo: storeId)
-  // .where('status', whereIn: ['pending', 'preparing', 'ready'])
-  // .orderBy('createdAt', descending: true);
-
-  static DocumentReference orderDoc(String orderId) =>
-      ordersCollection().doc(orderId);
+  static Future<List<dynamic>> getOrdersByStore(String storeId) async {
+    try {
+      final data = await _supabase.client
+          .from(_ordersTable)
+          .select()
+          .eq('store_id', storeId);
+      return data ?? [];
+    } catch (e) {
+      print('Error fetching orders: $e');
+      return [];
+    }
+  }
 
   // ==================== CARTS ====================
-  /// Carts collection with user+table composite ID
-  static CollectionReference cartsCollection() => _db.collection('carts');
+  static const String _cartsTable = 'carts';
 
-  static DocumentReference cartDoc(String compositeId) =>
-      cartsCollection().doc(compositeId);
+  static Future<List<dynamic>> getCartsByTable(
+      String storeId, String tableId) async {
+    try {
+      final data = await _supabase.client
+          .from(_cartsTable)
+          .select()
+          .eq('store_id', storeId)
+          .eq('table_id', tableId);
+      return data ?? [];
+    } catch (e) {
+      print('Error fetching carts: $e');
+      return [];
+    }
+  }
 
-  /// Generate composite cart ID: `${storeId}_${tableId}_${userId}`
   static String generateCartId(String storeId, String tableId, String userId) =>
       '${storeId}_${tableId}_$userId';
 
-  static Query cartsByTable(String storeId, String tableId) => cartsCollection()
-      .where('storeId', isEqualTo: storeId)
-      .where('tableId', isEqualTo: tableId);
-
   // ==================== CATEGORIES ====================
-  /// Categories are derived from productType field in products
-  /// No separate categories collection - uses productType from ProductModel
-  /// For backward compatibility, we keep this method but it's not actively used
-  static CollectionReference categoriesCollection(String storeId) =>
-      storeDoc(storeId).collection('categories');
+  static const String _categoriesTable = 'categories';
 
-  static DocumentReference categoryDoc(String storeId, String categoryId) =>
-      categoriesCollection(storeId).doc(categoryId);
-
-  // ==================== PRODUCT TYPES ====================
-  /// Product types are stored in store documents or as metadata
-  static DocumentReference productTypesDoc(String storeId) =>
-      _db.collection('Stores').doc(storeId);
+  static Future<List<dynamic>> getCategoriesByStore(String storeId) async {
+    try {
+      final data = await _supabase.client
+          .from(_categoriesTable)
+          .select()
+          .eq('store_id', storeId);
+      return data ?? [];
+    } catch (e) {
+      print('Error fetching categories: $e');
+      return [];
+    }
+  }
 }

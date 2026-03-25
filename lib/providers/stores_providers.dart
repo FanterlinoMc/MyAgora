@@ -1,5 +1,10 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../services/supabase/database/repositories/store_repository.dart';
+import '../services/supabase/supabase_client.dart';
+import '../Models/store.dart';
+
+// Provider for StoreRepository
+final storeRepositoryProvider = Provider((ref) => StoreRepository());
 
 /// Simple holder for query arguments used by the stores query provider.
 class StoresQuery {
@@ -9,46 +14,20 @@ class StoresQuery {
   const StoresQuery({this.category, this.search = '', this.minRating = 0.0});
 }
 
-/// Streams store documents with optional server-side filters for category,
-/// rating and (best-effort) prefix search on `businessNameLower`.
+/// Fetches store documents with optional filters for category,
+/// rating and search.
 final storesQueryProvider =
-    StreamProvider.family<List<Map<String, dynamic>>, StoresQuery>((ref, q) {
-  Query<Map<String, dynamic>> query = FirebaseFirestore.instance
-      .collection('stores')
-      .withConverter<Map<String, dynamic>>(
-        fromFirestore: (snap, _) =>
-            Map<String, dynamic>.from(snap.data() ?? {}),
-        toFirestore: (m, _) => m,
-      );
-
-  if (q.category != null && q.category!.isNotEmpty && q.category != 'All') {
-    query = query.where('storeCategory', isEqualTo: q.category);
-  }
-
-  if (q.minRating > 0.0) {
-    // Use averageRating (or rating) as the canonical numeric field in Firestore.
-    query = query.where('averageRating', isGreaterThanOrEqualTo: q.minRating);
-  }
-
+    FutureProvider.family<List<StoreModel>, StoresQuery>((ref, q) async {
+  final storeRepo = ref.watch(storeRepositoryProvider);
+  
   if (q.search.isNotEmpty) {
-    // Best-effort server-side prefix search. Requires a `businessNameLower`
-    // field indexed in Firestore. If that field doesn't exist, Firestore will
-    // return zero results — the consumer can fall back to client-side filtering
-    // if desired.
-    final s = q.search.trim().toLowerCase();
-    query = query.orderBy('businessNameLower').startAt([s]).endAt(['$s\uf8ff']);
-  } else {
-    // By default order by rating desc to show best stores first.
-    query = query.orderBy('averageRating', descending: true);
+    return await storeRepo.searchStores(q.search);
   }
-
-  query = query.limit(200);
-
-  return query.snapshots().map((snap) {
-    return snap.docs.map((d) {
-      final m = Map<String, dynamic>.from(d.data());
-      m['id'] = d.id;
-      return m;
-    }).toList(growable: false);
-  });
+  
+  if (q.category != null && q.category!.isNotEmpty && q.category != 'All') {
+    return await storeRepo.getStoresByCategory(q.category!);
+  }
+  
+  return await storeRepo.getAllStores();
 });
+

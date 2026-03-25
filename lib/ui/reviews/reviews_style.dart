@@ -5,7 +5,7 @@ class ReviewsColors {
   static const Color neutral = Color(0xFF6B6B6B); // gray
   static const Color negative = Color(0xFFC62828); // red
   static const Color amber = Color(0xFFFFB300);
-  static const Color background = Color(0xFFF8F9FB);
+  static const Color background = Color(0xFF11161E);
 }
 
 class ReviewsTextStyles {

@@ -1,87 +1,131 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'repository_providers.dart';
 
-import '../Data/firestore_service.dart';
-import '../Models/favorite_model.dart';
+import '../helpers/app_logger.dart';
+import '../services/marketplace/operation_result.dart';
+import '../services/supabase/supabase_client.dart';
 
-class FavoritesProvider extends ChangeNotifier {
-  final FirestoreService _service;
-  final FirebaseFirestore _db;
-  FavoritesProvider({FirestoreService? service, FirebaseFirestore? db})
-      : _service = service ?? FirestoreService(),
-        _db = db ?? FirebaseFirestore.instance;
+class FavoritesManager {
+  final Ref _ref;
+  FavoritesManager(this._ref);
 
-  // Local cache of favorite productIds for quick lookup
-  final Set<String> _favoriteProductIds = <String>{};
-  // Local cache of favorite storeIds
-  final Set<String> _favoriteStoreIds = <String>{};
+  final SupabaseClientManager _supabase = SupabaseClientManager();
 
-  bool isAdded(String productId) => _favoriteProductIds.contains(productId);
-  bool isStoreAdded(String storeId) => _favoriteStoreIds.contains(storeId);
-
-  void seedFromSnapshot(QuerySnapshot<Map<String, dynamic>> snapshot) {
-    _favoriteProductIds
-      ..clear()
-      ..addAll(
-          snapshot.docs.map((d) => d.data()['productId'] as String? ?? d.id));
-    notifyListeners();
+  Future<MarketplaceOperationResult<void>> addFavoriteStore(String storeId) async {
+    try {
+      final userId = _supabase.userId;
+      if (userId == null) {
+        return MarketplaceOperationResult.failure(
+          code: 'user_not_authenticated',
+          message: 'You need to sign in before adding favorites.',
+          action: 'Sign in and try again.',
+        );
+      }
+      AppLogger.debug('Adding store to favorites: $storeId');
+      final repo = _ref.read(favoriteRepositoryProvider);
+      await repo.addFavorite(userId: userId, storeId: storeId);
+      return MarketplaceOperationResult.success(null);
+    } catch (e) {
+      AppLogger.error('Failed to add favorite: $e');
+      return MarketplaceOperationResult.failure(
+        code: 'favorite_add_failed',
+        message: 'This store could not be added to your favorites.',
+        action: 'Refresh the page and try again.',
+      );
+    }
   }
 
-  void seedStoresFromSnapshot(QuerySnapshot<Map<String, dynamic>> snapshot) {
-    _favoriteStoreIds
-      ..clear()
-      ..addAll(
-          snapshot.docs.map((d) => d.data()['storeId'] as String? ?? d.id));
-    notifyListeners();
+  Future<MarketplaceOperationResult<void>> removeFavoriteStore(String storeId) async {
+    try {
+      final userId = _supabase.userId;
+      if (userId == null) {
+        return MarketplaceOperationResult.failure(
+          code: 'user_not_authenticated',
+          message: 'You need to sign in before updating favorites.',
+          action: 'Sign in and try again.',
+        );
+      }
+      AppLogger.debug('Removing store from favorites: $storeId');
+      final repo = _ref.read(favoriteRepositoryProvider);
+      await repo.removeFavorite(userId: userId, storeId: storeId);
+      return MarketplaceOperationResult.success(null);
+    } catch (e) {
+      AppLogger.error('Failed to remove favorite: $e');
+      return MarketplaceOperationResult.failure(
+        code: 'favorite_remove_failed',
+        message: 'This store could not be removed from your favorites.',
+        action: 'Refresh the page and try again.',
+      );
+    }
   }
 
-  Future<bool> toggle({
+  Future<void> toggle({
     required String userId,
     required String productId,
     required String name,
-    required num price,
+    required double price,
     required String photoUrl,
     required String storeId,
   }) async {
-    final favorite = FavoriteModel(
-      favoriteId: productId,
-      productId: productId,
-      userId: userId,
-      name: name,
-      price: price,
-      photoUrl: photoUrl,
-      storeId: storeId,
-      createdAt: Timestamp.now(),
-    );
-
-    final added =
-        await _service.toggleFavorite(userId: userId, favorite: favorite);
-    if (added) {
-      _favoriteProductIds.add(productId);
-    } else {
-      _favoriteProductIds.remove(productId);
+    try {
+      final repo = _ref.read(favoriteRepositoryProvider);
+      final isFav = await repo.isFavoriteProduct(userId: userId, productId: productId);
+      if (isFav) {
+        await repo.removeFavoriteProduct(userId: userId, productId: productId);
+      } else {
+        await repo.addFavoriteProduct(
+            favoriteId: '${userId}_$productId',
+            userId: userId,
+            storeId: storeId,
+            productId: productId);
+      }
+    } catch (e) {
+      AppLogger.error('Failed to toggle favorite product: $e');
     }
-    notifyListeners();
-    return added;
   }
 
-  Future<bool> toggleStore({
+  Future<void> toggleStore({
     required String userId,
-    required Map<String, dynamic> storeData,
+    required String storeId,
   }) async {
-    final storeId = storeData['storeId'] as String;
-
-    final added = await _service.toggleFavoriteStore(
-      userId: userId,
-      storeData: storeData,
-    );
-
-    if (added) {
-      _favoriteStoreIds.add(storeId);
-    } else {
-      _favoriteStoreIds.remove(storeId);
+    try {
+      final repo = _ref.read(favoriteRepositoryProvider);
+      final isFav = await repo.isFavorite(userId: userId, storeId: storeId);
+      if (isFav) {
+        await repo.removeFavorite(userId: userId, storeId: storeId);
+      } else {
+        await repo.addFavorite(userId: userId, storeId: storeId);
+      }
+    } catch (e) {
+      AppLogger.error('Failed to toggle store favorite: $e');
     }
-    notifyListeners();
-    return added;
+  }
+
+  Future<List<Map<String, dynamic>>> getUserFavorites() async {
+    try {
+      final userId = _supabase.userId;
+      if (userId == null) return <Map<String, dynamic>>[];
+      AppLogger.debug('Fetching favorite stores for user: $userId');
+      final repo = _ref.read(favoriteRepositoryProvider);
+      return await repo.getUserFavorites(userId);
+    } catch (e) {
+      AppLogger.error('Failed to fetch favorite stores: $e');
+      return <Map<String, dynamic>>[];
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getUserFavoriteProducts() async {
+    try {
+      final userId = _supabase.userId;
+      if (userId == null) return <Map<String, dynamic>>[];
+      AppLogger.debug('Fetching favorite products for user: $userId');
+      final repo = _ref.read(favoriteRepositoryProvider);
+      return await repo.getUserFavoriteProducts(userId);
+    } catch (e) {
+      AppLogger.error('Failed to fetch favorite products: $e');
+      return <Map<String, dynamic>>[];
+    }
   }
 }
+
+final favoritesProvider = Provider((ref) => FavoritesManager(ref));

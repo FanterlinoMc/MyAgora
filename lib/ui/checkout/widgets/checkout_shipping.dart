@@ -1,5 +1,5 @@
-import 'package:Myagoraz/Widgets/text_styles.dart';
-import 'package:Myagoraz/providers/delivery_fee.dart';
+import 'package:myagoraz/Widgets/text_styles.dart';
+import 'package:myagoraz/providers/delivery_fee.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -257,10 +257,7 @@ class CheckoutShipping extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 16.0),
                   child: Card(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .error
-                        .withOpacity(0.1),
+                    color: Theme.of(context).colorScheme.error.withOpacity(0.1),
                     child: Padding(
                       padding: const EdgeInsets.all(16.0),
                       child: Row(

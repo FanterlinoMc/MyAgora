@@ -1,10 +1,14 @@
-import 'package:Myagoraz/Models/review.dart';
-import 'package:Myagoraz/providers/review_providers.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:myagoraz/Models/review.dart';
+import 'package:myagoraz/providers/review_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:myagoraz/providers/auth_provider.dart';
+import 'package:myagoraz/providers/repository_providers.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../helpers/app_logger.dart';
+import '../../l10n/app_localizations.dart';
 
 class ReviewItem extends ConsumerWidget {
   final Review review;
@@ -18,8 +22,9 @@ class ReviewItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final user = FirebaseAuth.instance.currentUser;
+    final userId = ref.watch(currentUserIdProvider);
     final created = DateFormat.yMMMd().add_jm().format(review.createdAt);
+    final l = AppLocalizations.of(context)!;
 
     return Padding(
       padding: const EdgeInsets.all(12.0),
@@ -37,8 +42,8 @@ class ReviewItem extends ConsumerWidget {
                   decoration: BoxDecoration(
                       color: Colors.green[50],
                       borderRadius: BorderRadius.circular(6)),
-                  child: const Text('Verified Purchase',
-                      style: TextStyle(fontSize: 12, color: Colors.green)),
+                  child: Text(l.verifiedPurchase,
+                      style: const TextStyle(fontSize: 12, color: Colors.green)),
                 ),
               const Spacer(),
               Text(created,
@@ -57,21 +62,21 @@ class ReviewItem extends ConsumerWidget {
             children: [
               IconButton(
                 icon: const Icon(Icons.thumb_up_alt_outlined),
-                onPressed: user == null
+                onPressed: userId == null
                     ? null
                     : () async {
                         await ref
                             .read(reviewActionProvider.notifier)
-                            .likeReview(storeId, review.id, user.uid);
+                            .likeReview(storeId, review.id, userId);
                       },
               ),
               const SizedBox(width: 8),
               // Edit button for author within 15 minutes
-              if (user != null &&
-                  user.uid == review.userId &&
+              if (userId != null &&
+                  userId == review.userId &&
                   DateTime.now().difference(review.createdAt).inMinutes <= 15)
                 TextButton(
-                  child: const Text('Edit'),
+                  child: Text(l.edit),
                   onPressed: () async {
                     final updated = await showDialog<Map<String, dynamic>>(
                       context: context,
@@ -82,7 +87,7 @@ class ReviewItem extends ConsumerWidget {
                             TextEditingController(text: review.text);
                         int rating = review.rating;
                         return AlertDialog(
-                          title: const Text('Edit Review'),
+                          title: Text(l.editReview),
                           content: SingleChildScrollView(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -97,12 +102,12 @@ class ReviewItem extends ConsumerWidget {
                                 ),
                                 TextField(
                                     controller: titleCtl,
-                                    decoration: const InputDecoration(
-                                        labelText: 'Title (optional)')),
+                                    decoration: InputDecoration(
+                                        labelText: l.reviewTitleOptional)),
                                 TextField(
                                     controller: textCtl,
-                                    decoration: const InputDecoration(
-                                        labelText: 'Review'),
+                                    decoration: InputDecoration(
+                                        labelText: l.reviewTextLabel),
                                     minLines: 2,
                                     maxLines: 6),
                               ],
@@ -111,7 +116,7 @@ class ReviewItem extends ConsumerWidget {
                           actions: [
                             TextButton(
                                 onPressed: () => Navigator.of(c).pop(),
-                                child: const Text('Cancel')),
+                                child: Text(l.cancel)),
                             TextButton(
                                 onPressed: () {
                                   Navigator.of(c).pop({
@@ -120,7 +125,7 @@ class ReviewItem extends ConsumerWidget {
                                     'text': textCtl.text
                                   });
                                 },
-                                child: const Text('Save')),
+                                child: Text(l.save)),
                           ],
                         );
                       },
@@ -152,7 +157,7 @@ class ReviewItem extends ConsumerWidget {
               if (replies.isEmpty) return const SizedBox.shrink();
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: replies.map((r) => _buildReply(r)).toList(),
+                children: replies.map((r) => _buildReply(context, r)).toList(),
               );
             },
           ),
@@ -161,21 +166,19 @@ class ReviewItem extends ConsumerWidget {
     );
   }
 
-  Widget _buildReply(Map<String, dynamic> r) {
-    final dynamic raw = r['createdAt'];
+  Widget _buildReply(BuildContext context, Map<String, dynamic> r) {
+    final dynamic raw = r['created_at'] ?? r['createdAt'];
     final created = raw is DateTime
         ? raw
-        : (raw is Timestamp
-            ? raw.toDate()
-            : DateTime.tryParse(raw?.toString() ?? '') ?? DateTime.now());
+        : DateTime.tryParse(raw?.toString() ?? '') ?? DateTime.now();
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
           color: Colors.grey.shade100, borderRadius: BorderRadius.circular(6)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Response from Store Owner',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+        Text(AppLocalizations.of(context)!.responseFromStoreOwner,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
         const SizedBox(height: 6),
         Text(r['text'] ?? ''),
         const SizedBox(height: 6),
@@ -187,14 +190,17 @@ class ReviewItem extends ConsumerWidget {
 
   Future<List<Map<String, dynamic>>> _loadReplies(
       String storeId, String reviewId) async {
-    final snap = await FirebaseFirestore.instance
-        .collection('Reviews')
-        .doc(storeId)
-        .collection('Reviews')
-        .doc(reviewId)
-        .collection('Replies')
-        .get();
-    return snap.docs.map((d) => {...d.data(), 'id': d.id}).toList();
+    try {
+      final response = await Supabase.instance.client
+          .from('review_replies')
+          .select()
+          .eq('review_id', reviewId)
+          .order('created_at');
+      return List<Map<String, dynamic>>.from(response as List);
+    } catch (error) {
+      AppLogger.debug('No review replies available for $reviewId: $error');
+      return [];
+    }
   }
 
   Widget _buildStars(int rating) {

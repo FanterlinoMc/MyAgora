@@ -16,8 +16,8 @@ A **Firestore-backed ranking system** where:
 ### Import & Use the Ranking List
 
 ```dart
-import 'package:Myagoraz/ui/widgets/top_ranks_list.dart';
-import 'package:Myagoraz/providers/top_ranks_providers.dart';
+import 'package:myagoraz/ui/widgets/top_ranks_list.dart';
+import 'package:myagoraz/providers/top_ranks_providers.dart';
 
 // In your widget:
 RealtimeRankingList(

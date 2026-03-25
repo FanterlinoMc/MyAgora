@@ -4,4 +4,4 @@
 // running `flutter pub get`. The current codebase ships with a minimal
 // mobile repository that avoids requiring `app_links` at analysis time.
 
-const bool useAppLinks = true;
+const bool useAppLinks = false;

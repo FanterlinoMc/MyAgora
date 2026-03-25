@@ -1,6 +1,6 @@
 # Agora Notification System
 
-This document describes the comprehensive real-time notification system implemented for the Myagorazorm.
+This document describes the comprehensive real-time notification system implemented for the myagorazorm.
 
 ## Overview
 
@@ -368,4 +368,4 @@ For issues or questions about the notification system:
 
 ---
 
-**Note**: This notification system is designed to work with the existing Myagorazorm and integrates seamlessly with the current order and messaging systems.
+**Note**: This notification system is designed to work with the existing myagorazorm and integrates seamlessly with the current order and messaging systems.

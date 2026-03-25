@@ -1,42 +1,61 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../providers/repository_providers.dart';
 
-// Stream provider: top_ranks for a given category
+String _normalizeFilterValue(String? value) {
+  return (value ?? '')
+      .trim()
+      .toLowerCase()
+      .replaceAll('_', ' ')
+      .replaceAll('-', ' ');
+}
+
+// Stream provider: top_ranks for a given category using Supabase
 final getTopRanksByCategoryProvider =
-    StreamProvider.family<QuerySnapshot<Map<String, dynamic>>, String?>(
-        (ref, category) {
-  final collection = FirebaseFirestore.instance.collection('top_ranks');
-  if (category == null || category.isEmpty || category == 'All') {
-    return collection.orderBy('rank').limit(10).snapshots();
-  }
-  return collection
-      .where('category', isEqualTo: category)
-      .orderBy('rank')
-      .limit(10)
-      .snapshots();
+    StreamProvider.family<List<Map<String, dynamic>>, String?>((ref, category) {
+  var stream = Supabase.instance.client.from('top_ranks').stream(primaryKey: [
+    'id'
+  ]); // Supabase stream doesn't support .where natively for complex filters in .stream()
+
+  // We filter in memory for consistency with how discovery works
+  return stream.map((data) {
+    if (category == null || category.isEmpty || category == 'All') {
+      data.sort((a, b) => (a['rank'] ?? 0).compareTo(b['rank'] ?? 0));
+      return data.take(10).toList();
+    }
+    final filtered = data
+        .where((m) => m['category'] == category)
+        .toList();
+    filtered.sort((a, b) => (a['rank'] ?? 0).compareTo(b['rank'] ?? 0));
+    return filtered.take(10).toList();
+  });
 });
 
-/// Future provider for the browsing list of stores.
-/// This separates the general browsing logic from the live top ranks stream.
+/// Future provider for the browsing list of stores using Supabase.
 final browsingStoresProvider =
     FutureProvider.family<List<Map<String, dynamic>>, String?>(
         (ref, category) async {
-  final firestore = FirebaseFirestore.instance;
-  // Use capitalized 'Stores' to match the actual Firestore collection name
-  var query = firestore.collection('Stores') as Query<Map<String, dynamic>>;
+  try {
+    final storeRepo = ref.read(storeRepositoryProvider);
+    final stores = await storeRepo.searchStores('');
 
-  if (category != null && category.isNotEmpty && category != 'All') {
-    // The StoreModel uses 'categories' as the field name.
-    query = query.where('categories', isEqualTo: category);
+    if (category != null && category.isNotEmpty && category != 'All') {
+      final requestedCategory = _normalizeFilterValue(category);
+      final filtered = stores
+          .where((s) {
+            final categories = s.categories
+                .split(',')
+                .map(_normalizeFilterValue)
+                .where((value) => value.isNotEmpty);
+            return categories.contains(requestedCategory);
+          })
+          .map((e) => e.toMap())
+          .toList();
+      return filtered;
+    }
+
+    return stores.map((e) => e.toMap()).toList();
+  } catch (e) {
+    return [];
   }
-
-  // Fetch verified or active stores first, then others
-  final snapshot = await query.limit(50).get();
-
-  return snapshot.docs.map((doc) {
-    return {
-      ...doc.data(),
-      'id': doc.id,
-    };
-  }).toList();
 });

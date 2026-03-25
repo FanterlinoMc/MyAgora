@@ -25,7 +25,6 @@ class RobustVideoPlayer extends ConsumerStatefulWidget {
   final Function(VideoPlayerController)? onControllerReady;
   final Function(String)? onError;
   final VoidCallback? onFullScreenTap;
-  final double? aspectRatio;
 
   const RobustVideoPlayer({
     super.key,
@@ -39,7 +38,6 @@ class RobustVideoPlayer extends ConsumerStatefulWidget {
     this.onControllerReady,
     this.onError,
     this.onFullScreenTap,
-    this.aspectRatio,
   });
 
   @override
@@ -76,20 +74,40 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
   @override
   void didUpdateWidget(RobustVideoPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
+
+    // Handle URL changes
     if (widget.videoUrl != oldWidget.videoUrl) {
       AppLogger.debug(
           'RobustVideoPlayer: URL changed from ${oldWidget.videoUrl} to ${widget.videoUrl}');
-      // Release old controller
-      OptimizedVideoControllerManager().releaseController(oldWidget.videoUrl);
-
-      // Clean up local reference
+      // Release old controller and clean up
       if (_controller != null) {
+        OptimizedVideoControllerManager()
+            .releaseController(oldWidget.videoUrl, _controller!);
         _controller!.removeListener(_onVideoPlayerUpdate);
         _controller = null;
       }
 
+      // Reset state for new video
+      setState(() {
+        _isInitialized = false;
+      });
+
       // Re-initialize with new URL
       _initializePlayer();
+    }
+    // Handle autoPlay property changes (crucial for feed visibility)
+    else if (widget.autoPlay && !oldWidget.autoPlay) {
+      if (_isInitialized &&
+          _controller != null &&
+          !_controller!.value.isPlaying) {
+        _controller!.play();
+      }
+    } else if (!widget.autoPlay && oldWidget.autoPlay) {
+      if (_isInitialized &&
+          _controller != null &&
+          _controller!.value.isPlaying) {
+        _controller!.pause();
+      }
     }
   }
 
@@ -101,7 +119,8 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
     // Release controller back to manager instead of disposing it directly
     if (_controller != null) {
       _controller!.removeListener(_onVideoPlayerUpdate);
-      OptimizedVideoControllerManager().releaseController(widget.videoUrl);
+      OptimizedVideoControllerManager()
+          .releaseController(widget.videoUrl, _controller!);
       _controller = null;
     }
 
@@ -307,7 +326,8 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
       // Release existing controller back to manager
       if (_controller != null) {
         _controller!.removeListener(_onVideoPlayerUpdate);
-        OptimizedVideoControllerManager().releaseController(widget.videoUrl);
+        OptimizedVideoControllerManager()
+            .releaseController(widget.videoUrl, _controller!);
         _controller = null;
       }
 
@@ -444,25 +464,27 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
   Widget build(BuildContext context) {
     super.build(context); // Required for AutomaticKeepAliveClientMixin
 
-    if (_hasError) {
-      return _buildErrorWidget();
-    }
+    // Smooth transition between aspect ratios to avoid layout snaps
+    Widget child = RepaintBoundary(
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 500),
+        child: _hasError
+            ? _buildErrorWidget()
+            : (!_isInitialized || _controller == null)
+                ? _buildLoadingWidget()
+                : _needsUserInteraction
+                    ? _buildUserInteractionWidget()
+                    : _buildVideoWidget(),
+      ),
+    );
 
-    if (!_isInitialized || _controller == null) {
-      return _buildLoadingWidget();
-    }
-
-    // Show play button if user interaction is needed (web autoplay policy)
-    if (_needsUserInteraction) {
-      return _buildUserInteractionWidget();
-    }
-
-    return _buildVideoWidget();
+    return child;
   }
 
   /// Build user interaction widget for web autoplay policy
   Widget _buildUserInteractionWidget() {
     return GestureDetector(
+      key: const ValueKey('video_interaction_state'),
       onTap: _handleUserInteraction,
       child: Container(
         color: Colors.black,
@@ -510,11 +532,8 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
 
   /// Build error widget with retry functionality
   Widget _buildErrorWidget() {
-    if (widget.errorWidget != null) {
-      return widget.errorWidget!;
-    }
-
     return Container(
+      key: const ValueKey('video_error_state'),
       color: Colors.black,
       child: Center(
         child: Column(
@@ -562,11 +581,8 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
 
   /// Build loading widget
   Widget _buildLoadingWidget() {
-    if (widget.loadingWidget != null) {
-      return widget.loadingWidget!;
-    }
-
     return VideoLoadingIndicator(
+      key: const ValueKey('video_loading_state'),
       videoUrl: widget.videoUrl,
       statusText: 'Loading video...',
       showProgress: true,
@@ -577,33 +593,44 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
 
   /// Build video widget
   Widget _buildVideoWidget() {
-    return Stack(
+    // Determine the safe aspect ratio to use
+
+    // Build the video content that fills available space while maintaining aspect ratio
+    // Use FittedBox with BoxFit.cover to ensure the video "fills the box" as requested
+    // This eliminates letterboxing during aspect ratio transitions and when constraints differ
+    Widget videoContent = SizedBox(
+      width: _controller!.value.size.width,
+      height: _controller!.value.size.height,
+      child: VideoPlayer(_controller!),
+    );
+
+    Widget content = Stack(
+      key: const ValueKey('video_content'),
       alignment: Alignment.center,
       children: [
-        // Video player with proper centering
-        Center(
-          child: AspectRatio(
-            aspectRatio: widget.aspectRatio ?? _controller!.value.aspectRatio,
-            child: VideoPlayer(_controller!),
-          ),
-        ),
+        // Video player centered with original dimensions
+        Center(child: videoContent),
 
-        // Buffering overlay
         if (_isBuffering)
-          Container(
-            color: Colors.black.withOpacity(0.3),
-            child: const Center(
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.white70),
+          Positioned.fill(
+            child: Container(
+              color: Colors.black.withOpacity(0.1),
+              child: const Center(
+                child: SizedBox(
+                  width: 30,
+                  height: 30,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor:
+                        AlwaysStoppedAnimation<Color>(Colors.white70),
+                  ),
+                ),
               ),
             ),
           ),
 
-        // Premium Controls overlay (if enabled)
         if (widget.showControls) _buildControlsOverlay(),
 
-        // Progress bar at the very bottom
         if (widget.showControls)
           Positioned(
             left: 0,
@@ -613,6 +640,8 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
           ),
       ],
     );
+
+    return content;
   }
 
   /// Build controls overlay matching the premium bubble aesthetic
@@ -774,7 +803,7 @@ class _VideoProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       height: 2,
       width: double.infinity,
       child: VideoProgressIndicator(

@@ -1,4 +1,3 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 @immutable
@@ -29,34 +28,44 @@ class CoffeeShopTable {
     this.updatedAt,
   });
 
-  factory CoffeeShopTable.fromMap(Map<String, dynamic> map) => CoffeeShopTable(
-        id: map['id'] as String,
-        storeId: map['storeId'] as String,
-        tableNumber: map['tableNumber'] as String,
-        capacity: map['capacity'] as int?,
-        status: map['status'] as String? ?? 'available',
-        location: map['location'] as String?,
-        notes: map['notes'] as String?,
-        qrCodeUrl: map['qrCodeUrl'] as String?,
-        activeOrderId: map['activeOrderId'] as String?,
-        createdAt: (map['createdAt'] as Timestamp).toDate(),
-        updatedAt: map['updatedAt'] != null
-            ? (map['updatedAt'] as Timestamp).toDate()
-            : null,
-      );
+  factory CoffeeShopTable.fromMap(Map<String, dynamic> map) {
+    DateTime parseDate(dynamic value) {
+      if (value == null) return DateTime.now();
+      if (value is DateTime) return value;
+      if (value is String) return DateTime.tryParse(value) ?? DateTime.now();
+      return DateTime.now();
+    }
+
+    return CoffeeShopTable(
+      id: map['id']?.toString() ?? '',
+      storeId: (map['store_id'] ?? map['storeId'])?.toString() ?? '',
+      tableNumber: (map['table_number'] ?? map['tableNumber'])?.toString() ?? '1',
+      capacity: map['capacity'] is num ? (map['capacity'] as num).toInt() : null,
+      status: map['status']?.toString() ?? 'available',
+      location: map['location']?.toString() ?? (map['metadata'] as Map?)?['location']?.toString(),
+      notes: map['notes']?.toString() ?? (map['metadata'] as Map?)?['notes']?.toString(),
+      qrCodeUrl: (map['qr_code'] ?? map['qrCodeUrl'])?.toString(),
+      activeOrderId: (map['active_order_id'] ?? map['activeOrderId'])?.toString(),
+      createdAt: parseDate(map['created_at'] ?? map['createdAt']),
+      updatedAt: map['updated_at'] != null || map['updatedAt'] != null 
+          ? parseDate(map['updated_at'] ?? map['updatedAt'])
+          : null,
+    );
+  }
 
   Map<String, dynamic> toMap() => {
         'id': id,
-        'storeId': storeId,
-        'tableNumber': tableNumber,
+        'store_id': storeId,
+        'table_number': tableNumber,
         'capacity': capacity,
         'status': status,
-        'location': location,
-        'notes': notes,
-        'qrCodeUrl': qrCodeUrl,
-        'activeOrderId': activeOrderId,
-        'createdAt': Timestamp.fromDate(createdAt),
-        'updatedAt': updatedAt != null ? Timestamp.fromDate(updatedAt!) : null,
+        'qr_code': qrCodeUrl,
+        'metadata': {
+          if (location != null) 'location': location,
+          if (notes != null) 'notes': notes,
+        },
+        'created_at': createdAt.toIso8601String(),
+        'updated_at': updatedAt?.toIso8601String(),
       };
 
   CoffeeShopTable copyWith({

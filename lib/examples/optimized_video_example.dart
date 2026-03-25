@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../helpers/app_logger.dart';
 import '../providers/video_optimization_providers.dart' as video_providers;
 import '../services/cdn_integration_service.dart';
 import '../services/network_handling_service.dart';
@@ -134,17 +135,14 @@ class _OptimizedVideoExampleState extends ConsumerState<OptimizedVideoExample> {
     try {
       setState(() => _isLoading = true);
 
-      // Convert to DocumentSnapshot format for prefetch service
-      final documents = videoUrls.asMap().entries.map((entry) {
-        final index = entry.key;
-        final url = entry.value;
-        // For now, skip prefetching to avoid DocumentSnapshot complexity
-        // TODO: Implement proper DocumentSnapshot creation
-        throw UnimplementedError('DocumentSnapshot creation not implemented');
-      }).toList();
-
-      // Batch prefetch
-      await _prefetchService.prefetchPostVideos(documents, 0);
+      for (final videoUrl in videoUrls) {
+        final optimizedUrl = await _cdnService.getOptimizedVideoUrl(
+          videoUrl,
+          enableCompression: true,
+          quality: 'auto',
+        );
+        await _cacheService.preFetchVideo(optimizedUrl);
+      }
 
       setState(() => _isLoading = false);
     } catch (e) {
@@ -506,12 +504,12 @@ class OptimizedVideoPlayerExample extends ConsumerWidget {
       onControllerReady: (controller) {
         // Handle controller ready
         // Store controller reference
-        print('Video controller ready: ${controller.dataSource}');
+        AppLogger.debug('Video controller ready: ${controller.dataSource}');
       },
       onError: (error) {
         // Handle video error
         // Handle video error
-        print('Video error: $error');
+        AppLogger.error('Video error: $error');
       },
     );
   }

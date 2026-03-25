@@ -1,0 +1,369 @@
+import 'dart:math';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../helpers/app_logger.dart';
+import '../../../../Models/store.dart';
+import '../db_service.dart';
+
+/// Repository for store operations
+class StoreRepository {
+  final SupabaseDBService _dbService = SupabaseDBService();
+
+  static const String _storesTable = 'stores';
+
+  /// Create a new store
+  Future<StoreModel> createStore(StoreModel store) async {
+    try {
+      AppLogger.info('Creating store: ${store.id} for owner: ${store.ownerId}');
+      final data = store.toMap();
+
+      final result = await _dbService.insert(table: _storesTable, data: data);
+      AppLogger.info('Store created successfully: ${store.id}');
+
+      return result != null ? StoreModel.fromMap(result) : store;
+    } catch (e) {
+      AppLogger.error('Failed to create store: $e');
+      rethrow;
+    }
+  }
+
+  /// Get store by ID
+  Future<StoreModel?> getStoreById(String storeId) async {
+    if (storeId.isEmpty) return null;
+    if (!_isValidUuid(storeId)) {
+      AppLogger.debug(
+          'getStoreById: "$storeId" is not a valid UUID — skipping query.');
+      return null;
+    }
+    try {
+      AppLogger.debug('Fetching store: $storeId');
+
+      final results = await _dbService.select(
+        table: _storesTable,
+        filters: {'id': storeId},
+        limit: 1,
+      );
+
+      return results.isNotEmpty ? StoreModel.fromMap(results.first) : null;
+    } catch (e) {
+      AppLogger.error('Failed to fetch store: $e');
+      rethrow;
+    }
+  }
+
+  /// Get stores by owner
+  Future<List<StoreModel>> getOwnerStores(String ownerId) async {
+    if (ownerId.isEmpty) return [];
+
+    // Guard: Supabase owner_id column is UUID-typed; a Firebase UID (non-UUID)
+    // will cause a 22P02 error. Return empty rather than crash.
+    if (!_isValidUuid(ownerId)) {
+      AppLogger.debug(
+        'getOwnerStores: "$ownerId" is not a valid UUID — skipping query. '
+        'This may be a legacy Firebase UID stored in cache. '
+        'Please sign out and sign in with Supabase to refresh.',
+      );
+      return [];
+    }
+
+    try {
+      AppLogger.debug('Fetching stores for owner: $ownerId');
+
+      final results = await _dbService.select(
+        table: _storesTable,
+        filters: {'owner_id': ownerId, 'is_active': true},
+      );
+
+      return results.map((m) => StoreModel.fromMap(m)).toList();
+    } catch (e) {
+      AppLogger.error('Failed to fetch owner stores: $e');
+      rethrow;
+    }
+  }
+
+  /// Returns true if [value] is a valid UUID (v1–v5 or any 8-4-4-4-12 format)
+  static bool _isValidUuid(String value) {
+    const uuidPattern =
+        r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+    return RegExp(uuidPattern).hasMatch(value);
+  }
+
+  /// Stream stores by owner
+  Stream<List<StoreModel>> streamOwnerStores(String ownerId) {
+    if (ownerId.isEmpty) return Stream.value([]);
+    return Supabase.instance.client
+        .from(_storesTable)
+        .stream(primaryKey: ['id'])
+        .eq('owner_id', ownerId)
+        .map((data) => data.map((m) => StoreModel.fromMap(m)).toList());
+  }
+
+  /// Get stores by category
+  Future<List<StoreModel>> getStoresByCategory(String category) async {
+    try {
+      AppLogger.debug('Fetching stores in category: $category');
+
+      final results = await _dbService.select(
+        table: _storesTable,
+        filters: {'category': category, 'is_active': true},
+      );
+
+      return results.map((m) => StoreModel.fromMap(m)).toList();
+    } catch (e) {
+      AppLogger.error('Failed to fetch stores by category: $e');
+      rethrow;
+    }
+  }
+
+  /// Get stores by location (simple distance-based)
+  Future<List<StoreModel>> getStoresNearby({
+    required double latitude,
+    required double longitude,
+    double radiusKm = 10.0,
+    String? category,
+  }) async {
+    try {
+      AppLogger.debug('Fetching stores near $latitude, $longitude');
+
+      // This would ideally use PostGIS for accurate distance calculation
+      // For now, returning all active stores sorted by proximity
+      final results = await _dbService.select(
+        table: _storesTable,
+        filters: {'is_active': true},
+      );
+
+      // Simple distance calculation (Haversine formula)
+      final nearby = results
+          .where((store) {
+            final storeLat = (store['latitude'] as num?)?.toDouble();
+            final storeLon = (store['longitude'] as num?)?.toDouble();
+            if (storeLat == null || storeLon == null) {
+              return false;
+            }
+
+            if (category != null &&
+                category != 'All' &&
+                category != 'all' &&
+                !(store['category']?.toString().toLowerCase().contains(
+                          category.toLowerCase(),
+                        ) ??
+                    false)) {
+              return false;
+            }
+
+            final distance =
+                _calculateDistance(latitude, longitude, storeLat, storeLon);
+            return distance <= radiusKm;
+          })
+          .map((m) => StoreModel.fromMap(m))
+          .toList()
+        ..sort((left, right) {
+          final leftDistance = _calculateDistance(
+            latitude,
+            longitude,
+            left.latitude,
+            left.longitude,
+          );
+          final rightDistance = _calculateDistance(
+            latitude,
+            longitude,
+            right.latitude,
+            right.longitude,
+          );
+          return leftDistance.compareTo(rightDistance);
+        });
+
+      return nearby;
+    } catch (e) {
+      AppLogger.error('Failed to fetch nearby stores: $e');
+      rethrow;
+    }
+  }
+
+  /// Search stores using server-side filtering
+  Future<List<StoreModel>> searchStores(String query) async {
+    try {
+      AppLogger.debug('Searching stores for: $query');
+
+      final client = Supabase.instance.client;
+      var request = client.from(_storesTable).select();
+
+      if (query.isNotEmpty) {
+        request = request
+            .or('business_name.ilike.%$query%,description.ilike.%$query%');
+      }
+
+      final results = await request.limit(50);
+      return (results as List).map((m) => StoreModel.fromMap(m)).toList();
+    } catch (e) {
+      AppLogger.error('Failed to search stores: $e');
+      return [];
+    }
+  }
+
+  /// Get stores within a bounding box (efficient for Maps)
+  Future<List<StoreModel>> getStoresInBounds({
+    required double north,
+    required double south,
+    required double east,
+    required double west,
+    String? category,
+    int limit = 100,
+  }) async {
+    try {
+      AppLogger.debug(
+          'Fetching stores in bounds: N=$north, S=$south, E=$east, W=$west');
+
+      final client = Supabase.instance.client;
+      dynamic request = client
+          .from(_storesTable)
+          .select()
+          .gte('latitude', south)
+          .lte('latitude', north)
+          .gte('longitude', west)
+          .lte('longitude', east)
+          .eq('is_active', true);
+
+      if (category != null && category != 'All' && category != 'all') {
+        request = request.ilike('category', '%$category%');
+      }
+
+      final results = await request.limit(limit);
+      return (results as List).map((m) => StoreModel.fromMap(m)).toList();
+    } catch (e) {
+      AppLogger.error('Failed to fetch stores in bounds: $e');
+      return [];
+    }
+  }
+
+  /// Update store details
+  Future<void> updateStore(StoreModel store) async {
+    try {
+      AppLogger.info('Updating store: ${store.id}');
+      final updates = store.toMap();
+
+      await _dbService.update(
+        table: _storesTable,
+        data: updates,
+        filters: {'id': store.id},
+        returnData: false,
+      );
+
+      AppLogger.info('Store updated: ${store.id}');
+    } catch (e) {
+      AppLogger.error('Failed to update store: $e');
+      rethrow;
+    }
+  }
+
+  /// Update store rating
+  Future<void> updateStoreRating({
+    required String storeId,
+    required double newRating,
+    required int reviewCount,
+  }) async {
+    if (storeId.isEmpty) return;
+    try {
+      AppLogger.info('Updating rating for store: $storeId');
+
+      await _dbService.update(
+        table: _storesTable,
+        data: {
+          'rating': newRating,
+          'review_count': reviewCount,
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        filters: {'id': storeId},
+        returnData: false,
+      );
+
+      AppLogger.info('Store rating updated: $storeId');
+    } catch (e) {
+      AppLogger.error('Failed to update store rating: $e');
+      rethrow;
+    }
+  }
+
+  /// Deactivate store
+  Future<void> deactivateStore(String storeId) async {
+    if (storeId.isEmpty) return;
+    try {
+      AppLogger.info('Deactivating store: $storeId');
+
+      await _dbService.update(
+        table: _storesTable,
+        data: {
+          'is_active': false,
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        filters: {'id': storeId},
+        returnData: false,
+      );
+
+      AppLogger.info('Store deactivated: $storeId');
+    } catch (e) {
+      AppLogger.error('Failed to deactivate store: $e');
+      rethrow;
+    }
+  }
+
+  /// Delete a store permanently.
+  Future<void> deleteStore(String storeId) async {
+    if (storeId.isEmpty) return;
+    try {
+      AppLogger.info('Deleting store: $storeId');
+      await _dbService.delete(
+        table: _storesTable,
+        filters: {'id': storeId},
+      );
+      AppLogger.info('Store deleted: $storeId');
+    } catch (e) {
+      AppLogger.error('Failed to delete store: $e');
+      rethrow;
+    }
+  }
+
+  /// Get all stores (paginated)
+  Future<List<StoreModel>> getAllStores({
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    try {
+      AppLogger.debug('Fetching all stores');
+
+      final results = await _dbService.select(
+        table: _storesTable,
+        filters: {'is_active': true},
+        limit: limit,
+        offset: offset,
+      );
+
+      return results.map((m) => StoreModel.fromMap(m)).toList();
+    } catch (e) {
+      AppLogger.error('Failed to fetch all stores: $e');
+      rethrow;
+    }
+  }
+
+  /// Calculate distance between two coordinates (Haversine formula)
+  double _calculateDistance(
+      double lat1, double lon1, double lat2, double lon2) {
+    const earthRadiusKm = 6371.0;
+
+    final dLat = _toRadians(lat2 - lat1);
+    final dLon = _toRadians(lon2 - lon1);
+
+    final a = (sin(dLat / 2) * sin(dLat / 2)) +
+        (cos(_toRadians(lat1)) *
+            cos(_toRadians(lat2)) *
+            sin(dLon / 2) *
+            sin(dLon / 2));
+
+    final c = 2 * atan2(sqrt(a), sqrt(1 - a));
+
+    return earthRadiusKm * c;
+  }
+
+  double _toRadians(double degrees) {
+    return degrees * (3.14159265359 / 180);
+  }
+}

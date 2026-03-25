@@ -1,294 +1,259 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart' hide Order;
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../Models/product.dart';
+import '../services/supabase/database/db_service.dart';
+import '../services/supabase/database/repositories/analytics_repository.dart';
+import '../services/supabase/database/repositories/order_repository.dart';
+import '../services/supabase/database/repositories/product_repository.dart';
 import 'analytics_dashboard.dart';
-import 'firestore_structure_v2.dart';
 import 'models.dart';
-import 'servicestable_service.dart';
 import 'table_models.dart';
 
 class CoffeeShopService {
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
-  final FirebaseAuth _auth = FirebaseAuth.instance;
+  CoffeeShopService();
+
+  final _db = SupabaseDBService();
+  final _orders = OrderRepository();
+  final _products = ProductRepository();
+  final _analytics = AnalyticsRepository();
+  final _client = Supabase.instance.client;
   final _uuid = const Uuid();
 
-  /// Helper to wrap streams and catch errors, returning empty list on error
-  Stream<List<MenuCategory>> _safeCategoriesStream(
-      Stream<List<MenuCategory>> Function() streamBuilder) {
-    return Stream<List<MenuCategory>>.multi((controller) {
-      try {
-        final stream = streamBuilder();
-        stream.listen(
-          (categories) => controller.add(categories),
-          onError: (error, stackTrace) {
-            debugPrint('Stream error in categories: $error');
-            debugPrint('Stack trace: $stackTrace');
-            controller.add(<MenuCategory>[]);
-          },
-          onDone: () => controller.close(),
-        );
-      } catch (e) {
-        debugPrint('Exception creating categories stream: $e');
-        controller.add(<MenuCategory>[]);
-        controller.close();
-      }
-    });
+  static const _storesTable = 'stores';
+  static const _productsTable = 'products';
+  static const _inStoreProductsTable = 'in_store_products';
+  static const _cartItemsTable = 'cart_items';
+  static const _ordersTable = 'orders';
+  static const _orderItemsTable = 'order_items';
+  static const _tablesTable = 'tables';
+  static const _tableOrdersTable = 'table_orders';
+  static const _userOrdersTable = 'user_orders';
+  static const _storeOrdersTable = 'store_orders';
+
+  bool _blank(String? value) => value == null || value.trim().isEmpty;
+  bool _isRlsWriteError(Object error) =>
+      error is PostgrestException &&
+      (error.code == '42501' ||
+          error.message.toLowerCase().contains('row-level security'));
+  bool _isOrderItemsRlsError(Object error) {
+    final message = error.toString().toLowerCase();
+    return _isRlsWriteError(error) && message.contains('order_items');
   }
 
-  /// Helper to wrap streams and catch errors, returning empty list on error
-  Stream<List<MenuItem>> _safeMenuItemsStream(
-      Stream<List<MenuItem>> Function() streamBuilder) {
-    return Stream<List<MenuItem>>.multi((controller) {
-      try {
-        final stream = streamBuilder();
-        stream.listen(
-          (items) => controller.add(items),
-          onError: (error, stackTrace) {
-            debugPrint('Stream error in menu items: $error');
-            debugPrint('Stack trace: $stackTrace');
-            controller.add(<MenuItem>[]);
-          },
-          onDone: () => controller.close(),
-        );
-      } catch (e) {
-        debugPrint('Exception creating menu items stream: $e');
-        controller.add(<MenuItem>[]);
-        controller.close();
-      }
-    });
+  Future<CoffeeShop?> getStore(String storeId) async {
+    if (_blank(storeId)) return null;
+    final row = await _db.selectOne(table: _storesTable, id: storeId);
+    return row == null ? null : _mapStore(row);
   }
 
-  // ==================== STORE OPERATIONS ====================
   Stream<CoffeeShop?> getStoreStream(String storeId) {
-    return CoffeeShopFirestore.storeDoc(storeId).snapshots().map((snapshot) {
-      if (!snapshot.exists) return null;
-      final data = snapshot.data() as Map<String, dynamic>?;
-      if (data == null) return null;
-      return CoffeeShop.fromMap({'id': snapshot.id, ...data});
+    if (_blank(storeId)) return Stream.value(null);
+    return _client.from(_storesTable).stream(primaryKey: const ['id']).map((
+      rows,
+    ) {
+      final match = rows.cast<Map<String, dynamic>?>().firstWhere(
+        (row) => row?['id']?.toString() == storeId,
+        orElse: () => null,
+      );
+      return match == null ? null : _mapStore(match);
     });
   }
 
-  // ==================== MENU OPERATIONS ====================
+  Future<List<MenuCategory>> getCategories(String storeId) async {
+    final items = await getMenuItems(storeId);
+    final names = await _resolveCategoryNames(storeId, items);
+    return [
+      for (var i = 0; i < names.length; i++)
+        MenuCategory(
+          id: names[i],
+          storeId: storeId,
+          name: names[i],
+          order: i,
+        ),
+    ];
+  }
+
   Stream<List<MenuCategory>> getCategoriesStream(String storeId) {
-    if (storeId.trim().isEmpty) {
-      return Stream.value([]);
-    }
-    return _safeCategoriesStream(() {
-      // Get unique productTypes from products collection
-      return CoffeeShopFirestore.productsByStore(storeId)
-          .snapshots()
-          .map((snapshot) {
-        if (snapshot.docs.isEmpty) return <MenuCategory>[];
-
-        // Extract unique productTypes
-        final productTypes = <String>{};
-        for (final doc in snapshot.docs) {
-          final data = doc.data() as Map<String, dynamic>? ?? {};
-          final productType = data['productType'] as String?;
-          if (productType != null && productType.isNotEmpty) {
-            productTypes.add(productType);
-          }
-        }
-
-        // Convert to MenuCategory list
-        final categories = productTypes.map((type) {
-          return MenuCategory(
-            id: type,
+    return getMenuItemsStream(storeId).asyncMap((items) async {
+      final names = await _resolveCategoryNames(storeId, items);
+      return [
+        for (var i = 0; i < names.length; i++)
+          MenuCategory(
+            id: names[i],
             storeId: storeId,
-            name: type,
-            description: null,
-            order: 0,
-            icon: null,
-            isActive: true,
-          );
-        }).toList();
-
-        categories.sort((a, b) => a.name.compareTo(b.name));
-        return categories;
-      });
+            name: names[i],
+            order: i,
+          ),
+      ];
     });
+  }
+
+  Future<List<MenuItem>> getMenuItems(String storeId) async {
+    if (_blank(storeId)) return [];
+    final visible = await _loadVisibleMenuProducts(storeId);
+    return [
+      for (var i = 0; i < visible.length; i++) _toMenuItem(visible[i], i),
+    ];
   }
 
   Stream<List<MenuItem>> getMenuItemsStream(String storeId) {
-    if (storeId.trim().isEmpty) {
-      return Stream.value([]);
-    }
-    return _safeMenuItemsStream(() {
-      // Fetch from product collection instead of menu_items
-      return CoffeeShopFirestore.productsByStore(storeId)
-          .snapshots()
-          .map((snapshot) {
-        if (snapshot.docs.isEmpty) return <MenuItem>[];
-        final items = snapshot.docs
-            .map((doc) {
-              try {
-                final data = doc.data() as Map<String, dynamic>? ?? {};
-                if (data.isEmpty) return null;
+    if (_blank(storeId)) return Stream.value(const <MenuItem>[]);
+    return _client
+        .from(_inStoreProductsTable)
+        .stream(primaryKey: const ['id'])
+        .asyncMap((rows) async {
+          final products = List<Map<String, dynamic>>.from(rows)
+              .where((row) => _storeIdFromRow(row) == storeId)
+              .map(ProductModel.fromMap)
+              .toList();
+          if (products.isEmpty) {
+            return _loadVisibleMenuProducts(storeId);
+          }
+          return _visibleProducts(products);
+        })
+        .map((products) {
+          return [
+            for (var i = 0; i < products.length; i++)
+              _toMenuItem(products[i], i),
+          ];
+        });
+  }
 
-                // Convert ProductModel to MenuItem (matching fashion store structure)
-                return MenuItem.fromMap({
-                  'productId': data['productId'] as String? ?? doc.id,
-                  'id': data['productId'] as String? ?? doc.id,
-                  ...data, // Include all ProductModel fields
-                });
-              } catch (e) {
-                // Skip invalid documents
-                debugPrint('Error parsing product ${doc.id}: $e');
-                return null;
-              }
-            })
-            .whereType<MenuItem>()
-            .toList();
-        // Sort by name if no order field
-        items.sort((a, b) => a.name.compareTo(b.name));
-        return items;
-      });
-    });
+  Future<List<MenuItem>> getMenuItemsByCategory(
+    String storeId,
+    String categoryId,
+  ) async {
+    final items = await getMenuItems(storeId);
+    final normalized = categoryId.trim().toLowerCase();
+    if (normalized.isEmpty) return items;
+    return items
+        .where((item) => item.categoryId.trim().toLowerCase() == normalized)
+        .toList();
   }
 
   Stream<List<MenuItem>> getMenuItemsByCategoryStream(
-      String storeId, String categoryId) {
-    if (storeId.trim().isEmpty || categoryId.trim().isEmpty) {
-      return Stream.value([]);
-    }
-    return _safeMenuItemsStream(() {
-      // Fetch from product collection filtered by productType (category)
-      return CoffeeShopFirestore.productsByStore(storeId)
-          .where('productType', isEqualTo: categoryId)
-          .snapshots()
-          .map((snapshot) {
-        if (snapshot.docs.isEmpty) return <MenuItem>[];
-        final items = snapshot.docs
-            .map((doc) {
-              try {
-                final data = doc.data() as Map<String, dynamic>? ?? {};
-                if (data.isEmpty) return null;
-
-                // Convert ProductModel to MenuItem (matching fashion store structure)
-                return MenuItem.fromMap({
-                  'productId': data['productId'] as String? ?? doc.id,
-                  'id': data['productId'] as String? ?? doc.id,
-                  'categoryId': categoryId, // Use the filtered categoryId
-                  ...data, // Include all ProductModel fields
-                });
-              } catch (e) {
-                // Skip invalid documents
-                debugPrint('Error parsing product ${doc.id}: $e');
-                return null;
-              }
-            })
-            .whereType<MenuItem>()
-            .toList();
-        items.sort((a, b) => a.name.compareTo(b.name));
-        return items;
-      });
-    });
-  }
-
-  // ==================== CART OPERATIONS ====================
-  Future<void> saveCart({
-    required String storeId,
-    required String tableId,
-    required String userId,
-    required List<CartItem> items,
-  }) async {
-    final cartId = CoffeeShopFirestore.generateCartId(storeId, tableId, userId);
-
-    await CoffeeShopFirestore.cartDoc(cartId).set({
-      'storeId': storeId,
-      'tableId': tableId,
-      'userId': userId,
-      'items': items.map((item) => item.toMap()).toList(),
-      'total': items.fold(0.0, (sum, item) => sum + item.total),
-      'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
-  }
-
-  Stream<List<CartItem>> getCartStream(
-      String storeId, String tableId, String userId) {
-    final cartId = CoffeeShopFirestore.generateCartId(storeId, tableId, userId);
-
-    return CoffeeShopFirestore.cartDoc(cartId).snapshots().map((snapshot) {
-      if (!snapshot.exists || snapshot.data() == null) return [];
-
-      final data = snapshot.data() as Map<String, dynamic>? ?? {};
-      final items = data['items'] as List<dynamic>? ?? [];
+    String storeId,
+    String categoryId,
+  ) {
+    final normalized = categoryId.trim().toLowerCase();
+    return getMenuItemsStream(storeId).map((items) {
+      if (normalized.isEmpty) return items;
       return items
-          .map((item) {
-            try {
-              return CartItem.fromMap(item as Map<String, dynamic>);
-            } catch (e) {
-              debugPrint('Error parsing cart item: $e');
-              return null;
-            }
-          })
-          .whereType<CartItem>()
+          .where((item) => item.categoryId.trim().toLowerCase() == normalized)
           .toList();
     });
   }
 
-  Future<void> addItemToCart({
+  Future<bool> addItemToCart({
     required String storeId,
     required String tableId,
     required String userId,
     required CartItem item,
   }) async {
-    final cartId = CoffeeShopFirestore.generateCartId(storeId, tableId, userId);
-    final cartDoc = CoffeeShopFirestore.cartDoc(cartId);
-    final cartData = await cartDoc.get();
+    if (_blank(storeId) || _blank(tableId) || _blank(userId)) return false;
 
-    List<CartItem> items = [];
-    if (cartData.exists && cartData.data() != null) {
-      final data = cartData.data() as Map<String, dynamic>;
-      final existingItems = data['items'] as List<dynamic>? ?? [];
-      items = existingItems
-          .map((i) => CartItem.fromMap(i as Map<String, dynamic>))
-          .toList();
-    }
+    final existing = await _loadCartRows(
+      storeId: storeId,
+      tableId: tableId,
+      userId: userId,
+    );
+    final duplicate = existing.cast<Map<String, dynamic>?>().firstWhere(
+      (row) =>
+          row != null &&
+          row['product_id']?.toString() == item.menuItemId &&
+          mapEquals(
+            _stringMap(_metadata(row)['customizations']),
+            item.customizations,
+          ),
+      orElse: () => null,
+    );
 
-    // Check if item already exists
-    final existingIndex =
-        items.indexWhere((existing) => existing.menuItemId == item.menuItemId);
-    if (existingIndex != -1) {
-      // Update quantity
-      final existing = items[existingIndex];
-      items[existingIndex] = existing.copyWith(
-        quantity: existing.quantity + item.quantity,
-        total: existing.basePrice * (existing.quantity + item.quantity),
+    if (duplicate != null) {
+      await _db.update(
+        table: _cartItemsTable,
+        data: {
+          'quantity': _int(duplicate['quantity'], 1) + item.quantity,
+          'price': item.basePrice,
+          'metadata': {
+            ..._metadata(duplicate),
+            'table_id': tableId,
+            'customizations': item.customizations ?? const <String, String>{},
+          },
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        },
+        filters: {'id': duplicate['id']},
+        returnData: false,
       );
-    } else {
-      items.add(item);
+      return true;
     }
 
-    await saveCart(
-        storeId: storeId, tableId: tableId, userId: userId, items: items);
+    await _db.insert(
+      table: _cartItemsTable,
+      data: {
+        'id': _blank(item.cartItemId) ? _uuid.v4() : item.cartItemId,
+        'user_id': userId,
+        'store_id': storeId,
+        'product_id': item.menuItemId,
+        'quantity': item.quantity,
+        'price': item.basePrice,
+        'metadata': {
+          'table_id': tableId,
+          'customizations': item.customizations ?? const <String, String>{},
+          'source': 'pos_in_store',
+        },
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      returnData: false,
+    );
+    return true;
   }
 
-  Future<void> removeItemFromCart({
-    required String storeId,
-    required String tableId,
-    required String userId,
-    required String cartItemId,
-  }) async {
-    final cartId = CoffeeShopFirestore.generateCartId(storeId, tableId, userId);
-    final cartDoc = CoffeeShopFirestore.cartDoc(cartId);
-    final cartData = await cartDoc.get();
+  Future<List<CartItem>> getCartItems(
+    String storeId,
+    String tableId,
+    String userId,
+  ) async {
+    final rows = await _loadCartRows(
+      storeId: storeId,
+      tableId: tableId,
+      userId: userId,
+    );
+    final items = <CartItem>[];
+    for (final row in rows) {
+      items.add(await _cartItemFromRow(row, tableId));
+    }
+    return items;
+  }
 
-    if (!cartData.exists || cartData.data() == null) return;
-
-    final data = cartData.data() as Map<String, dynamic>;
-    final items = (data['items'] as List<dynamic>? ?? [])
-        .map((i) => CartItem.fromMap(i as Map<String, dynamic>))
-        .where((item) => item.cartItemId != cartItemId)
-        .toList();
-
-    await saveCart(
-        storeId: storeId, tableId: tableId, userId: userId, items: items);
+  Stream<List<CartItem>> getCartStream(
+    String storeId,
+    String tableId,
+    String userId,
+  ) {
+    if (_blank(storeId) || _blank(tableId) || _blank(userId)) {
+      return Stream.value(const <CartItem>[]);
+    }
+    return _client
+        .from(_cartItemsTable)
+        .stream(primaryKey: const ['id'])
+        .asyncMap((rows) async {
+          final filtered = List<Map<String, dynamic>>.from(rows)
+              .where((row) => row['user_id']?.toString() == userId)
+              .where((row) => row['store_id']?.toString() == storeId)
+              .where((row) => _tableIdFromCartRow(row) == tableId)
+              .toList()
+            ..sort((a, b) => _date(b['updated_at']).compareTo(_date(a['updated_at'])));
+          final items = <CartItem>[];
+          for (final row in filtered) {
+            items.add(await _cartItemFromRow(row, tableId));
+          }
+          return items;
+        });
   }
 
   Future<void> updateCartItemQuantity({
@@ -298,6 +263,7 @@ class CoffeeShopService {
     required String cartItemId,
     required int quantity,
   }) async {
+    if (_blank(cartItemId)) return;
     if (quantity <= 0) {
       await removeItemFromCart(
         storeId: storeId,
@@ -307,502 +273,820 @@ class CoffeeShopService {
       );
       return;
     }
-
-    final cartId = CoffeeShopFirestore.generateCartId(storeId, tableId, userId);
-    final cartDoc = CoffeeShopFirestore.cartDoc(cartId);
-    final cartData = await cartDoc.get();
-
-    if (!cartData.exists || cartData.data() == null) return;
-
-    final data = cartData.data() as Map<String, dynamic>;
-    final items = (data['items'] as List<dynamic>? ?? [])
-        .map((i) => CartItem.fromMap(i as Map<String, dynamic>))
-        .map((item) {
-      if (item.cartItemId == cartItemId) {
-        return item.copyWith(
-          quantity: quantity,
-          total: item.basePrice * quantity,
-        );
-      }
-      return item;
-    }).toList();
-
-    await saveCart(
-        storeId: storeId, tableId: tableId, userId: userId, items: items);
+    await _db.update(
+      table: _cartItemsTable,
+      data: {
+        'quantity': quantity,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      filters: {'id': cartItemId},
+      returnData: false,
+    );
   }
 
-  // ==================== ORDER OPERATIONS ====================
+  Future<void> removeItemFromCart({
+    required String storeId,
+    required String tableId,
+    required String userId,
+    required String cartItemId,
+  }) async {
+    if (_blank(cartItemId)) return;
+    await _db.delete(table: _cartItemsTable, filters: {'id': cartItemId});
+  }
+
+  Future<void> saveCart({
+    required String storeId,
+    required String tableId,
+    required String userId,
+    required List<CartItem> items,
+    String? customerName,
+    dynamic notes,
+    String? existingOrderId,
+  }) async {
+    final current = await _loadCartRows(
+      storeId: storeId,
+      tableId: tableId,
+      userId: userId,
+    );
+
+    if (items.isEmpty) {
+      for (final row in current) {
+        final id = row['id']?.toString();
+        if (!_blank(id)) {
+          await _db.delete(table: _cartItemsTable, filters: {'id': id!});
+        }
+      }
+      return;
+    }
+
+    final keepIds = <String>{};
+    for (final item in items) {
+      final cartId = _blank(item.cartItemId) ? _uuid.v4() : item.cartItemId;
+      keepIds.add(cartId);
+      await _db.upsert(
+        table: _cartItemsTable,
+        data: {
+          'id': cartId,
+          'user_id': userId,
+          'store_id': storeId,
+          'product_id': item.menuItemId,
+          'quantity': item.quantity,
+          'price': item.basePrice,
+          'metadata': {
+            'table_id': tableId,
+            'customizations': item.customizations ?? const <String, String>{},
+            if (!_blank(customerName)) 'customer_name': customerName,
+            if (notes != null && notes.toString().trim().isNotEmpty)
+              'notes': notes.toString().trim(),
+            if (!_blank(existingOrderId)) 'existing_order_id': existingOrderId,
+          },
+          'created_at': item.createdAt.toUtc().toIso8601String(),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        },
+        onConflict: 'id',
+        returnData: false,
+      );
+    }
+
+    for (final row in current) {
+      final id = row['id']?.toString();
+      if (!_blank(id) && !keepIds.contains(id)) {
+        await _db.delete(table: _cartItemsTable, filters: {'id': id!});
+      }
+    }
+  }
+
   Future<String> createOrder({
     required String storeId,
     required String tableId,
     required String userId,
     required List<CartItem> items,
     String? customerName,
-    String? notes,
+    dynamic notes,
     String? existingOrderId,
   }) async {
-    // If an existing reserved orderId is provided, use it instead of creating a new doc
-    final orderDocRef = existingOrderId != null && existingOrderId.isNotEmpty
-        ? CoffeeShopFirestore.orderDoc(existingOrderId)
-        : CoffeeShopFirestore.ordersCollection().doc();
-    final orderId = orderDocRef.id;
-    final total = items.fold(0.0, (sum, item) => sum + (item.total));
-
-    final order = {
+    final orderId = !_blank(existingOrderId) ? existingOrderId! : _uuid.v4();
+    final existing = await _orders.getOrderById(orderId);
+    final metadata = _metadata(existing);
+    final payloadItems = items.map(_orderItemPayload).toList();
+    final total = items.fold<double>(0.0, (sum, item) => sum + item.total);
+    final status = _activeStatus(existing?['status']?.toString())
+        ? _normalizeStatus(existing?['status']?.toString())
+        : 'pending';
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    final orderData = <String, dynamic>{
       'id': orderId,
-      'storeId': storeId,
-      'tableId': tableId,
-      'userId': userId,
-      if (customerName != null && customerName.isNotEmpty)
-        'customerName': customerName,
-      'items': items.map((item) => item.toMap()).toList(),
-      'total': total,
-      'notes': notes,
-      'status': 'pending',
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
+      'user_id': userId,
+      'store_id': storeId,
+      'order_number': existing?['order_number']?.toString().trim().isNotEmpty ==
+              true
+          ? existing!['order_number']
+          : 'IN-${orderId.substring(0, 8).toUpperCase()}',
+      'status': status,
+      'total_price': total,
+      'items': payloadItems,
+      'delivery_address': '',
+      'notes':
+          notes?.toString().trim() ?? existing?['notes']?.toString() ?? '',
+      'order_type': 'in_store',
+      'payment_method': existing?['payment_method']?.toString() ?? 'cash',
+      'metadata': {
+        ...metadata,
+        'table_id': tableId,
+        'item_count': items.length,
+        if (!_blank(customerName))
+          'customer_name': customerName!.trim()
+        else if (!_blank(metadata['customer_name']?.toString()))
+          'customer_name': metadata['customer_name'].toString(),
+        'source': 'pos_in_store',
+      },
+      if (existing == null) 'created_at': nowIso,
+      'updated_at': nowIso,
     };
 
-    // Use store-scoped table document reference instead of global uid-based helper
-    final tableDocRef =
-        CoffeeShopFirestore.storeDoc(storeId).collection('Tables').doc(tableId);
-
-    // Perform an atomic transaction: create/update the order and mark the table occupied
-    await _db.runTransaction((transaction) async {
-      // Ensure table exists
-      final tableSnapshot = await transaction.get(tableDocRef);
-      if (!tableSnapshot.exists) {
-        throw Exception('Table $tableId does not exist');
+    try {
+      await _db.upsert(
+        table: _ordersTable,
+        data: orderData,
+        onConflict: 'id',
+        returnData: false,
+      );
+    } catch (error) {
+      if (!_isOrderItemsRlsError(error)) {
+        rethrow;
       }
 
-      // Write (or overwrite) the order
-      transaction.set(orderDocRef, order);
+      debugPrint(
+        'Retrying in-store order upsert for $orderId without orders.items because order_items is protected by RLS.',
+      );
+      final fallbackOrderData = Map<String, dynamic>.from(orderData)
+        ..remove('items');
+      await _db.upsert(
+        table: _ordersTable,
+        data: fallbackOrderData,
+        onConflict: 'id',
+        returnData: false,
+      );
+    }
 
-      // Update the table: set status to occupied and set activeOrderId
-      transaction.update(tableDocRef, {
-        'status': 'occupied',
-        'activeOrderId': orderId,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-    });
-
-    // Clear cart after successful transaction
-    final cartId = CoffeeShopFirestore.generateCartId(storeId, tableId, userId);
-    await CoffeeShopFirestore.cartDoc(cartId).delete();
-
-    return orderId;
-  }
-
-  /// Reserve an order for a table when a customer first follows a table link.
-  /// This creates a lightweight "open" order and sets the table's `activeOrderId`.
-  Future<String> reserveOrderForTable({
-    required String storeId,
-    required String tableId,
-    required String userId,
-  }) async {
-    final orderDocRef = CoffeeShopFirestore.ordersCollection().doc();
-    final orderId = orderDocRef.id;
-
-    final order = {
-      'id': orderId,
-      'storeId': storeId,
-      'tableId': tableId,
-      'userId': userId,
-      'items': <dynamic>[],
-      'total': 0.0,
-      'status': 'pending',
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    };
-
-    final tableDocRef =
-        CoffeeShopFirestore.storeDoc(storeId).collection('Tables').doc(tableId);
-
-    // Atomic: create order and update table activeOrderId/status
-    await _db.runTransaction((transaction) async {
-      final tableSnapshot = await transaction.get(tableDocRef);
-      if (!tableSnapshot.exists) {
-        throw Exception('Table $tableId does not exist');
-      }
-
-      transaction.set(orderDocRef, order);
-      transaction.update(tableDocRef, {
-        'status': 'occupied',
-        'activeOrderId': orderId,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-    });
-
+    await _syncProtectedOrderArtifacts(
+      orderId: orderId,
+      storeId: storeId,
+      userId: userId,
+      items: items,
+    );
+    await _upsertTableOrder(orderId, storeId, tableId, payloadItems, total, 'open');
+    await _updateTable(tableId, status: 'occupied', activeOrderId: orderId);
     return orderId;
   }
 
   Stream<List<Order>> getActiveOrdersStream(String storeId) {
-    return CoffeeShopFirestore.ordersByStore(storeId)
-        .snapshots()
-        .map((snapshot) => snapshot.docs.map((doc) {
-              final data = doc.data() as Map<String, dynamic>? ?? {};
-              return Order.fromMap({'id': doc.id, ...data});
-            }).toList());
+    if (_blank(storeId)) return Stream.value(const <Order>[]);
+    return _orders.observeStoreOrders(storeId).map(
+      (rows) => rows
+          .where(_isInStoreRow)
+          .map(_orderFromRow)
+          .where((order) => _activeStatus(order.status))
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
+    );
+  }
+
+  Future<List<Order>> getOrders(String storeId) async {
+    final rows = await _orders.getStoreOrders(storeId: storeId);
+    return rows.where(_isInStoreRow).map(_orderFromRow).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
   Stream<List<Order>> getTableOrdersStream(String storeId, String tableId) {
-    if (storeId.trim().isEmpty || tableId.trim().isEmpty) {
-      return Stream.value([]);
-    }
-    try {
-      return CoffeeShopFirestore.ordersByTable(storeId, tableId)
-          .where('status', whereIn: ['pending', 'preparing', 'ready'])
-          .orderBy('createdAt', descending: true)
-          .snapshots()
-          .map((snapshot) {
-            if (snapshot.docs.isEmpty) return <Order>[];
-            return snapshot.docs
-                .map((doc) {
-                  try {
-                    final data = doc.data() as Map<String, dynamic>? ?? {};
-                    if (data.isEmpty) return null;
-                    final order = Order.fromMap({'id': doc.id, ...data});
-                    // Double-check status filter (in case of race conditions)
-                    if (order.status == 'completed' ||
-                        order.status == 'cancelled') {
-                      return null;
-                    }
-                    return order;
-                  } catch (e) {
-                    debugPrint('Error parsing order ${doc.id}: $e');
-                    return null;
-                  }
-                })
-                .whereType<Order>()
-                .toList();
-          })
-          .handleError((error, stackTrace) {
-            debugPrint('Error loading table orders: $error');
-            debugPrint('Stack trace: $stackTrace');
-            return <Order>[];
-          });
-    } catch (e) {
-      debugPrint('Exception in getTableOrdersStream: $e');
-      return Stream.value(<Order>[]);
-    }
+    if (_blank(storeId) || _blank(tableId)) return Stream.value(const <Order>[]);
+    return _orders.observeStoreOrders(storeId).map(
+      (rows) => rows
+          .where(_isInStoreRow)
+          .where((row) => _tableIdFromOrderRow(row) == tableId)
+          .map(_orderFromRow)
+          .where((order) => _activeStatus(order.status))
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
+    );
+  }
+
+  Stream<List<Order>> getOrderHistoryStream(String storeId, {String? tableId}) {
+    if (_blank(storeId)) return Stream.value(const <Order>[]);
+    return _orders.observeStoreOrders(storeId).map(
+      (rows) => rows
+          .where(_isInStoreRow)
+          .where((row) => _blank(tableId) || _tableIdFromOrderRow(row) == tableId)
+          .map(_orderFromRow)
+          .where((order) => !_activeStatus(order.status))
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
+    );
+  }
+
+  Stream<AnalyticsData> getAnalyticsStream(String storeId) {
+    return Stream.fromFuture(_analytics.getStoreAnalytics(storeId));
   }
 
   Future<Order?> getOrder(String orderId) async {
-    final doc = await CoffeeShopFirestore.orderDoc(orderId).get();
-    if (!doc.exists) return null;
-    final data = doc.data() as Map<String, dynamic>? ?? {};
-    return Order.fromMap({'id': doc.id, ...data});
+    if (_blank(orderId)) return null;
+    final row = await _orders.getOrderById(orderId);
+    return row == null ? null : _orderFromRow(row);
+  }
+
+  Stream<Order?> getOrderStream(String orderId) {
+    if (_blank(orderId)) return Stream.value(null);
+    return _client.from(_ordersTable).stream(primaryKey: const ['id']).asyncMap((
+      rows,
+    ) {
+      final exists = rows.any((row) => row['id']?.toString() == orderId);
+      return exists ? getOrder(orderId) : Future.value(null);
+    });
   }
 
   Future<void> updateOrderStatus(String orderId, String status) async {
-    await CoffeeShopFirestore.orderDoc(orderId).update({
-      'status': status,
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-
-    // If order is completed or cancelled, check if table should be cleared
-    if (status == 'completed' || status == 'cancelled') {
-      try {
-        final orderDoc = await CoffeeShopFirestore.orderDoc(orderId).get();
-        if (orderDoc.exists) {
-          final data = orderDoc.data() as Map<String, dynamic>? ?? {};
-          final tableId = data['tableId'] as String?;
-          final storeId = data['storeId'] as String?;
-
-          if (tableId != null && storeId != null) {
-            // Check if there are any other active orders for this table
-            final activeOrders =
-                await CoffeeShopFirestore.ordersByTable(storeId, tableId).where(
-                    'status',
-                    whereIn: ['pending', 'preparing', 'ready']).get();
-
-            // If no active orders, set table status to 'available' and clear activeOrderId
-            if (activeOrders.docs.isEmpty) {
-              final tableService = TableService();
-              await tableService.updateTable(
-                tableId: tableId,
-                status: 'available',
-                clearActiveOrderId: true,
-              );
-            }
-          }
-        }
-      } catch (e) {
-        debugPrint('Error checking table status after order update: $e');
-        // Don't fail the order status update if table check fails
-      }
+    if (_blank(orderId) || _blank(status)) return;
+    await _orders.updateOrderStatus(orderId: orderId, newStatus: status);
+    final row = await _orders.getOrderById(orderId);
+    final tableId = _tableIdFromOrderRow(row);
+    if (_blank(tableId)) return;
+    final remaining = await getActiveOrdersForTable(
+      row?['store_id']?.toString() ?? '',
+      tableId!,
+    );
+    await _upsertTableOrder(
+      orderId,
+      row?['store_id']?.toString() ?? '',
+      tableId,
+      _listOfMaps(row?['items']),
+      _double(row?['total_price']),
+      _activeStatus(status)
+          ? 'open'
+          : status.toLowerCase() == 'cancelled'
+          ? 'cancelled'
+          : 'closed',
+    );
+    if (!_activeStatus(status)) {
+      await _updateTable(
+        tableId,
+        status: remaining.isEmpty ? 'available' : 'occupied',
+        activeOrderId: remaining.isEmpty ? null : orderId,
+        clearActiveOrderId: remaining.isEmpty,
+      );
     }
   }
 
-  /// Assign a waiter/assignee to an order.
+  Future<List<Order>> getActiveOrdersForTable(String storeId, String tableId) async {
+    final rows = await _orders.getStoreOrders(storeId: storeId);
+    return rows
+        .where(_isInStoreRow)
+        .where((row) => _tableIdFromOrderRow(row) == tableId)
+        .map(_orderFromRow)
+        .where((order) => _activeStatus(order.status))
+        .toList();
+  }
+
+  Future<bool> processPayment(String orderId, double amount, String paymentMethod) async {
+    if (_blank(orderId)) return false;
+    await _db.update(
+      table: _ordersTable,
+      data: {
+        'payment_method': paymentMethod,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      filters: {'id': orderId},
+      returnData: false,
+    );
+    return true;
+  }
+
   Future<void> assignWaiter(String orderId, String waiterName) async {
-    await CoffeeShopFirestore.orderDoc(orderId).update({
-      'waiterName': waiterName,
-      'updatedAt': FieldValue.serverTimestamp(),
+    final row = await _orders.getOrderById(orderId);
+    if (row == null) return;
+    final metadata = _metadata(row)..['waiter_name'] = waiterName;
+    await _db.update(
+      table: _ordersTable,
+      data: {
+        'metadata': metadata,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      filters: {'id': orderId},
+      returnData: false,
+    );
+  }
+
+  Future<String?> splitOrder(String orderId) async => null;
+
+  Stream<List<CoffeeShopTable>> getTablesStream() {
+    final userId = _client.auth.currentUser?.id;
+    if (_blank(userId)) return Stream.value(const <CoffeeShopTable>[]);
+    return _client.from(_storesTable).stream(primaryKey: const ['id']).asyncMap((
+      stores,
+    ) async {
+      final storeIds = stores
+          .where((row) => row['owner_id']?.toString() == userId)
+          .map((row) => row['id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toList();
+      if (storeIds.isEmpty) return <CoffeeShopTable>[];
+      final rows = await _client.from(_tablesTable).select().inFilter('store_id', storeIds);
+      return List<Map<String, dynamic>>.from(rows).map(CoffeeShopTable.fromMap).toList()
+        ..sort((a, b) => a.tableNumber.compareTo(b.tableNumber));
     });
   }
 
-  /// Create a copy of an existing order as a new split order. Returns new order id.
-  Future<String?> splitOrder(String orderId) async {
-    final doc = await CoffeeShopFirestore.orderDoc(orderId).get();
-    if (!doc.exists) return null;
-    final data = doc.data() as Map<String, dynamic>? ?? {};
-    final newRef = CoffeeShopFirestore.ordersCollection().doc();
-    final copy = Map<String, dynamic>.from(data)
-      ..remove('id')
-      ..['parentOrderId'] = orderId
-      ..['status'] = 'pending'
-      ..['createdAt'] = FieldValue.serverTimestamp()
-      ..['updatedAt'] = FieldValue.serverTimestamp();
-    await newRef.set(copy);
-    return newRef.id;
+  Future<bool> clearTable({required String storeId, required String tableId}) async {
+    final activeOrders = await getActiveOrdersForTable(storeId, tableId);
+    for (final order in activeOrders) {
+      await updateOrderStatus(order.id, 'completed');
+    }
+    await _updateTable(tableId, status: 'available', clearActiveOrderId: true);
+    return true;
   }
 
-  Future<List<Order>> getActiveOrdersForTable(
-      String storeId, String tableId) async {
-    final snapshot = await CoffeeShopFirestore.ordersByTable(storeId, tableId)
-        .where('status', whereIn: ['pending', 'preparing', 'ready']).get();
-
-    return snapshot.docs.map((doc) {
-      final data = doc.data() as Map<String, dynamic>? ?? {};
-      return Order.fromMap({'id': doc.id, ...data});
-    }).toList();
-  }
-
-  /// Clear table - mark all orders as completed and set table to available
-  Future<bool> clearTable({
+  Future<String?> reserveOrderForTable({
     required String storeId,
     required String tableId,
+    required String userId,
   }) async {
-    try {
-      // Get all active orders for the table
-      final activeOrders = await CoffeeShopFirestore.ordersByTable(
-              storeId, tableId)
-          .where('status', whereIn: ['pending', 'preparing', 'ready']).get();
-
-      // Mark all active orders as completed
-      final batch = _db.batch();
-      for (final doc in activeOrders.docs) {
-        batch.update(doc.reference, {
-          'status': 'completed',
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      }
-      await batch.commit();
-
-      // Update table status to available and clear activeOrderId
-      final tableService = TableService();
-      await tableService.updateTable(
-        tableId: tableId,
-        status: 'available',
-        clearActiveOrderId: true,
-      );
-
-      return true;
-    } catch (e) {
-      debugPrint('Error clearing table: $e');
-      return false;
-    }
+    if (_blank(storeId) || _blank(tableId)) return null;
+    await _updateTable(tableId, status: 'reserved');
+    return _uuid.v4();
   }
 
-  // ==================== TABLE OPERATIONS ====================
-  Stream<List<CoffeeShopTable>> getTablesStream() {
-    return CoffeeShopFirestore.tablesCollection()
-        .orderBy('tableNumber')
-        .snapshots()
-        .map((snapshot) => snapshot.docs.map((doc) {
-              final data = doc.data() as Map<String, dynamic>? ?? {};
-              return CoffeeShopTable.fromMap({'id': doc.id, ...data});
-            }).toList());
-  }
-
-  // ==================== MENU INITIALIZATION ====================
-  /// Create a sample category for testing
-  Future<String> createSampleCategory(String storeId,
-      {String name = 'Coffee', int order = 1}) async {
-    final categoryId = _uuid.v4();
-    await CoffeeShopFirestore.categoryDoc(storeId, categoryId).set({
-      'id': categoryId,
-      'storeId': storeId,
-      'name': name,
-      'order': order,
-      'isActive': true,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    return categoryId;
-  }
-
-  /// Create a sample menu item for testing
-  Future<String> createSampleMenuItem({
+  Future<List<Map<String, dynamic>>> _loadCartRows({
     required String storeId,
-    required String categoryId,
-    String name = 'Espresso',
-    String description = 'Strong coffee shot',
-    double price = 15.0,
-    int order = 1,
+    required String tableId,
+    required String userId,
   }) async {
-    final itemId = _uuid.v4();
-    await CoffeeShopFirestore.menuItemDoc(itemId).set({
-      'id': itemId,
-      'storeId': storeId,
-      'categoryId': categoryId,
-      'name': name,
-      'description': description,
-      'price': price,
-      'isAvailable': true,
-      'order': order,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    return itemId;
+    final rows = await _db.select(
+      table: _cartItemsTable,
+      filters: {'user_id': userId, 'store_id': storeId},
+      ordering: [OrderOption(column: 'updated_at', ascending: false)],
+    );
+    return rows.where((row) => _tableIdFromCartRow(row) == tableId).toList();
   }
 
-  // ==================== ORDER HISTORY ====================
-  /// Get order history stream (completed orders only)
-  Stream<List<Order>> getOrderHistoryStream(String storeId, {String? tableId}) {
-    try {
-      Query query = CoffeeShopFirestore.ordersByStore(storeId)
-          .where('status', isEqualTo: 'completed')
-          .orderBy('createdAt', descending: true)
-          .limit(1000); // Limit to prevent too much data
+  Future<CartItem> _cartItemFromRow(Map<String, dynamic> row, String tableId) async {
+    final product = await _products.getProductById(row['product_id']?.toString() ?? '');
+    final metadata = _metadata(row);
+    final quantity = _int(row['quantity'], 1);
+    final basePrice = _double(row['price'], product?.price ?? 0.0);
+    return CartItem(
+      cartItemId: row['id']?.toString() ?? _uuid.v4(),
+      menuItemId: row['product_id']?.toString() ?? '',
+      storeId: row['store_id']?.toString() ?? product?.storeId ?? '',
+      tableId: tableId,
+      name: product?.name ?? metadata['name']?.toString() ?? 'Menu Item',
+      basePrice: basePrice,
+      quantity: quantity,
+      total: basePrice * quantity,
+      imageUrl: product?.photoUrl,
+      customizations: _stringMap(metadata['customizations']),
+      createdAt: _date(row['created_at']),
+    );
+  }
 
-      if (tableId != null && tableId.isNotEmpty) {
-        query = query.where('tableId', isEqualTo: tableId);
+  Future<void> _replaceOrderItems(
+    String orderId,
+    String storeId,
+    List<CartItem> items,
+  ) async {
+    final existing = await _db.select(
+      table: _orderItemsTable,
+      filters: {'order_id': orderId},
+    );
+    for (final row in existing) {
+      final id = row['id']?.toString();
+      if (!_blank(id)) {
+        await _db.delete(table: _orderItemsTable, filters: {'id': id!});
       }
+    }
+    if (items.isEmpty) return;
+    await _db.insertBatch(
+      table: _orderItemsTable,
+      data: items
+          .map(
+            (item) => {
+              'id': _uuid.v4(),
+              'order_id': orderId,
+              'product_id': item.menuItemId,
+              'store_id': storeId,
+              'product_name': item.name,
+              'unit_price': item.basePrice,
+              'quantity': item.quantity,
+              'subtotal': item.total,
+              'metadata': {
+                'table_id': item.tableId,
+                'customizations': item.customizations ?? const <String, String>{},
+                'photo_url': item.imageUrl,
+              },
+              'created_at': DateTime.now().toUtc().toIso8601String(),
+              'updated_at': DateTime.now().toUtc().toIso8601String(),
+            },
+          )
+          .toList(),
+      returnData: false,
+    );
+  }
 
-      return query.snapshots().map((snapshot) {
-        return snapshot.docs
-            .map((doc) {
-              try {
-                final data = doc.data() as Map<String, dynamic>? ?? {};
-                if (data.isEmpty) return null;
-                return Order.fromMap({'id': doc.id, ...data});
-              } catch (e) {
-                debugPrint('Error parsing order ${doc.id}: $e');
-                return null;
-              }
-            })
-            .whereType<Order>()
-            .toList();
-      }).handleError((error, stackTrace) {
-        debugPrint('Error loading order history: $error');
-        return <Order>[];
-      });
-    } catch (e) {
-      debugPrint('Exception in getOrderHistoryStream: $e');
-      return Stream.value(<Order>[]);
+  Future<void> _syncProtectedOrderArtifacts({
+    required String orderId,
+    required String storeId,
+    required String userId,
+    required List<CartItem> items,
+  }) async {
+    try {
+      await _replaceOrderItems(orderId, storeId, items);
+    } catch (error) {
+      if (_isRlsWriteError(error)) {
+        debugPrint(
+          'Skipping order_items sync for in-store order $orderId because RLS denied the write.',
+        );
+      } else {
+        rethrow;
+      }
+    }
+
+    try {
+      await _ensureOrderLinks(orderId, userId, storeId);
+    } catch (error) {
+      if (_isRlsWriteError(error)) {
+        debugPrint(
+          'Skipping order link sync for in-store order $orderId because RLS denied the write.',
+        );
+      } else {
+        rethrow;
+      }
     }
   }
 
-  // ==================== ANALYTICS ====================
-  /// Get analytics stream
-  Stream<AnalyticsData> getAnalyticsStream(String storeId) {
-    return getOrderHistoryStream(storeId).map((orders) {
-      if (orders.isEmpty) {
-        return AnalyticsData(
-          totalRevenue: 0,
-          totalOrders: 0,
-          averageOrderValue: 0,
-          dailyRevenue: {},
-          dailyOrders: {},
-          mostOrderedItems: [],
-          todayRevenue: 0,
-          todayOrders: 0,
-          peakHour: null,
-          averageOrderTime: 0,
-        );
-      }
-
-      // Calculate total revenue and orders
-      final totalRevenue = orders.fold(0.0, (sum, order) => sum + order.total);
-      final totalOrders = orders.length;
-      final averageOrderValue =
-          totalOrders > 0 ? totalRevenue / totalOrders : 0.0;
-
-      // Group by date
-      final dailyRevenue = <String, double>{};
-      final dailyOrders = <String, int>{};
-
-      for (final order in orders) {
-        final dateKey = DateFormat('yyyy-MM-dd').format(order.createdAt);
-        dailyRevenue[dateKey] = (dailyRevenue[dateKey] ?? 0) + order.total;
-        dailyOrders[dateKey] = (dailyOrders[dateKey] ?? 0) + 1;
-      }
-
-      // Calculate most ordered items
-      final itemStats =
-          <String, ({String name, int quantity, double revenue})>{};
-
-      for (final order in orders) {
-        for (final item in order.items) {
-          final key = item.menuItemId;
-          final current = itemStats[key];
-          itemStats[key] = (
-            name: item.name,
-            quantity: (current?.quantity ?? 0) + item.quantity,
-            revenue: (current?.revenue ?? 0) + item.total,
-          );
-        }
-      }
-
-      final mostOrderedItems = itemStats.entries.map((entry) {
-        return OrderedItemStats(
-          name: entry.value.name,
-          menuItemId: entry.key,
-          totalQuantity: entry.value.quantity,
-          totalRevenue: entry.value.revenue,
-        );
-      }).toList()
-        ..sort((a, b) => b.totalQuantity.compareTo(a.totalQuantity));
-
-      // Calculate today's metrics
-      final today = DateTime.now();
-      final todayKey = DateFormat('yyyy-MM-dd').format(today);
-      final todayOrders = orders.where((o) {
-        final orderDate = DateFormat('yyyy-MM-dd').format(o.createdAt);
-        return orderDate == todayKey;
-      }).toList();
-      final todayRevenue =
-          todayOrders.fold(0.0, (sum, order) => sum + order.total);
-      final todayOrderCount = todayOrders.length;
-
-      // Calculate peak hours (group by hour)
-      final hourlyOrders = <int, int>{};
-      for (final order in orders) {
-        final hour = order.createdAt.hour;
-        hourlyOrders[hour] = (hourlyOrders[hour] ?? 0) + 1;
-      }
-      final peakHour = hourlyOrders.entries.isEmpty
-          ? null
-          : hourlyOrders.entries
-              .reduce((a, b) => a.value > b.value ? a : b)
-              .key;
-
-      // Calculate average order time (if updatedAt is available)
-      double averageOrderTime = 0.0;
-      int ordersWithTime = 0;
-      for (final order in orders) {
-        if (order.updatedAt != null) {
-          final duration = order.updatedAt!.difference(order.createdAt);
-          averageOrderTime += duration.inMinutes.toDouble();
-          ordersWithTime++;
-        }
-      }
-      if (ordersWithTime > 0) {
-        averageOrderTime = averageOrderTime / ordersWithTime;
-      }
-
-      return AnalyticsData(
-        totalRevenue: totalRevenue,
-        totalOrders: totalOrders,
-        averageOrderValue: averageOrderValue,
-        dailyRevenue: dailyRevenue.map((k, v) => MapEntry(k, v)),
-        dailyOrders: dailyOrders.map((k, v) => MapEntry(k, v)),
-        mostOrderedItems: mostOrderedItems,
-        todayRevenue: todayRevenue,
-        todayOrders: todayOrderCount,
-        peakHour: peakHour,
-        averageOrderTime: averageOrderTime,
+  Future<void> _ensureOrderLinks(String orderId, String userId, String storeId) async {
+    if (_looksLikeUuid(userId) &&
+        !await _db.exists(
+          table: _userOrdersTable,
+          filters: {'user_id': userId, 'order_id': orderId},
+        )) {
+      await _db.insert(
+        table: _userOrdersTable,
+        data: {'id': _uuid.v4(), 'user_id': userId, 'order_id': orderId},
+        returnData: false,
       );
-    });
+    }
+
+    if (!await _db.exists(
+      table: _storeOrdersTable,
+      filters: {'store_id': storeId, 'order_id': orderId},
+    )) {
+      await _db.insert(
+        table: _storeOrdersTable,
+        data: {'id': _uuid.v4(), 'store_id': storeId, 'order_id': orderId},
+        returnData: false,
+      );
+    }
   }
+
+  Future<void> _upsertTableOrder(
+    String orderId,
+    String storeId,
+    String tableId,
+    List<Map<String, dynamic>> items,
+    double total,
+    String status,
+  ) async {
+    await _db.upsert(
+      table: _tableOrdersTable,
+      data: {
+        'id': orderId,
+        'table_id': tableId,
+        'store_id': storeId,
+        'status': status,
+        'total_price': total,
+        'items': items,
+        'metadata': {'order_id': orderId, 'source': 'pos_in_store'},
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      onConflict: 'id',
+      returnData: false,
+    );
+  }
+
+  Future<void> _updateTable(
+    String tableId, {
+    String? status,
+    String? activeOrderId,
+    bool clearActiveOrderId = false,
+  }) async {
+    final existing = await _db.selectOne(table: _tablesTable, id: tableId);
+    if (existing == null) return;
+    final metadata = _metadata(existing);
+    if (clearActiveOrderId) {
+      metadata.remove('active_order_id');
+    } else if (!_blank(activeOrderId)) {
+      metadata['active_order_id'] = activeOrderId;
+    }
+    await _db.update(
+      table: _tablesTable,
+      data: {
+        if (!_blank(status)) 'status': status,
+        'metadata': metadata,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      filters: {'id': tableId},
+      returnData: false,
+    );
+  }
+
+  CoffeeShop _mapStore(Map<String, dynamic> row) => CoffeeShop(
+    id: row['id']?.toString() ?? '',
+    name: row['business_name']?.toString() ?? row['name']?.toString() ?? '',
+    logoUrl: row['photo_url']?.toString() ?? row['logoUrl']?.toString(),
+    address: row['address']?.toString(),
+    isActive: row['is_active'] as bool? ?? row['isActive'] as bool? ?? true,
+    createdAt: _date(row['created_at'] ?? row['createdAt']),
+  );
+
+  MenuItem _toMenuItem(ProductModel product, int order) => MenuItem(
+    id: product.id,
+    storeId: product.storeId,
+    categoryId: _menuCategoryNameForProduct(product),
+    name: product.name,
+    description: product.description,
+    price: product.price,
+    imageUrl: product.photoUrl,
+    isAvailable: product.isActive && product.quantity != 0,
+    order: order,
+    createdAt: product.createdAt,
+    city: product.city,
+    storeName: product.storeName,
+    storeCategory: product.category,
+    storephotoUrl: product.storePhotoUrl,
+    quantity: product.quantity.toDouble(),
+    latitude: product.latitude,
+    longitude: product.longitude,
+    hasOffer: product.hasOffer,
+    offerText: product.offerText,
+    rating: 0.0,
+  );
+
+  Future<List<ProductModel>> _loadVisibleMenuProducts(String storeId) async {
+    try {
+      final inStore = await _products.getStoreProducts(
+        storeId: storeId,
+        productType: 'IN_STORE',
+      );
+      if (inStore.isNotEmpty) {
+        return _visibleProducts(inStore);
+      }
+    } catch (_) {}
+
+    final rows = await _fetchRawStoreProducts(storeId);
+    return _visibleProducts(rows);
+  }
+
+  Future<List<ProductModel>> _fetchRawStoreProducts(String storeId) async {
+    final inStoreRows = await _db.select(
+      table: _inStoreProductsTable,
+      filters: {'store_id': storeId},
+    );
+    if (inStoreRows.isNotEmpty) {
+      return inStoreRows.map(ProductModel.fromMap).toList();
+    }
+
+    final rows = await _db.select(
+      table: _productsTable,
+      filters: {'store_id': storeId},
+    );
+    return rows.map(ProductModel.fromMap).toList();
+  }
+
+  Future<List<String>> _resolveCategoryNames(
+    String storeId,
+    List<MenuItem> items,
+  ) async {
+    final names = items
+        .map((item) => item.categoryId.trim())
+        .where((name) => name.isNotEmpty)
+        .toSet()
+        .toList();
+
+    if (names.isEmpty) {
+      names.addAll(await _configuredStoreCategories(storeId));
+    }
+
+    if (names.isEmpty && items.isNotEmpty) {
+      names.add('General');
+    }
+
+    names.sort();
+    return names;
+  }
+
+  Future<List<String>> _configuredStoreCategories(String storeId) async {
+    try {
+      final store = await _db.selectOne(table: _storesTable, id: storeId);
+      if (store == null) {
+        return const <String>[];
+      }
+
+      final configured = <String>[
+        store['productType0']?.toString() ?? '',
+        store['productType1']?.toString() ?? '',
+        store['productType2']?.toString() ?? '',
+        store['productType3']?.toString() ?? '',
+      ].where((value) => value.trim().isNotEmpty).toSet().toList();
+
+      if (configured.isNotEmpty) {
+        return configured;
+      }
+
+      final rawCategories = store['category']?.toString() ?? '';
+      return rawCategories
+          .split(',')
+          .map((value) => value.trim())
+          .where((value) => value.isNotEmpty)
+          .toSet()
+          .toList();
+    } catch (_) {
+      return const <String>[];
+    }
+  }
+
+  String _menuCategoryNameForProduct(ProductModel product) {
+    final category = product.category.trim();
+    if (category.isNotEmpty) {
+      return category;
+    }
+
+    final type = _normalizedType(product.productType);
+    if (type == 'IN_STORE') {
+      return 'In-Store';
+    }
+    if (type == 'DELIVERY') {
+      return 'Delivery';
+    }
+    return 'General';
+  }
+
+  String _storeIdFromRow(Map<String, dynamic> row) =>
+      row['store_id']?.toString() ?? row['storeId']?.toString() ?? '';
+
+  List<ProductModel> _visibleProducts(List<ProductModel> products) {
+    final inStore = products
+        .where((product) => product.isActive && _normalizedType(product.productType) == 'IN_STORE')
+        .toList();
+    final visible = inStore.isNotEmpty
+        ? inStore
+        : products.where((product) => product.isActive).toList();
+    visible.sort((a, b) => a.name.compareTo(b.name));
+    return visible;
+  }
+
+  bool _isInStoreRow(Map<String, dynamic> row) {
+    final orderType = row['order_type']?.toString().trim().toLowerCase() ?? '';
+    final metadata = _metadata(row);
+    return orderType == 'in_store' ||
+        metadata['source']?.toString() == 'pos_in_store' ||
+        _tableIdFromOrderRow(row) != null;
+  }
+
+  Order _orderFromRow(Map<String, dynamic> row) {
+    final metadata = _metadata(row);
+    final rawItems = _listOfMaps(row['items_detail']).isNotEmpty
+        ? row['items_detail']
+        : row['items'];
+    final items = _listOfMaps(rawItems).map(_orderCartItemFromRow).toList();
+    return Order(
+      id: row['id']?.toString() ?? '',
+      storeId: row['store_id']?.toString() ?? '',
+      tableId: _tableIdFromOrderRow(row) ?? '',
+      userId: row['user_id']?.toString() ?? '',
+      customerName: metadata['customer_name']?.toString() ?? row['customer_name']?.toString(),
+      waiterName: metadata['waiter_name']?.toString(),
+      items: items,
+      total: _double(row['total_price'], _double(row['total'])),
+      notes: row['notes']?.toString(),
+      status: _normalizeStatus(row['status']?.toString()),
+      createdAt: _date(row['created_at'] ?? row['createdAt']),
+      updatedAt: row['updated_at'] != null || row['updatedAt'] != null
+          ? _date(row['updated_at'] ?? row['updatedAt'])
+          : null,
+    );
+  }
+
+  CartItem _orderCartItemFromRow(Map<String, dynamic> row) {
+    final quantity = _int(row['quantity'], 1);
+    final price = _double(row['unit_price'], _double(row['price']));
+    return CartItem(
+      cartItemId: row['id']?.toString() ?? _uuid.v4(),
+      menuItemId: row['product_id']?.toString() ?? row['productId']?.toString() ?? '',
+      storeId: row['store_id']?.toString() ?? row['storeId']?.toString() ?? '',
+      tableId: row['table_id']?.toString() ?? row['tableId']?.toString() ?? '',
+      name: row['product_name']?.toString() ?? row['name']?.toString() ?? 'Menu Item',
+      basePrice: price,
+      quantity: quantity,
+      total: _double(row['subtotal'], price * quantity),
+      imageUrl: row['photo_url']?.toString() ?? row['photoUrl']?.toString(),
+      customizations: _stringMap(_metadata(row)['customizations']),
+      createdAt: _date(row['created_at'] ?? row['createdAt']),
+    );
+  }
+
+  Map<String, dynamic> _orderItemPayload(CartItem item) => {
+    'product_id': item.menuItemId,
+    'store_id': item.storeId,
+    'product_name': item.name,
+    'unit_price': item.basePrice,
+    'quantity': item.quantity,
+    'subtotal': item.total,
+    'photo_url': item.imageUrl,
+    'table_id': item.tableId,
+    'metadata': {'customizations': item.customizations ?? const <String, String>{}},
+  };
+
+  String _tableIdFromCartRow(Map<String, dynamic> row) {
+    final metadata = _metadata(row);
+    return metadata['table_id']?.toString() ??
+        metadata['tableId']?.toString() ??
+        row['table_id']?.toString() ??
+        row['tableId']?.toString() ??
+        '';
+  }
+
+  String? _tableIdFromOrderRow(Map<String, dynamic>? row) {
+    if (row == null) return null;
+    final metadata = _metadata(row);
+    return metadata['table_id']?.toString() ??
+        metadata['tableId']?.toString() ??
+        row['table_id']?.toString() ??
+        row['tableId']?.toString();
+  }
+
+  Map<String, dynamic> _metadata(Map<String, dynamic>? row) {
+    final value = row?['metadata'];
+    if (value is Map<String, dynamic>) return value;
+    if (value is Map) {
+      return value.map((key, item) => MapEntry(key.toString(), item));
+    }
+    return <String, dynamic>{};
+  }
+
+  List<Map<String, dynamic>> _listOfMaps(dynamic value) {
+    if (value is! List) return const <Map<String, dynamic>>[];
+    return value.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Map<String, String>? _stringMap(dynamic value) {
+    if (value is! Map) return null;
+    final result = value.map((key, item) => MapEntry(key.toString(), item.toString()));
+    return result.isEmpty ? null : result;
+  }
+
+  String _normalizedType(String? value) =>
+      value?.trim().toUpperCase().replaceAll('-', '_') ?? '';
+
+  String _normalizeStatus(String? value) {
+    final normalized = value?.trim().toLowerCase() ?? 'pending';
+    switch (normalized) {
+      case 'confirmed':
+      case 'pending':
+      case 'preparing':
+      case 'ready':
+      case 'completed':
+      case 'cancelled':
+        return normalized;
+      case 'delivered':
+        return 'completed';
+      default:
+        return 'pending';
+    }
+  }
+
+  bool _activeStatus(String? status) {
+    final normalized = _normalizeStatus(status);
+    return normalized != 'completed' && normalized != 'cancelled';
+  }
+
+  DateTime _date(dynamic value) {
+    if (value is DateTime) return value;
+    if (value is String && value.trim().isNotEmpty) {
+      return DateTime.tryParse(value)?.toLocal() ?? DateTime.now();
+    }
+    return DateTime.now();
+  }
+
+  int _int(dynamic value, int fallback) {
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '') ?? fallback;
+  }
+
+  double _double(dynamic value, [double fallback = 0.0]) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? fallback;
+  }
+
+  bool _looksLikeUuid(String value) => RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  ).hasMatch(value);
 }

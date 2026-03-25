@@ -1,2 +1,0 @@
-F:/Projects/GitHub/Myagoraz/android/app/.cxx/Debug/4l4h4k05/armeabi-v7a/CMakeFiles/edit_cache.dir
-F:/Projects/GitHub/Myagoraz/android/app/.cxx/Debug/4l4h4k05/armeabi-v7a/CMakeFiles/rebuild_cache.dir

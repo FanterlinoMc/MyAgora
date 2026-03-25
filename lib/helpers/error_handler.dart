@@ -1,8 +1,11 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'app_logger.dart';
 import 'error_mapper.dart';
+import '../l10n/app_localizations.dart';
 import 'snackbar_helper.dart';
 
 /// Error categories for different handling strategies
@@ -77,6 +80,7 @@ class ErrorHandler {
   }) async {
     if (!context.mounted) return;
 
+    final l = AppLocalizations.of(context)!;
     final message = customMessage ?? ErrorMapper.mapFirebaseException(error);
     final isRecoverable = ErrorMapper.isRecoverable(error);
     final suggestion = ErrorMapper.getSuggestedAction(error);
@@ -91,7 +95,7 @@ class ErrorHandler {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                title ?? 'Error',
+                title ?? l.errorTitle,
                 style: const TextStyle(fontSize: 18),
               ),
             ),
@@ -135,10 +139,12 @@ class ErrorHandler {
                 onPressed: () {
                   Clipboard.setData(ClipboardData(text: error.toString()));
                   SnackBarHelper.info(
-                      context, 'Error details copied to clipboard');
+                    context,
+                    l.errorDetailsCopied,
+                  );
                 },
                 icon: const Icon(Icons.copy, size: 16),
-                label: const Text('Copy Error Details'),
+                label: Text(l.copyErrorDetails),
                 style: TextButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
@@ -149,7 +155,7 @@ class ErrorHandler {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Close'),
+            child: Text(l.close),
           ),
           if (isRecoverable && onRetry != null)
             ElevatedButton(
@@ -157,7 +163,7 @@ class ErrorHandler {
                 Navigator.of(dialogContext).pop();
                 onRetry();
               },
-              child: const Text('Try Again'),
+              child: Text(l.tryAgain),
             ),
         ],
       ),
@@ -180,6 +186,7 @@ class ErrorHandler {
   }
 
   static Widget errorWidget(String error) {
+    final l = AppLocalizations(ui.PlatformDispatcher.instance.locale.languageCode);
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -194,8 +201,8 @@ class ErrorHandler {
                   size: 64,
                 ),
                 const SizedBox(height: 16),
-                const Text(
-                  'Something went wrong',
+                Text(
+                  l.somethingWentWrong,
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -218,7 +225,7 @@ class ErrorHandler {
                   onPressed: () {
                     // Add restart functionality if needed
                   },
-                  child: const Text('Try Again'),
+                  child: Text(l.tryAgain),
                 ),
               ],
             ),

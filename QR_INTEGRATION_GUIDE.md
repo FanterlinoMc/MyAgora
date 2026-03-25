@@ -25,7 +25,7 @@ final qrLink = await tableService.generateTableLink(tableId: tableId);
 ### Step 2: Generate QR Code from Link
 
 ```dart
-// qrLink format: https://Myagoraz.com/cloudehub/menu?storeId=...&tableId=...&qr=...
+// qrLink format: https://myagoraz.com/cloudehub/menu?storeId=...&tableId=...&qr=...
 
 import 'package:qr_flutter/qr_flutter.dart';
 

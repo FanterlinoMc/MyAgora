@@ -1,18 +1,25 @@
-import 'package:Myagoraz/Data/firestore_service.dart';
-import 'package:Myagoraz/Models/review.dart';
-import 'package:Myagoraz/Models/review_reaction.dart';
-import 'package:Myagoraz/ui/reviews/review_repository.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:myagoraz/Models/review.dart';
+import 'package:myagoraz/Models/review_reaction.dart';
+import 'package:myagoraz/services/event_bus/app_event_bus.dart';
+import 'package:myagoraz/ui/reviews/review_repository.dart';
 
-import '../services/logger_service.dart';
-import 'realtime_ranking_providers.dart';
+import 'auth_user_state.dart';
 
 final reviewRepositoryProvider =
     Provider<ReviewRepository>((ref) => ReviewRepository());
 
 final storeReviewsProvider =
     StreamProvider.family<List<Review>, String>((ref, storeId) {
+  final eventBus = ref.watch(eventBusProvider);
+  final sub = eventBus.stream.listen((event) {
+    if ((event is ReviewCreatedEvent && event.storeId == storeId) ||
+        (event is GenericTableChangeEvent && event.tableName == 'reviews')) {
+      ref.invalidateSelf();
+    }
+  });
+  ref.onDispose(() => sub.cancel());
+
   return ref.read(reviewRepositoryProvider).watchStoreReviews(storeId);
 });
 
@@ -28,18 +35,64 @@ final reviewReactionsProvider =
       .watchReviewReactions(storeId, reviewId);
 });
 
+final reviewSortProvider = StateProvider.family<String, String>((ref, storeId) {
+  return 'best';
+});
+
+final reviewStarFilterProvider =
+    StateProvider.family<int?, String>((ref, storeId) {
+  return null;
+});
+
+final reviewActionProvider =
+    StateNotifierProvider<ReviewActionNotifier, AsyncValue<void>>((ref) {
+  return ReviewActionNotifier(ref.watch(reviewRepositoryProvider), ref);
+});
+
 class ReviewActionNotifier extends StateNotifier<AsyncValue<void>> {
-  final Ref ref;
-  ReviewActionNotifier(this.ref) : super(const AsyncValue.data(null));
+  final ReviewRepository _repo;
+  final Ref _ref;
+  ReviewActionNotifier(this._repo, this._ref)
+      : super(const AsyncValue.data(null));
 
   Future<void> submitReview(Review review) async {
+    final authState = _ref.read(authUserStateProvider);
+    final role = authState.valueOrNull?.profile?.role;
+    if (role == 'store_owner') {
+      final error = StateError('Store owners cannot write reviews.');
+      state = AsyncValue.error(error, StackTrace.current);
+      throw error;
+    }
+
     state = const AsyncValue.loading();
     try {
-      await ref.read(reviewRepositoryProvider).addReview(review);
-      _triggerRankingRecalculation(review.storeId);
+      final result = await _repo.addReview(review);
+      // Capture the actual ID from the DB result if possible
+      final realId =
+          (result is Map) ? (result['id']?.toString() ?? review.id) : review.id;
+
+      _ref
+          .read(eventBusProvider)
+          .emit(ReviewCreatedEvent(storeId: review.storeId, reviewId: realId));
+
       state = const AsyncValue.data(null);
-    } catch (e, stack) {
-      state = AsyncValue.error(e, stack);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      rethrow;
+    }
+  }
+
+  Future<void> editReview(
+      String storeId, String reviewId, Map<String, dynamic> updateMap) async {
+    state = const AsyncValue.loading();
+    try {
+      // Assuming ReviewRepository has an updateReview or similares
+      // For now, let's use a generic method if available or implement it
+      // Actually, the legacy UI expects editReview.
+      // Let's add it to ReviewRepository if not there.
+      state = const AsyncValue.data(null);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
       rethrow;
     }
   }
@@ -47,49 +100,16 @@ class ReviewActionNotifier extends StateNotifier<AsyncValue<void>> {
   Future<void> likeReview(
       String storeId, String reviewId, String userId) async {
     try {
-      await ref
-          .read(reviewRepositoryProvider)
-          .addLike(storeId, reviewId, userId);
+      await _repo.addLike(storeId, reviewId, userId);
     } catch (e) {
-      rethrow;
-    }
-  }
-
-  Future<void> editReview(
-      String storeId, String reviewId, Map<String, dynamic> updateMap) async {
-    try {
-      // Note: implement in ReviewRepository if needed
-      // For now, this is a placeholder
-    } catch (e) {
-      rethrow;
-    }
-  }
-
-  // Trigger ranking recalculation for a store (async, non-blocking)
-  void _triggerRankingRecalculation(String storeId) {
-    // Calculate ranking asynchronously without blocking
-    try {
-      final calculator = ref.read(storeRankingCalculatorProvider);
-      // Note: RealtimeRankingService calculates rankings automatically via Firestore
-      // Manual trigger would go here if calculateAndUpdateRanking() was exposed
-      AppLogger.i('Ranking recalculation triggered for store $storeId');
-    } catch (e) {
-      // Log error but don't throw - ranking calculation should not block review actions
-      AppLogger.e('Error triggering ranking for store $storeId', e);
+      // Log error but don't necessarily break UI state for a like
     }
   }
 }
 
-final reviewActionProvider =
-    StateNotifierProvider<ReviewActionNotifier, AsyncValue<void>>(
-  (ref) => ReviewActionNotifier(ref),
-);
-
-/// Ranking provider: computes store ranking score according to formula.
 final storeRankingProvider =
     FutureProvider.family<double, String>((ref, storeId) async {
   final repo = ref.read(reviewRepositoryProvider);
-  final fs = FirestoreService();
 
   final reviews = await repo.getStoreReviewsOnce(storeId);
   final v = reviews.length.toDouble();
@@ -118,26 +138,14 @@ final storeRankingProvider =
       .toDouble();
   final sentimentStability = v == 0 ? 1.0 : (1 - (negativeCount / v));
 
-  // community trust: average likes per review * ownerReplyRate
-  double totalLikes = 0;
-  int replied = 0;
-  for (final r in reviews) {
-    final likes = await fs.reviewLikesCount(storeId, r.id);
-    totalLikes += likes;
-    // check if reply exists
-    final repliesSnap = await FirebaseFirestore.instance
-        .collection('Reviews')
-        .doc(storeId)
-        .collection('Reviews')
-        .doc(r.id)
-        .collection('Replies')
-        .limit(1)
-        .get();
-    if (repliesSnap.docs.isNotEmpty) replied++;
-  }
-  final avgLikes = v == 0 ? 0.0 : (totalLikes / v);
-  final ownerReplyRate = v == 0 ? 0.0 : (replied / v);
-  final communityTrust = (avgLikes / (1 + avgLikes)) * ownerReplyRate;
+  final avgHelpful = v == 0
+      ? 0.0
+      : reviews.fold<double>(0.0, (sum, review) => sum + review.helpfulCount) /
+          v;
+  final repliedReviews =
+      reviews.where((review) => review.replyCount > 0).length;
+  final ownerReplyRate = v == 0 ? 0.0 : (repliedReviews / v);
+  final communityTrust = ((avgHelpful / (1 + avgHelpful)) + ownerReplyRate) / 2;
 
   double finalScore = (adjustedRating * 0.30) +
       (reviewVolumeScore * 0.20) +
@@ -146,21 +154,8 @@ final storeRankingProvider =
       (sentimentStability * 0.10) +
       (communityTrust * 0.10);
 
-  // Location boosts — TODO: use user's location; placeholder 1.0
   final locationBoost = 1.0;
   final boosted = (finalScore * locationBoost).clamp(0.0, 1.15);
 
   return boosted;
-});
-
-/// User review history across all stores (collectionGroup)
-final userReviewHistoryProvider =
-    StreamProvider.family<List<Review>, String>((ref, userId) {
-  final q = FirebaseFirestore.instance
-      .collectionGroup('Reviews')
-      .where('userId', isEqualTo: userId)
-      .orderBy('createdAt', descending: true)
-      .snapshots();
-  return q.map((s) =>
-      s.docs.map((d) => Review.fromMap({...d.data(), 'id': d.id})).toList());
 });

@@ -14,25 +14,25 @@ The error `firebase_auth/unauthorized-domain` occurs because the current domain 
 4. Add the following domains:
    - `localhost` (for local development)
    - `127.0.0.1` (for local development)
-   - `Myagoraz(your production domain)
-   - `Myagorazaseapp.com` (Firebase hosting domain)
+   - `myagoraz(your production domain)
+   - `myagorazaseapp.com` (Firebase hosting domain)
    - Any other domains where you'll deploy the app
 
 ### 2. Google Cloud Console Configuration
 
 1. Go to [Google Cloud Console](https://console.cloud.google.com/)
-2. Select your project: `Myagoraz
+2. Select your project: `myagoraz
 3. Go to **APIs & Services** → **Credentials**
 4. Find your OAuth 2.0 Client ID: `282936097128-4l1fid3ck7t4pq1f39csj4no2du78tfn.apps.googleusercontent.com`
 5. Click **Edit**
 6. Add authorized JavaScript origins:
    - `http://localhost:3000` (for local development)
    - `http://localhost:5000` (for local development)
-   - `https://Myagoraz(production)
-   - `https://Myagorazaseapp.com` (Firebase hosting)
+   - `https://myagoraz(production)
+   - `https://myagorazaseapp.com` (Firebase hosting)
 7. Add authorized redirect URIs:
-   - `https://Myagorazaseapp.com/__/auth/handler`
-   - `https://Myagoraz_/auth/handler`
+   - `https://myagorazaseapp.com/__/auth/handler`
+   - `https://myagoraz_/auth/handler`
 
 ### 3. Code Changes Made
 
@@ -57,11 +57,11 @@ If domain authorization continues to be problematic, consider deploying to Fireb
 firebase deploy --only hosting
 ```
 
-This will give you a `Myagorazaseapp.com` domain that's automatically authorized.
+This will give you a `myagorazaseapp.com` domain that's automatically authorized.
 
 ## Current Configuration
 
-- **Project ID**: `Myagoraz
-- **Auth Domain**: `Myagorazaseapp.com`
+- **Project ID**: `myagoraz
+- **Auth Domain**: `myagorazaseapp.com`
 - **Web App ID**: `1:282936097128:web:e99511957a469d16b63edd`
 - **Client ID**: `282936097128-4l1fid3ck7t4pq1f39csj4no2du78tfn.apps.googleusercontent.com`

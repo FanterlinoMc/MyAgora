@@ -1,307 +1,464 @@
-import 'dart:async';
-
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_dynamic_links/firebase_dynamic_links.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:location/location.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
-import '../Data/fire_store_streams.dart';
-import '../Data/firestore_service.dart';
 import '../Models/store.dart';
+import '../core/utils/store_type_resolver.dart' as resolver;
 import '../helpers/app_logger.dart';
-import '../helpers/change_notifiiers.dart';
+import '../services/event_bus/app_event_bus.dart';
+import '../services/supabase/supabase_client.dart';
+import '../services/supabase/database/repositories/store_repository.dart';
+import '../services/supabase/database/repositories/user_repository.dart';
 
-final FirestoreService firestoreService = FirestoreService();
+enum StoreLocationResolutionStatus {
+  success,
+  servicesDisabled,
+  permissionDenied,
+  permissionDeniedForever,
+  unavailable,
+  error,
+}
 
-class StoreProvider extends ChangeNotifier {
-  // Throttling mechanism for notifications
-  Timer? _notificationThrottler;
-  StreamSubscription<LocationData>? _locationSubscription;
-  bool _isUpdatingLocation = false;
-  static const Duration _notificationThrottle = Duration(milliseconds: 100);
+class StoreLocationResolution {
+  final StoreLocationResolutionStatus status;
+  final String message;
+  final double? latitude;
+  final double? longitude;
 
-  // Cache values
-  double progress = 0.0;
+  const StoreLocationResolution({
+    required this.status,
+    required this.message,
+    this.latitude,
+    this.longitude,
+  });
+
+  bool get isSuccess => status == StoreLocationResolutionStatus.success;
+}
+
+class StoreSaveResult {
+  final StoreModel store;
+  final bool created;
+
+  const StoreSaveResult({
+    required this.store,
+    required this.created,
+  });
+}
+
+class StoreManager extends ChangeNotifier {
+  final Ref _ref;
+  final _supabase = SupabaseClientManager();
+  final Location _locationService = Location();
+
+  StoreManager(this._ref);
+
   String _businessName = '';
   String _city = '';
-  String _categories = '';
+  String _category = '';
   String _businessPhone = '';
   String _businessEmail = '';
-  String _businesaddress = '';
-
+  String _businessAddress = '';
   String _workingHours = '';
   String? _photoUrl;
-  late Timestamp onCreated;
   double _longitude = 0.0;
   double _latitude = 0.0;
-  double _liveLongitude = 31.2740701;
-  double _liveLatitude = 29.9712422;
 
-  // Throttled notify listeners
-  void _notifyListenersThrottled() {
-    _notificationThrottler?.cancel();
-    _notificationThrottler = Timer(_notificationThrottle, notifyListeners);
-  }
-
-  // Getters with null safety
   String get businessName => _businessName;
   String get city => _city;
-  String get categories => _categories;
+  String get category => _category;
+  String get categories => _category; // Alias for backward compatibility
   String get businessPhone => _businessPhone;
   String get businessEmail => _businessEmail;
-  String get businesaddress => _businesaddress;
-
+  String get businessAddress => _businessAddress;
   String get workingHours => _workingHours;
   String? get photoUrl => _photoUrl;
   double get longitude => _longitude;
   double get latitude => _latitude;
-  double get liveLongitude => _liveLongitude;
-  double get liveLatitude => _liveLatitude;
+  bool get hasValidCoordinates =>
+      _latitude.abs() > 0.000001 || _longitude.abs() > 0.000001;
 
-  // Optimized setters with value checking
   void changeBusinessName(String value) {
-    if (_businessName != value) {
-      _businessName = value;
-      _notifyListenersThrottled();
-    }
+    _businessName = value;
+    notifyListeners();
   }
 
   void changeCity(String value) {
-    if (_city != value) {
-      _city = value;
-      _notifyListenersThrottled();
-    }
+    _city = value;
+    notifyListeners();
   }
 
-  void cahangeBusinessAdress(String value) {
-    if (_businesaddress != value) {
-      _businesaddress = value;
-      _notifyListenersThrottled();
-    }
+  void changeBusinessAddress(String value) {
+    _businessAddress = value;
+    notifyListeners();
   }
 
-  void changeCategorise(String value) {
-    if (_categories != value) {
-      _categories = value;
-      _notifyListenersThrottled();
-    }
+  void cahangeBusinessAdress(String v) => changeBusinessAddress(v);
+
+  void changeCategory(String value) {
+    _category = value;
+    notifyListeners();
   }
+
+  void changeCategories(String value) => changeCategory(value);
+  void changeCategorise(String value) => changeCategory(value);
 
   void changeBusinessPhone(String value) {
-    if (_businessPhone != value) {
-      _businessPhone = value;
-      _notifyListenersThrottled();
-    }
+    _businessPhone = value;
+    notifyListeners();
   }
 
   void changeBusinessEmail(String value) {
-    if (_businessEmail != value) {
-      _businessEmail = value;
-      _notifyListenersThrottled();
-    }
+    _businessEmail = value;
+    notifyListeners();
   }
 
   void changeWorkingHours(String value) {
-    if (_workingHours != value) {
-      _workingHours = value;
-      _notifyListenersThrottled();
-    }
+    _workingHours = value;
+    notifyListeners();
   }
 
-  void upoadPhoto(String value) {
-    if (_photoUrl != value) {
-      _photoUrl = value;
-      _notifyListenersThrottled();
-    }
+  void uploadPhoto(String value) {
+    _photoUrl = value;
+    notifyListeners();
   }
 
-  // Optimized location handling
+  void upoadPhoto(String value) => uploadPhoto(value);
+
+  void updateLocation(double latitude, double longitude) {
+    _latitude = latitude;
+    _longitude = longitude;
+    notifyListeners();
+  }
+
   Future<bool> getLocationPro() async {
-    dynamic liveLocationData;
-    if (_isUpdatingLocation) return false;
-    _isUpdatingLocation = true;
+    final result = await resolveCurrentLocation();
+    return result.isSuccess;
+  }
 
+  Future<bool> getLocation() async {
+    final result = await resolveCurrentLocation();
+    return result.isSuccess;
+  }
+
+  Future<StoreLocationResolution> resolveCurrentLocation({
+    bool forceRefresh = false,
+    bool allowPermissionRequest = true,
+    bool allowServiceActivation = true,
+  }) async {
     try {
-      Location location = Location();
+      if (!forceRefresh && hasValidCoordinates) {
+        return StoreLocationResolution(
+          status: StoreLocationResolutionStatus.success,
+          message: 'Location already captured for this store.',
+          latitude: _latitude,
+          longitude: _longitude,
+        );
+      }
 
-      // Special handling for web platform
       if (kIsWeb) {
-        try {
-          // Get initial location with a timeout
-          final locationData = await location.getLocation().timeout(
-                const Duration(seconds: 10),
-                onTimeout: () =>
-                    throw TimeoutException('Location request timed out'),
-              );
-
-          if (locationData.latitude != null && locationData.longitude != null) {
-            _updateLocation(locationData.latitude!, locationData.longitude!);
-            return true;
-          }
-          return false;
-        } catch (e) {
-          AppLogger.debug('Web location error: $e');
-          return false;
-        }
+        return _resolveCurrentLocationForWeb();
       }
 
-      // Mobile platform handling
-      bool serviceEnabled = await location.serviceEnabled();
+      bool serviceEnabled = await _locationService.serviceEnabled();
       if (!serviceEnabled) {
-        serviceEnabled = await location.requestService();
+        if (!allowServiceActivation) {
+          return const StoreLocationResolution(
+            status: StoreLocationResolutionStatus.servicesDisabled,
+            message:
+                'Location services are turned off. Turn them on and try again.',
+          );
+        }
+
+        serviceEnabled = await _locationService.requestService();
         if (!serviceEnabled) {
-          AppLogger.debug('Location services are disabled');
-          return false;
-        }
-      }
-
-      PermissionStatus permission = await location.hasPermission();
-      if (permission == PermissionStatus.denied) {
-        permission = await location.requestPermission();
-        if (permission != PermissionStatus.granted) {
-          AppLogger.debug('Location permissions are denied');
-          return false;
-        }
-      }
-
-      // Get initial location with timeout
-      final locationData = await location.getLocation().timeout(
-            const Duration(seconds: 10),
-            onTimeout: () =>
-                throw TimeoutException('Location request timed out'),
+          return const StoreLocationResolution(
+            status: StoreLocationResolutionStatus.servicesDisabled,
+            message:
+                'Location services are still disabled. Turn them on and retry.',
           );
-      //locationData = await location.getLocation();
-      liveLocationData = location.onLocationChanged.listen((event) {
-        _liveLatitude = event.latitude!;
-        _liveLongitude = event.longitude!;
-      });
+        }
+      }
 
-      _longitude = locationData.longitude!;
-      _latitude = locationData.latitude!;
-      notifyListeners();
+      PermissionStatus permission = await _locationService.hasPermission();
+      if (_isPermissionDenied(permission)) {
+        if (!allowPermissionRequest) {
+          return const StoreLocationResolution(
+            status: StoreLocationResolutionStatus.permissionDenied,
+            message:
+                'Location permission is required to finish setting up your store.',
+          );
+        }
 
+        permission = await _locationService.requestPermission();
+      }
+
+      if (_isPermissionDeniedForever(permission)) {
+        return const StoreLocationResolution(
+          status: StoreLocationResolutionStatus.permissionDeniedForever,
+          message:
+              'Location permission is permanently denied. Open app settings to allow access.',
+        );
+      }
+
+      if (!_isPermissionGranted(permission)) {
+        return const StoreLocationResolution(
+          status: StoreLocationResolutionStatus.permissionDenied,
+          message:
+              'Location permission is required to finish setting up your store.',
+        );
+      }
+
+      final locationData = await _locationService.getLocation();
       if (locationData.latitude != null && locationData.longitude != null) {
-        _updateLocation(locationData.latitude!, locationData.longitude!);
+        _latitude = locationData.latitude!;
+        _longitude = locationData.longitude!;
+        AppLogger.debug('Location updated: $_latitude, $_longitude');
+        notifyListeners();
+        return StoreLocationResolution(
+          status: StoreLocationResolutionStatus.success,
+          message: 'Location captured successfully.',
+          latitude: _latitude,
+          longitude: _longitude,
+        );
       }
 
-      // Setup location change subscription with error handling
-      _locationSubscription?.cancel();
-      _locationSubscription = location.onLocationChanged
-          .handleError((error) {
-            AppLogger.debug('Location subscription error: $error');
-            _locationSubscription?.cancel();
-          })
-          .timeout(
-            const Duration(seconds: 5),
-            onTimeout: (sink) => sink.addError('Location update timed out'),
-          )
-          .listen(
-            (LocationData event) {
-              if (event.latitude != null && event.longitude != null) {
-                _updateLocation(event.latitude!, event.longitude!);
-              }
-            },
-            onError: (error) {
-              AppLogger.debug('Location listen error: $error');
-            },
-          );
+      return const StoreLocationResolution(
+        status: StoreLocationResolutionStatus.unavailable,
+        message:
+            'We could not determine your location. Please try again in a moment.',
+      );
+    } catch (e) {
+      AppLogger.error('Location error: $e');
+      return StoreLocationResolution(
+        status: StoreLocationResolutionStatus.error,
+        message:
+            'We could not determine your location right now. Please try again.',
+      );
+    }
+  }
 
+  Future<StoreLocationResolution> _resolveCurrentLocationForWeb() async {
+    try {
+      final locationData = await _locationService.getLocation();
+      if (locationData.latitude != null && locationData.longitude != null) {
+        _latitude = locationData.latitude!;
+        _longitude = locationData.longitude!;
+        AppLogger.debug('Web location updated: $_latitude, $_longitude');
+        notifyListeners();
+        return StoreLocationResolution(
+          status: StoreLocationResolutionStatus.success,
+          message: 'Location captured successfully.',
+          latitude: _latitude,
+          longitude: _longitude,
+        );
+      }
+
+      return const StoreLocationResolution(
+        status: StoreLocationResolutionStatus.unavailable,
+        message:
+            'We could not determine your location. Please try again in a moment.',
+      );
+    } catch (e) {
+      final errorMessage = e.toString().toLowerCase();
+      AppLogger.error('Web location error: $e');
+
+      if (errorMessage.contains('permission') ||
+          errorMessage.contains('denied')) {
+        return const StoreLocationResolution(
+          status: StoreLocationResolutionStatus.permissionDenied,
+          message:
+              'Location permission is required to finish setting up your store. Please allow it in your browser and try again.',
+        );
+      }
+
+      if (errorMessage.contains('secure') ||
+          errorMessage.contains('https') ||
+          errorMessage.contains('origin')) {
+        return const StoreLocationResolution(
+          status: StoreLocationResolutionStatus.unavailable,
+          message:
+              'Location access requires a secure browser context. Open the app over HTTPS or localhost and try again.',
+        );
+      }
+
+      if (errorMessage.contains('unavailable') ||
+          errorMessage.contains('position')) {
+        return const StoreLocationResolution(
+          status: StoreLocationResolutionStatus.unavailable,
+          message:
+              'We could not determine your location right now. Please check your device location settings and retry.',
+        );
+      }
+
+      return const StoreLocationResolution(
+        status: StoreLocationResolutionStatus.error,
+        message:
+            'We could not determine your location right now. Please try again.',
+      );
+    }
+  }
+
+  bool _isPermissionGranted(PermissionStatus permission) {
+    final status = permission.toString().split('.').last.toLowerCase();
+    return status.startsWith('granted');
+  }
+
+  bool _isPermissionDenied(PermissionStatus permission) {
+    final status = permission.toString().split('.').last.toLowerCase();
+    return status == 'denied';
+  }
+
+  bool _isPermissionDeniedForever(PermissionStatus permission) {
+    final status = permission.toString().split('.').last.toLowerCase();
+    return status.contains('forever');
+  }
+
+  Future<bool> saveUserBusiness() async {
+    return saveStore();
+  }
+
+  Future<bool> saveStore() async {
+    try {
+      await saveStoreDraft(photoUrl: _photoUrl);
+      AppLogger.info('Store saved successfully to Supabase');
+      _ref.read(eventBusProvider).success('Store saved successfully');
       return true;
     } catch (e) {
-      AppLogger.debug('Location error: $e');
+      AppLogger.error('Failed to save store: $e');
+      _ref.read(eventBusProvider).error('Failed to save store');
       return false;
-    } finally {
-      _isUpdatingLocation = false;
     }
   }
 
-  void _updateLocation(double lat, double lng) {
-    _liveLatitude = lat;
-    _liveLongitude = lng;
-    _latitude = lat;
-    _longitude = lng;
-    _notifyListenersThrottled();
-  }
-
-  // Optimized dynamic link creation
-  Future<Uri?> buildDynamicLinks(
-      String title, String image, String docId, String routeName) async {
-    try {
-      const String url = 'http://clowd.page.link';
-      final parameters = DynamicLinkParameters(
-        uriPrefix: url,
-        link: Uri.parse('$url/?link=https://Myagoraz.com/$routeName/$docId'),
-        androidParameters: const AndroidParameters(
-          packageName: 'com.dotcoder.dynamic_link_example',
-          minimumVersion: 0,
-        ),
-        socialMetaTagParameters: SocialMetaTagParameters(
-          description: '',
-          imageUrl: Uri.parse(image),
-          title: title,
-        ),
-      );
-
-      final shortLink = await FirebaseDynamicLinks.instance.buildShortLink(
-        parameters,
-        shortLinkType: ShortDynamicLinkType.unguessable,
-      );
-
-      return shortLink.shortUrl;
-    } catch (e) {
-      AppLogger.debug('Dynamic link error: $e');
-      return null;
-    }
-  }
-
-  // Enhanced store saving with better error handling and validation
-  Future<void> saveUserBusiness() async {
-    final currentUid = uid;
-    if (currentUid == null) {
-      throw Exception('No authenticated user found. Please sign in again.');
+  Future<StoreSaveResult> saveStoreDraft({String? photoUrl}) async {
+    final userId = _supabase.userId;
+    if (userId == null) {
+      throw Exception('User not authenticated');
     }
 
     if (_businessName.trim().isEmpty) {
-      throw Exception('Business name is required.');
+      throw Exception('Business name is required');
     }
 
     if (_city.trim().isEmpty) {
-      throw Exception('City is required.');
+      throw Exception('City is required');
     }
 
-    // Default to 'shopping' if categories is empty, as it's a required field in Firestore
-    if (_categories.trim().isEmpty) {
-      _categories = 'shopping';
-    }
+    AppLogger.debug('Saving store draft: $_businessName');
 
-    try {
-      final newStore = StoreModel(
-        userId: currentUid,
-        businessName: _businessName.trim(),
-        city: _city.trim(),
-        categories: _categories.trim(),
-        businessPhone: _businessPhone.trim(),
-        businesaddress: _businesaddress.trim(),
-        workingHours: _workingHours.trim(),
-        photoUrl: _photoUrl ?? '',
-        businessEmail: _businessEmail.trim(),
-        onCreated: Timestamp.now(),
-        longitude: _longitude,
-        latitude: _latitude,
+    final userRepository = UserRepository();
+    final storeRepository = StoreRepository();
+
+    final currentUser = Supabase.instance.client.auth.currentUser;
+    await userRepository.ensureUserExists(userId, email: currentUser?.email);
+
+    final existingStores = await storeRepository.getOwnerStores(userId);
+
+    final resolvedType = resolver.resolveProductType(_category);
+    final typeStr =
+        resolvedType == resolver.ProductType.delivery ? 'DELIVERY' : 'IN_STORE';
+
+    if (existingStores.isNotEmpty) {
+      final existing = existingStores.first;
+      AppLogger.info('Updating existing store: ${existing.id}');
+
+      final effectiveLatitude =
+          hasValidCoordinates ? _latitude : existing.latitude;
+      final effectiveLongitude =
+          hasValidCoordinates ? _longitude : existing.longitude;
+
+      final updatedStore = StoreModel(
+        id: existing.id,
+        ownerId: userId,
+        businessName: _businessName,
+        photoUrl: photoUrl ?? _photoUrl ?? existing.photoUrl,
+        phone: _businessPhone,
+        email: _businessEmail,
+        address: _businessAddress,
+        city: _city,
+        latitude: effectiveLatitude,
+        longitude: effectiveLongitude,
+        workingHours: _workingHours,
+        categories: _category.isNotEmpty ? _category : existing.categories,
+        description: 'Store located in $_city',
+        productType: typeStr,
+        productType0: existing.productType0,
+        productType1: existing.productType1,
+        productType2: existing.productType2,
+        productType3: existing.productType3,
       );
 
-      AppLogger.debug('Saving store to Firestore for UID: $currentUid');
-      await firestoreService.saveStore(newStore);
-    } catch (e) {
-      AppLogger.debug('Store save error exception: $e');
-      throw Exception('Failed to save to database: ${e.toString()}');
+      await storeRepository.updateStore(updatedStore);
+      _photoUrl = updatedStore.photoUrl;
+      _ref.read(eventBusProvider).emit(StoreUpdatedEvent(existing.id));
+      return StoreSaveResult(store: updatedStore, created: false);
     }
+
+    final storeId = const Uuid().v4();
+    AppLogger.info('Creating new store: $storeId');
+
+    final newStore = StoreModel(
+      id: storeId,
+      ownerId: userId,
+      businessName: _businessName,
+      categories: _category.isNotEmpty ? _category : 'General',
+      description: 'Store located in $_city',
+      photoUrl: photoUrl ?? _photoUrl ?? '',
+      phone: _businessPhone,
+      email: _businessEmail,
+      address: _businessAddress,
+      city: _city,
+      latitude: _latitude,
+      longitude: _longitude,
+      workingHours: _workingHours,
+      productType: typeStr,
+    );
+
+    await storeRepository.createStore(newStore);
+    _photoUrl = newStore.photoUrl;
+    _ref.read(eventBusProvider).emit(StoreCreatedEvent(storeId));
+    return StoreSaveResult(store: newStore, created: true);
   }
 
-  @override
-  void dispose() {
-    _notificationThrottler?.cancel();
-    _locationSubscription?.cancel();
-    super.dispose();
+  Future<StoreModel> updateStorePhoto({
+    required String storeId,
+    required String photoUrl,
+  }) async {
+    final storeRepository = StoreRepository();
+    final existing = await storeRepository.getStoreById(storeId);
+    if (existing == null) {
+      throw Exception('Store not found');
+    }
+
+    final updated = existing.copyWith(photoUrl: photoUrl);
+    await storeRepository.updateStore(updated);
+    _photoUrl = photoUrl;
+    _ref.read(eventBusProvider).emit(StoreUpdatedEvent(storeId));
+    notifyListeners();
+    return updated;
+  }
+
+  Future<void> deleteStoreById(String storeId) async {
+    if (storeId.isEmpty) return;
+    final storeRepository = StoreRepository();
+    await storeRepository.deleteStore(storeId);
+  }
+
+  Future<List<StoreModel>> getUserStores() async {
+    final userId = _supabase.userId;
+    if (userId == null) return [];
+
+    try {
+      AppLogger.debug('Fetching stores for user: $userId');
+      final storeRepository = StoreRepository();
+      return await storeRepository.getOwnerStores(userId);
+    } catch (e) {
+      AppLogger.error('Failed to fetch stores: $e');
+      return [];
+    }
   }
 }
+
+final storeManagerProvider = ChangeNotifierProvider((ref) => StoreManager(ref));

@@ -25,7 +25,8 @@ final videoPrefetchServiceProvider = Provider<VideoPrefetchService>((ref) {
 });
 
 /// Network handling service provider
-final networkHandlingServiceProvider = Provider<NetworkHandlingService>((ref) {
+final networkHandlingServiceProvider =
+    ChangeNotifierProvider<NetworkHandlingService>((ref) {
   return NetworkHandlingService();
 });
 
@@ -42,7 +43,8 @@ final cdnIntegrationServiceProvider = Provider<CDNIntegrationService>((ref) {
 final currentVideoIndexProvider = StateProvider<int>((ref) => 0);
 
 /// Video playback state provider
-final videoPlaybackStateProvider = StateProvider<VideoPlaybackState?>((ref) => null);
+final videoPlaybackStateProvider =
+    StateProvider<VideoPlaybackState?>((ref) => null);
 
 /// Video mute state provider
 final isMutedProvider = StateProvider<bool>((ref) => false);
@@ -72,10 +74,12 @@ final optimizedVideoControllerProvider = StateNotifierProvider.family<
 });
 
 /// Video controller provider for current video
-final currentVideoControllerProvider = StateProvider<VideoPlayerController?>((ref) => null);
+final currentVideoControllerProvider =
+    StateProvider<VideoPlayerController?>((ref) => null);
 
 /// Video controllers map provider
-final videoControllersProvider = StateNotifierProvider<VideoControllersNotifier, Map<int, VideoPlayerController?>>((ref) {
+final videoControllersProvider = StateNotifierProvider<VideoControllersNotifier,
+    Map<int, VideoPlayerController?>>((ref) {
   return VideoControllersNotifier();
 });
 
@@ -85,24 +89,25 @@ final videoControllersProvider = StateNotifierProvider<VideoControllersNotifier,
 
 /// Network status provider
 final networkStatusProvider = StreamProvider<List<ConnectivityResult>>((ref) {
-  final networkService = ref.watch(networkHandlingServiceProvider);
+  // Use connectivity_plus directly but also watch service for initialization
   return Connectivity().onConnectivityChanged;
 });
 
 /// Network quality provider
-final networkQualityProvider = StateProvider<String>((ref) {
+final networkQualityProvider = Provider<String>((ref) {
   final networkService = ref.watch(networkHandlingServiceProvider);
   return networkService.networkQuality;
 });
 
 /// Online status provider
-final isOnlineProvider = StateProvider<bool>((ref) {
+final isOnlineProvider = Provider<bool>((ref) {
   final networkService = ref.watch(networkHandlingServiceProvider);
   return networkService.isOnline;
 });
 
 /// Video cache statistics provider
-final videoCacheStatsProvider = FutureProvider<Map<String, dynamic>>((ref) async {
+final videoCacheStatsProvider =
+    FutureProvider<Map<String, dynamic>>((ref) async {
   final cacheService = ref.watch(videoCacheServiceProvider);
   return await cacheService.getCacheStats();
 });
@@ -118,13 +123,16 @@ final cdnPerformanceProvider = StateProvider<Map<String, dynamic>>((ref) {
 // =============================================================================
 
 /// Video prefetch status provider
-final videoPrefetchStatusProvider = StateProvider<Map<String, String>>((ref) => {});
+final videoPrefetchStatusProvider =
+    StateProvider<Map<String, String>>((ref) => {});
 
 /// Prefetch progress provider
-final prefetchProgressProvider = StateProvider<Map<String, double>>((ref) => {});
+final prefetchProgressProvider =
+    StateProvider<Map<String, double>>((ref) => {});
 
 /// Prefetch queue provider
-final prefetchQueueProvider = StateNotifierProvider<PrefetchQueueNotifier, List<String>>((ref) {
+final prefetchQueueProvider =
+    StateNotifierProvider<PrefetchQueueNotifier, List<String>>((ref) {
   return PrefetchQueueNotifier();
 });
 
@@ -140,10 +148,10 @@ final adaptiveStreamingProvider = StateProvider<bool>((ref) => true);
 
 /// Video compression settings provider
 final videoCompressionProvider = StateProvider<Map<String, dynamic>>((ref) => {
-  'enabled': true,
-  'quality': 'medium',
-  'format': 'h264',
-});
+      'enabled': true,
+      'quality': 'medium',
+      'format': 'h264',
+    });
 
 // =============================================================================
 // VIDEO PLAYBACK CONTROL PROVIDERS
@@ -170,32 +178,34 @@ final videoControlsVisibleProvider = StateProvider<bool>((ref) => true);
 
 /// Video performance metrics provider
 final videoPerformanceProvider = StateProvider<Map<String, dynamic>>((ref) => {
-  'bufferHealth': 0.0,
-  'droppedFrames': 0,
-  'playbackStalls': 0,
-  'averageBitrate': 0.0,
-  'resolution': 'unknown',
-});
+      'bufferHealth': 0.0,
+      'droppedFrames': 0,
+      'playbackStalls': 0,
+      'averageBitrate': 0.0,
+      'resolution': 'unknown',
+    });
 
 /// Video error tracking provider
-final videoErrorTrackingProvider = StateNotifierProvider<VideoErrorTrackingNotifier, List<VideoError>>((ref) {
+final videoErrorTrackingProvider =
+    StateNotifierProvider<VideoErrorTrackingNotifier, List<VideoError>>((ref) {
   return VideoErrorTrackingNotifier();
 });
 
 /// Video usage analytics provider
 final videoAnalyticsProvider = StateProvider<Map<String, dynamic>>((ref) => {
-  'totalVideosWatched': 0,
-  'totalWatchTime': 0,
-  'averageWatchTime': 0.0,
-  'completionRate': 0.0,
-});
+      'totalVideosWatched': 0,
+      'totalWatchTime': 0,
+      'averageWatchTime': 0.0,
+      'completionRate': 0.0,
+    });
 
 // =============================================================================
 // NOTIFIER CLASSES
 // =============================================================================
 
 /// Video controllers notifier
-class VideoControllersNotifier extends StateNotifier<Map<int, VideoPlayerController?>> {
+class VideoControllersNotifier
+    extends StateNotifier<Map<int, VideoPlayerController?>> {
   VideoControllersNotifier() : super({});
 
   void setController(int index, VideoPlayerController? controller) {
@@ -339,17 +349,18 @@ class VideoError {
 // =============================================================================
 
 /// Video optimization settings provider
-final videoOptimizationSettingsProvider = StateProvider<Map<String, dynamic>>((ref) => {
-  'enablePreloading': true,
-  'enableCaching': true,
-  'enableCDN': true,
-  'enableAdaptiveQuality': true,
-  'maxCacheSize': 500 * 1024 * 1024, // 500MB
-  'preloadDistance': 3,
-  'bufferSize': 5,
-  'retryAttempts': 3,
-  'networkQualityThreshold': 'good',
-});
+final videoOptimizationSettingsProvider =
+    StateProvider<Map<String, dynamic>>((ref) => {
+          'enablePreloading': true,
+          'enableCaching': true,
+          'enableCDN': true,
+          'enableAdaptiveQuality': true,
+          'maxCacheSize': 500 * 1024 * 1024, // 500MB
+          'preloadDistance': 3,
+          'bufferSize': 5,
+          'retryAttempts': 3,
+          'networkQualityThreshold': 'good',
+        });
 
 /// Video performance monitoring provider
 final videoPerformanceMonitoringProvider = StateProvider<bool>((ref) => true);

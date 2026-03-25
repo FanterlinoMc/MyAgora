@@ -133,7 +133,7 @@ final newTableId = await service.createTable(
 ```dart
 final qrLink = await service.generateTableLink(tableId: newTableId);
 // ✓ Works because table exists
-// Returns: https://Myagoraz.com/cloudehub/menu?storeId=...&tableId=...&qr=token
+// Returns: https://myagoraz.com/cloudehub/menu?storeId=...&tableId=...&qr=token
 ```
 
 ### Step 3: Display to User

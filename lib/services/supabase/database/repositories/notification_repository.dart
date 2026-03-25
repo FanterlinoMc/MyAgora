@@ -1,0 +1,506 @@
+import 'package:uuid/uuid.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../../../Models/notification_model.dart';
+import '../../../../helpers/app_logger.dart';
+import 'store_repository.dart';
+import '../db_service.dart';
+
+/// Repository for notification operations.
+class NotificationRepository {
+  final SupabaseDBService _dbService = SupabaseDBService();
+  final StoreRepository _storeRepository = StoreRepository();
+
+  static const String _notificationsTable = 'notifications';
+
+  Future<Map<String, dynamic>> createNotification({
+    required String notificationId,
+    required String userId,
+    required String title,
+    required String body,
+    required String type,
+    String? relatedEntityId,
+    String? routeName,
+    Map<String, dynamic>? routeParams,
+    Map<String, dynamic>? data,
+  }) async {
+    final notification = NotificationModel(
+      id: _normalizeNotificationId(notificationId),
+      type: NotificationModel.parseType(type),
+      title: title,
+      body: body,
+      recipientUserId: userId,
+      relatedEntityId: relatedEntityId,
+      routeName: routeName,
+      routeParams: routeParams ?? const <String, dynamic>{},
+      createdAt: DateTime.now().toUtc(),
+      isRead: false,
+      metadata: data ?? const <String, dynamic>{},
+    );
+    final notificationData = notification.toDatabaseMap();
+
+    try {
+      AppLogger.info('Creating notification for user: $userId');
+      final result = await _dbService.rpc(
+        functionName: 'marketplace_create_notification',
+        params: {
+          'p_notification_id': notificationData['id'],
+          'p_user_id': notificationData['user_id'],
+          'p_title': notificationData['title'],
+          'p_body': notificationData['body'],
+          'p_type': notificationData['type'],
+          'p_data': notificationData['data'],
+        },
+      );
+
+      AppLogger.info('Notification created: $notificationId');
+      if (result is Map) {
+        return Map<String, dynamic>.from(result);
+      }
+      return notificationData;
+    } catch (e) {
+      if (_canDirectInsertToOwnNotification(userId) &&
+          _isMissingNotificationRpc(e)) {
+        AppLogger.warning(
+          'Notification RPC unavailable, falling back to direct insert for own notification.',
+        );
+        final fallback = await _dbService.insert(
+          table: _notificationsTable,
+          data: notificationData,
+        );
+        return fallback ?? notificationData;
+      }
+      AppLogger.error('Failed to create notification: $e');
+      rethrow;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getUnreadNotifications(
+      String userId) async {
+    try {
+      AppLogger.debug('Fetching unread notifications for user: $userId');
+
+      final results = await _dbService.select(
+        table: _notificationsTable,
+        filters: {'user_id': userId, 'is_read': false},
+        ordering: [OrderOption(column: 'created_at', ascending: false)],
+      );
+
+      return _dedupeRaw(results);
+    } catch (e) {
+      AppLogger.error('Failed to fetch unread notifications: $e');
+      rethrow;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getUserNotifications({
+    required String userId,
+    int? limit,
+    int? offset,
+  }) async {
+    try {
+      AppLogger.debug('Fetching notifications for user: $userId');
+
+      final results = await _dbService.select(
+        table: _notificationsTable,
+        filters: {'user_id': userId},
+        ordering: [OrderOption(column: 'created_at', ascending: false)],
+        limit: limit,
+        offset: offset,
+      );
+
+      return _dedupeRaw(results);
+    } catch (e) {
+      AppLogger.error('Failed to fetch user notifications: $e');
+      rethrow;
+    }
+  }
+
+  Future<List<NotificationModel>> getUserNotificationModels({
+    required String userId,
+    int? limit,
+    int? offset,
+  }) async {
+    final rows = await getUserNotifications(
+      userId: userId,
+      limit: limit,
+      offset: offset,
+    );
+    return _dedupeModels(
+      rows.map((row) => NotificationModel.fromMap(row)).toList(),
+    );
+  }
+
+  Stream<List<NotificationModel>> watchUserNotifications(String userId) {
+    if (userId.trim().isEmpty) {
+      return Stream.value(const <NotificationModel>[]);
+    }
+
+    return _dbService.client
+        .from(_notificationsTable)
+        .stream(primaryKey: const ['id'])
+        .eq('user_id', userId)
+        .order('created_at', ascending: false)
+        .map(
+          (rows) => _dedupeModels(
+            rows
+                .map(
+                  (row) => NotificationModel.fromMap(
+                    Map<String, dynamic>.from(row),
+                  ),
+                )
+                .toList(),
+          ),
+        );
+  }
+
+  Future<void> markAsRead(String notificationId) async {
+    try {
+      AppLogger.info('Marking notification as read: $notificationId');
+
+      await _dbService.update(
+        table: _notificationsTable,
+        data: {'is_read': true},
+        filters: {'id': notificationId},
+        returnData: false,
+      );
+
+      AppLogger.info('Notification marked as read');
+    } catch (e) {
+      AppLogger.error('Failed to mark notification as read: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> markAllAsRead(String userId) async {
+    try {
+      AppLogger.info('Marking all notifications as read for user: $userId');
+      final unreadNotifications = await getUnreadNotifications(userId);
+
+      for (final notification in unreadNotifications) {
+        final notificationId = notification['id']?.toString();
+        if (notificationId == null || notificationId.isEmpty) {
+          continue;
+        }
+
+        await _dbService.update(
+          table: _notificationsTable,
+          data: {'is_read': true},
+          filters: {'id': notificationId},
+          returnData: false,
+        );
+      }
+
+      AppLogger.info('All notifications marked as read');
+    } catch (e) {
+      AppLogger.error('Failed to mark all notifications as read: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> deleteNotification(String notificationId) async {
+    try {
+      AppLogger.info('Deleting notification: $notificationId');
+
+      await _dbService.delete(
+        table: _notificationsTable,
+        filters: {'id': notificationId},
+      );
+
+      AppLogger.info('Notification deleted');
+    } catch (e) {
+      AppLogger.error('Failed to delete notification: $e');
+      rethrow;
+    }
+  }
+
+  Future<int> getUnreadCount(String userId) async {
+    try {
+      AppLogger.debug('Getting unread notification count for user: $userId');
+
+      return await _dbService.count(
+        table: _notificationsTable,
+        filters: {'user_id': userId, 'is_read': false},
+      );
+    } catch (e) {
+      AppLogger.error('Failed to get unread count: $e');
+      rethrow;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getNotificationsByType({
+    required String userId,
+    required String notificationType,
+  }) async {
+    try {
+      AppLogger.debug(
+        'Fetching $notificationType notifications for user: $userId',
+      );
+
+      final results = await _dbService.select(
+        table: _notificationsTable,
+        filters: {'user_id': userId, 'type': notificationType},
+        ordering: [OrderOption(column: 'created_at', ascending: false)],
+      );
+
+      return _dedupeRaw(results);
+    } catch (e) {
+      AppLogger.error('Failed to fetch notifications by type: $e');
+      rethrow;
+    }
+  }
+
+  Future<int> deleteOldNotifications({
+    required String userId,
+    required int daysOld,
+  }) async {
+    try {
+      AppLogger.info('Deleting notifications older than $daysOld days');
+
+      final cutoffDate =
+          DateTime.now().toUtc().subtract(Duration(days: daysOld));
+      final oldNotifications = await _dbService.select(
+        table: _notificationsTable,
+        filters: {'user_id': userId},
+      );
+
+      int deletedCount = 0;
+      for (final notification in oldNotifications) {
+        final createdAt =
+            DateTime.tryParse(notification['created_at']?.toString() ?? '');
+        if (createdAt != null && createdAt.isBefore(cutoffDate)) {
+          await _dbService.delete(
+            table: _notificationsTable,
+            filters: {'id': notification['id']},
+          );
+          deletedCount++;
+        }
+      }
+
+      AppLogger.info('Deleted $deletedCount old notifications');
+      return deletedCount;
+    } catch (e) {
+      AppLogger.error('Failed to delete old notifications: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> testNotification(String userId) async {
+    await createNotification(
+      notificationId: const Uuid().v4(),
+      userId: userId,
+      title: 'Test Notification',
+      body: 'This is a test notification to verify the system is working.',
+      type: NotificationType.test.name,
+      routeName: '/NotificationsPage',
+    );
+  }
+
+  Future<void> sendNewOrderNotification({
+    required String storeId,
+    required String customerName,
+    required String orderNumber,
+    required double totalAmount,
+    String? orderId,
+    int? itemCount,
+  }) async {
+    try {
+      final store = await _storeRepository.getStoreById(storeId);
+      final ownerId = store?.ownerId.trim() ?? '';
+      if (!_isValidUuid(ownerId)) {
+        AppLogger.warning(
+          'Skipping store notification for order $orderNumber because '
+          'store owner "$ownerId" is not a valid Supabase user id.',
+        );
+        return;
+      }
+
+      final itemText = itemCount == null ? '' : ' for $itemCount item(s)';
+      await createNotification(
+        notificationId: '${orderId ?? orderNumber}_new_order',
+        userId: ownerId,
+        title: 'New order $orderNumber',
+        body:
+            '$customerName placed an order$itemText worth ${totalAmount.toStringAsFixed(2)} EGP.',
+        type: NotificationType.newOrder.name,
+        relatedEntityId: orderId,
+        routeName: '/OrderDetail',
+        routeParams: {
+          if (orderId != null && orderId.trim().isNotEmpty) 'extra': orderId,
+        },
+        data: {
+          'order_id': orderId,
+          'order_number': orderNumber,
+          'store_id': storeId,
+          'store_name': store?.businessName,
+          'customer_name': customerName,
+          'total_amount': totalAmount,
+          'item_count': itemCount,
+        },
+      );
+    } catch (e) {
+      AppLogger.error('Failed to create new order notification: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> sendNewMessageNotification({
+    required String recipientId,
+    required String senderId,
+    required String messageId,
+    String? senderName,
+    String? conversationId,
+    String? storeId,
+  }) async {
+    await createNotification(
+      notificationId: messageId,
+      userId: recipientId,
+      title: senderName?.trim().isNotEmpty == true
+          ? 'New message from ${senderName!.trim()}'
+          : 'New message',
+      body: 'You have a new message.',
+      type: NotificationType.newMessage.name,
+      relatedEntityId: conversationId ?? messageId,
+      routeName:
+          conversationId?.trim().isNotEmpty == true ? '/chatPage' : '/ChatList',
+      routeParams: {
+        if (conversationId != null && conversationId.trim().isNotEmpty)
+          'conversationId': conversationId,
+        if (conversationId != null && conversationId.trim().isNotEmpty)
+          'roomId': conversationId,
+      },
+      data: {
+        'message_id': messageId,
+        'sender_id': senderId,
+        if (senderName?.trim().isNotEmpty == true) 'sender_name': senderName,
+        if (conversationId != null && conversationId.trim().isNotEmpty)
+          'conversation_id': conversationId,
+        if (storeId != null && storeId.trim().isNotEmpty) 'store_id': storeId,
+      },
+    );
+  }
+
+  Future<void> sendOrderStatusUpdateNotification({
+    required String customerId,
+    required String orderNumber,
+    required String status,
+    required String orderId,
+  }) async {
+    await createNotification(
+      notificationId: '${orderId}_$status',
+      userId: customerId,
+      title: 'Order $orderNumber update',
+      body: 'Your order is now $status.',
+      type: NotificationType.orderStatusUpdate.name,
+      relatedEntityId: orderId,
+      routeName: '/OrderDetail',
+      routeParams: {'extra': orderId},
+      data: {
+        'order_id': orderId,
+        'order_number': orderNumber,
+        'status': status,
+      },
+    );
+  }
+
+  List<Map<String, dynamic>> _dedupeRaw(List<Map<String, dynamic>> rows) {
+    final byId = <String, Map<String, dynamic>>{};
+    for (final row in rows) {
+      final id = row['id']?.toString();
+      if (id == null || id.isEmpty) {
+        continue;
+      }
+
+      final existing = byId[id];
+      if (existing == null) {
+        byId[id] = row;
+        continue;
+      }
+
+      final existingDate =
+          DateTime.tryParse(existing['created_at']?.toString() ?? '') ??
+              DateTime.fromMillisecondsSinceEpoch(0);
+      final nextDate = DateTime.tryParse(row['created_at']?.toString() ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      if (nextDate.isAfter(existingDate)) {
+        byId[id] = row;
+      }
+    }
+
+    final values = byId.values.toList();
+    values.sort((left, right) {
+      final leftDate =
+          DateTime.tryParse(left['created_at']?.toString() ?? '') ??
+              DateTime.fromMillisecondsSinceEpoch(0);
+      final rightDate =
+          DateTime.tryParse(right['created_at']?.toString() ?? '') ??
+              DateTime.fromMillisecondsSinceEpoch(0);
+      return rightDate.compareTo(leftDate);
+    });
+    return values;
+  }
+
+  List<NotificationModel> _dedupeModels(List<NotificationModel> models) {
+    final byId = <String, NotificationModel>{};
+    for (final model in models) {
+      if (model.id.trim().isEmpty) {
+        continue;
+      }
+
+      final existing = byId[model.id];
+      if (existing == null) {
+        byId[model.id] = model;
+        continue;
+      }
+
+      final preferred =
+          model.createdAt.isAfter(existing.createdAt) ? model : existing;
+      final mergedMetadata = <String, dynamic>{
+        ...existing.metadata,
+        ...model.metadata,
+      };
+      byId[model.id] = preferred.copyWith(
+        isRead: existing.isRead || model.isRead,
+        metadata: mergedMetadata,
+        routeName: preferred.routeName ?? existing.routeName,
+        routeParams: preferred.routeParams.isNotEmpty
+            ? preferred.routeParams
+            : existing.routeParams,
+        relatedEntityId: preferred.relatedEntityId ?? existing.relatedEntityId,
+      );
+    }
+
+    final values = byId.values.toList();
+    values.sort((left, right) => right.createdAt.compareTo(left.createdAt));
+    return values;
+  }
+
+  bool _isValidUuid(String value) {
+    const pattern =
+        r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+    return RegExp(pattern).hasMatch(value);
+  }
+
+  bool _canDirectInsertToOwnNotification(String userId) {
+    final currentUserId = _dbService.userId?.trim() ?? '';
+    return currentUserId.isNotEmpty && currentUserId == userId.trim();
+  }
+
+  bool _isMissingNotificationRpc(Object error) {
+    return error is PostgrestException &&
+        (error.code == '42883' ||
+            error.code == 'PGRST202' ||
+            error.message.toLowerCase().contains('marketplace_create_notification'));
+  }
+
+  String _normalizeNotificationId(String rawId) {
+    final normalized = rawId.trim();
+    if (normalized.isEmpty) {
+      return const Uuid().v4();
+    }
+    if (_isValidUuid(normalized)) {
+      return normalized;
+    }
+    return const Uuid().v5(Uuid.NAMESPACE_URL, normalized);
+  }
+}

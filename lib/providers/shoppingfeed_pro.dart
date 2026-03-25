@@ -1,85 +1,148 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
-import '../Data/fire_store_streams.dart';
-import '../Data/firestore_service.dart';
 import '../Models/shopping_feed_model.dart';
-import '../helpers/change_notifiiers.dart';
+import '../helpers/app_logger.dart';
+import '../helpers/streams_providers.dart';
+import '../services/supabase/database/repositories/shopping_feed_repository.dart';
+import '../services/supabase/supabase_client.dart';
 
-final FirestoreService _firestoreService = FirestoreService();
 
-class ShoppingFeedProvider with ChangeNotifier {
-  final postuid = const Uuid();
-  // late String _postTitle;
-  late String _postImage;
-  late String _postcontent;
-  late String _category;
-  late String _storeProfile;
-  late String _storeName;
-  // late double _likePost;
-  late String _postId;
-  late String _userpostId;
-  late String _onCreated;
-  late String _postVideo;
+class ShoppingFeedManager extends ChangeNotifier {
+  final _supabase = SupabaseClientManager();
+  final _feedRepo = ShoppingFeedRepository();
+  final _uuid = const Uuid();
+  final Ref _ref;
 
-  // String get postTitle => _postTitle;
-  String get postImage => _postImage;
-  String get postVideo => _postVideo;
-  String get postcontent => _postcontent;
-  String get category => _category;
-  String get storeProfile => _storeProfile;
-  String get storeName => _storeName;
-  // double get likePost => _likePost;
-  String get postId => _postId;
-  String get userpostId => _userpostId;
-  String get onCreated => _onCreated;
+  ShoppingFeedManager(this._ref);
 
-  changePostImage(String value) {
-    _postImage = value;
+  String _postContent = '';
+  String _postImage = '';
+  String _postVideo = '';
+  String _storeName = '';
+  String _storeProfile = '';
+  String _storeId = '';
+  String _postCategory = '';
+
+  void changePostcontent(String v) {
+    _postContent = v;
+    notifyListeners();
   }
 
-  changePostVideo(String value) {
-    _postVideo = value;
+  void changePostImage(String v) {
+    _postImage = v;
+    notifyListeners();
   }
 
-  changePostcontent(String value) {
-    _postcontent = value;
+  void changePostVideo(String v) {
+    _postVideo = v;
+    notifyListeners();
   }
 
-  changePostCategory(String value) {
-    _category = value;
+  void changeStoreId(String v) {
+    _storeId = v;
+    notifyListeners();
   }
 
-  changeStoreName(String value) {
-    _storeName = value;
+  void changePostCategory(String v) {
+    _postCategory = v;
+    notifyListeners();
   }
 
-  changeStoreProfile(String value) {
-    _storeProfile = value;
+  void changeStoreName(String v) {
+    _storeName = v;
+    notifyListeners();
   }
 
-  changeLikePost({double value = 0}) {
-    // _likePost = value + 1;
+  void changeStoreProfile(String v) {
+    _storeProfile = v;
+    notifyListeners();
   }
 
-  // changeVideoUrl(String value) {
-  //   _videoUrl = value;
-  // }
-
-  void savePost() {
-    var savePost = ShoppingFeedModel(
-      onCreated: Timestamp.now(),
-      postId: postuid.v4(),
-      userpostId: uid!,
-      postImage: postImage,
-      postContent: postcontent,
-      postCategory: category,
-      storeName: storeName,
-      storeProfile: storeProfile,
-      postVideo: postVideo,
-      // likePost: likePost,
+  Future<bool> savePost() async {
+    return createPost(
+      storeId: _storeId,
+      postImage: _postImage,
+      postContent: _postContent,
+      postCategory: _postCategory,
+      storeName: _storeName,
+      storeProfile: _storeProfile,
+      postVideo: _postVideo,
     );
-    _firestoreService.savepost(savePost);
+  }
+
+  Future<bool> createPost({
+    required String storeId,
+    required String postImage,
+    required String postContent,
+    required String postCategory,
+    required String storeName,
+    required String storeProfile,
+    String? postVideo,
+  }) async {
+    final userId = _supabase.userId;
+    if (userId == null) {
+      AppLogger.error('User not authenticated');
+      return false;
+    }
+
+    // Normally we should get the storeId from the user profile or cache
+    // For now we'll assume the category passed might be related to storeId or handle it in UI
+    // In a real flow, a business user has 1 store.
+    
+    try {
+      AppLogger.debug('Creating shopping feed post for user: $userId');
+      
+      final now = DateTime.now();
+      final post = ShoppingFeedModel(
+        id: _uuid.v4(),
+        storeId: storeId,
+        userId: userId,
+        content: postContent,
+        photos: postImage.isNotEmpty ? [postImage] : [],
+        videoUrl: postVideo,
+        category: postCategory,
+        storeName: storeName,
+        storeProfile: storeProfile,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      await _feedRepo.createPost(post);
+      _ref.invalidate(getPosts);
+      return true;
+    } catch (e) {
+      AppLogger.error('Failed to create post: $e');
+      return false;
+    }
+  }
+
+  Future<List<ShoppingFeedModel>> getFeedPosts({String? storeId}) async {
+    try {
+      AppLogger.debug('Fetching shopping feed posts');
+      return await _feedRepo.getFeedPosts(storeId: storeId);
+    } catch (e) {
+      AppLogger.error('Failed to fetch feed posts: $e');
+      return [];
+    }
+  }
+
+  Future<bool> likePost(String postId) async {
+    final userId = _supabase.userId;
+    if (userId == null) return false;
+
+    try {
+      AppLogger.debug('Liking post: $postId');
+      await _feedRepo.likePost(postId, userId);
+      return true;
+    } catch (e) {
+      AppLogger.error('Failed to like post: $e');
+      return false;
+    }
   }
 }
+
+
+final shoppingFeedManagerProvider =
+    ChangeNotifierProvider((ref) => ShoppingFeedManager(ref));

@@ -84,9 +84,6 @@
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
-import '../Models/order.dart';
-import '../helpers/change_notifiiers.dart';
-
 class CartProvider extends ChangeNotifier {
   final uuid = const Uuid();
   String _productName = '';
@@ -187,34 +184,37 @@ class CartProvider extends ChangeNotifier {
   }
 
 //
+  // Deprecated: this legacy entry point should no longer be used.
   saveCart() {
-    // Validate price format
-    double price;
-    try {
-      price = double.parse(_productPrice);
-    } catch (e) {
-      price = 0.0;
-    }
-
-    var saveCartr = CartModel(
-      productPhotoUrl: productPhotoUrl,
-      productName: productName,
-      productPrice: price,
-      storeId: storeId,
-      cartId: uuid.v4(),
-      storeName: storeName,
-      productId: productId,
-      productType: productType,
-      city: city,
-      description: description,
-      quantity: quantity,
-      storephotoUrl: storephotoUrl,
-      latitude: latitude,
-      longitude: longitude,
-      createdAt: DateTime.now(),
-    );
-    firestoreService.userCart(saveCartr);
-    notifyListeners();
+    // DEPRECATED: Old Firebase cart save - use Riverpod addToCartProvider
+    throw UnimplementedError('Use Riverpod addToCartProvider instead');
+    // // Validate price format
+    // double price;
+    // try {
+    //   price = double.parse(_productPrice);
+    // } catch (e) {
+    //   price = 0.0;
+    // }
+    //
+    // var saveCartr = CartModel(
+    //   productPhotoUrl: productPhotoUrl,
+    //   productName: productName,
+    //   productPrice: price,
+    //   storeId: storeId,
+    //   cartId: uuid.v4(),
+    //   storeName: storeName,
+    //   productId: productId,
+    //   productType: productType,
+    //   city: city,
+    //   description: description,
+    //   quantity: quantity,
+    //   storephotoUrl: storephotoUrl,
+    //   latitude: latitude,
+    //   longitude: longitude,
+    //   createdAt: DateTime.now(),
+    // );
+    // firestoreService.userCart(saveCartr);
+    // notifyListeners();
   }
 
   // Clear all cart data

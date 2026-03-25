@@ -1,6 +1,6 @@
 # Reviews & Ratings UI — Master Prompt (UI only)
 
-Design and implement a world-class Reviews & Ratings UI for Myagoraz (mobile-first Flutter) inspired by the best patterns from Reddit, Yelp, and Google Reviews. This is strictly UI/UX work — no backend logic, no repository or service changes, and no architecture refactors. Consume existing Riverpod providers with `ref.watch` and keep state handling in providers. Use stateless widgets where possible and separate UI from state.
+Design and implement a world-class Reviews & Ratings UI for myagoraz (mobile-first Flutter) inspired by the best patterns from Reddit, Yelp, and Google Reviews. This is strictly UI/UX work — no backend logic, no repository or service changes, and no architecture refactors. Consume existing Riverpod providers with `ref.watch` and keep state handling in providers. Use stateless widgets where possible and separate UI from state.
 
 ## Objective
 

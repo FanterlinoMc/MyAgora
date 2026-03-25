@@ -1,10 +1,11 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:myagoraz/services/supabase/supabase_client.dart';
 
 import '../../Widgets/adaptive_appbar.dart';
+
 import '../../Widgets/button.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
@@ -14,26 +15,24 @@ import '../../Widgets/guidance_bar.dart';
 /// - Uses ConsumerStatefulWidget to properly manage state across navigation
 /// - Watches cacheState to determine which features to show
 /// - Maintains scroll position with ScrollController
-class DashBrod extends ConsumerStatefulWidget {
+class Dashboard extends ConsumerStatefulWidget {
   final dynamic storeInfo;
 
-  const DashBrod({super.key, this.storeInfo});
+  const Dashboard({super.key, this.storeInfo});
 
   @override
-  ConsumerState<DashBrod> createState() => _DashBrodState();
+  ConsumerState<Dashboard> createState() => _DashboardState();
 }
 
-class _DashBrodState extends ConsumerState<DashBrod> {
+class _DashboardState extends ConsumerState<Dashboard> {
   late ScrollController _scrollController;
 
   @override
   void initState() {
     super.initState();
     _scrollController = ScrollController();
-    // Ensure we load the cached state when dashboard opens
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(cacheState.notifier).loadRouteSates();
-    });
+    // Cache loading should happen at the app level or when needed, 
+    // not on every dashboard mount to avoid rebuild loops.
   }
 
   @override
@@ -46,13 +45,10 @@ class _DashBrodState extends ConsumerState<DashBrod> {
   Widget build(BuildContext context) {
     // Watch the cache state to determine if Coffee Shops feature should show
     // This ensures buttons remain visible when returning from other routes
-    final category = ref.watch(cacheState);
-    final bool show = category.randomMap == 'Coffee Shops' ? true : false;
-
-    // Debug logging
-    debugPrint('DashBrod build - routeId: ${category.routeId}, show: $show');
-    debugPrint(
-        'DashBrod build - randomMap: ${category.randomMap}, show: $show');
+    // Watch the cache state
+    // Watch only the randomMap property to avoid unnecessary rebuilds
+    final String randomMap = ref.watch(cacheState.select((c) => c.randomMap ?? ''));
+    final bool show = randomMap == 'Coffee Shops';
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
@@ -92,10 +88,11 @@ class _DashBrodState extends ConsumerState<DashBrod> {
                       isPrimary: true,
                       name: 'Analytics Dashboard',
                       onPressed: () {
-                        final uid = FirebaseAuth.instance.currentUser?.uid;
+                        final uid = SupabaseClientManager().userId;
                         if (uid != null && uid.isNotEmpty && context.mounted) {
                           context.push('/AnalyticsDashboard', extra: uid);
                         } else if (context.mounted) {
+
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text('Please log in to view analytics'),
@@ -108,12 +105,15 @@ class _DashBrodState extends ConsumerState<DashBrod> {
                 if (show) const SizedBox(height: 16),
 
                 // First row: Add Products, Edit Profile
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: CloudButton(
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    runAlignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      CloudButton(
                         isPrimary: false,
                         name: ref.l((localizations) =>
                             localizations.addProducts ?? 'Add Products'),
@@ -123,26 +123,28 @@ class _DashBrodState extends ConsumerState<DashBrod> {
                           }
                         },
                       ),
-                    ),
-                    CloudButton(
-                      isPrimary: false,
-                      name: ref.l((localizations) =>
-                          localizations.editProfile ?? 'Edit Profile'),
-                      onPressed: () {
-                        if (context.mounted) {
-                          context.push('/onboarding/business-setup',
-                              extra: widget.storeInfo);
-                        }
-                      },
-                    ),
-                  ],
+                      CloudButton(
+                        isPrimary: false,
+                        name: ref.l((localizations) =>
+                            localizations.editProfile ?? 'Edit Profile'),
+                        onPressed: () {
+                          if (context.mounted) {
+                            context.push('/EditStoreProfilePage');
+                          }
+                        },
+                      ),
+                    ],
+                  ),
                 ),
 
                 // Second row: Orders, Post, Manage Tables (conditionally)
                 Padding(
                   padding: const EdgeInsets.all(8.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    runAlignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       CloudButton(
                         isPrimary: false,

@@ -1,4 +1,4 @@
-# ProGuard / R8 rules for Myagoraz
+# ProGuard / R8 rules for myagoraz
 # Keep essential attributes used by Firebase and Kotlin
 -keepattributes Signature
 -keepattributes *Annotation*

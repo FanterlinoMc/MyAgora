@@ -1,14 +1,15 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../Data/fire_store_streams.dart';
-import '../../../../Widgets/text_styles.dart';
+import '../../../../Models/store.dart';
 import '../../../../Widgets/state_builders.dart';
-import '../../../../Widgets/empty_states.dart';
-import '../../../../helpers/error_mapper.dart';
+import '../../../../Widgets/text_styles.dart';
 import '../../../../helpers/streams_providers.dart';
 import '../../../../helpers/text_normalizer.dart';
+
+// This widget was migrated away from Firestore types. It accepts either
+// adapter snapshot-like objects or plain Map data produced by Supabase
+// providers in `streams_providers.dart`.
 
 class DiscoveryFilters extends ConsumerWidget {
   final String selectedCategory;
@@ -34,6 +35,12 @@ class DiscoveryFilters extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final hasActiveFilters = selectedCategory != 'All' ||
+        selectedLocation != 'All' ||
+        priceRange.start > 0 ||
+        priceRange.end < 5000 ||
+        selectedSort != 'newest';
+
     return Container(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.65,
@@ -44,6 +51,30 @@ class DiscoveryFilters extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Refine results',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                    ),
+                  ),
+                  if (hasActiveFilters)
+                    TextButton.icon(
+                      onPressed: () {
+                        onCategoryChanged('All');
+                        onLocationChanged('All');
+                        onPriceRangeChanged(const RangeValues(0, 5000));
+                        onSortChanged('newest');
+                      },
+                      icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                      label: const Text('Reset'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
               // Category Filter
               _buildCategoryFilter(context, ref),
               const SizedBox(height: 16),
@@ -66,6 +97,8 @@ class DiscoveryFilters extends ConsumerWidget {
   }
 
   Widget _buildCategoryFilter(BuildContext context, WidgetRef ref) {
+    final productsAsync = ref.watch(getProducts);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -76,34 +109,45 @@ class DiscoveryFilters extends ConsumerWidget {
               fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
-        AsyncValueBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
-          value: ref.watch(allProductsStreamProvider),
-          data: (docs) {
-            // Extract unique categories from products
+        productsAsync.when(
+          loading: () => const Center(
+            child: Padding(
+              padding: EdgeInsets.all(8.0),
+              child: CircularProgressIndicator(),
+            ),
+          ),
+          error: (error, stack) => _buildCompactError(
+            context,
+            'Error loading categories',
+            () => ref.refresh(getProducts),
+          ),
+          data: (snap) {
+            final docs = snap.docs;
             final Set<String> categories = {'All'};
-            for (var doc in docs) {
-              final data = doc.data();
-              final productType = data['productType']?.toString();
-              final storeCategory = data['storeCategory']?.toString();
 
-              if (productType != null && productType.trim().isNotEmpty) {
-                final normalized = TextNormalizer.toTitleCase(productType);
-                if (_isValidFilter(normalized)) {
-                  categories.add(normalized);
-                }
+            for (var raw in docs) {
+              final data = _docData(raw);
+              final productType =
+                  (data['product_type'] ?? data['productType'])?.toString();
+              final productCategory = data['category']?.toString();
+
+              if (productType?.toUpperCase() != 'DELIVERY') {
+                continue;
               }
-              if (storeCategory != null && storeCategory.trim().isNotEmpty) {
-                final normalized = TextNormalizer.toTitleCase(storeCategory);
-                if (_isValidFilter(normalized)) {
+
+              if (productCategory != null && productCategory.trim().isNotEmpty) {
+                final normalized = TextNormalizer.toTitleCase(productCategory);
+                if (_isValidFilter(normalized) &&
+                    !_isServiceType(normalized)) {
                   categories.add(normalized);
                 }
               }
             }
 
             final categoryList = categories.toList()..sort();
-
             final theme = Theme.of(context);
             final cs = theme.colorScheme;
+
             return Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -124,9 +168,7 @@ class DiscoveryFilters extends ConsumerWidget {
                       : null,
                   selected: isSelected,
                   onSelected: (selected) {
-                    if (selected) {
-                      onCategoryChanged(category);
-                    }
+                    if (selected) onCategoryChanged(category);
                   },
                   backgroundColor: cs.surface,
                   selectedColor: cs.primary,
@@ -146,17 +188,6 @@ class DiscoveryFilters extends ConsumerWidget {
               }).toList(),
             );
           },
-          error: (error, stack) => _buildCompactError(
-            context,
-            'Error loading categories',
-            () => ref.refresh(allProductsStreamProvider),
-          ),
-          loading: () => const Center(
-            child: Padding(
-              padding: EdgeInsets.all(8.0),
-              child: CircularProgressIndicator(),
-            ),
-          ),
         ),
       ],
     );
@@ -223,19 +254,15 @@ class DiscoveryFilters extends ConsumerWidget {
               fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
-        AsyncValueBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        AsyncValueBuilder<List<StoreModel>>(
           value: ref.watch(allStoresLocationsProvider),
-          data: (snapshot) {
-            // Extract unique locations from stores
+          data: (items) {
             final Set<String> locations = {'All'};
-            for (var doc in snapshot.docs) {
-              final data = doc.data();
-              final city = data['city']?.toString();
-              if (city != null && city.trim().isNotEmpty) {
+            for (var store in items) {
+              final city = store.city;
+              if (city.trim().isNotEmpty) {
                 final normalized = TextNormalizer.toTitleCase(city);
-                if (_isValidFilter(normalized)) {
-                  locations.add(normalized);
-                }
+                if (_isValidFilter(normalized)) locations.add(normalized);
               }
             }
 
@@ -263,9 +290,7 @@ class DiscoveryFilters extends ConsumerWidget {
                       : null,
                   selected: isSelected,
                   onSelected: (selected) {
-                    if (selected) {
-                      onLocationChanged(location);
-                    }
+                    if (selected) onLocationChanged(location);
                   },
                   backgroundColor: cs.surface,
                   selectedColor: cs.primary,
@@ -369,6 +394,14 @@ class DiscoveryFilters extends ConsumerWidget {
     );
   }
 
+  bool _isServiceType(String text) {
+    final normalized =
+        text.toLowerCase().replaceAll('_', ' ').replaceAll('-', ' ').trim();
+    return normalized == 'delivery' ||
+        normalized == 'in store' ||
+        normalized == 'dine in';
+  }
+
   bool _isValidFilter(String text) {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return false;
@@ -412,6 +445,25 @@ class DiscoveryFilters extends ConsumerWidget {
     if (trimmed.length < 2) return false;
 
     return true;
+  }
+
+  Map<String, dynamic> _docData(dynamic raw) {
+    if (raw == null) return <String, dynamic>{};
+    if (raw is Map<String, dynamic>) return raw;
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    try {
+      final dyn = raw as dynamic;
+      final data = dyn.data();
+      if (data is Map<String, dynamic>) return data;
+      if (data is Map) return Map<String, dynamic>.from(data);
+    } catch (_) {}
+    try {
+      // Some adapters expose a `toMap` or `map`-like property
+      final dyn = raw as dynamic;
+      final maybe = dyn.toMap?.call();
+      if (maybe is Map<String, dynamic>) return maybe;
+    } catch (_) {}
+    return <String, dynamic>{};
   }
 
   Widget _buildCompactError(

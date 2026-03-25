@@ -28,7 +28,7 @@ final client = HttpClient();
 if (kIsWeb) {
   final response = await http.get(
     Uri.parse('https://www.google.com'),
-    headers: {'User-Agent': 'Myagoraz/1.0'},
+    headers: {'User-Agent': 'myagoraz/1.0'},
   ).timeout(const Duration(seconds: 5));
 } else {
   final client = HttpClient();
@@ -54,7 +54,7 @@ final client = HttpClient();
 if (kIsWeb) {
   final response = await http.get(
     Uri.parse('https://ipapi.co/json/'),
-    headers: {'User-Agent': 'Myagoraz/1.0'},
+    headers: {'User-Agent': 'myagoraz/1.0'},
   ).timeout(const Duration(seconds: 5));
 } else {
   final client = HttpClient();

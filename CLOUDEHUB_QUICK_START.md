@@ -31,7 +31,7 @@ final categoryId = await menuService.createCategory(
 
 ```dart
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:Myagoraz/Models/menu_item_model.dart';
+import 'package:myagoraz/Models/menu_item_model.dart';
 
 final item = MenuItemModel(
   itemId: 'latte_001',

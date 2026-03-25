@@ -1,6 +1,6 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:Myagoraz/Widgets/card.dart';
-import 'package:extended_image/extended_image.dart';
+// import 'package:cloud_firestore/cloud_firestore.dart'; // DEPRECATED
+import 'package:myagoraz/Widgets/card.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
@@ -35,8 +35,8 @@ class ProductSuggestion extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final products = ref.watch(getRandomProduct);
     return products.when(
-      data: (docs) => _ProductList(
-        docs: docs,
+      data: (snapshot) => _ProductList(
+        docs: snapshot.docs,
         scrollDirection: scrollDirection ?? Axis.vertical,
         giredCount: girdCount,
         aspectRatio: aspectRatio,
@@ -203,12 +203,13 @@ class _ProductCard extends ConsumerWidget {
                         flex: 3,
                         child: InkWell(
                             onTap: () {
-                              final router = ref.read(cacheState);
-                              router.chanageCollectionName(document['storeId']);
-                              router.chanageDocId(document['productId']);
-                              router.routeSates();
                               if (context.mounted) {
-                                context.push('/DetaliPage');
+                                final productId =
+                                    document['productId']?.toString() ?? '';
+                                final storeId =
+                                    document['storeId']?.toString() ?? '';
+                                context.push(
+                                    '/product/$productId?storeId=$storeId');
                               }
                             },
                             child: buildProductImage(context, ref)),
@@ -237,13 +238,24 @@ class _ProductCard extends ConsumerWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
-            child: ExtendedImage.network(
-              document['photoUrl'] ??
-                  ref.l((localizations) => localizations.noInfo ?? 'No Info'),
-              cache: true,
+            child: CachedNetworkImage(
+              imageUrl: document['photoUrl'] ?? '',
               width: 180,
               height: 300,
               fit: BoxFit.cover,
+              placeholder: (context, url) => Container(
+                color: Theme.of(context).colorScheme.surfaceVariant,
+                alignment: Alignment.center,
+                child: const CircularProgressIndicator(strokeWidth: 2),
+              ),
+              errorWidget: (context, url, error) => Container(
+                color: Theme.of(context).colorScheme.surfaceVariant,
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.image_not_supported_outlined,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
           ),
           // Offer Badge Overlay

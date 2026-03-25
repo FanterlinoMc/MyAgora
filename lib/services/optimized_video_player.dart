@@ -371,9 +371,10 @@ class _OptimizedVideoPlayerState extends ConsumerState<OptimizedVideoPlayer>
         children: [
           // Video player with performance optimizations
           Center(
-            child: AspectRatio(
-              aspectRatio: _controller!.value.aspectRatio,
-              child: RepaintBoundary(
+            child: RepaintBoundary(
+              child: SizedBox(
+                width: _controller!.value.size.width,
+                height: _controller!.value.size.height,
                 child: VideoPlayer(_controller!),
               ),
             ),

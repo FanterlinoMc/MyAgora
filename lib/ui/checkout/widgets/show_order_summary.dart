@@ -1,8 +1,9 @@
-import 'package:Myagoraz/Widgets/text_styles.dart';
-import 'package:Myagoraz/helpers/streams_providers.dart';
-import 'package:Myagoraz/providers/delivery_fee.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:myagoraz/Widgets/text_styles.dart';
+import 'package:myagoraz/helpers/streams_providers.dart';
+import 'package:myagoraz/providers/delivery_fee.dart';
+import 'package:myagoraz/providers/direct_checkout_provider.dart';
 
 import '../../../helpers/app_logger.dart';
 import '../../../helpers/localization_helper.dart';
@@ -39,7 +40,7 @@ class ShowOrderSummary extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final deliveryNotifier = ref.watch(deliveryFeeProvider);
-    final checkoutData = ref.watch(getCheckOut);
+    final directCheckoutItem = ref.watch(directCheckoutProvider);
     final cartItems = ref.watch(cartCheckoutProvider);
 
     return DraggableScrollableSheet(
@@ -71,7 +72,7 @@ class ShowOrderSummary extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildOrderSummary(context, ref, deliveryNotifier,
-                          checkoutData, cartItems),
+                          directCheckoutItem, cartItems),
                     ],
                   ),
                 ),
@@ -98,7 +99,7 @@ class ShowOrderSummary extends ConsumerWidget {
       BuildContext context,
       WidgetRef ref,
       DeliveryFeeNotifier deliveryNotifier,
-      AsyncValue checkoutData,
+      Map<String, dynamic>? directCheckoutItem,
       List<Map<String, dynamic>> cartItems) {
     // Calculate total amount based on whether we have cart items or single product
     double subtotal = 0.0;
@@ -111,58 +112,49 @@ class ShowOrderSummary extends ConsumerWidget {
                 item['price']?.toString() ??
                 '0') ??
             0.0;
-        subtotal += price;
-        itemCount++;
+        final quantity = int.tryParse(item['quantity']?.toString() ?? '1') ?? 1;
+        subtotal += price * quantity;
+        itemCount += quantity;
       }
     } else {
-      // Single product checkout
-      return checkoutData.when(
-        data: (value) {
-          if (value.docs.isEmpty) {
-            return Text(
-              ref.l((localizations) => localizations.noProductsFound),
-              style: bodyMedium.copyWith(
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-            );
-          }
-
-          final productPrice = value.docs[0]['price'] as num? ?? 0.0;
-          subtotal = productPrice.toDouble();
-          itemCount = 1;
-          final totalAmount = subtotal + deliveryNotifier.deliveryFee;
-
-          return Column(
-            children: [
-              _buildSummaryRow(
-                context,
-                ref.l((localizations) => localizations.productPriceLabel),
-                '${subtotal.toStringAsFixed(2)} EGP',
-              ),
-              _buildSummaryRow(
-                context,
-                ref.l((localizations) => localizations.deliveryFee),
-                deliveryNotifier.formattedDeliveryFee,
-              ),
-              Divider(color: Theme.of(context).colorScheme.onSurface),
-              _buildSummaryRow(
-                context,
-                ref.l((localizations) => localizations.totalAmount),
-                '${totalAmount.toStringAsFixed(2)} EGP',
-                isTotal: true,
-              ),
-            ],
-          );
-        },
-        loading: () => CircularProgressIndicator(
-          color: Theme.of(context).colorScheme.onSurface,
-        ),
-        error: (_, __) => Text(
-          ref.l((localizations) => localizations.errorLoadingProductPrice),
+      if (directCheckoutItem == null) {
+        return Text(
+          ref.l((localizations) => localizations.noProductsFound),
           style: bodyMedium.copyWith(
             color: Theme.of(context).colorScheme.onSurface,
           ),
-        ),
+        );
+      }
+
+      final productPriceValue =
+          directCheckoutItem['productPrice'] ?? directCheckoutItem['price'];
+      final productPrice = productPriceValue is num
+          ? productPriceValue.toDouble()
+          : double.tryParse(productPriceValue?.toString() ?? '0') ?? 0.0;
+      subtotal = productPrice;
+      itemCount = 1;
+      final totalAmount = subtotal + deliveryNotifier.deliveryFee;
+
+      return Column(
+        children: [
+          _buildSummaryRow(
+            context,
+            ref.l((localizations) => localizations.productPriceLabel),
+            '${subtotal.toStringAsFixed(2)} EGP',
+          ),
+          _buildSummaryRow(
+            context,
+            ref.l((localizations) => localizations.deliveryFee),
+            deliveryNotifier.formattedDeliveryFee,
+          ),
+          Divider(color: Theme.of(context).colorScheme.onSurface),
+          _buildSummaryRow(
+            context,
+            ref.l((localizations) => localizations.totalAmount),
+            '${totalAmount.toStringAsFixed(2)} EGP',
+            isTotal: true,
+          ),
+        ],
       );
     }
 

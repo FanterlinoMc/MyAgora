@@ -1,6 +1,6 @@
 # Video Optimization Integration Guide
 
-This guide will help you integrate the optimized video components into your existing Myagoraz app.
+This guide will help you integrate the optimized video components into your existing myagoraz app.
 
 ## 🚀 Step-by-Step Integration
 
@@ -172,7 +172,7 @@ Add the network status indicator to your app bar:
 
 ```dart
 AppBar(
-  title: Text('Myagoraz'),
+  title: Text('myagoraz'),
   actions: [
     NetworkStatusIndicator(),
     SizedBox(width: 8),

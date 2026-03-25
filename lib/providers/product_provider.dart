@@ -1,246 +1,171 @@
-import 'package:cache_manager/cache_manager.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:Myagoraz/Widgets/coming_soon.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
-
-import '../Data/fire_store_streams.dart';
+import '../helpers/app_logger.dart';
+import '../services/event_bus/app_event_bus.dart';
+import '../services/supabase/database/repositories/product_repository.dart';
 import '../Models/product.dart';
-import '../helpers/change_notifiiers.dart';
+import 'repository_providers.dart';
 
-class ProductProvider with ChangeNotifier {
-  final auth = FirebaseAuth.instance.currentUser;
-  final uuid = const Uuid();
+class ProductManager extends ChangeNotifier {
+  final Ref _ref;
+  ProductManager(this._ref);
 
-  late String _name = '';
-  late String _city = '';
-  late String _store = '';
-  late String _storeCategory = '';
+  String _name = '';
+  String _description = '';
+  double _price = 0.0;
+  int _quantity = 0;
+  String _category = '';
+  String _photoUrl = '';
+  bool _hasOffer = false;
+  String _offerText = '';
 
-  late String _description = '';
-  late double _price = 0;
-  dynamic _photoUrl = '';
-  late String _storephotoUrl = '';
-  late String _productType = '';
+  String get productType => _category;
+  void changeName(String v) { _name = v; notifyListeners(); }
+  void changeDescription(String v) { _description = v; notifyListeners(); }
+  void changePrice(String v) { _price = double.tryParse(v) ?? 0.0; notifyListeners(); }
+  void changeQuantity(String v) { _quantity = int.tryParse(v) ?? 0; notifyListeners(); }
+  void changeCategory(String v) { _category = v; notifyListeners(); }
+  void changeProductType(String v) { _category = v; notifyListeners(); }
+  void uploadPhoto(String v) { _photoUrl = v; notifyListeners(); }
+  void setOffer(bool v) { _hasOffer = v; notifyListeners(); }
+  void setOfferText(String v) { _offerText = v; notifyListeners(); }
+  
+  bool _isLoading = false;
+  bool get isLoading => _isLoading;
+  void _setLoading(bool v) { _isLoading = v; notifyListeners(); }
 
-  late final String _storeId = '';
-  late final String _productId = '';
-
-  late double _quantity = 0;
-  late double _latitude = 0;
-  late double _longitude = 0;
-  late bool _hasOffer = false;
-  late String _offerText = '';
-
-//geters
-
-  String get name => _name;
-  String get city => _city;
-  String get storeName => _store;
-  String get storeCategory => _storeCategory;
-
-  String get description => _description;
-  double get price => _price;
-  String get productType => _productType;
-
-  dynamic get photoUrl => _photoUrl;
-  String get storephotoUrl => _storephotoUrl;
-  String get storeId => _storeId;
-  String get productId => _productId;
-
-  double get quantity => _quantity;
-  double get latitude => _latitude;
-  double get longitude => _longitude;
-  bool get hasOffer => _hasOffer;
-  String get offerText => _offerText;
-
-//Setters
-  changeName(String value) {
-    _name = value;
-    notifyListeners();
-  }
-
-  changeCity(String value) {
-    _city = value;
-    notifyListeners();
-  }
-
-  changeStoreName(String value) {
-    _store = value;
-    notifyListeners();
-  }
-
-  changeStoreCategory(String value) {
-    _storeCategory = value;
-    notifyListeners();
-  }
-
-  changeStorePhotoUrl(String value) {
-    _storephotoUrl = value;
-    notifyListeners();
-  }
-
-  changeDescription(String value) {
-    _description = (value);
-    notifyListeners();
-  }
-
-  changePrice(String value) {
-    _price = double.parse(value);
-    notifyListeners();
-  }
-
-  changeQuantity(String value) {
-    _quantity = double.parse(value);
-    notifyListeners();
-  }
-
-  changeLat(double value) {
-    _latitude = (value);
-    notifyListeners();
-  }
-
-  changeLon(double value) {
-    _longitude = (value);
-    notifyListeners();
-  }
-
-  changeProductType(String value) {
-    _productType = (value);
-
-    notifyListeners();
-  }
-
-  uploadPhoto(String value) {
-    _photoUrl = (value);
-
-    notifyListeners();
-  }
-
-  changeHasOffer(bool value) {
-    _hasOffer = value;
-    notifyListeners();
-  }
-
-  changeOfferText(String value) {
-    _offerText = value;
-    notifyListeners();
-  }
-
-  saveProduct() async {
+  Future<bool> saveProduct({
+    required String storeId,
+    required String productType,
+    String? storeName,
+    String? storePhotoUrl,
+    double? lat,
+    double? lon,
+  }) async {
+    if (_isLoading) return false;
+    _setLoading(true);
     try {
-      var newProduct = ProductModel(
-        city: city,
-        latitude: latitude,
-        longitude: longitude,
-        name: name,
-        storeName: storeName,
-        storeCategory: storeCategory,
-        storephotoUrl: storephotoUrl,
-        description: description,
-        storeId: auth!.uid,
-        productId: uuid.v4(),
-        price: price,
-        quantity: quantity,
+      final productRepo = _ref.read(productRepositoryProvider);
+      final productId = const Uuid().v4();
+
+      final now = DateTime.now();
+      final product = ProductModel(
+        id: productId,
+        storeId: storeId,
+        name: _name,
+        description: _description,
+        price: _price,
+        quantity: _quantity,
+        category: _category,
         productType: productType,
-        photoUrl: photoUrl ?? '',
-        onCreated: Timestamp.now(),
-        hasOffer: hasOffer,
-        offerText: offerText,
+        photoUrl: _photoUrl,
+        storeName: storeName,
+        storePhotoUrl: storePhotoUrl,
+        latitude: lat,
+        longitude: lon,
+        hasOffer: _hasOffer,
+        offerText: _offerText,
+        createdAt: now,
+        updatedAt: now,
       );
-      WriteCache.setString(key: 'city', value: city);
-      WriteCache.setDouble(key: 'latitude', value: latitude);
-      WriteCache.setDouble(key: 'longitude', value: longitude);
-      WriteCache.setString(key: 'storeName', value: storeName);
-      WriteCache.setString(key: 'storeCategory', value: storeCategory);
-
-      WriteCache.setString(key: 'storephotoUrl', value: storephotoUrl);
-
-      // Use new Riverpod architecture for product creation
-      // This will automatically route to the correct subcollection based on storeCategory
-      await firestoreService.saveProduct(newProduct);
+      
+      await productRepo.createProduct(product);
+      
+      _ref.read(eventBusProvider).emit(ProductCreatedEvent(productId));
+      _ref.read(eventBusProvider).success('Product created successfully');
+      
+      clear();
+      return true;
     } catch (e) {
-      throw Exption(
-        erorr: e.toString(),
-      );
-      //  AppLogger.debug(e);
+      AppLogger.error('Error saving product: $e');
+      _ref.read(eventBusProvider).error('Failed to create product. Check your connection.');
+      return false;
+    } finally {
+      _setLoading(false);
     }
-
-    // .whenComplete(() =>
-    //     ClowdSliverAppBar()
-    //         .showSnackBar(message: 'Product added successfully'));
   }
 
-  updateProduct(
-    String productId,
-  ) {
-    var newProduct = ProductModel(
-      city: city,
-      latitude: latitude,
-      longitude: longitude,
-      name: name,
-      storeCategory: storeCategory,
-      storeName: storeName,
-      storephotoUrl: storephotoUrl,
-      description: description,
-      storeId: auth!.uid,
-      productId: productId,
-      price: price,
-      quantity: quantity,
-      productType: productType,
-      photoUrl: photoUrl!,
-      onCreated: Timestamp.now(),
-      hasOffer: hasOffer,
-      offerText: offerText,
-    );
-
-    firestoreService.updateProduct(productModel: newProduct, id: productId);
+  void clear() {
+    _name = '';
+    _description = '';
+    _price = 0.0;
+    _quantity = 0;
+    _category = '';
+    _photoUrl = '';
+    _hasOffer = false;
+    _offerText = '';
+    notifyListeners();
   }
 }
 
-class ProductProducttypProvider with ChangeNotifier {
-  final auth = FirebaseAuth.instance.currentUser;
-  final uuid = const Uuid();
+final productPro = ChangeNotifierProvider((ref) => ProductManager(ref));
 
-  late String? _productType0;
-  late String? _productType1;
-  late String? _productType2;
-//geters
+class ProductTypeManager extends ChangeNotifier {
+  final Ref _ref;
+  ProductTypeManager(this._ref);
 
-  String? get productType0 => _productType0;
-  String? get productType1 => _productType1;
-  String? get productType2 => _productType2;
+  String _type0 = '';
+  String _type1 = '';
+  String _type2 = '';
+  String _type3 = '';
 
-//Setters
+  void changeProductType0(String v) { _type0 = v; notifyListeners(); }
+  void changeProductType1(String v) { _type1 = v; notifyListeners(); }
+  void changeProductType2(String v) { _type2 = v; notifyListeners(); }
+  void changeProductType3(String v) { _type3 = v; notifyListeners(); }
 
-  changeProductType0(String value) {
-    _productType0 = (value);
-
-    notifyListeners();
-  }
-
-  changeProductType1(String value) {
-    _productType1 = (value);
-
-    notifyListeners();
-  }
-
-  changeProductType2(String value) {
-    _productType2 = (value);
-
-    notifyListeners();
-  } // changePhoto({UploadTask? uploadingTask, String? value}) async {  //   UploadTask uploadTask;  //   final Uint8List?
+  bool _isLoading = false;
+  bool get isLoading => _isLoading;
+  void _setLoading(bool v) { _isLoading = v; notifyListeners(); }
 
   Future<void> createProductType() async {
-    var newType = ProductModelT(
-      productType0: _productType0,
-      productType1: _productType1,
-      productType2: _productType2,
-      storeId: uid,
-      onCreated: Timestamp.now(),
-    );
-    await firestoreService.createProduct(newType);
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) {
+      _ref.read(eventBusProvider).error('Please sign in to update categories');
+      return;
+    }
+
+    if (_isLoading) return;
+    _setLoading(true);
+
+    try {
+      final storeRepo = _ref.read(storeRepositoryProvider);
+      final stores = await storeRepo.getOwnerStores(userId);
+      
+      if (stores.isEmpty) {
+        _ref.read(eventBusProvider).error('No store found for your account');
+        return;
+      }
+
+      final store = stores.first;
+      final storeId = store.id;
+      AppLogger.debug('Saving categories to store $storeId: $_type0, $_type1, $_type2, $_type3');
+
+      final updatedStore = store.copyWith(
+        productType0: _type0,
+        productType1: _type1,
+        productType2: _type2,
+        productType3: _type3,
+      );
+
+      await storeRepo.updateStore(updatedStore);
+      
+      _ref.read(eventBusProvider).emit(StoreUpdatedEvent(storeId));
+      _ref.read(eventBusProvider).success('Store categories updated');
+    } catch (e) {
+      AppLogger.error('Error saving categories: $e');
+      _ref.read(eventBusProvider).error('Failed to update categories');
+    } finally {
+      _setLoading(false);
+    }
   }
+}
+
+final productTypePro = ChangeNotifierProvider((ref) => ProductTypeManager(ref));
+
+class ProductProducttypProvider {
+  ProductProducttypProvider._();
+  static final instance = ProductProducttypProvider._();
 }

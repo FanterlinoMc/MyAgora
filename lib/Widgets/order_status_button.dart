@@ -1,5 +1,5 @@
-import 'package:Myagoraz/helpers/change_notifiiers.dart';
-import 'package:Myagoraz/helpers/streams_providers.dart';
+import 'package:myagoraz/helpers/change_notifiiers.dart';
+import 'package:myagoraz/helpers/streams_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,7 +17,8 @@ class OrderStatusButton extends StatelessWidget {
         child: ListView(
           scrollDirection: Axis.horizontal,
           children: [
-            CloudButton(isPrimary: false,
+            CloudButton(
+              isPrimary: false,
               name: 'pending',
               onPressed: () {
                 statusState.chanageRandomString('pending');
@@ -25,7 +26,8 @@ class OrderStatusButton extends StatelessWidget {
                 ref.invalidate(getStoreOrders);
               },
             ),
-            CloudButton(isPrimary: false,
+            CloudButton(
+              isPrimary: false,
               name: 'picked Up',
               onPressed: () {
                 statusState.chanageRandomString('pickedUp');
@@ -33,7 +35,8 @@ class OrderStatusButton extends StatelessWidget {
                 ref.invalidate(getStoreOrders);
               },
             ),
-            CloudButton(isPrimary: false,
+            CloudButton(
+              isPrimary: false,
               name: 'Complated',
               onPressed: () {
                 statusState.chanageRandomString('Complated');
@@ -47,10 +50,3 @@ class OrderStatusButton extends StatelessWidget {
     });
   }
 }
-
-
-
-
-
-
-

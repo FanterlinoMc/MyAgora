@@ -1,22 +1,20 @@
 import 'dart:async';
-import 'dart:html' as html;
+import 'package:flutter/foundation.dart';
 
-import 'package:firebase_auth/firebase_auth.dart';
+import '../services/supabase/supabase_client.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+// ignore: avoid_web_libraries_in_flutter
+import 'dart:html' as html;
+
 /// Web-specific Google Sign-In implementation using renderButton for deprecation compliance
-///
-/// This class handles the recommended web sign-in flow:
-/// - Uses google_sign_in.renderButton() instead of deprecated signIn()
-/// - More reliable idToken handling on web
-/// - Better UX with Google's official button styling
 class WebGoogleSignIn {
   static const String _googleSignInContainerId =
       'google_sign_in_button_container';
 
   final GoogleSignIn _googleSignIn;
-  final FirebaseAuth _firebaseAuth;
+  final SupabaseClientManager _supabase;
 
   // Stream to track sign-in state changes
   final _signInStateController = StreamController<bool>.broadcast();
@@ -24,10 +22,9 @@ class WebGoogleSignIn {
 
   WebGoogleSignIn({
     GoogleSignIn? googleSignIn,
-    FirebaseAuth? firebaseAuth,
   })  : _googleSignIn =
             googleSignIn ?? GoogleSignIn(scopes: ['email', 'profile']),
-        _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance;
+        _supabase = SupabaseClientManager();
 
   /// Initialize the Google Sign-In button using the Google Identity Services library
   /// This should be called after the DOM container exists
@@ -39,6 +36,7 @@ class WebGoogleSignIn {
     VoidCallback? onSuccess,
     Function(String)? onError,
   }) {
+    if (!kIsWeb) return;
     try {
       // Check if container exists
       final container = html.document.getElementById(containerId);

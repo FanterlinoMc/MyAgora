@@ -1,27 +1,22 @@
 import 'dart:async';
 import 'dart:ui';
-import 'package:Myagoraz/Widgets/adaptive_appbar.dart';
-import 'package:Myagoraz/helpers/media_uploader.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:myagoraz/Models/product.dart';
+import 'package:myagoraz/Widgets/adaptive_appbar.dart';
+import 'package:myagoraz/helpers/media_uploader.dart';
 
 import '../../helpers/app_logger.dart';
-import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
-import '../../helpers/streams_providers.dart';
 import '../../helpers/snackbar_helper.dart';
-import '../../helpers/text_normalizer.dart';
+import '../../helpers/streams_providers.dart';
+import '../../providers/repository_providers.dart';
 import '../button.dart';
-import '../card.dart';
-import '../product_drop.dart';
 import '../text_filed.dart';
 import '../text_styles.dart';
-import '../../core/utils/store_type_resolver.dart';
 
 class EditProductFields extends ConsumerStatefulWidget {
   const EditProductFields({super.key});
@@ -33,7 +28,7 @@ class EditProductFields extends ConsumerStatefulWidget {
 class _EditProductFieldsState extends ConsumerState<EditProductFields>
     with SingleTickerProviderStateMixin {
   TabController? _tabController;
-  DocumentSnapshot<Map<String, dynamic>>? _editingProduct;
+  ProductModel? _editingProduct;
   List<String> _categories = ['All'];
   String _searchQuery = '';
   Timer? _debounce;
@@ -68,31 +63,9 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields>
 
   @override
   Widget build(BuildContext context) {
-    // Listen to category changes outside of the main build flow to avoid setState during build
-    ref.listen<AsyncValue<QuerySnapshot<Map<String, dynamic>>>>(
-      getStoreProductCategories,
-      (previous, next) {
-        if (next.hasValue) {
-          final snap = next.value!;
-          if (snap.docs.isNotEmpty) {
-            final data = snap.docs.first.data();
-            final cats = data.keys
-                .where((k) => k.startsWith('productType') && k != 'productType')
-                .map((k) => data[k]?.toString())
-                .where((v) => v != null && v.isNotEmpty)
-                .cast<String>()
-                .toSet()
-                .toList()
-              ..sort();
-            _updateTabs(cats);
-          }
-        }
-      },
-    );
-
     if (_editingProduct != null) {
       return _ProductEditor(
-        productDoc: _editingProduct!,
+        product: _editingProduct!,
         onBack: () => setState(() => _editingProduct = null),
       );
     }
@@ -255,8 +228,8 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields>
                         .map((cat) => _CategoryProductGrid(
                               category: cat,
                               searchQuery: _searchQuery,
-                              onEdit: (doc) =>
-                                  setState(() => _editingProduct = doc),
+                              onEdit: (product) =>
+                                  setState(() => _editingProduct = product),
                             ))
                         .toList(),
                   ),
@@ -270,7 +243,7 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields>
 class _CategoryProductGrid extends ConsumerWidget {
   final String category;
   final String searchQuery;
-  final Function(DocumentSnapshot<Map<String, dynamic>>) onEdit;
+  final Function(ProductModel) onEdit;
 
   const _CategoryProductGrid({
     required this.category,
@@ -283,12 +256,11 @@ class _CategoryProductGrid extends ConsumerWidget {
     final productsAsync = ref.watch(productRow);
 
     return productsAsync.when(
-      data: (products) {
-        var filtered = products.where((doc) {
-          final data = doc.data();
+      data: (List<ProductModel> products) {
+        var filtered = products.where((product) {
           final matchesCategory =
-              category == 'All' || data['productType'] == category;
-          final content = (data['name'] ?? '').toString().toLowerCase();
+              category == 'All' || product.productType == category;
+          final content = product.name.toLowerCase();
           final matchesSearch = searchQuery.isEmpty ||
               content.contains(searchQuery.toLowerCase());
           return matchesCategory && matchesSearch;
@@ -355,7 +327,7 @@ class _CategoryProductGrid extends ConsumerWidget {
           ),
           itemCount: filtered.length,
           itemBuilder: (context, index) {
-            final doc = filtered[index];
+            final product = filtered[index];
             return TweenAnimationBuilder<double>(
               tween: Tween(begin: 0.0, end: 1.0),
               duration:
@@ -374,9 +346,9 @@ class _CategoryProductGrid extends ConsumerWidget {
                 );
               },
               child: PremiumProductCard(
-                data: doc.data(),
-                onEdit: () => onEdit(doc),
-                onDelete: () => _handleDelete(context, ref, doc),
+                product: product,
+                onEdit: () => onEdit(product),
+                onDelete: () => _handleDelete(context, ref, product),
               ),
             );
           },
@@ -398,7 +370,7 @@ class _CategoryProductGrid extends ConsumerWidget {
   }
 
   Future<void> _handleDelete(
-      BuildContext context, WidgetRef ref, DocumentSnapshot doc) async {
+      BuildContext context, WidgetRef ref, ProductModel product) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -421,23 +393,28 @@ class _CategoryProductGrid extends ConsumerWidget {
 
     if (confirm == true) {
       try {
-        await doc.reference.delete();
-        SnackBarHelper.success(context, 'Product deleted');
+        final productRepo = ref.read(productRepositoryProvider);
+        await productRepo.deleteProduct(product.id);
+        if (context.mounted) {
+          SnackBarHelper.success(context, 'Product deleted');
+        }
       } catch (e) {
-        SnackBarHelper.error(context, 'Error: $e');
+        if (context.mounted) {
+          SnackBarHelper.error(context, 'Error: $e');
+        }
       }
     }
   }
 }
 
 class PremiumProductCard extends ConsumerStatefulWidget {
-  final Map<String, dynamic> data;
+  final ProductModel product;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   const PremiumProductCard({
     super.key,
-    required this.data,
+    required this.product,
     required this.onEdit,
     required this.onDelete,
   });
@@ -452,7 +429,7 @@ class _PremiumProductCardState extends ConsumerState<PremiumProductCard> {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Product: ${widget.data['name']}',
+      label: 'Product: ${widget.product.name}',
       button: true,
       child: MouseRegion(
         onEnter: (_) => setState(() => _isHovering = true),
@@ -488,9 +465,9 @@ class _PremiumProductCardState extends ConsumerState<PremiumProductCard> {
                     fit: StackFit.expand,
                     children: [
                       Hero(
-                        tag: 'product_image_${widget.data['productId']}',
+                        tag: 'product_image_${widget.product.id}',
                         child: Image.network(
-                          widget.data['photoUrl'] ?? '',
+                          widget.product.photoUrl ?? '',
                           fit: BoxFit.cover,
                           loadingBuilder: (context, child, progress) {
                             if (progress == null) return child;
@@ -513,7 +490,7 @@ class _PremiumProductCardState extends ConsumerState<PremiumProductCard> {
                           ),
                         ),
                       ),
-                      if (widget.data['hasOffer'] == true)
+                      if (widget.product.hasOffer == true)
                         Positioned(
                           top: 10,
                           left: 10,
@@ -529,7 +506,7 @@ class _PremiumProductCardState extends ConsumerState<PremiumProductCard> {
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
-                                    widget.data['offerText']
+                                    widget.product.offerText
                                             ?.toString()
                                             .toUpperCase() ??
                                         'OFFER',
@@ -580,7 +557,7 @@ class _PremiumProductCardState extends ConsumerState<PremiumProductCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          widget.data['name'] ?? 'Unnamed',
+                          widget.product.name,
                           style: Theme.of(context)
                               .textTheme
                               .titleSmall
@@ -596,7 +573,7 @@ class _PremiumProductCardState extends ConsumerState<PremiumProductCard> {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Text(
-                              '${widget.data['price'] ?? 0}',
+                              '${widget.product.price}',
                               style: TextStyle(
                                   color: Theme.of(context).colorScheme.primary,
                                   fontWeight: FontWeight.w900,
@@ -631,7 +608,7 @@ class _PremiumProductCardState extends ConsumerState<PremiumProductCard> {
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
-                                'Qty: ${widget.data['quantity'] ?? 0}',
+                                'Qty: ${widget.product.quantity}',
                                 style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
@@ -747,10 +724,10 @@ class _SliverTabDelegate extends SliverPersistentHeaderDelegate {
 
 // Product Editor Widget
 class _ProductEditor extends ConsumerStatefulWidget {
-  final DocumentSnapshot<Map<String, dynamic>> productDoc;
+  final ProductModel product;
   final VoidCallback onBack;
 
-  const _ProductEditor({required this.productDoc, required this.onBack});
+  const _ProductEditor({required this.product, required this.onBack});
 
   @override
   ConsumerState<_ProductEditor> createState() => _ProductEditorState();
@@ -763,24 +740,30 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
   final _quantity = TextEditingController();
   final _offerController = TextEditingController();
   String? _cachedMediaPath;
+  String? _cachedFileName;
+  bool _isVideo = false;
+  double _uploadProgress = 0.0;
   bool _isSaving = false;
   bool _hasOffer = false;
+  String? _selectedCategory;
+  String _selectedProductType = 'DELIVERY';
 
   @override
   void initState() {
     super.initState();
-    final data = widget.productDoc.data() ?? {};
-    _name.text = data['name'] ?? '';
-    _description.text = data['description'] ?? '';
-    _price.text = (data['price'] ?? '').toString();
-    _quantity.text = (data['quantity'] ?? '').toString();
-    _hasOffer = data['hasOffer'] ?? false;
-    _offerController.text = data['offerText'] ?? '';
+    final p = widget.product;
+    _name.text = p.name;
+    _description.text = p.description;
+    _price.text = p.price.toString();
+    _quantity.text = p.quantity.toString();
+    _hasOffer = p.hasOffer;
+    _offerController.text = p.offerText ?? '';
+    _selectedCategory = p.category;
+    _selectedProductType = p.productType;
   }
 
   @override
   Widget build(BuildContext context) {
-    final product = ref.watch(productPro);
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -790,7 +773,7 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
         title: Text(ref.l((l) => l.editProduct) ?? 'Edit Product'),
         actions: [
           TextButton(
-            onPressed: _isSaving ? null : () => _handleSave(context),
+            onPressed: _isSaving ? null : () => _handleSave(context, ref),
             child: _isSaving
                 ? const SizedBox(
                     width: 20,
@@ -817,15 +800,13 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
               height: 320,
               width: 220,
               child: PremiumProductCard(
-                data: {
-                  'name': _name.text.isEmpty ? 'Product Name' : _name.text,
-                  'price': double.tryParse(_price.text) ?? 0,
-                  'quantity': int.tryParse(_quantity.text) ?? 0,
-                  'photoUrl': widget.productDoc.data()?['photoUrl'],
-                  'hasOffer': _hasOffer,
-                  'offerText': _offerController.text,
-                  'productId': widget.productDoc.id,
-                },
+                product: widget.product.copyWith(
+                  name: _name.text.isEmpty ? 'Product Name' : _name.text,
+                  price: double.tryParse(_price.text) ?? 0,
+                  quantity: int.tryParse(_quantity.text) ?? 0,
+                  hasOffer: _hasOffer,
+                  offerText: _offerController.text,
+                ),
                 onEdit: () {},
                 onDelete: () {},
               ),
@@ -874,13 +855,99 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
               ],
             ),
 
+            _SectionHeader(
+                title: 'CATEGORY & TYPE', icon: Icons.category_outlined),
+            Consumer(builder: (context, ref, child) {
+              final storeAsync =
+                  ref.watch(selectedStoreStream(widget.product.storeId));
+              return storeAsync.when(
+                data: (store) {
+                  final cats = [
+                    if (store?.productType0.isNotEmpty ?? false)
+                      store!.productType0,
+                    if (store?.productType1.isNotEmpty ?? false)
+                      store!.productType1,
+                    if (store?.productType2.isNotEmpty ?? false)
+                      store!.productType2,
+                    if (store?.productType3.isNotEmpty ?? false)
+                      store!.productType3,
+                  ];
+
+                  // Fallback if no specific categories are defined for the store
+                  if (cats.isEmpty && _selectedCategory != null) {
+                    cats.add(_selectedCategory!);
+                  }
+                  if (_selectedCategory != null &&
+                      _selectedCategory!.isNotEmpty &&
+                      !cats.contains(_selectedCategory)) {
+                    cats.add(_selectedCategory!);
+                  }
+
+                  return Column(
+                    children: [
+                      DropdownButtonFormField<String>(
+                        value: cats.contains(_selectedCategory)
+                            ? _selectedCategory
+                            : (cats.isNotEmpty ? cats.first : null),
+                        decoration: InputDecoration(
+                          labelText: 'Product Category',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          filled: true,
+                          fillColor:
+                              theme.colorScheme.surfaceVariant.withOpacity(0.3),
+                        ),
+                        items: cats
+                            .toSet()
+                            .map((c) => DropdownMenuItem(
+                                  value: c,
+                                  child: Text(c),
+                                ))
+                            .toList(),
+                        onChanged: (v) => setState(() => _selectedCategory = v),
+                      ),
+                      const SizedBox(height: 16),
+                      DropdownButtonFormField<String>(
+                        value: _selectedProductType,
+                        decoration: InputDecoration(
+                          labelText: 'Fulfillment Type',
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          filled: true,
+                          fillColor:
+                              theme.colorScheme.surfaceVariant.withOpacity(0.3),
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                              value: 'DELIVERY', child: Text('Delivery')),
+                          DropdownMenuItem(
+                              value: 'IN_STORE', child: Text('In-Store Only')),
+                        ],
+                        onChanged: (v) =>
+                            setState(() => _selectedProductType = v!),
+                      ),
+                    ],
+                  );
+                },
+                loading: () => const LinearProgressIndicator(),
+                error: (e, _) => Text('Error loading categories: $e'),
+              );
+            }),
+
             _SectionHeader(title: 'MEDIA', icon: Icons.image_outlined),
             const SizedBox(height: 8),
             MediaUploader(
-              storageFolder: 'products',
-              updateUpload: widget.productDoc.data()?['photoUrl'],
-              onMediaSelected: (p, f, v) =>
-                  setState(() => _cachedMediaPath = p),
+              storageFolder: 'product-images',
+              updateUpload: widget.product.photoUrl,
+              onMediaSelected: (p, f, v) {
+                setState(() {
+                  _cachedMediaPath = p;
+                  _cachedFileName = f;
+                  _isVideo = v;
+                });
+              },
               onUploadSuccess: (url) {
                 AppLogger.debug('Media uploaded: $url');
               },
@@ -925,7 +992,8 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
               state: _isSaving
                   ? CloudButtonState.processing
                   : CloudButtonState.idle,
-              onPressed: () => _handleSave(context),
+              progress: _isSaving ? _uploadProgress : null,
+              onPressed: () => _handleSave(context, ref),
             ),
             const SizedBox(height: 40),
           ],
@@ -934,19 +1002,53 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
     );
   }
 
-  Future<void> _handleSave(BuildContext context) async {
+  Future<void> _handleSave(BuildContext context, WidgetRef ref) async {
     if (_isSaving) return;
     setState(() => _isSaving = true);
     try {
-      await widget.productDoc.reference.update({
-        'name': _name.text,
-        'description': _description.text,
-        'price': double.tryParse(_price.text) ?? 0,
-        'quantity': int.tryParse(_quantity.text) ?? 0,
-        'hasOffer': _hasOffer,
-        'offerText': _offerController.text,
-        'lastUpdated': FieldValue.serverTimestamp(),
-      });
+      String? photoUrl = widget.product.photoUrl;
+
+      // Upload new media if selected
+      if (_cachedMediaPath != null && _cachedFileName != null) {
+        try {
+          photoUrl = await MediaUploaderHelper.uploadToSupabaseStorage(
+            localPath: _cachedMediaPath!,
+            fileName: _cachedFileName!,
+            bucketName: 'product-images',
+            onProgress: (progress) {
+              if (mounted) {
+                setState(() {
+                  _uploadProgress = progress / 100;
+                });
+              }
+            },
+          );
+        } catch (e) {
+          AppLogger.error('Media upload failed in EditProduct: $e');
+          if (context.mounted) {
+            SnackBarHelper.error(context, 'Media upload failed: $e');
+          }
+          setState(() => _isSaving = false);
+          return;
+        }
+      }
+
+      // Update product using Supabase repository
+      final productRepo = ref.read(productRepositoryProvider);
+      final updatedProduct = widget.product.copyWith(
+        name: _name.text,
+        description: _description.text,
+        price: double.tryParse(_price.text) ?? 0,
+        quantity: int.tryParse(_quantity.text) ?? 0,
+        hasOffer: _hasOffer,
+        offerText: _offerController.text,
+        category: _selectedCategory ?? widget.product.category,
+        productType: _selectedProductType,
+        photoUrl: photoUrl,
+        updatedAt: DateTime.now(),
+      );
+
+      await productRepo.updateProduct(updatedProduct);
       if (context.mounted) {
         SnackBarHelper.success(context, 'Changes saved successfully');
         widget.onBack();

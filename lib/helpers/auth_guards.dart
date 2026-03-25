@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../Models/auth_user.dart';
+import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 
 /// Authentication redirects for GoRouter
 class AuthRedirects {
   /// Redirect function for protecting routes
   static String? Function(BuildContext, GoRouterState) protectedRouteRedirect(
-    bool Function(AuthUser?) predicate,
+    bool Function(AppAuthUser?) predicate,
     String redirectPath,
   ) {
     return (BuildContext context, GoRouterState state) {
@@ -69,6 +71,7 @@ class AuthProtectedScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authAsync = ref.watch(authProvider);
+    final l = AppLocalizations.of(context)!;
 
     return authAsync.when(
       data: (authUser) {
@@ -81,9 +84,9 @@ class AuthProtectedScreen extends ConsumerWidget {
         if (requireStoreOwner && !authUser.isStoreOwner) {
           return _buildRoleErrorScreen(
             context,
-            'This feature is only available for Store Owners',
-            'Switch to Store Owner',
-            () => context.go('/UserAccount'),
+            l.thisFeatureIsOnlyAvailableForStoreOwners,
+            l.switchToRoleButton(l.storeOwner),
+            () => context.go('/FreeUser'),
           );
         }
 
@@ -101,7 +104,7 @@ class AuthProtectedScreen extends ConsumerWidget {
               const CircularProgressIndicator(),
               const SizedBox(height: 16),
               Text(
-                'Loading...',
+                l.loading,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ],
@@ -120,7 +123,7 @@ class AuthProtectedScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                'Error loading authentication',
+                l.errorLoadingAuthentication,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
@@ -134,7 +137,7 @@ class AuthProtectedScreen extends ConsumerWidget {
                 onPressed: () {
                   ref.refresh(authProvider);
                 },
-                child: const Text('Retry'),
+                child: Text(l.retry),
               ),
             ],
           ),
@@ -144,6 +147,7 @@ class AuthProtectedScreen extends ConsumerWidget {
   }
 
   Widget _buildSignInPrompt(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context)!;
     return Scaffold(
       body: Center(
         child: Column(
@@ -156,19 +160,19 @@ class AuthProtectedScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Sign In Required',
+              l.authenticationRequired,
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 8),
             Text(
-              'Please sign in to access this feature',
+              l.pleaseSignInToAccessThisFeature,
               style: Theme.of(context).textTheme.bodyMedium,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
             ElevatedButton(
               onPressed: () => context.go('/SignInPage'),
-              child: const Text('Sign In'),
+              child: Text(l.signIn),
             ),
           ],
         ),
@@ -194,7 +198,7 @@ class AuthProtectedScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Access Denied',
+              AppLocalizations.of(context)!.accessDenied,
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 8),
@@ -233,6 +237,7 @@ class RoleAwareScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authAsync = ref.watch(authProvider);
+    final l = AppLocalizations.of(context)!;
 
     return authAsync.when(
       data: (authUser) {
@@ -244,11 +249,11 @@ class RoleAwareScreen extends ConsumerWidget {
                 children: [
                   const Icon(Icons.person_off, size: 64),
                   const SizedBox(height: 16),
-                  const Text('Not signed in'),
+                  Text(l.notSignedIn),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () => context.go('/SignInPage'),
-                    child: const Text('Sign In'),
+                    child: Text(l.signIn),
                   ),
                 ],
               ),
@@ -278,7 +283,7 @@ class RoleAwareScreen extends ConsumerWidget {
                     color: Theme.of(context).colorScheme.error,
                   ),
                   const SizedBox(height: 16),
-                  Text('Error: $error'),
+                  Text(l.authErrorMessage(error.toString())),
                 ],
               ),
             ),

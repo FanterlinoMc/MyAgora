@@ -1,124 +1,201 @@
-import 'package:Myagoraz/systems/components/menu_grid.dart';
-import 'package:Myagoraz/systems/models.dart';
-import 'package:Myagoraz/systems/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:myagoraz/systems/providers.dart';
 
+import '../../../../helpers/media_url_resolver.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../Notification/commerce_ui.dart';
 import '../discover_providers.dart';
-import '../discover_top_ranks_provider.dart';
 
-String _readableNameFromMap(Map<String, dynamic> data) {
-  final raw = (data['businessName'] ??
-          data['storeName'] ??
-          data['name'] ??
-          data['id'] ??
-          data['storeId'] ??
-          '')
-      .toString();
-  if (raw.isEmpty) return 'Store';
-  if (raw.contains('_')) {
-    final parts = raw.split('_');
-    final last = parts.last;
-    if (last.length <= 18) return last;
-    return '${last.substring(0, 16)}..';
-  }
-  if (raw.length > 20 && RegExp(r'^[a-zA-Z0-9]+$').hasMatch(raw)) {
-    return '${raw.substring(0, 16)}..';
-  }
-  return raw;
+String _normalizedValue(dynamic value) {
+  return value?.toString().trim() ?? '';
 }
 
-String _initials(String name) {
-  if (name.isEmpty) return '';
-  final parts = name.trim().split(RegExp(r'\s+'));
-  if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-  final a = parts[0].substring(0, 1).toUpperCase();
-  final b = parts[1].substring(0, 1).toUpperCase();
-  return '$a$b';
+String _storeNameFromMap(Map<String, dynamic> data) {
+  return CommerceFallbacks.storeName(
+    _normalizedValue(
+      data['business_name'] ??
+          data['businessName'] ??
+          data['store_name'] ??
+          data['storeName'] ??
+          data['name'],
+    ),
+  );
+}
+
+String _storeCategoryFromMap(
+  Map<String, dynamic> data,
+  AppLocalizations localizations,
+) {
+  final raw = _normalizedValue(data['category'] ?? data['categories']);
+  if (raw.isEmpty) {
+    return localizations.browseCuratedPicksNearby;
+  }
+  return raw
+      .split(',')
+      .map((value) => value.trim())
+      .where((value) => value.isNotEmpty)
+      .join(' • ');
+}
+
+String _storePhotoFromMap(Map<String, dynamic> data) {
+  return resolveMediaUrl(
+    data['photo_url'] ??
+        data['photoUrl'] ??
+        data['profilePhoto'] ??
+        data['logo'],
+    bucketCandidates: storeImageBuckets,
+  );
+}
+
+String _storeDescriptionFromMap(Map<String, dynamic> data) {
+  return _normalizedValue(
+    data['description'] ?? data['shortDescription'] ?? data['tagline'],
+  );
+}
+
+double _storeRatingFromMap(Map<String, dynamic> data) {
+  final value = data['rating'] ?? data['averageRating'];
+  if (value is num) {
+    return value.toDouble();
+  }
+  return double.tryParse(value?.toString() ?? '') ?? 0.0;
+}
+
+String _storeNavigationId(Map<String, dynamic> data) {
+  final ownerId = _normalizedValue(data['owner_id'] ?? data['ownerId']);
+  if (ownerId.isNotEmpty) {
+    return ownerId;
+  }
+  return _normalizedValue(data['id'] ?? data['storeId'] ?? data['userId']);
 }
 
 void _openStorePreview(BuildContext context, Map<String, dynamic> data) {
-  final photo = (data['photoUrl'] ?? data['profilePhoto'] ?? data['logo'] ?? '')
-      .toString();
-  final name = _readableNameFromMap(data);
-  final rating = (data['averageRating'] as num?)?.toDouble() ?? 0.0;
-  final excerpt =
-      (data['shortDescription'] ?? data['description'] ?? data['tagline'] ?? '')
-          .toString();
+  final theme = Theme.of(context);
+  final l = AppLocalizations.of(context)!;
+  final storeId = _storeNavigationId(data);
+  final photo = _storePhotoFromMap(data);
+  final name = _storeNameFromMap(data);
+  final rating = _storeRatingFromMap(data);
+  final category = _storeCategoryFromMap(data, l);
+  final excerpt = _storeDescriptionFromMap(data);
 
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    backgroundColor: theme.colorScheme.surface,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (ctx) {
       return SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Center(
                 child: Container(
-                  height: 6,
-                  width: 60,
-                  margin: const EdgeInsets.only(bottom: 12),
+                  width: 56,
+                  height: 5,
                   decoration: BoxDecoration(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(4),
+                    color: theme.colorScheme.outline.withOpacity(0.24),
+                    borderRadius: BorderRadius.circular(999),
                   ),
                 ),
               ),
-              if (photo.isNotEmpty)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.network(photo,
-                      height: 160, width: double.infinity, fit: BoxFit.cover),
+              const SizedBox(height: 16),
+              AdaptiveRemoteImage(
+                imageUrl: photo,
+                height: 180,
+                width: double.infinity,
+                borderRadius: BorderRadius.circular(20),
+                placeholderIcon: Icons.storefront_outlined,
+                errorIcon: Icons.store_mall_directory_outlined,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                name,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
                 ),
-              const SizedBox(height: 12),
-              Text(name,
-                  style: Theme.of(context)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              Row(children: [
-                const Icon(Icons.star, color: Colors.amber, size: 16),
-                const SizedBox(width: 6),
-                Text(rating > 0 ? rating.toStringAsFixed(1) : '—'),
-              ]),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (rating > 0) RatingBadge(rating: rating),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceVariant.withOpacity(0.45),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      category,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               if (excerpt.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(excerpt, style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(height: 14),
+                Text(
+                  excerpt,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurface.withOpacity(0.76),
+                    height: 1.45,
+                  ),
+                ),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: 20),
               Row(
                 children: [
                   Expanded(
-                    child: ElevatedButton(
-                      onPressed: () {
-                        Navigator.of(ctx).pop();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Visit pressed for $name')));
-                      },
-                      child: const Text('Visit'),
+                    child: FilledButton(
+                      onPressed: storeId.isEmpty
+                          ? null
+                          : () {
+                              Navigator.of(ctx).pop();
+                              context.pushNamed(
+                                'profile_direct',
+                                pathParameters: {'userId': storeId},
+                              );
+                            },
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      child: Text(l.visitStore),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () => Navigator.of(ctx).pop(),
-                      child: const Text('Close'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      child: Text(l.close),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
             ],
           ),
         ),
@@ -135,8 +212,7 @@ class DiscoverStoresGrid extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final category = ref.watch(selectedCategoryProvider);
     final storesAsync = ref.watch(browsingStoresProvider(category));
-    final theme = Theme.of(context);
-    final isSmallScreen = MediaQuery.of(context).size.width < 600;
+    final l = AppLocalizations.of(context)!;
 
     return storesAsync.when(
       data: (stores) {
@@ -144,60 +220,87 @@ class DiscoverStoresGrid extends ConsumerWidget {
           return _buildEmptyState(context, category ?? 'All');
         }
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Recommendation for you',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: theme.colorScheme.onSurface,
-                    ),
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final crossAxisCount = width >= 1100
+                ? 5
+                : width >= 820
+                    ? 4
+                    : width >= 560
+                        ? 3
+                        : 2;
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Text(
+                    l.recommendationForYou,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
                   ),
-                ],
-              ),
-            ),
-            GridView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              physics: const NeverScrollableScrollPhysics(),
-              shrinkWrap: true,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: isSmallScreen ? 2 : 7,
-                childAspectRatio: 0.75,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-              ),
-              itemCount: stores.length,
-              itemBuilder: (context, index) {
-                final store = stores[index];
-                return _StoreGridItem(
-                  store: store,
-                  onTap: () => _openStorePreview(context, store),
-                );
-              },
-            ),
-          ],
+                ),
+                GridView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  physics: const NeverScrollableScrollPhysics(),
+                  shrinkWrap: true,
+                  itemCount: stores.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: crossAxisCount,
+                      childAspectRatio: width < 560 ? 0.9 : 0.9,
+                      crossAxisSpacing: 14,
+                      mainAxisSpacing: 14,
+                      mainAxisExtent: width < 560 ? 250 : 260),
+                  itemBuilder: (context, index) {
+                    final store = stores[index];
+                    return _StoreGridItem(
+                      store: store,
+                      onTap: () => _openStorePreview(context, store),
+                    );
+                  },
+                ),
+              ],
+            );
+          },
         );
       },
-      loading: () => const Center(child: CircularProgressIndicator.adaptive()),
+      loading: () => const Padding(
+        padding: EdgeInsets.all(16),
+        child: LoadingSkeleton.grid(itemCount: 4),
+      ),
       error: (err, stack) => _buildErrorState(context, ref, category),
     );
   }
 
-  // ... (keeping helper builder methods for now or simplifying them if needed)
   Widget _buildEmptyState(BuildContext context, String category) {
-    return const SizedBox.shrink();
+    final l = AppLocalizations.of(context)!;
+    return EmptyStateWidget(
+      icon: Icons.storefront_outlined,
+      title: l.noStoresAvailable,
+      message: category == 'All'
+          ? l.freshRecommendationsWillAppearHereAsNearbyStoresGoLive
+          : l.noStoresMatchYourSearch,
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+    );
   }
 
   Widget _buildErrorState(
-      BuildContext context, WidgetRef ref, String? category) {
-    return const SizedBox.shrink();
+    BuildContext context,
+    WidgetRef ref,
+    String? category,
+  ) {
+    final l = AppLocalizations.of(context)!;
+    return EmptyStateWidget(
+      icon: Icons.wifi_tethering_error_rounded,
+      title: l.storesUnavailable,
+      message: l.couldNotLoadStoreRecommendationsRightNow,
+      actionLabel: l.tryAgain,
+      onAction: () => ref.refresh(browsingStoresProvider(category)),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+    );
   }
 }
 
@@ -209,95 +312,16 @@ class _StoreGridItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final photo =
-        (store['photoUrl'] ?? store['profilePhoto'] ?? store['logo'] ?? '')
-            .toString();
-    final name = _readableNameFromMap(store);
-    final rating = (store['averageRating'] as num?)?.toDouble() ?? 0.0;
-
-    return GestureDetector(
+    final l = AppLocalizations.of(context)!;
+    return StoreCard(
+      width: double.infinity,
+      name: _storeNameFromMap(store),
+      category: _storeCategoryFromMap(store, l),
+      imageUrl: _storePhotoFromMap(store),
+      rating:
+          _storeRatingFromMap(store) > 0 ? _storeRatingFromMap(store) : null,
+      ctaLabel: l.preview,
       onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.1),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Prominent Image
-            Expanded(
-              flex: 4,
-              child: photo.isNotEmpty
-                  ? Image.network(
-                      photo,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                    )
-                  : Container(
-                      color: theme.colorScheme.surfaceVariant,
-                      child:
-                          const Center(child: Icon(Icons.storefront_outlined)),
-                    ),
-            ),
-            // Minimalist Info
-            Expanded(
-              flex: 2,
-              child: Padding(
-                padding: const EdgeInsets.all(10.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'STORE',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.primary.withOpacity(0.8),
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.0,
-                        fontSize: 9,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      name,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Icon(Icons.star_rounded,
-                            color: Colors.amber[700], size: 14),
-                        const SizedBox(width: 4),
-                        Text(
-                          rating > 0 ? rating.toStringAsFixed(1) : 'New',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -11,8 +11,9 @@ class ValidatorProvider with ChangeNotifier {
     'phone': false,
     'hours': false,
     'productType0': false,
-    'productType1': false,
-    'productType2': false,
+    'productType1': true,
+    'productType2': true,
+    'productType3': true,
     'productName': false,
     'description': false,
     'price': false,
@@ -33,6 +34,7 @@ class ValidatorProvider with ChangeNotifier {
     'productType0': false,
     'productType1': false,
     'productType2': false,
+    'productType3': false,
     'productName': false,
     'description': false,
     'price': false,
@@ -51,6 +53,7 @@ class ValidatorProvider with ChangeNotifier {
     'productType0': null,
     'productType1': null,
     'productType2': null,
+    'productType3': null,
     'productName': null,
     'description': null,
     'price': null,
@@ -79,6 +82,7 @@ class ValidatorProvider with ChangeNotifier {
   bool get isProductType0Valid => _isValid['productType0']!;
   bool get isProductType1Valid => _isValid['productType1']!;
   bool get isProductType2Valid => _isValid['productType2']!;
+  bool get isProductType3Valid => _isValid['productType3']!;
   bool get isProductNameValid => _isValid['productName']!;
   bool get isDescriptionValid => _isValid['description']!;
   bool get isPriceValid => _isValid['price']!;
@@ -163,7 +167,9 @@ class ValidatorProvider with ChangeNotifier {
 
   String? validateProductType(String value, int index) {
     final key = 'productType$index';
-    final isValid = value.trim().length >= _minLength;
+    // index 0 is required (at least 4 chars), others are optional (valid if empty or >= 4 chars)
+    final isValid = (index > 0 && value.trim().isEmpty) ||
+        value.trim().length >= _minLength;
     _isValid[key] = isValid;
     _errors[key] =
         isValid ? null : 'Product type must be at least $_minLength characters';

@@ -4,7 +4,7 @@
 
 ```
 ╔════════════════════════════════════════════════════════════════╗
-║                    Myagoraz RANKING SYSTEM                  ║
+║                    myagoraz RANKING SYSTEM                  ║
 ║                  Firestore-Backed • Real-Time                   ║
 ╚════════════════════════════════════════════════════════════════╝
 
@@ -487,7 +487,7 @@ Card Background (when moving):
 ## File Structure
 
 ```
-Myagoraz/
+myagoraz/
 ├─ lib/
 │  ├─ models/
 │  │  └─ top_rank.dart ..................... Data model

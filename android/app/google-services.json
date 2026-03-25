@@ -9,7 +9,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:729176181120:android:2a33004c1a82531d175965",
         "android_client_info": {
-          "package_name": "com.believers.Myagoraz"
+          "package_name": "com.believers.myagoraz"
         }
       },
       "oauth_client": [
@@ -34,7 +34,7 @@
               "client_id": "729176181120-ptpijio89d5fn58mjbcv0b7qfm4j3n8o.apps.googleusercontent.com",
               "client_type": 2,
               "ios_info": {
-                "bundle_id": "com.believers.Myagoraz"
+                "bundle_id": "com.believers.myagoraz"
               }
             }
           ]

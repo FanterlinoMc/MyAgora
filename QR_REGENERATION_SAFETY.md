@@ -40,13 +40,13 @@ Each table document includes a nested `qr` object:
 ### QR Link Format
 
 ```
-https://Myagoraz.com/cloudehub/menu?storeId={storeId}&tableId={tableId}&qr={token}
+https://myagoraz.com/cloudehub/menu?storeId={storeId}&tableId={tableId}&qr={token}
 ```
 
 **Example:**
 
 ```
-https://Myagoraz.com/cloudehub/menu?storeId=user-uuid&tableId=table-uuid&qr=550e8400-e29b-41d4-a716-446655440000
+https://myagoraz.com/cloudehub/menu?storeId=user-uuid&tableId=table-uuid&qr=550e8400-e29b-41d4-a716-446655440000
 ```
 
 ## API Functions
@@ -225,7 +225,7 @@ final qrToken = await tableService.regenerateTableQr(tableId);
 
 // 3. Generate link for QR encoding
 final qrLink = await tableService.generateTableLink(tableId: tableId);
-// qrLink: https://Myagoraz.com/cloudehub/menu?storeId=...&tableId=...&qr=...
+// qrLink: https://myagoraz.com/cloudehub/menu?storeId=...&tableId=...&qr=...
 ```
 
 ### Regeneration (When Updating QR)

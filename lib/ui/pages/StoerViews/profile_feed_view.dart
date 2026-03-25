@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+// import 'package:cloud_firestore/cloud_firestore.dart'; // DEPRECATED
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -18,9 +18,9 @@ class ProfileFeedSliver extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final store = ref.watch(getUserPostView);
 
-    return AsyncValueSliverBuilder<QuerySnapshot>(
+    return AsyncValueSliverBuilder<List<ShoppingFeedModel>>(
       value: store,
-      isEmpty: (snapshot) => snapshot.docs.isEmpty,
+      isEmpty: (snapshot) => snapshot.isEmpty,
       empty: () => SliverToBoxAdapter(
         child: Center(
           child: Padding(
@@ -33,11 +33,7 @@ class ProfileFeedSliver extends ConsumerWidget {
           ),
         ),
       ),
-      data: (value) {
-        final posts = value.docs
-            .map((doc) =>
-                ShoppingFeedModel.fromMap(doc.data() as Map<String, dynamic>))
-            .toList();
+      data: (posts) {
 
         return SliverList(
           delegate: SliverChildBuilderDelegate(

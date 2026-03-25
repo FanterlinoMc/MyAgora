@@ -1,9 +1,11 @@
 import 'dart:ui';
-import 'package:cloud_firestore/cloud_firestore.dart';
+// import 'package:cloud_firestore/cloud_firestore.dart'; // DEPRECATED
 import '../../../Widgets/button.dart';
 import '../../../Widgets/card.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
+import '../../../Models/product.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -229,18 +231,16 @@ class _ProductRowState extends ConsumerState<ProductRow>
       final product = ref.watch(productRow);
       final router = ref.read(cacheState);
 
-      return AsyncValueBuilder<
-          List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
+      return AsyncValueBuilder<List<ProductModel>>(
         value: product,
         data: (val) {
           // If product types weren't provided or are empty, try to extract from products
           if (_productTypes.isEmpty && val.isNotEmpty) {
-            _storeId = val[0]['storeId'];
+            _storeId = val[0].storeId;
             final extractedTypes = val
-                .map((doc) => doc['productType']?.toString())
-                .where((e) => e != null && e.isNotEmpty)
+                .map((p) => p.productType)
+                .where((e) => e.isNotEmpty)
                 .toSet()
-                .cast<String>()
                 .toList()
               ..sort();
 
@@ -250,12 +250,14 @@ class _ProductRowState extends ConsumerState<ProductRow>
             }
           }
 
+
           if (_storeId == null && val.isNotEmpty) {
-            _storeId = val[0]['storeId'];
+            _storeId = val[0].storeId;
           } else if (_storeId == null && widget.storeData != null) {
-            _storeId =
-                widget.storeData!['storeId'] ?? widget.storeData!['userId'];
+            final storeData = widget.storeData as Map<String, dynamic>;
+            _storeId = storeData['id'] ?? storeData['store_id'] ?? storeData['userId'];
           }
+
 
           // If we still have no product types, we can't show tabs
           if (_productTypes.isEmpty) {
@@ -346,9 +348,10 @@ class _ProductTypeGrid extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final products = ref.watch(getProducts);
-    return AsyncValueBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
+    return AsyncValueBuilder(
       value: products,
-      data: (docs) {
+      data: (value) {
+        final docs = value.docs;
         final filtered = docs.where((doc) {
           final data = doc.data();
           return data['productType'] == productType;
@@ -365,12 +368,12 @@ class _ProductTypeGrid extends ConsumerWidget {
             return InkWell(
               onTap: () {
                 final router = ref.read(cacheState.notifier);
-                router.chanageCollectionName(data['storeId']);
-                router.chanageDocId(data['productId']);
+                router.chanageCollectionName(doc['storeId']?.toString() ?? '');
+                router.chanageDocId(doc['productId']?.toString() ?? '');
                 router.routeSates();
                 ref.invalidate(getProductDetail);
                 if (context.mounted) {
-                  context.push('/EditProductFields');
+                  context.push('/EditProduct');
                 }
               },
               child: Column(
@@ -378,16 +381,15 @@ class _ProductTypeGrid extends ConsumerWidget {
                 children: [
                   // Image Section with premium badges
                   Expanded(
-                    flex: 3,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
                         ClipRRect(
                           borderRadius: const BorderRadius.vertical(
                               top: Radius.circular(16)),
-                          child: data['photoUrl'] != null
+                          child: doc['photoUrl'] != null
                               ? Image.network(
-                                  data['photoUrl'],
+                                  doc['photoUrl'],
                                   fit: BoxFit.cover,
                                 )
                               : Container(
@@ -401,8 +403,8 @@ class _ProductTypeGrid extends ConsumerWidget {
                                 ),
                         ),
                         // Premium Offer Badge with Blur Effect
-                        if (data['hasOffer'] == true &&
-                            (data['offerText']?.toString().isNotEmpty ?? false))
+                        if (doc['hasOffer'] == true &&
+                            (doc['offerText']?.toString().isNotEmpty ?? false))
                           Positioned(
                             top: 8,
                             left: 8,
@@ -434,7 +436,7 @@ class _ProductTypeGrid extends ConsumerWidget {
                                       ),
                                       const SizedBox(width: 4),
                                       Text(
-                                        data['offerText']
+                                        doc['offerText']
                                                 ?.toString()
                                                 .toUpperCase() ??
                                             '',
@@ -456,98 +458,96 @@ class _ProductTypeGrid extends ConsumerWidget {
                   ),
 
                   // Enhanced Content Section
-                  Expanded(
-                    flex: 2,
-                    child: Padding(
-                      padding: const EdgeInsets.all(12.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            data['name'] ?? 'Untitled Product',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleSmall
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                  color:
-                                      Theme.of(context).colorScheme.onSurface,
+                  Padding(
+                    padding: const EdgeInsets.all(12.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          doc['name'] ?? 'Untitled Product',
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleSmall
+                              ?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  ref.l((l) => l.price ?? 'Price'),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withOpacity(0.5),
+                                  ),
                                 ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const Spacer(),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    ref.l((l) => l.price ?? 'Price'),
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface
-                                          .withOpacity(0.5),
+                                Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.baseline,
+                                  textBaseline: TextBaseline.alphabetic,
+                                  children: [
+                                    Text(
+                                      doc['price']?.toString() ?? '0',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge
+                                          ?.copyWith(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary,
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 18,
+                                          ),
                                     ),
-                                  ),
-                                  Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.baseline,
-                                    textBaseline: TextBaseline.alphabetic,
-                                    children: [
-                                      Text(
-                                        data['price']?.toString() ?? '0',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleLarge
-                                            ?.copyWith(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .primary,
-                                              fontWeight: FontWeight.w900,
-                                              fontSize: 18,
-                                            ),
+                                    const SizedBox(width: 2),
+                                    Text(
+                                      ref.l((l) => l.egp ?? 'EGP'),
+                                      style: TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 10,
                                       ),
-                                      const SizedBox(width: 2),
-                                      Text(
-                                        ref.l((l) => l.egp ?? 'EGP'),
-                                        style: TextStyle(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 10,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
 
-                              // Edit Icon Button for Merchant View
-                              Container(
-                                height: 36,
-                                width: 36,
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .primaryContainer,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Icon(
-                                  Icons.edit_note_rounded,
-                                  color: Theme.of(context).colorScheme.primary,
-                                  size: 22,
-                                ),
+                            // Edit Icon Button for Merchant View
+                            Container(
+                              height: 36,
+                              width: 36,
+                              decoration: BoxDecoration(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primaryContainer,
+                                borderRadius: BorderRadius.circular(12),
                               ),
-                            ],
-                          ),
-                        ],
-                      ),
+                              child: Icon(
+                                Icons.edit_note_rounded,
+                                color: Theme.of(context).colorScheme.primary,
+                                size: 22,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ],

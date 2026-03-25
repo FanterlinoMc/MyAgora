@@ -2,40 +2,74 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../Models/store.dart';
 import '../../../Widgets/coming_soon.dart';
 import '../../../Widgets/text_styles.dart';
 import '../../../helpers/app_logger.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
+import '../../../providers/auth_provider.dart';
+import '../../../providers/auth_user_state.dart';
+import '../../../providers/unified_favorites_provider.dart';
+import '../../Notification/favorite_heart_button.dart';
+import '../chat_screen.dart';
 
 class ProductTextView extends ConsumerWidget {
-  final Map<String, dynamic>? searchInfo;
+  final StoreModel? searchInfo;
 
   const ProductTextView({super.key, this.searchInfo});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Consumer(builder: (context, ref, child) {
-      final favoriteStoresAsync = ref.watch(getFavoriteStores);
       final saveRoom = ref.watch(sendMessageNotifer);
       final router = ref.read(cacheState);
-      final storeId = searchInfo?['userId'];
-      final isFavorite = favoriteStoresAsync.asData?.value.docs
-              .any((doc) => doc.id == storeId) ??
-          false;
+      final storeId = searchInfo?.id;
+      final currentUserId = ref.watch(currentUserIdProvider);
+      final authUserState = ref.watch(authUserStateProvider);
+      final isOwnerProfile = authUserState.valueOrNull?.profile?.role ==
+              'store_owner' &&
+          currentUserId != null &&
+          currentUserId.isNotEmpty &&
+          searchInfo?.ownerId == currentUserId;
+      final isFavorite = storeId != null && storeId.isNotEmpty
+          ? ref.watch(isStoreFavoritedProvider(storeId))
+          : false;
+      final isFavoritePending = storeId != null && storeId.isNotEmpty
+          ? ref.watch(isStoreFavoritePendingProvider(storeId))
+          : false;
+      final favoriteCount = isOwnerProfile && storeId != null && storeId.isNotEmpty
+          ? ref.watch(storeFavoriteCountProvider(storeId))
+          : 0;
 
       return Row(
         children: [
           _buildActionCard(
             context: context,
             icon: Icon(
-              isFavorite ? Icons.favorite : Icons.favorite_border,
+              isOwnerProfile
+                  ? Icons.favorite
+                  : isFavorite
+                      ? Icons.favorite
+                      : Icons.favorite_border,
               size: 15,
-              color: Theme.of(context).colorScheme.primary,
+              color: isOwnerProfile || isFavorite
+                  ? Theme.of(context).colorScheme.error
+                  : Theme.of(context).colorScheme.primary,
             ),
-            label: ref.l((localizations) => localizations.favorite),
-            onTap: () => _handleFavoriteTap(context, ref),
+            label: isOwnerProfile
+                ? 'Saved by $favoriteCount'
+                : ref.l((localizations) => localizations.favorite),
+            onTap: isOwnerProfile
+                ? () => _showFavoriteCustomersSheet(
+                      context,
+                      searchInfo!.id,
+                      searchInfo!.businessName,
+                    )
+                : isFavoritePending
+                    ? null
+                    : () => _handleFavoriteTap(context, ref),
           ),
           _buildActionCard(
             context: context,
@@ -63,7 +97,7 @@ class ProductTextView extends ConsumerWidget {
     });
   }
 
-  void _handleFavoriteTap(BuildContext context, WidgetRef ref) {
+  Future<void> _handleFavoriteTap(BuildContext context, WidgetRef ref) async {
     if (searchInfo == null) return;
 
     final authState = ref.read(authStateStraem);
@@ -72,22 +106,123 @@ class ProductTextView extends ConsumerWidget {
         if (user == null) {
           _showAuthDialog(context, ref);
         } else {
-          // Prepare store data for saving
-          final storeData = {
-            'storeId': searchInfo!['userId'],
-            'businessName': searchInfo!['businessName'],
-            'photoUrl': searchInfo!['photoUrl'],
-            'userId': user.uid, // The user who is favoriting
-          };
-
-          await ref.read(favoritesProvider).toggleStore(
-                userId: user.uid,
-                storeData: storeData,
-              );
+          final result =
+              await ref.read(unifiedFavoritesProvider.notifier).toggleStore(
+                    storeId: searchInfo!.id,
+                    storeName: searchInfo!.businessName,
+                  );
+          if (context.mounted) {
+            showFavoriteFeedback(
+              context,
+              message: result.message,
+              isError: !result.success,
+            );
+          }
         }
       },
       loading: () {},
       error: (_, __) {},
+    );
+  }
+
+  void _showFavoriteCustomersSheet(
+    BuildContext context,
+    String storeId,
+    String businessName,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        return Consumer(
+          builder: (context, ref, _) {
+            final customersAsync = ref.watch(storeFavoriteCustomersProvider(storeId));
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: customersAsync.when(
+                  data: (customers) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$businessName favorites',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${customers.length} customer${customers.length == 1 ? '' : 's'} saved this store',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color:
+                                  Theme.of(context).colorScheme.onSurfaceVariant,
+                            ),
+                      ),
+                      const SizedBox(height: 16),
+                      if (customers.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            'No customers have saved this store yet.',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        )
+                      else
+                        Flexible(
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount: customers.length,
+                            separatorBuilder: (_, __) =>
+                                const Divider(height: 1),
+                            itemBuilder: (context, index) {
+                              final customer = customers[index];
+                              final name =
+                                  (customer['name'] ?? 'Customer').toString();
+                              final email =
+                                  (customer['email'] ?? '').toString().trim();
+                              final photoUrl =
+                                  (customer['photo_url'] ?? '').toString().trim();
+
+                              return ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: CircleAvatar(
+                                  backgroundImage: photoUrl.isNotEmpty
+                                      ? NetworkImage(photoUrl)
+                                      : null,
+                                  child: photoUrl.isEmpty
+                                      ? Text(
+                                          name.isNotEmpty
+                                              ? name.substring(0, 1).toUpperCase()
+                                              : 'C',
+                                        )
+                                      : null,
+                                ),
+                                title: Text(name),
+                                subtitle:
+                                    email.isNotEmpty ? Text(email) : null,
+                              );
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                  loading: () => const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 32),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                  error: (_, __) => Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Text(
+                      'Could not load favorite customers right now.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -105,7 +240,7 @@ class ProductTextView extends ConsumerWidget {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(context);
-              context.push('/SignInPage');
+              context.go('/SignInPage');
             },
             child: Text(ref.l((l) => l.signIn)),
           ),
@@ -118,7 +253,7 @@ class ProductTextView extends ConsumerWidget {
     required BuildContext context,
     required Icon icon,
     required String label,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
   }) {
     return Expanded(
       child: InkWell(
@@ -181,7 +316,7 @@ class ProductTextView extends ConsumerWidget {
                     onPressed: () {
                       Navigator.of(context).pop();
                       if (context.mounted) {
-                        context.push('/SignInPage');
+                        context.go('/SignInPage');
                       }
                     },
                     child: Text(ref.l((localizations) => localizations.signIn)),
@@ -192,11 +327,11 @@ class ProductTextView extends ConsumerWidget {
           );
         } else {
           try {
-            router.chanageRandomString(searchInfo!['userId']);
+            final storeId = searchInfo?.id ?? '';
+            router.chanageRandomString(storeId);
             router.routeSates();
             if (context.mounted) {
               // Navigate to the store reviews page (uses route added in router.dart)
-              final storeId = searchInfo!['userId']?.toString() ?? '';
               if (storeId.isNotEmpty) {
                 context.push('/store/$storeId/reviews');
               } else {
@@ -218,16 +353,10 @@ class ProductTextView extends ConsumerWidget {
   void _handleLocationTap(dynamic router, BuildContext context) {
     try {
       // Validate store data before navigation
-      final lat = searchInfo!['latitude']?.toDouble();
-      final lng = searchInfo!['longitude']?.toDouble();
-      final categories = searchInfo!['categories']?.toString() ?? '';
-      final businessName = searchInfo!['businessName']?.toString() ?? 'Store';
-
-      if (lat == null || lng == null) {
-        AppLogger.debug('Invalid coordinates: lat=$lat, lng=$lng');
-        _showLocationError(context, 'Invalid location data');
-        return;
-      }
+      final lat = searchInfo!.latitude;
+      final lng = searchInfo!.longitude;
+      final categories = searchInfo!.categories;
+      final businessName = searchInfo!.businessName;
 
       if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
         AppLogger.debug('Coordinates out of range: lat=$lat, lng=$lng');
@@ -290,7 +419,7 @@ class ProductTextView extends ConsumerWidget {
                     onPressed: () {
                       Navigator.of(context).pop();
                       if (context.mounted) {
-                        context.push('/SignInPage');
+                        context.go('/SignInPage');
                       }
                     },
                     child: Text(ref.l((localizations) => localizations.signIn)),
@@ -301,25 +430,36 @@ class ProductTextView extends ConsumerWidget {
           );
         } else {
           try {
-            saveRoom.updateMessageDetails(
-              photoUrl: searchInfo!['photoUrl'],
-            );
-
-            saveRoom.determineMessageSender(searchInfo!['userId']);
-            saveRoom.generateNewRoomId();
-            saveRoom.saveRoom(
-              senderId: searchInfo!['userId'],
-              roomId: searchInfo!['userId'],
-              photoUrl: searchInfo!['photoUrl'],
+            final chatRoom = await saveRoom.saveRoom(
+              senderId: searchInfo!.id,
+              roomId: searchInfo!.id,
+              photoUrl: searchInfo!.photoUrl,
               userName: saveRoom.name,
-              storeName: searchInfo!['businessName'],
+              storeName: searchInfo!.businessName,
             );
 
             if (context.mounted) {
-              context.push('/ChatList');
+              context.pushNamed(
+                'chatPage',
+                extra: ChatPageArgs(
+                  title: searchInfo!.businessName,
+                  roomId: chatRoom['roomId']?.toString() ?? '',
+                  storeId: searchInfo!.id,
+                  photoUrl: searchInfo!.photoUrl,
+                  userId: chatRoom['userId']?.toString() ?? '',
+                  showFavoriteAction: true,
+                ).toMap(),
+              );
             }
           } catch (e) {
             AppLogger.debug('Error starting chat: $e');
+            if (context.mounted) {
+              showFavoriteFeedback(
+                context,
+                message: 'Could not open chat right now.',
+                isError: true,
+              );
+            }
           }
         }
       },

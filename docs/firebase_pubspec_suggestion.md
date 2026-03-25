@@ -15,8 +15,8 @@ Recommendation (safe, review before applying)
 Suggested minimal `pubspec.optimized.yaml` (copy and test locally)
 
 ```yaml
-name: Myagoraz
-description: Myagoraz Quick and Easy to Use
+name: myagoraz
+description: myagoraz Quick and Easy to Use
 
 environment:
   sdk: ">=3.0.0 <4.0.0"

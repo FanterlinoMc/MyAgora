@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:myagoraz/compat/firestore_adapter.dart';
 
 class TopStoresRepository {
   final FirebaseFirestore _firestore;

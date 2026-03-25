@@ -104,7 +104,7 @@ await tableService.regenerateTableQr(tableId);
 **Updated to:**
 
 - ✓ Fetch current QR token from Firestore
-- ✓ Build link with format: `https://Myagoraz.com/cloudehub/menu?storeId={storeId}&tableId={tableId}&qr={token}`
+- ✓ Build link with format: `https://myagoraz.com/cloudehub/menu?storeId={storeId}&tableId={tableId}&qr={token}`
 - ✓ Throws `StateError` if QR token not initialized
 - ✓ Validates table exists before returning link
 - ✓ Uses current user's ID for storeId

@@ -1,8 +1,11 @@
-import 'package:Myagoraz/Models/review.dart';
-import 'package:Myagoraz/providers/review_providers.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:myagoraz/Models/review.dart';
+import 'package:myagoraz/providers/review_providers.dart';
+import 'package:myagoraz/providers/auth_user_state.dart';
+import 'package:myagoraz/services/supabase/supabase_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../l10n/app_localizations.dart';
 
 class ReviewForm extends ConsumerStatefulWidget {
   final String storeId;
@@ -23,6 +26,28 @@ class _ReviewFormState extends ConsumerState<ReviewForm> {
 
   @override
   Widget build(BuildContext context) {
+    final authState = ref.watch(authUserStateProvider);
+    final isStoreOwner = authState.valueOrNull?.profile?.role == 'store_owner';
+    final l = AppLocalizations.of(context)!;
+
+    if (isStoreOwner) {
+      return Card(
+        margin: const EdgeInsets.all(12),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              const Icon(Icons.info_outline),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(l.storeOwnersCannotWriteReviews),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Card(
       margin: const EdgeInsets.all(12),
       child: Padding(
@@ -32,11 +57,14 @@ class _ReviewFormState extends ConsumerState<ReviewForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Write a review',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              Text(
+                l.writeReview,
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 8),
               Row(children: [
-                const Text('Rating:'),
+                Text(l.ratingLabel),
                 const SizedBox(width: 8),
                 DropdownButton<int>(
                     value: _rating,
@@ -48,14 +76,14 @@ class _ReviewFormState extends ConsumerState<ReviewForm> {
               ]),
               TextFormField(
                   decoration:
-                      const InputDecoration(labelText: 'Title (optional)'),
+                      InputDecoration(labelText: l.reviewTitleOptional),
                   onSaved: (v) => _title = v),
               TextFormField(
-                decoration: const InputDecoration(labelText: 'Review'),
+                decoration: InputDecoration(labelText: l.reviewTextLabel),
                 minLines: 2,
                 maxLines: 6,
                 validator: (v) => (v == null || v.trim().length < 5)
-                    ? 'Please write at least 5 characters'
+                    ? l.pleaseWriteAtLeastFiveCharacters
                     : null,
                 onSaved: (v) => _text = v?.trim() ?? '',
               ),
@@ -69,7 +97,7 @@ class _ReviewFormState extends ConsumerState<ReviewForm> {
                             width: 16,
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Text('Submit Review'),
+                        : Text(l.submitReview),
                   ),
                 ],
               )
@@ -83,31 +111,46 @@ class _ReviewFormState extends ConsumerState<ReviewForm> {
   Future _submit() async {
     if (!_formKey.currentState!.validate()) return;
     _formKey.currentState!.save();
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
+    final userId = SupabaseClientManager().userId;
+    if (userId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Please sign in to submit a review')));
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)!.pleaseSignInToSubmitReview,
+          ),
+        ),
+      );
       return;
     }
+
     setState(() => _submitting = true);
     try {
       final review = Review(
         id: '',
         storeId: widget.storeId,
-        userId: user.uid,
+        userId: userId,
         rating: _rating,
         title: _title,
         text: _text,
         isVerified: false,
       );
+
       await ref.read(reviewActionProvider.notifier).submitReview(review);
       _formKey.currentState!.reset();
       setState(() => _rating = 5);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Review submitted')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context)!.reviewSubmitted),
+        ),
+      );
     } catch (e) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Failed to submit review: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)!.failedToSubmitReviewMessage('$e'),
+          ),
+        ),
+      );
     } finally {
       setState(() => _submitting = false);
     }

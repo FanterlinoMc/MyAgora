@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,74 +13,155 @@ import 'package:url_strategy/url_strategy.dart';
 import 'Data/local_notification_service.dart';
 import 'Widgets/text_styles.dart';
 import 'config/app_config.dart';
+import 'config/supabase_config.dart';
 import 'core/deep_links/application/providers/deep_link_service.dart';
+import 'helpers/app_logger.dart';
 import 'helpers/change_notifiiers.dart';
 import 'helpers/error_handler.dart';
 import 'helpers/mobile_network_helper.dart';
-import 'helpers/network_status.dart' as net;
 import 'helpers/router.dart';
 import 'l10n/app_localizations.dart';
 import 'providers/language_provider.dart';
+import 'providers/notification_provider.dart';
 import 'providers/realtime_ranking_providers.dart';
+import 'providers/system_provider.dart';
 import 'providers/theme_provider.dart';
+import 'providers/video_optimization_providers.dart' as video_providers;
 import 'scroll_behavior.dart';
+import 'ui/Notification/global_event_overlay.dart';
 import 'services/firebase_service.dart';
+import 'services/network_handling_service.dart';
+import 'services/supabase/supabase_client.dart';
+import 'services/supabase/realtime/supabase_realtime_service.dart';
+import 'services/supabase/realtime/supabase_top_ranks_writer.dart';
+import 'services/event_bus/app_event_bus.dart';
 import 'services/top_ranks_writer.dart';
 import 'services/user_interaction_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-Future<void> main() async {
-  // Clean URLs for Flutter web (no #)
-  setPathUrlStrategy();
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-      statusBarIconBrightness: Brightness.dark,
-      statusBarColor: Color(0x00000000))); // Transparent
+@pragma('vm:entry-point')
+Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await FirebaseService.initialize();
+  await LocalNotificationService().initialize();
 
-  WidgetsFlutterBinding.ensureInitialized();
+  if (message.notification != null) {
+    return;
+  }
 
-  // Initialize error handling for production
-  ErrorHandler.initialize();
+  final payload = <String, dynamic>{
+    ...message.data,
+    if (message.messageId != null && message.messageId!.trim().isNotEmpty)
+      'notificationId': message.messageId,
+    if ((message.data['title'] ?? '').toString().trim().isEmpty &&
+        message.notification?.title != null)
+      'title': message.notification!.title,
+    if ((message.data['body'] ?? '').toString().trim().isEmpty &&
+        message.notification?.body != null)
+      'body': message.notification!.body,
+  };
 
-  // Initialize Firebase and other services in parallel
-  debugPrint('Starting initialization...');
-  await Future.wait<void>(
-    [
-      FirebaseService.initialize(),
-      MobileNetworkHelper().initialize(),
-      LocalNotificationService().initialize(),
-    ],
-    eagerError: false,
+  final title = payload['title']?.toString().trim();
+  final body = payload['body']?.toString().trim();
+  if (title == null || title.isEmpty || body == null || body.isEmpty) {
+    return;
+  }
+
+  await LocalNotificationService.showBackgroundRemoteMessageNotification(
+    title: title,
+    body: body,
+    payload: payload,
   );
-  debugPrint(
-      'Initialization completed. Firebase: ${FirebaseService.isInitialized}');
+}
 
-  runApp(KeyboardVisibilityProvider(
-    child: const ProviderScope(child: MyApp()),
-  ));
+void main() {
+  // CRITICAL: Everything must run in the SAME zone for Flutter Web compatibility
+  // This prevents "Zone mismatch" fatal errors
+  runZonedGuarded<void>(
+    () async {
+      // MUST be FIRST and INSIDE the same zone as runApp()
+      WidgetsFlutterBinding.ensureInitialized();
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
 
-  // After the app is running, prompt for notification permission and
-  // initialize Firebase Messaging in the background (non-blocking)
-  if (kIsWeb) {
-    Future.microtask(() async {
-      await Future.delayed(const Duration(milliseconds: 300));
-      final ctx = appNavigatorKey.currentContext;
-      if (ctx != null) {
-        await LocalNotificationService().requestPermissionAndInitFcm(ctx);
-      }
-    });
-  }
+      // Now safe to call platform-specific code after binding is ready
+      setPathUrlStrategy();
 
-  // Start in-app TopRanksWriter in non-production environments in background
-  if (AppConfig.enableTopRanksWriter) {
-    Future.microtask(() async {
+      // Safe to set system UI after binding initialization
+      SystemChrome.setSystemUIOverlayStyle(
+        const SystemUiOverlayStyle(
+          statusBarIconBrightness: Brightness.dark,
+          statusBarColor: Color(0x00000000), // Transparent
+        ),
+      );
+
+      // Initialize error handling for production (must be in same zone)
+      ErrorHandler.initialize();
+
+      // Initialize Supabase and Firebase services in parallel
       try {
-        final topRanksWriter = TopRanksWriter();
-        topRanksWriter.start();
-        debugPrint('TopRanksWriter started (development mode)');
+        // Initialize Supabase FIRST (replaces Firebase for most operations)
+        await SupabaseClientManager.initialize(
+          supabaseUrl: SupabaseConfig.projectUrl,
+          supabaseAnonKey: SupabaseConfig.anonKey,
+        );
+        AppLogger.info('✓ Supabase initialized successfully');
       } catch (e) {
-        debugPrint('Failed to start TopRanksWriter: $e');
+        AppLogger.error('✗ Supabase initialization failed: $e');
       }
-    });
-  }
+
+      // Initialize other services in parallel
+      await Future.wait<void>(
+        [
+          FirebaseService.initialize(),
+          MobileNetworkHelper().initialize(),
+          NetworkHandlingService().initialize(),
+          LocalNotificationService().initialize(),
+        ],
+        eagerError: false,
+      );
+      AppLogger.info(
+        'Initialization completed. Firebase: ${FirebaseService.isInitialized}',
+      );
+
+      // runApp MUST be in the same zone as ensureInitialized()
+      runApp(const KeyboardVisibilityProvider(
+        child: ProviderScope(child: MyApp()),
+      ));
+
+      // After the app is running, prompt for notification permission and
+      // initialize Firebase Messaging in the background (non-blocking)
+      if (kIsWeb) {
+        // Use addPostFrameCallback to ensure widget tree is built
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          Future.delayed(const Duration(milliseconds: 500), () async {
+            try {
+              final ctx = appNavigatorKey.currentContext;
+              if (ctx != null && ctx.mounted) {
+                await LocalNotificationService().initialize();
+              }
+            } catch (e) {
+              AppLogger.error('FCM initialization error: $e');
+            }
+          });
+        });
+      }
+
+      // Supabase initialization is handled above
+    },
+    (error, stack) {
+      // Global error handler for uncaught async errors
+      AppLogger.error('Uncaught error: $error', error, stack);
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'main',
+          informationCollector: () sync* {
+            yield DiagnosticsNode.message('Unhandled zone exception');
+          },
+        ),
+      );
+    },
+  );
 }
 
 class MyApp extends ConsumerWidget {
@@ -91,8 +175,24 @@ class MyApp extends ConsumerWidget {
 
     // Load cached route state on app startup (non-blocking)
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Initialize Realtime Bridge
+      ref.read(supabaseRealtimeServiceProvider).initialize();
+
+      // Start in-app SupabaseTopRanksWriter in non-production environments
+      if (AppConfig.enableTopRanksWriter) {
+        final eventBus = ref.read(eventBusProvider);
+        final topRanksWriter =
+            SupabaseTopRanksWriter(Supabase.instance.client, eventBus);
+        topRanksWriter.start();
+      }
+
       // Load route state in background
       Future.microtask(() => ref.read(cacheState.notifier).loadRouteSates());
+
+      // Start the notification controller and FCM foreground bridge once.
+      Future.microtask(() => ref.read(notificationCenterProvider.notifier));
+      Future.microtask(() => ref.read(notificationForegroundBridgeProvider));
+      Future.microtask(() => ref.read(localNotificationTapBridgeProvider));
 
       // Trigger ranking initialization in background
       // This calculates ranking scores for all stores
@@ -334,7 +434,7 @@ class MyApp extends ConsumerWidget {
           visualDensity: VisualDensity.adaptivePlatformDensity,
         ),
         themeMode: themeMode,
-        routerConfig: clowdRouter,
+        routerConfig: ref.watch(routerProvider),
         localizationsDelegates: const [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
@@ -363,38 +463,62 @@ class MyApp extends ConsumerWidget {
           );
 
           // Global offline banner (web aware)
-          return StreamBuilder<bool>(
-            stream: net.onConnectivityChanged,
-            initialData: net.isOnline,
-            builder: (context, snap) {
-              final online = snap.data ?? true;
-              if (online) return content;
-              return Column(
-                children: [
-                  Container(
-                    width: double.infinity,
-                    color: Colors.red.withOpacity(0.9),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    child: Row(
-                      children: [
-                        Icon(Icons.wifi_off, color: Colors.white),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            AppLocalizations.of(context)
-                                    ?.offlineBannerMessage ??
-                                'You are offline. Some features may be unavailable.',
-                            style: bodyLarge.copyWith(color: Colors.white),
-                          ),
+          final online = ref.watch(video_providers.isOnlineProvider);
+          final schemaReady = ref.watch(supabaseSchemaReadyProvider);
+
+          return Column(
+            children: [
+              if (!online)
+                Container(
+                  width: double.infinity,
+                  color: Colors.red.withOpacity(0.9),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.wifi_off, color: Colors.white),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          AppLocalizations.of(context)?.offlineBannerMessage ??
+                              'You are offline. Some features may be unavailable.',
+                          style: bodyLarge.copyWith(color: Colors.white),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  Expanded(child: content),
-                ],
-              );
-            },
+                ),
+              if (!schemaReady)
+                Container(
+                  width: double.infinity,
+                  color: Colors.orange.shade900,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.warning, color: Colors.white),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Database Not Setup! Please run "supabase/migrations/20260314_init_schema.sql" in your Supabase SQL Editor to enable data storage.',
+                          style: bodyMedium.copyWith(
+                              color: Colors.white, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => ref
+                            .read(supabaseSchemaReadyProvider.notifier)
+                            .checkReadiness(),
+                        child: const Text('RETRY',
+                            style: TextStyle(color: Colors.white)),
+                      ),
+                    ],
+                  ),
+                ),
+              Expanded(
+                child: GlobalEventOverlay(child: content),
+              ),
+            ],
           );
         },
         // Performance settings

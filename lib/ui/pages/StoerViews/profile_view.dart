@@ -1,20 +1,18 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:extended_image/extended_image.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+// import 'package:cloud_firestore/cloud_firestore.dart'; // DEPRECATED
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
+import '../../../Models/store.dart';
+import '../../../Widgets/state_builders.dart';
+import '../../../Widgets/text_styles.dart';
 import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/error_mapper.dart';
+import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
 import 'product_row_view.dart';
 import 'product_text_view.dart' as text_view;
 import 'profile_feed_view.dart';
-
-import '../../../Widgets/text_styles.dart';
-import '../../../Widgets/state_builders.dart';
-import '../../../Widgets/empty_states.dart';
-import '../../../helpers/error_mapper.dart';
-import '../../../helpers/localization_helper.dart';
 
 class ProfileView extends StatelessWidget {
   const ProfileView({
@@ -27,9 +25,9 @@ class ProfileView extends StatelessWidget {
       final store = ref.watch(getStoreView);
       final clowdlink = ref.read(clowdLink);
 
-      return AsyncValueBuilder<QuerySnapshot>(
+      return AsyncValueBuilder<List<StoreModel>>(
         value: store,
-        isEmpty: (snapshot) => snapshot.docs.isEmpty,
+        isEmpty: (snapshot) => snapshot.isEmpty,
         empty: () => Scaffold(
           body: Center(
             child: Text(
@@ -56,7 +54,7 @@ class ProfileView extends StatelessWidget {
 }
 
 class _ProfileContent extends ConsumerStatefulWidget {
-  final QuerySnapshot storeData;
+  final List<StoreModel> storeData;
   final dynamic clowdlink;
 
   const _ProfileContent({
@@ -91,7 +89,7 @@ class _ProfileContentState extends ConsumerState<_ProfileContent>
     final size = MediaQuery.of(context).size;
     final isSmallScreen = size.width <= 600;
     final isDesktop = size.width > 1200;
-    final store = widget.storeData.docs[0].data() as Map<String, dynamic>;
+    final store = widget.storeData[0];
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       body: Center(
@@ -130,7 +128,7 @@ class _ProfileContentState extends ConsumerState<_ProfileContent>
                   ),
                 ),
                 title: Text(
-                  store['businessName'],
+                  store.businessName,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         color: Theme.of(context).colorScheme.onSurface,
                         fontWeight: FontWeight.bold,
@@ -209,16 +207,32 @@ class _ProfileContentState extends ConsumerState<_ProfileContent>
 
   Widget _buildHeroImage(Size size, bool isSmallScreen) {
     return Hero(
-      tag: 'store-${widget.storeData.docs[0]['photoUrl']}',
-      child: ExtendedImage.network(
-        widget.storeData.docs[0]['photoUrl'],
+      tag: 'store-${widget.storeData[0].photoUrl}',
+      child: CachedNetworkImage(
+        imageUrl: widget.storeData[0].photoUrl ?? '',
         fit: BoxFit.cover,
-        cache: true,
-        shape: BoxShape.rectangle,
         height: isSmallScreen ? size.height / 2.8 : size.height * 0.5,
         width: isSmallScreen ? size.width / 1 : size.width,
-        borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(isSmallScreen ? 5 : 20),
+        imageBuilder: (context, imageProvider) => Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.vertical(
+              bottom: Radius.circular(isSmallScreen ? 5 : 20),
+            ),
+            image: DecorationImage(image: imageProvider, fit: BoxFit.cover),
+          ),
+        ),
+        placeholder: (context, url) => Container(
+          color: Theme.of(context).colorScheme.surfaceVariant,
+          alignment: Alignment.center,
+          child: const CircularProgressIndicator(strokeWidth: 2),
+        ),
+        errorWidget: (context, url, error) => Container(
+          color: Theme.of(context).colorScheme.surfaceVariant,
+          alignment: Alignment.center,
+          child: Icon(
+            Icons.image_not_supported_outlined,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ),
     );

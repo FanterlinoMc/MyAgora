@@ -1,0 +1,89 @@
+Analyzing myagoraz...
+
+  error - lib\ui\pages\StoerViews\product_row_view.dart:131:14 - The argument type 'AsyncValue<List<Object>>' can't be assigned to the parameter type 'AsyncValue<List<ProductModel>>'.  - argument_type_not_assignable
+  error - lib\ui\pages\profile\profile_page.dart:241:39 - The argument type 'Map<String, dynamic>' can't be assigned to the parameter type 'StoreModel?'.  - argument_type_not_assignable
+warning - lib\ui\pages\StoerViews\product_row_view.dart:137:59 - The receiver can't be null, so the null-aware operator '?.' is unnecessary. Try replacing the operator '?.' with '.'. - invalid_null_aware_operator
+warning - lib\ui\pages\StoerViews\product_text_view.dart:228:15 - The operand can't be 'null', so the condition is always 'false'. Try removing the condition, an enclosing condition, or the whole conditional statement. - unnecessary_null_comparison
+warning - lib\ui\pages\StoerViews\product_text_view.dart:228:30 - The operand can't be 'null', so the condition is always 'false'. Try removing the condition, an enclosing condition, or the whole conditional statement. - unnecessary_null_comparison
+   info - lib\Widgets\text_filed.dart:103:31 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\Widgets\text_filed.dart:150:34 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\core\deep_links\data\repositories\web_deep_link_repository_browser.dart:2:1 - Don't use web-only libraries outside Flutter web plugins. Try finding a different library for your needs. - avoid_web_libraries_in_flutter
+   info - lib\examples\optimized_video_example.dart:509:9 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\examples\optimized_video_example.dart:514:9 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\helpers\error_mapper.dart:1:8 - The import of 'package:cloud_firestore/cloud_firestore.dart' is unnecessary because all of the used elements are also provided by the import of 'package:firebase_auth/firebase_auth.dart'. Try removing the import directive. - unnecessary_import
+   info - lib\helpers\error_mapper.dart:41:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:43:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:45:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:47:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:49:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:51:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:53:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:55:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:57:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:59:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:61:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:66:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:74:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:76:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:78:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:80:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:82:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:84:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:86:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:88:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:90:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:92:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:94:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:96:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:98:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:103:16 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:141:18 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:144:18 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:146:18 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:148:18 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\error_mapper.dart:155:14 - Unnecessary use of double quotes. Try using single quotes unless the string contains single quotes. - prefer_single_quotes
+   info - lib\helpers\firestore_utils.dart:52:58 - Angle brackets will be interpreted as HTML. Try using backticks around the content with angle brackets, or try replacing `<` with `&lt;` and `>` with `&gt;`. - unintended_html_in_doc_comment
+   info - lib\helpers\near_me_service.dart:5:20 - Angle brackets will be interpreted as HTML. Try using backticks around the content with angle brackets, or try replacing `<` with `&lt;` and `>` with `&gt;`. - unintended_html_in_doc_comment
+   info - lib\helpers\video_integration_helper.dart:42:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\helpers\video_integration_helper.dart:44:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\helpers\video_integration_helper.dart:59:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\helpers\video_integration_helper.dart:71:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\helpers\video_integration_helper.dart:83:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\helpers\video_integration_helper.dart:116:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\helpers\video_integration_helper.dart:118:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\helpers\web_google_signin.dart:5:8 - The import of 'package:flutter/material.dart' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/foundation.dart'. Try removing the import directive. - unnecessary_import
+   info - lib\services\optimized_video_player.dart:118:9 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\services\robust_video_player.dart:4:8 - The import of 'package:flutter/foundation.dart' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/material.dart'. Try removing the import directive. - unnecessary_import
+   info - lib\services\video_cache_service.dart:87:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\services\video_cache_service.dart:98:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\services\video_cache_service.dart:124:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\services\video_cache_service.dart:134:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\services\video_cache_service.dart:153:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\services\video_index_optimizer.dart:144:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\systems\In_store_cart.dart:1:1 - The file name 'In_store_cart.dart' isn't a lower_case_with_underscores identifier. Try changing the name to follow the lower_case_with_underscores style. - file_names
+   info - lib\systems\firestore_structure_v2.dart:22:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\systems\firestore_structure_v2.dart:38:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\systems\firestore_structure_v2.dart:51:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\systems\firestore_structure_v2.dart:72:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\systems\firestore_structure_v2.dart:88:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\systems\firestore_structure_v2.dart:106:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\systems\firestore_structure_v2.dart:125:7 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - lib\ui\WebUI\web_Profile.dart:1:1 - The file name 'web_Profile.dart' isn't a lower_case_with_underscores identifier. Try changing the name to follow the lower_case_with_underscores style. - file_names
+   info - lib\ui\pages\User\delivery_cart.dart:1:8 - The import of '../../../compat/firestore_adapter.dart' is unnecessary because all of the used elements are also provided by the import of '../../../helpers/streams_providers.dart'. Try removing the import directive. - unnecessary_import
+   info - lib\ui\pages\User\favorite.dart:1:8 - The import of 'package:myagoraz/compat/firestore_adapter.dart' is unnecessary because all of the used elements are also provided by the import of '../../../helpers/streams_providers.dart'. Try removing the import directive. - unnecessary_import
+   info - lib\ui\pages\User\orders.dart:3:8 - The import of 'package:myagoraz/compat/firestore_adapter.dart' is unnecessary because all of the used elements are also provided by the import of 'package:myagoraz/helpers/streams_providers.dart'. Try removing the import directive. - unnecessary_import
+   info - lib\ui\pages\chat_list.dart:4:8 - The import of 'package:myagoraz/compat/firestore_adapter.dart' is unnecessary because all of the used elements are also provided by the import of '../../helpers/streams_providers.dart'. Try removing the import directive. - unnecessary_import
+   info - lib\ui\pages\chat_screen.dart:4:8 - The import of 'package:myagoraz/compat/firestore_adapter.dart' is unnecessary because all of the used elements are also provided by the import of '../../helpers/streams_providers.dart'. Try removing the import directive. - unnecessary_import
+   info - lib\ui\pages\product discovery\components\product_grid.dart:18:8 - The import of '../../../../compat/firestore_adapter.dart' is unnecessary because all of the used elements are also provided by the import of '../../../../helpers/streams_providers.dart'. Try removing the import directive. - unnecessary_import
+   info - lib\ui\pages\profile\product_row.dart:1:8 - The import of 'dart:ui' is unnecessary because all of the used elements are also provided by the import of 'package:flutter/material.dart'. Try removing the import directive. - unnecessary_import
+   info - lib\ui\store\products\detail_page.dart:1:8 - The import of '../../../compat/firestore_adapter.dart' is unnecessary because all of the used elements are also provided by the import of '../../../helpers/streams_providers.dart'. Try removing the import directive. - unnecessary_import
+   info - tools\migrate_top_ranks.dart:12:3 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - tools\migrate_top_ranks.dart:16:5 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - tools\migrate_top_ranks.dart:17:5 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - tools\migrate_top_ranks.dart:19:28 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - tools\migrate_top_ranks.dart:20:5 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - tools\migrate_top_ranks.dart:22:28 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - tools\migrate_top_ranks.dart:23:18 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+   info - tools\migrate_top_ranks.dart:25:5 - Don't invoke 'print' in production code. Try using a logging framework. - avoid_print
+
+85 issues found.

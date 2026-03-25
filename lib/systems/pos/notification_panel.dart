@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../models.dart';
 import '../providers.dart';
@@ -149,14 +150,14 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
   }
 
   void _navigateToOrder(BuildContext context, String orderId) {
-    // Keep navigation consistent; route used elsewhere is /order/:id
-    // If app uses different route, this will quietly not navigate.
-    try {
-      // Use Navigator if GoRouter isn't accessible from here
-      Navigator.of(context).pushNamed('/order', arguments: orderId);
-    } catch (_) {
-      // fall back to no-op
+    if (orderId.trim().isEmpty) {
+      return;
     }
+
+    context.pushNamed(
+      'OrderDetail',
+      extra: orderId,
+    );
   }
 }
 

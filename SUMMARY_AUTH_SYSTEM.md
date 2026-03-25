@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Comprehensive overhaul of the Myagoraz authentication and user role management system with improved UX, robust error handling, and seamless role switching.
+Comprehensive overhaul of the myagoraz authentication and user role management system with improved UX, robust error handling, and seamless role switching.
 
 ## What Was Built
 

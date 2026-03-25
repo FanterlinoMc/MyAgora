@@ -325,7 +325,7 @@ All enhancements can be added without modifying current structure
 # No additional dependencies needed
 # Just deploy the updated files
 
-cd Myagoraz
+cd myagoraz
 git add lib/ui/pages/more.dart
 git commit -m "Combine Top-10 and Weekly Movers sections with movement indicators"
 git push origin main

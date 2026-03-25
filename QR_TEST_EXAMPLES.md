@@ -148,7 +148,7 @@ test('generateTableLink should include current QR token', () async {
   // Verify format
   expect(
     link,
-    contains('Myagoraz.com/cloudehub/menu'),
+    contains('myagoraz.com/cloudehub/menu'),
     reason: 'Link should use correct domain and path',
   );
   expect(

@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../providers/auth_provider.dart';
+import '../../Models/auth_user.dart';
+import '../../Widgets/card.dart';
 import '../../Widgets/empty_states.dart';
 import '../../Widgets/state_builders.dart';
-import '../../Widgets/spacing.dart';
-import '../../Widgets/card.dart';
-import '../../helpers/error_mapper.dart';
+import '../../l10n/app_localizations.dart';
 import '../../helpers/snackbar_helper.dart';
+import '../../providers/auth_provider.dart';
 
 /// Improved user profile and account settings screen
 class UserAccountScreen extends ConsumerStatefulWidget {
@@ -26,6 +26,9 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
 
     final currentAuth = ref.read(authProvider).value;
     if (currentAuth == null) return;
+    final l = AppLocalizations.of(context)!;
+    final currentRole = currentAuth.isStoreOwner ? l.storeOwner : l.customer;
+    final targetRole = !currentAuth.isStoreOwner ? l.storeOwner : l.customer;
 
     // Show confirmation dialog
     final confirmed = (await showDialog<bool>(
@@ -35,22 +38,19 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
             curve: Curves.easeOut,
             padding: MediaQuery.of(context).viewInsets,
             child: AlertDialog(
-              title: const Text('Switch Role'),
-              content: Text(
-                'You are currently a ${currentAuth.isStoreOwner ? 'Store Owner' : 'Customer'}.\n\n'
-                'Switch to ${!currentAuth.isStoreOwner ? 'Store Owner' : 'Customer'}?',
-              ),
+              title: Text(l.switchRole),
+              content: Text(l.switchRoleDialogContent(currentRole, targetRole)),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Cancel'),
+                  child: Text(l.cancel),
                 ),
                 ElevatedButton(
                   onPressed: () => Navigator.pop(context, true),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.orange,
                   ),
-                  child: const Text('Switch'),
+                  child: Text(l.switch_text),
                 ),
               ],
             ),
@@ -63,28 +63,20 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
     setState(() => _isProcessing = true);
 
     try {
-      final authNotifier = ref.read(authProvider.notifier);
-      final success = await authNotifier.switchRole();
+      final success = await ref
+          .read(authProvider.notifier)
+          .switchRole(!currentAuth.isStoreOwner);
 
       if (mounted) {
         if (success) {
-          SnackBarHelper.success(context, 'Role switched successfully!');
+          SnackBarHelper.success(context, l.roleSwitchedSuccessfully);
         } else {
-          SnackBarHelper.error(context, 'Failed to switch role');
-        }
-
-        if (success) {
-          // Refresh the page to show updated role
-          Future.delayed(const Duration(milliseconds: 500), () {
-            if (mounted) {
-              ref.refresh(authProvider);
-            }
-          });
+          SnackBarHelper.error(context, l.failedToSwitchRole);
         }
       }
     } catch (e) {
       if (mounted) {
-        SnackBarHelper.error(context, 'Error: $e');
+        SnackBarHelper.error(context, '${l.errorPrefix}$e');
       }
     } finally {
       if (mounted) {
@@ -94,6 +86,7 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
   }
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    final l = AppLocalizations.of(context)!;
     final confirmed = (await showDialog<bool>(
           context: context,
           builder: (context) => AnimatedPadding(
@@ -101,19 +94,19 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
             curve: Curves.easeOut,
             padding: MediaQuery.of(context).viewInsets,
             child: AlertDialog(
-              title: const Text('Sign Out'),
-              content: const Text('Are you sure you want to sign out?'),
+              title: Text(l.signOut),
+              content: Text(l.areYouSureYouWantToSignOut),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Cancel'),
+                  child: Text(l.cancel),
                 ),
                 ElevatedButton(
                   onPressed: () => Navigator.pop(context, true),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.red,
                   ),
-                  child: const Text('Sign Out'),
+                  child: Text(l.signOut),
                 ),
               ],
             ),
@@ -124,11 +117,11 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
     if (!confirmed) return;
 
     try {
-      final authNotifier = ref.read(authProvider.notifier);
-      await authNotifier.signOut();
+      final authService = ref.read(authServiceProvider);
+      await authService.signOut();
 
       if (mounted) {
-        SnackBarHelper.success(context, 'Signed out successfully');
+        SnackBarHelper.success(context, l.signedOutSuccessfully);
 
         Future.delayed(const Duration(milliseconds: 500), () {
           if (mounted) {
@@ -138,7 +131,7 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
       }
     } catch (e) {
       if (mounted) {
-        SnackBarHelper.error(context, 'Error: $e');
+        SnackBarHelper.error(context, '${l.errorPrefix}$e');
       }
     }
   }
@@ -147,24 +140,23 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final authAsync = ref.watch(authProvider);
+    final l = AppLocalizations.of(context)!;
 
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: const Text('Account Settings'),
+        title: Text(l.accountSettings),
         elevation: 0,
       ),
-      body: AsyncValueBuilder<AuthUser>(
+      body: AsyncValueBuilder<AppAuthUser>(
         value: authAsync,
-        isEmpty: (authUser) =>
-            !authUser.isAuthenticated || authUser.firebaseUser == null,
+        isEmpty: (authUser) => !authUser.isAuthenticated,
         empty: () => EmptyStates.genericEmpty(
           context,
-          title: 'Not signed in',
-          message:
-              'Sign in to access your account settings and manage your orders',
+          title: l.notSignedIn,
+          message: l.signInToAccessYourAccountSettingsAndManageYourOrders,
           icon: Icons.person_off_outlined,
-          actionLabel: 'Sign In',
+          actionLabel: l.signIn,
           onAction: () => context.go('/SignInPage'),
         ),
         data: (authUser) {
@@ -206,7 +198,9 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                         const SizedBox(height: 16),
                         // Name
                         Text(
-                          authUser.displayName ?? 'Unknown',
+                          (authUser.displayName?.trim().isNotEmpty ?? false)
+                              ? authUser.displayName!
+                              : l.userAccount,
                           style: theme.textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),
@@ -214,7 +208,7 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                         const SizedBox(height: 4),
                         // Email
                         Text(
-                          authUser.email ?? 'No email',
+                          authUser.email ?? l.noEmail,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurface.withOpacity(0.6),
                           ),
@@ -226,7 +220,7 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                 const SizedBox(height: 24),
                 // Role Section
                 Text(
-                  'Account Type',
+                  l.accountType,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -263,8 +257,8 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                           children: [
                             Text(
                               authUser.isStoreOwner
-                                  ? 'Store Owner'
-                                  : 'Customer',
+                                  ? l.storeOwner
+                                  : l.customer,
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
@@ -272,8 +266,8 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                             const SizedBox(height: 4),
                             Text(
                               authUser.isStoreOwner
-                                  ? 'Manage your store and reach customers'
-                                  : 'Browse products and place orders',
+                                  ? l.manageYourStoreAndReachCustomers
+                                  : l.browseProductsAndPlaceOrders,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurface
                                     .withOpacity(0.6),
@@ -301,9 +295,13 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                             ),
                           )
                         : const Icon(Icons.swap_horiz_rounded),
-                    label: Text(_isProcessing
-                        ? 'Switching...'
-                        : 'Switch to ${authUser.isStoreOwner ? 'Customer' : 'Store Owner'}'),
+                    label: Text(
+                      _isProcessing
+                          ? l.switching
+                          : l.switchToRoleButton(
+                              authUser.isStoreOwner ? l.customer : l.storeOwner,
+                            ),
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.orange,
                       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -315,7 +313,7 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                 const SizedBox(height: 32),
                 // Security Section
                 Text(
-                  'Security',
+                  l.security,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -326,17 +324,16 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                     children: [
                       ListTile(
                         leading: const Icon(Icons.email_rounded),
-                        title: const Text('Email'),
-                        subtitle: Text(authUser.email ?? 'Not set'),
+                        title: Text(l.emailLabel),
+                        subtitle: Text(authUser.email ?? l.notSet),
                         trailing: const Icon(Icons.check_circle_rounded,
                             color: Colors.green),
                       ),
                       Divider(height: 1, indent: 56),
                       ListTile(
                         leading: const Icon(Icons.phone_rounded),
-                        title: const Text('Phone'),
-                        subtitle: Text(
-                            authUser.firebaseUser?.phoneNumber ?? 'Not set'),
+                        title: Text(l.phoneNumber),
+                        subtitle: Text(authUser.phoneNumber ?? l.notSet),
                       ),
                     ],
                   ),
@@ -344,7 +341,7 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                 const SizedBox(height: 32),
                 // Danger Zone
                 Text(
-                  'Danger Zone',
+                  l.dangerZone,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                     color: theme.colorScheme.error,
@@ -358,7 +355,7 @@ class _UserAccountScreenState extends ConsumerState<UserAccountScreen> {
                     child: ElevatedButton.icon(
                       onPressed: () => _signOut(context, ref),
                       icon: const Icon(Icons.logout_rounded),
-                      label: const Text('Sign Out'),
+                      label: Text(l.signOut),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: theme.colorScheme.error,
                         padding: const EdgeInsets.symmetric(vertical: 12),

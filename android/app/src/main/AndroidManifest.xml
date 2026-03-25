@@ -12,7 +12,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
      <application
-        android:label="Myagoraz"
+        android:label="myagoraz"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -47,12 +47,12 @@
             <!-- Deep linking -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="true" />
 
-            <!-- App Links: https://Myagoraz.com -->
+            <!-- App Links: https://myagoraz.com -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="Myagoraz.com" android:pathPrefix="/" />
+                <data android:scheme="https" android:host="myagoraz.com" android:pathPrefix="/" />
             </intent-filter>
 
             <!-- Fallback for Firebase / page.link short links (no auto-verify) -->
@@ -60,15 +60,23 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="Myagoraz.page.link" android:pathPrefix="/" />
+                <data android:scheme="https" android:host="myagoraz.page.link" android:pathPrefix="/" />
             </intent-filter>
 
-            <!-- Custom scheme (used by some OAuth flows / legacy callers) -->
+            <!-- Custom scheme (used by legacy callers) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="com.believers.Myagoraz" />
+                <data android:scheme="com.believers.myagoraz" />
+            </intent-filter>
+
+            <!-- App-owned OAuth callback for Supabase Google sign-in -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.believers.myagoraz" android:host="auth-callback" />
             </intent-filter>
         </activity>
         <activity
@@ -101,7 +109,7 @@
         <!-- FCM Default Icon -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_icon"
-            android:resource="@mipmap/ic_launcher" />
+            android:resource="@drawable/ic_notification" />
 
         <!-- FCM Default Color -->
         <meta-data

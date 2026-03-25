@@ -1,4 +1,4 @@
-<!-- Copilot / AI agent instructions for Myagoraz -->
+<!-- Copilot / AI agent instructions for myagoraz -->
 
 # Quick Orientation for AI Coding Agents
 

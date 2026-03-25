@@ -315,7 +315,7 @@ class _VideoReelsPlayerState extends ConsumerState<VideoReelsPlayer>
     super.build(context);
 
     return Scaffold(
-backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       body: SafeArea(
         child: Stack(
           children: [
@@ -710,7 +710,6 @@ class VideoControllerWrapper {
         if (!preloadOnly) {
           _chewieController = ChewieController(
             videoPlayerController: _controller!,
-            aspectRatio: 9 / 16, // Vertical video aspect ratio
             autoPlay: false, // Manual control for memory efficiency
             looping: enableLooping,
             allowFullScreen: false, // Disabled for memory efficiency

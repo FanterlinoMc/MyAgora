@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-import '../Data/fire_store_streams.dart';
+import '../services/supabase/supabase_client.dart';
 
 class ChatRoomModel {
   final String? userId;
@@ -31,7 +31,7 @@ class ChatRoomModel {
   Map<String, dynamic> toMap() {
     return {
       'isMe': isMe,
-      'userId': uid,
+      'userId': SupabaseClientManager().userId ?? '',
       'senderId': senderId,
       'newMassage': newMassage,
       'roomId': roomId,

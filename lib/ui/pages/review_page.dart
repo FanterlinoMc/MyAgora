@@ -9,6 +9,8 @@
 
 import 'package:flutter/material.dart';
 
+import '../../l10n/app_localizations.dart';
+
 /// Legacy placeholder - do not use
 /// Navigate to store profile view instead which shows reviews properly
 @Deprecated('Use store reviews page instead')
@@ -18,11 +20,12 @@ class ReviewPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Scaffold(
-      appBar: AppBar(title: const Text('Reviews')),
-      body: const Center(
+      appBar: AppBar(title: Text(l.reviews)),
+      body: Center(
         child: Text(
-            'This page has been moved. Navigate using the new routing system.'),
+            l.somethingWentWrong),
       ),
     );
   }

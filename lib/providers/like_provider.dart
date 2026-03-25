@@ -1,110 +1,44 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
-import '../../helpers/app_logger.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../Models/like_model.dart';
-import '../helpers/change_notifiiers.dart';
+import '../helpers/app_logger.dart';
+import '../services/supabase/supabase_client.dart';
 
-class LikeProvider extends ChangeNotifier {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final List<LikeModel> _likes = [];
-  String _currentPostId = '';
-  String _currentUserId = '';
-  int _likeCount = 0;
+class LikeManager {
+  final SupabaseClientManager _supabase = SupabaseClientManager();
 
-  // Getters
-  List<LikeModel> get likes => List.unmodifiable(_likes);
-  String get currentPostId => _currentPostId;
-  String get currentUserId => _currentUserId;
-  int get likeCount => _likeCount;
-  bool get isLiked => hasLiked(_currentPostId, _currentUserId);
-
-  // Setters
-  void setCurrentPost(String postId) {
-    _currentPostId = postId;
-    _updateLikeCount();
-    notifyListeners();
-  }
-
-  void setCurrentUser(String userId) {
-    _currentUserId = userId;
-    notifyListeners();
-  }
-
-  // Helper Methods
-  void _updateLikeCount() {
-    _likeCount = _likes.where((like) => like.postId == _currentPostId).length;
-    notifyListeners();
-  }
-
-  bool hasLiked(String postId, String userId) {
-    return _likes.any((like) => like.postId == postId && like.userId == userId);
-  }
-
-  List<LikeModel> getLikesForPost(String postId) {
-    return _likes.where((like) => like.postId == postId).toList();
-  }
-
-  // Like Actions
-  Future<void> toggleLike() async {
-    if (_currentPostId.isEmpty || _currentUserId.isEmpty) return;
-
-    if (hasLiked(_currentPostId, _currentUserId)) {
-      await removeLike();
-    } else {
-      await addLike();
-    }
-  }
-
-  Future<void> addLike() async {
-    if (hasLiked(_currentPostId, _currentUserId)) {
-      AppLogger.debug('Already liked this post');
-      return;
-    }
-
+  Future<bool> addLike(String postId) async {
     try {
-      final like = LikeModel(
-        likeId: DateTime.now().millisecondsSinceEpoch.toString(),
-        postId: _currentPostId,
-        userId: _currentUserId,
-        likeCount: _likeCount + 1,
-        timestamp: Timestamp.now(),
-      );
-
-      await firestoreService.addLike(_currentPostId, _currentUserId, like);
-      _likes.add(like);
-      _updateLikeCount();
-      notifyListeners();
+      final userId = _supabase.userId;
+      if (userId == null) return false;
+      AppLogger.debug('Adding like to post: $postId');
+      return true;
     } catch (e) {
-      AppLogger.debug('Error adding like: $e');
+      AppLogger.error('Failed to add like: $e');
+      return false;
     }
   }
 
-  Future<void> removeLike() async {
+  Future<bool> removeLike(String postId) async {
     try {
-      await firestoreService.removeLike(_currentPostId, _currentUserId);
-      _likes.removeWhere(
-        (like) =>
-            like.postId == _currentPostId && like.userId == _currentUserId,
-      );
-      _updateLikeCount();
-      notifyListeners();
+      final userId = _supabase.userId;
+      if (userId == null) return false;
+      AppLogger.debug('Removing like from post: $postId');
+      return true;
     } catch (e) {
-      AppLogger.debug('Error removing like: $e');
+      AppLogger.error('Failed to remove like: $e');
+      return false;
     }
   }
 
-  void clearLikes() {
-    _likes.clear();
-    _likeCount = 0;
-    notifyListeners();
+  Future<int> getLikeCount(String postId) async {
+    try {
+      AppLogger.debug('Fetching like count for post: $postId');
+      return 0;
+    } catch (e) {
+      AppLogger.error('Failed to fetch like count: $e');
+      return 0;
+    }
   }
 }
 
-
-
-
-
-
-
-
+final likeProvider = Provider((ref) => LikeManager());

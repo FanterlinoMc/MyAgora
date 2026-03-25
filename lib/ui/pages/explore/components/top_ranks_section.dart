@@ -1,15 +1,19 @@
 import 'dart:async';
 
-import 'package:Myagoraz/systems/providers.dart';
+import 'package:myagoraz/systems/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../helpers/media_url_resolver.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../discover_top_ranks_provider.dart';
 import '../../../../providers/realtime_ranking_providers.dart';
 
 // Small helpers for display name and initials when top_ranks lacks store fields
 String _readableNameFrom(Map<String, dynamic> data) {
-  final raw = (data['businessName'] ??
+  final raw = (data['business_name'] ??
+          data['businessName'] ??
           data['storeName'] ??
           data['name'] ??
           data['storeId'] ??
@@ -77,6 +81,7 @@ class _TopRanksSectionState extends ConsumerState<TopRanksSection>
     final rankingsAsync = ref.watch(rankingStreamProvider(validCategory));
     final theme = Theme.of(context);
     final isSmallScreen = MediaQuery.of(context).size.width < 600;
+    final l = AppLocalizations.of(context)!;
 
     return rankingsAsync.when(
       data: (rankedStores) {
@@ -84,7 +89,7 @@ class _TopRanksSectionState extends ConsumerState<TopRanksSection>
           return Padding(
             padding: const EdgeInsets.all(5.0),
             child: Center(
-              child: Text('No rankings available',
+              child: Text(l.noRankingsAvailable,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context)
                           .colorScheme
@@ -161,7 +166,7 @@ class _TopRanksSectionState extends ConsumerState<TopRanksSection>
                 children: [
                   Row(
                     children: [
-                      Text('Agora Ratings',
+                      Text(l.agoraRatings,
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             letterSpacing: -0.2,
@@ -184,7 +189,7 @@ class _TopRanksSectionState extends ConsumerState<TopRanksSection>
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       visualDensity: VisualDensity.compact,
                     ),
-                    child: Text('View All',
+                    child: Text(l.viewAll,
                         style: theme.textTheme.labelLarge?.copyWith(
                           color: theme.colorScheme.primary,
                           fontWeight: FontWeight.bold,
@@ -248,12 +253,14 @@ class _FeaturedCard extends StatelessWidget {
 
     final name = _readableNameFrom(rankData);
     final rankingScore = (rankData['rankingScore'] as num?)?.toDouble() ?? 0.0;
-    final photo = (rankData['photoUrl'] ??
-            rankData['profilePhoto'] ??
-            rankData['logo'] ??
-            '')
-        .toString();
-    final rating = rankData['averageRating'] ?? 0.0;
+    final photo = resolveMediaUrl(
+      rankData['photo_url'] ??
+          rankData['photoUrl'] ??
+          rankData['profilePhoto'] ??
+          rankData['logo'] ??
+          '',
+      bucketCandidates: storeImageBuckets,
+    );
     final category = rankData['category'];
 
     // Get outline color based on rank
@@ -272,113 +279,129 @@ class _FeaturedCard extends StatelessWidget {
         outlineColor = Colors.transparent;
     }
 
-    return Container(
-      width: isSmallScreen ? 200 : 260,
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: outlineColor.withOpacity(0.5), width: 2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          Row(
-            children: [
-              // Square image
-              if (photo.isNotEmpty)
-                Image.network(
-                  photo,
-                  width: isSmallScreen ? 80 : 100,
-                  height: double.infinity,
-                  fit: BoxFit.cover,
-                )
-              else
-                Container(
-                  width: isSmallScreen ? 80 : 100,
-                  color: colorScheme.surfaceVariant,
-                  child: Center(
-                    child: Text(
-                      _initials(name),
-                      style: theme.textTheme.headlineSmall,
+    return GestureDetector(
+      onTap: () {
+        final storeId = (rankData['owner_id'] ??
+                rankData['ownerId'] ??
+                rankData['id'] ??
+                rankData['storeId'] ??
+                '')
+            .toString();
+        if (storeId.isNotEmpty) {
+          context.pushNamed(
+            'profile_direct',
+            pathParameters: {'userId': storeId},
+          );
+        }
+      },
+      child: Container(
+        width: isSmallScreen ? 200 : 260,
+        decoration: BoxDecoration(
+          color: colorScheme.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: outlineColor.withOpacity(0.5), width: 2),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            Row(
+              children: [
+                // Square image
+                if (photo.isNotEmpty)
+                  Image.network(
+                    photo,
+                    width: isSmallScreen ? 80 : 100,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                  )
+                else
+                  Container(
+                    width: isSmallScreen ? 80 : 100,
+                    color: colorScheme.surfaceVariant,
+                    child: Center(
+                      child: Text(
+                        _initials(name),
+                        style: theme.textTheme.headlineSmall,
+                      ),
                     ),
                   ),
-                ),
-              // Content
-              Expanded(
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        name,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 2),
-                      if (category != null)
+                // Content
+                Expanded(
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
                         Text(
-                          category.toString(),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: colorScheme.primary,
-                            fontSize: 10,
+                          name,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Icon(Icons.trending_up,
-                              color: theme.colorScheme.primary, size: 16),
-                          const SizedBox(width: 4),
+                        const SizedBox(height: 2),
+                        if (category != null)
                           Text(
-                            rankingScore.toStringAsFixed(1),
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
+                            category.toString(),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colorScheme.primary,
+                              fontSize: 10,
                             ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        ],
-                      ),
-                    ],
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            Icon(Icons.trending_up,
+                                color: theme.colorScheme.primary, size: 16),
+                            const SizedBox(width: 4),
+                            Text(
+                              rankingScore.toStringAsFixed(1),
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            // Rank Badge
+            Positioned(
+              top: 4,
+              right: 4,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: outlineColor,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  '#$rank',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 10,
                   ),
                 ),
               ),
-            ],
-          ),
-          // Rank Badge
-          Positioned(
-            top: 4,
-            right: 4,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: outlineColor,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                '#$rank',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 10,
-                ),
-              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -396,76 +419,93 @@ class _CompactRankRowMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = _readableNameFrom(rankData);
-    final rating = rankData['averageRating'] ?? 0.0;
+    final rating = rankData['rating'] ?? rankData['averageRating'] ?? 0.0;
     final rankingScore = (rankData['rankingScore'] as num?)?.toDouble() ?? 0.0;
     final address =
         (rankData['address'] ?? rankData['storeAddress'] ?? '').toString();
 
-    return Row(
-      children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceVariant,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Center(
-            child: Text('#$rank',
-                style: Theme.of(context)
-                    .textTheme
-                    .labelLarge
-                    ?.copyWith(fontWeight: FontWeight.bold)),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(name,
+    return InkWell(
+      onTap: () {
+        final storeId = (rankData['owner_id'] ??
+                rankData['ownerId'] ??
+                rankData['id'] ??
+                rankData['storeId'] ??
+                '')
+            .toString();
+        if (storeId.isNotEmpty) {
+          context.pushNamed(
+            'profile_direct',
+            pathParameters: {'userId': storeId},
+          );
+        }
+      },
+      child: Row(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceVariant,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Center(
+              child: Text('#$rank',
                   style: Theme.of(context)
                       .textTheme
-                      .titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w200, fontSize: 13),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Icon(Icons.star, color: Colors.amber[700], size: 14),
-                  const SizedBox(width: 4),
-                  Text(rating.toStringAsFixed(1),
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.copyWith(fontWeight: FontWeight.w700)),
-                  const SizedBox(width: 12),
-                  if (address.toString().isNotEmpty)
-                    Flexible(
-                      child: Text(address.toString(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurface
-                                      .withOpacity(0.7))),
-                    ),
-                ],
-              ),
-            ],
+                      .labelLarge
+                      ?.copyWith(fontWeight: FontWeight.bold)),
+            ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Text(rankingScore > 0 ? rankingScore.toStringAsFixed(2) : '',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                fontWeight: FontWeight.w700)),
-      ],
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w200, fontSize: 13),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(Icons.star, color: Colors.amber[700], size: 14),
+                    const SizedBox(width: 4),
+                    Text(rating.toStringAsFixed(1),
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(fontWeight: FontWeight.w700)),
+                    const SizedBox(width: 12),
+                    if (address.toString().isNotEmpty)
+                      Flexible(
+                        child: Text(address.toString(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withOpacity(0.7))),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(rankingScore > 0 ? rankingScore.toStringAsFixed(2) : '',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color:
+                      Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
+                  fontWeight: FontWeight.w700)),
+        ],
+      ),
     );
   }
 }

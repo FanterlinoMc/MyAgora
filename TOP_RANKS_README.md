@@ -1,6 +1,6 @@
 # 🏆 TOP RANKS SYSTEM - README
 
-Welcome to the **Firestore-backed ranking system** for Myagoraz!
+Welcome to the **Firestore-backed ranking system** for myagoraz!
 
 This is a **clean, scalable, real-time ranking architecture** where:
 

@@ -1,201 +1,235 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/material.dart';
-import '../../helpers/app_logger.dart';
-import 'package:uuid/uuid.dart';
+import 'package:cache_manager/cache_manager.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../Models/messages_model.dart';
-import '../helpers/change_notifiiers.dart';
+import '../helpers/app_logger.dart';
+import '../services/marketplace/operation_result.dart';
+import '../services/supabase/supabase_client.dart';
+import '../services/supabase/database/repositories/message_repository.dart';
+import '../services/supabase/database/repositories/notification_repository.dart';
+import 'repository_providers.dart';
 
-class MessagesPro extends ChangeNotifier {
-  static const _uuid = Uuid();
-  final _auth = FirebaseAuth.instance.currentUser;
+/// Compatibility message manager used by legacy UI during migration.
+class MessagesPro {
+  final MessageRepository _repo;
+  final NotificationRepository _notificationRepository;
+  final String? _userId;
+  final Map<String, dynamic> _pending = <String, dynamic>{};
 
-  // Message State
-  String? _roomId;
-  String? _message;
-  String? _name;
-  String? _photoUrl;
-  String? _messagephotoUrl;
-  String? _senderId;
-  String? _userId;
-  bool _isMe = false;
-  bool _isNotMe = false;
-  late Timestamp _newMessage;
+  MessagesPro(this._repo, this._notificationRepository, this._userId);
 
-  // Getters with null safety
-  bool get isMe => _isMe;
-  bool get isNotMe => _isNotMe;
-  String? get roomId => _roomId;
-  String? get message => _message;
-  String? get photoUrl => _photoUrl;
-  String get messagephotoUrl => _messagephotoUrl ?? '';
-  String get senderId => _senderId ?? '';
-  String get userId => _userId ?? '';
-  String get name => _name ?? '';
-  Timestamp get onCreated => _newMessage;
+  String get name => _pending['name']?.toString() ?? 'Store';
 
-  // Message methods
-  Future<void> determineMessageSender(String? value) async {
-    if (_auth == null) return;
+  Future<MarketplaceOperationResult<Map<String, dynamic>>> sendMessage({
+    required String chatRoomId,
+    required String text,
+    String? idempotencyKey,
+  }) async {
+    try {
+      if (_userId == null || _userId!.isEmpty) {
+        return MarketplaceOperationResult.failure(
+          code: 'user_not_authenticated',
+          message: 'You need to sign in before sending a message.',
+          action: 'Sign in and reopen the chat.',
+        );
+      }
 
-    _isMe = value == _auth!.uid;
-    _isMe = value != _auth!.uid;
-    notifyListeners();
-  }
+      final result = await _repo.sendMessageSafe(
+        conversationId: chatRoomId,
+        senderId: _userId!,
+        content: text,
+        idempotencyKey: idempotencyKey,
+      );
 
-  void updateMessageDetails({
-    String? name,
-    String? photoUrl,
-    String? message,
-    String? roomId,
-  }) {
-    if (name != null) _name = name;
-    if (photoUrl != null) _photoUrl = photoUrl;
-    if (message != null) {
-      _message = message;
-      notifyListeners();
+      if (!result.success) {
+        AppLogger.error('Failed to send message: ${result.error?.message}');
+      } else if (result.data != null) {
+        await _notifyConversationRecipient(
+          chatRoomId: chatRoomId,
+          messageId: result.data!['id']?.toString() ?? '',
+        );
+      }
+
+      return result;
+    } catch (error, stackTrace) {
+      AppLogger.error('Failed to send message: $error', error, stackTrace);
+      return MarketplaceOperationResult.failure(
+        code: 'message_send_failed',
+        message: 'The message could not be sent.',
+        action: 'Retry sending after refreshing the chat.',
+      );
     }
   }
 
-  void generateNewRoomId() {
-    _roomId = _uuid.v4();
-    notifyListeners();
+  Future<void> _notifyConversationRecipient({
+    required String chatRoomId,
+    required String messageId,
+  }) async {
+    if (_userId == null || _userId!.isEmpty || messageId.trim().isEmpty) {
+      return;
+    }
+
+    try {
+      final target = await _repo.getConversationNotificationTarget(
+        conversationId: chatRoomId,
+        senderId: _userId!,
+      );
+      if (target == null) {
+        return;
+      }
+
+      final recipientId = target['recipientId']?.trim() ?? '';
+      if (recipientId.isEmpty || recipientId == _userId) {
+        return;
+      }
+
+      await _notificationRepository.sendNewMessageNotification(
+        recipientId: recipientId,
+        senderId: _userId!,
+        messageId: messageId,
+        conversationId: target['conversationId'],
+        storeId: target['storeId'],
+      );
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'Failed to enqueue message notification: $error',
+        error,
+        stackTrace,
+      );
+    }
   }
 
-  Future<void> saveRoom({
+  void updateMessageDetails({
+    String? roomId,
+    String? name,
+    String? message,
+    String? photoUrl,
+    String? storeId,
+  }) {
+    if (roomId != null) {
+      _pending['roomId'] = roomId;
+    }
+    if (name != null) {
+      _pending['name'] = name;
+    }
+    if (message != null) {
+      _pending['message'] = message;
+    }
+    if (photoUrl != null) {
+      _pending['photoUrl'] = photoUrl;
+    }
+    if (storeId != null) {
+      _pending['storeId'] = storeId;
+    }
+  }
+
+  Future<void> createChatRoom({
+    required String roomId,
+    required String message,
+    String? name,
+    String? idempotencyKey,
+  }) async {
+    final result = await sendMessage(
+      chatRoomId: roomId,
+      text: message,
+      idempotencyKey: idempotencyKey,
+    );
+    if (!result.success) {
+      throw Exception(result.error?.message ?? 'Unable to send the message.');
+    }
+  }
+
+  void updateRoom({required String senderId, required String message}) {
+    _pending['senderId'] = senderId;
+    _pending['message'] = message;
+  }
+
+  void determineMessageSender(String userId) {
+    _pending['senderId'] = userId;
+  }
+
+  void generateNewRoomId() {
+    // Conversation IDs come from Supabase. Legacy UI still calls this method,
+    // so we keep it as a harmless no-op.
+  }
+
+  Future<Map<String, dynamic>> saveRoom({
     required String senderId,
     required String roomId,
     required String photoUrl,
     required String userName,
     required String storeName,
   }) async {
-    final timestamp = Timestamp.now();
+    if (_userId == null || _userId!.isEmpty) {
+      throw Exception('You need to sign in before opening chat.');
+    }
 
-    final userRoom = ChatRoomModel(
-      isMe: _isMe,
-      senderId: senderId,
-      message: _message ?? '',
-      photoUrl: _auth?.photoURL,
-      name: _auth?.displayName,
-      newMassage: timestamp,
-      roomId: _roomId,
+    final storeId = roomId;
+    final conversation = await _repo.getOrCreateStoreConversation(
+      userId: _userId!,
+      storeId: storeId,
     );
 
-    final storeRoom = ChatRoomModel(
-      isMe: _isMe,
-      senderId: senderId,
-      name: storeName,
-      message: _message ?? '',
-      photoUrl: photoUrl,
-      newMassage: timestamp,
-      roomId: _roomId,
-    );
-    await Future.wait([
-      firestoreService.chatListUid(chatRoomModel: storeRoom),
-      firestoreService.chatList(
-        chatRoomModel: userRoom,
-      ),
-    ]);
+    if (!conversation.success || conversation.data == null) {
+      throw Exception(
+        conversation.error?.message ?? 'Unable to open the chat thread.',
+      );
+    }
 
-    // Trigger notification for the recipient
-    // try {
-    // final notificationService = LocalNotificationService();
-    // await notificationService.triggerNewMessageNotification(
-    // recipientId: senderId,
-    // senderId: _auth?.uid ?? '',
-    // senderName: _name ?? 'User',
-    // messageId: '${_auth?.uid}_${DateTime.now().millisecondsSinceEpoch}',
-    // );
-    // } catch (e) {
-    // AppLogger.debug('Error sending message notification: $e');
-    // }
+    final conversationId = conversation.data!['id']?.toString() ?? '';
+    if (conversationId.isEmpty) {
+      throw Exception('Chat thread could not be resolved.');
+    }
+
+    _pending
+      ..['roomId'] = conversationId
+      ..['senderId'] = senderId
+      ..['storeId'] = storeId
+      ..['name'] = storeName
+      ..['photoUrl'] = photoUrl;
+
+    await WriteCache.setString(key: 'roomId', value: conversationId);
+    await WriteCache.setString(key: 'senderId', value: senderId);
+    await WriteCache.setString(key: 'userId', value: _userId!);
+    await WriteCache.setString(key: 'name', value: userName);
+    await WriteCache.setString(key: 'photoUrl', value: photoUrl);
+    await WriteCache.setString(key: 'storeId', value: storeId);
+
+    return {
+      'roomId': conversationId,
+      'senderId': senderId,
+      'storeId': storeId,
+      'photoUrl': photoUrl,
+      'name': storeName,
+      'userId': _userId!,
+    };
   }
 
-  Future<void> updateRoom({
-    required String senderId,
-    required String message,
-  }) async {
-    final timestamp = Timestamp.now();
-    final userRoom = ChatRoomModel(
-      senderId: senderId,
-      message: message,
-      newMassage: timestamp,
-    );
-    final storeRoom = ChatRoomModel(
-      senderId: senderId,
-      message: message,
-      newMassage: timestamp,
-    );
-
-    await Future.wait([
-      firestoreService.chatListUid(chatRoomModel: storeRoom),
-      firestoreService.chatList(
-        chatRoomModel: userRoom,
-      ),
-    ]);
+  Future<List<Map<String, dynamic>>> getChatMessages(String chatRoomId) async {
+    try {
+      return await _repo.getConversationMessages(chatRoomId);
+    } catch (error, stackTrace) {
+      AppLogger.error('Failed to fetch messages: $error', error, stackTrace);
+      return <Map<String, dynamic>>[];
+    }
   }
 
-  // Future<void> updateRoom({
-  // required String roomId,
-  // required String message,
-  // required String userId,
-  // required String senderId,
-  // }) async {
-  // final timestamp = Timestamp.now();
-//
-  // final updateModel = ChatRoomModel(
-  // isMe: _isMe,
-  // name: _name ?? '',
-  // message: _message ?? '',
-  // newMassage: Timestamp.now(),
-  // roomId: senderId,
-//
-//
-  // );
-//
-//
-//
-//
-//
-  // }
-  Future<void> createChatRoom({
-    required String roomId,
-    required String message,
-    required String name,
-  }) async {
-    final newMessage = MessagesModel(
-      isMe: _isMe,
-      name: name,
-      message: _message ?? '',
-      newMassage: Timestamp.now(),
-      roomId: senderId,
-    );
+  Future<List<Map<String, dynamic>>> getUserChatRooms() async {
+    try {
+      if (_userId == null || _userId!.isEmpty) {
+        return <Map<String, dynamic>>[];
+      }
 
-    await firestoreService.chatRoom(
-      messagesModel: newMessage,
-      senderId: roomId,
-    );
-  }
-
-  void reset() {
-    _roomId = null;
-    _message = null;
-    _name = null;
-    _photoUrl = null;
-    _messagephotoUrl = null;
-    _senderId = null;
-    _userId = null;
-    _isMe = false;
-    _isNotMe = false;
-    notifyListeners();
+      return await _repo.getUserConversations(_userId!);
+    } catch (error, stackTrace) {
+      AppLogger.error('Failed to fetch chat rooms: $error', error, stackTrace);
+      return <Map<String, dynamic>>[];
+    }
   }
 }
 
-
-
-
-
-
-
-
+final messagesProvider = Provider<MessagesPro>((ref) {
+  final repo = ref.watch(messageRepositoryProvider);
+  final notificationRepo = ref.watch(notificationRepositoryProvider);
+  final userId = SupabaseClientManager().userId;
+  return MessagesPro(repo, notificationRepo, userId);
+});

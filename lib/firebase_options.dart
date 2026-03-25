@@ -66,7 +66,7 @@ class DefaultFirebaseOptions {
     storageBucket: 'myagoraz.firebasestorage.app',
     iosClientId:
         '729176181120-ptpijio89d5fn58mjbcv0b7qfm4j3n8o.apps.googleusercontent.com',
-    iosBundleId: 'com.believers.Myagoraz',
+    iosBundleId: 'com.believers.myagoraz',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
@@ -77,7 +77,7 @@ class DefaultFirebaseOptions {
     storageBucket: 'myagoraz.firebasestorage.app',
     iosClientId:
         '729176181120-ptpijio89d5fn58mjbcv0b7qfm4j3n8o.apps.googleusercontent.com',
-    iosBundleId: 'com.believers.Myagoraz',
+    iosBundleId: 'com.believers.myagoraz',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(

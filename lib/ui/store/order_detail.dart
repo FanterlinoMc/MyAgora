@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+// import 'package:cloud_firestore/cloud_firestore.dart'; // DEPRECATED
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -62,34 +62,22 @@ class OrderDetailPage extends ConsumerWidget {
   }
 
   Widget _buildOrderDetails(BuildContext context, WidgetRef ref) {
-    final orderDetailAsync = ref.watch(getStoreOrders);
+    final orderDetailAsync = ref.watch(orderDetailProvider(orderId!));
 
     return orderDetailAsync.when(
       data: (snapshot) {
-        if (snapshot.docs.isEmpty) {
+        if (snapshot.isEmpty) {
           return _buildErrorState(context, 'No orders found');
         }
 
-        // Find the specific order by orderNumber
-        DocumentSnapshot? targetOrder;
-        for (final doc in snapshot.docs) {
-          final data = doc.data();
-          if (data['orderNumber'] == orderId) {
-            targetOrder = doc;
-            break;
-          }
-        }
-
-        if (targetOrder == null) {
-          return _buildErrorState(context, 'Order not found');
-        }
-
-        final orderData = targetOrder.data() as Map<String, dynamic>;
+        final orderData =
+            (snapshot.first as Map<String, dynamic>?) ?? <String, dynamic>{};
 
         // Parse the order data into DeliveryModel for type safety
         DeliveryModel? deliveryModel;
         try {
-          deliveryModel = DeliveryModel.fromMap(orderData);
+          deliveryModel =
+              DeliveryModel.fromMap(_toLegacyDeliveryMap(orderData));
         } catch (e) {
           return _buildErrorState(context, 'Failed to parse order data: $e');
         }
@@ -140,6 +128,84 @@ class OrderDetailPage extends ConsumerWidget {
         'Error loading order: $error',
       ),
     );
+  }
+
+  Map<String, dynamic> _toLegacyDeliveryMap(Map<String, dynamic> orderData) {
+    final items = (orderData['items_detail'] as List? ?? const [])
+        .whereType<Map>()
+        .map((rawItem) {
+      final item = Map<String, dynamic>.from(rawItem);
+      return {
+        'productId': item['product_id']?.toString() ?? '',
+        'productName': item['product_name']?.toString() ??
+            item['name']?.toString() ??
+            'Product',
+        'description': item['description']?.toString() ?? '',
+        'price': (item['subtotal'] as num?)?.toDouble() ??
+            (item['unit_price'] as num?)?.toDouble() ??
+            0.0,
+        'photoUrl': item['photo_url']?.toString() ?? '',
+        'productType': item['product_type']?.toString() ?? '',
+        'storeId': item['store_id']?.toString() ??
+            orderData['store_id']?.toString() ??
+            '',
+        'storeName': item['store_name']?.toString() ??
+            orderData['store_name']?.toString() ??
+            'Store',
+        'storephotoUrl': item['store_photo_url']?.toString() ??
+            orderData['store_photo_url']?.toString() ??
+            '',
+        'storeLat': 0.0,
+        'storeLng': 0.0,
+      };
+    }).toList();
+
+    final firstItem =
+        items.isNotEmpty ? items.first : const <String, dynamic>{};
+
+    return {
+      'name': orderData['product_name']?.toString() ??
+          firstItem['productName']?.toString() ??
+          'Product',
+      'city': orderData['city']?.toString() ?? '',
+      'store': orderData['store_name']?.toString() ??
+          firstItem['storeName']?.toString() ??
+          'Store',
+      'description': orderData['notes']?.toString() ??
+          firstItem['description']?.toString() ??
+          '',
+      'price': (orderData['total_price'] as num?)?.toDouble() ?? 0.0,
+      'photoUrl': orderData['photo_url']?.toString() ??
+          firstItem['photoUrl']?.toString() ??
+          '',
+      'storephotoUrl': orderData['store_photo_url']?.toString() ??
+          firstItem['storephotoUrl']?.toString() ??
+          '',
+      'productType': firstItem['productType']?.toString() ??
+          orderData['order_type']?.toString() ??
+          '',
+      'storeId': orderData['store_id']?.toString() ??
+          firstItem['storeId']?.toString() ??
+          '',
+      'productId': firstItem['productId']?.toString() ?? '',
+      'storeLat': 0.0,
+      'storeLng': 0.0,
+      'userName': orderData['customer_name']?.toString() ?? 'Customer',
+      'userPhone': orderData['customer_phone']?.toString() ?? '',
+      'useraddress': orderData['delivery_address']?.toString() ?? '',
+      'userLat': 0.0,
+      'userLgn': 0.0,
+      'pickUp':
+          (orderData['order_type']?.toString() ?? 'delivery') != 'delivery',
+      'dropOff':
+          (orderData['order_type']?.toString() ?? 'delivery') == 'delivery',
+      'orderStatus': orderData['status']?.toString() ?? 'pending',
+      'orderDate': orderData['created_at']?.toString() ??
+          DateTime.now().toIso8601String(),
+      'orderNumber': orderData['order_number']?.toString() ?? orderId ?? '',
+      'isOrderPlaced': true,
+      'items': items,
+    };
   }
 
   Widget _buildOrderHeader(BuildContext context, DeliveryModel deliveryModel) {

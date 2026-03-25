@@ -1,5 +1,5 @@
-import 'package:Myagoraz/Widgets/adaptive_appbar.dart';
-import 'package:Myagoraz/helpers/streams_providers.dart';
+import 'package:myagoraz/Widgets/adaptive_appbar.dart';
+import 'package:myagoraz/helpers/streams_providers.dart' hide selectedCategoryProvider;
 import 'package:flutter/material.dart';
 import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,24 +9,55 @@ import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/text_normalizer.dart';
 import '../../providers/validator_provider.dart';
+import '../../providers/product_provider.dart';
 import '../button.dart';
 import '../text_filed.dart';
 import '../../helpers/snackbar_helper.dart';
 import '../../core/utils/store_type_resolver.dart' as resolver;
 import '../../systems/providers.dart';
 
-class ProductType extends StatefulWidget {
+class ProductType extends ConsumerStatefulWidget {
   const ProductType({super.key});
 
   @override
-  State<ProductType> createState() => _ProductTypeState();
+  ConsumerState<ProductType> createState() => _ProductTypeState();
 }
 
-class _ProductTypeState extends State<ProductType> {
+class _ProductTypeState extends ConsumerState<ProductType> {
   final TextEditingController _productTypeController0 = TextEditingController();
   final TextEditingController _productTypeController1 = TextEditingController();
   final TextEditingController _productTypeController2 = TextEditingController();
+  final TextEditingController _productTypeController3 = TextEditingController();
   bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Pre-populate with existing categories if available
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadExistingCategories();
+    });
+  }
+
+  Future<void> _loadExistingCategories() async {
+    final categoriesAsync = ref.read(getStoreProductCategories);
+    if (categoriesAsync.hasValue && categoriesAsync.value!.docs.isNotEmpty) {
+      final data = categoriesAsync.value!.docs.first.data();
+      setState(() {
+        _productTypeController0.text = data['productType0'] ?? '';
+        _productTypeController1.text = data['productType1'] ?? '';
+        _productTypeController2.text = data['productType2'] ?? '';
+        _productTypeController3.text = data['productType3'] ?? '';
+        
+        // Also update the provider
+        final product = ref.read(productTypePro);
+        product.changeProductType0(_productTypeController0.text);
+        product.changeProductType1(_productTypeController1.text);
+        product.changeProductType2(_productTypeController2.text);
+        product.changeProductType3(_productTypeController3.text);
+      });
+    }
+  }
 
   void _showFeedback(BuildContext context, String message, bool isSuccess) {
     if (isSuccess) {
@@ -40,6 +71,7 @@ class _ProductTypeState extends State<ProductType> {
     _productTypeController0.clear();
     _productTypeController1.clear();
     _productTypeController2.clear();
+    _productTypeController3.clear();
   }
 
   @override
@@ -47,14 +79,14 @@ class _ProductTypeState extends State<ProductType> {
     _productTypeController0.dispose();
     _productTypeController1.dispose();
     _productTypeController2.dispose();
+    _productTypeController3.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Consumer(builder: (context, ref, child) {
-      final product = ref.watch(productTypePro);
-      final validators = ref.read(validatorProvider);
+    final product = ref.watch(productTypePro);
+    final validators = ref.watch(validatorProvider);
 
       return Scaffold(
         resizeToAvoidBottomInset: false,
@@ -180,7 +212,7 @@ class _ProductTypeState extends State<ProductType> {
                           product.changeProductType0(normalizedName);
                         },
                         labelText: 'First Product category *',
-                        hintText: 'Ex: SmartPhones',
+                        hintText: 'Ex: Smartphones',
                       ),
                       MyTextfiled(
                         width: 400,
@@ -207,7 +239,6 @@ class _ProductTypeState extends State<ProductType> {
                         validator: (value) =>
                             validators.validateProductType(value!, 2),
                         controller: _productTypeController2,
-                        //onChanged: (value) => product.changeProductType2(value),
                         onChanged: (value) {
                           final normalizedName =
                               TextNormalizer.normalizeForStorage(value);
@@ -215,6 +246,22 @@ class _ProductTypeState extends State<ProductType> {
                         },
                         labelText: 'Third Product category (Optional)',
                         hintText: 'Ex: Laptops',
+                      ),
+                      MyTextfiled(
+                        width: 400,
+                        color: validators.isProductType3Valid
+                            ? Theme.of(context).colorScheme.secondary
+                            : Theme.of(context).colorScheme.error,
+                        validator: (value) =>
+                            validators.validateProductType(value!, 3),
+                        controller: _productTypeController3,
+                        onChanged: (value) {
+                          final normalizedName =
+                              TextNormalizer.normalizeForStorage(value);
+                          product.changeProductType3(normalizedName);
+                        },
+                        labelText: 'Fourth Product category (Optional)',
+                        hintText: 'Ex: Tablets',
                       ),
                       const SizedBox(height: 20),
                       if (_isLoading)
@@ -261,7 +308,7 @@ class _ProductTypeState extends State<ProductType> {
                               if (context.mounted) {
                                 ref.invalidate(getStoreProductCategories);
                                 if (context.mounted) {
-                                  context.go('/');
+                                  context.go('/Dashboard');
                                 }
                               }
                             } catch (e) {
@@ -292,12 +339,12 @@ class _ProductTypeState extends State<ProductType> {
           },
         ),
       );
-    });
   }
 
   bool _validateForm(ValidatorProvider validators) {
     return validators.isProductType0Valid &&
         validators.isProductType1Valid &&
-        validators.isProductType2Valid;
+        validators.isProductType2Valid &&
+        validators.isProductType3Valid;
   }
 }

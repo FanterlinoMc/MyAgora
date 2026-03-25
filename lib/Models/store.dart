@@ -1,78 +1,159 @@
 import 'dart:convert';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
+import '../helpers/media_url_resolver.dart';
 
 class StoreModel {
-  final String? userId;
+  final String id;
+  final String ownerId;
   final String businessName;
   final String city;
   final String categories;
-  final String businessPhone;
-
-  final String businesaddress;
-
+  final String phone;
+  final String address;
   final String workingHours;
   final String photoUrl;
-  final String businessEmail;
-  final Timestamp onCreated;
+  final String email;
+  final String description;
   final double latitude;
   final double longitude;
-
-  // final String storeToken;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+  final double rating;
+  final int reviewCount;
+  final String productType; // 'DELIVERY' or 'IN_STORE'
+  final String productType0;
+  final String productType1;
+  final String productType2;
+  final String productType3;
 
   StoreModel({
-    required this.userId,
+    required this.id,
+    required this.ownerId,
     required this.businessName,
     required this.city,
     required this.categories,
-    required this.businessPhone,
-    required this.businesaddress,
+    required this.phone,
+    required this.address,
     required this.workingHours,
     required this.photoUrl,
-    required this.businessEmail,
-    required this.onCreated,
-    required this.longitude,
+    required this.email,
+    this.description = '',
     required this.latitude,
-    // required this.storeToken,
+    required this.longitude,
+    this.createdAt,
+    this.updatedAt,
+    this.rating = 0.0,
+    this.reviewCount = 0,
+    this.productType = 'DELIVERY',
+    this.productType0 = '',
+    this.productType1 = '',
+    this.productType2 = '',
+    this.productType3 = '',
   });
 
   Map<String, dynamic> toMap() {
     return {
-      'userId': userId,
-      'businessName': businessName,
+      'id': id,
+      'owner_id': ownerId,
+      'business_name': businessName,
       'city': city,
-      'categories': categories,
-      'businessPhone': businessPhone,
-
-      'businesaddress': businesaddress,
-
-      'workingHours': workingHours,
-      'photoUrl': photoUrl,
-      'businessEmail': businessEmail,
-      'onCreated': onCreated,
-      'longitude': longitude,
+      'category': categories,
+      'phone': phone,
+      'address': address,
+      'working_hours': workingHours,
+      'photo_url': photoUrl,
+      'email': email,
+      'description': description,
       'latitude': latitude,
-      // // 'storeToken': storeToken,
+      'longitude': longitude,
+      'rating': rating,
+      'review_count': reviewCount,
+      'product_type': productType,
+      'productType0': productType0,
+      'productType1': productType1,
+      'productType2': productType2,
+      'productType3': productType3,
+      'updated_at': DateTime.now().toIso8601String(),
     };
   }
 
   factory StoreModel.fromMap(Map<String, dynamic> map) {
     return StoreModel(
-      userId: map['userId'],
-      businessName: map['businessName'],
-      city: map['city'],
-      categories: map['categories'],
-      businessPhone: map['businessPhone'],
+      id: map['id'] ?? '',
+      ownerId: map['owner_id'] ?? '',
+      businessName: map['business_name'] ?? map['businessName'] ?? '',
+      city: map['city'] ?? '',
+      categories: map['category'] ?? map['categories'] ?? '',
+      phone: map['phone'] ?? map['businessPhone'] ?? '',
+      address: map['address'] ?? map['businesaddress'] ?? '',
+      workingHours: map['working_hours'] ?? map['workingHours'] ?? '',
+      photoUrl: resolveMediaUrl(
+        map['photo_url'] ?? map['photoUrl'] ?? '',
+        bucketCandidates: storeImageBuckets,
+      ),
+      email: map['email'] ?? map['businessEmail'] ?? '',
+      description: map['description'] ?? '',
+      latitude: (map['latitude'] ?? 0.0).toDouble(),
+      longitude: (map['longitude'] ?? 0.0).toDouble(),
+      rating: (map['rating'] ?? 0.0).toDouble(),
+      reviewCount: map['review_count'] ?? 0,
+      productType: map['product_type'] ?? 'DELIVERY',
+      productType0: map['productType0'] ?? '',
+      productType1: map['productType1'] ?? '',
+      productType2: map['productType2'] ?? '',
+      productType3: map['productType3'] ?? '',
+      createdAt: map['created_at'] != null ? DateTime.parse(map['created_at']) : null,
+      updatedAt: map['updated_at'] != null ? DateTime.parse(map['updated_at']) : null,
+    );
+  }
 
-      businesaddress: map['businesaddress'],
-
-      workingHours: map['workingHours'] ?? '',
-      photoUrl: map['photoUrl'] ?? '',
-      businessEmail: map['businessEmail'] ?? '',
-      onCreated: map['onCreated'],
-      longitude: map['longitude'] ?? 0.0,
-      latitude: map['latitude'] ?? 0.0,
-      // // storeToken: map['storeToken'],
+  StoreModel copyWith({
+    String? id,
+    String? ownerId,
+    String? businessName,
+    String? city,
+    String? categories,
+    String? phone,
+    String? address,
+    String? workingHours,
+    String? photoUrl,
+    String? email,
+    String? description,
+    double? latitude,
+    double? longitude,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    double? rating,
+    int? reviewCount,
+    String? productType,
+    String? productType0,
+    String? productType1,
+    String? productType2,
+    String? productType3,
+  }) {
+    return StoreModel(
+      id: id ?? this.id,
+      ownerId: ownerId ?? this.ownerId,
+      businessName: businessName ?? this.businessName,
+      city: city ?? this.city,
+      categories: categories ?? this.categories,
+      phone: phone ?? this.phone,
+      address: address ?? this.address,
+      workingHours: workingHours ?? this.workingHours,
+      photoUrl: photoUrl ?? this.photoUrl,
+      email: email ?? this.email,
+      description: description ?? this.description,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rating: rating ?? this.rating,
+      reviewCount: reviewCount ?? this.reviewCount,
+      productType: productType ?? this.productType,
+      productType0: productType0 ?? this.productType0,
+      productType1: productType1 ?? this.productType1,
+      productType2: productType2 ?? this.productType2,
+      productType3: productType3 ?? this.productType3,
     );
   }
 
@@ -80,4 +161,6 @@ class StoreModel {
 
   factory StoreModel.fromJson(String source) =>
       StoreModel.fromMap(json.decode(source));
+      
+  bool get exists => id.isNotEmpty;
 }

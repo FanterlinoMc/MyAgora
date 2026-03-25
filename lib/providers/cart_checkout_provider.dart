@@ -1,13 +1,15 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'repository_providers.dart';
+
+import '../helpers/app_logger.dart';
+import '../services/supabase/supabase_client.dart';
 
 class CartCheckoutProvider extends StateNotifier<List<Map<String, dynamic>>> {
-  CartCheckoutProvider() : super([]);
+  final Ref _ref;
+  CartCheckoutProvider(this._ref) : super([]);
 
-  void setCartItems(List<QueryDocumentSnapshot> cartDocs) {
-    final cartItems = cartDocs.map((doc) {
-      final data = doc.data() as Map<String, dynamic>;
-
+  void setCartItems(List<Map<String, dynamic>> cartItems) {
+    final processedItems = cartItems.map((data) {
       // Convert price to double
       double price = 0.0;
       if (data['productPrice'] != null) {
@@ -34,7 +36,7 @@ class CartCheckoutProvider extends StateNotifier<List<Map<String, dynamic>>> {
 
       return {
         ...data,
-        'cartDocId': doc.id,
+        'cartDocId': data['id'] ?? '',
         'productPrice': price,
         'latitude': lat,
         'longitude': lng,
@@ -46,10 +48,28 @@ class CartCheckoutProvider extends StateNotifier<List<Map<String, dynamic>>> {
         'storephotoUrl': data['storephotoUrl'] ?? '',
       };
     }).toList();
-    state = cartItems;
+    state = processedItems;
   }
 
-  void clearCartItems() {
+  Future<void> clearCartItems() async {
+    final userId = SupabaseClientManager().userId;
+    if (userId == null) {
+      state = [];
+      return;
+    }
+
+    try {
+      AppLogger.debug('Cart cleared for user: $userId');
+      final cartRepo = _ref.read(cartRepositoryProvider);
+      await cartRepo.clearCart(userId);
+      state = [];
+    } catch (e) {
+      AppLogger.error('Error clearing cart after checkout confirmation: $e');
+      rethrow;
+    }
+  }
+
+  void clearLocalState() {
     state = [];
   }
 
@@ -62,20 +82,23 @@ class CartCheckoutProvider extends StateNotifier<List<Map<String, dynamic>>> {
       final price = (item['productPrice'] is num)
           ? (item['productPrice'] as num).toDouble()
           : 0.0;
-      return sum + price;
+      final quantity = (item['quantity'] is num)
+          ? (item['quantity'] as num).toDouble()
+          : 1.0;
+      return sum + (price * quantity);
     });
   }
 
   int get totalItems {
-    return state.length;
+    return state.fold<int>(
+      0,
+      (sum, item) =>
+          sum +
+          ((item['quantity'] is num)
+              ? (item['quantity'] as num).round()
+              : 1),
+    );
   }
 
   List<Map<String, dynamic>> get cartItems => state;
 }
-
-
-
-
-
-
-

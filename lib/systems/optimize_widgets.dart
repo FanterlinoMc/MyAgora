@@ -3,6 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../Widgets/card.dart';
@@ -140,6 +141,7 @@ class ItemDetailsBottomSheet extends ConsumerStatefulWidget {
   final Function(CartItem) onAddToCart;
   final String storeId;
   final String tableId;
+  final VoidCallback? onAddedToCart; // Navigation callback for coffee shops
 
   const ItemDetailsBottomSheet({
     super.key,
@@ -147,6 +149,7 @@ class ItemDetailsBottomSheet extends ConsumerStatefulWidget {
     required this.onAddToCart,
     required this.storeId,
     required this.tableId,
+    this.onAddedToCart,
   });
 
   @override
@@ -235,7 +238,9 @@ class _ItemDetailsBottomSheetState
                   child: ElevatedButton(
                     onPressed: () async {
                       final uuid = const Uuid();
-                      final userId = FirebaseAuth.instance.currentUser?.uid;
+                      final userId =
+                          Supabase.instance.client.auth.currentUser?.id ??
+                              FirebaseAuth.instance.currentUser?.uid;
 
                       if (userId == null) {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -279,13 +284,24 @@ class _ItemDetailsBottomSheetState
 
                         if (mounted) {
                           Navigator.of(context).pop();
+
+                          // Show success notification
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content:
                                   Text('${widget.item.name} added to cart'),
                               backgroundColor: Colors.green,
+                              duration: const Duration(milliseconds: 1500),
                             ),
                           );
+
+                          // Navigate to cart if callback provided (for coffee shops)
+                          if (widget.onAddedToCart != null) {
+                            Future.delayed(const Duration(milliseconds: 500),
+                                () {
+                              widget.onAddedToCart!();
+                            });
+                          }
                         }
                       } catch (e) {
                         if (mounted) {

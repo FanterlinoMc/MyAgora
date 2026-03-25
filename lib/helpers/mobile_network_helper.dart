@@ -13,9 +13,15 @@ class MobileNetworkHelper {
   bool _isOnline = true;
   ConnectivityResult _lastKnownResult = ConnectivityResult.none;
   Timer? _networkTestTimer;
+  bool _isInitialized = false;
 
   /// Initialize mobile network monitoring
   Future<void> initialize() async {
+    if (_isInitialized) {
+      debugPrint('MobileNetworkHelper already initialized');
+      return;
+    }
+
     // Start periodic network tests for mobile devices
     if (!kIsWeb) {
       _networkTestTimer = Timer.periodic(
@@ -23,6 +29,9 @@ class MobileNetworkHelper {
         (_) => _performNetworkTest(),
       );
     }
+
+    _isInitialized = true;
+    debugPrint('MobileNetworkHelper initialized');
   }
 
   /// Get current network status with mobile optimization
@@ -34,7 +43,7 @@ class MobileNetworkHelper {
       // Test with a lightweight endpoint
       final response = await http.get(
         Uri.parse('https://www.google.com'),
-        headers: {'User-Agent': 'Myagoraz/1.0'},
+        headers: {'User-Agent': 'myagoraz/1.0'},
       ).timeout(const Duration(seconds: 5));
 
       _isOnline = response.statusCode == 200;

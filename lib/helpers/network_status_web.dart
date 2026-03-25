@@ -1,12 +1,23 @@
 // Web-specific simple network status using browser APIs
-// ignore: avoid_web_libraries_in_flutter
 import 'dart:async';
+import 'package:flutter/foundation.dart';
+
+// ignore: avoid_web_libraries_in_flutter
 import 'dart:html' as html;
 
-bool get isOnline => html.window.navigator.onLine ?? true;
+bool get isOnline {
+  if (!kIsWeb) return true;
+  return html.window.navigator.onLine ?? true;
+}
 
 Stream<bool> get onConnectivityChanged {
   final controller = StreamController<bool>.broadcast();
+
+  if (!kIsWeb) {
+    scheduleMicrotask(() => controller.add(true));
+    return controller.stream;
+  }
+
   // Emit current status first
   scheduleMicrotask(() => controller.add(isOnline));
 

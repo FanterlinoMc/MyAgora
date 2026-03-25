@@ -1,55 +1,92 @@
-import 'package:Myagoraz/Models/user.dart';
-import 'package:Myagoraz/helpers/change_notifiiers.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class ChangeUserPro extends ChangeNotifier {
-  late bool? _isUser = false;
-  late String? _uid;
-  // late String userName;
-  // late String photoUrl;
+import 'repository_providers.dart';
 
-  /* getters
-   */
-  bool get isUser => _isUser!;
-  chageUser(bool value) async {
-    // final prefs = await SharedPreferences.getInstance();
-    // bool? isUser = await prefs.getBool('isUser');
-    return _isUser = value;
-  }
+Stream<T> _userPollingStream<T>(
+  Future<T> Function() loader, {
+  Duration interval = const Duration(seconds: 15),
+}) async* {
+  yield await loader();
+  yield* Stream.periodic(interval).asyncMap((_) => loader());
+}
 
-  changeUserid(String value) {
-    _uid = value;
-  }
+// User data provider
+final userProvider =
+    FutureProvider.family.autoDispose<Map<String, dynamic>?, String>(
+  (ref, userId) async {
+    final userRepository = ref.watch(userRepositoryProvider);
+    return userRepository.getUserById(userId);
+  },
+);
 
-  saveChanageUser() async {
-    var newUser = ChangeUseModel(
-      isUser: _isUser!,
-      userId: _uid,
-      // email: fUserE!,
-      // userName: fUserN!,
-      // photoUrl: fUserP!,
+// User by email provider
+final userByEmailProvider =
+    FutureProvider.family.autoDispose<Map<String, dynamic>?, String>(
+  (ref, email) async {
+    final userRepository = ref.watch(userRepositoryProvider);
+    return userRepository.getUserByEmail(email);
+  },
+);
+
+// Update user provider
+final updateUserProvider = FutureProvider.family<void, UpdateUserParams>(
+  (ref, params) async {
+    final userRepository = ref.watch(userRepositoryProvider);
+    await userRepository.updateUser(
+      userId: params.userId,
+      name: params.displayName,
+      phone: params.phoneNumber,
+      photoUrl: params.photoUrl,
+      metadata: {
+        if (params.bio != null) 'bio': params.bio,
+        if (params.location != null) 'location': params.location,
+      },
     );
+    // Invalidate cache
+    ref.invalidate(userProvider(params.userId));
+  },
+);
 
-    firestoreService.changeUser(newUser);
-    notifyListeners();
-  }
+// User deactivation provider
+final deactivateUserProvider = FutureProvider.family<void, String>(
+  (ref, userId) async {
+    final userRepository = ref.watch(userRepositoryProvider);
+    await userRepository.deactivateUser(userId);
+    ref.invalidate(userProvider(userId));
+  },
+);
 
-  updateChanageUser(
-    bool isUser,
-  ) async {
-    var newUser = ChangeUseModel(
-      isUser: isUser,
+// Search users provider
+final searchUsersProvider =
+    FutureProvider.family.autoDispose<List<Map<String, dynamic>>, String>(
+  (ref, query) async {
+    final userRepository = ref.watch(userRepositoryProvider);
+    return userRepository.searchUsers(query);
+  },
+);
 
-      // email: fUserE!,
-      // userName: fUserN!,
-      // photoUrl: fUserP!,
-    );
+final userStreamProvider =
+    StreamProvider.family.autoDispose<Map<String, dynamic>?, String>(
+  (ref, userId) {
+    final userRepository = ref.watch(userRepositoryProvider);
+    return _userPollingStream(() => userRepository.getUserById(userId));
+  },
+);
 
-    firestoreService.updateChangeuser(
-      newUser,
-      isUser,
-    );
-    _isUser = isUser;
-    notifyListeners();
-  }
+class UpdateUserParams {
+  final String userId;
+  final String? displayName;
+  final String? photoUrl;
+  final String? bio;
+  final String? location;
+  final String? phoneNumber;
+
+  UpdateUserParams({
+    required this.userId,
+    this.displayName,
+    this.photoUrl,
+    this.bio,
+    this.location,
+    this.phoneNumber,
+  });
 }

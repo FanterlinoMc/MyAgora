@@ -20,14 +20,14 @@
         "platforms": {
             "android": {
                 "default": {
-                    "projectId": "cloudestores",
+                    "projectId": "myagoraz",
                     "appId": "1:729176181120:android:2a33004c1a82531d175965",
                     "fileOutput": "android/app/google-services.json"
                 }
             },
             "dart": {
                 "lib/firebase_options.dart": {
-                    "projectId": "cloudestores",
+                    "projectId": "myagoraz",
                     "configurations": {
                         "android": "1:729176181120:android:2a33004c1a82531d175965",
                         "ios": "1:729176181120:ios:7282acfd3fbd0b61175965",

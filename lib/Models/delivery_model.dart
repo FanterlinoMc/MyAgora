@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../helpers/media_url_resolver.dart';
+
 // Model for individual order items
 class OrderItem {
   final String productId;
@@ -50,11 +52,17 @@ class OrderItem {
       productName: map['productName'] ?? '',
       description: map['description'] ?? '',
       price: map['price'] ?? '',
-      photoUrl: map['photoUrl'] ?? '',
+      photoUrl: resolveMediaUrl(
+        map['photoUrl'] ?? '',
+        bucketCandidates: productImageBuckets,
+      ),
       productType: map['productType'] ?? '',
       storeId: map['storeId'] ?? '',
       storeName: map['storeName'] ?? '',
-      storephotoUrl: map['storephotoUrl'] ?? '',
+      storephotoUrl: resolveMediaUrl(
+        map['storephotoUrl'] ?? '',
+        bucketCandidates: storeImageBuckets,
+      ),
       storeLat: (map['storeLat'] as num?)?.toDouble() ?? 0.0,
       storeLng: (map['storeLng'] as num?)?.toDouble() ?? 0.0,
     );
@@ -195,8 +203,14 @@ class DeliveryModel {
       store: map['store'] ?? '',
       description: map['description'] ?? '',
       price: (map['price'] is num) ? (map['price'] as num).toDouble() : 0.0,
-      photoUrl: map['photoUrl'] ?? '',
-      storephotoUrl: map['storephotoUrl'] ?? '',
+      photoUrl: resolveMediaUrl(
+        map['photoUrl'] ?? '',
+        bucketCandidates: productImageBuckets,
+      ),
+      storephotoUrl: resolveMediaUrl(
+        map['storephotoUrl'] ?? '',
+        bucketCandidates: storeImageBuckets,
+      ),
       productType: map['productType'] ?? '',
       storeId: map['storeId'] ?? '',
       productId: map['productId'] ?? '',

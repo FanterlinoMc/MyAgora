@@ -1,8 +1,8 @@
 // test/core/utils/store_type_resolver_test.dart
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:Myagoraz/core/utils/store_type_resolver.dart';
-import 'package:Myagoraz/core/constants/store_categories.dart';
+import 'package:myagoraz/core/utils/store_type_resolver.dart';
+import 'package:myagoraz/core/constants/store_categories.dart';
 
 void main() {
   group('ProductTypeResolver', () {

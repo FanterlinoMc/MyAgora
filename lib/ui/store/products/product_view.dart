@@ -1,4 +1,4 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+// import 'package:cloud_firestore/cloud_firestore.dart'; // DEPRECATED
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -220,14 +220,10 @@ class _ProductCard extends ConsumerWidget {
   }
 
   void _handleTap(BuildContext context, WidgetRef ref) {
-    final router = ref.read(cacheState.notifier);
-    router.chanageCollectionName(document['storeId']);
-    router.chanageDocId(document['productId']);
-    router.routeSates();
-
-    ref.invalidate(getProductDetail);
     if (context.mounted) {
-      context.push('/DetaliPage');
+      final productId = document['productId']?.toString() ?? '';
+      final storeId = document['storeId']?.toString() ?? '';
+      context.push('/product/$productId?storeId=$storeId');
     }
   }
 }

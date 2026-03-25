@@ -1,10 +1,13 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:myagoraz/providers/auth_provider.dart';
+import 'package:myagoraz/providers/auth_user_state.dart';
+import 'package:myagoraz/services/supabase/supabase_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../Models/review.dart';
+import '../../l10n/app_localizations.dart';
 import '../../providers/review_providers.dart';
 
 class WriteReviewSheet extends ConsumerStatefulWidget {
@@ -31,6 +34,40 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final authState = ref.watch(authUserStateProvider);
+    final isStoreOwner = authState.valueOrNull?.profile?.role == 'store_owner';
+    final l = AppLocalizations.of(context)!;
+
+    if (isStoreOwner) {
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.info_outline,
+                size: 36,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                l.storeOwnersCannotWriteReviews,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(l.close),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return SafeArea(
       child: KeyboardVisibilityBuilder(builder: (context, isKeyboardVisible) {
         return SingleChildScrollView(
@@ -49,7 +86,7 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
                 if (step > 1)
                   ElevatedButton(
                       onPressed: () => setState(() => step--),
-                      child: const Text('Back')),
+                      child: Text(l.back)),
                 const Spacer(),
                 ElevatedButton(
                     onPressed: _submitting ? null : _next,
@@ -58,7 +95,7 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
                             width: 16,
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2))
-                        : Text(step < 3 ? 'Next' : 'Submit'))
+                        : Text(step < 3 ? l.next : l.submitReview))
               ])
             ]),
           ),
@@ -69,8 +106,8 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
 
   Widget _starStep() {
     return Column(children: [
-      const Text('Rate your experience',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+      Text(AppLocalizations.of(context)!.rateYourExperience,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
       const SizedBox(height: 12),
       Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -86,14 +123,15 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
 
   Widget _textStep() {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Write a review',
-          style: TextStyle(fontWeight: FontWeight.bold)),
+      Text(AppLocalizations.of(context)!.writeReview,
+          style: const TextStyle(fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
       TextField(
           controller: _controller,
           maxLines: 6,
-          decoration: const InputDecoration(
-              border: OutlineInputBorder(), hintText: 'Share details...')),
+          decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              hintText: AppLocalizations.of(context)!.shareDetails)),
       const SizedBox(height: 6),
       Align(alignment: Alignment.centerRight, child: Text('$_currentLen/500'))
     ]);
@@ -101,7 +139,8 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
 
   Widget _previewStep() {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Preview', style: TextStyle(fontWeight: FontWeight.bold)),
+      Text(AppLocalizations.of(context)!.preview,
+          style: const TextStyle(fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
       Row(children: [
         Icon(Icons.star, color: Colors.amber),
@@ -109,7 +148,9 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
         Text('$rating')
       ]),
       const SizedBox(height: 8),
-      Text(_controller.text.isEmpty ? 'No text' : _controller.text)
+      Text(_controller.text.isEmpty
+          ? AppLocalizations.of(context)!.noText
+          : _controller.text)
     ]);
   }
 
@@ -124,21 +165,33 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
   }
 
   Future<void> _submitReview() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('You must be signed in to submit a review')));
+    final authState = ref.read(authUserStateProvider);
+    if (authState.valueOrNull?.profile?.role == 'store_owner') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content:
+                Text(AppLocalizations.of(context)!.storeOwnersCannotWriteReviews)),
+      );
+      return;
+    }
+
+    final userId = ref.read(currentUserIdProvider);
+    final user = SupabaseClientManager().user;
+    if (userId == null || user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(AppLocalizations.of(context)!.pleaseSignInToSubmitReview)));
       return;
     }
     setState(() => _submitting = true);
     final review = Review(
       id: '',
       storeId: widget.storeId,
-      userId: user.uid,
+      userId: userId,
       rating: rating,
       text: _controller.text.trim(),
-      displayName: user.displayName,
-      photoUrl: user.photoURL,
+      displayName:
+          user.userMetadata?['full_name'] ?? AppLocalizations.of(context)!.user,
+      photoUrl: user.userMetadata?['avatar_url'],
       deviceId: defaultTargetPlatform.toString(),
     );
     try {
@@ -146,12 +199,17 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
       // Rankings are automatically updated via Cloud Functions
       if (mounted) {
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Review submitted')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context)!.reviewSubmitted)),
+        );
       }
     } catch (e) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Failed to submit review: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content:
+              Text(AppLocalizations.of(context)!.failedToSubmitReviewMessage('$e')),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

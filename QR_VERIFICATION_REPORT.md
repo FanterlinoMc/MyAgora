@@ -26,7 +26,7 @@
 
 ### QR Link Format
 
-- ✅ Format: `https://Myagoraz.com/cloudehub/menu?storeId={storeId}&tableId={tableId}&qr={token}`
+- ✅ Format: `https://myagoraz.com/cloudehub/menu?storeId={storeId}&tableId={tableId}&qr={token}`
 - ✅ Implemented in updated `generateTableLink()`
 
 ### Function: regenerateTableQr(tableId)

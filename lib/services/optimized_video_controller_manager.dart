@@ -5,6 +5,7 @@ import 'package:video_player/video_player.dart';
 
 import '../helpers/app_logger.dart';
 import 'enhanced_video_preloader.dart';
+import 'video_cache_service.dart';
 
 /// Optimized video controller manager for reel performance
 class OptimizedVideoControllerManager {
@@ -78,6 +79,17 @@ class OptimizedVideoControllerManager {
     if (_activeControllers.containsKey(videoUrl)) {
       _lastAccess[videoUrl] = DateTime.now();
       final wrapper = _activeControllers[videoUrl]!;
+
+      // CRITICAL: A VideoPlayerController can only be rendered by one VideoPlayer widget at a time.
+      // If it's already in use (usageCount > 0), we must create a new instance to avoid
+      // 'Assertion failed: layer.dart:496' when multiple widgets try to attach the same texture layer.
+      if (wrapper.usageCount > 0) {
+        AppLogger.debug(
+            'Controller in use for $videoUrl, creating concurrent instance');
+        return await _createTransientController(videoUrl,
+            autoPlay: autoPlay, looping: looping);
+      }
+
       wrapper.usageCount++;
       return wrapper.controller;
     }
@@ -94,14 +106,45 @@ class OptimizedVideoControllerManager {
         autoPlay: autoPlay, looping: looping);
   }
 
-  /// Create a new video controller
+  /// Create a transient video controller that won't be cached in _activeControllers
+  Future<VideoPlayerController?> _createTransientController(
+    String videoUrl, {
+    bool autoPlay = true,
+    bool looping = true,
+  }) async {
+    try {
+      final cacheService = VideoCacheService();
+      String? videoPath;
+      try {
+        videoPath = await cacheService.getVideoPath(videoUrl);
+      } catch (_) {}
+
+      final controller = VideoPlayerController.networkUrl(
+        Uri.parse(videoPath ?? videoUrl),
+        videoPlayerOptions: VideoPlayerOptions(
+          mixWithOthers: true,
+          allowBackgroundPlayback: false,
+        ),
+      );
+      await controller.initialize().timeout(const Duration(seconds: 15));
+      await controller.setLooping(looping);
+      await controller.setVolume(autoPlay ? 1.0 : 0.0);
+      if (autoPlay) await controller.play();
+      return controller;
+    } catch (e) {
+      AppLogger.debug('Failed to create transient controller: $e');
+      return null;
+    }
+  }
+
+  /// Create a new video controller and cache it
   Future<VideoPlayerController?> _createNewController(
     String videoUrl, {
     bool autoPlay = true,
     bool looping = true,
   }) async {
     try {
-      AppLogger.debug('Creating new controller for: $videoUrl');
+      AppLogger.debug('Creating new cached controller for: $videoUrl');
 
       // Create controller with optimized settings
       final controller = VideoPlayerController.networkUrl(
@@ -145,16 +188,27 @@ class OptimizedVideoControllerManager {
   }
 
   /// Release a controller back to the manager
-  void releaseController(String videoUrl) {
+  void releaseController(String videoUrl, VideoPlayerController controller) {
     if (_activeControllers.containsKey(videoUrl)) {
       final wrapper = _activeControllers[videoUrl]!;
-      wrapper.usageCount--;
-      AppLogger.debug(
-          'Released controller for $videoUrl (usageCount: ${wrapper.usageCount})');
-
-      if (wrapper.usageCount <= 0) {
-        _lastAccess[videoUrl] = DateTime.now(); // Reset last access for LRU
+      if (wrapper.controller == controller) {
+        wrapper.usageCount--;
+        AppLogger.debug(
+            'Released cached controller for $videoUrl (usageCount: ${wrapper.usageCount})');
+        if (wrapper.usageCount <= 0) {
+          _lastAccess[videoUrl] = DateTime.now();
+        }
+        return;
       }
+    }
+
+    // If we reach here, it was likely a transient/concurrent controller
+    // which must be disposed immediately to release resources.
+    try {
+      controller.dispose();
+      AppLogger.debug('Disposed transient controller for: $videoUrl');
+    } catch (e) {
+      AppLogger.debug('Error disposing transient controller: $e');
     }
   }
 

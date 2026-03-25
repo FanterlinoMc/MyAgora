@@ -1,4 +1,4 @@
-import 'package:Myagoraz/Widgets/button.dart';
+import 'package:myagoraz/Widgets/button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/language_provider.dart';
+import '../../../providers/onboarding_providers.dart';
 import '../../../providers/theme_provider.dart';
 
 class SettingsPage extends ConsumerWidget {
@@ -15,8 +16,13 @@ class SettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeProvider);
     final languageCode = ref.watch(currentLanguageProvider);
+    final onboardingStep = ref.watch(onboardingStateProvider);
     final themeNotifier = ref.read(themeProvider.notifier);
     final languageNotifier = ref.read(languageProviderInstance);
+    final editProfileRoute =
+        onboardingStep == AppOnboardingStep.completedStoreOwner
+            ? '/EditStoreProfilePage'
+            : '/EditProfilePage';
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
@@ -31,7 +37,7 @@ class SettingsPage extends ConsumerWidget {
             leading: const Icon(Icons.person_outline_rounded),
             title: Text(ref.l((l) => l.editProfile) ?? 'Edit Profile'),
             trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => context.push('/EditProfilePage'),
+            onTap: () => context.push(editProfileRoute),
           ),
           const Divider(height: 0),
           ListTile(
@@ -96,7 +102,7 @@ class SettingsPage extends ConsumerWidget {
                     onPressed: () async {
                       await authNotifier.signOut();
                       if (context.mounted) {
-                        context.go('/');
+                        context.go('/SignInPage');
                       }
                     }),
               );

@@ -1,11 +1,12 @@
 import 'package:cache_manager/cache_manager.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+// import 'package:cloud_firestore/cloud_firestore.dart'; // DEPRECATED - Use Supabase
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../helpers/change_notifiiers.dart';
 import '../helpers/streams_providers.dart';
 import '../helpers/text_normalizer.dart';
+import '../providers/product_provider.dart';
 import 'text_styles.dart';
 
 class ProDrop extends StatefulWidget {
@@ -49,6 +50,8 @@ class _ProDropState extends State<ProDrop> {
                 );
               }
               final data = value.docs[0].data() as Map<String, dynamic>;
+              final mainCategory = data['category'] ?? data['categories'] ?? '';
+              
               List productTypeList = data.keys
                   .where(
                       (k) => k.startsWith('productType') && k != 'productType')
@@ -56,8 +59,20 @@ class _ProDropState extends State<ProDrop> {
                   .where((v) => v != null && v.isNotEmpty)
                   .cast<String>()
                   .toSet()
-                  .toList()
-                ..sort();
+                  .toList();
+
+              // If no custom types found, use main category and some defaults
+              if (productTypeList.isEmpty) {
+                if (mainCategory.isNotEmpty) {
+                  productTypeList.add(mainCategory);
+                  // Add some generic defaults based on common usage
+                  productTypeList.addAll(['General', 'New Arrivals', 'Featured']);
+                } else {
+                  productTypeList.addAll(['General', 'Delivery', 'In-Store']);
+                }
+              }
+              
+              productTypeList = productTypeList.toSet().toList()..sort();
 
               // Ensure the current selection exists in the list or add it if it's not there but not empty
               if (currentType.isNotEmpty &&

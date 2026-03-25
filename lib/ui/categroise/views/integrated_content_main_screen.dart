@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import '../../../Models/shopping_feed_model.dart';
 import '../../../helpers/app_logger.dart';
 import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/router.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../helpers/video_integration_helper.dart';
 import '../../../widgets/video_loading_indicators.dart';
@@ -393,14 +394,11 @@ class _IntegratedReelsFeedScreenState
     final desktop = size < 1200;
 
     return postsAsync.when(
-      data: (snapshot) {
-        final posts = snapshot.docs
-            .map((doc) => ShoppingFeedModel.fromMap(doc.data()))
-            .toList();
-
+      data: (posts) {
         if (posts.isEmpty) {
           return const Center(child: Text('No posts found.'));
         }
+
 
         return Scaffold(
           backgroundColor: Theme.of(context).colorScheme.surface,
@@ -712,12 +710,8 @@ class _IntegratedReelItemState extends ConsumerState<IntegratedReelItem>
                 InkWell(
                   onTap: () {
                     widget.controller!.pause();
-                    router.chanageRandomString(
-                      widget.post.userpostId,
-                    );
-                    router.routeSates();
                     if (context.mounted) {
-                      context.push('/ProfileView');
+                      context.push(profileLocation(widget.post.userpostId));
                     }
                   },
                   child: Row(

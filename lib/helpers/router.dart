@@ -1,57 +1,58 @@
-import 'package:Myagoraz/Widgets/Froms/post_from.dart';
-import 'package:Myagoraz/ui/store/dash_bord.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+// import 'package:cloud_firestore/cloud_firestore.dart'; // DEPRECATED
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:myagoraz/Widgets/Froms/post_from.dart';
+import 'package:myagoraz/ui/store/dash_bord.dart';
 
 import '../Widgets/Froms/add_business_from.dart';
 import '../Widgets/Froms/edit_product_fileds.dart';
-
 import '../Widgets/Froms/product.dart';
 import '../Widgets/Froms/product_type.dart';
 import '../Widgets/Froms/sign_in_page.dart';
 import '../Widgets/navigation_bar.dart';
 import '../Widgets/tab.dart';
 import '../helpers/change_notifiiers.dart';
+import '../helpers/app_logger.dart';
+import '../providers/onboarding_providers.dart';
+import '../providers/supabase_auth_providers.dart';
+import '../systems/In_store_cart.dart';
 import '../systems/analytics_dashboard.dart';
-import '../systems/cart_screen_v2.dart';
 import '../systems/edit_table_v2.dart';
+import '../systems/in_store_order_page.dart';
 import '../systems/menue_screens.dart';
 import '../systems/table_management_grid.dart';
 import '../systems/table_models.dart';
 import '../systems/table_page_v2.dart';
-import '../ui/categroise/categroise.dart';
+import '../l10n/app_localizations.dart';
+import '../ui/auth/auth_callback_page.dart';
 import '../ui/checkout/checkout.dart';
 import '../ui/pages/StoerViews/profile_view.dart';
-import '../ui/pages/User/cart.dart';
+import '../ui/pages/User/delivery_cart.dart';
+import '../ui/pages/User/edit_profile_screen.dart';
 import '../ui/pages/User/favorite.dart';
 import '../ui/pages/User/orders.dart';
 import '../ui/pages/User/settings_page.dart';
 import '../ui/pages/User/user_profile.dart';
-import '../ui/pages/User/edit_profile_screen.dart';
 import '../ui/pages/chat_list.dart';
 import '../ui/pages/chat_screen.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
 import '../ui/pages/notification_test_page.dart';
 import '../ui/pages/notifications_page.dart';
-import '../ui/pages/onboarding_business_setup_screen.dart';
-import '../ui/pages/onboarding_profile_setup_screen.dart';
-import '../ui/pages/onboarding_role_selection_screen.dart';
+import '../features/roles/role_selection_screen.dart';
+import '../features/customers/customer_setup/customer_setup_screen.dart';
+import '../features/stores/store_setup/store_setup_screen.dart';
 import '../ui/pages/profile/profile_page.dart';
 import '../ui/pages/search_page.dart';
 import '../ui/reviews/store_reviews_page.dart';
 import '../ui/store/order_detail.dart';
 import '../ui/store/orders.dart';
 import '../ui/store/products/detail_page.dart';
-import '../ui/store/products/edit_product.dart';
 import '../ui/store/products/product_view.dart';
 import 'privacy_policy.dart';
 import 'seo_meta.dart';
-import 'splash_screen.dart';
-import '../ui/app_gate.dart';
 import 'streams_providers.dart';
 
 // Optimized transition builder to reduce performance overhead
@@ -88,8 +89,8 @@ class SeoNavigatorObserver extends NavigatorObserver {
     final path = uri.path;
     final isHome = path == '/' || path.isEmpty;
     final title = isHome
-        ? 'Myagoraz – قارن أسعار الأزياء المحلية في مصر'
-        : 'Myagoraz – ${path.replaceAll('/', ' ').trim()}';
+        ? 'myagoraz – قارن أسعار الأزياء المحلية في مصر'
+        : 'myagoraz – ${path.replaceAll('/', ' ').trim()}';
 
     // Batch SEO updates to reduce DOM manipulation
     SeoMetaHelper.setTitle(title);
@@ -106,7 +107,7 @@ class SeoNavigatorObserver extends NavigatorObserver {
       SeoMetaHelper.setJsonLd('website', {
         '@context': 'https://schema.org',
         '@type': 'WebSite',
-        'name': 'Myagoraz',
+        'name': 'myagoraz',
         'url': uri.origin,
         'potentialAction': {
           '@type': 'SearchAction',
@@ -130,1076 +131,1094 @@ class SeoNavigatorObserver extends NavigatorObserver {
   }
 }
 
+class RoutingNavigatorObserver extends NavigatorObserver {
+  String _routeLabel(Route<dynamic>? route) {
+    if (route == null) {
+      return '<none>';
+    }
+
+    final settings = route.settings;
+    if (settings.name != null && settings.name!.trim().isNotEmpty) {
+      return settings.name!;
+    }
+
+    final routeString = route.toString();
+    return routeString.isEmpty ? route.runtimeType.toString() : routeString;
+  }
+
+  void _logTransition(
+    String action, {
+    Route<dynamic>? from,
+    Route<dynamic>? to,
+  }) {
+    AppLogger.info(
+      'route_transition action=$action from=${_routeLabel(from)} to=${_routeLabel(to)}',
+    );
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    super.didPush(route, previousRoute);
+    _logTransition('push', from: previousRoute, to: route);
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    super.didPop(route, previousRoute);
+    _logTransition('pop', from: route, to: previousRoute);
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    super.didReplace(newRoute: newRoute, oldRoute: oldRoute);
+    _logTransition('replace', from: oldRoute, to: newRoute);
+  }
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    super.didRemove(route, previousRoute);
+    _logTransition('remove', from: route, to: previousRoute);
+  }
+}
+
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 
-final GoRouter clowdRouter =
-    GoRouter(navigatorKey: appNavigatorKey, observers: [
-  SeoNavigatorObserver()
-], routes: <GoRoute>[
-  GoRoute(
-    path: '/',
-    builder: (BuildContext context, GoRouterState state) {
-      return kIsWeb ? const MyTab() : const MyCustomSplashScreen();
-    },
-  ),
-  GoRoute(
-    path: '/onboarding/role-selection',
-    name: 'onboarding-role-selection',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: ValueKey('onboarding-role-selection_${state.uri}'),
-        child: const OnboardingRoleSelectionScreen(),
-        transitionsBuilder: _buildOptimizedTransition,
-      );
-    },
-  ),
-  GoRoute(
-    path: '/onboarding/business-setup',
-    name: 'onboarding-business-setup',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: ValueKey('onboarding-business-setup_${state.uri}'),
-        child: OnboardingBusinessSetupScreen(
-          storeInfo: state.extra as DocumentSnapshot?,
-        ),
-        transitionsBuilder: _buildOptimizedTransition,
-      );
-    },
-  ),
-  GoRoute(
-    path: '/onboarding/profile-setup',
-    name: 'onboarding-profile-setup',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: ValueKey('onboarding-profile-setup_${state.uri}'),
-        child: const OnboardingProfileSetupScreen(),
-        transitionsBuilder: _buildOptimizedTransition,
-      );
-    },
-  ),
-  GoRoute(
-    path: '/chatPage',
-    name: 'chatPage',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: ValueKey('chatPage_${state.uri}'),
-        child: ChatPage(messages: state.extra as String),
-        transitionsBuilder: _buildOptimizedTransition,
-      );
-    },
-  ),
-  GoRoute(
-    path: '/Profile',
-    name: 'Profile',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: ValueKey('Profile_${state.uri}'),
-        child: Consumer(
-          builder: (context, ref, _) {
-            final storeData = ref.watch(getStore);
-            return storeData.when(
-              data: (data) => StoreProfile(
-                  // storeData: data as QuerySnapshot<Map<String, dynamic>>),
-                  ),
-              loading: () => const Scaffold(
-                  body: Center(child: CircularProgressIndicator())),
-              error: (_, __) => const Scaffold(
-                  body: Center(child: Text('Error loading profile'))),
-            );
-          },
-        ),
-        transitionsBuilder: _buildOptimizedTransition,
-      );
-    },
-  ),
-  GoRoute(
-    path: '/store/:storeId/reviews',
-    name: 'storeReviews',
-    pageBuilder: (context, state) {
-      final storeId = state.pathParameters['storeId'] ?? '';
-      return CustomTransitionPage(
-        key: ValueKey('storeReviews_${state.uri}'),
-        child: StoreReviewsPage(storeId: storeId),
-        transitionsBuilder: _buildOptimizedTransition,
-      );
-    },
-  ),
+String? _trimmedOrNull(String? value) {
+  final normalized = value?.trim();
+  if (normalized == null || normalized.isEmpty) {
+    return null;
+  }
+  return normalized;
+}
 
-  GoRoute(
-    path: '/CartPage',
-    name: 'CartPage',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const CartPage(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
+String productLocation({
+  required String productId,
+  String? storeId,
+}) {
+  final normalizedProductId = _trimmedOrNull(productId);
+  if (normalizedProductId == null) {
+    return '/DetailPage';
+  }
+  final normalizedStoreId = _trimmedOrNull(storeId);
+  return Uri(
+    path: '/product/$normalizedProductId',
+    queryParameters: {
+      if (normalizedStoreId != null) 'storeId': normalizedStoreId,
     },
-  ),
-  GoRoute(
-    path: '/FreeUser',
-    name: 'FreeUser',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const UserProfile(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/ChatList',
-    name: 'ChatList',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: ChatList(senderInfo: state.extra),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-    builder: (BuildContext context, GoRouterState state) {
-      return ChatList(
-        senderInfo: state.extra,
-      );
-    },
-  ),
-  // GoRoute(
-  // path: '/Home',
-  // name: 'Home',
-  // pageBuilder: (context, state) {
-  // return CustomTransitionPage(
-  // key: state.pageKey,
-  //  transitionDuration: Duration(milliseconds: 100),
-  // child: const ReelsFeedScreen(),
-  // transitionsBuilder: (context, animation, secondaryAnimation, child) {
-  // Change the opacity of the screen using a Curve based on the the animation's
-  // value
-  // return ScaleTransition(
-  // alignment: Alignment.bottomCenter,
-  // scale: animation,
-  // child: FadeTransition(
-  // opacity: animation,
-  // child: child,
-  // ),
-  // );
-  // },
-  // );
-  // },
-  // ),
-  GoRoute(
-    path: '/Moer',
-    name: 'Moer',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const More(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/NearMe',
-    name: 'NearMe',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const NearMePage(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  // Old ReviewPage route - deprecated, kept for backward compatibility
-  // redirects to /ProfileView (stores display reviews there now)
-  GoRoute(
-    path: '/ReviewPage',
-    name: 'ReviewPage',
-    redirect: (context, state) => '/ProfileView',
-  ),
-  GoRoute(
-    path: '/SearchScreen',
-    name: 'SearchScreen',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const SearchScreen(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
+  ).toString();
+}
 
-  GoRoute(
-    path: '/DetaliPage',
-    name: 'DetaliPage',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const DetailPage(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  // Direct product deep-link route so browser/shared URLs can open details
-  GoRoute(
-    path: '/product/:productId',
-    name: 'product_direct',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        child: Consumer(builder: (context, ref, _) {
-          // Pass parameters directly from route state instead of using cache
-          final productId = state.pathParameters['productId'] ?? '';
-          final storeId = state.uri.queryParameters['storeId'];
-          // Return DetailPage with parameters passed directly
-          return DetailPage(
-            productId: productId,
-            storeId: storeId,
-          );
-        }),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
+String profileLocation(String targetId) {
+  final normalizedTargetId = _trimmedOrNull(targetId);
+  if (normalizedTargetId == null) {
+    return '/ProfileView';
+  }
+  return '/p/$normalizedTargetId';
+}
 
-  GoRoute(
+bool isPublicAppPath(String path) {
+  return path == '/' ||
+      path == '/NaviBar' ||
+      path == '/SearchScreen' ||
+      path == '/Privacy' ||
+      path == '/DetaliPage' ||
+      path == '/NotificationTest' ||
+      path == '/DetailPage' ||
+      path == '/ProfileView' ||
+      path == '/cloudehub/menu' ||
+      path == '/cloudehub/cart' ||
+      path == '/cloudehub/order' ||
+      path.startsWith('/table/') ||
+      path.startsWith('/product/') ||
+      path.startsWith('/p/');
+}
+
+bool isAuthBypassLinkPath(String path) {
+  return path == '/DetailPage' ||
+      path == '/cloudehub/menu' ||
+      path == '/cloudehub/cart' ||
+      path == '/cloudehub/order' ||
+      path.startsWith('/table/') ||
+      path.startsWith('/product/') ||
+      path.startsWith('/p/');
+}
+
+String signInLocation({String? from}) {
+  final normalizedFrom = _trimmedOrNull(from);
+  if (normalizedFrom == null ||
+      normalizedFrom == '/SignInPage' ||
+      normalizedFrom == '/auth/callback') {
+    return '/SignInPage';
+  }
+
+  return Uri(
     path: '/SignInPage',
-    name: 'SgingInPage',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const SignInPage(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/AddBusiness',
-    name: 'AddBusiness',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const AddBusiness(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/NaviBar',
-    name: 'NaviBar',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const NaviBar(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/Categories',
-    name: 'Categories',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const Categories(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/OrderPage',
-    name: 'OrderPage',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const OrderPage(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/OrderDetail',
-    name: 'OrderDetail',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        child: OrderDetailPage(orderId: state.extra as String?),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/AddProduct',
-    name: 'AddProduct',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: AddProduct(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/EditProductFields',
-    name: 'EditProductFields',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const EditProductFields(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/ProductView',
-    name: 'ProductView',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const ProductView(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/DashBrod',
-    name: 'DashBrod',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: DashBrod(
-          storeInfo: state.extra,
-        ),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/ProfileView',
-    name: 'ProfileView',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: ProfileView(
-            // storeIdProfile: state.name,
-            ),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  // Direct profile deep-link route so browser/shared URLs can open profiles
-  GoRoute(
-    path: '/profile/:userId',
-    name: 'profile_direct',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        child: Consumer(builder: (context, ref, _) {
-          final cache = ref.read(cacheState);
-          final userId = state.pathParameters['userId'] ?? '';
-          if (userId.isNotEmpty) {
-            cache.chanageRandomString(userId);
-            cache.chanageUserId(userId);
-          }
-          return ProfileView();
-        }),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/ProductType',
-    name: 'ProductType',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const ProductType(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/Privacy',
-    name: 'Privacy',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const Privacy(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/AddPost',
-    name: 'AddPost',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const AddPost(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/CheckOut',
-    name: 'CheckOut',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const CheckOut(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/UserOrders',
-    name: 'UserOrders',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const UserOrders(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/EditProfilePage',
-    name: 'EditProfilePage',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        child: const EditProfilePage(),
-        transitionsBuilder: _buildOptimizedTransition,
-      );
-    },
-  ),
-  GoRoute(
-    path: '/EditProduct',
-    name: 'EditProduct',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: const EditProductFields(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  // GoRoute(
-  //   path: '/EditStore',
-  //   name: 'EditStore',
-  //   pageBuilder: (context, state) {
-  //     return CustomTransitionPage(
-  //       key: state.pageKey,
-  //       // transitionDuration: Duration(milliseconds: 100),
-  //       child: EditStore(
-  //         storeInfo: state.extra,
-  //       ),
-  //       transitionsBuilder: (context, animation, secondaryAnimation, child) {
-  //         // Change the opacity of the screen using a Curve based on the the animation's
-  //         // value
-  //         return ScaleTransition(
-  //           alignment: Alignment.bottomCenter,
-  //           scale: animation,
-  //           child: FadeTransition(
-  //             opacity: animation,
-  //             child: child,
-  //           ),
-  //         );
-  //       },
-  //     );
-  //   },
-  // ),
-  GoRoute(
-    path: '/NotificationsPage',
-    name: 'NotificationsPage',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        // transitionDuration: Duration(milliseconds: 100),
-        child: NotificationsPage(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          // Change the opacity of the screen using a Curve based on the the animation's
-          // value
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/NotificationTest',
-    name: 'NotificationTest',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        child: const NotificationTestPage(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/FavoritePage',
-    name: 'FavoritePage',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        child: const FavoritePage(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/Settings',
-    name: 'Settings',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        child: const SettingsPage(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/CreateTables',
-    name: 'CreateTables',
-    pageBuilder: (context, state) {
-      // Extract table from extra if editing
-      final table = state.extra is CoffeeShopTable
-          ? state.extra as CoffeeShopTable
-          : null;
-      return CustomTransitionPage(
-        key: state.pageKey,
-        child: EditTableV2(existingTable: table),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/ManageTables',
-    name: 'ManageTables',
-    pageBuilder: (context, state) {
-      return CustomTransitionPage(
-        key: state.pageKey,
-        child: const ManageTablesV2(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/table/:tableId',
-    name: 'table',
-    pageBuilder: (context, state) {
-      final tableId = state.pathParameters['tableId'] ?? '';
-      final storeId = state.uri.queryParameters['storeId'] ?? '';
-      return CustomTransitionPage(
-        key: state.pageKey,
-        child: TablePageV2(
-          tableId: tableId,
-          storeId: storeId,
-        ),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/cloudehub/menu',
-    name: 'cloudehub_menu',
-    pageBuilder: (context, state) {
-      // Get parameters from URL query params first, then from extra
-      final tableId = state.uri.queryParameters['tableId'] ??
-          (state.extra as Map<String, dynamic>?)?['tableId'] as String? ??
-          '';
-      final storeId = state.uri.queryParameters['storeId'] ??
-          (state.extra as Map<String, dynamic>?)?['storeId'] as String? ??
-          '';
-      final orderId =
-          (state.extra as Map<String, dynamic>?)?['orderId'] as String?;
-      final qrToken = state.uri.queryParameters['qr'] ??
-          (state.extra as Map<String, dynamic>?)?['qr'] as String?;
-      return CustomTransitionPage(
-        key: state.pageKey,
-        child: MenuScreenV2(
-          tableId: tableId,
-          storeId: storeId,
-          orderId: orderId,
-          qrToken: qrToken,
-        ),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
-          );
-        },
-      );
-    },
-  ),
-  // TODO: Implement CashierDashboard when available
-  GoRoute(
-    path: '/AnalyticsDashboard',
-    name: 'AnalyticsDashboard',
-    pageBuilder: (context, state) {
-      final storeId = state.extra is String
-          ? state.extra as String
-          : state.uri.queryParameters['storeId'] ?? '';
-      if (storeId.isEmpty) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          child: Scaffold(
-            appBar: AppBar(title: const Text('Analytics Dashboard')),
-            body: const Center(
-              child: Text('Store ID not found. Please log in again.'),
-            ),
+    queryParameters: {'from': normalizedFrom},
+  ).toString();
+}
+
+String _resolvedAuthenticatedLocation(
+  AppOnboardingStep onboarding, {
+  String? from,
+}) {
+  final normalizedFrom = _trimmedOrNull(from);
+  final isSafeDestination = normalizedFrom != null &&
+      normalizedFrom != '/SignInPage' &&
+      normalizedFrom != '/auth/callback';
+
+  switch (onboarding) {
+    case AppOnboardingStep.needsRoleSelection:
+      return '/onboarding/role-selection';
+    case AppOnboardingStep.needsCustomerProfileSetup:
+      return '/onboarding/customer-setup';
+    case AppOnboardingStep.needsStoreProfileSetup:
+      return '/onboarding/business-setup';
+    case AppOnboardingStep.completedStoreOwner:
+    case AppOnboardingStep.completedCustomer:
+      return isSafeDestination ? normalizedFrom : '/';
+    case AppOnboardingStep.loading:
+      return '/auth/callback';
+    case AppOnboardingStep.error:
+      return '/SignInPage';
+    case AppOnboardingStep.notAuthenticated:
+      return '/SignInPage';
+  }
+}
+
+class _LegacyProductDetailWrapper extends ConsumerWidget {
+  const _LegacyProductDetailWrapper();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cache = ref.watch(cacheState);
+    final cachedProductId = _trimmedOrNull(cache.dcoId?.toString());
+    final cachedStoreId = _trimmedOrNull(cache.collectionName?.toString());
+
+    if (cachedProductId == null) {
+      return const DetailPage();
+    }
+
+    return DetailPage(
+      productId: cachedProductId,
+      storeId: cachedStoreId,
+    );
+  }
+}
+
+class _LegacyProfileWrapper extends ConsumerWidget {
+  const _LegacyProfileWrapper();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cache = ref.watch(cacheState);
+    final selectedStoreId = ref.watch(selectedStoreIdProvider);
+    final targetId = _trimmedOrNull(cache.randomString?.toString()) ??
+        _trimmedOrNull(cache.userId?.toString()) ??
+        _trimmedOrNull(selectedStoreId);
+
+    if (targetId == null) {
+      return const ProfileView();
+    }
+
+    return _ProfileDirectWrapper(userId: targetId);
+  }
+}
+
+class _AddProductRouteGate extends ConsumerWidget {
+  const _AddProductRouteGate();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final authAsync = ref.watch(authStateStraem);
+
+    return authAsync.when(
+      loading: () => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      ),
+      error: (_, __) => const AddProduct(),
+      data: (user) {
+        if (user == null) {
+          return const SignInPage();
+        }
+
+        final storeAsync = ref.watch(getStore(user.uid));
+        return storeAsync.when(
+          loading: () => const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
           ),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            return ScaleTransition(
-              alignment: Alignment.bottomCenter,
-              scale: animation,
-              child: FadeTransition(
-                opacity: animation,
-                child: child,
-              ),
+          error: (_, __) => const AddProduct(),
+          data: (stores) {
+            if (stores.isEmpty) {
+              return const AddBusiness();
+            }
+
+            final store = stores.first;
+            final hasConfiguredCategories = [
+              store.productType0,
+              store.productType1,
+              store.productType2,
+              store.productType3,
+            ].any((value) => value.trim().isNotEmpty);
+
+            if (!hasConfiguredCategories) {
+              return const ProductType();
+            }
+
+            return const AddProduct();
+          },
+        );
+      },
+    );
+  }
+}
+
+class _EditStoreProfileRoute extends ConsumerWidget {
+  const _EditStoreProfileRoute();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final authAsync = ref.watch(authStateStraem);
+
+    return authAsync.when(
+      loading: () => const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      ),
+      error: (_, __) => const AddBusiness(),
+      data: (user) {
+        if (user == null) {
+          return const SignInPage();
+        }
+
+        final storeAsync = ref.watch(getStore(user.uid));
+        return storeAsync.when(
+          loading: () => const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          ),
+          error: (_, __) => const AddBusiness(),
+          data: (stores) {
+            final existingStore = stores.isNotEmpty ? stores.first : null;
+            return AddBusiness(
+              storeModel: existingStore,
+              isOnboarding: false,
+              onComplete: () {
+                if (!context.mounted) {
+                  return;
+                }
+                if (Navigator.of(context).canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/');
+                }
+              },
             );
           },
         );
+      },
+    );
+  }
+}
+
+class _ProfileDirectWrapper extends ConsumerStatefulWidget {
+  final String userId;
+  const _ProfileDirectWrapper({required this.userId});
+
+  @override
+  ConsumerState<_ProfileDirectWrapper> createState() =>
+      _ProfileDirectWrapperState();
+}
+
+class _ProfileDirectWrapperState extends ConsumerState<_ProfileDirectWrapper> {
+  @override
+  void initState() {
+    super.initState();
+    _updateCache();
+  }
+
+  @override
+  void didUpdateWidget(_ProfileDirectWrapper oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.userId != widget.userId) {
+      _updateCache();
+    }
+  }
+
+  void _updateCache() {
+    if (widget.userId.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          final cache = ref.read(cacheState);
+          cache.chanageRandomString(widget.userId);
+          cache.chanageUserId(widget.userId);
+          cache.chanageRouterId(widget.userId);
+        }
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return const ProfileView();
+  }
+}
+
+final routerRefreshListenableProvider = Provider<Listenable>((ref) {
+  // This helps GoRouter know when to re-run the redirect logic
+  final notifier = ValueNotifier<AppOnboardingStep>(AppOnboardingStep.loading);
+  ref.listen(onboardingStateProvider, (previous, next) {
+    if (previous != next) {
+      AppLogger.info('onboarding_state_changed from=$previous to=$next');
+    }
+    notifier.value = next;
+  });
+  ref.onDispose(notifier.dispose);
+  return notifier;
+});
+
+// Canonical router provider that handles redirects reactively
+final routerProvider = Provider<GoRouter>((ref) {
+  final router = GoRouter(
+    navigatorKey: appNavigatorKey,
+    observers: [SeoNavigatorObserver(), RoutingNavigatorObserver()],
+    refreshListenable: ref.watch(routerRefreshListenableProvider),
+    redirect: (context, state) {
+      final onboarding = ref.read(onboardingStateProvider);
+      final currentPath = state.uri.path.isEmpty ? '/' : state.uri.path;
+      final currentLocation = state.uri.toString();
+      final hasSession = ref.read(currentUserIdProvider) != null;
+      final isLoggingIn = currentPath == '/SignInPage';
+      final isAuthCallback = currentPath == '/auth/callback';
+      final isAuthBypassLink = isAuthBypassLinkPath(currentPath);
+      String? redirectTarget;
+      String? redirectReason;
+
+      AppLogger.debug(
+        'redirect_check path=$currentPath location=$currentLocation step=$onboarding hasSession=$hasSession',
+      );
+
+      void scheduleRedirect(String target, String reason) {
+        redirectTarget = target;
+        redirectReason = reason;
       }
-      return CustomTransitionPage(
-        key: state.pageKey,
-        child: AnalyticsDashboard(storeId: storeId),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
+
+      if (currentPath == '/DetaliPage') {
+        scheduleRedirect(
+          Uri(
+            path: '/DetailPage',
+            queryParameters: state.uri.queryParameters.isEmpty
+                ? null
+                : state.uri.queryParameters,
+          ).toString(),
+          'legacy_detail_typo',
+        );
+      } else if (currentPath == '/NaviBar') {
+        scheduleRedirect('/', 'legacy_home_alias');
+      } else if (isAuthBypassLink) {
+        redirectTarget = null;
+      } else if (onboarding == AppOnboardingStep.notAuthenticated) {
+        if (isLoggingIn || isAuthCallback || isPublicAppPath(currentPath)) {
+          redirectTarget = null;
+        } else {
+          scheduleRedirect(
+            signInLocation(from: currentLocation),
+            'protected_route_requires_auth',
+          );
+        }
+      } else if (onboarding == AppOnboardingStep.loading) {
+        if (hasSession && !isAuthCallback) {
+          scheduleRedirect('/auth/callback', 'awaiting_onboarding_resolution');
+        }
+      } else if (onboarding == AppOnboardingStep.error) {
+        if (hasSession && !isAuthCallback && !isLoggingIn) {
+          scheduleRedirect('/auth/callback', 'onboarding_resolution_error');
+        }
+      } else if (isLoggingIn) {
+        final redirectTarget = _resolvedAuthenticatedLocation(
+          onboarding,
+          from: state.uri.queryParameters['from'],
+        );
+        if (redirectTarget != currentLocation &&
+            redirectTarget != currentPath) {
+          scheduleRedirect(redirectTarget, 'authenticated_user_hit_sign_in');
+        }
+      } else if (isAuthCallback) {
+        scheduleRedirect(
+          _resolvedAuthenticatedLocation(onboarding),
+          'auth_callback_completed',
+        );
+      } else {
+        switch (onboarding) {
+          case AppOnboardingStep.needsRoleSelection:
+            if (currentPath != '/onboarding/role-selection') {
+              scheduleRedirect(
+                '/onboarding/role-selection',
+                'role_selection_required',
+              );
+            }
+            break;
+          case AppOnboardingStep.needsCustomerProfileSetup:
+            if (currentPath != '/onboarding/customer-setup') {
+              scheduleRedirect(
+                '/onboarding/customer-setup',
+                'customer_setup_required',
+              );
+            }
+            break;
+          case AppOnboardingStep.needsStoreProfileSetup:
+            if (currentPath != '/onboarding/business-setup') {
+              scheduleRedirect(
+                '/onboarding/business-setup',
+                'store_setup_required',
+              );
+            }
+            break;
+          case AppOnboardingStep.completedStoreOwner:
+            if (currentPath.startsWith('/onboarding/')) {
+              scheduleRedirect('/', 'completed_store_owner_left_onboarding');
+            }
+            break;
+          case AppOnboardingStep.completedCustomer:
+            if (currentPath == '/Dashboard' ||
+                currentPath.startsWith('/onboarding/')) {
+              scheduleRedirect('/', 'completed_customer_blocked_from_setup');
+            }
+            break;
+          case AppOnboardingStep.loading:
+          case AppOnboardingStep.notAuthenticated:
+          case AppOnboardingStep.error:
+            break;
+        }
+      }
+
+      if (redirectTarget != null &&
+          (redirectTarget == currentLocation ||
+              redirectTarget == currentPath)) {
+        redirectTarget = null;
+        redirectReason = null;
+      }
+
+      if (redirectTarget != null) {
+        AppLogger.info(
+          'redirect_decision from=$currentLocation to=$redirectTarget reason=$redirectReason step=$onboarding hasSession=$hasSession',
+        );
+      }
+
+      return redirectTarget;
+    },
+    routes: <GoRoute>[
+      GoRoute(
+        path: '/auth/callback',
+        name: 'auth-callback',
+        pageBuilder: (BuildContext context, GoRouterState state) {
+          return NoTransitionPage(
+            key: state.pageKey,
+            child: const AuthCallbackPage(),
           );
         },
-      );
-    },
-  ),
-  GoRoute(
-    path: '/cloudehub/cart',
-    name: 'cloudehub_cart',
-    pageBuilder: (context, state) {
-      // Get parameters from URL query params first, then from extra
-      final tableId = state.uri.queryParameters['tableId'] ??
-          (state.extra as Map<String, dynamic>?)?['tableId'] as String? ??
-          '';
-      final storeId = state.uri.queryParameters['storeId'] ??
-          (state.extra as Map<String, dynamic>?)?['storeId'] as String? ??
-          '';
-      return CustomTransitionPage(
-        key: state.pageKey,
-        child: CartScreenV2(
-          tableId: tableId,
-          storeId: storeId,
+      ),
+      GoRoute(
+        path: '/',
+        builder: (BuildContext context, GoRouterState state) {
+          return kIsWeb ? const MyTab() : const NaviBar();
+        },
+      ),
+      GoRoute(
+        path: '/onboarding/role-selection',
+        name: 'onboarding-role-selection',
+        pageBuilder: (context, state) {
+          return NoTransitionPage(
+            key: ValueKey('onboarding-role-selection_${state.uri}'),
+            child: const RoleSelectionScreen(),
+          );
+        },
+      ),
+      GoRoute(
+        path: '/onboarding/business-setup',
+        name: 'onboarding-business-setup',
+        pageBuilder: (context, state) {
+          return NoTransitionPage(
+            key: ValueKey('onboarding-business-setup_${state.uri}'),
+            child: const StoreSetupScreen(),
+          );
+        },
+      ),
+      GoRoute(
+        path: '/onboarding/customer-setup',
+        name: 'onboarding-customer-setup',
+        pageBuilder: (context, state) {
+          return NoTransitionPage(
+            key: ValueKey('onboarding-customer-setup_${state.uri}'),
+            child: const CustomerSetupScreen(),
+          );
+        },
+      ),
+      GoRoute(
+        path: '/chatPage',
+        name: 'chatPage',
+        pageBuilder: (context, state) {
+          final args = ChatPageArgs.fromExtra(state.extra);
+          return CustomTransitionPage(
+            key: ValueKey(
+              'chatPage_${args.roomId}_${args.userId}_${args.returnRouteName}',
+            ),
+            child: ChatPage(
+              args: args,
+            ),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/Profile',
+        name: 'Profile',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: ValueKey('Profile_${state.uri}'),
+            child: Consumer(
+              builder: (context, ref, _) {
+                final selectedStoreId = ref.watch(selectedStoreIdProvider);
+                final storeData =
+                    ref.watch(selectedStoreStream(selectedStoreId));
+                return storeData.when(
+                  data: (data) => StoreProfile(),
+                  loading: () => const Scaffold(
+                      body: Center(child: CircularProgressIndicator())),
+                  error: (_, __) => Scaffold(
+                    body: Center(
+                      child: Text(
+                        AppLocalizations.of(context)!.errorLoadingProfile,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/store/:storeId/reviews',
+        name: 'storeReviews',
+        pageBuilder: (context, state) {
+          final storeId = state.pathParameters['storeId'] ?? '';
+          return CustomTransitionPage(
+            key: ValueKey('storeReviews_${state.uri}'),
+            child: StoreReviewsPage(storeId: storeId),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/CartPage',
+        name: 'CartPage',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const CartPage(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/FreeUser',
+        name: 'FreeUser',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const UserProfile(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/ChatList',
+        name: 'ChatList',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: ChatList(senderInfo: state.extra),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/More',
+        name: 'More',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const More(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/NearMe',
+        name: 'NearMe',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const NearMePage(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/ReviewPage',
+        name: 'ReviewPage',
+        pageBuilder: (context, state) => CustomTransitionPage(
+          key: state.pageKey,
+          child:
+              const ProfileView(), // Fallback to profile if someone hits this
+          transitionsBuilder: _buildOptimizedTransition,
         ),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return ScaleTransition(
-            alignment: Alignment.bottomCenter,
-            scale: animation,
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
+      ),
+      GoRoute(
+        path: '/SearchScreen',
+        name: 'SearchScreen',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const SearchScreen(),
+            transitionsBuilder: _buildOptimizedTransition,
           );
         },
-      );
-    },
-  ),
-  // TODO: Implement MenuManagementScreen when available
-  // GoRoute(
-  //   path: '/cloudehub/admin/menu',
-  //   name: 'cloudehub_admin_menu',
-  //   pageBuilder: (context, state) {
-  //     final storeId = state.uri.queryParameters['storeId'] ?? '';
-  //     return CustomTransitionPage(
-  //       key: state.pageKey,
-  //       child: MenuManagementScreen(storeId: storeId),
-  //       transitionsBuilder: (context, animation, secondaryAnimation, child) {
-  //         return ScaleTransition(
-  //           alignment: Alignment.bottomCenter,
-  //           scale: animation,
-  //           child: FadeTransition(
-  //             opacity: animation,
-  //             child: child,
-  //           ),
-  //         );
-  //       },
-  //     );
-  //   },
-  // ),
-]);
+      ),
+      GoRoute(
+        path: '/DetailPage',
+        name: 'DetailPage',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const _LegacyProductDetailWrapper(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/DetaliPage',
+        redirect: (context, state) {
+          return Uri(
+            path: '/DetailPage',
+            queryParameters: state.uri.queryParameters.isEmpty
+                ? null
+                : state.uri.queryParameters,
+          ).toString();
+        },
+      ),
+      GoRoute(
+        path: '/product/:productId',
+        name: 'product_direct',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: Consumer(builder: (context, ref, _) {
+              final productId = state.pathParameters['productId'] ?? '';
+              final storeId = state.uri.queryParameters['storeId'];
+              return DetailPage(
+                productId: productId,
+                storeId: storeId,
+              );
+            }),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/SignInPage',
+        name: 'SignInPage',
+        pageBuilder: (context, state) {
+          return NoTransitionPage(
+            key: state.pageKey,
+            child: const SignInPage(),
+          );
+        },
+      ),
+      GoRoute(
+        path: '/AddBusiness',
+        name: 'AddBusiness',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const AddBusiness(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/NaviBar',
+        name: 'NaviBar',
+        redirect: (context, state) {
+          return '/';
+        },
+      ),
+      GoRoute(
+        path: '/OrderPage',
+        name: 'OrderPage',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const OrderPage(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/OrderDetail',
+        name: 'OrderDetail',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: OrderDetailPage(orderId: state.extra as String?),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/AddProduct',
+        name: 'AddProduct',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const _AddProductRouteGate(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/ProductView',
+        name: 'ProductView',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const ProductView(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/Dashboard',
+        name: 'Dashboard',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: Dashboard(
+              storeInfo: state.extra,
+            ),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/ProfileView',
+        name: 'ProfileView',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const _LegacyProfileWrapper(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/p/:userId',
+        name: 'profile_direct',
+        pageBuilder: (context, state) {
+          final userId = state.pathParameters['userId'] ?? '';
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: _ProfileDirectWrapper(userId: userId),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/ProductType',
+        name: 'ProductType',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const ProductType(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/Privacy',
+        name: 'Privacy',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const Privacy(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/AddPost',
+        name: 'AddPost',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const AddPost(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/CheckOut',
+        name: 'CheckOut',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const CheckOut(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/UserOrders',
+        name: 'UserOrders',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const UserOrders(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/EditProfilePage',
+        name: 'EditProfilePage',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const EditProfilePage(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/EditStoreProfilePage',
+        name: 'EditStoreProfilePage',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const _EditStoreProfileRoute(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/EditProduct',
+        name: 'EditProduct',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const EditProductFields(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/NotificationsPage',
+        name: 'NotificationsPage',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: NotificationsPage(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/NotificationTest',
+        name: 'NotificationTest',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const NotificationTestPage(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/FavoritePage',
+        name: 'FavoritePage',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const FavoritePage(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/Settings',
+        name: 'Settings',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const SettingsPage(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/CreateTables',
+        name: 'CreateTables',
+        pageBuilder: (context, state) {
+          final table = state.extra is CoffeeShopTable
+              ? state.extra as CoffeeShopTable
+              : null;
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: EditTableV2(existingTable: table),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/ManageTables',
+        name: 'ManageTables',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const ManageTablesV2(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/table/:tableId',
+        name: 'table',
+        pageBuilder: (context, state) {
+          final tableId = state.pathParameters['tableId'] ?? '';
+          final storeId = state.uri.queryParameters['storeId'] ?? '';
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: TablePageV2(
+              tableId: tableId,
+              storeId: storeId,
+            ),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/cloudehub/menu',
+        name: 'cloudehub_menu',
+        pageBuilder: (context, state) {
+          final tableId = state.uri.queryParameters['tableId'] ??
+              (state.extra as Map<String, dynamic>?)?['tableId'] as String? ??
+              '';
+          final storeId = state.uri.queryParameters['storeId'] ??
+              (state.extra as Map<String, dynamic>?)?['storeId'] as String? ??
+              '';
+          final orderId = state.uri.queryParameters['orderId'] ??
+              (state.extra as Map<String, dynamic>?)?['orderId'] as String?;
+          final qrToken = state.uri.queryParameters['qr'] ??
+              (state.extra as Map<String, dynamic>?)?['qr'] as String?;
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: MenuScreenV2(
+              tableId: tableId,
+              storeId: storeId,
+              orderId: orderId,
+              qrToken: qrToken,
+            ),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/AnalyticsDashboard',
+        name: 'AnalyticsDashboard',
+        pageBuilder: (context, state) {
+          final storeId = state.extra is String
+              ? state.extra as String
+              : state.uri.queryParameters['storeId'] ?? '';
+          if (storeId.isEmpty) {
+            return CustomTransitionPage(
+              key: state.pageKey,
+              child: Scaffold(
+                appBar: AppBar(title: const Text('Analytics Dashboard')),
+                body: const Center(
+                  child: Text('Store ID not found. Please log in again.'),
+                ),
+              ),
+              transitionsBuilder: _buildOptimizedTransition,
+            );
+          }
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: AnalyticsDashboard(storeId: storeId),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/cloudehub/cart',
+        name: 'cloudehub_cart',
+        pageBuilder: (context, state) {
+          final tableId = state.uri.queryParameters['tableId'] ??
+              (state.extra as Map<String, dynamic>?)?['tableId'] as String? ??
+              '';
+          final storeId = state.uri.queryParameters['storeId'] ??
+              (state.extra as Map<String, dynamic>?)?['storeId'] as String? ??
+              '';
+          final orderId = state.uri.queryParameters['orderId'] ??
+              (state.extra as Map<String, dynamic>?)?['orderId'] as String?;
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: CartScreenV2(
+              tableId: tableId,
+              storeId: storeId,
+              orderId: orderId,
+            ),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/cloudehub/order',
+        name: 'cloudehub_order',
+        pageBuilder: (context, state) {
+          final tableId = state.uri.queryParameters['tableId'] ??
+              (state.extra as Map<String, dynamic>?)?['tableId'] as String? ??
+              '';
+          final storeId = state.uri.queryParameters['storeId'] ??
+              (state.extra as Map<String, dynamic>?)?['storeId'] as String? ??
+              '';
+          final orderId = state.uri.queryParameters['orderId'] ??
+              (state.extra as Map<String, dynamic>?)?['orderId'] as String? ??
+              '';
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: InStoreOrderPage(
+              tableId: tableId,
+              storeId: storeId,
+              orderId: orderId,
+            ),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+    ],
+  );
+
+  // Update global clowdRouter for static access
+  clowdRouter = router;
+
+  return router;
+});
+
+// IMPORTANT: Keep clowdRouter non-final so it can be updated by the provider
+late GoRouter clowdRouter;
 
 // Normalize a location string and navigate using the app's main router.
 // Accepts either a path (e.g. `/product/123`) or a full absolute URL
-// (`https://Myagoraz.com/product/123?storeId=...`). If an absolute
+// (`https://myagoraz.com/product/123?storeId=...`). If an absolute
 // URL is provided it is converted to a path+query form before calling
 // `clowdRouter.go(...)` so GoRouter will match the existing app routes.
 String normalizeLocation(String location) {
@@ -1219,4 +1238,36 @@ String normalizeLocation(String location) {
   return location;
 }
 
-void clowdGo(String location) => clowdRouter.go(normalizeLocation(location));
+void clowdGo(String location, {String source = 'imperative'}) {
+  final normalized = normalizeLocation(location);
+  AppLogger.info(
+    'navigation_request action=go source=$source target=$normalized',
+  );
+  clowdRouter.go(normalized);
+}
+
+void clowdReplace(String location, {String source = 'imperative'}) {
+  final normalized = normalizeLocation(location);
+  AppLogger.info(
+    'navigation_request action=replace source=$source target=$normalized',
+  );
+  clowdRouter.replace(normalized);
+}
+
+void clowdGoNamed(
+  String name, {
+  Map<String, String> pathParameters = const <String, String>{},
+  Map<String, String> queryParameters = const <String, String>{},
+  Object? extra,
+  String source = 'imperative',
+}) {
+  AppLogger.info(
+    'navigation_request action=goNamed source=$source route=$name pathKeys=${pathParameters.keys.join(',')} queryKeys=${queryParameters.keys.join(',')}',
+  );
+  clowdRouter.goNamed(
+    name,
+    pathParameters: pathParameters,
+    queryParameters: queryParameters,
+    extra: extra,
+  );
+}

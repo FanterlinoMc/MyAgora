@@ -54,13 +54,6 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
         reservedOrderId = null;
       }
 
-      // Initialize cache
-      // TODO: Implement CloudeHubCacheService if needed
-      // await CloudeHubCacheService.initialize(
-      //   storeId: widget.storeId,
-      //   tableId: widget.tableId,
-      // );
-
       // Short delay for smooth UX
       await Future.delayed(const Duration(milliseconds: 500));
 

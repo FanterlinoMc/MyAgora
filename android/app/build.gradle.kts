@@ -19,9 +19,9 @@ plugins {
 
 
 android {
-    namespace = "com.believers.Myagoraz"
+    namespace = "com.believers.myagoraz"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = "26.3.11579264"
+    //ndkVersion = "27.0.12077973"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -36,7 +36,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.believers.Myagoraz"
+        applicationId = "com.believers.myagoraz"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -67,14 +67,17 @@ android {
         }
     }
 
-    // Restrict native libraries to arm64 at packaging time as an extra guard
-    packagingOptions {
-        // Accept first for any duplicate native libs and prefer arm64
-        pickFirsts.add("**/lib/arm64-v8a/*.so")
-        // Exclude other ABIs entirely
-        excludes.add("**/lib/armeabi-v7a/*.so")
-        excludes.add("**/lib/x86/*.so")
-        excludes.add("**/lib/x86_64/*.so")
+    // Restrict native libraries to arm64 at packaging time as an extra guard.
+    // Use the current packaging DSL so Flutter/AGP can read it consistently.
+    packaging {
+        jniLibs {
+            pickFirsts += listOf("**/lib/arm64-v8a/*.so")
+            excludes += listOf(
+                "**/lib/armeabi-v7a/*.so",
+                "**/lib/x86/*.so",
+                "**/lib/x86_64/*.so",
+            )
+        }
     }
 }
 
@@ -87,5 +90,4 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 
-// Apply Google Services plugin
-apply(plugin = "com.google.gms.google-services")
+

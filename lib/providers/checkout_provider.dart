@@ -1,14 +1,13 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:geocoding/geocoding.dart';
-import 'package:geolocator/geolocator.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 
-import '../Data/firestore_service.dart';
-import '../Models/delivery_model.dart';
 import '../helpers/app_logger.dart';
+import '../services/supabase/database/repositories/order_repository.dart';
+import '../services/supabase/supabase_client.dart';
 
+/// Checkout-related state management using Supabase
 class CheckoutProvider extends ChangeNotifier {
+  final OrderRepository _orderRepository = OrderRepository();
+
   // Form Controllers
   final nameController = TextEditingController();
   final phoneController = TextEditingController();
@@ -24,11 +23,6 @@ class CheckoutProvider extends ChangeNotifier {
   String? error;
   bool isLoading = false;
 
-  // Map related state
-  LatLng? selectedLocation;
-  double storeLat = 0.0;
-  double storeLng = 0.0;
-
   void setSaveCardData(bool value) {
     saveCardData = value;
     notifyListeners();
@@ -41,265 +35,87 @@ class CheckoutProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void handlePanelSnap(int index) {
-    if (expansionStates[index]) {
-      expansionStates[index] = false;
-    } else {
-      for (int i = 0; i < expansionStates.length; i++) {
-        expansionStates[i] = false;
-      }
-      expansionStates[index] = true;
-    }
+  void setError(String? errorMessage) {
+    error = errorMessage;
     notifyListeners();
   }
 
-  void handleNextPanel(int currentIndex) {
-    if (currentIndex < expansionStates.length - 1) {
-      handlePanelSnap(currentIndex + 1);
-    }
-  }
-
-  Future<void> getCurrentLocation() async {
-    try {
-      isLoading = true;
-      notifyListeners();
-
-      final position = await Geolocator.getCurrentPosition();
-      selectedLocation = LatLng(position.latitude, position.longitude);
-      await getAddressFromLatLng(selectedLocation!);
-
-      isLoading = false;
-      notifyListeners();
-    } catch (e) {
-      error = 'Error getting location: $e';
-      isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  Future<void> getAddressFromLatLng(LatLng latLng) async {
-    try {
-      List<Placemark> placemarks = await placemarkFromCoordinates(
-        latLng.latitude,
-        latLng.longitude,
-      );
-
-      if (placemarks.isNotEmpty) {
-        Placemark place = placemarks[0];
-        selectedAddress =
-            '${place.street}, ${place.subLocality}, ${place.locality}, ${place.administrativeArea}, ${place.country}';
-        addressController.text = selectedAddress;
-        notifyListeners();
-      }
-    } catch (e) {
-      error = 'Error getting address: $e';
-      selectedAddress = 'Address not found';
-      notifyListeners();
-    }
-  }
-
-  Future<void> updateLocationFromMap(LatLng location, String address) async {
-    selectedLocation = location;
-    selectedAddress = address;
-    addressController.text = address;
+  void setLoading(bool value) {
+    isLoading = value;
     notifyListeners();
   }
 
-  void setStoreLocation(double lat, double lng) {
-    storeLat = lat;
-    storeLng = lng;
-    notifyListeners();
-  }
-
-  /// Save the entire order (single product or multiple items)
-  Future<bool> saveOrder({
-    required List<Map<String, dynamic>> items,
-    required double deliveryFee,
-    required String deliveryAddress,
-    required double customerLat,
-    required double customerLng,
-  }) async {
-    try {
-      isLoading = true;
-      error = null;
-      notifyListeners();
-
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) {
-        throw Exception('User not authenticated');
-      }
-
-      final firestoreService = FirestoreService();
-      final orderDate = DateTime.now();
-      final orderNumber = 'ORD-${DateTime.now().millisecondsSinceEpoch}';
-
-      if (items.length == 1) {
-        // Single product order
-        await _saveSingleProductOrder(
-          firestoreService,
-          items.first,
-          deliveryFee,
-          deliveryAddress,
-          customerLat,
-          customerLng,
-          orderNumber,
-          orderDate,
-          user.uid,
-        );
-      } else {
-        // Multiple items order
-        await _saveMultipleItemsOrder(
-          firestoreService,
-          items,
-          deliveryFee,
-          deliveryAddress,
-          customerLat,
-          customerLng,
-          orderNumber,
-          orderDate,
-          user.uid,
-        );
-      }
-
-      isLoading = false;
-      notifyListeners();
-      return true;
-    } catch (e) {
-      AppLogger.debug('Error saving order: $e');
-      error = 'Failed to save order: ${e.toString()}';
-      isLoading = false;
-      notifyListeners();
+  /// Validate user authentication
+  bool validateUserAuthentication() {
+    final userId = SupabaseClientManager().userId;
+    if (userId == null || userId.isEmpty) {
+      setError('User not authenticated');
       return false;
     }
+    return true;
   }
 
-  /// Save single product order
-  Future<void> _saveSingleProductOrder(
-    FirestoreService firestoreService,
-    Map<String, dynamic> product,
-    double deliveryFee,
-    String deliveryAddress,
-    double customerLat,
-    double customerLng,
-    String orderNumber,
-    DateTime orderDate,
-    String userId,
-  ) async {
-    final productPrice = double.tryParse(product['productPrice']?.toString() ??
-            product['price']?.toString() ??
-            '0') ??
-        0.0;
-    final totalAmount = productPrice + deliveryFee;
+  /// Process checkout
+  Future<bool> processCheckout({
+    required String orderId,
+    required double totalAmount,
+    required String address,
+  }) async {
+    try {
+      setLoading(true);
+      setError(null);
 
-    final orderData = DeliveryModel(
-      name: product['productName'] ?? product['name'] ?? '',
-      city: product['city'] ?? 'Cairo',
-      store: product['storeName'] ?? 'Unknown Store',
-      description: product['description'] ?? '',
-      price: totalAmount,
-      photoUrl: product['productPhotoUrl'] ?? product['photoUrl'] ?? '',
-      storephotoUrl: product['storephotoUrl'] ?? '',
-      productType: product['productType'] ?? '',
-      storeId: product['storeId'] ?? '',
-      productId: product['productId'] ?? '',
-      storeLat: product['latitude'] ?? 0.0,
-      storeLng: product['longitude'] ?? 0.0,
-      userName: nameController.text,
-      userPhone: phoneController.text,
-      useraddress: deliveryAddress,
-      userLat: customerLat,
-      userLgn: customerLng,
-      pickUp: false,
-      dropOff: false,
-      orderStatus: 'Pending',
-      orderNumber: orderNumber,
-      isOrderPlaced: true,
-      orderDate: orderDate,
-    );
+      if (!validateUserAuthentication()) {
+        return false;
+      }
 
-    // Save to multiple collections
-    await Future.wait([
-      firestoreService.setDelivery(orderData),
-      firestoreService.storeOrders(orderData, product['storeId'] ?? ''),
-      firestoreService.userOrders(orderData),
-    ]);
-  }
+      if (orderId.trim().isEmpty) {
+        setError('Order information is missing');
+        return false;
+      }
 
-  /// Save multiple items order
-  Future<void> _saveMultipleItemsOrder(
-    FirestoreService firestoreService,
-    List<Map<String, dynamic>> items,
-    double deliveryFee,
-    String deliveryAddress,
-    double customerLat,
-    double customerLng,
-    String orderNumber,
-    DateTime orderDate,
-    String userId,
-  ) async {
-    // Calculate total amount
-    double totalAmount = 0.0;
-    for (var item in items) {
-      final price = double.tryParse(item['productPrice']?.toString() ??
-              item['price']?.toString() ??
-              '0') ??
-          0.0;
-      totalAmount += price;
+      if (totalAmount <= 0) {
+        setError('Order total must be greater than zero');
+        return false;
+      }
+
+      if (address.trim().isEmpty) {
+        setError('Delivery address is required');
+        return false;
+      }
+
+      AppLogger.debug(
+          'Processing checkout for order: $orderId, amount: $totalAmount');
+
+      final existingOrder = await _orderRepository.getOrderById(orderId);
+      if (existingOrder == null) {
+        setError('Order not found');
+        return false;
+      }
+
+      await _orderRepository.updateOrderDelivery(
+        orderId: orderId,
+        deliveryAddress: address.trim(),
+      );
+
+      final currentStatus = existingOrder['status']?.toString().toLowerCase();
+      if (currentStatus == null ||
+          currentStatus.isEmpty ||
+          currentStatus == 'draft') {
+        await _orderRepository.updateOrderStatus(
+          orderId: orderId,
+          newStatus: 'pending',
+        );
+      }
+
+      setLoading(false);
+      return true;
+    } catch (e) {
+      AppLogger.error('Checkout failed: $e');
+      setError('Checkout failed: ${e.toString()}');
+      setLoading(false);
+      return false;
     }
-    totalAmount += deliveryFee;
-
-    // Create order items
-    final orderItems = items
-        .map((item) => OrderItem(
-              productId: item['productId'] ?? '',
-              productName: item['productName'] ?? item['name'] ?? '',
-              price: double.tryParse(item['productPrice']?.toString() ??
-                      item['price']?.toString() ??
-                      '0') ??
-                  0.0,
-              storeId: item['storeId'] ?? '',
-              storeName: item['storeName'] ?? '',
-              photoUrl: item['productPhotoUrl'] ?? item['photoUrl'] ?? '',
-              description: item['description'] ?? '',
-              productType: item['productType'] ?? '',
-              storephotoUrl: item['storephotoUrl'] ?? '',
-              storeLat: item['latitude'] ?? 0.0,
-              storeLng: item['longitude'] ?? 0.0,
-            ))
-        .toList();
-
-    // Create multi-product order
-    final multiOrder = DeliveryModel.multiProduct(
-      items: orderItems,
-      userName: nameController.text,
-      userPhone: phoneController.text,
-      useraddress: deliveryAddress,
-      userLat: customerLat,
-      userLgn: customerLng,
-      city: 'Cairo',
-      pickUp: false,
-      dropOff: false,
-      orderStatus: 'Pending',
-      orderDate: orderDate,
-      orderNumber: orderNumber,
-    );
-
-    // Save multi-product order
-    await firestoreService.placeMultiOrder(multiOrder);
-  }
-
-  /// Clear form data after successful order
-  void clearForm() {
-    nameController.clear();
-    phoneController.clear();
-    addressController.clear();
-    cardNumberController.clear();
-    expiryDateController.clear();
-    cvcController.clear();
-    selectedAddress = '';
-    selectedLocation = null;
-    error = null;
-    notifyListeners();
   }
 
   @override

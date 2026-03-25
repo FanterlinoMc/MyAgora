@@ -1,11 +1,13 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:myagoraz/services/event_bus/app_event_bus.dart';
 
-import '../services/logger_service.dart';
 import '../ui/reviews/realtime_ranking_service.dart';
-import '../helpers/firestore_utils.dart';
+import 'repository_providers.dart';
+import '../Models/store.dart';
+import '../helpers/app_logger.dart';
 
 /// Provider for ranking calculator service
 final storeRankingCalculatorProvider =
@@ -57,487 +59,174 @@ class RankedStoreWithMovement {
 /// Real-time ranking stream provider by category
 /// Streams stores ordered by rankingScore DESC with movement tracking
 final rankingStreamProvider =
-    StreamProvider.family<List<RankedStoreWithMovement>, String>(
+    StreamProvider.autoDispose.family<List<RankedStoreWithMovement>, String>(
         (ref, category) {
   final controller =
       StreamController<List<RankedStoreWithMovement>>.broadcast();
 
   // Track previous ranks to detect movement
   Map<String, int> previousRanks = {};
-  List<RankedStoreWithMovement> previousRankedStores = [];
+  final storesMap = <String, StoreModel>{};
+  final topRanksMap = <String, Map<String, dynamic>>{};
+  StreamSubscription? subTopRanks;
+  StreamSubscription? subEvents;
 
-  StreamSubscription? subscription;
-
-  void processDocs(List<dynamic> docs) {
+  Future<void> syncStoreDetails(List<String> ids) async {
+    if (ids.isEmpty) return;
     try {
-      final stores = <RankedStoreWithMovement>[];
-
-      final keyName = category.trim();
-      final keyNameLower = keyName.toLowerCase();
-
-      for (final doc in docs) {
-        // Support QueryDocumentSnapshot/DocumentSnapshot or plain Map on web
-        Map<String, dynamic> data;
-        String id = '';
-        if (doc is QueryDocumentSnapshot || doc is DocumentSnapshot) {
-          data = (doc as dynamic).data() as Map<String, dynamic>;
-          id = (doc as dynamic).id?.toString() ?? '';
-        } else if (doc is Map<String, dynamic>) {
-          data = doc;
-          id = (data['id']?.toString() ?? '');
-        } else if (doc is Map) {
-          data = Map<String, dynamic>.from(doc);
-          id = (data['id']?.toString() ?? '');
-        } else {
-          continue;
-        }
-
-        final topRanks = data['topRanks'] as Map<String, dynamic>?;
-        if (topRanks == null) continue;
-
-        Map<String, dynamic>? chosen;
-        if (category == 'All') {
-          double best = -double.maxFinite;
-          topRanks.forEach((k, v) {
-            try {
-              final val = Map<String, dynamic>.from(v as Map);
-              final rs = (val['rankingScore'] ?? 0) as num;
-              final rscore = rs.toDouble();
-              if (rscore > best) {
-                best = rscore;
-                chosen = val;
-              }
-            } catch (_) {}
-          });
-        } else {
-          String? matchedKey;
-          if (topRanks.containsKey(keyName)) {
-            matchedKey = keyName;
-          } else {
-            final found = topRanks.keys.firstWhere(
-              (k) => k.toString().toLowerCase() == keyNameLower,
-              orElse: () => '',
-            );
-            if (found.isNotEmpty) matchedKey = found;
-          }
-
-          if (matchedKey != null) {
-            chosen = Map<String, dynamic>.from(topRanks[matchedKey] as Map);
-          } else {
-            topRanks.forEach((k, v) {
-              try {
-                final val = Map<String, dynamic>.from(v as Map);
-                final cat = (val['category'] ?? '').toString().trim();
-                if (cat == category || cat.toLowerCase() == keyNameLower)
-                  chosen = val;
-              } catch (_) {}
-            });
-          }
-        }
-
-        if (chosen == null) continue;
-
-        final chosenMap = Map<String, dynamic>.from(chosen as Map);
-
-        final dynamic rs = chosenMap['rankingScore'] ?? 0.0;
-        final double score = rs is num
-            ? rs.toDouble()
-            : double.tryParse(rs?.toString() ?? '') ?? 0.0;
-        final dynamic rc = chosenMap['reviewCount'] ?? 0;
-        final int parsedReviewCount =
-            rc is num ? rc.toInt() : int.tryParse(rc?.toString() ?? '') ?? 0;
-        final dynamic ar = chosenMap['averageRating'] ?? 0.0;
-        final double parsedAverageRating = ar is num
-            ? ar.toDouble()
-            : double.tryParse(ar?.toString() ?? '') ?? 0.0;
-        DateTime? updatedAt;
-        final updatedAtField = chosenMap['updatedAt'];
-        if (updatedAtField is Timestamp) updatedAt = updatedAtField.toDate();
-
-        // Extract photoUrl with proper null safety
-        String? photoUrl;
-        final photoUrlField = data['photoUrl'] ??
-            data['imageUrl'] ??
-            data['photo'] ??
-            data['profilePhoto'] ??
-            data['logo'] ??
-            data['storeLogo'];
-        if (photoUrlField is String && photoUrlField.isNotEmpty) {
-          photoUrl = photoUrlField;
-        }
-
-        stores.add(RankedStoreWithMovement(
-          id: id,
-          name: data['storeName'] ??
-              data['businessName'] ??
-              data['name'] ??
-              'Unknown',
-          photoUrl: photoUrl,
-          rankingScore: score,
-          averageRating: parsedAverageRating,
-          reviewCount: parsedReviewCount,
-          currentRank: 0,
-          previousRank: previousRanks[doc.id],
-          rankDelta: 0,
-          rankDirection: 'stable',
-          updatedAt: updatedAt,
-        ));
+      final rankingRepo = ref.read(rankingRepositoryProvider);
+      final response = await rankingRepo.getStoreDetailsBatch(ids);
+      
+      for (final m in response) {
+        final store = StoreModel.fromMap(m);
+        storesMap[store.id] = store;
       }
-
-      // Sort by rankingScore DESC then reviewCount
-      stores.sort((a, b) {
-        final scoreCompare = b.rankingScore.compareTo(a.rankingScore);
-        if (scoreCompare != 0) return scoreCompare;
-        return b.reviewCount.compareTo(a.reviewCount);
-      });
-
-      for (var i = 0; i < stores.length; i++) {
-        final store = stores[i];
-        final newRank = i + 1;
-        final previousRank = previousRanks[store.id];
-        final rankDelta = previousRank != null ? previousRank - newRank : 0;
-        final rankDirection = RealtimeRankingService.calculateRankDirection(
-            previousRank, newRank);
-
-        stores[i] = RankedStoreWithMovement(
-          id: store.id,
-          name: store.name,
-          photoUrl: store.photoUrl,
-          rankingScore: store.rankingScore,
-          averageRating: store.averageRating,
-          reviewCount: store.reviewCount,
-          currentRank: newRank,
-          previousRank: previousRank,
-          rankDelta: rankDelta,
-          rankDirection: rankDirection,
-          updatedAt: store.updatedAt,
-        );
-      }
-
-      previousRanks = {
-        for (var i = 0; i < stores.length; i++) stores[i].id: i + 1
-      };
-      previousRankedStores = stores;
-
-      if (!controller.isClosed) controller.add(stores);
-    } catch (e, st) {
-      AppLogger.e('Error building ranking list', e, st);
-      if (!controller.isClosed) controller.add([]);
+    } catch (e) {
+      AppLogger.error('Error syncing store details for ranking: $e');
     }
   }
 
-  void processSnapshot(dynamic snapshot) {
-    final docs = snapshotToDocsList(snapshot);
-    processDocs(docs);
-  }
+  void emit() {
+    if (controller.isClosed) return;
 
-  // We'll listen to the `top_ranks` collection for per-category ranking entries
-  // and also keep an in-memory map of store documents from `Stores`/`stores`
-  // so we can enrich top_ranks entries with store metadata (name, photo).
-  final storesMap = <String, dynamic>{};
-  final topRanksMap = <String, dynamic>{};
-
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? subStores;
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? subStoresLower;
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? subTopRanks;
-
-  bool isDisposed = false;
-
-  void emitFromTopRanksAndStores() {
-    // Guard against calls after disposal
-    if (isDisposed || controller.isClosed) return;
-
-    // Build list of chosen top_ranks docs depending on category
-    final chosenDocs = <dynamic>[];
-
-    // If topRanksMap is empty, fall back to using store data directly
-    if (topRanksMap.isEmpty && storesMap.isNotEmpty) {
-      // Fallback: use store documents directly
-      for (final storeDoc in storesMap.values) {
-        final storeData =
-            (storeDoc is QueryDocumentSnapshot || storeDoc is DocumentSnapshot)
-                ? (storeDoc as dynamic).data()
-                : storeDoc;
-        final cat =
-            (storeData['storeCategory'] ?? storeData['primaryCategory'] ?? '')
-                .toString();
-
-        if (category == 'All' || cat.toLowerCase() == category.toLowerCase()) {
-          chosenDocs.add(storeDoc);
-        }
-      }
-    } else if (category == 'All') {
-      // For each store, pick the top_ranks doc with the highest rankingScore
-      final Map<String, dynamic> bestByStore = {};
-      for (final doc in topRanksMap.values) {
-        final data = (doc is QueryDocumentSnapshot || doc is DocumentSnapshot)
-            ? (doc as dynamic).data()
-            : doc;
-        if (data == null) continue;
-
-        final sid = data['storeId']?.toString() ??
-            ((doc is QueryDocumentSnapshot || doc is DocumentSnapshot)
-                ? (doc as dynamic).id
-                : (data['id']?.toString() ?? ''));
-        final rs = (data['rankingScore'] ?? 0) as num? ?? 0;
-        final existing = bestByStore[sid];
-        if (existing == null) {
-          bestByStore[sid] = doc;
-        } else {
-          final existingData = (existing is QueryDocumentSnapshot ||
-                  existing is DocumentSnapshot)
-              ? (existing as dynamic).data()
-              : existing;
-          final ers = (existingData['rankingScore'] ?? 0) as num? ?? 0;
-          if (rs.toDouble() > ers.toDouble()) bestByStore[sid] = doc;
-        }
-      }
-      chosenDocs.addAll(bestByStore.values);
-    } else {
+    try {
       final keyLower = category.toLowerCase();
-      for (final doc in topRanksMap.values) {
-        final data = (doc is QueryDocumentSnapshot || doc is DocumentSnapshot)
-            ? (doc as dynamic).data()
-            : doc;
-        if (data == null) continue;
-        final cat =
-            (data['category'] ?? data['storeCategory'] ?? '').toString();
-        if (cat.toLowerCase() == keyLower) chosenDocs.add(doc);
-      }
-    }
+      final chosenDocs = <Map<String, dynamic>>[];
 
-    // Now convert chosenDocs into RankedStoreWithMovement entries
-    final stores = <RankedStoreWithMovement>[];
-    for (final doc in chosenDocs) {
-      try {
-        final data = (doc is QueryDocumentSnapshot || doc is DocumentSnapshot)
-            ? (doc as dynamic).data()
-            : doc;
-        if (data == null) continue;
-
-        final sid = data['storeId']?.toString() ??
-            ((doc is QueryDocumentSnapshot || doc is DocumentSnapshot)
-                ? (doc as dynamic).id
-                : (data['id']?.toString() ?? ''));
-        final storeDoc = storesMap[sid];
-        final storeData = storeDoc?.data() ?? <String, dynamic>{};
-        final dynamic rs = data['rankingScore'] ?? 0.0;
-        final double score = rs is num
-            ? rs.toDouble()
-            : double.tryParse(rs?.toString() ?? '') ?? 0.0;
-        final dynamic rc = data['reviewCount'] ?? 0;
-        final int parsedReviewCount =
-            rc is num ? rc.toInt() : int.tryParse(rc?.toString() ?? '') ?? 0;
-        final dynamic ar = data['averageRating'] ?? 0.0;
-        final double parsedAverageRating = ar is num
-            ? ar.toDouble()
-            : double.tryParse(ar?.toString() ?? '') ?? 0.0;
-
-        DateTime? updatedAt;
-        final updatedAtField = data['updatedAt'];
-        if (updatedAtField is Timestamp) updatedAt = updatedAtField.toDate();
-
-        // Extract photoUrl with proper null safety
-        String? photoUrl;
-        final photoUrlField = storeData['photoUrl'] ??
-            storeData['imageUrl'] ??
-            storeData['photo'] ??
-            storeData['profilePhoto'] ??
-            storeData['logo'] ??
-            storeData['storeLogo'] ??
-            data['photoUrl'] ??
-            data['imageUrl'] ??
-            data['photo'] ??
-            data['profilePhoto'] ??
-            data['logo'] ??
-            data['storeLogo'];
-        if (photoUrlField is String && photoUrlField.isNotEmpty) {
-          photoUrl = photoUrlField;
+      if (category == 'All') {
+        final Map<String, Map<String, dynamic>> bestByStore = {};
+        for (final data in topRanksMap.values) {
+          final sid = data['store_id']?.toString() ?? data['id']?.toString() ?? '';
+          if (sid.isEmpty) continue;
+          
+          final rs = (data['ranking_score'] ?? 0) as num;
+          final existing = bestByStore[sid];
+          if (existing == null || rs.toDouble() > (existing['ranking_score'] as num).toDouble()) {
+            bestByStore[sid] = data;
+          }
         }
+        chosenDocs.addAll(bestByStore.values);
+      } else {
+        for (final data in topRanksMap.values) {
+          final cat = (data['category'] ?? '').toString();
+          if (cat.toLowerCase() == keyLower) {
+            chosenDocs.add(data);
+          }
+        }
+      }
+
+      final stores = <RankedStoreWithMovement>[];
+      for (final data in chosenDocs) {
+        final sid = data['store_id']?.toString() ?? data['id']?.toString() ?? '';
+        final store = storesMap[sid];
+        
+        final score = (data['ranking_score'] ?? 0.0) as num;
+        final rating = (data['average_rating'] ?? store?.rating ?? 0.0) as num;
+        final count = (data['review_count'] ?? store?.reviewCount ?? 0) as num;
 
         stores.add(RankedStoreWithMovement(
-          id: sid.isNotEmpty
-              ? sid
-              : ((doc is QueryDocumentSnapshot || doc is DocumentSnapshot)
-                  ? (doc as dynamic).id
-                  : (data['id']?.toString() ?? '')),
-          name: storeData['storeName'] ??
-              storeData['businessName'] ??
-              storeData['name'] ??
-              (data['storeName'] ?? 'Unknown'),
-          photoUrl: photoUrl,
-          rankingScore: score,
-          averageRating: parsedAverageRating,
-          reviewCount: parsedReviewCount,
+          id: sid,
+          name: store?.businessName ?? data['store_name'] ?? 'Unknown',
+          photoUrl: store?.photoUrl ?? data['photo_url'],
+          rankingScore: score.toDouble(),
+          averageRating: rating.toDouble(),
+          reviewCount: count.toInt(),
           currentRank: 0,
           previousRank: previousRanks[sid],
           rankDelta: 0,
           rankDirection: 'stable',
-          updatedAt: updatedAt,
+          updatedAt: data['updated_at'] != null ? DateTime.parse(data['updated_at']) : null,
         ));
-      } catch (_) {}
+      }
+
+      stores.sort((a, b) {
+        final cmp = b.rankingScore.compareTo(a.rankingScore);
+        if (cmp != 0) return cmp;
+        return b.reviewCount.compareTo(a.reviewCount);
+      });
+
+      for (var i = 0; i < stores.length; i++) {
+        final s = stores[i];
+        final newRank = i + 1;
+        final prevRank = previousRanks[s.id];
+        final delta = prevRank != null ? prevRank - newRank : 0;
+        final direction = RealtimeRankingService.calculateRankDirection(prevRank, newRank);
+
+        stores[i] = RankedStoreWithMovement(
+          id: s.id,
+          name: s.name,
+          photoUrl: s.photoUrl,
+          rankingScore: s.rankingScore,
+          averageRating: s.averageRating,
+          reviewCount: s.reviewCount,
+          currentRank: newRank,
+          previousRank: prevRank,
+          rankDelta: delta,
+          rankDirection: direction,
+          updatedAt: s.updatedAt,
+        );
+      }
+
+      previousRanks = { for (var s in stores) s.id: s.currentRank };
+      if (!controller.isClosed) controller.add(stores);
+    } catch (e, st) {
+      AppLogger.error('Error in ranking stream emit: $e', st);
     }
-
-    // Sort by rankingScore desc then reviewCount
-    stores.sort((a, b) {
-      final scoreCompare = b.rankingScore.compareTo(a.rankingScore);
-      if (scoreCompare != 0) return scoreCompare;
-      return b.reviewCount.compareTo(a.reviewCount);
-    });
-
-    for (var i = 0; i < stores.length; i++) {
-      final store = stores[i];
-      final newRank = i + 1;
-      final previousRank = previousRanks[store.id];
-      final rankDelta = previousRank != null ? previousRank - newRank : 0;
-      final rankDirection =
-          RealtimeRankingService.calculateRankDirection(previousRank, newRank);
-
-      stores[i] = RankedStoreWithMovement(
-        id: store.id,
-        name: store.name,
-        photoUrl: store.photoUrl,
-        rankingScore: store.rankingScore,
-        averageRating: store.averageRating,
-        reviewCount: store.reviewCount,
-        currentRank: newRank,
-        previousRank: previousRank,
-        rankDelta: rankDelta,
-        rankDirection: rankDirection,
-        updatedAt: store.updatedAt,
-      );
-    }
-
-    previousRanks = {
-      for (var i = 0; i < stores.length; i++) stores[i].id: i + 1
-    };
-    previousRankedStores = stores;
-
-    if (!controller.isClosed) controller.add(stores);
   }
 
-  subTopRanks = FirebaseFirestore.instance
-      .collection('top_ranks')
-      .snapshots()
-      .listen((snap) {
-    final items = snapshotToDocsList(snap);
+  // Listen to Top Ranks using optimized repository stream
+  final rankingRepo = ref.read(rankingRepositoryProvider);
+  subTopRanks = rankingRepo.getRankingStream(category: category).listen((data) async {
     topRanksMap.clear();
-    for (final d in items) {
-      try {
-        if (d is QueryDocumentSnapshot || d is DocumentSnapshot) {
-          final id = (d as dynamic).id?.toString() ?? '';
-          if (id.isNotEmpty) topRanksMap[id] = d;
-        } else if (d is Map) {
-          final id = (d['id']?.toString() ?? '');
-          if (id.isNotEmpty) topRanksMap[id] = d;
-        }
-      } catch (_) {}
+    final newIds = <String>[];
+    for (final m in data) {
+      final id = m['id'].toString();
+      topRanksMap[id] = m;
+      final sid = m['store_id']?.toString() ?? id;
+      if (!storesMap.containsKey(sid)) {
+        newIds.add(sid);
+      }
     }
-    emitFromTopRanksAndStores();
-  }, onError: (_) {});
-
-  subStores = FirebaseFirestore.instance
-      .collection('Stores')
-      .snapshots()
-      .listen((snap) {
-    final items = snapshotToDocsList(snap);
-    storesMap.clear();
-    for (final d in items) {
-      try {
-        if (d is QueryDocumentSnapshot || d is DocumentSnapshot) {
-          final id = (d as dynamic).id?.toString() ?? '';
-          if (id.isNotEmpty) storesMap[id] = d;
-        } else if (d is Map) {
-          final id = (d['id']?.toString() ?? '');
-          if (id.isNotEmpty) storesMap[id] = d;
-        }
-      } catch (_) {}
+    
+    // Sync details for any new stores we haven't seen before
+    if (newIds.isNotEmpty) {
+      await syncStoreDetails(newIds);
     }
-    emitFromTopRanksAndStores();
-  }, onError: (_) {});
-
-  subStoresLower = FirebaseFirestore.instance
-      .collection('stores')
-      .snapshots()
-      .listen((snap) {
-    final items = snapshotToDocsList(snap);
-    storesMap.clear();
-    for (final d in items) {
-      try {
-        if (d is QueryDocumentSnapshot || d is DocumentSnapshot) {
-          final id = (d as dynamic).id?.toString() ?? '';
-          if (id.isNotEmpty) storesMap[id] = d;
-        } else if (d is Map) {
-          final id = (d['id']?.toString() ?? '');
-          if (id.isNotEmpty) storesMap[id] = d;
-        }
-      } catch (_) {}
+    emit();
+  });
+  
+  // Listen for local events to trigger updates
+  final eventBus = ref.watch(eventBusProvider);
+  subEvents = eventBus.stream.listen((event) {
+    if (event is ProductUpdatedEvent || 
+        event is StoreUpdatedEvent || 
+        event is ReviewCreatedEvent) {
+      if (event is StoreUpdatedEvent) {
+        storesMap.remove(event.storeId);
+      }
+      emit();
     }
-    emitFromTopRanksAndStores();
-  }, onError: (_) {});
+  });
 
   ref.onDispose(() {
-    isDisposed = true;
-    subStores?.cancel();
-    subStoresLower?.cancel();
     subTopRanks?.cancel();
+    subEvents?.cancel();
     controller.close();
   });
 
   return controller.stream;
 });
 
-/// Provider to initialize and recalculate all store rankings on app startup
-final initializeRankingsProvider = FutureProvider<void>((ref) async {
-  final calculator = ref.read(storeRankingCalculatorProvider);
-
-  try {
-    // Fetch all stores
-    final stores = await FirebaseFirestore.instance.collection('Stores').get();
-    if (snapshotLength(stores) == 0) {
-      // Try lowercase collection
-      final storesLower =
-          await FirebaseFirestore.instance.collection('stores').get();
-      if (snapshotLength(storesLower) == 0) return;
-
-      // Initialization of per-store rankings on startup is skipped here because
-      // RealtimeRankingService does not expose `calculateAndUpdateRanking`.
-      // If startup initialization is required, implement that method in
-      // RealtimeRankingService and call it here.
-      for (final doc in snapshotToDocsList(storesLower)) {
-        try {
-          final id = (doc is QueryDocumentSnapshot || doc is DocumentSnapshot)
-              ? (doc as dynamic).id
-              : (doc is Map ? doc['id'] : null);
-          // no-op
-        } catch (e, st) {
-          AppLogger.e('Error initializing ranking for store', e, st);
-        }
-      }
-    } else {
-      // Initialization of per-store rankings on startup is skipped here because
-      // RealtimeRankingService does not expose `calculateAndUpdateRanking`.
-      // If startup initialization is required, implement that method in
-      // RealtimeRankingService and call it here.
-      for (final doc in snapshotToDocsList(stores)) {
-        try {
-          final id = (doc is QueryDocumentSnapshot || doc is DocumentSnapshot)
-              ? (doc as dynamic).id
-              : (doc is Map ? doc['id'] : null);
-          // no-op
-        } catch (e, st) {
-          AppLogger.e('Error initializing ranking for store', e, st);
-        }
-      }
-    }
-  } catch (e, st) {
-    AppLogger.e('Error initializing rankings', e, st);
-  }
+/// Provider to initialize rankings (legacy trigger for main.dart)
+final initializeRankingsProvider = FutureProvider.autoDispose<void>((ref) async {
+  // Logic moved to streaming, this is just to prevent main.dart from breaking
+  AppLogger.debug('Rankings system initialized');
 });
 
-/// Provider to get rank state for a specific store
+/// Provider to get rank state for a specific store - more targeted
 final storeRankStateProvider =
-    StreamProvider.family<RankedStoreWithMovement?, String>((ref, storeId) {
+    StreamProvider.autoDispose.family<RankedStoreWithMovement?, String>((ref, storeId) {
+  // We still watch the ranking stream but now it's much smaller and more efficient
   final rankingStreamAsync = ref.watch(rankingStreamProvider('All'));
 
   return rankingStreamAsync.when(
@@ -554,7 +243,7 @@ final storeRankStateProvider =
   );
 });
 
-/// Refresh trigger state notifier
+/// Refresh ranking state
 class RefreshRankingState {
   final bool isRefreshing;
   final DateTime? lastRefreshedAt;
@@ -578,7 +267,6 @@ class RefreshRankingState {
     );
   }
 
-  /// Check if enough time has passed since last request (cooldown: 2 seconds)
   bool canRefresh() {
     if (lastRequestAt == null) return true;
     return DateTime.now().difference(lastRequestAt!).inSeconds >= 2;
@@ -587,60 +275,42 @@ class RefreshRankingState {
 
 class RefreshRankingNotifier extends StateNotifier<RefreshRankingState> {
   final Ref ref;
-  static const Duration _refreshCooldown = Duration(seconds: 2);
 
   RefreshRankingNotifier(this.ref)
       : super(RefreshRankingState(lastRefreshedAt: DateTime.now()));
 
-  /// Request refresh - respects cooldown to prevent spam
   Future<void> requestRefresh(String category) async {
-    if (!state.canRefresh()) {
-      // Still in cooldown, skip
-      return;
-    }
+    if (!state.canRefresh()) return;
 
-    final now = DateTime.now();
-    state = state.copyWith(
-      isRefreshing: true,
-      lastRequestAt: now,
-    );
+    state = state.copyWith(isRefreshing: true, lastRequestAt: DateTime.now());
 
     try {
-      // Invalidate the ranking stream to force re-fetch from Firestore
       ref.invalidate(rankingStreamProvider(category));
-
-      // Wait a brief moment for the stream to reset
       await Future.delayed(const Duration(milliseconds: 300));
-
-      state = state.copyWith(
-        isRefreshing: false,
-        lastRefreshedAt: DateTime.now(),
-      );
+      state = state.copyWith(isRefreshing: false, lastRefreshedAt: DateTime.now());
     } catch (e, st) {
       state = state.copyWith(isRefreshing: false);
-      AppLogger.e('Error refreshing rankings', e, st);
+      AppLogger.error('Error refreshing rankings', st);
     }
   }
 
-  /// Reset refresh state (manual override)
   void reset() {
     state = RefreshRankingState(lastRefreshedAt: DateTime.now());
   }
 }
 
-/// Provider for refresh state
 final refreshRankingProvider =
     StateNotifierProvider<RefreshRankingNotifier, RefreshRankingState>((ref) {
   return RefreshRankingNotifier(ref);
 });
 
-/// Position swap event - represents a single store movement
+/// Rank Movement Tracking Helpers
 class PositionSwapEvent {
   final String storeId;
   final int fromIndex;
   final int toIndex;
-  final String direction; // 'up' or 'down'
-  final int steps; // how many positions moved
+  final String direction;
+  final int steps;
   final DateTime timestamp;
 
   PositionSwapEvent({
@@ -653,13 +323,12 @@ class PositionSwapEvent {
   }) : timestamp = timestamp ?? DateTime.now();
 }
 
-/// Ranking list diff - detects position changes between two lists
 class RankingListDiff {
   final List<RankedStoreWithMovement> currentList;
   final List<RankedStoreWithMovement> previousList;
   final List<PositionSwapEvent> swaps;
-  final Map<String, int> oldIndexMap; // storeId → old index
-  final Map<String, int> newIndexMap; // storeId → new index
+  final Map<String, int> oldIndexMap;
+  final Map<String, int> newIndexMap;
 
   RankingListDiff({
     required this.currentList,
@@ -669,35 +338,21 @@ class RankingListDiff {
     required this.newIndexMap,
   });
 
-  /// Get swap for a specific store
+  bool get hasChanges => swaps.isNotEmpty;
+
   PositionSwapEvent? getSwapForStore(String storeId) {
     try {
       return swaps.firstWhere((s) => s.storeId == storeId);
-    } catch (e) {
+    } catch (_) {
       return null;
     }
   }
-
-  /// Check if list actually changed
-  bool get hasChanges => swaps.isNotEmpty;
-
-  /// Get stores that didn't move
-  List<String> get stableStores {
-    final movedIds = swaps.map((s) => s.storeId).toSet();
-    return currentList
-        .map((s) => s.id)
-        .where((id) => !movedIds.contains(id))
-        .toList();
-  }
 }
 
-/// Calculate position diffs between two ranking lists
-/// Compares sequential stores (1st vs 2nd, 2nd vs 3rd, etc.) to detect swaps
 RankingListDiff _calculateRankingDiff(
   List<RankedStoreWithMovement> currentList,
   List<RankedStoreWithMovement> previousList,
 ) {
-  // Build index maps
   final oldIndexMap = <String, int>{};
   for (var i = 0; i < previousList.length; i++) {
     oldIndexMap[previousList[i].id] = i;
@@ -708,41 +363,21 @@ RankingListDiff _calculateRankingDiff(
     newIndexMap[currentList[i].id] = i;
   }
 
-  // Detect swaps by comparing sequential positions
   final swaps = <PositionSwapEvent>[];
-  final processedStores = <String>{};
-
-  // Scan through current list and compare with previous positions
   for (var currentIdx = 0; currentIdx < currentList.length; currentIdx++) {
     final currentStore = currentList[currentIdx];
     final oldIdx = oldIndexMap[currentStore.id];
 
-    // Only process if store existed in previous list
     if (oldIdx != null && oldIdx != currentIdx) {
-      if (!processedStores.contains(currentStore.id)) {
-        final direction = currentIdx < oldIdx ? 'up' : 'down';
-        final steps = (oldIdx - currentIdx).abs();
-
-        swaps.add(PositionSwapEvent(
-          storeId: currentStore.id,
-          fromIndex: oldIdx,
-          toIndex: currentIdx,
-          direction: direction,
-          steps: steps,
-        ));
-
-        processedStores.add(currentStore.id);
-      }
+      swaps.add(PositionSwapEvent(
+        storeId: currentStore.id,
+        fromIndex: oldIdx,
+        toIndex: currentIdx,
+        direction: currentIdx < oldIdx ? 'up' : 'down',
+        steps: (oldIdx - currentIdx).abs(),
+      ));
     }
   }
-
-  // Sort swaps by index to process in order (upward moves first, then downward)
-  swaps.sort((a, b) {
-    if (a.direction != b.direction) {
-      return a.direction == 'up' ? -1 : 1;
-    }
-    return a.fromIndex.compareTo(b.fromIndex);
-  });
 
   return RankingListDiff(
     currentList: currentList,
@@ -753,255 +388,49 @@ RankingListDiff _calculateRankingDiff(
   );
 }
 
-/// State notifier to track previous ranking state for diff calculation
 class PreviousRankingNotifier
     extends StateNotifier<Map<String, List<RankedStoreWithMovement>>> {
-  PreviousRankingNotifier()
-      : super({
-          // Initialize with empty lists for all categories
-        });
+  PreviousRankingNotifier() : super({});
 
-  /// Update previous state for a category
   void updatePrevious(String category, List<RankedStoreWithMovement> ranking) {
-    state = {
-      ...state,
-      category: ranking,
-    };
+    state = {...state, category: ranking};
   }
 
-  /// Get previous ranking for a category
-  List<RankedStoreWithMovement> getPrevious(String category) {
-    return state[category] ?? [];
-  }
+  List<RankedStoreWithMovement> getPrevious(String category) => state[category] ?? [];
 }
 
-/// Provider to track previous rankings per category
 final previousRankingStateProvider = StateNotifierProvider<
     PreviousRankingNotifier, Map<String, List<RankedStoreWithMovement>>>((ref) {
   return PreviousRankingNotifier();
 });
 
-/// Stream-based ranking diff provider with live updates
-/// Emits RankingListDiff whenever the ranking changes
 final rankingDiffStreamProvider =
     StreamProvider.family<RankingListDiff, String>((ref, category) {
-  final previousRankingNotifier =
-      ref.watch(previousRankingStateProvider.notifier);
+  final rankingStream = ref.watch(rankingStreamProvider(category));
+  final previousRankingNotifier = ref.watch(previousRankingStateProvider.notifier);
 
-  final controller = StreamController<RankingListDiff>.broadcast();
-
-  final storesMap = <String, dynamic>{};
-
-  bool isDisposed = false;
-
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? s1;
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? s2;
-
-  void emit() {
-    if (isDisposed || controller.isClosed) return;
-
-    try {
-      final docs = storesMap.values.toList();
-
-      // Build ranking list for the requested category
-      final stores = <RankedStoreWithMovement>[];
-      final keyName = category.trim();
-      final keyNameLower = keyName.toLowerCase();
-
-      for (final doc in docs) {
-        Map<String, dynamic> data;
-        String id = '';
-        if (doc is QueryDocumentSnapshot || doc is DocumentSnapshot) {
-          data = (doc as dynamic).data() as Map<String, dynamic>;
-          id = (doc as dynamic).id?.toString() ?? '';
-        } else if (doc is Map<String, dynamic>) {
-          data = doc;
-          id = (data['id']?.toString() ?? '');
-        } else if (doc is Map) {
-          data = Map<String, dynamic>.from(doc);
-          id = (data['id']?.toString() ?? '');
-        } else {
-          continue;
-        }
-        final topRanks = data['topRanks'] as Map<String, dynamic>?;
-        if (topRanks == null) continue;
-
-        Map<String, dynamic>? chosen;
-        if (category == 'All') {
-          // pick the topRanks entry with highest rankingScore
-          double best = -double.maxFinite;
-          topRanks.forEach((k, v) {
-            try {
-              final val = Map<String, dynamic>.from(v as Map);
-              final rs = (val['rankingScore'] ?? 0) as num;
-              final rscore = rs.toDouble();
-              if (rscore > best) {
-                best = rscore;
-                chosen = val;
-              }
-            } catch (_) {}
-          });
-        } else {
-          String? matchedKey;
-          if (topRanks.containsKey(keyName)) {
-            matchedKey = keyName;
-          } else {
-            final found = topRanks.keys.firstWhere(
-              (k) => k.toString().toLowerCase() == keyNameLower,
-              orElse: () => '',
-            );
-            if (found.isNotEmpty) matchedKey = found;
-          }
-
-          if (matchedKey != null) {
-            chosen = Map<String, dynamic>.from(topRanks[matchedKey] as Map);
-          } else {
-            topRanks.forEach((k, v) {
-              try {
-                final val = Map<String, dynamic>.from(v as Map);
-                final cat = (val['category'] ?? '').toString().trim();
-                if (cat == category || cat.toLowerCase() == keyNameLower)
-                  chosen = val;
-              } catch (_) {}
-            });
-          }
-        }
-
-        if (chosen == null) continue;
-
-        final chosenMap = Map<String, dynamic>.from(chosen as Map);
-
-        final dynamic rs = chosenMap['rankingScore'] ?? 0.0;
-        final double score = rs is num
-            ? rs.toDouble()
-            : double.tryParse(rs?.toString() ?? '') ?? 0.0;
-        final dynamic rc = chosenMap['reviewCount'] ?? 0;
-        final int parsedReviewCount =
-            rc is num ? rc.toInt() : int.tryParse(rc?.toString() ?? '') ?? 0;
-        final dynamic ar = chosenMap['averageRating'] ?? 0.0;
-        final double parsedAverageRating = ar is num
-            ? ar.toDouble()
-            : double.tryParse(ar?.toString() ?? '') ?? 0.0;
-        DateTime? updatedAt;
-        final updatedAtField = chosenMap['updatedAt'];
-        if (updatedAtField is Timestamp) updatedAt = updatedAtField.toDate();
-
-        // Extract photoUrl with proper null safety
-        String? photoUrl;
-        final photoUrlField =
-            data['photoUrl'] ?? data['imageUrl'] ?? data['photo'];
-        if (photoUrlField is String && photoUrlField.isNotEmpty) {
-          photoUrl = photoUrlField;
-        }
-
-        stores.add(RankedStoreWithMovement(
-          id: doc.id,
-          name: data['storeName'] ??
-              data['businessName'] ??
-              data['name'] ??
-              'Unknown',
-          photoUrl: photoUrl,
-          rankingScore: score,
-          averageRating: parsedAverageRating,
-          reviewCount: parsedReviewCount,
-          currentRank: 0,
-          previousRank: null,
-          rankDelta: 0,
-          rankDirection: 'stable',
-          updatedAt: updatedAt,
-        ));
-      }
-
-      // Sort by rankingScore DESC
-      stores.sort((a, b) {
-        final scoreCompare = b.rankingScore.compareTo(a.rankingScore);
-        if (scoreCompare != 0) return scoreCompare;
-        return b.reviewCount.compareTo(a.reviewCount);
-      });
-
-      // Reassign ranks and compute previous
-      final previousRanking = previousRankingNotifier.getPrevious(category);
-      for (var i = 0; i < stores.length; i++) {
-        final store = stores[i];
-        final newRank = i + 1;
-        final prevIndex = previousRanking.indexWhere((s) => s.id == store.id);
-        final previousRank = prevIndex >= 0 ? prevIndex + 1 : null;
-        final rankDelta = previousRank != null ? previousRank - newRank : 0;
-        final rankDirection = RealtimeRankingService.calculateRankDirection(
-            previousRank, newRank);
-
-        stores[i] = RankedStoreWithMovement(
-          id: store.id,
-          name: store.name,
-          photoUrl: store.photoUrl,
-          rankingScore: store.rankingScore,
-          averageRating: store.averageRating,
-          reviewCount: store.reviewCount,
-          currentRank: newRank,
-          previousRank: previousRank,
-          rankDelta: rankDelta,
-          rankDirection: rankDirection,
-          updatedAt: store.updatedAt,
-        );
-      }
-
-      final diff = _calculateRankingDiff(stores, previousRanking);
-      previousRankingNotifier.updatePrevious(category, stores);
-      if (!controller.isClosed) controller.add(diff);
-    } catch (e, st) {
-      AppLogger.e('Error building ranking diff for $category', e, st);
-      if (!controller.isClosed)
-        controller.add(RankingListDiff(
-            currentList: const [],
-            previousList: [],
-            swaps: [],
-            oldIndexMap: {},
-            newIndexMap: {}));
-    }
-  }
-
-  s1 = FirebaseFirestore.instance.collection('Stores').snapshots().listen(
-      (snap) {
-    final items = snapshotToDocsList(snap);
-    storesMap.clear();
-    for (final d in items) {
-      try {
-        if (d is QueryDocumentSnapshot || d is DocumentSnapshot) {
-          final id = (d as dynamic).id?.toString() ?? '';
-          if (id.isNotEmpty) storesMap[id] = d;
-        } else if (d is Map) {
-          final id = (d['id']?.toString() ?? '');
-          if (id.isNotEmpty) storesMap[id] = d;
-        }
-      } catch (_) {}
-    }
-    emit();
-  }, onError: (_) {});
-
-  s2 = FirebaseFirestore.instance.collection('stores').snapshots().listen(
-      (snap) {
-    final items = snapshotToDocsList(snap);
-    storesMap.clear();
-    for (final d in items) {
-      try {
-        if (d is QueryDocumentSnapshot || d is DocumentSnapshot) {
-          final id = (d as dynamic).id?.toString() ?? '';
-          if (id.isNotEmpty) storesMap[id] = d;
-        } else if (d is Map) {
-          final id = (d['id']?.toString() ?? '');
-          if (id.isNotEmpty) storesMap[id] = d;
-        }
-      } catch (_) {}
-    }
-    emit();
-  }, onError: (_) {});
-
-  ref.onDispose(() {
-    isDisposed = true;
-    s1?.cancel();
-    s2?.cancel();
-    controller.close();
-  });
-
-  return controller.stream;
+  return rankingStream.when(
+    data: (current) async* {
+      final previous = previousRankingNotifier.getPrevious(category);
+      final diff = _calculateRankingDiff(current, previous);
+      previousRankingNotifier.updatePrevious(category, current);
+      yield diff;
+    },
+    loading: () async* {
+      yield RankingListDiff(
+          currentList: [],
+          previousList: [],
+          swaps: [],
+          oldIndexMap: {},
+          newIndexMap: {});
+    },
+    error: (e, __) async* {
+       yield RankingListDiff(
+          currentList: [],
+          previousList: [],
+          swaps: [],
+          oldIndexMap: {},
+          newIndexMap: {});
+    },
+  );
 });

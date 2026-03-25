@@ -1,22 +1,20 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../services/supabase/realtime/supabase_realtime_service.dart';
 
-import '../../../Data/fire_store_streams.dart';
+import '../../../Widgets/empty_states.dart';
+import '../../../Widgets/guidance_bar.dart';
+import '../../../Widgets/state_builders.dart';
 import '../../../Widgets/text_styles.dart';
-import '../../../helpers/app_logger.dart';
 import '../../../helpers/localization_helper.dart';
+import '../../../helpers/streams_providers.dart';
 import 'components/discovery_filters.dart';
 import 'components/product_grid.dart';
-import '../../../Widgets/state_builders.dart';
-import '../../../Widgets/empty_states.dart';
-import '../../../helpers/error_mapper.dart';
-import '../../../helpers/streams_providers.dart';
-import '../../../Widgets/guidance_bar.dart';
 
 class DiscoveryPage extends ConsumerStatefulWidget {
   const DiscoveryPage({super.key});
@@ -111,45 +109,18 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
 
               // Products
               Expanded(
-                child: AsyncValueBuilder<
-                    List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
+                child: AsyncValueBuilder<List<Map<String, dynamic>>>(
                   value: productsAsync,
-                  data: (docs) {
-                    if (docs.isEmpty) {
-                      return Center(
-                        child: EmptyStates.noFeedPosts(context),
-                      );
+                  data: (items) {
+                    if (items.isEmpty) {
+                      return Center(child: EmptyStates.noProducts(context, false));
                     }
 
-                    // Apply client-side search filtering (case-insensitive substring match)
-                    final query = searchQuery.toLowerCase();
-                    final filteredDocs = docs.where((doc) {
-                      try {
-                        final data = doc.data();
-                        final name =
-                            (data['name'] ?? '').toString().toLowerCase();
-                        return name.contains(query);
-                      } catch (_) {
-                        return false;
-                      }
-                    }).toList();
-                    if (filteredDocs.isEmpty) {
-                      return Center(
-                        child: EmptyStates.noFeedPosts(context),
-                      );
-                    }
-
-                    return ProductGrid(
-                      products: filteredDocs,
-                      ref: ref,
-                      priceRange: ref.watch(discoveryPriceRangeProvider),
-                      selectedLocation: ref.watch(discoveryLocationProvider),
-                      selectedSort: ref.watch(discoverySortProvider),
-                      selectedCategory: ref.watch(discoveryCategoryProvider),
-                    );
+                    return ProductGrid(products: items);
                   },
-                  error: (error, stack) => EmptyStates.noFeedPosts(
+                  error: (error, stack) => EmptyStates.noProducts(
                     context,
+                    false,
                     onRetry: () => ref.refresh(discoveryProductsStreamProvider),
                   ),
                 ),
@@ -189,8 +160,13 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
           color: colorScheme.primary,
           size: isSmallScreen ? 20 : 24,
         ),
-        suffixIcon: _searchController.text.isNotEmpty
-            ? IconButton(
+        suffixIcon: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // REAL-TIME INDICATOR
+            _buildRealtimeStatus(colorScheme),
+            if (_searchController.text.isNotEmpty)
+              IconButton(
                 icon: Icon(
                   Icons.clear,
                   color: colorScheme.onSurfaceVariant,
@@ -199,8 +175,9 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
                 onPressed: _clearSearch,
                 padding: EdgeInsets.all(isSmallScreen ? 8 : 12),
                 constraints: const BoxConstraints(),
-              )
-            : null,
+              ),
+          ],
+        ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(isSmallScreen ? 10 : 12),
           borderSide: BorderSide(color: colorScheme.outline),
@@ -293,6 +270,137 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
     return EmptyStates.noSearchResults(
       context,
       query: searchQuery.isNotEmpty ? searchQuery : null,
+    );
+  }
+
+  Widget _buildRealtimeStatus(ColorScheme colorScheme) {
+    final statusAsync = ref.watch(realtimeStatusProvider);
+    
+    return statusAsync.when(
+      data: (status) {
+        Color statusColor;
+        String label;
+        bool pulse;
+
+        if (status == RealtimeSubscribeStatus.subscribed) {
+          statusColor = colorScheme.primary;
+          label = 'LIVE';
+          pulse = true;
+        } else {
+          statusColor = colorScheme.error;
+          label = 'OFFLINE';
+          pulse = false;
+        }
+
+        return Container(
+          margin: const EdgeInsets.only(right: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: statusColor.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: statusColor.withOpacity(0.2)),
+          ),
+          child: Row(
+            children: [
+              if (pulse) _LivePulseDot(color: statusColor)
+              else Container(width: 6, height: 6, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  color: statusColor,
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+      loading: () => Container(
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: Colors.orange.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: const Text('...', style: TextStyle(fontSize: 9)),
+      ),
+      error: (_, __) => const SizedBox.shrink(),
+    );
+  }
+
+  Map<String, dynamic> _docData(dynamic raw) {
+    if (raw == null) return <String, dynamic>{};
+    if (raw is Map<String, dynamic>) return raw;
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    try {
+      final dyn = raw as dynamic;
+      final data = dyn.data();
+      if (data is Map<String, dynamic>) return data;
+      if (data is Map) return Map<String, dynamic>.from(data);
+    } catch (_) {}
+    try {
+      final dyn = raw as dynamic;
+      final maybe = dyn.toMap?.call();
+      if (maybe is Map<String, dynamic>) return maybe;
+    } catch (_) {}
+    return <String, dynamic>{};
+  }
+}
+
+class _LivePulseDot extends StatefulWidget {
+  final Color color;
+  const _LivePulseDot({required this.color});
+
+  @override
+  State<_LivePulseDot> createState() => _LivePulseDotState();
+}
+
+class _LivePulseDotState extends State<_LivePulseDot>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _animation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration: const Duration(seconds: 2),
+      vsync: this,
+    )..repeat(reverse: true);
+    _animation = Tween<double>(begin: 0.4, end: 1.0).animate(CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeInOut,
+    ));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _animation,
+      child: Container(
+        width: 6,
+        height: 6,
+        decoration: BoxDecoration(
+          color: widget.color,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: widget.color.withOpacity(0.4),
+              blurRadius: 4,
+              spreadRadius: 2,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -1,17 +1,18 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../Widgets/text_styles.dart';
-import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/router.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../pages/profile/product_row.dart';
+import '../../../providers/favorites_provider.dart';
 
 import '../../../Widgets/empty_states.dart';
 import '../../../Widgets/state_builders.dart';
 import '../../../helpers/error_mapper.dart';
+import '../../../helpers/media_url_resolver.dart';
 
 class FavoritePage extends ConsumerWidget {
   const FavoritePage({super.key});
@@ -109,21 +110,20 @@ class _FavoriteCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final data = doc.data();
-    final photoUrl = (data['photoUrl'] ?? '').toString();
-    final name = (data['name'] ?? '').toString();
+    final photoUrl = resolveMediaUrl(
+      data['photoUrl'] ?? data['photo_url'] ?? '',
+      bucketCandidates: productImageBuckets,
+    );
+    final name = (data['name'] ?? data['title'] ?? '').toString();
     final price = data['price'];
-    final storeId = (data['storeId'] ?? '').toString();
-    final productId = (data['productId'] ?? '').toString();
+    final storeId = (data['storeId'] ?? data['store_id'] ?? '').toString();
+    final productId = (data['productId'] ?? data['id'] ?? '').toString();
     final theme = Theme.of(context);
 
     return InkWell(
       onTap: () {
-        final router = ref.read(cacheState);
-        router.chanageCollectionName(storeId);
-        router.chanageDocId(productId);
-        router.routeSates();
         if (context.mounted) {
-          context.push('/DetaliPage');
+          context.push('/product/$productId?storeId=$storeId');
         }
       },
       child: Padding(
@@ -179,7 +179,7 @@ class _FavoriteCard extends ConsumerWidget {
                             userId: userId,
                             productId: productId,
                             name: name,
-                            price: price ?? 0,
+                            price: (price as num?)?.toDouble() ?? 0.0,
                             photoUrl: photoUrl,
                             storeId: storeId,
                           );
@@ -202,18 +202,20 @@ class _FavoriteStoreCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final data = doc.data();
-    final photoUrl = (data['photoUrl'] ?? '').toString();
-    final businessName = (data['businessName'] ?? '').toString();
-    final storeId = (data['storeId'] ?? '').toString();
+    final photoUrl = resolveMediaUrl(
+      data['photoUrl'] ?? data['photo_url'] ?? '',
+      bucketCandidates: storeImageBuckets,
+    );
+    final businessName =
+        (data['businessName'] ?? data['business_name'] ?? '').toString();
+    final storeId =
+        (data['storeId'] ?? data['id'] ?? data['owner_id'] ?? '').toString();
     final theme = Theme.of(context);
 
     return InkWell(
       onTap: () {
-        final router = ref.read(cacheState);
-        router.chanageRandomString(storeId);
-        router.routeSates();
         if (context.mounted) {
-          context.push('/ProfileView');
+          context.push(profileLocation(storeId));
         }
       },
       child: Padding(
@@ -269,7 +271,7 @@ class _FavoriteStoreCard extends ConsumerWidget {
                     if (userId != null) {
                       ref.read(favoritesProvider).toggleStore(
                             userId: userId,
-                            storeData: data,
+                            storeId: storeId,
                           );
                     }
                   },

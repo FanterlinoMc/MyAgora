@@ -1,251 +1,38 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import 'dart:convert';
+import 'dart:async';
+
+import 'package:firebase_messaging/firebase_messaging.dart'
+    show FirebaseMessaging, RemoteMessage;
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../Data/notification_service.dart';
+import '../Data/local_notification_service.dart';
 import '../Models/notification_model.dart';
-
-// Notification service provider
-final notificationServiceProvider = Provider<NotificationService>((ref) {
-  return NotificationService();
-});
-
-// Current user provider
-final currentUserProvider = StreamProvider<User?>((ref) {
-  return FirebaseAuth.instance.authStateChanges();
-});
-
-// Notifications for current user
-final userNotificationsProvider =
-    StreamProvider<List<NotificationModel>>((ref) {
-  final userAsync = ref.watch(currentUserProvider);
-  return userAsync.when(
-    data: (user) {
-      if (user == null) return Stream.value([]);
-      return NotificationService().getNotificationsStream(user.uid);
-    },
-    loading: () => Stream.value([]),
-    error: (_, __) => Stream.value([]),
-  );
-});
-
-// Unread notifications count for current user
-final unreadNotificationsCountProvider = StreamProvider<int>((ref) {
-  final userAsync = ref.watch(currentUserProvider);
-  return userAsync.when(
-    data: (user) {
-      if (user == null) return Stream.value(0);
-      return NotificationService().getUnreadCountStream(user.uid);
-    },
-    loading: () => Stream.value(0),
-    error: (_, __) => Stream.value(0),
-  );
-});
-
-// Notification settings for current user
-final notificationSettingsProvider =
-    StateNotifierProvider<NotificationSettingsNotifier, NotificationSettings?>(
-        (ref) {
-  return NotificationSettingsNotifier();
-});
-
-// Notification actions provider
-final notificationActionsProvider = Provider<NotificationActions>((ref) {
-  final notificationService = ref.watch(notificationServiceProvider);
-  return NotificationActions(notificationService);
-});
-
-class NotificationActions {
-  final NotificationService _notificationService;
-
-  NotificationActions(this._notificationService);
-
-  Future<void> markAsRead(String notificationId) async {
-    await _notificationService.markNotificationAsRead(notificationId);
-  }
-
-  Future<void> markAllAsRead(String userId) async {
-    await _notificationService.markAllNotificationsAsRead(userId);
-  }
-
-  Future<void> deleteNotification(String notificationId) async {
-    await _notificationService.deleteNotification(notificationId);
-  }
-
-  Future<void> sendNewOrderNotification({
-    required String storeOwnerId,
-    required String orderId,
-    required String customerName,
-    required String productSummary,
-  }) async {
-    // Note: This method will need to be updated to accept WidgetRef for localization
-    // For now, using fallback English text
-    await _notificationService.sendNotification(
-      recipientId: storeOwnerId,
-      title: 'New Order Received',
-      body: 'Order from $customerName: $productSummary',
-      type: NotificationType.newOrder,
-      data: {
-        'type': 'newOrder',
-        'orderId': orderId,
-        'customerName': customerName,
-        'productSummary': productSummary,
-      },
-    );
-  }
-
-  Future<void> sendNewMessageNotification({
-    required String recipientId,
-    required String senderId,
-    required String senderName,
-    required String messageSnippet,
-    required String messageId,
-  }) async {
-    // Note: This method will need to be updated to accept WidgetRef for localization
-    // For now, using fallback English text
-    await _notificationService.sendNotification(
-      recipientId: recipientId,
-      title: 'New message from $senderName',
-      body: messageSnippet,
-      type: NotificationType.newMessage,
-      data: {
-        'type': 'newMessage',
-        'senderId': senderId,
-        'senderName': senderName,
-        'messageSnippet': messageSnippet,
-        'messageId': messageId,
-      },
-    );
-  }
-
-  Future<void> sendOrderStatusUpdateNotification({
-    required String customerId,
-    required String orderId,
-    required String status,
-    required String storeName,
-  }) async {
-    // Note: This method will need to be updated to accept WidgetRef for localization
-    // For now, using fallback English text
-    await _notificationService.sendNotification(
-      recipientId: customerId,
-      title: 'Order Status Updated',
-      body: 'Your order #$orderId from $storeName is now $status',
-      type: NotificationType.orderStatusUpdate,
-      data: {
-        'type': 'orderStatusUpdate',
-        'orderId': orderId,
-        'status': status,
-        'storeName': storeName,
-      },
-    );
-  }
-
-  Future<void> sendDailySummaryNotification({
-    required String storeOwnerId,
-    required int totalOrders,
-    required int totalMessages,
-  }) async {
-    // Note: This method will need to be updated to accept WidgetRef for localization
-    // For now, using fallback English text
-    await _notificationService.sendNotification(
-      recipientId: storeOwnerId,
-      title: 'Daily Summary',
-      body:
-          'You received $totalOrders new orders and $totalMessages new messages today',
-      type: NotificationType.dailySummary,
-      data: {
-        'type': 'dailySummary',
-        'totalOrders': totalOrders,
-        'totalMessages': totalMessages,
-      },
-    );
-  }
-
-  Future<void> sendProductOutOfStockNotification({
-    required String storeOwnerId,
-    required String productName,
-    required String productId,
-  }) async {
-    await _notificationService.sendNotification(
-      recipientId: storeOwnerId,
-      title: 'Product Out of Stock',
-      body: '$productName is now out of stock',
-      type: NotificationType.orderStatusUpdate, // Reusing existing type
-      data: {
-        'type': 'productOutOfStock',
-        'productId': productId,
-        'productName': productName,
-      },
-    );
-  }
-
-  Future<void> sendLowStockNotification({
-    required String storeOwnerId,
-    required String productName,
-    required String productId,
-    required int currentStock,
-    required int threshold,
-  }) async {
-    await _notificationService.sendNotification(
-      recipientId: storeOwnerId,
-      title: 'Low Stock Alert',
-      body:
-          '$productName is running low ($currentStock remaining, threshold: $threshold)',
-      type: NotificationType.orderStatusUpdate, // Reusing existing type
-      data: {
-        'type': 'lowStock',
-        'productId': productId,
-        'productName': productName,
-        'currentStock': currentStock,
-        'threshold': threshold,
-      },
-    );
-  }
-
-  Future<void> sendDeliveryUpdateNotification({
-    required String customerId,
-    required String orderId,
-    required String status,
-    required String? estimatedDelivery,
-  }) async {
-    String body = 'Your order #$orderId delivery status: $status';
-    if (estimatedDelivery != null) {
-      body += ' (Estimated: $estimatedDelivery)';
-    }
-
-    await _notificationService.sendNotification(
-      recipientId: customerId,
-      title: 'Delivery Update',
-      body: body,
-      type: NotificationType.orderStatusUpdate,
-      data: {
-        'type': 'deliveryUpdate',
-        'orderId': orderId,
-        'status': status,
-        'estimatedDelivery': estimatedDelivery,
-      },
-    );
-  }
-}
-
-// Notification filters provider
-final notificationFiltersProvider =
-    StateNotifierProvider<NotificationFiltersNotifier, NotificationFilters>(
-        (ref) {
-  return NotificationFiltersNotifier();
-});
+import '../helpers/app_logger.dart';
+import '../helpers/router.dart';
+import '../helpers/streams_providers.dart';
+import '../providers/onboarding_providers.dart';
+import '../services/event_bus/app_event_bus.dart'
+    show NotificationReceivedEvent, eventBusProvider;
+import '../services/supabase/database/repositories/notification_repository.dart';
+import 'auth_provider.dart';
+import 'repository_providers.dart';
 
 class NotificationFilters {
   final bool showNewOrders;
   final bool showNewMessages;
   final bool showOrderStatusUpdates;
   final bool showDailySummaries;
+  final bool showGeneralNotifications;
   final bool showReadNotifications;
 
-  NotificationFilters({
+  const NotificationFilters({
     this.showNewOrders = true,
     this.showNewMessages = true,
     this.showOrderStatusUpdates = true,
     this.showDailySummaries = true,
+    this.showGeneralNotifications = true,
     this.showReadNotifications = true,
   });
 
@@ -254,6 +41,7 @@ class NotificationFilters {
     bool? showNewMessages,
     bool? showOrderStatusUpdates,
     bool? showDailySummaries,
+    bool? showGeneralNotifications,
     bool? showReadNotifications,
   }) {
     return NotificationFilters(
@@ -262,6 +50,8 @@ class NotificationFilters {
       showOrderStatusUpdates:
           showOrderStatusUpdates ?? this.showOrderStatusUpdates,
       showDailySummaries: showDailySummaries ?? this.showDailySummaries,
+      showGeneralNotifications:
+          showGeneralNotifications ?? this.showGeneralNotifications,
       showReadNotifications:
           showReadNotifications ?? this.showReadNotifications,
     );
@@ -269,251 +59,1440 @@ class NotificationFilters {
 }
 
 class NotificationFiltersNotifier extends StateNotifier<NotificationFilters> {
-  NotificationFiltersNotifier() : super(NotificationFilters());
+  NotificationFiltersNotifier() : super(const NotificationFilters());
 
-  void toggleNewOrders(bool value) {
-    state = state.copyWith(showNewOrders: value);
-  }
-
-  void toggleNewMessages(bool value) {
-    state = state.copyWith(showNewMessages: value);
-  }
-
-  void toggleOrderStatusUpdates(bool value) {
-    state = state.copyWith(showOrderStatusUpdates: value);
-  }
-
-  void toggleDailySummaries(bool value) {
-    state = state.copyWith(showDailySummaries: value);
-  }
-
-  void toggleReadNotifications(bool value) {
-    state = state.copyWith(showReadNotifications: value);
-  }
-
-  void resetFilters() {
-    state = NotificationFilters();
-  }
+  void toggleNewOrders(bool value) =>
+      state = state.copyWith(showNewOrders: value);
+  void toggleNewMessages(bool value) =>
+      state = state.copyWith(showNewMessages: value);
+  void toggleOrderStatusUpdates(bool value) =>
+      state = state.copyWith(showOrderStatusUpdates: value);
+  void toggleDailySummaries(bool value) =>
+      state = state.copyWith(showDailySummaries: value);
+  void toggleGeneralNotifications(bool value) =>
+      state = state.copyWith(showGeneralNotifications: value);
+  void toggleReadNotifications(bool value) =>
+      state = state.copyWith(showReadNotifications: value);
+  void resetFilters() => state = const NotificationFilters();
 }
 
-// Filtered notifications provider
-final filteredNotificationsProvider =
-    Provider<AsyncValue<List<NotificationModel>>>((ref) {
-  final notificationsAsync = ref.watch(userNotificationsProvider);
-  final filters = ref.watch(notificationFiltersProvider);
+final notificationFiltersProvider =
+    StateNotifierProvider<NotificationFiltersNotifier, NotificationFilters>(
+  (ref) => NotificationFiltersNotifier(),
+);
 
-  return notificationsAsync.when(
-    data: (notifications) {
-      final filtered = notifications.where((notification) {
-        // Apply type filters
-        switch (notification.type) {
-          case NotificationType.newOrder:
-            if (!filters.showNewOrders) return false;
-            break;
-          case NotificationType.newMessage:
-            if (!filters.showNewMessages) return false;
-            break;
-          case NotificationType.orderStatusUpdate:
-            if (!filters.showOrderStatusUpdates) return false;
-            break;
-          case NotificationType.dailySummary:
-            if (!filters.showDailySummaries) return false;
-            break;
-        }
-
-        // Apply read filter
-        if (!filters.showReadNotifications && notification.isRead) {
-          return false;
-        }
-
-        return true;
-      }).toList();
-
-      return AsyncValue.data(filtered);
-    },
-    loading: () => const AsyncValue.loading(),
-    error: (error, stack) => AsyncValue.error(error, stack),
-  );
-});
-
-// Notification Settings Notifier
-class NotificationSettingsNotifier
-    extends StateNotifier<NotificationSettings?> {
-  NotificationSettingsNotifier() : super(null) {
-    _loadSettings();
-  }
-
-  final NotificationService _notificationService = NotificationService();
-
-  Future<void> _loadSettings() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      final settings =
-          await _notificationService.getNotificationSettings(user.uid);
-      state = settings ?? NotificationSettings(userId: user.uid);
-    }
-  }
-
-  Future<void> updateSettings(NotificationSettings settings) async {
-    await _notificationService.updateNotificationSettings(settings);
-    state = settings;
-  }
-
-  Future<void> toggleNotificationType(String type, bool value) async {
-    if (state == null) return;
-
-    NotificationSettings newSettings;
-    switch (type) {
-      case 'newOrder':
-        newSettings = state!.copyWith(newOrderNotifications: value);
-        break;
-      case 'newMessage':
-        newSettings = state!.copyWith(newMessageNotifications: value);
-        break;
-      case 'orderStatus':
-        newSettings = state!.copyWith(orderStatusNotifications: value);
-        break;
-      case 'dailySummary':
-        newSettings = state!.copyWith(dailySummaryNotifications: value);
-        break;
-      default:
-        return;
-    }
-
-    await updateSettings(newSettings);
-  }
-
-  Future<void> toggleSound(bool value) async {
-    if (state == null) return;
-    final newSettings = state!.copyWith(soundEnabled: value);
-    await updateSettings(newSettings);
-  }
-
-  Future<void> toggleVibration(bool value) async {
-    if (state == null) return;
-    final newSettings = state!.copyWith(vibrationEnabled: value);
-    await updateSettings(newSettings);
-  }
-
-  Future<void> resetToDefaults() async {
-    if (state == null) return;
-    final defaultSettings = NotificationSettings(userId: state!.userId);
-    await updateSettings(defaultSettings);
-  }
+enum NotificationCenterStatus {
+  idle,
+  loading,
+  success,
+  empty,
+  error,
 }
 
-// Notification statistics provider
-final notificationStatsProvider =
-    Provider<AsyncValue<NotificationStats>>((ref) {
-  final notificationsAsync = ref.watch(userNotificationsProvider);
+class NotificationCenterState {
+  final NotificationCenterStatus status;
+  final List<NotificationModel> notifications;
+  final String? errorMessage;
+  final DateTime? lastUpdatedAt;
 
-  return notificationsAsync.when(
-    data: (notifications) {
-      final stats = NotificationStats.fromNotifications(notifications);
-      return AsyncValue.data(stats);
-    },
-    loading: () => const AsyncValue.loading(),
-    error: (error, stack) => AsyncValue.error(error, stack),
-  );
-});
-
-// Notification preferences provider
-final notificationPreferencesProvider =
-    Provider<NotificationPreferences>((ref) {
-  final settings = ref.watch(notificationSettingsProvider);
-  return NotificationPreferences.fromSettings(settings);
-});
-
-// Utility class for notification statistics
-class NotificationStats {
-  final int totalNotifications;
-  final int unreadCount;
-  final int newOrderCount;
-  final int newMessageCount;
-  final int orderStatusCount;
-  final int dailySummaryCount;
-  final DateTime? lastNotificationTime;
-
-  NotificationStats({
-    required this.totalNotifications,
-    required this.unreadCount,
-    required this.newOrderCount,
-    required this.newMessageCount,
-    required this.orderStatusCount,
-    required this.dailySummaryCount,
-    this.lastNotificationTime,
+  const NotificationCenterState({
+    required this.status,
+    required this.notifications,
+    this.errorMessage,
+    this.lastUpdatedAt,
   });
 
-  factory NotificationStats.fromNotifications(
-      List<NotificationModel> notifications) {
-    final unread = notifications.where((n) => !n.isRead).length;
-    final newOrders =
-        notifications.where((n) => n.type == NotificationType.newOrder).length;
-    final newMessages = notifications
-        .where((n) => n.type == NotificationType.newMessage)
-        .length;
-    final orderStatus = notifications
-        .where((n) => n.type == NotificationType.orderStatusUpdate)
-        .length;
-    final dailySummaries = notifications
-        .where((n) => n.type == NotificationType.dailySummary)
-        .length;
+  const NotificationCenterState.initial()
+      : status = NotificationCenterStatus.idle,
+        notifications = const <NotificationModel>[],
+        errorMessage = null,
+        lastUpdatedAt = null;
 
-    final lastTime = notifications.isNotEmpty
-        ? notifications
-            .map((n) => n.createdAt.toDate())
-            .reduce((a, b) => a.isAfter(b) ? a : b)
-        : null;
+  int get unreadCount {
+    final count =
+        notifications.where((notification) => !notification.isRead).length;
+    return count < 0 ? 0 : count;
+  }
 
-    return NotificationStats(
-      totalNotifications: notifications.length,
-      unreadCount: unread,
-      newOrderCount: newOrders,
-      newMessageCount: newMessages,
-      orderStatusCount: orderStatus,
-      dailySummaryCount: dailySummaries,
-      lastNotificationTime: lastTime,
+  bool get hasData => notifications.isNotEmpty;
+
+  NotificationCenterState copyWith({
+    NotificationCenterStatus? status,
+    List<NotificationModel>? notifications,
+    String? errorMessage,
+    bool clearError = false,
+    DateTime? lastUpdatedAt,
+  }) {
+    return NotificationCenterState(
+      status: status ?? this.status,
+      notifications: notifications ?? this.notifications,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      lastUpdatedAt: lastUpdatedAt ?? this.lastUpdatedAt,
     );
   }
 }
 
-// Utility class for notification preferences
-class NotificationPreferences {
-  final bool hasNewOrderNotifications;
-  final bool hasNewMessageNotifications;
-  final bool hasOrderStatusNotifications;
-  final bool hasDailySummaryNotifications;
-  final bool hasSoundEnabled;
-  final bool hasVibrationEnabled;
+class NotificationCenterController
+    extends StateNotifier<NotificationCenterState> with WidgetsBindingObserver {
+  final Ref _ref;
+  final NotificationRepository _repository;
+  final String? _userId;
+  StreamSubscription<List<NotificationModel>>? _notificationSubscription;
+  bool _started = false;
+  bool _hasCompletedInitialSync = false;
 
-  NotificationPreferences({
-    required this.hasNewOrderNotifications,
-    required this.hasNewMessageNotifications,
-    required this.hasOrderStatusNotifications,
-    required this.hasDailySummaryNotifications,
-    required this.hasSoundEnabled,
-    required this.hasVibrationEnabled,
-  });
+  NotificationCenterController(
+    this._ref,
+    this._repository,
+    this._userId,
+  ) : super(const NotificationCenterState.initial()) {
+    WidgetsBinding.instance.addObserver(this);
 
-  factory NotificationPreferences.fromSettings(NotificationSettings? settings) {
-    if (settings == null) {
-      return NotificationPreferences(
-        hasNewOrderNotifications: true,
-        hasNewMessageNotifications: true,
-        hasOrderStatusNotifications: true,
-        hasDailySummaryNotifications: false,
-        hasSoundEnabled: true,
-        hasVibrationEnabled: true,
+    if (_userId == null || _userId!.trim().isEmpty) {
+      state = state.copyWith(
+        status: NotificationCenterStatus.empty,
+        notifications: const <NotificationModel>[],
+        clearError: true,
+      );
+      return;
+    }
+
+    unawaited(_start());
+  }
+
+  Future<void> _start() async {
+    if (_started || _userId == null || _userId!.trim().isEmpty) {
+      return;
+    }
+    _started = true;
+
+    await refresh(showLoading: true);
+    _notificationSubscription =
+        _repository.watchUserNotifications(_userId!).listen(
+      _applyNotifications,
+      onError: (Object error, StackTrace stackTrace) {
+        AppLogger.error(
+          'Notification realtime subscription failed: $error',
+          error,
+          stackTrace,
+        );
+        if (!mounted) {
+          return;
+        }
+
+        if (state.notifications.isEmpty) {
+          state = state.copyWith(
+            status: NotificationCenterStatus.error,
+            errorMessage: 'Unable to sync notifications right now.',
+            lastUpdatedAt: DateTime.now().toUtc(),
+          );
+          return;
+        }
+
+        state = state.copyWith(
+          errorMessage: 'Notifications may be temporarily out of date.',
+          lastUpdatedAt: DateTime.now().toUtc(),
+        );
+      },
+    );
+  }
+
+  Future<void> refresh({bool showLoading = false}) async {
+    if (_userId == null || _userId!.trim().isEmpty) {
+      state = state.copyWith(
+        status: NotificationCenterStatus.empty,
+        notifications: const <NotificationModel>[],
+        clearError: true,
+      );
+      return;
+    }
+
+    if (showLoading || state.notifications.isEmpty) {
+      state = state.copyWith(
+        status: NotificationCenterStatus.loading,
+        clearError: true,
       );
     }
 
-    return NotificationPreferences(
-      hasNewOrderNotifications: settings.newOrderNotifications,
-      hasNewMessageNotifications: settings.newMessageNotifications,
-      hasOrderStatusNotifications: settings.orderStatusNotifications,
-      hasDailySummaryNotifications: settings.dailySummaryNotifications,
-      hasSoundEnabled: settings.soundEnabled,
-      hasVibrationEnabled: settings.vibrationEnabled,
+    try {
+      final notifications =
+          await _repository.getUserNotificationModels(userId: _userId!);
+      _applyNotifications(notifications);
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'Failed to refresh notifications: $error',
+        error,
+        stackTrace,
+      );
+
+      if (state.notifications.isNotEmpty) {
+        state = state.copyWith(
+          errorMessage: 'Could not refresh notifications.',
+          lastUpdatedAt: DateTime.now().toUtc(),
+        );
+        return;
+      }
+
+      state = state.copyWith(
+        status: NotificationCenterStatus.error,
+        errorMessage: 'Could not load notifications.',
+        lastUpdatedAt: DateTime.now().toUtc(),
+      );
+    }
+  }
+
+  void insertNotification(NotificationModel notification) {
+    if (!mounted) {
+      return;
+    }
+
+    if (notification.id.trim().isEmpty) {
+      AppLogger.warning('Skipped notification insert because the id is empty.');
+      return;
+    }
+
+    if (_userId != null &&
+        _userId!.trim().isNotEmpty &&
+        notification.recipientUserId.trim().isNotEmpty &&
+        notification.recipientUserId != _userId) {
+      return;
+    }
+
+    final alreadyPresent = state.notifications.any(
+      (existing) => existing.id == notification.id,
     );
+
+    final merged = _mergeNotifications(
+      <NotificationModel>[notification, ...state.notifications],
+    );
+
+    state = state.copyWith(
+      status: merged.isEmpty
+          ? NotificationCenterStatus.empty
+          : NotificationCenterStatus.success,
+      notifications: merged,
+      clearError: true,
+      lastUpdatedAt: DateTime.now().toUtc(),
+    );
+
+    _ref
+        .read(eventBusProvider)
+        .emit(NotificationReceivedEvent(notification.id));
+
+    if (!alreadyPresent) {
+      unawaited(_showLocalNotification(notification));
+    }
+  }
+
+  void insertPayload(
+    Map<String, dynamic> payload, {
+    String? fallbackTitle,
+    String? fallbackBody,
+  }) {
+    if (_userId == null || _userId!.trim().isEmpty) {
+      return;
+    }
+
+    final notification = NotificationModel.fromPayload(
+      payload,
+      fallbackTitle: fallbackTitle,
+      fallbackBody: fallbackBody,
+      fallbackRecipientUserId: _userId,
+    );
+    insertNotification(notification);
+  }
+
+  Future<void> markAsRead(String notificationId) async {
+    final index = state.notifications.indexWhere(
+      (notification) => notification.id == notificationId,
+    );
+    if (index == -1 || state.notifications[index].isRead) {
+      return;
+    }
+
+    final previous = state.notifications;
+    final updated = <NotificationModel>[
+      for (final notification in previous)
+        notification.id == notificationId
+            ? notification.copyWith(isRead: true)
+            : notification,
+    ];
+
+    state = state.copyWith(
+      status: updated.isEmpty
+          ? NotificationCenterStatus.empty
+          : NotificationCenterStatus.success,
+      notifications: updated,
+      clearError: true,
+      lastUpdatedAt: DateTime.now().toUtc(),
+    );
+
+    try {
+      await _repository.markAsRead(notificationId);
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'Failed to persist notification read state: $error',
+        error,
+        stackTrace,
+      );
+
+      state = state.copyWith(
+        status: previous.isEmpty
+            ? NotificationCenterStatus.empty
+            : NotificationCenterStatus.success,
+        notifications: previous,
+        errorMessage: 'Could not update the notification.',
+        lastUpdatedAt: DateTime.now().toUtc(),
+      );
+    }
+  }
+
+  Future<void> markAllAsRead() async {
+    if (_userId == null || _userId!.trim().isEmpty) {
+      return;
+    }
+
+    final unreadExists =
+        state.notifications.any((notification) => !notification.isRead);
+    if (!unreadExists) {
+      return;
+    }
+
+    final previous = state.notifications;
+    final updated = <NotificationModel>[
+      for (final notification in previous) notification.copyWith(isRead: true),
+    ];
+
+    state = state.copyWith(
+      status: updated.isEmpty
+          ? NotificationCenterStatus.empty
+          : NotificationCenterStatus.success,
+      notifications: updated,
+      clearError: true,
+      lastUpdatedAt: DateTime.now().toUtc(),
+    );
+
+    try {
+      await _repository.markAllAsRead(_userId!);
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'Failed to mark all notifications as read: $error',
+        error,
+        stackTrace,
+      );
+
+      state = state.copyWith(
+        status: previous.isEmpty
+            ? NotificationCenterStatus.empty
+            : NotificationCenterStatus.success,
+        notifications: previous,
+        errorMessage: 'Could not mark all notifications as read.',
+        lastUpdatedAt: DateTime.now().toUtc(),
+      );
+    }
+  }
+
+  Future<void> deleteNotification(String notificationId) async {
+    final previous = state.notifications;
+    final updated = previous
+        .where((notification) => notification.id != notificationId)
+        .toList(growable: false);
+
+    if (previous.length == updated.length) {
+      return;
+    }
+
+    state = state.copyWith(
+      status: updated.isEmpty
+          ? NotificationCenterStatus.empty
+          : NotificationCenterStatus.success,
+      notifications: updated,
+      clearError: true,
+      lastUpdatedAt: DateTime.now().toUtc(),
+    );
+
+    try {
+      await _repository.deleteNotification(notificationId);
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'Failed to delete notification: $error',
+        error,
+        stackTrace,
+      );
+
+      state = state.copyWith(
+        status: previous.isEmpty
+            ? NotificationCenterStatus.empty
+            : NotificationCenterStatus.success,
+        notifications: previous,
+        errorMessage: 'Could not delete the notification.',
+        lastUpdatedAt: DateTime.now().toUtc(),
+      );
+    }
+  }
+
+  void _applyNotifications(List<NotificationModel> notifications) {
+    if (!mounted) {
+      return;
+    }
+
+    final previousIds = state.notifications
+        .map((notification) => notification.id)
+        .where((id) => id.trim().isNotEmpty)
+        .toSet();
+    final merged = _mergeNotifications(notifications);
+    state = state.copyWith(
+      status: merged.isEmpty
+          ? NotificationCenterStatus.empty
+          : NotificationCenterStatus.success,
+      notifications: merged,
+      clearError: true,
+      lastUpdatedAt: DateTime.now().toUtc(),
+    );
+
+    if (!_hasCompletedInitialSync) {
+      _hasCompletedInitialSync = true;
+      return;
+    }
+
+    for (final notification in merged) {
+      if (!notification.isRead && !previousIds.contains(notification.id)) {
+        unawaited(_showLocalNotification(notification));
+      }
+    }
+  }
+
+  Future<void> _showLocalNotification(NotificationModel notification) async {
+    try {
+      await LocalNotificationService().showModelNotification(notification);
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'Failed to dispatch local notification: $error',
+        error,
+        stackTrace,
+      );
+    }
+  }
+
+  List<NotificationModel> _mergeNotifications(
+    List<NotificationModel> notifications,
+  ) {
+    final byId = <String, NotificationModel>{};
+    for (final notification in notifications) {
+      final id = notification.id.trim();
+      if (id.isEmpty) {
+        continue;
+      }
+
+      final existing = byId[id];
+      if (existing == null) {
+        byId[id] = notification;
+        continue;
+      }
+
+      final preferred = notification.createdAt.isAfter(existing.createdAt)
+          ? notification
+          : existing;
+      byId[id] = preferred.copyWith(
+        isRead: existing.isRead || notification.isRead,
+        metadata: <String, dynamic>{
+          ...existing.metadata,
+          ...notification.metadata,
+        },
+        routeName: preferred.routeName ?? existing.routeName,
+        routeParams: preferred.routeParams.isNotEmpty
+            ? preferred.routeParams
+            : existing.routeParams,
+        relatedEntityId: preferred.relatedEntityId ?? existing.relatedEntityId,
+      );
+    }
+
+    final values = byId.values.toList(growable: false);
+    values.sort((left, right) => right.createdAt.compareTo(left.createdAt));
+    return values;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(refresh());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _notificationSubscription?.cancel();
+    super.dispose();
   }
 }
+
+final notificationCenterProvider = StateNotifierProvider<
+    NotificationCenterController, NotificationCenterState>((ref) {
+  final repository = ref.watch(notificationRepositoryProvider);
+  final userId = ref.watch(currentUserIdProvider);
+  return NotificationCenterController(ref, repository, userId);
+});
+
+final userNotificationsProvider =
+    Provider.autoDispose<AsyncValue<List<NotificationModel>>>((ref) {
+  final state = ref.watch(notificationCenterProvider);
+
+  switch (state.status) {
+    case NotificationCenterStatus.idle:
+    case NotificationCenterStatus.loading:
+      return const AsyncLoading<List<NotificationModel>>();
+    case NotificationCenterStatus.success:
+    case NotificationCenterStatus.empty:
+      return AsyncData<List<NotificationModel>>(state.notifications);
+    case NotificationCenterStatus.error:
+      return AsyncError<List<NotificationModel>>(
+        state.errorMessage ?? 'Unable to load notifications.',
+        StackTrace.current,
+      );
+  }
+});
+
+final filteredNotificationsProvider =
+    Provider.autoDispose<AsyncValue<List<NotificationModel>>>((ref) {
+  final notificationsAsync = ref.watch(userNotificationsProvider);
+  final filters = ref.watch(notificationFiltersProvider);
+
+  return notificationsAsync.whenData((notifications) {
+    return notifications.where((notification) {
+      if (!filters.showReadNotifications && notification.isRead) {
+        return false;
+      }
+
+      switch (notification.type) {
+        case NotificationType.newOrder:
+          return filters.showNewOrders;
+        case NotificationType.newMessage:
+          return filters.showNewMessages;
+        case NotificationType.orderStatusUpdate:
+          return filters.showOrderStatusUpdates;
+        case NotificationType.dailySummary:
+          return filters.showDailySummaries;
+        case NotificationType.general:
+        case NotificationType.test:
+          return filters.showGeneralNotifications;
+      }
+    }).toList(growable: false);
+  });
+});
+
+final notificationUnreadCountProvider = Provider<int>((ref) {
+  final state = ref.watch(notificationCenterProvider);
+  return state.unreadCount;
+});
+
+final unreadNotificationsCountProvider =
+    Provider.autoDispose<AsyncValue<int>>((ref) {
+  final state = ref.watch(notificationCenterProvider);
+
+  switch (state.status) {
+    case NotificationCenterStatus.idle:
+    case NotificationCenterStatus.loading:
+      return const AsyncLoading<int>();
+    case NotificationCenterStatus.success:
+    case NotificationCenterStatus.empty:
+      return AsyncData<int>(state.unreadCount);
+    case NotificationCenterStatus.error:
+      return AsyncError<int>(
+        state.errorMessage ?? 'Unable to load unread count.',
+        StackTrace.current,
+      );
+  }
+});
+
+class NotificationSettingsNotifier
+    extends StateNotifier<NotificationSettings?> {
+  NotificationSettingsNotifier() : super(null);
+
+  void setSettings(NotificationSettings settings) => state = settings;
+
+  void resetToDefaults() {
+    if (state == null) {
+      return;
+    }
+    state = NotificationSettings(userId: state!.userId);
+  }
+
+  void toggleNotificationType(String type, bool value) {
+    if (state == null) {
+      return;
+    }
+    switch (type) {
+      case 'newOrder':
+        state = state!.copyWith(newOrderNotifications: value);
+        break;
+      case 'newMessage':
+        state = state!.copyWith(newMessageNotifications: value);
+        break;
+      case 'orderStatus':
+        state = state!.copyWith(orderStatusNotifications: value);
+        break;
+      case 'dailySummary':
+        state = state!.copyWith(dailySummaryNotifications: value);
+        break;
+    }
+  }
+
+  void toggleSound(bool value) {
+    if (state == null) {
+      return;
+    }
+    state = state!.copyWith(soundEnabled: value);
+  }
+
+  void toggleVibration(bool value) {
+    if (state == null) {
+      return;
+    }
+    state = state!.copyWith(vibrationEnabled: value);
+  }
+}
+
+final notificationSettingsProvider =
+    StateNotifierProvider<NotificationSettingsNotifier, NotificationSettings?>(
+  (ref) {
+    final notifier = NotificationSettingsNotifier();
+    final user = ref.watch(authStateStraem).value;
+    if (user != null) {
+      notifier.setSettings(NotificationSettings(userId: user.id));
+    }
+    return notifier;
+  },
+);
+
+final notificationPreferencesProvider = Provider.autoDispose((ref) {
+  final settings = ref.watch(notificationSettingsProvider);
+  return NotificationPreferencesAdapter(settings);
+});
+
+class NotificationPreferencesAdapter {
+  final NotificationSettings? _settings;
+  NotificationPreferencesAdapter(this._settings);
+
+  bool get hasNewOrderNotifications => _settings?.newOrderNotifications ?? true;
+  bool get hasNewMessageNotifications =>
+      _settings?.newMessageNotifications ?? true;
+  bool get hasOrderStatusNotifications =>
+      _settings?.orderStatusNotifications ?? true;
+  bool get hasDailySummaryNotifications =>
+      _settings?.dailySummaryNotifications ?? false;
+  bool get hasSoundEnabled => _settings?.soundEnabled ?? true;
+  bool get hasVibrationEnabled => _settings?.vibrationEnabled ?? true;
+}
+
+final currentUserProvider = Provider.autoDispose<AsyncValue<User?>>((ref) {
+  return ref.watch(authStateStraem);
+});
+
+class _NotificationRouteResolution {
+  final String routeKey;
+  final String? location;
+  final String? namedRoute;
+  final Map<String, String> pathParameters;
+  final Map<String, String> queryParameters;
+  final Object? extra;
+
+  const _NotificationRouteResolution._({
+    required this.routeKey,
+    this.location,
+    this.namedRoute,
+    this.pathParameters = const <String, String>{},
+    this.queryParameters = const <String, String>{},
+    this.extra,
+  });
+
+  const _NotificationRouteResolution.location({
+    required String routeKey,
+    required String location,
+  }) : this._(
+          routeKey: routeKey,
+          location: location,
+        );
+
+  const _NotificationRouteResolution.named({
+    required String routeKey,
+    required String namedRoute,
+    Map<String, String> pathParameters = const <String, String>{},
+    Map<String, String> queryParameters = const <String, String>{},
+    Object? extra,
+  }) : this._(
+          routeKey: routeKey,
+          namedRoute: namedRoute,
+          pathParameters: pathParameters,
+          queryParameters: queryParameters,
+          extra: extra,
+        );
+}
+
+class NotificationNavigationCoordinator {
+  final Ref _ref;
+  final Set<String> _handledNotificationIds = <String>{};
+  bool _isRouting = false;
+  String? _activeRouteKey;
+  String? _lastRouteKey;
+  DateTime? _lastRouteAt;
+
+  NotificationNavigationCoordinator(this._ref);
+
+  Future<void> openNotification(
+    NotificationModel notification, {
+    String source = 'notification_center',
+  }) {
+    return _routeNotification(
+      notification,
+      source: source,
+      dedupeByNotificationId: false,
+    );
+  }
+
+  Future<void> handleRemoteMessage(
+    RemoteMessage message, {
+    required bool navigate,
+    required String source,
+  }) async {
+    final notification = _notificationFromRemoteMessage(message);
+    _ref
+        .read(notificationCenterProvider.notifier)
+        .insertNotification(notification);
+
+    if (!navigate) {
+      return;
+    }
+
+    await _routeNotification(
+      notification,
+      source: source,
+      dedupeByNotificationId: true,
+    );
+  }
+
+  Future<void> _routeNotification(
+    NotificationModel notification, {
+    required String source,
+    required bool dedupeByNotificationId,
+  }) async {
+    final notificationId = notification.id.trim();
+    final currentUserId = _ref.read(currentUserIdProvider);
+    final target = _resolveTarget(notification);
+
+    if (currentUserId != null &&
+        notification.recipientUserId.trim().isNotEmpty &&
+        notification.recipientUserId != currentUserId) {
+      AppLogger.warning(
+        'Skipped notification route because the payload recipient does not match the current user.',
+      );
+      return;
+    }
+
+    if (_isRouting) {
+      AppLogger.debug(
+        'Skipping notification route while another notification is being processed.',
+      );
+      return;
+    }
+
+    if (dedupeByNotificationId &&
+        notificationId.isNotEmpty &&
+        _handledNotificationIds.contains(notificationId)) {
+      AppLogger.debug(
+        'Skipping duplicate notification tap for $notificationId from $source.',
+      );
+      return;
+    }
+
+    if (_lastRouteKey == target.routeKey &&
+        _lastRouteAt != null &&
+        DateTime.now().difference(_lastRouteAt!) <
+            const Duration(milliseconds: 900)) {
+      AppLogger.debug(
+        'Skipping repeated navigation to ${target.routeKey} from $source.',
+      );
+      return;
+    }
+
+    _isRouting = true;
+    _activeRouteKey = target.routeKey;
+
+    AppLogger.info(
+      'notification_route_requested source=$source routeKey=${target.routeKey} notificationId=$notificationId',
+    );
+
+    try {
+      final ready = await _waitForRouterAndSessionReady();
+      if (!ready) {
+        AppLogger.warning(
+          'Notification route skipped because the router was not ready in time.',
+        );
+        await _goSafeFallback(notification);
+        return;
+      }
+
+      if (!notification.isRead && notificationId.isNotEmpty) {
+        unawaited(_ref
+            .read(notificationCenterProvider.notifier)
+            .markAsRead(notificationId));
+      }
+
+      await _performNavigation(target);
+
+      AppLogger.info(
+        'notification_route_completed source=$source routeKey=${target.routeKey} notificationId=$notificationId',
+      );
+
+      if (dedupeByNotificationId && notificationId.isNotEmpty) {
+        _rememberHandledNotificationId(notificationId);
+      }
+
+      _lastRouteKey = target.routeKey;
+      _lastRouteAt = DateTime.now();
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'Failed to navigate from notification: $error',
+        error,
+        stackTrace,
+      );
+      await _goSafeFallback(notification);
+    } finally {
+      _isRouting = false;
+      _activeRouteKey = null;
+    }
+  }
+
+  NotificationModel _notificationFromRemoteMessage(RemoteMessage message) {
+    final payload = _normalizePayload(
+      <String, dynamic>{
+        ...message.data,
+        if (message.messageId != null && message.messageId!.trim().isNotEmpty)
+          'id': message.messageId,
+      },
+      fallbackTitle: message.notification?.title,
+      fallbackBody: message.notification?.body,
+    );
+
+    return NotificationModel.fromPayload(
+      payload,
+      fallbackTitle: message.notification?.title,
+      fallbackBody: message.notification?.body,
+      fallbackRecipientUserId: _ref.read(currentUserIdProvider),
+    );
+  }
+
+  Map<String, dynamic> normalizePayload(
+    Map<String, dynamic> payload, {
+    String? fallbackTitle,
+    String? fallbackBody,
+  }) {
+    return _normalizePayload(
+      payload,
+      fallbackTitle: fallbackTitle,
+      fallbackBody: fallbackBody,
+    );
+  }
+
+  Map<String, dynamic> _normalizePayload(
+    Map<String, dynamic> payload, {
+    String? fallbackTitle,
+    String? fallbackBody,
+  }) {
+    final routeParams = _parseDynamicMap(
+      payload['routeParams'] ?? payload['route_params'],
+    );
+    final notificationId = _firstString([
+      payload['id'],
+      payload['notificationId'],
+      payload['notification_id'],
+      routeParams['notificationId'],
+      routeParams['notification_id'],
+    ]);
+    final routeName = _firstString([
+      payload['routeName'],
+      payload['route_name'],
+      payload['route'],
+      payload['routeTarget'],
+      payload['route_target'],
+    ]);
+    final conversationId = _firstString([
+      payload['conversationId'],
+      payload['conversation_id'],
+      payload['chatId'],
+      payload['chat_id'],
+      payload['roomId'],
+      payload['room_id'],
+      routeParams['conversationId'],
+      routeParams['conversation_id'],
+      routeParams['chatId'],
+      routeParams['chat_id'],
+      routeParams['roomId'],
+      routeParams['room_id'],
+    ]);
+    final orderId = _firstString([
+      payload['orderId'],
+      payload['order_id'],
+      payload['relatedEntityId'],
+      payload['related_entity_id'],
+      routeParams['orderId'],
+      routeParams['order_id'],
+      routeParams['extra'],
+    ]);
+    final storeId = _firstString([
+      payload['storeId'],
+      payload['store_id'],
+      routeParams['storeId'],
+      routeParams['store_id'],
+    ]);
+    final senderId = _firstString([
+      payload['senderId'],
+      payload['sender_id'],
+      routeParams['senderId'],
+      routeParams['sender_id'],
+    ]);
+    final senderName = _firstString([
+      payload['senderName'],
+      payload['sender_name'],
+      routeParams['senderName'],
+      routeParams['sender_name'],
+    ]);
+    final photoUrl = _firstString([
+      payload['photoUrl'],
+      payload['photo_url'],
+      routeParams['photoUrl'],
+      routeParams['photo_url'],
+    ]);
+    final userId = _firstString([
+      payload['userId'],
+      payload['user_id'],
+      routeParams['userId'],
+      routeParams['user_id'],
+    ]);
+
+    return <String, dynamic>{
+      ...payload,
+      if (fallbackTitle != null &&
+          (payload['title'] == null ||
+              payload['title'].toString().trim().isEmpty))
+        'title': fallbackTitle,
+      if (fallbackBody != null &&
+          (payload['body'] == null ||
+              payload['body'].toString().trim().isEmpty))
+        'body': fallbackBody,
+      if (notificationId != null) 'id': notificationId,
+      if (notificationId != null) 'notificationId': notificationId,
+      if (routeName != null) 'routeName': routeName,
+      'routeParams': <String, dynamic>{
+        ...routeParams,
+        if (notificationId != null) 'notificationId': notificationId,
+        if (conversationId != null) 'conversationId': conversationId,
+        if (!routeParams.containsKey('conversation_id') &&
+            conversationId != null)
+          'conversation_id': conversationId,
+        if (!routeParams.containsKey('chatId') && conversationId != null)
+          'chatId': conversationId,
+        if (!routeParams.containsKey('chat_id') && conversationId != null)
+          'chat_id': conversationId,
+        if (!routeParams.containsKey('roomId') && conversationId != null)
+          'roomId': conversationId,
+        if (!routeParams.containsKey('room_id') && conversationId != null)
+          'room_id': conversationId,
+        if (orderId != null) 'orderId': orderId,
+        if (!routeParams.containsKey('order_id') && orderId != null)
+          'order_id': orderId,
+        if (storeId != null) 'storeId': storeId,
+        if (!routeParams.containsKey('store_id') && storeId != null)
+          'store_id': storeId,
+        if (senderId != null) 'senderId': senderId,
+        if (!routeParams.containsKey('sender_id') && senderId != null)
+          'sender_id': senderId,
+        if (senderName != null) 'senderName': senderName,
+        if (!routeParams.containsKey('sender_name') && senderName != null)
+          'sender_name': senderName,
+        if (photoUrl != null) 'photoUrl': photoUrl,
+        if (!routeParams.containsKey('photo_url') && photoUrl != null)
+          'photo_url': photoUrl,
+        if (userId != null) 'userId': userId,
+        if (!routeParams.containsKey('user_id') && userId != null)
+          'user_id': userId,
+        if ((routeName == '/OrderDetail' || routeName == 'OrderDetail') &&
+            orderId != null &&
+            !routeParams.containsKey('extra'))
+          'extra': orderId,
+      },
+    };
+  }
+
+  _NotificationRouteResolution _resolveTarget(NotificationModel notification) {
+    final explicitTarget = notification.routeName?.trim();
+    final conversationId = notification.conversationId?.trim() ?? '';
+    final orderId = notification.orderId?.trim() ?? '';
+
+    if ((notification.type == NotificationType.newMessage ||
+            explicitTarget == '/chatPage' ||
+            explicitTarget == 'chatPage') &&
+        conversationId.isNotEmpty) {
+      return _NotificationRouteResolution.named(
+        routeKey: 'chat:$conversationId',
+        namedRoute: 'chatPage',
+        extra: <String, dynamic>{
+          'name': notification.senderName ?? notification.storeName ?? 'Chat',
+          'roomId': conversationId,
+          'storeId': notification.storeId ?? '',
+          'photoUrl': notification.photoUrl ?? '',
+          'userId': notification.senderId ??
+              _stringValue(notification.routeParams['userId']) ??
+              '',
+          'showFavoriteAction':
+              _isCustomerOnboardingStep(_ref.read(onboardingStateProvider)),
+          'returnRouteName': 'NotificationsPage',
+        },
+      );
+    }
+
+    if ((notification.type == NotificationType.newOrder ||
+            notification.type == NotificationType.orderStatusUpdate ||
+            explicitTarget == '/OrderDetail' ||
+            explicitTarget == 'OrderDetail') &&
+        orderId.isNotEmpty) {
+      return _NotificationRouteResolution.named(
+        routeKey: 'order:$orderId',
+        namedRoute: 'OrderDetail',
+        extra: orderId,
+      );
+    }
+
+    final namedRoute = _normalizeNamedRoute(explicitTarget);
+    if (namedRoute != null) {
+      return _NotificationRouteResolution.named(
+        routeKey: _buildRouteKey(namedRoute, notification),
+        namedRoute: namedRoute,
+        pathParameters: _stringMap(notification.routeParams['pathParameters']),
+        queryParameters:
+            _stringMap(notification.routeParams['queryParameters']),
+        extra: notification.routeParams['extra'],
+      );
+    }
+
+    if (explicitTarget != null && explicitTarget.isNotEmpty) {
+      return _NotificationRouteResolution.location(
+        routeKey: explicitTarget,
+        location: _buildLocation(explicitTarget, notification.routeParams),
+      );
+    }
+
+    return _fallbackTarget(notification);
+  }
+
+  _NotificationRouteResolution _fallbackTarget(NotificationModel notification) {
+    switch (notification.type) {
+      case NotificationType.newMessage:
+        return const _NotificationRouteResolution.named(
+          routeKey: 'messages:list',
+          namedRoute: 'ChatList',
+          extra: <String, dynamic>{
+            'returnRouteName': 'NotificationsPage',
+          },
+        );
+      case NotificationType.newOrder:
+      case NotificationType.orderStatusUpdate:
+        if (_isStoreOnboardingStep(_ref.read(onboardingStateProvider))) {
+          return const _NotificationRouteResolution.named(
+            routeKey: 'orders:store',
+            namedRoute: 'OrderPage',
+          );
+        }
+        return const _NotificationRouteResolution.named(
+          routeKey: 'orders:customer',
+          namedRoute: 'UserOrders',
+        );
+      case NotificationType.dailySummary:
+      case NotificationType.general:
+      case NotificationType.test:
+        return const _NotificationRouteResolution.named(
+          routeKey: 'notifications:center',
+          namedRoute: 'NotificationsPage',
+        );
+    }
+  }
+
+  Future<bool> _waitForRouterAndSessionReady() async {
+    final deadline = DateTime.now().add(const Duration(seconds: 12));
+    while (DateTime.now().isBefore(deadline)) {
+      final onboarding = _ref.read(onboardingStateProvider);
+      if (appNavigatorKey.currentContext != null &&
+          onboarding != AppOnboardingStep.loading) {
+        return true;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+    }
+
+    return appNavigatorKey.currentContext != null;
+  }
+
+  Future<void> _performNavigation(_NotificationRouteResolution target) async {
+    if (_activeRouteKey == target.routeKey &&
+        _lastRouteKey == target.routeKey &&
+        _lastRouteAt != null &&
+        DateTime.now().difference(_lastRouteAt!) <
+            const Duration(milliseconds: 900)) {
+      AppLogger.info(
+        'notification_route_suppressed routeKey=${target.routeKey} reason=duplicate_window',
+      );
+      return;
+    }
+
+    if (target.namedRoute != null) {
+      clowdGoNamed(
+        target.namedRoute!,
+        pathParameters: target.pathParameters,
+        queryParameters: target.queryParameters,
+        extra: target.extra,
+        source: 'notification',
+      );
+      return;
+    }
+
+    if (target.location != null && target.location!.trim().isNotEmpty) {
+      clowdGo(target.location!, source: 'notification');
+      return;
+    }
+
+    throw StateError('Notification route target could not be resolved.');
+  }
+
+  Future<void> _goSafeFallback(NotificationModel notification) async {
+    final fallback = _fallbackTarget(notification);
+    try {
+      await _performNavigation(fallback);
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'Failed to navigate to notification fallback: $error',
+        error,
+        stackTrace,
+      );
+      clowdGoNamed('NotificationsPage', source: 'notification_fallback');
+    }
+  }
+
+  void _rememberHandledNotificationId(String id) {
+    _handledNotificationIds.add(id);
+    if (_handledNotificationIds.length <= 100) {
+      return;
+    }
+    _handledNotificationIds.remove(_handledNotificationIds.first);
+  }
+
+  String? _normalizeNamedRoute(String? rawRoute) {
+    switch (rawRoute?.trim()) {
+      case 'chatPage':
+      case '/chatPage':
+        return 'chatPage';
+      case 'ChatList':
+      case '/ChatList':
+        return 'ChatList';
+      case 'OrderDetail':
+      case '/OrderDetail':
+        return 'OrderDetail';
+      case 'OrderPage':
+      case '/OrderPage':
+        return 'OrderPage';
+      case 'UserOrders':
+      case '/UserOrders':
+        return 'UserOrders';
+      case 'NotificationsPage':
+      case '/NotificationsPage':
+        return 'NotificationsPage';
+      default:
+        return rawRoute != null && !rawRoute.startsWith('/') ? rawRoute : null;
+    }
+  }
+
+  String _buildRouteKey(String routeName, NotificationModel notification) {
+    switch (routeName) {
+      case 'chatPage':
+        return 'chat:${notification.conversationId ?? 'unknown'}';
+      case 'OrderDetail':
+        return 'order:${notification.orderId ?? 'unknown'}';
+      default:
+        return routeName;
+    }
+  }
+
+  String _buildLocation(String route, Map<String, dynamic> routeParams) {
+    final queryParameters = _stringMap(routeParams['queryParameters']);
+    if (queryParameters.isEmpty) {
+      return route;
+    }
+    return Uri(
+      path: route,
+      queryParameters: queryParameters,
+    ).toString();
+  }
+
+  static Map<String, dynamic> _parseDynamicMap(dynamic rawValue) {
+    if (rawValue is Map<String, dynamic>) {
+      return Map<String, dynamic>.from(rawValue);
+    }
+    if (rawValue is Map) {
+      return rawValue.map(
+        (key, value) => MapEntry(key.toString(), value),
+      );
+    }
+    if (rawValue is String && rawValue.trim().isNotEmpty) {
+      try {
+        final decoded = json.decode(rawValue);
+        if (decoded is Map<String, dynamic>) {
+          return Map<String, dynamic>.from(decoded);
+        }
+        if (decoded is Map) {
+          return decoded.map(
+            (key, value) => MapEntry(key.toString(), value),
+          );
+        }
+      } catch (_) {}
+    }
+    return const <String, dynamic>{};
+  }
+
+  static Map<String, String> _stringMap(dynamic rawValue) {
+    final dynamicMap = _parseDynamicMap(rawValue);
+    if (dynamicMap.isEmpty) {
+      return const <String, String>{};
+    }
+
+    final result = <String, String>{};
+    dynamicMap.forEach((key, value) {
+      final normalized = _stringValue(value);
+      if (normalized != null) {
+        result[key] = normalized;
+      }
+    });
+    return result;
+  }
+
+  static String? _firstString(Iterable<dynamic> values) {
+    for (final value in values) {
+      final normalized = _stringValue(value);
+      if (normalized != null) {
+        return normalized;
+      }
+    }
+    return null;
+  }
+
+  static String? _stringValue(dynamic rawValue) {
+    if (rawValue == null) {
+      return null;
+    }
+    final normalized = rawValue.toString().trim();
+    return normalized.isEmpty ? null : normalized;
+  }
+
+  static bool _isStoreOnboardingStep(AppOnboardingStep step) {
+    return step == AppOnboardingStep.completedStoreOwner ||
+        step == AppOnboardingStep.needsStoreProfileSetup;
+  }
+
+  static bool _isCustomerOnboardingStep(AppOnboardingStep step) {
+    return step == AppOnboardingStep.completedCustomer ||
+        step == AppOnboardingStep.needsCustomerProfileSetup;
+  }
+}
+
+final notificationNavigationCoordinatorProvider =
+    Provider<NotificationNavigationCoordinator>((ref) {
+  return NotificationNavigationCoordinator(ref);
+});
+
+class NotificationActions {
+  final Ref _ref;
+  NotificationActions(this._ref);
+
+  NotificationCenterController get _controller =>
+      _ref.read(notificationCenterProvider.notifier);
+  NotificationRepository get _repository =>
+      _ref.read(notificationRepositoryProvider);
+  NotificationNavigationCoordinator get _navigationCoordinator =>
+      _ref.read(notificationNavigationCoordinatorProvider);
+
+  Future<void> refresh() => _controller.refresh(showLoading: true);
+  Future<void> markAsRead(String notificationId) =>
+      _controller.markAsRead(notificationId);
+  Future<void> markAllAsRead() => _controller.markAllAsRead();
+  Future<void> deleteNotification(String notificationId) =>
+      _controller.deleteNotification(notificationId);
+
+  void insertPayload(
+    Map<String, dynamic> payload, {
+    String? fallbackTitle,
+    String? fallbackBody,
+  }) {
+    _controller.insertPayload(
+      _navigationCoordinator.normalizePayload(
+        payload,
+        fallbackTitle: fallbackTitle,
+        fallbackBody: fallbackBody,
+      ),
+      fallbackTitle: fallbackTitle,
+      fallbackBody: fallbackBody,
+    );
+  }
+
+  Future<void> openNotification(
+    BuildContext _,
+    NotificationModel notification,
+  ) async {
+    await _navigationCoordinator.openNotification(notification);
+  }
+
+  Future<void> sendNewOrderNotification({
+    required String storeId,
+    required String customerName,
+    required String orderNumber,
+    required double totalAmount,
+    String? orderId,
+    int? itemCount,
+  }) {
+    return _repository.sendNewOrderNotification(
+      storeId: storeId,
+      customerName: customerName,
+      orderNumber: orderNumber,
+      totalAmount: totalAmount,
+      orderId: orderId,
+      itemCount: itemCount,
+    );
+  }
+
+  Future<void> sendNewMessageNotification({
+    required String recipientId,
+    required String senderId,
+    required String messageId,
+    String? senderName,
+    String? conversationId,
+    String? storeId,
+  }) {
+    return _repository.sendNewMessageNotification(
+      recipientId: recipientId,
+      senderId: senderId,
+      messageId: messageId,
+      senderName: senderName,
+      conversationId: conversationId,
+      storeId: storeId,
+    );
+  }
+
+  Future<void> sendOrderStatusUpdateNotification({
+    required String customerId,
+    required String orderNumber,
+    required String status,
+    required String orderId,
+  }) {
+    return _repository.sendOrderStatusUpdateNotification(
+      customerId: customerId,
+      orderNumber: orderNumber,
+      status: status,
+      orderId: orderId,
+    );
+  }
+
+  Future<void> testNotification(String userId) {
+    return _repository.testNotification(userId);
+  }
+}
+
+final notificationActionsProvider = Provider<NotificationActions>((ref) {
+  return NotificationActions(ref);
+});
+
+class NotificationForegroundBridge {
+  final Ref _ref;
+  StreamSubscription<RemoteMessage>? _foregroundSubscription;
+  StreamSubscription<RemoteMessage>? _openedSubscription;
+  bool _handledInitialMessage = false;
+
+  NotificationForegroundBridge(this._ref);
+
+  Future<void> initialize() async {
+    _foregroundSubscription ??=
+        FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
+    _openedSubscription ??= FirebaseMessaging.onMessageOpenedApp.listen(
+      (message) => unawaited(
+        _ref
+            .read(notificationNavigationCoordinatorProvider)
+            .handleRemoteMessage(
+              message,
+              navigate: true,
+              source: 'background_notification_tap',
+            ),
+      ),
+    );
+
+    if (_handledInitialMessage) {
+      return;
+    }
+
+    try {
+      final initialMessage =
+          await FirebaseMessaging.instance.getInitialMessage();
+      _handledInitialMessage = true;
+      if (initialMessage != null) {
+        await _ref
+            .read(notificationNavigationCoordinatorProvider)
+            .handleRemoteMessage(
+              initialMessage,
+              navigate: true,
+              source: 'terminated_notification_tap',
+            );
+      }
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'Failed to read the initial notification message: $error',
+        error,
+        stackTrace,
+      );
+    }
+  }
+
+  void _handleForegroundMessage(RemoteMessage message) {
+    unawaited(
+      _ref.read(notificationNavigationCoordinatorProvider).handleRemoteMessage(
+            message,
+            navigate: false,
+            source: 'foreground_receive',
+          ),
+    );
+  }
+
+  void dispose() {
+    _foregroundSubscription?.cancel();
+    _openedSubscription?.cancel();
+  }
+}
+
+final notificationForegroundBridgeProvider = Provider<void>((ref) {
+  final bridge = NotificationForegroundBridge(ref);
+  unawaited(bridge.initialize());
+  ref.onDispose(bridge.dispose);
+});
+
+final localNotificationTapBridgeProvider = Provider<void>((ref) {
+  final service = LocalNotificationService();
+
+  service.setTapHandler((payload) async {
+    final coordinator = ref.read(notificationNavigationCoordinatorProvider);
+    final normalizedPayload = coordinator.normalizePayload(payload);
+    final notification = NotificationModel.fromPayload(
+      normalizedPayload,
+      fallbackRecipientUserId: ref.read(currentUserIdProvider),
+    );
+
+    await coordinator.openNotification(
+      notification,
+      source: 'local_notification_tap',
+    );
+  });
+
+  ref.onDispose(service.clearTapHandler);
+});

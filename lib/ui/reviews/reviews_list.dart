@@ -1,14 +1,16 @@
-import 'package:Myagoraz/Widgets/card.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:myagoraz/Models/review.dart';
+import 'package:myagoraz/Models/store.dart';
+import 'package:myagoraz/helpers/streams_providers.dart';
+import 'package:myagoraz/providers/review_providers.dart';
+import 'package:myagoraz/providers/supabase_auth_providers.dart';
+import 'package:myagoraz/services/supabase/supabase_client.dart';
+import 'package:myagoraz/ui/Notification/realtime_ranking_list.dart';
+import 'package:myagoraz/ui/reviews/store_reviews_overview.dart';
 
-import '../../Models/review.dart';
-import '../../providers/review_providers.dart';
-// Removed: top_stores_provider.dart (undefined file)
-import 'store_reviews_overview.dart';
+import '../../l10n/app_localizations.dart';
 
 class ReviewsListPage extends ConsumerStatefulWidget {
   final String storeId;
@@ -19,74 +21,137 @@ class ReviewsListPage extends ConsumerStatefulWidget {
 }
 
 class _ReviewsListPageState extends ConsumerState<ReviewsListPage> {
-  String sort = 'best';
-  String? filterStar;
-
   @override
   Widget build(BuildContext context) {
     final reviewsAsync = ref.watch(storeReviewsProvider(widget.storeId));
+    final storeAsync = ref.watch(selectedStoreStream(widget.storeId));
+    final sort = ref.watch(reviewSortProvider(widget.storeId));
+    final filterStar = ref.watch(reviewStarFilterProvider(widget.storeId));
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final l = AppLocalizations.of(context)!;
 
-    return reviewsAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (err, _) => Center(child: Text('Error: $err')),
-      data: (reviewsRaw) {
-        // Apply client-side sorting and filtering for star
-        Iterable<Review> filtered = reviewsRaw;
-        if (filterStar != null) {
-          filtered =
-              filtered.where((r) => r.rating == int.tryParse(filterStar!));
-        }
+    return Scaffold(
+      backgroundColor: cs.surface,
+      body: reviewsAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, _) => Center(child: Text('${l.errorPrefix}$err')),
+        data: (reviewsRaw) {
+          // Apply client-side sorting and filtering for star
+          Iterable<Review> filtered = reviewsRaw;
+          if (filterStar != null) {
+            filtered = filtered.where((r) => r.rating == filterStar);
+          }
 
-        final reviewsL = filtered.toList();
+          final reviewsL = filtered.toList();
 
-        // Sorting logic
-        if (sort == 'best') {
-          reviewsL.sort((a, b) => b.rating.compareTo(a.rating));
-        } else if (sort == 'helpful') {
-          reviewsL.sort((a, b) => b.helpfulCount.compareTo(a.helpfulCount));
-        } else if (sort == 'newest') {
-          reviewsL.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        } else if (sort == 'lowest') {
-          reviewsL.sort((a, b) => a.rating.compareTo(b.rating));
-        }
+          // Sorting logic
+          if (sort == 'best') {
+            reviewsL.sort((a, b) => b.rating.compareTo(a.rating));
+          } else if (sort == 'helpful') {
+            reviewsL.sort((a, b) => b.helpfulCount.compareTo(a.helpfulCount));
+          } else if (sort == 'newest') {
+            reviewsL.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          } else if (sort == 'lowest') {
+            reviewsL.sort((a, b) => a.rating.compareTo(b.rating));
+          }
 
-        return CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(
-              child: StoreReviewsOverview(
-                storeId: widget.storeId,
-                onBarTap: _applyFilterByStar,
-              ),
-            ),
-            SliverToBoxAdapter(child: _buildFilters()),
-            if (reviewsL.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: _buildEmptyState(),
-              )
-            else
-              SliverPadding(
-                padding: const EdgeInsets.only(bottom: 24),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) => ReviewCard(
-                      review: reviewsL[index],
-                      storeId: widget.storeId,
-                    ),
-                    childCount: reviewsL.length,
-                  ),
+          return CustomScrollView(
+            physics: const BouncingScrollPhysics(),
+            slivers: [
+              // Use a premium App Bar or stick with the scroll-based overview
+              SliverToBoxAdapter(
+                child: StoreReviewsOverview(
+                  storeId: widget.storeId,
+                  onBarTap: _applyFilterByStar,
                 ),
               ),
-          ],
-        );
-      },
+
+              // Ranking Table Section
+              storeAsync.when(
+                data: (store) {
+                  if (store == null || store.categories.isEmpty) {
+                    return const SliverToBoxAdapter(child: SizedBox.shrink());
+                  }
+                  return SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: cs.surfaceContainerHighest.withOpacity(0.32),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: cs.outline.withOpacity(0.1),
+                          ),
+                        ),
+                        child: RealtimeRankingList(
+                          category: store.categories.split(',').first.trim(),
+                          limit: 3, // Show top 3 in the reviews page context
+                          showTop3Highlight: false,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                loading: () =>
+                    const SliverToBoxAdapter(child: SizedBox.shrink()),
+                error: (_, __) =>
+                    const SliverToBoxAdapter(child: SizedBox.shrink()),
+              ),
+
+              SliverToBoxAdapter(child: _buildFilters()),
+
+              if (reviewsRaw.isEmpty)
+                const SliverToBoxAdapter(child: SizedBox.shrink())
+              else if (reviewsL.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _buildEmptyState(),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => ReviewCard(
+                        review: reviewsL[index],
+                        storeId: widget.storeId,
+                      ),
+                      childCount: reviewsL.length,
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 
   Widget _buildFilters() {
+    final sort = ref.watch(reviewSortProvider(widget.storeId));
+    final filterStar = ref.watch(reviewStarFilterProvider(widget.storeId));
+    final l = AppLocalizations.of(context)!;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (filterStar != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: FilledButton.tonalIcon(
+              onPressed: () => ref
+                  .read(reviewStarFilterProvider(widget.storeId).notifier)
+                  .state = null,
+              icon: const Icon(Icons.filter_alt_off_rounded, size: 18),
+              label: Text(l.showingStarReviews(filterStar)),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 40),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
           child: SingleChildScrollView(
@@ -94,27 +159,35 @@ class _ReviewsListPageState extends ConsumerState<ReviewsListPage> {
             child: Row(
               children: [
                 _SortChip(
-                  label: 'Best',
+                  label: l.best,
                   isSelected: sort == 'best',
-                  onSelected: () => setState(() => sort = 'best'),
+                  onSelected: () => ref
+                      .read(reviewSortProvider(widget.storeId).notifier)
+                      .state = 'best',
                 ),
                 const SizedBox(width: 8),
                 _SortChip(
-                  label: 'Helpful',
+                  label: l.helpful,
                   isSelected: sort == 'helpful',
-                  onSelected: () => setState(() => sort = 'helpful'),
+                  onSelected: () => ref
+                      .read(reviewSortProvider(widget.storeId).notifier)
+                      .state = 'helpful',
                 ),
                 const SizedBox(width: 8),
                 _SortChip(
-                  label: 'Newest',
+                  label: l.newest,
                   isSelected: sort == 'newest',
-                  onSelected: () => setState(() => sort = 'newest'),
+                  onSelected: () => ref
+                      .read(reviewSortProvider(widget.storeId).notifier)
+                      .state = 'newest',
                 ),
                 const SizedBox(width: 8),
                 _SortChip(
-                  label: 'Lowest',
+                  label: l.lowest,
                   isSelected: sort == 'lowest',
-                  onSelected: () => setState(() => sort = 'lowest'),
+                  onSelected: () => ref
+                      .read(reviewSortProvider(widget.storeId).notifier)
+                      .state = 'lowest',
                 ),
               ],
             ),
@@ -125,36 +198,49 @@ class _ReviewsListPageState extends ConsumerState<ReviewsListPage> {
   }
 
   void _applyFilterByStar(int star) {
-    setState(() {
-      if (filterStar == star.toString()) {
-        filterStar = null;
-      } else {
-        filterStar = star.toString();
-      }
-    });
+    final notifier =
+        ref.read(reviewStarFilterProvider(widget.storeId).notifier);
+    notifier.state = notifier.state == star ? null : star;
   }
 
   Widget _buildEmptyState() {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final filterStar = ref.watch(reviewStarFilterProvider(widget.storeId));
+    final l = AppLocalizations.of(context)!;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.rate_review_outlined,
-              size: 64, color: Colors.grey.shade300),
+          Container(
+            width: 88,
+            height: 88,
+            decoration: BoxDecoration(
+              color: cs.primary.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Icon(
+              Icons.rate_review_outlined,
+              size: 40,
+              color: cs.primary,
+            ),
+          ),
           const SizedBox(height: 16),
           Text(
-            'No reviews found',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: Colors.grey.shade400,
+            l.noReviewsFound,
+            style: theme.textTheme.titleLarge?.copyWith(
+                  color: cs.onSurface,
                   fontWeight: FontWeight.bold,
                 ),
           ),
           const SizedBox(height: 8),
           if (filterStar != null)
             TextButton.icon(
-              onPressed: () => setState(() => filterStar = null),
+              onPressed: () => ref
+                  .read(reviewStarFilterProvider(widget.storeId).notifier)
+                  .state = null,
               icon: const Icon(Icons.close, size: 16),
-              label: Text('Clear $filterStar star filter'),
+              label: Text(l.clearStarFilter(filterStar)),
             ),
         ],
       ),
@@ -176,6 +262,7 @@ class _SortChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     return ActionChip(
       onPressed: onSelected,
       label: Row(
@@ -190,21 +277,21 @@ class _SortChip extends StatelessWidget {
       ),
       labelStyle: TextStyle(
         color: isSelected
-            ? theme.colorScheme.onSurface
-            : theme.colorScheme.onSurface.withOpacity(0.7),
+            ? cs.onPrimaryContainer
+            : cs.onSurface.withOpacity(0.7),
         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
         fontSize: 13,
       ),
       backgroundColor: isSelected
-          ? theme.colorScheme.onSurface.withOpacity(0.05)
-          : Colors.transparent,
+          ? cs.primaryContainer
+          : cs.surfaceVariant.withOpacity(0.2),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(25),
         side: BorderSide(
           color: isSelected
-              ? theme.colorScheme.onSurface.withOpacity(0.4)
-              : theme.colorScheme.outline.withOpacity(0.08),
+              ? cs.primary.withOpacity(0.28)
+              : cs.outline.withOpacity(0.12),
         ),
       ),
     );
@@ -227,17 +314,18 @@ class _ReviewCardState extends ConsumerState<ReviewCard> {
   Widget build(BuildContext context) {
     final reactionsAsync =
         ref.watch(reviewReactionsProvider((widget.storeId, widget.review.id)));
+    final l = AppLocalizations.of(context)!;
 
     return reactionsAsync.maybeWhen(
       orElse: () => const SizedBox.shrink(),
       data: (backendReactions) {
         final Map<String, int> counts = {'helpful': 0, 'love': 0, 'funny': 0};
         String? backendMyType;
-        final user = FirebaseAuth.instance.currentUser;
+        final userId = ref.read(currentUserIdProvider);
 
         for (final r in backendReactions) {
           counts[r.type] = (counts[r.type] ?? 0) + 1;
-          if (user != null && r.userId == user.uid) backendMyType = r.type;
+          if (userId != null && r.userId == userId) backendMyType = r.type;
         }
 
         // --- SMOOTH OPTIMISTIC LOGIC ---
@@ -274,7 +362,7 @@ class _ReviewCardState extends ConsumerState<ReviewCard> {
           margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(24),
             border: Border.all(
               color: Theme.of(context).colorScheme.outline.withOpacity(0.05),
             ),
@@ -303,7 +391,7 @@ class _ReviewCardState extends ConsumerState<ReviewCard> {
                           Text(
                             widget.review.displayName?.isNotEmpty == true
                                 ? widget.review.displayName!
-                                : 'User',
+                                : l.user,
                             style: const TextStyle(
                                 fontWeight: FontWeight.bold, fontSize: 14),
                           ),
@@ -316,16 +404,24 @@ class _ReviewCardState extends ConsumerState<ReviewCard> {
                                       ? Icons.star_rounded
                                       : Icons.star_outline_rounded,
                                   color: i < widget.review.rating
-                                      ? const Color(0xFF64B5F6)
-                                      : Colors.grey.shade300,
+                                      ? Theme.of(context).colorScheme.primary
+                                      : Theme.of(context)
+                                          .colorScheme
+                                          .outline
+                                          .withOpacity(0.4),
                                   size: 16,
                                 );
                               }),
                               const SizedBox(width: 8),
                               Text(
                                 '${widget.review.createdAt.day}/${widget.review.createdAt.month}/${widget.review.createdAt.year}',
-                                style: const TextStyle(
-                                    color: Colors.grey, fontSize: 11),
+                                style: TextStyle(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurface
+                                      .withOpacity(0.55),
+                                  fontSize: 11,
+                                ),
                               ),
                             ],
                           ),
@@ -346,14 +442,19 @@ class _ReviewCardState extends ConsumerState<ReviewCard> {
                       ),
                 ),
                 const SizedBox(height: 16),
-                const Divider(height: 1, thickness: 0.5),
+                Divider(
+                  height: 1,
+                  thickness: 0.5,
+                  color:
+                      Theme.of(context).colorScheme.outline.withOpacity(0.16),
+                ),
                 const SizedBox(height: 12),
                 Row(
                   children: [
                     _ReactionButton(
                       icon: Icons.lightbulb_outline,
                       activeIcon: Icons.lightbulb,
-                      label: 'Helpful',
+                      label: l.helpful,
                       count: effectiveCounts['helpful'] ?? 0,
                       isActive: effectiveMyType == 'helpful',
                       onTap: () => _toggleReaction('helpful', backendMyType),
@@ -362,7 +463,7 @@ class _ReviewCardState extends ConsumerState<ReviewCard> {
                     _ReactionButton(
                       icon: Icons.favorite_border_rounded,
                       activeIcon: Icons.favorite_rounded,
-                      label: 'Love',
+                      label: l.loveReaction,
                       count: effectiveCounts['love'] ?? 0,
                       isActive: effectiveMyType == 'love',
                       onTap: () => _toggleReaction('love', backendMyType),
@@ -371,7 +472,7 @@ class _ReviewCardState extends ConsumerState<ReviewCard> {
                     _ReactionButton(
                       icon: Icons.sentiment_satisfied_alt_outlined,
                       activeIcon: Icons.sentiment_satisfied_alt_rounded,
-                      label: 'Funny',
+                      label: l.funnyReaction,
                       count: effectiveCounts['funny'] ?? 0,
                       isActive: effectiveMyType == 'funny',
                       onTap: () => _toggleReaction('funny', backendMyType),
@@ -395,7 +496,7 @@ class _ReviewCardState extends ConsumerState<ReviewCard> {
       width: 40,
       height: 40,
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
         shape: BoxShape.circle,
         image: hasUrl
             ? DecorationImage(
@@ -405,14 +506,18 @@ class _ReviewCardState extends ConsumerState<ReviewCard> {
             : null,
       ),
       child: !hasUrl
-          ? Icon(Icons.person, size: 24, color: Colors.grey.shade400)
+          ? Icon(
+              Icons.person,
+              size: 24,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            )
           : null,
     );
   }
 
   Future<void> _toggleReaction(String type, String? backendMyType) async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null) return;
 
     final currentDesired = _optimisticType ?? backendMyType;
     final String nextDesired = currentDesired == type ? 'none' : type;
@@ -424,11 +529,11 @@ class _ReviewCardState extends ConsumerState<ReviewCard> {
     try {
       final repo = ref.read(reviewRepositoryProvider);
       if (backendMyType != null) {
-        await repo.removeReaction(widget.storeId, widget.review.id, user.uid);
+        await repo.removeReaction(widget.storeId, widget.review.id, userId);
       }
       if (nextDesired != 'none') {
         await repo.addReaction(
-            widget.storeId, widget.review.id, user.uid, nextDesired);
+            widget.storeId, widget.review.id, userId, nextDesired);
       }
     } catch (_) {
       if (mounted) {
@@ -459,42 +564,49 @@ class _ReactionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const activeColor = Color(0xFF64B5F6);
-    final inactiveColor = Colors.grey.shade600;
+    final theme = Theme.of(context);
+    final activeColor = theme.colorScheme.primary;
+    final inactiveColor = theme.colorScheme.onSurface.withOpacity(0.66);
 
-    return InkWell(
-      onTap: () {
-        HapticFeedback.lightImpact();
-        onTap();
-      },
-      borderRadius: BorderRadius.circular(20),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-        decoration: BoxDecoration(
-          color: isActive ? activeColor : Colors.grey.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isActive ? activeIcon : icon,
-              size: 18,
-              color: isActive ? Colors.white : inactiveColor,
-            ),
-            if (count > 0) ...[
-              const SizedBox(width: 8),
-              Text(
-                count.toString(),
-                style: TextStyle(
-                  fontSize: 13,
-                  color: isActive ? Colors.white : inactiveColor,
-                  fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-                ),
+    return Tooltip(
+      message: label,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onTap();
+        },
+        borderRadius: BorderRadius.circular(20),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+          decoration: BoxDecoration(
+            color: isActive
+                ? activeColor
+                : theme.colorScheme.surfaceContainerHighest.withOpacity(0.45),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isActive ? activeIcon : icon,
+                size: 18,
+                color: isActive ? Colors.white : inactiveColor,
               ),
+              if (count > 0) ...[
+                const SizedBox(width: 8),
+                Text(
+                  count.toString(),
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: isActive ? Colors.white : inactiveColor,
+                    fontWeight:
+                        isActive ? FontWeight.bold : FontWeight.normal,
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

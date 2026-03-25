@@ -134,6 +134,12 @@ final orderDetailsProvider =
   return service.getOrder(orderId);
 });
 
+final orderStreamProvider =
+    StreamProvider.autoDispose.family<Order?, String>((ref, orderId) {
+  final service = ref.watch(coffeeShopServiceProvider);
+  return service.getOrderStream(orderId);
+});
+
 // ==================== TABLE PROVIDERS ====================
 final currentTableProvider = StateProvider<String?>((ref) => null);
 

@@ -100,10 +100,10 @@ What it does:
 ### URL Display
 
 ```
-QR Code URL: https://Myagorazloudehub/menu?storeId={storeId}&tableId={tableId}&qr={token}
+QR Code URL: https://myagorazloudehub/menu?storeId={storeId}&tableId={tableId}&qr={token}
 
 Components:
-  • Domain: Myagoraz
+  • Domain: myagoraz
   • Path: /cloudehub/menu
   • storeId: Your store/user ID
   • tableId: Unique table identifier
@@ -280,7 +280,7 @@ Regeneration:
 4. QR token generated (UUID)
    ↓
 5. QR link built:
-   https://Myagorazloudehub/menu?
+   https://myagorazloudehub/menu?
    storeId=user123&
    tableId=table456&
    qr=abc123def456

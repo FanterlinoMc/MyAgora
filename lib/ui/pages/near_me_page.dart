@@ -1,7 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
@@ -9,13 +9,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
-import '../../Data/fire_store_streams.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/firestore_utils.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/near_me_service.dart';
-import '../../helpers/streams_providers.dart';
+import '../../helpers/streams_providers.dart' as streams;
+import '../../l10n/app_localizations.dart';
 import '../../providers/store_porvider.dart';
+import '../../Models/store.dart';
 import '../../systems/providers.dart';
 import 'near_me/near_me_category_chips.dart';
 import 'near_me/near_me_controller.dart';
@@ -41,16 +42,23 @@ class _NearMePageState extends ConsumerState<NearMePage> {
   // NOTE: _mapDisposed is used to prevent attempting to drive the
   // GoogleMaps controller after the widget (or map) has been disposed.
 
+  Timer? _searchDebounce;
+
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController();
     _searchController.addListener(() {
-      // Only update provider if widget is still mounted
       if (!mounted) return;
-      ref
-          .read(nearMeProvider.notifier)
-          .setSearch(_searchController.text, initialize: false);
+
+      _searchDebounce?.cancel();
+      _searchDebounce = Timer(const Duration(milliseconds: 500), () {
+        if (mounted) {
+          ref
+              .read(nearMeProvider.notifier)
+              .setSearch(_searchController.text, initialize: false);
+        }
+      });
     });
 
     // Load cached/user location as initial center if available
@@ -60,12 +68,14 @@ class _NearMePageState extends ConsumerState<NearMePage> {
       final lng = cache.lng;
       if (lat != 0 && lng != 0) {
         _initialCenter = LatLng(lat, lng);
+        ref.read(nearMeProvider.notifier).setUserLocation(_initialCenter);
       }
       // Sync selected category from cache to streams provider AFTER first frame
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final cachedCat = cache.randomMap?.toString();
         if (cachedCat != null && cachedCat.isNotEmpty && cachedCat != 'All') {
+          // Use systems provider for UI state
           ref.read(selectedCategoryProvider.notifier).state = cachedCat;
           ref
               .read(nearMeProvider.notifier)
@@ -100,6 +110,7 @@ class _NearMePageState extends ConsumerState<NearMePage> {
         debugPrint('near_me.dispose: searchController.dispose failed: $e');
     }
 
+    _searchDebounce?.cancel();
     super.dispose();
   }
 
@@ -240,7 +251,7 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                           color: theme.colorScheme.primary.withOpacity(0.4)),
                       const SizedBox(height: 16),
                       Text(
-                        'Select a category to view the map',
+                        ref.l((l) => l.selectCategoryToViewMap),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -254,10 +265,8 @@ class _NearMePageState extends ConsumerState<NearMePage> {
             // to avoid full map widget identity changes on every zoom/pan.
             final bounds =
                 ref.watch(nearMeProvider.select((s) => s.visibleBounds));
-            final query =
-                ref.watch(nearMeProvider.select((s) => s.searchQuery));
 
-            return _buildMap(theme, visibleBounds: bounds, searchQuery: query);
+            return _buildMap(theme, visibleBounds: bounds);
           }),
         ),
         // Top search/category bar overlay
@@ -298,7 +307,7 @@ class _NearMePageState extends ConsumerState<NearMePage> {
           bottom: 24,
           child: FloatingActionButton.small(
             onPressed: _centerOnUser,
-            tooltip: ref.l((l) => l.locateMe) ?? 'Locate me',
+            tooltip: ref.l((l) => l.locateMe),
             child: const Icon(Icons.my_location_rounded),
           ),
         ),
@@ -410,8 +419,7 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                   decoration: InputDecoration(
                     contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16, vertical: 16),
-                    hintText: ref.l((l) => l.searchStoresHint) ??
-                        'Search stores, categories, locations',
+                    hintText: ref.l((l) => l.searchStoresHint),
                     prefixIcon: Icon(Icons.search_rounded,
                         color: theme.colorScheme.primary),
                     border: InputBorder.none,
@@ -419,7 +427,7 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                 ),
               ),
               IconButton(
-                tooltip: ref.l((l) => l.locateMe) ?? 'Locate me',
+                tooltip: ref.l((l) => l.locateMe),
                 onPressed: _centerOnUser,
                 icon: const Icon(Icons.my_location_rounded),
               ),
@@ -433,7 +441,8 @@ class _NearMePageState extends ConsumerState<NearMePage> {
   // Simple autocomplete suggestions under search bar using streams provider
   Widget _buildSearchSuggestions(ThemeData theme, NearMeState state) {
     if (_searchController.text.isEmpty) return const SizedBox.shrink();
-    final storesAsync = ref.watch(storeMapFiltered);
+    final storesAsync =
+        ref.watch(streams.storeSearchProvider(_searchController.text));
     return SizedBox(
       height: 140,
       child: storesAsync.when(
@@ -441,13 +450,11 @@ class _NearMePageState extends ConsumerState<NearMePage> {
         error: (_, __) => const SizedBox.shrink(),
         data: (snapshot) {
           final q = _searchController.text.toLowerCase();
-          final all = snapshotToMapList(snapshot);
-          final docs = all
+          final docs = snapshot
               .where((d) {
-                final name = (d['businessName'] ?? '').toString().toLowerCase();
-                final cat = (d['categories'] ?? '').toString().toLowerCase();
-                final addr =
-                    (d['businesaddress'] ?? '').toString().toLowerCase();
+                final name = d.businessName.toLowerCase();
+                final cat = d.categories.toLowerCase();
+                final addr = d.address.toLowerCase();
                 return name.contains(q) || cat.contains(q) || addr.contains(q);
               })
               .take(8)
@@ -456,20 +463,19 @@ class _NearMePageState extends ConsumerState<NearMePage> {
           return ListView.separated(
             itemCount: docs.length,
             separatorBuilder: (_, __) => Divider(
-                height: 1,
-                color: theme.colorScheme.outline.withOpacity(0.1)),
+                height: 1, color: theme.colorScheme.outline.withOpacity(0.1)),
             itemBuilder: (context, i) {
               final d = docs[i];
               return ListTile(
                 dense: true,
                 leading: const Icon(Icons.store_rounded),
-                title: Text(d['businessName'] ?? ''),
-                subtitle: Text(d['businesaddress'] ?? ''),
+                title: Text(d.businessName),
+                subtitle: Text(d.address),
                 onTap: () async {
                   // early bail if disposed
                   if (!mounted) return;
 
-                  _searchController.text = d['businessName'] ?? '';
+                  _searchController.text = d.businessName;
                   ref
                       .read(nearMeProvider.notifier)
                       .setSearch(_searchController.text);
@@ -481,8 +487,7 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                       try {
                         return await _mapController!.animateCamera(
                           CameraUpdate.newLatLngZoom(
-                            LatLng((d['latitude'] as num).toDouble(),
-                                (d['longitude'] as num).toDouble()),
+                            LatLng(d.latitude, d.longitude),
                             17,
                           ),
                         );
@@ -499,8 +504,8 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                           'near_me.search tap _runWhenMapReady threw: $e');
                   }
 
-                  NearMeService.updateCacheFromDoc(ref, d);
-                  _showStoreSheet(d);
+                  NearMeService.updateCacheFromDoc(ref, d.toMap());
+                  _showStoreSheet(d.toMap());
                 },
               );
             },
@@ -523,11 +528,11 @@ class _NearMePageState extends ConsumerState<NearMePage> {
               segments: [
                 ButtonSegment(
                     value: true,
-                    label: Text(ref.l((l) => l.list) ?? 'List'),
+                    label: Text(ref.l((l) => l.list)),
                     icon: const Icon(Icons.list_rounded)),
                 ButtonSegment(
                     value: false,
-                    label: Text(ref.l((l) => l.map) ?? 'Map'),
+                    label: Text(ref.l((l) => l.map)),
                     icon: const Icon(Icons.map_rounded)),
               ],
               selected: {_mobileShowList},
@@ -542,9 +547,7 @@ class _NearMePageState extends ConsumerState<NearMePage> {
           Expanded(
             child: _mobileShowList
                 ? _buildSideList(theme, state)
-                : _buildMap(theme,
-                    searchQuery: state.searchQuery,
-                    visibleBounds: state.visibleBounds),
+                : _buildMap(theme, visibleBounds: state.visibleBounds),
           ),
         ],
       );
@@ -555,9 +558,7 @@ class _NearMePageState extends ConsumerState<NearMePage> {
       children: [
         AspectRatio(
           aspectRatio: 2,
-          child: _buildMap(theme,
-              searchQuery: state.searchQuery,
-              visibleBounds: state.visibleBounds),
+          child: _buildMap(theme, visibleBounds: state.visibleBounds),
         ),
         Flexible(
           child: Align(
@@ -575,65 +576,160 @@ class _NearMePageState extends ConsumerState<NearMePage> {
     );
   }
 
-  Widget _buildMap(ThemeData theme,
-      {required String searchQuery, LatLngBounds? visibleBounds}) {
+  LatLng? _resolveQueryAnchor(NearMeState state) {
+    return state.userLocation ?? state.mapCenter ?? _initialCenter;
+  }
+
+  double _distanceKmBetween(LatLng start, LatLng end) {
+    const earthRadiusKm = 6371.0;
+    final dLat = _toRadians(end.latitude - start.latitude);
+    final dLng = _toRadians(end.longitude - start.longitude);
+    final a = (math.sin(dLat / 2) * math.sin(dLat / 2)) +
+        math.cos(_toRadians(start.latitude)) *
+            math.cos(_toRadians(end.latitude)) *
+            math.sin(dLng / 2) *
+            math.sin(dLng / 2);
+    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return earthRadiusKm * c;
+  }
+
+  double _toRadians(double degrees) => degrees * (3.14159265359 / 180.0);
+
+  double _radiusKmForState(NearMeState state) {
+    final anchor = _resolveQueryAnchor(state);
+    final bounds = state.visibleBounds;
+    if (anchor == null || bounds == null) {
+      return 15.0;
+    }
+
+    final northEast = bounds.northeast;
+    final southWest = bounds.southwest;
+    final radius = [
+      _distanceKmBetween(anchor, northEast),
+      _distanceKmBetween(anchor, southWest),
+    ].fold<double>(0, (current, value) => value > current ? value : current);
+
+    return radius.clamp(3.0, 35.0);
+  }
+
+  AsyncValue<List<StoreModel>> _watchActiveStores(NearMeState state) {
+    final anchor = _resolveQueryAnchor(state);
+    if (anchor != null) {
+      return ref.watch(
+        streams.nearbyStoresMapProvider(
+          streams.NearbyStoreQuery(
+            latitude: anchor.latitude,
+            longitude: anchor.longitude,
+            radiusKm: _radiusKmForState(state),
+            category: state.selectedCategory,
+          ),
+        ),
+      );
+    }
+
+    if (state.visibleBounds != null) {
+      return ref.watch(
+        streams.storeMapFiltered(
+          streams.MapBounds(
+            north: state.visibleBounds!.northeast.latitude,
+            south: state.visibleBounds!.southwest.latitude,
+            east: state.visibleBounds!.northeast.longitude,
+            west: state.visibleBounds!.southwest.longitude,
+            category: state.selectedCategory,
+          ),
+        ),
+      );
+    }
+
+    return const AsyncValue.data(<StoreModel>[]);
+  }
+
+  List<StoreModel> _filterAndSortStores(
+    List<StoreModel> stores,
+    NearMeState state,
+  ) {
+    final q = state.searchQuery.trim().toLowerCase();
+    final filtered = stores.where((store) {
+      if (store.latitude.abs() < 0.000001 && store.longitude.abs() < 0.000001) {
+        return false;
+      }
+
+      if (q.isEmpty) {
+        return true;
+      }
+
+      return store.businessName.toLowerCase().contains(q) ||
+          store.categories.toLowerCase().contains(q) ||
+          store.address.toLowerCase().contains(q) ||
+          store.city.toLowerCase().contains(q);
+    }).toList();
+
+    final anchor = _resolveQueryAnchor(state);
+    if (anchor == null) {
+      return filtered;
+    }
+
+    filtered.sort((left, right) {
+      final leftDistance = _distanceKmBetween(
+        anchor,
+        LatLng(left.latitude, left.longitude),
+      );
+      final rightDistance = _distanceKmBetween(
+        anchor,
+        LatLng(right.latitude, right.longitude),
+      );
+      return leftDistance.compareTo(rightDistance);
+    });
+
+    return filtered;
+  }
+
+  Widget _buildMap(ThemeData theme, {LatLngBounds? visibleBounds}) {
     final size = MediaQuery.of(context).size;
     final isDesktop = size.width >= 1000;
     final mapPadding = isDesktop
         ? const EdgeInsets.fromLTRB(380 + 32, 120, 24, 96)
         : const EdgeInsets.fromLTRB(8, 8, 8, 96);
 
-    // Optimized: watch the data without AsyncValueBuilder's destructive loading state
-    final storesAsync = ref.watch(storeMapFiltered);
+    // Optimized: watch the data for the current viewport only
+    final state = ref.watch(nearMeProvider);
+    final storesAsync = _watchActiveStores(state);
     final snapshot = storesAsync.value;
 
     final markers = <Marker>{};
-    final q = searchQuery.toLowerCase();
+    final stores = snapshot == null
+        ? <StoreModel>[]
+        : _filterAndSortStores(snapshot, state);
 
-    if (snapshot != null) {
-      final items = snapshot.docs;
-      for (final doc in items) {
-        final data = doc.data();
-        final id = doc.id;
+    for (final data in stores) {
+      final id = data.id;
+      final lat = data.latitude;
+      final lng = data.longitude;
+      if (lat.abs() < 0.000001 && lng.abs() < 0.000001) {
+        continue;
+      }
 
-        final name = (data['businessName'] ?? '').toString().toLowerCase();
-        final cat = (data['categories'] ?? '').toString().toLowerCase();
-        final addr = (data['businesaddress'] ?? '').toString().toLowerCase();
-
-        // Bounds filter
-        if (visibleBounds != null) {
-          final lat = (data['latitude'] as num?)?.toDouble();
-          final lng = (data['longitude'] as num?)?.toDouble();
-          if (lat == null || lng == null) continue;
-          final withinLat = lat >= visibleBounds.southwest.latitude &&
-              lat <= visibleBounds.northeast.latitude;
-          final withinLng = lng >= visibleBounds.southwest.longitude &&
-              lng <= visibleBounds.northeast.longitude;
-          if (!(withinLat && withinLng)) continue;
-        }
-
-        if (q.isNotEmpty &&
-            !name.contains(q) &&
-            !cat.contains(q) &&
-            !addr.contains(q)) {
+      if (visibleBounds != null) {
+        final withinLat = lat >= visibleBounds.southwest.latitude &&
+            lat <= visibleBounds.northeast.latitude;
+        final withinLng = lng >= visibleBounds.southwest.longitude &&
+            lng <= visibleBounds.northeast.longitude;
+        if (!(withinLat && withinLng)) {
           continue;
         }
-
-        final lat = (data['latitude'] as num?)?.toDouble();
-        final lng = (data['longitude'] as num?)?.toDouble();
-        if (lat == null || lng == null) continue;
-        markers.add(
-          Marker(
-            markerId: MarkerId(id),
-            position: LatLng(lat, lng),
-            onTap: () {
-              NearMeService.updateCacheFromDoc(ref, data);
-              _showStoreSheet(data);
-            },
-            infoWindow: InfoWindow(title: data['businessName']),
-          ),
-        );
       }
+
+      markers.add(
+        Marker(
+          markerId: MarkerId(id),
+          position: LatLng(lat, lng),
+          onTap: () {
+            NearMeService.updateCacheFromDoc(ref, data);
+            _showStoreSheet(data);
+          },
+          infoWindow: InfoWindow(title: data.businessName),
+        ),
+      );
     }
 
     return GoogleMap(
@@ -722,11 +818,11 @@ class _NearMePageState extends ConsumerState<NearMePage> {
             children: [
               const Icon(Icons.storefront_rounded),
               const SizedBox(width: 8),
-              Text(ref.l((l) => l.storesLabel) ?? 'Stores',
+              Text(ref.l((l) => l.storesLabel),
                   style: theme.textTheme.titleMedium),
               const Spacer(),
               IconButton(
-                tooltip: ref.l((l) => l.refresh) ?? 'Refresh',
+                tooltip: ref.l((l) => l.refresh),
                 icon: const Icon(Icons.refresh_rounded),
                 onPressed: () async {
                   try {
@@ -759,51 +855,29 @@ class _NearMePageState extends ConsumerState<NearMePage> {
           ),
         ),
         Expanded(
-          child: AsyncValueBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            value: ref.watch(storeMapFiltered),
+          child: AsyncValueBuilder<List<StoreModel>>(
+            value: _watchActiveStores(state),
             data: (snapshot) {
-              if (snapshot.docs.isEmpty) {
+              if (snapshot.isEmpty) {
                 return EmptyStates.noStores(context);
               }
-              var docs = snapshotToMapList(snapshot);
-              // Apply current map bounds filter to list for consistency
-              if (state.visibleBounds != null) {
-                docs = docs.where((d) {
-                  final lat = (d['latitude'] as num?)?.toDouble();
-                  final lng = (d['longitude'] as num?)?.toDouble();
-                  if (lat == null || lng == null) return false;
-                  final withinLat =
-                      lat >= state.visibleBounds!.southwest.latitude &&
-                          lat <= state.visibleBounds!.northeast.latitude;
-                  final withinLng =
-                      lng >= state.visibleBounds!.southwest.longitude &&
-                          lng <= state.visibleBounds!.northeast.longitude;
-                  return withinLat && withinLng;
-                }).toList();
-              }
-              // Apply search query to side list
-              final q = state.searchQuery.toLowerCase();
-              if (q.isNotEmpty) {
-                docs = docs.where((d) {
-                  final name =
-                      (d['businessName'] ?? '').toString().toLowerCase();
-                  final cat = (d['categories'] ?? '').toString().toLowerCase();
-                  final addr =
-                      (d['businesaddress'] ?? '').toString().toLowerCase();
-                  return name.contains(q) ||
-                      cat.contains(q) ||
-                      addr.contains(q);
-                }).toList();
-              }
+
+              final docs = _filterAndSortStores(snapshot, state);
               if (docs.isEmpty) {
-                return EmptyStates.noSearchResults(context,
-                    query: state.searchQuery);
+                return state.searchQuery.trim().isNotEmpty
+                    ? EmptyStates.noSearchResults(
+                        context,
+                        query: state.searchQuery,
+                      )
+                    : EmptyStates.noStores(context);
               }
+
               return NearMeStoreList(
                 stores: docs,
                 selectedStoreId: state.selectedStoreId,
                 onTapStore: (doc) async {
                   if (!mounted) return;
+                  final data = NearMeService.dataFromDoc(doc);
                   final id = NearMeService.idFromDoc(doc);
                   ref.read(nearMeProvider.notifier).selectStore(id);
                   NearMeService.updateCacheFromDoc(ref, doc);
@@ -814,8 +888,10 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                       try {
                         return await _mapController!.animateCamera(
                           CameraUpdate.newLatLngZoom(
-                            LatLng((doc['latitude'] as num).toDouble(),
-                                (doc['longitude'] as num).toDouble()),
+                            LatLng(
+                              (data['latitude'] as num?)?.toDouble() ?? 0,
+                              (data['longitude'] as num?)?.toDouble() ?? 0,
+                            ),
                             17,
                           ),
                         );
@@ -841,7 +917,29 @@ class _NearMePageState extends ConsumerState<NearMePage> {
             },
             error: (error, stack) => ErrorRetryWidget(
               message: ErrorMapper.mapFirebaseException(error),
-              onRetry: () => ref.refresh(storeMapFiltered),
+              onRetry: () {
+                final anchor = _resolveQueryAnchor(state);
+                if (anchor != null) {
+                  ref.refresh(
+                    streams.nearbyStoresMapProvider(
+                      streams.NearbyStoreQuery(
+                        latitude: anchor.latitude,
+                        longitude: anchor.longitude,
+                        radiusKm: _radiusKmForState(state),
+                        category: state.selectedCategory,
+                      ),
+                    ),
+                  );
+                } else if (state.visibleBounds != null) {
+                  ref.refresh(streams.storeMapFiltered(streams.MapBounds(
+                    north: state.visibleBounds!.northeast.latitude,
+                    south: state.visibleBounds!.southwest.latitude,
+                    east: state.visibleBounds!.northeast.longitude,
+                    west: state.visibleBounds!.southwest.longitude,
+                    category: state.selectedCategory,
+                  )));
+                }
+              },
             ),
           ),
         ),
@@ -863,8 +961,11 @@ class _NearMePageState extends ConsumerState<NearMePage> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (context) {
-        final name = (data['businessName'] ?? '').toString();
-        final category = (data['categories'] ?? '').toString();
+        final l = AppLocalizations.of(context)!;
+        final name =
+            (data['businessName'] ?? data['business_name'] ?? '').toString();
+        final category =
+            (data['categories'] ?? data['category'] ?? '').toString();
         final ratingVal = () {
           try {
             final r = data['rating'];
@@ -899,8 +1000,8 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                   onPressed: () async {
                     // The modal's context is valid here; navigator.pop will close it.
                     Navigator.of(context).pop();
-                    final lat = (doc['latitude'] as num?)?.toDouble();
-                    final lng = (doc['longitude'] as num?)?.toDouble();
+                    final lat = (data['latitude'] as num?)?.toDouble();
+                    final lng = (data['longitude'] as num?)?.toDouble();
                     if (lat != null && lng != null) {
                       try {
                         await _runWhenMapReady(() async {
@@ -925,7 +1026,7 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                       }
                     }
                   },
-                  child: const Text('View on Map'),
+                  child: Text(l.viewOnMap),
                 ),
               ),
               const SizedBox(height: 8),
@@ -939,7 +1040,7 @@ class _NearMePageState extends ConsumerState<NearMePage> {
                       context.push('/ProfileView');
                     }
                   },
-                  child: const Text('Store Profile'),
+                  child: Text(l.storeProfile),
                 ),
               ),
             ],
@@ -952,7 +1053,7 @@ class _NearMePageState extends ConsumerState<NearMePage> {
   Future<void> _centerOnUser() async {
     try {
       // Use existing provider to resolve user location and cache
-      await StoreProvider().getLocationPro();
+      await ref.read(storeManagerProvider).getLocation();
       final cache = ref.read(cacheState);
       final lat = cache.lat;
       final lng = cache.lng;

@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:Myagoraz/services/top_ranks_writer.dart';
+import 'package:myagoraz/services/top_ranks_writer.dart';
 
 Future<void> main(List<String> args) async {
   final apply = args.contains('--apply');

@@ -1,9 +1,12 @@
+import 'dart:ui' as ui;
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../helpers/app_logger.dart';
+import '../l10n/app_localizations.dart';
 
 class NotificationPermissions {
   static final NotificationPermissions _instance =
@@ -122,6 +125,7 @@ class NotificationPermissions {
   Future<bool> showPermissionDialog(BuildContext context) async {
     // Only show permission dialog on mobile platforms (Android/iOS).
     if (!_isMobile) return false;
+    final l = AppLocalizations.of(context)!;
 
     final result = await showDialog<bool>(
       context: context,
@@ -131,18 +135,16 @@ class NotificationPermissions {
         curve: Curves.easeOut,
         padding: MediaQuery.of(context).viewInsets,
         child: AlertDialog(
-          title: const Text('Enable Notifications'),
-          content: const Text(
-            'To receive important updates about your orders and messages, please enable notifications for Myagoraz.',
-          ),
+          title: Text(l.enableNotifications),
+          content: Text(l.notificationPermissionPrompt),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Not Now'),
+              child: Text(l.notNow),
             ),
             ElevatedButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Enable'),
+              child: Text(l.enable),
             ),
           ],
         ),
@@ -160,22 +162,21 @@ class NotificationPermissions {
   Future<void> showSettingsDialog(BuildContext context) async {
     // Only show settings dialog on mobile platforms (Android/iOS).
     if (!_isMobile) return;
+    final l = AppLocalizations.of(context)!;
 
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Notification Permissions'),
-        content: const Text(
-          'Notification permissions are required to receive important updates. Please enable them in your device settings.',
-        ),
+        title: Text(l.notificationPermissions),
+        content: Text(l.notificationPermissionsRequired),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(l.cancel),
           ),
           ElevatedButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Open Settings'),
+            child: Text(l.openSettings),
           ),
         ],
       ),
@@ -211,15 +212,16 @@ class NotificationPermissions {
 
   /// Get permission status description
   String getPermissionStatusDescription(AuthorizationStatus status) {
+    final l = AppLocalizations(ui.PlatformDispatcher.instance.locale.languageCode);
     switch (status) {
       case AuthorizationStatus.authorized:
-        return 'Notifications are enabled';
+        return l.notificationsEnabled;
       case AuthorizationStatus.denied:
-        return 'Notifications are disabled';
+        return l.notificationsDisabled;
       case AuthorizationStatus.notDetermined:
-        return 'Notification permission not determined';
+        return l.notificationPermissionNotDetermined;
       case AuthorizationStatus.provisional:
-        return 'Provisional notifications enabled';
+        return l.provisionalNotificationsEnabled;
     }
   }
 

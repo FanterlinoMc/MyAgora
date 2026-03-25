@@ -1,4 +1,4 @@
-# Localization Guide for Myagoraz
+# Localization Guide for myagoraz
 
 This guide explains how to use the new localization system that automatically detects device language and allows users to change languages dynamically.
 

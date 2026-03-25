@@ -2,7 +2,7 @@
 
 ## 📋 Overview
 
-A complete, production-ready QR code regeneration safety system for the Myagoraz café table management system. Implements secure QR code generation, validation, and revocation using Firestore with atomic transactions.
+A complete, production-ready QR code regeneration safety system for the myagoraz café table management system. Implements secure QR code generation, validation, and revocation using Firestore with atomic transactions.
 
 **Implementation Status:** ✅ COMPLETE
 **Code Location:** [lib/systems/servicestable_service.dart](lib/systems/servicestable_service.dart)

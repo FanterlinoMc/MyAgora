@@ -1,36 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../services/marketplace/operation_result.dart';
+
 enum CheckoutStep {
   personalInfo,
   deliveryAddress,
   payment,
 }
 
-enum OrderStatus {
-  initial,
-  processing,
-  success,
-  error,
-}
-
 @immutable
 class CheckoutState {
   final CheckoutStep currentStep;
-  final OrderStatus orderStatus;
+  final MarketplaceOperationStatus orderStatus;
   final String? errorMessage;
   final bool isLoading;
 
   const CheckoutState({
     this.currentStep = CheckoutStep.personalInfo,
-    this.orderStatus = OrderStatus.initial,
+    this.orderStatus = MarketplaceOperationStatus.idle,
     this.errorMessage,
     this.isLoading = false,
   });
 
   CheckoutState copyWith({
     CheckoutStep? currentStep,
-    OrderStatus? orderStatus,
+    MarketplaceOperationStatus? orderStatus,
     String? errorMessage,
     bool? isLoading,
   }) {
@@ -54,7 +49,10 @@ class CheckoutStateNotifier extends StateNotifier<CheckoutState> {
     state = state.copyWith(isLoading: loading);
   }
 
-  void setOrderStatus(OrderStatus status, [String? errorMessage]) {
+  void setOrderStatus(
+    MarketplaceOperationStatus status, [
+    String? errorMessage,
+  ]) {
     state = state.copyWith(
       orderStatus: status,
       errorMessage: errorMessage,
@@ -64,7 +62,7 @@ class CheckoutStateNotifier extends StateNotifier<CheckoutState> {
   Future<void> processOrder() async {
     state = state.copyWith(
       isLoading: true,
-      orderStatus: OrderStatus.processing,
+      orderStatus: MarketplaceOperationStatus.loading,
     );
 
     try {
@@ -100,12 +98,12 @@ class CheckoutStateNotifier extends StateNotifier<CheckoutState> {
 
       state = state.copyWith(
         isLoading: false,
-        orderStatus: OrderStatus.success,
+        orderStatus: MarketplaceOperationStatus.success,
       );
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        orderStatus: OrderStatus.error,
+        orderStatus: MarketplaceOperationStatus.error,
         errorMessage: e.toString(),
       );
     }

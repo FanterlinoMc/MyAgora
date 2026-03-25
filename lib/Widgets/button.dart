@@ -17,6 +17,7 @@ class CloudButton extends StatefulWidget {
   final String? successLabel;
   final String? errorLabel;
   final double? textSize;
+  final double? progress; // 0.0 to 1.0
 
   const CloudButton({
     super.key,
@@ -33,6 +34,7 @@ class CloudButton extends StatefulWidget {
     this.successLabel,
     this.errorLabel,
     this.textSize,
+    this.progress,
   });
 
   @override
@@ -77,14 +79,32 @@ class _CloudButtonState extends State<CloudButton>
         backgroundColor = widget.isPrimary
             ? colorScheme.primary.withOpacity(0.8)
             : colorScheme.surfaceVariant;
-        content = SizedBox(
-          height: 20,
-          width: 20,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            valueColor: AlwaysStoppedAnimation<Color>(
-                widget.isPrimary ? colorScheme.onPrimary : colorScheme.primary),
-          ),
+        content = Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (widget.progress == null)
+              SizedBox(
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(widget.isPrimary
+                      ? colorScheme.onPrimary
+                      : colorScheme.primary),
+                ),
+              )
+            else
+              Text(
+                '${(widget.progress!.clamp(0.0, 1.0) * 100).toInt()}%',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: widget.isPrimary
+                      ? colorScheme.onPrimary
+                      : colorScheme.primary,
+                ),
+              ),
+          ],
         );
         break;
       case CloudButtonState.success:
@@ -129,16 +149,18 @@ class _CloudButtonState extends State<CloudButton>
         break;
     }
 
-    return MouseRegion(
-      cursor: isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      child: GestureDetector(
-        onTapDown: (_) => isEnabled ? _controller.forward() : null,
-        onTapUp: (_) => isEnabled ? _controller.reverse() : null,
-        onTapCancel: () => isEnabled ? _controller.reverse() : null,
-        child: ScaleTransition(
-          scale: _scaleAnimation,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
+    return GestureDetector(
+      onTapDown: (_) => isEnabled ? _controller.forward() : null,
+      onTapUp: (_) => isEnabled ? _controller.reverse() : null,
+      onTapCancel: () => isEnabled ? _controller.reverse() : null,
+      child: ScaleTransition(
+        scale: _scaleAnimation,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 5),
+          child: ClipRRect(
+            borderRadius: widget.state == CloudButtonState.processing
+                ? BorderRadius.circular(30)
+                : widget.borderRadius ?? BorderRadius.circular(16),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 300),
               curve: Curves.easeOutCubic,
@@ -146,9 +168,6 @@ class _CloudButtonState extends State<CloudButton>
               height: widget.height ?? 54,
               decoration: BoxDecoration(
                 color: backgroundColor,
-                borderRadius: widget.state == CloudButtonState.processing
-                    ? BorderRadius.circular(30)
-                    : widget.borderRadius,
                 boxShadow: widget.isPrimary && isEnabled
                     ? [
                         BoxShadow(
@@ -169,12 +188,36 @@ class _CloudButtonState extends State<CloudButton>
                 color: Colors.transparent,
                 child: InkWell(
                   onTap: isEnabled ? widget.onPressed : null,
-                  borderRadius: widget.borderRadius,
-                  child: Center(
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      child: content,
-                    ),
+                  borderRadius: widget.state == CloudButtonState.processing
+                      ? BorderRadius.circular(30)
+                      : widget.borderRadius ?? BorderRadius.circular(16),
+                  child: Stack(
+                    children: [
+                      // Progress Fill Layer
+                      if (widget.state == CloudButtonState.processing &&
+                          widget.progress != null)
+                        Positioned.fill(
+                          child: FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: widget.progress!.clamp(0.0, 1.0),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: (widget.isPrimary
+                                        ? Colors.white
+                                        : colorScheme.primary)
+                                    .withOpacity(0.25),
+                              ),
+                            ),
+                          ),
+                        ),
+                      // Main Content Layer
+                      Center(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 200),
+                          child: content,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

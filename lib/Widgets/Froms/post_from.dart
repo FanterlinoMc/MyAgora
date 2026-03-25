@@ -1,9 +1,10 @@
-import 'package:Myagoraz/Widgets/adaptive_appbar.dart';
-import 'package:Myagoraz/helpers/change_notifiiers.dart';
+import 'package:myagoraz/Widgets/adaptive_appbar.dart';
+import 'package:myagoraz/helpers/change_notifiiers.dart';
 import 'package:cache_manager/cache_manager.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:myagoraz/providers/product_provider.dart';
 import 'package:responsive_framework/responsive_framework.dart';
 
 import '../../helpers/localization_helper.dart';
@@ -13,6 +14,8 @@ import '../../helpers/snackbar_helper.dart'; // Added import
 import '../button.dart';
 import '../card.dart';
 import '../text_filed.dart';
+import '../../providers/auth_provider.dart';
+import 'package:uuid/uuid.dart';
 
 class AddPost extends StatefulWidget {
   final dynamic storeInfo;
@@ -31,6 +34,7 @@ class _AddPostState extends State<AddPost> {
   String? _cachedMediaFileName;
   bool _isVideo = false;
   bool _isLoading = false;
+  double _uploadProgress = 0.0;
   int _mediaKey = 0; // Added key
 
   void _showFeedback(BuildContext context, String message, bool isSuccess) {
@@ -49,6 +53,7 @@ class _AddPostState extends State<AddPost> {
       _cachedMediaPath = null;
       _cachedMediaFileName = null;
       _isVideo = false;
+      _uploadProgress = 0.0;
       _mediaKey++; // Increment key to reset uploader
     });
   }
@@ -76,6 +81,7 @@ class _AddPostState extends State<AddPost> {
               builder: (BuildContext context, ref, child) {
                 final post = ref.read(postNotifire);
                 final validators = ref.read(validatorProvider);
+                final storeDocAsync = ref.watch(appStoreStreamProvider);
 
                 return Center(
                   child: SizedBox(
@@ -106,7 +112,7 @@ class _AddPostState extends State<AddPost> {
                                 child: MediaUploader(
                                   key: ValueKey('media_$_mediaKey'), // Use key
                                   enableVideoUpload: true,
-                                  storageFolder: 'Posts',
+                                  storageFolder: 'post-media',
                                   onUploadSuccess: (_) {},
                                   onMediaSelected: (String localPath,
                                       String fileName, bool isVideo) {
@@ -311,6 +317,7 @@ class _AddPostState extends State<AddPost> {
                                 state: _isLoading
                                     ? CloudButtonState.processing
                                     : CloudButtonState.idle,
+                                progress: _isLoading ? _uploadProgress : null,
                                 name: ref.l((l) => l.post) ?? 'Post',
                                 onPressed: () async {
                                   if (!validators.isDescriptionValid) {
@@ -335,15 +342,29 @@ class _AddPostState extends State<AddPost> {
 
                                   setState(() => _isLoading = true);
                                   try {
-                                    // Upload cached media to Firebase Storage
+                                    final storeDoc = storeDocAsync.value;
+                                    if (storeDoc == null || !storeDoc.exists) {
+                                      throw Exception('Store profile not found. Please complete store setup first.');
+                                    }
+
+                                    final storeId = storeDoc.id;
+                                    final postId = const Uuid().v4();
+                                    final fileName = '$storeId/$postId/${_cachedMediaFileName!}';
+
+                                    // Upload cached media to Supabase Storage using correct path pattern
                                     String downloadUrl =
                                         await MediaUploaderHelper
-                                            .uploadToFirebaseStorage(
+                                            .uploadToSupabaseStorage(
                                       localPath: _cachedMediaPath!,
-                                      fileName: _cachedMediaFileName!,
-                                      storageFolder: 'Posts',
-                                      isVideo: _isVideo,
-                                      onProgress: (progress) {},
+                                      fileName: fileName,
+                                      bucketName: 'post-media',
+                                      onProgress: (progress) {
+                                        if (mounted) {
+                                          setState(() {
+                                            _uploadProgress = progress / 100;
+                                          });
+                                        }
+                                      },
                                     );
                                     if (_isVideo) {
                                       _uploadedVideoUrl = downloadUrl;
@@ -353,19 +374,15 @@ class _AddPostState extends State<AddPost> {
                                       _uploadedVideoUrl = null;
                                     }
 
+                                    post.changeStoreId(storeId);
                                     post.changeStoreName(
-                                      await ReadCache.getString(key: 'name') ??
-                                          '',
+                                      storeDoc.data()['business_name'] ?? '',
                                     );
                                     post.changeStoreProfile(
-                                      await ReadCache.getString(
-                                              key: 'photoUrl') ??
-                                          '',
+                                      storeDoc.data()['photo_url'] ?? '',
                                     );
                                     post.changePostCategory(
-                                      await ReadCache.getString(
-                                              key: 'routeId') ??
-                                          '',
+                                      storeDoc.data()['category'] ?? '',
                                     );
                                     post.changePostImage(
                                         _uploadedImageUrl ?? '');
@@ -386,6 +403,8 @@ class _AddPostState extends State<AddPost> {
                                     );
                                     _clearForm();
                                     ref.refresh(productPro);
+                                    // Return to the previous screen (Dashboard)
+                                    if (context.mounted) Navigator.of(context).pop();
                                   } catch (e) {
                                     _showFeedback(
                                       context,

@@ -1,6 +1,6 @@
 # App Lifecycle Implementation Checklist
 
-**Project**: Myagoraz (ClowdStores)
+**Project**: myagoraz (ClowdStores)
 **Feature**: Complete App Lifecycle Management
 **Created**: 2024
 **Status**: Ready for Implementation

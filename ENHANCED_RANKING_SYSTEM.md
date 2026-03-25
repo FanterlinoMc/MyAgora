@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Myagoraz app now features an **Enhanced Top-10 Ranking System** that leverages the Reviews collection to provide sophisticated, multi-factor ranking and trending store identification. This system replaced the simpler log-weighted algorithm with a comprehensive scoring mechanism.
+The myagoraz app now features an **Enhanced Top-10 Ranking System** that leverages the Reviews collection to provide sophisticated, multi-factor ranking and trending store identification. This system replaced the simpler log-weighted algorithm with a comprehensive scoring mechanism.
 
 ## Architecture
 
