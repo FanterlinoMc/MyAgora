@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../Widgets/adaptive_appbar.dart';
+import '../l10n/app_localizations.dart';
 import 'providers.dart';
 import 'providerstable_providers.dart';
 import 'table_card.dart';
@@ -79,17 +80,18 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l = AppLocalizations.of(context)!;
     if (widget.storeId.trim().isEmpty || widget.tableId.trim().isEmpty) {
       return Scaffold(
         backgroundColor: theme.colorScheme.surface,
         appBar: AppBar(
-          title: const Text('Invalid Table'),
+          title: Text(l.invalidTable),
           automaticallyImplyLeading: false,
         ),
         body: _buildErrorState(
           context,
-          'Invalid Link',
-          'Missing store or table identifier. Please scan the QR code again.',
+          l.invalidLink,
+          l.missingStoreOrTableIdentifierPleaseScanTheQrCodeAgain,
         ),
       );
     }
@@ -100,7 +102,7 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       appBar: AdaptiveAppBar(
-        title: const Text('Table Loading...'),
+        title: Text(l.tableLoading),
         // automaticallyImplyLeading: false,
       ),
       body: tableAsync.when(
@@ -108,8 +110,8 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
           if (table == null) {
             return _buildErrorState(
               context,
-              'Table Not Found',
-              'This table may have been removed or the link is invalid.',
+              l.tableNotFound,
+              l.thisTableMayHaveBeenRemovedOrTheLinkIsInvalid,
             );
           }
 
@@ -118,14 +120,15 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
         loading: () => _buildLoadingState(context),
         error: (error, stack) => _buildErrorState(
           context,
-          'Connection Error',
-          'Unable to load table information. Please check your connection.',
+          l.connectionError,
+          l.unableToLoadTableInformationPleaseCheckYourConnection,
         ),
       ),
     );
   }
 
   Widget _buildLoadingState(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -133,7 +136,7 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
           const CircularProgressIndicator(),
           const SizedBox(height: 20),
           Text(
-            'Loading menu...',
+            l.loadingMenu,
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ],
@@ -142,6 +145,7 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
   }
 
   Widget _buildErrorState(BuildContext context, String title, String message) {
+    final l = AppLocalizations.of(context)!;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -169,7 +173,7 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
             ElevatedButton.icon(
               onPressed: () => Navigator.of(context).pop(),
               icon: const Icon(Icons.arrow_back),
-              label: const Text('Go Back'),
+              label: Text(l.goBack),
             ),
           ],
         ),
@@ -178,6 +182,7 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
   }
 
   Widget _buildTableInfo(BuildContext context, CoffeeShopTable table) {
+    final l = AppLocalizations.of(context)!;
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -200,7 +205,7 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Welcome to Table ${table.tableNumber}',
+                    l.welcomeToTableLabel(table.tableNumber),
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -208,7 +213,7 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Scan this table\'s QR code to order',
+                    l.scanThisTablesQrCodeToOrder,
                     style: Theme.of(context).textTheme.bodyLarge,
                     textAlign: TextAlign.center,
                   ),
@@ -231,12 +236,12 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
                 const CircularProgressIndicator(),
                 const SizedBox(height: 16),
                 Text(
-                  'Redirecting to menu...',
+                  l.redirectingToMenu,
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Please wait a moment',
+                  l.pleaseWaitAMoment,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Theme.of(context)
                             .colorScheme

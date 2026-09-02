@@ -431,6 +431,21 @@ class CartPage extends ConsumerWidget {
       return;
     }
 
+    final blockedItem = docs.cast<Map<String, dynamic>?>().firstWhere(
+          (item) => item?['isCheckoutBlocked'] == true,
+          orElse: () => null,
+        );
+    if (blockedItem != null) {
+      final reason = blockedItem['availabilityReason']?.toString();
+      SnackBarHelper.error(
+        context,
+        reason?.isNotEmpty == true
+            ? reason!
+            : 'One or more cart items cannot be checked out right now.',
+      );
+      return;
+    }
+
     // Set cart items in the provider
     ref.read(cartCheckoutProvider.notifier).setCartItems(docs);
     ref.read(directCheckoutProvider.notifier).clear();

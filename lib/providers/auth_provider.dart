@@ -7,6 +7,7 @@ import '../helpers/app_logger.dart';
 import '../services/supabase/auth/auth_service.dart';
 import '../Data/firestore_service.dart';
 import '../Models/user.dart';
+import '../features/roles/role_provider.dart';
 import 'auth_user_state.dart';
 
 // Core reactive auth pieces extracted to break circular dependency
@@ -168,12 +169,13 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppAuthUser>> {
     if (userId == null) return false;
 
     try {
+      final targetRole = toStoreOwner ? 'store_owner' : 'customer';
       final firestoreService = FirestoreService();
       await firestoreService.changeUser(ChangeUseModel(
         userId: userId,
         isUser: toStoreOwner,
       ));
-      
+
       // OPTIMISTIC UPDATE: Update local state immediately so UI reacts faster.
       // This helps bridge the gap before the database stream emits the change.
       final currentUser = _authService.currentUser;
@@ -181,10 +183,34 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppAuthUser>> {
         state = AsyncValue.data(AppAuthUser.fromSupabaseUser(
           currentUser,
           isStoreOwner: toStoreOwner,
-          role: toStoreOwner ? 'store_owner' : 'customer',
+          role: targetRole,
         ));
       }
-      
+
+      _ref.invalidate(userRoleProvider);
+      _ref.invalidate(authUserProfileProvider(userId));
+      _ref.invalidate(authUserStateProvider);
+
+      try {
+        final refreshedProfile =
+            await _ref.refresh(authUserProfileProvider(userId).future);
+        if (currentUser != null) {
+          final resolvedRole = refreshedProfile.role ?? targetRole;
+          state = AsyncValue.data(AppAuthUser.fromSupabaseUser(
+            currentUser,
+            isStoreOwner: resolvedRole == 'store_owner',
+            role: resolvedRole,
+          ));
+        }
+      } catch (e, st) {
+        AppLogger.error(
+          'Role updated, but onboarding refresh failed for $userId: $e',
+          e,
+          st,
+        );
+      }
+
+      _ref.invalidate(authUserStateProvider);
       return true;
     } catch (e) {
       AppLogger.error('Failed to switch role: $e');

@@ -32,13 +32,21 @@ class NearMePage extends ConsumerStatefulWidget {
   ConsumerState<NearMePage> createState() => _NearMePageState();
 }
 
-class _NearMePageState extends ConsumerState<NearMePage> {
+class _NearMePageState extends ConsumerState<NearMePage>
+    with AutomaticKeepAliveClientMixin {
+  static const CameraPosition _fallbackCameraPosition = CameraPosition(
+    target: LatLng(29.9712422, 31.2740701),
+    zoom: 14,
+  );
+
   final _controller = Completer<GoogleMapController>();
   GoogleMapController? _mapController;
   late final TextEditingController _searchController;
   LatLng? _initialCenter;
   bool _mobileShowList = true;
   bool _mapDisposed = false;
+  bool _mapViewReady = false;
+  bool _hasAlignedInitialCamera = false;
   // NOTE: _mapDisposed is used to prevent attempting to drive the
   // GoogleMaps controller after the widget (or map) has been disposed.
 
@@ -68,29 +76,36 @@ class _NearMePageState extends ConsumerState<NearMePage> {
       final lng = cache.lng;
       if (lat != 0 && lng != 0) {
         _initialCenter = LatLng(lat, lng);
-        ref.read(nearMeProvider.notifier).setUserLocation(_initialCenter);
       }
-      // Sync selected category from cache to streams provider AFTER first frame
+      // Sync cached provider-backed state AFTER first frame to avoid
+      // modifying Riverpod state during the first widget build.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        final nearMeNotifier = ref.read(nearMeProvider.notifier);
+        if (_initialCenter != null) {
+          nearMeNotifier.setUserLocation(_initialCenter);
+        }
         final cachedCat = cache.randomMap?.toString();
         if (cachedCat != null && cachedCat.isNotEmpty && cachedCat != 'All') {
           // Use systems provider for UI state
           ref.read(selectedCategoryProvider.notifier).state = cachedCat;
-          ref
-              .read(nearMeProvider.notifier)
-              .setCategory(cachedCat, initialize: false);
+          nearMeNotifier.setCategory(cachedCat, initialize: false);
         } else {
           ref.read(selectedCategoryProvider.notifier).state = null; // All
-          ref
-              .read(nearMeProvider.notifier)
-              .setCategory('all', initialize: false);
+          nearMeNotifier.setCategory('all', initialize: false);
         }
       });
     } catch (e, st) {
       if (kDebugMode)
         debugPrint('near_me.initState: cache load failed: $e\n$st');
     }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _mapViewReady = true;
+      });
+    });
   }
 
   @override
@@ -201,6 +216,7 @@ class _NearMePageState extends ConsumerState<NearMePage> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final theme = Theme.of(context);
 
     // ROOT Optimization: We do NOT watch the whole nearMeProvider here.
@@ -545,9 +561,13 @@ class _NearMePageState extends ConsumerState<NearMePage> {
             ),
           ),
           Expanded(
-            child: _mobileShowList
-                ? _buildSideList(theme, state)
-                : _buildMap(theme, visibleBounds: state.visibleBounds),
+            child: IndexedStack(
+              index: _mobileShowList ? 0 : 1,
+              children: [
+                _buildSideList(theme, state),
+                _buildMap(theme, visibleBounds: state.visibleBounds),
+              ],
+            ),
           ),
         ],
       );
@@ -613,20 +633,6 @@ class _NearMePageState extends ConsumerState<NearMePage> {
   }
 
   AsyncValue<List<StoreModel>> _watchActiveStores(NearMeState state) {
-    final anchor = _resolveQueryAnchor(state);
-    if (anchor != null) {
-      return ref.watch(
-        streams.nearbyStoresMapProvider(
-          streams.NearbyStoreQuery(
-            latitude: anchor.latitude,
-            longitude: anchor.longitude,
-            radiusKm: _radiusKmForState(state),
-            category: state.selectedCategory,
-          ),
-        ),
-      );
-    }
-
     if (state.visibleBounds != null) {
       return ref.watch(
         streams.storeMapFiltered(
@@ -635,6 +641,20 @@ class _NearMePageState extends ConsumerState<NearMePage> {
             south: state.visibleBounds!.southwest.latitude,
             east: state.visibleBounds!.northeast.longitude,
             west: state.visibleBounds!.southwest.longitude,
+            category: state.selectedCategory,
+          ),
+        ),
+      );
+    }
+
+    final anchor = _resolveQueryAnchor(state);
+    if (anchor != null) {
+      return ref.watch(
+        streams.nearbyStoresMapProvider(
+          streams.NearbyStoreQuery(
+            latitude: anchor.latitude,
+            longitude: anchor.longitude,
+            radiusKm: _radiusKmForState(state),
             category: state.selectedCategory,
           ),
         ),
@@ -684,6 +704,107 @@ class _NearMePageState extends ConsumerState<NearMePage> {
     return filtered;
   }
 
+  void _scheduleInitialCameraAlignment(
+    List<StoreModel> stores,
+    EdgeInsets mapPadding,
+  ) {
+    if (_hasAlignedInitialCamera || !_mapViewReady || !mounted || _mapDisposed) {
+      return;
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || _mapDisposed || _hasAlignedInitialCamera) return;
+
+      if (stores.isNotEmpty) {
+        final result = await _runWhenMapReady(
+          () => _fitCameraToStores(stores, mapPadding: mapPadding),
+        );
+        if (result != null) {
+          _hasAlignedInitialCamera = true;
+          return;
+        }
+      }
+
+      final target = _initialCenter ?? ref.read(nearMeProvider).userLocation;
+      if (target == null) return;
+
+      final result = await _runWhenMapReady(() async {
+        if (!mounted || _mapDisposed || _mapController == null) {
+          return false;
+        }
+        await _mapController!.moveCamera(
+          CameraUpdate.newCameraPosition(
+            CameraPosition(target: target, zoom: 15),
+          ),
+        );
+        return true;
+      });
+
+      if (result == true) {
+        _hasAlignedInitialCamera = true;
+      }
+    });
+  }
+
+  Future<bool> _fitCameraToStores(
+    List<StoreModel> stores, {
+    required EdgeInsets mapPadding,
+  }) async {
+    if (!mounted || _mapDisposed || _mapController == null || stores.isEmpty) {
+      return false;
+    }
+
+    if (stores.length == 1) {
+      final onlyStore = stores.first;
+      await _mapController!.animateCamera(
+        CameraUpdate.newLatLngZoom(
+          LatLng(onlyStore.latitude, onlyStore.longitude),
+          16,
+        ),
+      );
+      return true;
+    }
+
+    var minLat = stores.first.latitude;
+    var maxLat = stores.first.latitude;
+    var minLng = stores.first.longitude;
+    var maxLng = stores.first.longitude;
+
+    for (final store in stores.skip(1)) {
+      minLat = math.min(minLat, store.latitude);
+      maxLat = math.max(maxLat, store.latitude);
+      minLng = math.min(minLng, store.longitude);
+      maxLng = math.max(maxLng, store.longitude);
+    }
+
+    if ((maxLat - minLat).abs() < 0.0001 && (maxLng - minLng).abs() < 0.0001) {
+      await _mapController!.animateCamera(
+        CameraUpdate.newLatLngZoom(
+          LatLng(minLat, minLng),
+          16,
+        ),
+      );
+      return true;
+    }
+
+    final padding = math.max(
+      48.0,
+      math.max(mapPadding.left + mapPadding.right, mapPadding.top + mapPadding.bottom),
+    );
+
+    await _mapController!.animateCamera(
+      CameraUpdate.newLatLngBounds(
+        LatLngBounds(
+          southwest: LatLng(minLat, minLng),
+          northeast: LatLng(maxLat, maxLng),
+        ),
+        padding,
+      ),
+    );
+
+    return true;
+  }
+
   Widget _buildMap(ThemeData theme, {LatLngBounds? visibleBounds}) {
     final size = MediaQuery.of(context).size;
     final isDesktop = size.width >= 1000;
@@ -700,6 +821,7 @@ class _NearMePageState extends ConsumerState<NearMePage> {
     final stores = snapshot == null
         ? <StoreModel>[]
         : _filterAndSortStores(snapshot, state);
+    final hasUserLocation = state.userLocation != null;
 
     for (final data in stores) {
       final id = data.id;
@@ -732,18 +854,26 @@ class _NearMePageState extends ConsumerState<NearMePage> {
       );
     }
 
+    _scheduleInitialCameraAlignment(stores, mapPadding);
+
+    if (!_mapViewReady) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
     return GoogleMap(
-      initialCameraPosition: const CameraPosition(
-        target: LatLng(29.9712422, 31.2740701),
-        zoom: 14,
-      ),
-      myLocationEnabled: true,
-      myLocationButtonEnabled: true,
+      key: const PageStorageKey<String>('near-me-google-map'),
+      initialCameraPosition: _fallbackCameraPosition,
+      myLocationEnabled: hasUserLocation,
+      myLocationButtonEnabled: hasUserLocation,
       padding: mapPadding,
+      onCameraMoveStarted: () {
+        _hasAlignedInitialCamera = true;
+      },
       onMapCreated: (c) {
         // Map has been created; clear disposed flag and keep a reference.
         _mapDisposed = false;
         _mapController = c;
+        _hasAlignedInitialCamera = false;
         try {
           if (!_controller.isCompleted) _controller.complete(c);
         } catch (e) {
@@ -1078,10 +1208,14 @@ class _NearMePageState extends ConsumerState<NearMePage> {
 
         if (mounted) {
           ref.read(nearMeProvider.notifier).setUserLocation(LatLng(lat, lng));
+          _hasAlignedInitialCamera = true;
         }
       }
     } catch (e) {
       if (kDebugMode) debugPrint('near_me._centerOnUser failed: $e');
     }
   }
+
+  @override
+  bool get wantKeepAlive => true;
 }

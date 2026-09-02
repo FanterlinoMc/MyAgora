@@ -8,6 +8,7 @@ import '../../../marketplace/operation_result.dart';
 import '../../../marketplace/realtime_merge.dart';
 import '../../../marketplace/retry_queue_service.dart';
 import '../db_service.dart';
+import 'user_repository.dart';
 
 /// Repository for order operations with checkout idempotency and realtime sync.
 class OrderRepository {
@@ -16,6 +17,7 @@ class OrderRepository {
   }
 
   final SupabaseDBService _dbService = SupabaseDBService();
+  final UserRepository _userRepository = UserRepository();
 
   static const String _ordersTable = 'orders';
   static const String _orderItemsTable = 'order_items';
@@ -58,6 +60,11 @@ class OrderRepository {
     String? notes,
   }) async {
     try {
+      await _userRepository.ensureUserExists(
+        userId,
+        email: Supabase.instance.client.auth.currentUser?.email,
+      );
+
       final data = {
         'id': orderId,
         'user_id': userId,
@@ -105,6 +112,11 @@ class OrderRepository {
     final safeKey = idempotencyKey ?? const Uuid().v4();
 
     try {
+      await _userRepository.ensureUserExists(
+        userId,
+        email: Supabase.instance.client.auth.currentUser?.email,
+      );
+
       final response = await _dbService.rpc(
         functionName: 'marketplace_checkout',
         params: {
@@ -175,6 +187,11 @@ class OrderRepository {
     final safeKey = idempotencyKey ?? const Uuid().v4();
 
     try {
+      await _userRepository.ensureUserExists(
+        userId,
+        email: Supabase.instance.client.auth.currentUser?.email,
+      );
+
       final response = await _dbService.rpc(
         functionName: 'marketplace_checkout_single_product',
         params: {

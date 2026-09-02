@@ -7,23 +7,39 @@ import '../../Widgets/shimmer_loading.dart';
 import '../../Widgets/spacing.dart';
 import '../../Widgets/text_styles.dart';
 import '../../helpers/media_url_resolver.dart';
+import '../../l10n/app_localizations.dart';
 
 class CommerceFallbacks {
   CommerceFallbacks._();
 
-  static String productName(String? value) {
+  static String productName(
+    String? value, {
+    AppLocalizations? localizations,
+  }) {
     final trimmed = value?.trim() ?? '';
-    return trimmed.isEmpty ? 'Product not available' : trimmed;
+    return trimmed.isEmpty
+        ? (localizations?.productNotAvailable ?? 'Product not available')
+        : trimmed;
   }
 
-  static String storeName(String? value) {
+  static String storeName(
+    String? value, {
+    AppLocalizations? localizations,
+  }) {
     final trimmed = value?.trim() ?? '';
-    return trimmed.isEmpty ? 'Store unavailable' : trimmed;
+    return trimmed.isEmpty
+        ? (localizations?.storeUnavailable ?? 'Store unavailable')
+        : trimmed;
   }
 
-  static String address(String? value) {
+  static String address(
+    String? value, {
+    AppLocalizations? localizations,
+  }) {
     final trimmed = value?.trim() ?? '';
-    return trimmed.isEmpty ? 'No delivery address added' : trimmed;
+    return trimmed.isEmpty
+        ? (localizations?.noDeliveryAddressAdded ?? 'No delivery address added')
+        : trimmed;
   }
 
   static String orderNumber(dynamic value) {
@@ -689,7 +705,8 @@ class OrderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final statusInfo = _statusPresentation(theme, status);
+    final l = AppLocalizations.of(context)!;
+    final statusInfo = _statusPresentation(theme, l, status);
 
     return CloudCard(
       child: Padding(
@@ -704,7 +721,9 @@ class OrderCard extends StatelessWidget {
               runSpacing: AppSpacing.small,
               children: [
                 Text(
-                  'Order #${CommerceFallbacks.orderNumber(orderNumber)}',
+                  l.orderLabelWithNumber(
+                    CommerceFallbacks.orderNumber(orderNumber),
+                  ),
                   style: headingSmall.copyWith(
                     color: theme.colorScheme.onSurface,
                     fontWeight: FontWeight.w700,
@@ -763,7 +782,10 @@ class OrderCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        CommerceFallbacks.productName(productName),
+                        CommerceFallbacks.productName(
+                          productName,
+                          localizations: l,
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: bodyLarge.copyWith(
@@ -773,7 +795,10 @@ class OrderCard extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSpacing.tiny),
                       Text(
-                        CommerceFallbacks.storeName(storeName),
+                        CommerceFallbacks.storeName(
+                          storeName,
+                          localizations: l,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: bodyMedium.copyWith(
@@ -798,7 +823,10 @@ class OrderCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(AppRadius.medium),
                         ),
                         child: Text(
-                          CommerceFallbacks.address(address),
+                          CommerceFallbacks.address(
+                            address,
+                            localizations: l,
+                          ),
                           style: bodySmall.copyWith(
                             color:
                                 theme.colorScheme.onSurface.withOpacity(0.72),
@@ -862,37 +890,41 @@ class OrderCard extends StatelessWidget {
     );
   }
 
-  _StatusPresentation _statusPresentation(ThemeData theme, String rawStatus) {
+  _StatusPresentation _statusPresentation(
+    ThemeData theme,
+    AppLocalizations localizations,
+    String rawStatus,
+  ) {
     final normalized = rawStatus.trim().toLowerCase();
     switch (normalized) {
       case 'pending':
       case 'processing':
         return _StatusPresentation(
-          label: 'Processing',
+          label: localizations.processing,
           icon: Icons.pending_actions_rounded,
           color: Colors.amber.shade700,
         );
       case 'confirmed':
         return _StatusPresentation(
-          label: 'Confirmed',
+          label: localizations.confirmed,
           icon: Icons.verified_rounded,
           color: Colors.lightBlue.shade400,
         );
       case 'delivered':
         return _StatusPresentation(
-          label: 'Delivered',
+          label: localizations.delivered,
           icon: Icons.inventory_2_rounded,
           color: Colors.green.shade400,
         );
       case 'cancelled':
         return _StatusPresentation(
-          label: 'Cancelled',
+          label: localizations.cancelled,
           icon: Icons.cancel_rounded,
           color: theme.colorScheme.error,
         );
       default:
         return _StatusPresentation(
-          label: rawStatus.trim().isEmpty ? 'Processing' : rawStatus,
+          label: rawStatus.trim().isEmpty ? localizations.processing : rawStatus,
           icon: Icons.info_outline_rounded,
           color: theme.colorScheme.primary,
         );

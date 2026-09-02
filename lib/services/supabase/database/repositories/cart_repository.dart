@@ -9,6 +9,7 @@ import '../../../marketplace/operation_result.dart';
 import '../../../marketplace/realtime_merge.dart';
 import '../../../marketplace/retry_queue_service.dart';
 import '../db_service.dart';
+import 'user_repository.dart';
 
 /// Repository for cart operations with DB-confirmed writes and reconciliation.
 class CartRepository {
@@ -17,6 +18,7 @@ class CartRepository {
   }
 
   final SupabaseDBService _dbService = SupabaseDBService();
+  final UserRepository _userRepository = UserRepository();
 
   static const String _cartTable = 'cart_items';
   static const String _productsTable = 'products';
@@ -80,6 +82,11 @@ class CartRepository {
     }
 
     try {
+      await _userRepository.ensureUserExists(
+        userId,
+        email: Supabase.instance.client.auth.currentUser?.email,
+      );
+
       final response = await _dbService.rpc(
         functionName: 'marketplace_add_to_cart',
         params: {

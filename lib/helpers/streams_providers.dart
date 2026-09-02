@@ -871,10 +871,18 @@ final discoveryProductsStreamProvider =
 
   try {
     final productRepo = ref.watch(productRepositoryProvider);
+    final stores = await ref.watch(getStores.future);
+    final storesById = {
+      for (final store in stores)
+        if (store.id.isNotEmpty) store.id: store,
+    };
+
     final products = await productRepo.getDiscoveryProducts(
       query: query,
       category: category,
-      location: location,
+      // Product rows do not reliably carry city; apply location after
+      // enriching with the source-of-truth store record.
+      location: 'All',
       minPrice: priceRange.start,
       maxPrice: priceRange.end,
       sort: sort,
@@ -882,7 +890,25 @@ final discoveryProductsStreamProvider =
 
     return products
         .where((product) => product.productType.toUpperCase() == 'DELIVERY')
-        .map((e) => e.toMap())
+        .map((product) {
+          final store = storesById[product.storeId];
+          final data = product.toMap();
+          if (store != null) {
+            data['city'] = store.city;
+            data['storeCity'] = store.city;
+            data['storeCategory'] = store.categories;
+            data['storeName'] =
+                product.storeName ?? data['storeName'] ?? store.businessName;
+          }
+          return data;
+        })
+        .where((data) {
+          if (location == 'All') return true;
+          final city = ((data['city'] ?? data['storeCity'])?.toString() ?? '')
+              .trim()
+              .toLowerCase();
+          return city == location.trim().toLowerCase();
+        })
         .toList();
   } catch (e) {
     AppLogger.error('Error in discoveryProductsProvider: $e');

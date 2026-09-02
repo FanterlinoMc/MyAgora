@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../Widgets/adaptive_appbar.dart';
+import '../l10n/app_localizations.dart';
 import 'providers.dart';
 
 class AnalyticsDashboard extends ConsumerWidget {
@@ -17,16 +18,17 @@ class AnalyticsDashboard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final l = AppLocalizations.of(context)!;
     final analyticsAsync = ref.watch(analyticsProvider(storeId));
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       appBar: AdaptiveAppBar(
-        title: const Text('Analytics Dashboard'),
+        title: Text(l.analyticsDashboard),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: 'Refresh',
+            tooltip: l.refresh,
             onPressed: () => ref.invalidate(analyticsProvider(storeId)),
           ),
         ],
@@ -45,12 +47,12 @@ class AnalyticsDashboard extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'No data available',
+                    l.noDataAvailable,
                     style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Complete some orders to see analytics',
+                    l.completeSomeOrdersToSeeAnalytics,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurface.withOpacity(0.6),
                     ),
@@ -103,7 +105,7 @@ class AnalyticsDashboard extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                'Error loading analytics',
+                l.errorLoadingAnalytics,
                 style: theme.textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
@@ -121,6 +123,7 @@ class AnalyticsDashboard extends ConsumerWidget {
 
   Widget _buildTodayKPIs(
       BuildContext context, ThemeData theme, AnalyticsData analytics) {
+    final l = AppLocalizations.of(context)!;
     return Card(
       elevation: 2,
       child: Padding(
@@ -129,7 +132,7 @@ class AnalyticsDashboard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              "Today's Performance",
+              l.todaysPerformance,
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -141,8 +144,10 @@ class AnalyticsDashboard extends ConsumerWidget {
                   child: _buildMetricCard(
                     context,
                     theme,
-                    'Today Revenue',
-                    '\$${analytics.todayRevenue.toStringAsFixed(2)}',
+                    l.todayRevenue,
+                    l.amountWithCurrency(
+                      analytics.todayRevenue.toStringAsFixed(2),
+                    ),
                     Icons.today,
                     Colors.green,
                   ),
@@ -152,7 +157,7 @@ class AnalyticsDashboard extends ConsumerWidget {
                   child: _buildMetricCard(
                     context,
                     theme,
-                    'Today Orders',
+                    l.todayOrders,
                     analytics.todayOrders.toString(),
                     Icons.shopping_cart,
                     Colors.blue,
@@ -168,14 +173,17 @@ class AnalyticsDashboard extends ConsumerWidget {
 
   Widget _buildMetricsRow(
       BuildContext context, ThemeData theme, AnalyticsData analytics) {
+    final l = AppLocalizations.of(context)!;
     return Row(
       children: [
         Expanded(
           child: _buildMetricCard(
             context,
             theme,
-            'Total Revenue',
-            '\$${analytics.totalRevenue.toStringAsFixed(2)}',
+            l.totalRevenueLabel,
+            l.amountWithCurrency(
+              analytics.totalRevenue.toStringAsFixed(2),
+            ),
             Icons.attach_money,
             Colors.green,
           ),
@@ -185,7 +193,7 @@ class AnalyticsDashboard extends ConsumerWidget {
           child: _buildMetricCard(
             context,
             theme,
-            'Total Orders',
+            l.totalOrdersLabel,
             analytics.totalOrders.toString(),
             Icons.receipt_long,
             Colors.blue,
@@ -197,14 +205,17 @@ class AnalyticsDashboard extends ConsumerWidget {
 
   Widget _buildAdditionalKPIs(
       BuildContext context, ThemeData theme, AnalyticsData analytics) {
+    final l = AppLocalizations.of(context)!;
     return Row(
       children: [
         Expanded(
           child: _buildMetricCard(
             context,
             theme,
-            'Avg Order Value',
-            '\$${analytics.averageOrderValue.toStringAsFixed(2)}',
+            l.avgOrderValueLabel,
+            l.amountWithCurrency(
+              analytics.averageOrderValue.toStringAsFixed(2),
+            ),
             Icons.trending_up,
             Colors.orange,
           ),
@@ -214,10 +225,12 @@ class AnalyticsDashboard extends ConsumerWidget {
           child: _buildMetricCard(
             context,
             theme,
-            'Avg Order Time',
+            l.avgOrderTimeLabel,
             analytics.averageOrderTime > 0
-                ? '${analytics.averageOrderTime.toStringAsFixed(0)} min'
-                : 'N/A',
+                ? l.minutesValue(
+                    analytics.averageOrderTime.toStringAsFixed(0),
+                  )
+                : l.notAvailableShort,
             Icons.access_time,
             Colors.purple,
           ),
@@ -227,8 +240,10 @@ class AnalyticsDashboard extends ConsumerWidget {
           child: _buildMetricCard(
             context,
             theme,
-            'Peak Hour',
-            analytics.peakHour != null ? '${analytics.peakHour}:00' : 'N/A',
+            l.peakHourLabel,
+            analytics.peakHour != null
+                ? l.peakHourValue(analytics.peakHour!)
+                : l.notAvailableShort,
             Icons.schedule,
             Colors.red,
           ),
@@ -288,6 +303,7 @@ class AnalyticsDashboard extends ConsumerWidget {
 
   Widget _buildRevenueChart(
       BuildContext context, ThemeData theme, AnalyticsData analytics) {
+    final l = AppLocalizations.of(context)!;
     return Card(
       elevation: 2,
       child: Padding(
@@ -296,14 +312,16 @@ class AnalyticsDashboard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Revenue Overview',
+              l.revenueOverview,
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              'Average Order Value: \$${analytics.averageOrderValue.toStringAsFixed(2)}',
+              l.averageOrderValueSummary(
+                analytics.averageOrderValue.toStringAsFixed(2),
+              ),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurface.withOpacity(0.6),
               ),
@@ -347,7 +365,7 @@ class AnalyticsDashboard extends ConsumerWidget {
                         showTitles: true,
                         getTitlesWidget: (value, meta) {
                           return Text(
-                            '\$${value.toInt()}',
+                            l.amountWithCurrency(value.toInt().toString()),
                             style: theme.textTheme.labelSmall,
                           );
                         },
@@ -402,6 +420,7 @@ class AnalyticsDashboard extends ConsumerWidget {
 
   Widget _buildMostOrderedItems(
       BuildContext context, ThemeData theme, AnalyticsData analytics) {
+    final l = AppLocalizations.of(context)!;
     final topItems = analytics.mostOrderedItems.take(10).toList();
 
     return Card(
@@ -412,7 +431,7 @@ class AnalyticsDashboard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Most Ordered Items',
+              l.mostOrderedItems,
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -454,7 +473,7 @@ class AnalyticsDashboard extends ConsumerWidget {
                             ),
                           ),
                           Text(
-                            '${item.totalQuantity} orders',
+                            l.ordersCountSummary(item.totalQuantity),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color:
                                   theme.colorScheme.onSurface.withOpacity(0.6),
@@ -471,7 +490,9 @@ class AnalyticsDashboard extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
-                        '\$${item.totalRevenue.toStringAsFixed(2)}',
+                        l.amountWithCurrency(
+                          item.totalRevenue.toStringAsFixed(2),
+                        ),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.primary,
                           fontWeight: FontWeight.bold,
@@ -490,6 +511,7 @@ class AnalyticsDashboard extends ConsumerWidget {
 
   Widget _buildOrdersOverTimeChart(
       BuildContext context, ThemeData theme, AnalyticsData analytics) {
+    final l = AppLocalizations.of(context)!;
     return Card(
       elevation: 2,
       child: Padding(
@@ -498,7 +520,7 @@ class AnalyticsDashboard extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Orders Over Time',
+              l.ordersOverTime,
               style: theme.textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.bold,
               ),

@@ -45,7 +45,9 @@ class CoffeeShopTable {
       location: map['location']?.toString() ?? (map['metadata'] as Map?)?['location']?.toString(),
       notes: map['notes']?.toString() ?? (map['metadata'] as Map?)?['notes']?.toString(),
       qrCodeUrl: (map['qr_code'] ?? map['qrCodeUrl'])?.toString(),
-      activeOrderId: (map['active_order_id'] ?? map['activeOrderId'])?.toString(),
+      activeOrderId: (map['active_order_id'] ??
+              map['activeOrderId'] ??
+              (map['metadata'] as Map?)?['active_order_id'])?.toString(),
       createdAt: parseDate(map['created_at'] ?? map['createdAt']),
       updatedAt: map['updated_at'] != null || map['updatedAt'] != null 
           ? parseDate(map['updated_at'] ?? map['updatedAt'])
@@ -60,9 +62,11 @@ class CoffeeShopTable {
         'capacity': capacity,
         'status': status,
         'qr_code': qrCodeUrl,
+        if (activeOrderId != null) 'active_order_id': activeOrderId,
         'metadata': {
           if (location != null) 'location': location,
           if (notes != null) 'notes': notes,
+          if (activeOrderId != null) 'active_order_id': activeOrderId,
         },
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt?.toIso8601String(),

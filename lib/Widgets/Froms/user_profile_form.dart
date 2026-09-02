@@ -600,7 +600,13 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
                   }
 
                   // Switch to business (true = store owner)
-                  await ref.read(authProvider.notifier).switchRole(true);
+                  final success =
+                      await ref.read(authProvider.notifier).switchRole(true);
+                  if (!success) {
+                    throw Exception(
+                      'We could not switch your account right now. Please try again.',
+                    );
+                  }
 
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -612,9 +618,17 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
                     );
 
                     // Navigate to appropriate page
-                    await Future.delayed(const Duration(milliseconds: 500));
+                    await Future.delayed(const Duration(milliseconds: 150));
                     if (context.mounted) {
-                      context.go('/');
+                      context.go(
+                        Uri(
+                          path: '/onboarding/business-setup',
+                          queryParameters: {
+                            'refresh':
+                                DateTime.now().millisecondsSinceEpoch.toString(),
+                          },
+                        ).toString(),
+                      );
                     }
                   }
                 } catch (e) {

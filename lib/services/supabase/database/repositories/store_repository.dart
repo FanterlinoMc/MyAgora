@@ -87,6 +87,53 @@ class StoreRepository {
     return RegExp(uuidPattern).hasMatch(value);
   }
 
+  static String _normalizeCategoryToken(String value) {
+    return value
+        .toLowerCase()
+        .replaceAll('&', 'and')
+        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .trim();
+  }
+
+  static Iterable<String> _categoryKeywords(String? category) sync* {
+    if (category == null || category.isEmpty) return;
+
+    final normalized = _normalizeCategoryToken(category);
+    if (normalized.isEmpty || normalized == 'all') return;
+
+    yield normalized;
+
+    switch (normalized) {
+      case 'shopping':
+        yield 'general';
+        yield 'retail';
+        break;
+      case 'tech stores':
+        yield 'tech';
+        yield 'electronic';
+        yield 'electronics';
+        break;
+      case 'local flavor':
+        yield 'local and flavor';
+        break;
+    }
+  }
+
+  static bool _matchesCategory(Map<String, dynamic> store, String? category) {
+    final keywords = _categoryKeywords(category).toList();
+    if (keywords.isEmpty) return true;
+
+    final rawCategory = [
+      store['category'],
+      store['categories'],
+    ].whereType<String>().join(' ');
+    final normalizedCategory = _normalizeCategoryToken(rawCategory);
+
+    if (normalizedCategory.isEmpty) return false;
+
+    return keywords.any(normalizedCategory.contains);
+  }
+
   /// Stream stores by owner
   Stream<List<StoreModel>> streamOwnerStores(String ownerId) {
     if (ownerId.isEmpty) return Stream.value([]);
@@ -140,13 +187,7 @@ class StoreRepository {
               return false;
             }
 
-            if (category != null &&
-                category != 'All' &&
-                category != 'all' &&
-                !(store['category']?.toString().toLowerCase().contains(
-                          category.toLowerCase(),
-                        ) ??
-                    false)) {
+            if (!_matchesCategory(store, category)) {
               return false;
             }
 
@@ -223,12 +264,13 @@ class StoreRepository {
           .lte('longitude', east)
           .eq('is_active', true);
 
-      if (category != null && category != 'All' && category != 'all') {
-        request = request.ilike('category', '%$category%');
-      }
-
       final results = await request.limit(limit);
-      return (results as List).map((m) => StoreModel.fromMap(m)).toList();
+      return (results as List)
+          .whereType<Map>()
+          .map((m) => Map<String, dynamic>.from(m))
+          .where((store) => _matchesCategory(store, category))
+          .map(StoreModel.fromMap)
+          .toList();
     } catch (e) {
       AppLogger.error('Failed to fetch stores in bounds: $e');
       return [];

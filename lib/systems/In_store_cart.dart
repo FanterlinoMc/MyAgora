@@ -1,10 +1,10 @@
-import 'package:myagoraz/Widgets/adaptive_appbar.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../Widgets/adaptive_appbar.dart';
 import 'models.dart';
 import 'providers.dart';
 import 'providerstable_providers.dart' as table_providers;
@@ -35,7 +35,6 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
   @override
   void initState() {
     super.initState();
-    // Ensure current table is set
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.tableId.trim().isNotEmpty) {
         ref.read(currentTableProvider.notifier).state = widget.tableId;
@@ -49,11 +48,15 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final storeAsync = ref.watch(storeStreamProvider(widget.storeId));
 
     if (_userId == null) {
       return Scaffold(
+        backgroundColor: theme.colorScheme.surface,
         appBar: AdaptiveAppBar(
-            leading: SizedBox.shrink(), title: const Text('Cart')),
+          leading: const SizedBox.shrink(),
+          title: const Text('Checkout'),
+        ),
         body: const Center(
           child: Text('Please log in to view your cart'),
         ),
@@ -68,14 +71,15 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
     );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Cart'),
+      backgroundColor: theme.colorScheme.surface,
+      appBar: AdaptiveAppBar(
+        title: const Text('Checkout'),
         actions: [
           if (cart.isNotEmpty)
             IconButton(
-              icon: const Icon(Icons.delete_outline),
+              icon: const Icon(Icons.delete_outline_rounded),
               onPressed: () => _clearCart(context),
-              tooltip: 'Clear Cart',
+              tooltip: 'Clear cart',
             ),
         ],
       ),
@@ -85,7 +89,6 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
             return _buildEmptyCart(context, theme);
           }
 
-          // Sync local cart with Firestore
           if (items.isNotEmpty && cart.isEmpty) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               ref.read(cartProvider.notifier).clear();
@@ -96,31 +99,47 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
           }
 
           final displayItems = items.isNotEmpty ? items : cart;
-          return _buildCartContent(context, theme, displayItems);
+          final store = storeAsync.asData?.value;
+
+          return _buildCartContent(
+            context,
+            theme,
+            store,
+            displayItems,
+          );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.error_outline,
-                  size: 64, color: theme.colorScheme.error),
-              const SizedBox(height: 16),
-              Text('Error loading cart: ${error.toString()}'),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () => ref.invalidate(
-                  cartStreamProvider(
-                    (
-                      storeId: widget.storeId,
-                      tableId: widget.tableId,
-                      userId: _userId!
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.error_outline,
+                  size: 64,
+                  color: theme.colorScheme.error,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Error loading cart: ${error.toString()}',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () => ref.invalidate(
+                    cartStreamProvider(
+                      (
+                        storeId: widget.storeId,
+                        tableId: widget.tableId,
+                        userId: _userId!,
+                      ),
                     ),
                   ),
+                  child: const Text('Retry'),
                 ),
-                child: const Text('Retry'),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -128,238 +147,580 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
   }
 
   Widget _buildEmptyCart(BuildContext context, ThemeData theme) {
+    final cs = theme.colorScheme;
+
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.shopping_cart_outlined,
-            size: 64,
-            color: theme.colorScheme.onSurface.withOpacity(0.3),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 460),
+          padding: const EdgeInsets.all(28),
+          decoration: BoxDecoration(
+            color: cs.surface,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: cs.outline.withOpacity(0.12)),
+            boxShadow: [
+              BoxShadow(
+                color: cs.shadow.withOpacity(0.08),
+                blurRadius: 24,
+                offset: const Offset(0, 12),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
-          Text(
-            'Your cart is empty',
-            style: theme.textTheme.titleLarge,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 88,
+                height: 88,
+                decoration: BoxDecoration(
+                  color: cs.primary.withOpacity(0.08),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.shopping_bag_outlined,
+                  size: 42,
+                  color: cs.primary,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                'Your dine-in cart is empty',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Add items from the menu to start your table order.',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: cs.onSurface.withOpacity(0.66),
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                  ),
+                  icon: const Icon(Icons.restaurant_menu),
+                  label: const Text('Browse Menu'),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Add items from the menu to get started',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurface.withOpacity(0.6),
-            ),
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton.icon(
-            onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.restaurant_menu),
-            label: const Text('Browse Menu'),
-          ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildCartContent(
-      BuildContext context, ThemeData theme, List<CartItem> items) {
+    BuildContext context,
+    ThemeData theme,
+    CoffeeShop? store,
+    List<CartItem> items,
+  ) {
     final total = items.fold(0.0, (sum, item) => sum + item.total);
+    final itemCount = items.fold(0, (sum, item) => sum + item.quantity);
+    final tableLabel = _tableLabel(widget.tableId);
 
     return Column(
       children: [
         Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: items.length,
-            itemBuilder: (context, index) {
-              final item = items[index];
-              return _buildCartItem(context, theme, item);
-            },
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            children: [
+              _buildHeroCard(context, theme, store, tableLabel, itemCount),
+              const SizedBox(height: 16),
+              _buildLocationCard(context, theme, store, tableLabel),
+              const SizedBox(height: 18),
+              ...items.map(
+                (item) => Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: _buildCartItem(context, theme, item),
+                ),
+              ),
+              const SizedBox(height: 6),
+              _buildPromoCard(context, theme),
+              const SizedBox(height: 16),
+              _buildTableCard(context, theme, tableLabel),
+            ],
           ),
         ),
-        _buildCartSummary(context, theme, items, total),
+        _buildCheckoutBar(context, theme, items, itemCount, total),
       ],
     );
   }
 
-  Widget _buildCartItem(BuildContext context, ThemeData theme, CartItem item) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Product Image
-            if (item.imageUrl != null && item.imageUrl!.isNotEmpty)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.network(
-                  item.imageUrl!,
-                  width: 60,
-                  height: 60,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    width: 60,
-                    height: 60,
-                    color: theme.colorScheme.surfaceVariant,
-                    child: Icon(
-                      Icons.image_not_supported,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              )
-            else
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceVariant,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  Icons.restaurant_menu,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.name,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  if (item.customizations != null &&
-                      item.customizations!.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        item.customizations!.entries
-                            .map((e) => '${e.key}: ${e.value}')
-                            .join(', '),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurface.withOpacity(0.6),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '\$${item.total.toStringAsFixed(2)}',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    softWrap: false,
-                  ),
-                ],
-              ),
-            ),
-            Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.remove_circle_outline),
-                  onPressed: () => _updateQuantity(item, item.quantity - 1),
-                ),
-                Text(
-                  '${item.quantity}',
-                  style: theme.textTheme.titleMedium,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.add_circle_outline),
-                  onPressed: () => _updateQuantity(item, item.quantity + 1),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  color: theme.colorScheme.error,
-                  onPressed: () => _removeItem(context, item),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _buildHeroCard(
+    BuildContext context,
+    ThemeData theme,
+    CoffeeShop? store,
+    String tableLabel,
+    int itemCount,
+  ) {
+    final cs = theme.colorScheme;
 
-  Widget _buildCartSummary(BuildContext context, ThemeData theme,
-      List<CartItem> items, double total) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
+        gradient: LinearGradient(
+          colors: [
+            cs.primary,
+            Color.lerp(cs.primary, cs.surface, 0.35) ?? cs.primary,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-            color: theme.colorScheme.shadow.withOpacity(0.1),
-            blurRadius: 8,
-            offset: const Offset(0, -2),
+            color: cs.primary.withOpacity(0.22),
+            blurRadius: 24,
+            offset: const Offset(0, 12),
           ),
         ],
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Total Items:',
-                style: theme.textTheme.bodyLarge,
-              ),
-              Text(
-                '${items.length}',
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Icon(
+                  Icons.table_restaurant_rounded,
+                  color: Colors.white,
                 ),
               ),
+              const Spacer(),
+              if (widget.orderId != null && widget.orderId!.trim().isNotEmpty)
+                _HeroBadge(label: '#${widget.orderId!.substring(0, 8)}'),
             ],
+          ),
+          const SizedBox(height: 18),
+          Text(
+            'Dine-in checkout',
+            style: theme.textTheme.headlineSmall?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Text(
+            store?.name.trim().isNotEmpty == true
+                ? '${store!.name} • $tableLabel'
+                : tableLabel,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: Colors.white.withOpacity(0.88),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
             children: [
-              Text(
-                'Total:',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Flexible(
-                child: Text(
-                  '\$${total.toStringAsFixed(2)}',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.primary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  softWrap: false,
-                ),
-              ),
+              _HeroBadge(label: '$itemCount item${itemCount == 1 ? '' : 's'}'),
+              const _HeroBadge(label: 'Eat in'),
             ],
           ),
-          const SizedBox(height: 16),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLocationCard(
+    BuildContext context,
+    ThemeData theme,
+    CoffeeShop? store,
+    String tableLabel,
+  ) {
+    final cs = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: _panelDecoration(theme),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: cs.primary.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Icon(Icons.place_outlined, color: cs.primary),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Dine in at',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: cs.onSurface.withOpacity(0.6),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  store?.name.trim().isNotEmpty == true
+                      ? '${store!.name}, $tableLabel'
+                      : tableLabel,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (store?.address?.trim().isNotEmpty == true) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    store!.address!,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: cs.onSurface.withOpacity(0.66),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Icon(
+            Icons.keyboard_arrow_down_rounded,
+            color: cs.onSurface.withOpacity(0.7),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCartItem(BuildContext context, ThemeData theme, CartItem item) {
+    final cs = theme.colorScheme;
+    final customizationText = item.customizations == null ||
+            item.customizations!.isEmpty
+        ? null
+        : item.customizations!.entries
+            .map((entry) => entry.value)
+            .where((value) => value.trim().isNotEmpty)
+            .join(' • ');
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: _panelDecoration(theme),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _isPlacingOrder
-                  ? null
-                  : () => _placeOrder(context, items, total),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-              ),
-              child: _isPlacingOrder
-                  ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Place Order'),
+            width: 42,
+            child: Column(
+              children: [
+                _QuantityButton(
+                  icon: Icons.add,
+                  onPressed: () => _updateQuantity(item, item.quantity + 1),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Text(
+                    '${item.quantity}',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                _QuantityButton(
+                  icon: Icons.remove,
+                  onPressed: () => _updateQuantity(item, item.quantity - 1),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 14),
+          _buildItemArtwork(theme, item),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.name,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (customizationText != null) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              customizationText,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: cs.onSurface.withOpacity(0.6),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => _removeItem(context, item),
+                      icon: const Icon(Icons.close_rounded),
+                      splashRadius: 20,
+                      color: cs.onSurface.withOpacity(0.45),
+                      tooltip: 'Remove item',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  _formatCurrency(item.total),
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                if (item.quantity > 1) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    '${_formatCurrency(item.basePrice)} each',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: cs.onSurface.withOpacity(0.58),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildItemArtwork(ThemeData theme, CartItem item) {
+    final cs = theme.colorScheme;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: Container(
+        width: 92,
+        height: 92,
+        color: cs.surfaceVariant.withOpacity(0.5),
+        child: item.imageUrl != null && item.imageUrl!.trim().isNotEmpty
+            ? Image.network(
+                item.imageUrl!,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => Icon(
+                  Icons.room_service_outlined,
+                  size: 42,
+                  color: cs.onSurfaceVariant,
+                ),
+              )
+            : Icon(
+                Icons.room_service_outlined,
+                size: 42,
+                color: cs.onSurfaceVariant,
+              ),
+      ),
+    );
+  }
+
+  Widget _buildPromoCard(BuildContext context, ThemeData theme) {
+    final cs = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: _panelDecoration(theme),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  height: 58,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  alignment: Alignment.centerLeft,
+                  decoration: BoxDecoration(
+                    color: cs.surfaceVariant.withOpacity(0.28),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Text(
+                    'PROMO CODE',
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: cs.onSurface.withOpacity(0.34),
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              SizedBox(
+                height: 58,
+                child: FilledButton(
+                  onPressed: () => _showSoonSnackBar(context),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: cs.surfaceVariant.withOpacity(0.7),
+                    foregroundColor: cs.onSurface.withOpacity(0.5),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                  ),
+                  child: const Text('APPLY'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          OutlinedButton(
+            onPressed: () => _showSoonSnackBar(context),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(double.infinity, 54),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+              side: BorderSide(color: cs.onSurface.withOpacity(0.28)),
+            ),
+            child: const Text('SEE PROMOS'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTableCard(
+    BuildContext context,
+    ThemeData theme,
+    String tableLabel,
+  ) {
+    final cs = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      decoration: _panelDecoration(theme),
+      child: Row(
+        children: [
+          Icon(Icons.table_restaurant_outlined, color: cs.onSurface),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              tableLabel,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCheckoutBar(
+    BuildContext context,
+    ThemeData theme,
+    List<CartItem> items,
+    int itemCount,
+    double total,
+  ) {
+    final cs = theme.colorScheme;
+
+    return SafeArea(
+      top: false,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        decoration: BoxDecoration(
+          color: cs.surface,
+          boxShadow: [
+            BoxShadow(
+              color: cs.shadow.withOpacity(0.08),
+              blurRadius: 18,
+              offset: const Offset(0, -6),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Subtotal',
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Total (Prices are VAT inclusive)',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: cs.onSurface.withOpacity(0.58),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    _formatCurrency(total),
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: _isPlacingOrder
+                    ? null
+                    : () => _placeOrder(context, items, total),
+                style: FilledButton.styleFrom(
+                  backgroundColor: cs.primary,
+                  foregroundColor: cs.onPrimary,
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                ),
+                child: _isPlacingOrder
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(
+                        'Checkout${itemCount > 0 ? ' • $itemCount items' : ''}',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: cs.onPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -422,41 +783,42 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
 
   void _clearCart(BuildContext context) {
     showDialog(
-        context: context,
-        builder: (context) => AnimatedPadding(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              padding: MediaQuery.of(context).viewInsets,
-              child: AlertDialog(
-                title: const Text('Clear Cart'),
-                content: const Text(
-                    'Are you sure you want to clear all items from your cart?'),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
-                  ),
-                  ElevatedButton(
-                    onPressed: () async {
-                      Navigator.of(context).pop();
-                      if (_userId != null) {
-                        final service = ref.read(coffeeShopServiceProvider);
-                        await service.saveCart(
-                          storeId: widget.storeId,
-                          tableId: widget.tableId,
-                          userId: _userId!,
-                          items: [],
-                        );
-                      }
-                      ref.read(cartProvider.notifier).clear();
-                    },
-                    style:
-                        ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                    child: const Text('Clear'),
-                  ),
-                ],
-              ),
-            ));
+      context: context,
+      builder: (context) => AnimatedPadding(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        padding: MediaQuery.of(context).viewInsets,
+        child: AlertDialog(
+          title: const Text('Clear Cart'),
+          content: const Text(
+            'Are you sure you want to clear all items from your cart?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.of(context).pop();
+                if (_userId != null) {
+                  final service = ref.read(coffeeShopServiceProvider);
+                  await service.saveCart(
+                    storeId: widget.storeId,
+                    tableId: widget.tableId,
+                    userId: _userId!,
+                    items: [],
+                  );
+                }
+                ref.read(cartProvider.notifier).clear();
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+              child: const Text('Clear'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void _showSignInDialog(BuildContext context) {
@@ -475,7 +837,6 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
           ElevatedButton(
             onPressed: () {
               Navigator.of(context).pop();
-              // Navigate to sign in page
               context.go('/SignInPage');
             },
             child: const Text('Sign In'),
@@ -486,25 +847,26 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
   }
 
   Future<void> _placeOrder(
-      BuildContext context, List<CartItem> items, double total) async {
+    BuildContext context,
+    List<CartItem> items,
+    double total,
+  ) async {
     if (items.isEmpty) return;
 
-    // Check if user is signed in, show sign-in dialog if not
     if (_userId == null) {
       _showSignInDialog(context);
       return;
     }
 
-    // Show customization dialog before placing order
     final result = await showDialog<Map<String, String?>>(
       context: context,
       builder: (context) => _OrderCustomizationDialog(
         total: total,
-        itemCount: items.length,
+        itemCount: items.fold(0, (sum, item) => sum + item.quantity),
       ),
     );
 
-    if (result == null) return; // User cancelled
+    if (result == null) return;
 
     setState(() {
       _isPlacingOrder = true;
@@ -523,7 +885,6 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
         existingOrderId: existingOrderId,
       );
 
-      // Clear cart after successful order
       await service.saveCart(
         storeId: widget.storeId,
         tableId: widget.tableId,
@@ -531,17 +892,15 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
         items: [],
       );
       ref.read(cartProvider.notifier).clear();
-      // Update currentOrderProvider with the placed order id
       ref.read(currentOrderProvider.notifier).state = orderId;
-
-      // Invalidate tables provider to update table status in real-time
       ref.invalidate(table_providers.tablesProvider);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-                'Order placed successfully! Order ID: ${orderId.substring(0, 8)}'),
+              'Order placed successfully! Order ID: ${orderId.substring(0, 8)}',
+            ),
             backgroundColor: Colors.green,
             duration: const Duration(seconds: 3),
           ),
@@ -584,9 +943,30 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
     }
     return 'Error placing order. Please try again.';
   }
+
+  void _showSoonSnackBar(BuildContext context) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Promo support will be added soon.'),
+      ),
+    );
+  }
+
+  String _tableLabel(String rawTableId) {
+    final normalized = rawTableId.trim();
+    if (normalized.isEmpty) {
+      return 'Table';
+    }
+
+    final compact = normalized.split('_').last.replaceAll('-', ' ').trim();
+    if (compact.toLowerCase().startsWith('table')) {
+      return compact[0].toUpperCase() + compact.substring(1);
+    }
+
+    return 'Table $compact';
+  }
 }
 
-// Order Customization Dialog
 class _OrderCustomizationDialog extends StatefulWidget {
   final double total;
   final int itemCount;
@@ -609,19 +989,19 @@ class _OrderCustomizationDialogState extends State<_OrderCustomizationDialog> {
   late FocusNode _notesFocusNode;
 
   @override
+  void initState() {
+    super.initState();
+    _nameFocusNode = FocusNode();
+    _notesFocusNode = FocusNode();
+  }
+
+  @override
   void dispose() {
     _nameController.dispose();
     _notesController.dispose();
     _nameFocusNode.dispose();
     _notesFocusNode.dispose();
     super.dispose();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _nameFocusNode = FocusNode();
-    _notesFocusNode = FocusNode();
   }
 
   void _submit() {
@@ -638,17 +1018,22 @@ class _OrderCustomizationDialogState extends State<_OrderCustomizationDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
 
-    // Wrap AlertDialog with AnimatedPadding to respect keyboard (viewInsets)
     return AnimatedPadding(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOut,
       padding: MediaQuery.of(context).viewInsets,
       child: SingleChildScrollView(
         child: AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+          ),
+          titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+          contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           title: const Text('Order Details'),
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
           content: SizedBox(
             width: double.maxFinite,
             child: Form(
@@ -657,22 +1042,32 @@ class _OrderCustomizationDialogState extends State<_OrderCustomizationDialog> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '${widget.itemCount} item${widget.itemCount != 1 ? 's' : ''} • Total: \$${widget.total.toStringAsFixed(2)}',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.bold,
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: cs.primary.withOpacity(0.07),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '${widget.itemCount} item${widget.itemCount == 1 ? '' : 's'} • ${_formatCurrency(widget.total)}',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: cs.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
                   TextFormField(
                     controller: _nameController,
                     focusNode: _nameFocusNode,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Customer Name',
                       hintText: 'Enter your name',
-                      prefixIcon: Icon(Icons.person_outline),
-                      border: OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.person_outline),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
                     ),
                     textCapitalization: TextCapitalization.words,
                     textInputAction: TextInputAction.next,
@@ -684,11 +1079,13 @@ class _OrderCustomizationDialogState extends State<_OrderCustomizationDialog> {
                   TextFormField(
                     controller: _notesController,
                     focusNode: _notesFocusNode,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Special Notes',
                       hintText: 'Any special instructions or requests...',
-                      prefixIcon: Icon(Icons.note_outlined),
-                      border: OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.note_outlined),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
                       alignLabelWithHint: true,
                     ),
                     maxLines: 3,
@@ -705,8 +1102,13 @@ class _OrderCustomizationDialogState extends State<_OrderCustomizationDialog> {
               onPressed: () => Navigator.of(context).pop(),
               child: const Text('Cancel'),
             ),
-            ElevatedButton(
+            FilledButton(
               onPressed: _submit,
+              style: FilledButton.styleFrom(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
               child: const Text('Place Order'),
             ),
           ],
@@ -716,7 +1118,81 @@ class _OrderCustomizationDialogState extends State<_OrderCustomizationDialog> {
   }
 }
 
-// Provider for cart stream
+class _HeroBadge extends StatelessWidget {
+  const _HeroBadge({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.14),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withOpacity(0.12)),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
+      ),
+    );
+  }
+}
+
+class _QuantityButton extends StatelessWidget {
+  const _QuantityButton({
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+
+    return InkWell(
+      onTap: onPressed,
+      borderRadius: BorderRadius.circular(999),
+      child: Ink(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          color: cs.primary,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icon, size: 18, color: cs.onPrimary),
+      ),
+    );
+  }
+}
+
+BoxDecoration _panelDecoration(ThemeData theme) {
+  final cs = theme.colorScheme;
+  return BoxDecoration(
+    color: cs.surface,
+    borderRadius: BorderRadius.circular(24),
+    border: Border.all(color: cs.outline.withOpacity(0.1)),
+    boxShadow: [
+      BoxShadow(
+        color: cs.shadow.withOpacity(0.08),
+        blurRadius: 18,
+        offset: const Offset(0, 10),
+      ),
+    ],
+  );
+}
+
+String _formatCurrency(double value) {
+  final decimalDigits = value == value.roundToDouble() ? 0 : 2;
+  return 'EGP ${value.toStringAsFixed(decimalDigits)}';
+}
+
 final cartStreamProvider = StreamProvider.autoDispose
     .family<List<CartItem>, ({String storeId, String tableId, String userId})>(
         (ref, params) {

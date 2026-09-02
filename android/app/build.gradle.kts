@@ -7,6 +7,12 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
+val localProperties = Properties()
+val localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localProperties.load(FileInputStream(localPropertiesFile))
+}
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -41,6 +47,16 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Resolved from android/local.properties or the MAPS_API_KEY env var;
+        // never commit the key to source. Empty value keeps the build working,
+        // but Google Maps will not render until a key is provided.
+        val mapsApiKey = localProperties.getProperty("MAPS_API_KEY")
+            ?: System.getenv("MAPS_API_KEY")
+            ?: ""
+        if (mapsApiKey.isEmpty()) {
+            logger.warn("MAPS_API_KEY is not set in local.properties or the environment; Google Maps will not work in this build.")
+        }
+        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
     }
     signingConfigs {
         create("release") {

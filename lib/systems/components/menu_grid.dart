@@ -193,8 +193,8 @@ class MenuItemCard extends StatelessWidget {
               // Item name
               Text(
                 item.name,
-                maxLines: 2,
-                overflow: TextOverflow.fade,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),

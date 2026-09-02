@@ -16,8 +16,17 @@ final storeRankingCalculatorProvider =
 /// Ranked store with movement tracking
 class RankedStoreWithMovement {
   final String id;
+  final String profileId;
   final String name;
   final String? photoUrl;
+  final String? category;
+  final String? city;
+  final String? address;
+  final String? description;
+  final String? productType;
+  final String? workingHours;
+  final double? latitude;
+  final double? longitude;
   final double rankingScore;
   final double averageRating;
   final int reviewCount;
@@ -25,12 +34,22 @@ class RankedStoreWithMovement {
   final int? previousRank;
   final int rankDelta;
   final String rankDirection; // 'up', 'down', or 'stable'
+  final DateTime? createdAt;
   final DateTime? updatedAt;
 
   RankedStoreWithMovement({
     required this.id,
+    required this.profileId,
     required this.name,
     this.photoUrl,
+    this.category,
+    this.city,
+    this.address,
+    this.description,
+    this.productType,
+    this.workingHours,
+    this.latitude,
+    this.longitude,
     required this.rankingScore,
     required this.averageRating,
     required this.reviewCount,
@@ -38,13 +57,23 @@ class RankedStoreWithMovement {
     this.previousRank,
     required this.rankDelta,
     required this.rankDirection,
+    this.createdAt,
     this.updatedAt,
   });
 
   Map<String, dynamic> toMap() => {
         'id': id,
+        'profileId': profileId,
         'name': name,
         'photoUrl': photoUrl,
+        'category': category,
+        'city': city,
+        'address': address,
+        'description': description,
+        'productType': productType,
+        'workingHours': workingHours,
+        'latitude': latitude,
+        'longitude': longitude,
         'rankingScore': rankingScore,
         'averageRating': averageRating,
         'reviewCount': reviewCount,
@@ -52,8 +81,27 @@ class RankedStoreWithMovement {
         'previousRank': previousRank,
         'rankDelta': rankDelta,
         'rankDirection': rankDirection,
+        'createdAt': createdAt?.toIso8601String(),
         'updatedAt': updatedAt?.toIso8601String(),
       };
+}
+
+class _LiveRankingMetrics {
+  final double rankingScore;
+  final double averageRating;
+  final int reviewCount;
+  final int helpfulCount;
+  final int reviewsLast30Days;
+  final DateTime updatedAt;
+
+  const _LiveRankingMetrics({
+    required this.rankingScore,
+    required this.averageRating,
+    required this.reviewCount,
+    required this.helpfulCount,
+    required this.reviewsLast30Days,
+    required this.updatedAt,
+  });
 }
 
 /// Real-time ranking stream provider by category
@@ -68,6 +116,7 @@ final rankingStreamProvider =
   Map<String, int> previousRanks = {};
   final storesMap = <String, StoreModel>{};
   final topRanksMap = <String, Map<String, dynamic>>{};
+  final metricsByStore = <String, _LiveRankingMetrics>{};
   StreamSubscription? subTopRanks;
   StreamSubscription? subEvents;
 
@@ -86,48 +135,170 @@ final rankingStreamProvider =
     }
   }
 
+  String rowStoreId(Map<String, dynamic> data) {
+    return data['store_id']?.toString() ?? data['id']?.toString() ?? '';
+  }
+
+  String rowCategory(Map<String, dynamic> data) {
+    return (data['category'] ?? '').toString().trim().toLowerCase();
+  }
+
+  double storedRankingScore(Map<String, dynamic> data) {
+    return (data['ranking_score'] as num?)?.toDouble() ?? 0.0;
+  }
+
+  double effectiveRankingScore(String storeId, Map<String, dynamic> data) {
+    return metricsByStore[storeId]?.rankingScore ?? storedRankingScore(data);
+  }
+
+  List<Map<String, dynamic>> chosenDocsForCategory() {
+    final keyLower = category.trim().toLowerCase();
+    final chosenDocs = <Map<String, dynamic>>[];
+
+    if (category == 'All') {
+      final globalByStore = <String, Map<String, dynamic>>{};
+      final bestByStore = <String, Map<String, dynamic>>{};
+
+      for (final data in topRanksMap.values) {
+        final sid = rowStoreId(data);
+        if (sid.isEmpty) continue;
+
+        final normalizedCategory = rowCategory(data);
+        if (normalizedCategory == 'all') {
+          final existing = globalByStore[sid];
+          if (existing == null ||
+              effectiveRankingScore(sid, data) >
+                  effectiveRankingScore(sid, existing)) {
+            globalByStore[sid] = data;
+          }
+          continue;
+        }
+
+        final existing = bestByStore[sid];
+        if (existing == null ||
+            effectiveRankingScore(sid, data) >
+                effectiveRankingScore(sid, existing)) {
+          bestByStore[sid] = data;
+        }
+      }
+
+      final seen = <String>{};
+      for (final entry in globalByStore.entries) {
+        chosenDocs.add(entry.value);
+        seen.add(entry.key);
+      }
+      for (final entry in bestByStore.entries) {
+        if (seen.add(entry.key)) {
+          chosenDocs.add(entry.value);
+        }
+      }
+      return chosenDocs;
+    }
+
+    for (final data in topRanksMap.values) {
+      if (rowCategory(data) == keyLower) {
+        chosenDocs.add(data);
+      }
+    }
+
+    return chosenDocs;
+  }
+
+  _LiveRankingMetrics buildMetrics(List<Map<String, dynamic>> reviews) {
+    if (reviews.isEmpty) {
+      return _LiveRankingMetrics(
+        rankingScore: 0,
+        averageRating: 0,
+        reviewCount: 0,
+        helpfulCount: 0,
+        reviewsLast30Days: 0,
+        updatedAt: DateTime.now(),
+      );
+    }
+
+    final cutoff = DateTime.now().subtract(const Duration(days: 30));
+    var totalRating = 0.0;
+    var helpfulCount = 0;
+    var reviewsLast30Days = 0;
+    DateTime latestTimestamp = DateTime.fromMillisecondsSinceEpoch(0);
+
+    for (final review in reviews) {
+      totalRating += (review['rating'] as num?)?.toDouble() ?? 0.0;
+      helpfulCount += ((review['likes_count'] ??
+                      review['helpful_count'] ??
+                      review['helpfulCount']) as num?)
+                  ?.toInt() ??
+              0;
+
+      final timestamp = DateTime.tryParse(
+            review['updated_at']?.toString() ??
+                review['created_at']?.toString() ??
+                '',
+          ) ??
+          DateTime.now();
+
+      if (timestamp.isAfter(cutoff)) {
+        reviewsLast30Days++;
+      }
+      if (timestamp.isAfter(latestTimestamp)) {
+        latestTimestamp = timestamp;
+      }
+    }
+
+    final averageRating = totalRating / reviews.length;
+    final rankingScore = RealtimeRankingService.calculateRankingScore(
+      averageRating: averageRating,
+      reviewCount: reviews.length,
+      helpfulCount: helpfulCount,
+      reviewsLast30Days: reviewsLast30Days,
+    );
+
+    return _LiveRankingMetrics(
+      rankingScore: rankingScore,
+      averageRating: averageRating,
+      reviewCount: reviews.length,
+      helpfulCount: helpfulCount,
+      reviewsLast30Days: reviewsLast30Days,
+      updatedAt: latestTimestamp == DateTime.fromMillisecondsSinceEpoch(0)
+          ? DateTime.now()
+          : latestTimestamp,
+    );
+  }
+
   void emit() {
     if (controller.isClosed) return;
 
     try {
-      final keyLower = category.toLowerCase();
-      final chosenDocs = <Map<String, dynamic>>[];
-
-      if (category == 'All') {
-        final Map<String, Map<String, dynamic>> bestByStore = {};
-        for (final data in topRanksMap.values) {
-          final sid = data['store_id']?.toString() ?? data['id']?.toString() ?? '';
-          if (sid.isEmpty) continue;
-          
-          final rs = (data['ranking_score'] ?? 0) as num;
-          final existing = bestByStore[sid];
-          if (existing == null || rs.toDouble() > (existing['ranking_score'] as num).toDouble()) {
-            bestByStore[sid] = data;
-          }
-        }
-        chosenDocs.addAll(bestByStore.values);
-      } else {
-        for (final data in topRanksMap.values) {
-          final cat = (data['category'] ?? '').toString();
-          if (cat.toLowerCase() == keyLower) {
-            chosenDocs.add(data);
-          }
-        }
-      }
+      final chosenDocs = chosenDocsForCategory();
 
       final stores = <RankedStoreWithMovement>[];
       for (final data in chosenDocs) {
-        final sid = data['store_id']?.toString() ?? data['id']?.toString() ?? '';
+        final sid = rowStoreId(data);
         final store = storesMap[sid];
-        
-        final score = (data['ranking_score'] ?? 0.0) as num;
-        final rating = (data['average_rating'] ?? store?.rating ?? 0.0) as num;
-        final count = (data['review_count'] ?? store?.reviewCount ?? 0) as num;
+        final liveMetrics = metricsByStore[sid];
+
+        final score = liveMetrics?.rankingScore ??
+            (data['ranking_score'] ?? 0.0) as num;
+        final rating = liveMetrics?.averageRating ??
+            (data['average_rating'] ?? store?.rating ?? 0.0) as num;
+        final count = liveMetrics?.reviewCount ??
+            (data['review_count'] ?? store?.reviewCount ?? 0) as num;
 
         stores.add(RankedStoreWithMovement(
           id: sid,
+          profileId:
+              store?.ownerId ?? data['owner_id']?.toString() ?? sid,
           name: store?.businessName ?? data['store_name'] ?? 'Unknown',
           photoUrl: store?.photoUrl ?? data['photo_url'],
+          category:
+              store?.categories.isNotEmpty == true ? store!.categories : data['category']?.toString(),
+          city: store?.city,
+          address: store?.address,
+          description: store?.description,
+          productType: store?.productType,
+          workingHours: store?.workingHours,
+          latitude: store?.latitude,
+          longitude: store?.longitude,
           rankingScore: score.toDouble(),
           averageRating: rating.toDouble(),
           reviewCount: count.toInt(),
@@ -135,7 +306,11 @@ final rankingStreamProvider =
           previousRank: previousRanks[sid],
           rankDelta: 0,
           rankDirection: 'stable',
-          updatedAt: data['updated_at'] != null ? DateTime.parse(data['updated_at']) : null,
+          createdAt: store?.createdAt,
+          updatedAt: liveMetrics?.updatedAt ??
+              (data['updated_at'] != null
+                  ? DateTime.tryParse(data['updated_at'].toString())
+                  : null),
         ));
       }
 
@@ -154,8 +329,17 @@ final rankingStreamProvider =
 
         stores[i] = RankedStoreWithMovement(
           id: s.id,
+          profileId: s.profileId,
           name: s.name,
           photoUrl: s.photoUrl,
+          category: s.category,
+          city: s.city,
+          address: s.address,
+          description: s.description,
+          productType: s.productType,
+          workingHours: s.workingHours,
+          latitude: s.latitude,
+          longitude: s.longitude,
           rankingScore: s.rankingScore,
           averageRating: s.averageRating,
           reviewCount: s.reviewCount,
@@ -163,6 +347,7 @@ final rankingStreamProvider =
           previousRank: prevRank,
           rankDelta: delta,
           rankDirection: direction,
+          createdAt: s.createdAt,
           updatedAt: s.updatedAt,
         );
       }
@@ -172,6 +357,50 @@ final rankingStreamProvider =
     } catch (e, st) {
       AppLogger.error('Error in ranking stream emit: $e', st);
     }
+  }
+
+  Future<void> refreshMetricsForStores(
+    Iterable<String> ids, {
+    bool forceStoreSync = false,
+  }) async {
+    final uniqueIds = ids
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    if (uniqueIds.isEmpty) return;
+
+    final reviewRepo = ref.read(reviewRepositoryProvider);
+    final storeRepo = ref.read(storeRepositoryProvider);
+
+    await Future.wait(uniqueIds.map((storeId) async {
+      try {
+        if (forceStoreSync || !storesMap.containsKey(storeId)) {
+          final store = await storeRepo.getStoreById(storeId);
+          if (store != null) {
+            storesMap[storeId] = store;
+          }
+        }
+
+        final reviews = await reviewRepo.getStoreReviews(storeId);
+        final metrics = buildMetrics(reviews);
+        metricsByStore[storeId] = metrics;
+
+        for (final data in topRanksMap.values) {
+          if (rowStoreId(data) != storeId) continue;
+          data['ranking_score'] = metrics.rankingScore;
+          data['average_rating'] = metrics.averageRating;
+          data['review_count'] = metrics.reviewCount;
+          data['helpful_count'] = metrics.helpfulCount;
+          data['reviews_last_30_days'] = metrics.reviewsLast30Days;
+          data['updated_at'] = metrics.updatedAt.toIso8601String();
+        }
+      } catch (e) {
+        AppLogger.error('Error refreshing ranking metrics for $storeId: $e');
+      }
+    }));
+
+    emit();
   }
 
   // Listen to Top Ranks using optimized repository stream
@@ -193,17 +422,34 @@ final rankingStreamProvider =
       await syncStoreDetails(newIds);
     }
     emit();
+    final idsToRefresh = chosenDocsForCategory()
+        .map(rowStoreId)
+        .where((id) => id.isNotEmpty)
+        .take(category == 'All' ? 24 : 16)
+        .toList(growable: false);
+    unawaited(refreshMetricsForStores(idsToRefresh));
   });
   
   // Listen for local events to trigger updates
   final eventBus = ref.watch(eventBusProvider);
-  subEvents = eventBus.stream.listen((event) {
-    if (event is ProductUpdatedEvent || 
-        event is StoreUpdatedEvent || 
-        event is ReviewCreatedEvent) {
-      if (event is StoreUpdatedEvent) {
-        storesMap.remove(event.storeId);
+  subEvents = eventBus.stream.listen((event) async {
+    if (event is StoreUpdatedEvent) {
+      storesMap.remove(event.storeId);
+      await refreshMetricsForStores([event.storeId], forceStoreSync: true);
+      return;
+    }
+    if (event is ReviewCreatedEvent) {
+      await refreshMetricsForStores([event.storeId]);
+      return;
+    }
+    if (event is GenericTableChangeEvent && event.tableName == 'reviews') {
+      final storeId = event.record['store_id']?.toString() ?? '';
+      if (storeId.isNotEmpty) {
+        await refreshMetricsForStores([storeId]);
+        return;
       }
+    }
+    if (event is ProductUpdatedEvent) {
       emit();
     }
   });

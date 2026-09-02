@@ -75,7 +75,7 @@ class _ChatListState extends ConsumerState<ChatList> {
           if (_returnRouteName.isNotEmpty) {
             context.goNamed(_returnRouteName);
           } else {
-            context.go('/More');
+            context.go('/ChatList');
           }
         }
       },

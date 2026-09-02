@@ -35,7 +35,6 @@ import 'services/supabase/supabase_client.dart';
 import 'services/supabase/realtime/supabase_realtime_service.dart';
 import 'services/supabase/realtime/supabase_top_ranks_writer.dart';
 import 'services/event_bus/app_event_bus.dart';
-import 'services/top_ranks_writer.dart';
 import 'services/user_interaction_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -164,47 +163,56 @@ void main() {
   );
 }
 
-class MyApp extends ConsumerWidget {
+class MyApp extends ConsumerStatefulWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // Watch for language changes
-    final currentLocale = ref.watch(languageProvider);
-    final themeMode = ref.watch(themeProvider);
+  ConsumerState<MyApp> createState() => _MyAppState();
+}
 
-    // Load cached route state on app startup (non-blocking)
+class _MyAppState extends ConsumerState<MyApp> {
+  SupabaseTopRanksWriter? _topRanksWriter;
+
+  @override
+  void initState() {
+    super.initState();
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Initialize Realtime Bridge
+      if (!mounted) return;
+
       ref.read(supabaseRealtimeServiceProvider).initialize();
 
-      // Start in-app SupabaseTopRanksWriter in non-production environments
-      if (AppConfig.enableTopRanksWriter) {
+      if (AppConfig.enableTopRanksWriter && !kIsWeb) {
         final eventBus = ref.read(eventBusProvider);
-        final topRanksWriter =
+        _topRanksWriter =
             SupabaseTopRanksWriter(Supabase.instance.client, eventBus);
-        topRanksWriter.start();
+        _topRanksWriter!.start();
+      } else if (AppConfig.enableTopRanksWriter && kIsWeb) {
+        AppLogger.info(
+          'Skipping SupabaseTopRanksWriter on web: client-side ranking writes should run on a backend path.',
+        );
       }
 
-      // Load route state in background
       Future.microtask(() => ref.read(cacheState.notifier).loadRouteSates());
-
-      // Start the notification controller and FCM foreground bridge once.
       Future.microtask(() => ref.read(notificationCenterProvider.notifier));
       Future.microtask(() => ref.read(notificationForegroundBridgeProvider));
       Future.microtask(() => ref.read(localNotificationTapBridgeProvider));
-
-      // Trigger ranking initialization in background
-      // This calculates ranking scores for all stores
       Future.microtask(() => ref.read(initializeRankingsProvider));
+      Future.microtask(() => ref.read(deepLinkServiceProvider));
     });
+  }
 
-    // Warm up deep link service in background
-    // (no-op if already initialized).
-    Future.microtask(() {
-      // ignore: unused_result
-      ref.read(deepLinkServiceProvider);
-    });
+  @override
+  void dispose() {
+    _topRanksWriter?.stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Watch for language changes
+    final currentLocale = ref.watch(languageProvider);
+    final themeMode = ref.watch(themeProvider);
 
     return GestureDetector(
       onTap: () {

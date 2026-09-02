@@ -226,7 +226,7 @@ final productReviewsProvider =
 final createReviewProvider = FutureProvider.family<void, CreateReviewParams>(
   (ref, params) async {
     final reviewRepository = ref.watch(reviewRepositoryProvider);
-    await reviewRepository.createReview(
+    final result = await reviewRepository.createReview(
       reviewId: params.reviewId,
       userId: params.userId,
       storeId: params.storeId,
@@ -235,6 +235,18 @@ final createReviewProvider = FutureProvider.family<void, CreateReviewParams>(
       comment: params.comment ?? params.title,
       photoUrl: params.photoUrl,
     );
+    if (params.storeId != null && params.storeId!.isNotEmpty) {
+      final reviewId =
+          (result['id']?.toString().isNotEmpty ?? false)
+              ? result['id'].toString()
+              : params.reviewId;
+      ref.read(eventBusProvider).emit(
+            ReviewCreatedEvent(
+              storeId: params.storeId!,
+              reviewId: reviewId,
+            ),
+          );
+    }
     // Invalidate caches
     if (params.storeId != null) {
       ref.invalidate(storeReviewsProvider(params.storeId!));

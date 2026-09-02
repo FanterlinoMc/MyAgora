@@ -1,6 +1,22 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
 import '../../../../providers/repository_providers.dart';
+import '../../../../systems/providers.dart';
+import 'category_theme.dart';
+
+enum DiscoverSortOption {
+  popularity,
+  rating,
+  newest,
+  nearest,
+}
+
+enum DiscoverServiceFilter {
+  all,
+  delivery,
+  inStore,
+}
 
 String _normalizeFilterValue(String? value) {
   return (value ?? '')
@@ -10,52 +26,65 @@ String _normalizeFilterValue(String? value) {
       .replaceAll('-', ' ');
 }
 
-// Stream provider: top_ranks for a given category using Supabase
+final selectedDiscoverCategoryProvider = Provider<String>((ref) {
+  final selected = ref.watch(selectedCategoryProvider);
+  return normalizeDiscoverCategory(selected);
+});
+
+final discoverSortOptionProvider =
+    StateProvider<DiscoverSortOption>((ref) => DiscoverSortOption.popularity);
+
+final discoverServiceFilterProvider =
+    StateProvider<DiscoverServiceFilter>((ref) => DiscoverServiceFilter.all);
+
+final discoverOpenNowFilterProvider = StateProvider<bool>((ref) => false);
+
 final getTopRanksByCategoryProvider =
     StreamProvider.family<List<Map<String, dynamic>>, String?>((ref, category) {
-  var stream = Supabase.instance.client.from('top_ranks').stream(primaryKey: [
-    'id'
-  ]); // Supabase stream doesn't support .where natively for complex filters in .stream()
+  final normalizedCategory = normalizeDiscoverCategory(category);
+  final stream =
+      Supabase.instance.client.from('top_ranks').stream(primaryKey: ['id']);
 
-  // We filter in memory for consistency with how discovery works
   return stream.map((data) {
-    if (category == null || category.isEmpty || category == 'All') {
-      data.sort((a, b) => (a['rank'] ?? 0).compareTo(b['rank'] ?? 0));
-      return data.take(10).toList();
+    final source = data
+        .map((entry) => Map<String, dynamic>.from(entry))
+        .toList(growable: false);
+
+    if (normalizedCategory == 'All') {
+      source.sort((a, b) => (a['rank'] ?? 0).compareTo(b['rank'] ?? 0));
+      return source.take(10).toList(growable: false);
     }
-    final filtered = data
-        .where((m) => m['category'] == category)
-        .toList();
+
+    final filtered = source.where((item) {
+      return normalizeDiscoverCategory(item['category']?.toString()) ==
+          normalizedCategory;
+    }).toList();
+
     filtered.sort((a, b) => (a['rank'] ?? 0).compareTo(b['rank'] ?? 0));
-    return filtered.take(10).toList();
+    return filtered.take(10).toList(growable: false);
   });
 });
 
-/// Future provider for the browsing list of stores using Supabase.
 final browsingStoresProvider =
     FutureProvider.family<List<Map<String, dynamic>>, String?>(
         (ref, category) async {
-  try {
-    final storeRepo = ref.read(storeRepositoryProvider);
-    final stores = await storeRepo.searchStores('');
+  final normalizedCategory = normalizeDiscoverCategory(category);
+  final storeRepo = ref.read(storeRepositoryProvider);
+  final stores = await storeRepo.searchStores('');
 
-    if (category != null && category.isNotEmpty && category != 'All') {
-      final requestedCategory = _normalizeFilterValue(category);
-      final filtered = stores
-          .where((s) {
-            final categories = s.categories
-                .split(',')
-                .map(_normalizeFilterValue)
-                .where((value) => value.isNotEmpty);
-            return categories.contains(requestedCategory);
-          })
-          .map((e) => e.toMap())
-          .toList();
-      return filtered;
-    }
-
-    return stores.map((e) => e.toMap()).toList();
-  } catch (e) {
-    return [];
+  if (normalizedCategory != 'All') {
+    final requestedCategory = _normalizeFilterValue(normalizedCategory);
+    return stores
+        .where((store) {
+          final categories = (store.categories)
+              .split(',')
+              .map(_normalizeFilterValue)
+              .where((value) => value.isNotEmpty);
+          return categories.contains(requestedCategory);
+        })
+        .map((store) => store.toMap())
+        .toList(growable: false);
   }
+
+  return stores.map((store) => store.toMap()).toList(growable: false);
 });

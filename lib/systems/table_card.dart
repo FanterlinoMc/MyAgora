@@ -1,5 +1,6 @@
 // table_card.dart
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
 import 'table_models.dart';
 
 // TableCard widget
@@ -18,21 +19,22 @@ class TableCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l = AppLocalizations.of(context)!;
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
-         onTap: onOrdersTap,
+        onTap: onOrdersTap,
         leading: _buildStatusIndicator(context),
         title: Text(
-          'Table ${table.tableNumber}',
+          l.tableWithNumber(table.tableNumber),
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (table.capacity != null)
-              Text('${table.capacity} seats'),
+              Text(l.seatsLabel(table.capacity!)),
             if (table.location != null)
               Text(table.location!),
           ],
@@ -40,7 +42,7 @@ class TableCard extends StatelessWidget {
         trailing: IconButton(
           icon: const Icon(Icons.more_vert),
           onPressed: onTap,
-          tooltip: 'More Options',
+          tooltip: l.moreOptions,
         ),
       ),
     );
@@ -96,27 +98,27 @@ class TableStatsCard extends StatelessWidget {
           children: [
             _buildStatItem(
               context,
-              'Total',
+              AppLocalizations.of(context)!.totalTables,
               total.toString(),
               Icons.table_restaurant,
             ),
             _buildStatItem(
               context,
-              'Available',
+              AppLocalizations.of(context)!.available,
               stats['available']?.toString() ?? '0',
               Icons.check_circle,
               color: Colors.green,
             ),
             _buildStatItem(
               context,
-              'Occupied',
+              AppLocalizations.of(context)!.occupied,
               stats['occupied']?.toString() ?? '0',
               Icons.person,
               color: Colors.orange,
             ),
             _buildStatItem(
               context,
-              'Reserved',
+              AppLocalizations.of(context)!.reserved,
               stats['reserved']?.toString() ?? '0',
               Icons.event,
               color: Colors.blue,
@@ -165,6 +167,7 @@ class TableInfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l = AppLocalizations.of(context)!;
 
     return Card(
       child: Padding(
@@ -174,7 +177,7 @@ class TableInfoCard extends StatelessWidget {
           children: [
             _buildInfoRow(
               context,
-              'Table Number',
+              l.tableNumberLabel,
               table.tableNumber,
               Icons.numbers,
             ),
@@ -182,15 +185,15 @@ class TableInfoCard extends StatelessWidget {
             if (table.capacity != null)
               _buildInfoRow(
                 context,
-                'Capacity',
-                '${table.capacity} seats',
+                l.capacity,
+                l.seatsLabel(table.capacity!),
                 Icons.people,
               ),
             const Divider(),
             _buildInfoRow(
               context,
-              'Status',
-              _getStatusLabel(table.status),
+              l.orderStatus,
+              _getStatusLabel(context, table.status),
               _getStatusIcon(table.status),
               _getStatusColor(context, table.status),
             ),
@@ -198,7 +201,7 @@ class TableInfoCard extends StatelessWidget {
               const Divider(),
               _buildInfoRow(
                 context,
-                'Location',
+                l.location,
                 table.location!,
                 Icons.location_on,
               ),
@@ -207,7 +210,7 @@ class TableInfoCard extends StatelessWidget {
               const Divider(),
               _buildInfoRow(
                 context,
-                'Notes',
+                l.notes,
                 table.notes!,
                 Icons.notes,
               ),
@@ -255,16 +258,17 @@ class TableInfoCard extends StatelessWidget {
     );
   }
 
-  String _getStatusLabel(String status) {
+  String _getStatusLabel(BuildContext context, String status) {
+    final l = AppLocalizations.of(context)!;
     switch (status) {
       case 'available':
-        return 'Available';
+        return l.available;
       case 'occupied':
-        return 'Occupied';
+        return l.occupied;
       case 'reserved':
-        return 'Reserved';
+        return l.reserved;
       case 'out_of_order':
-        return 'Out of Order';
+        return l.outOfOrder;
       default:
         return status;
     }

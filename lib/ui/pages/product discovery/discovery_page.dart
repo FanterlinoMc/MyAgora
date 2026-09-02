@@ -13,6 +13,7 @@ import '../../../Widgets/state_builders.dart';
 import '../../../Widgets/text_styles.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
+import '../../../l10n/app_localizations.dart';
 import 'components/discovery_filters.dart';
 import 'components/product_grid.dart';
 
@@ -64,6 +65,7 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l = AppLocalizations.of(context)!;
     final productsAsync = ref.watch(discoveryProductsStreamProvider);
     final searchQuery = ref.watch(discoverySearchQueryProvider);
     final isSearching = searchQuery.isNotEmpty;
@@ -100,10 +102,10 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
               // Shopping Guidance - Only show on larger screens
               if (MediaQuery.of(context).size.width >= 600)
                 GuidanceBar(
-                  message:
-                      'Discover unique local stores nearby. Tip: Use filters to find exactly what you need.',
+                  message: l
+                      .discoverUniqueLocalStoresNearbyUseFiltersToFindExactlyWhatYouNeed,
                   icon: Icons.tips_and_updates_outlined,
-                  actionLabel: 'View Map',
+                  actionLabel: l.viewMap,
                   onAction: () => context.push('/NearMe'),
                 ),
 
@@ -217,7 +219,7 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
           ),
           SizedBox(width: MediaQuery.of(context).size.width < 600 ? 6 : 8),
           Text(
-            'Filters',
+            ref.l((localizations) => localizations.filters),
             style: headingSmall.copyWith(
               fontWeight: FontWeight.bold,
               color: colorScheme.onSurface,

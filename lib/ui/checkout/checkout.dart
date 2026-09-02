@@ -177,6 +177,14 @@ class _CheckOutState extends ConsumerState<CheckOut> {
       return;
     }
 
+    final authError = await _validateUserAuthentication(ref);
+    if (authError != null) {
+      _showErrorSnackBar(
+        authError,
+      );
+      return;
+    }
+
     setState(() => _isPlacingOrder = true);
 
     try {

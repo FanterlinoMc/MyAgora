@@ -9,6 +9,7 @@ import '../../../Widgets/state_builders.dart';
 import '../../../Widgets/text_styles.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/media_url_resolver.dart';
+import '../../../l10n/app_localizations.dart';
 
 class UserOrders extends ConsumerStatefulWidget {
   const UserOrders({super.key});
@@ -22,13 +23,14 @@ class _UserOrdersState extends ConsumerState<UserOrders> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     ref.listen<AsyncValue<QuerySnapshot<Map<String, dynamic>>>>(
       getUserOrders,
       (previous, next) {
         next.whenData((snapshot) {
           final count = snapshot.docs.length;
           if (_lastOrderCount != null && _lastOrderCount != count && mounted) {
-            SnackBarHelper.info(context, 'Updated successfully');
+            SnackBarHelper.info(context, l.updatedSuccessfully);
           }
           _lastOrderCount = count;
         });
@@ -42,7 +44,7 @@ class _UserOrdersState extends ConsumerState<UserOrders> {
       appBar: AdaptiveAppBar(
         automaticallyImplyLeading: false,
         title: Text(
-          ref.l((localizations) => localizations.myOrders ?? 'My Orders'),
+          ref.l((localizations) => localizations.myOrders),
           style: appBarTitle.copyWith(
             color: Theme.of(context).colorScheme.onSurface,
           ),
@@ -81,16 +83,16 @@ class _UserOrdersState extends ConsumerState<UserOrders> {
                 address: _resolveAddress(orderData),
                 imageUrl: _resolveImageUrl(orderData),
                 primaryActionLabel: ref.l(
-                  (localizations) => localizations.trackOrder ?? 'Track Order',
+                  (localizations) => localizations.trackOrder,
                 ),
                 onPrimaryAction: () {
-                  SnackBarHelper.info(context, 'Order tracking coming soon');
+                  SnackBarHelper.info(context, l.orderTrackingComingSoon);
                 },
                 secondaryActionLabel: ref.l(
-                  (localizations) => localizations.details ?? 'Details',
+                  (localizations) => localizations.details,
                 ),
                 onSecondaryAction: () {
-                  SnackBarHelper.info(context, 'Order details coming soon');
+                  SnackBarHelper.info(context, l.orderDetailsComingSoon);
                 },
               );
             },
@@ -98,7 +100,7 @@ class _UserOrdersState extends ConsumerState<UserOrders> {
         },
         error: (err, stack) => EmptyStateWidget(
           icon: Icons.error_outline_rounded,
-          title: 'Unable to load orders',
+          title: l.unableToLoadOrders,
           message: err.toString(),
           actionLabel: ref.l((localizations) => localizations.tryAgain),
           onAction: () => ref.refresh(getUserOrders),
@@ -129,33 +131,37 @@ class _UserOrdersState extends ConsumerState<UserOrders> {
   }
 
   String _resolveProductName(Map<String, dynamic> orderData) {
+    final l = AppLocalizations.of(context)!;
     final firstItem = _firstOrderItem(orderData);
     final productName = CommerceFallbacks.productName(
       orderData['name']?.toString() ??
           orderData['product_name']?.toString() ??
           firstItem?['product_name']?.toString() ??
           firstItem?['name']?.toString(),
+      localizations: l,
     );
     final totalQuantity = _resolveQuantity(orderData);
     final itemCount = (orderData['item_count'] as num?)?.toInt() ??
         ((orderData['items_detail'] as List?)?.length ?? 0);
     final suffix = <String>[
-      if (itemCount > 1) '+${itemCount - 1} more',
-      if (totalQuantity > 0) 'Qty $totalQuantity',
+      if (itemCount > 1) l.plusMoreItems(itemCount - 1),
+      if (totalQuantity > 0) l.qtyShort(totalQuantity),
     ].join(' • ');
     return suffix.isEmpty ? productName : '$productName • $suffix';
   }
 
   String _resolveStoreName(Map<String, dynamic> orderData) {
+    final l = AppLocalizations.of(context)!;
     final firstItem = _firstOrderItem(orderData);
     final storeName = CommerceFallbacks.storeName(
       orderData['store_name']?.toString() ??
           orderData['storeName']?.toString() ??
           orderData['store']?.toString() ??
           firstItem?['store_name']?.toString(),
+      localizations: l,
     );
     final orderType = _resolveOrderType(orderData);
-    return '$storeName • ${orderType == 'delivery' ? 'Delivery' : 'Pickup'}';
+    return '$storeName • ${orderType == 'delivery' ? l.delivery : l.pickup}';
   }
 
   String _resolveImageUrl(Map<String, dynamic> orderData) {
@@ -171,24 +177,28 @@ class _UserOrdersState extends ConsumerState<UserOrders> {
   }
 
   String _resolvePriceLabel(Map<String, dynamic> orderData) {
+    final l = AppLocalizations.of(context)!;
     final rawValue = orderData['total_price'] ?? orderData['price'] ?? 0;
     final price = rawValue is num
         ? rawValue.toDouble()
         : double.tryParse(rawValue.toString()) ?? 0.0;
-    return '${price.toStringAsFixed(2)} EGP';
+    return '${price.toStringAsFixed(2)} ${l.egp}';
   }
 
   String _resolveAddress(Map<String, dynamic> orderData) {
+    final l = AppLocalizations.of(context)!;
     final address = CommerceFallbacks.address(
       orderData['delivery_address']?.toString() ??
           orderData['userAddress']?.toString() ??
           orderData['useraddress']?.toString() ??
           orderData['address']?.toString(),
+      localizations: l,
     );
-    final paymentMethod = orderData['payment_method']?.toString() ?? 'cash';
+    final paymentMethod =
+        _paymentMethodLabel(orderData['payment_method']?.toString());
     final createdAt = _resolveCreatedAt(orderData);
     final meta = [
-      paymentMethod.toUpperCase(),
+      paymentMethod,
       if (createdAt != null) _formatOrderDate(createdAt),
     ].join(' • ');
     return meta.isEmpty ? address : '$address\n$meta';
@@ -206,6 +216,24 @@ class _UserOrdersState extends ConsumerState<UserOrders> {
 
   String _resolveOrderType(Map<String, dynamic> orderData) {
     return orderData['order_type']?.toString().toLowerCase() ?? 'delivery';
+  }
+
+  String _paymentMethodLabel(String? rawValue) {
+    final l = AppLocalizations.of(context)!;
+    switch (rawValue?.trim().toLowerCase()) {
+      case 'card':
+        return l.card;
+      case 'online':
+        return l.online;
+      case 'wallet':
+        return l.wallet;
+      case 'cash':
+      case null:
+      case '':
+        return l.cash;
+      default:
+        return rawValue!;
+    }
   }
 
   DateTime? _resolveCreatedAt(Map<String, dynamic> orderData) {

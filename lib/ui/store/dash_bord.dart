@@ -2,13 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:myagoraz/services/supabase/supabase_client.dart';
 
 import '../../Widgets/adaptive_appbar.dart';
 
 import '../../Widgets/button.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/localization_helper.dart';
+import '../../systems/providers.dart';
 import '../../Widgets/guidance_bar.dart';
 
 /// Dashboard for store owners with state management fixes
@@ -26,6 +26,24 @@ class Dashboard extends ConsumerStatefulWidget {
 
 class _DashboardState extends ConsumerState<Dashboard> {
   late ScrollController _scrollController;
+
+  String? _storeIdFromExtra() {
+    final extra = widget.storeInfo;
+    if (extra is Map) {
+      final id = extra['id'] ?? extra['store_id'] ?? extra['storeId'];
+      return id?.toString();
+    }
+
+    if (extra != null) {
+      try {
+        return extra.id?.toString();
+      } catch (_) {
+        return null;
+      }
+    }
+
+    return null;
+  }
 
   @override
   void initState() {
@@ -73,10 +91,13 @@ class _DashboardState extends ConsumerState<Dashboard> {
               [
                 // Store Setup Guidance
                 GuidanceBar(
-                  message:
-                      'Your store is live! Next: List your first product to start reaching customers.',
+                  message: ref.l(
+                    (localizations) =>
+                        localizations.storeDashboardSetupGuidance,
+                  ),
                   icon: Icons.rocket_launch_outlined,
-                  actionLabel: 'Add Product',
+                  actionLabel:
+                      ref.l((localizations) => localizations.addProduct),
                   onAction: () => context.push('/EditProduct'),
                 ),
 
@@ -86,16 +107,28 @@ class _DashboardState extends ConsumerState<Dashboard> {
                     padding: const EdgeInsets.all(8.0),
                     child: CloudButton(
                       isPrimary: true,
-                      name: 'Analytics Dashboard',
-                      onPressed: () {
-                        final uid = SupabaseClientManager().userId;
-                        if (uid != null && uid.isNotEmpty && context.mounted) {
-                          context.push('/AnalyticsDashboard', extra: uid);
+                      name: ref.l(
+                        (localizations) => localizations.analyticsDashboard,
+                      ),
+                      onPressed: () async {
+                        final storeId = _storeIdFromExtra() ??
+                            ref.read(currentStoreProvider)?.id ??
+                            await ref
+                                .read(coffeeShopServiceProvider)
+                                .getCurrentUsersPrimaryStoreId();
+                        if (storeId != null &&
+                            storeId.isNotEmpty &&
+                            context.mounted) {
+                          context.push('/AnalyticsDashboard', extra: storeId);
                         } else if (context.mounted) {
-
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Please log in to view analytics'),
+                            SnackBar(
+                              content: Text(
+                                ref.l(
+                                  (localizations) =>
+                                      localizations.pleaseLogInToViewAnalytics,
+                                ),
+                              ),
                             ),
                           );
                         }
@@ -170,7 +203,9 @@ class _DashboardState extends ConsumerState<Dashboard> {
                       if (show)
                         CloudButton(
                           isPrimary: false,
-                          name: 'manage Tables',
+                          name: ref.l(
+                            (localizations) => localizations.manageTables,
+                          ),
                           onPressed: () {
                             if (context.mounted) {
                               context.push('/ManageTables');

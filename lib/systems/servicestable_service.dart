@@ -13,26 +13,46 @@ class TableService {
 
   bool _isBlank(String value) => value.trim().isEmpty;
 
+  Future<Set<String>> _ownedStoreIds() async {
+    final uid = currentUserId;
+    if (uid == null || _isBlank(uid)) {
+      return <String>{};
+    }
+
+    final stores = await _client
+        .from('stores')
+        .select('id')
+        .eq('owner_id', uid);
+
+    return List<Map<String, dynamic>>.from(stores)
+        .map((row) => row['id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toSet();
+  }
+
   // Use Supabase Auth for user ID
   String? get currentUserId => _client.auth.currentUser?.id;
 
   /// Get all tables for the current store
   Stream<List<CoffeeShopTable>> getTablesStream() {
     if (currentUserId == null || _isBlank(currentUserId!)) {
-      return const Stream.empty();
+      return Stream.value(const <CoffeeShopTable>[]);
     }
-    
-    // Using Supabase Realtime for table updates
-    return _client
-        .from('tables')
-        .stream(primaryKey: ['id'])
-        // We assume each store is owned by one user, and store_id identifies it.
-        // For multi-store users, we might need a currentStoreId provider.
-        // For now, let's filter by stores owned by this user via a join or 
-        // by passing storeId. Since the legacy code filtered by some concept of 
-        // "current user", let's assume we want tables where store_id is one of 
-        // the user's stores.
-        .map((data) => data.map((m) => CoffeeShopTable.fromMap(m)).toList());
+
+    return Stream.fromFuture(_ownedStoreIds()).asyncExpand((storeIds) {
+      if (storeIds.isEmpty) {
+        return Stream.value(const <CoffeeShopTable>[]);
+      }
+
+      return _client.from('tables').stream(primaryKey: ['id']).map((data) {
+        final tables = data
+            .where((row) => storeIds.contains(row['store_id']?.toString() ?? ''))
+            .map((row) => CoffeeShopTable.fromMap(row))
+            .toList()
+          ..sort((a, b) => a.tableNumber.compareTo(b.tableNumber));
+        return tables;
+      });
+    });
   }
 
   /// Get a specific table by ID
@@ -196,13 +216,21 @@ class TableService {
     }
 
     try {
+      final storeIds = await _ownedStoreIds();
+      if (storeIds.isEmpty) {
+        return {'available': 0, 'occupied': 0, 'reserved': 0, 'out_of_order': 0};
+      }
+
       final results = await _client
           .from('tables')
-          .select('status');
-          // filtering by user stores could be added here
-      
+          .select('status, store_id');
+
       final stats = {'available': 0, 'occupied': 0, 'reserved': 0, 'out_of_order': 0};
-      for (final row in results) {
+      for (final row in List<Map<String, dynamic>>.from(results)) {
+        final storeId = row['store_id']?.toString() ?? '';
+        if (!storeIds.contains(storeId)) {
+          continue;
+        }
         final status = row['status'] as String? ?? 'available';
         if (stats.containsKey(status)) {
           stats[status] = stats[status]! + 1;

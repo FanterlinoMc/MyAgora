@@ -235,20 +235,34 @@ class UserRepository {
   /// If it doesn't exist, it creates a basic record.
   Future<void> ensureUserExists(String userId, {String? email, String? name}) async {
     try {
+      final authUser = Supabase.instance.client.auth.currentUser;
+      final resolvedEmail = (email != null && email.trim().isNotEmpty)
+          ? email.trim()
+          : (authUser?.email ?? '');
+      final resolvedName = (name != null && name.trim().isNotEmpty)
+          ? name.trim()
+          : (authUser?.userMetadata?['name']?.toString().trim().isNotEmpty == true
+                ? authUser!.userMetadata!['name'].toString().trim()
+                : authUser?.userMetadata?['full_name']?.toString().trim().isNotEmpty ==
+                        true
+                    ? authUser!.userMetadata!['full_name'].toString().trim()
+                    : '');
       final exists = await userExists(userId);
       if (!exists) {
         AppLogger.info('User $userId missing from public.users, creating basic record...');
-        await _dbService.insert(
+        await _dbService.upsert(
           table: _table,
           data: {
             'id': userId,
-            'email': email ?? '',
-            'name': name ?? '',
+            'email': resolvedEmail,
+            'name': resolvedName,
             'role': 'customer',
             'created_at': DateTime.now().toIso8601String(),
             'updated_at': DateTime.now().toIso8601String(),
             'is_active': true,
           },
+          onConflict: 'id',
+          returnData: false,
         );
       }
     } catch (e) {

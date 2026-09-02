@@ -25,23 +25,40 @@ final tableProvider =
 
 // ==================== TABLE STATISTICS ====================
 final tableStatsProvider = StreamProvider.autoDispose<Map<String, int>>((ref) {
-  // Watch tables stream and calculate stats in real-time
-  final service = ref.watch(tableServiceProvider);
-  return service.getTablesStream().map((tables) {
-    final stats = <String, int>{
-      'available': 0,
-      'occupied': 0,
-      'reserved': 0,
-      'out_of_order': 0,
-    };
-    for (final table in tables) {
-      final status = table.status;
-      if (stats.containsKey(status)) {
-        stats[status] = stats[status]! + 1;
+  final prioritiesAsync = ref.watch(tablePrioritiesProvider);
+  return prioritiesAsync.when(
+    data: (priorities) async* {
+      final stats = <String, int>{
+        'available': 0,
+        'occupied': 0,
+        'reserved': 0,
+        'out_of_order': 0,
+      };
+      for (final priority in priorities) {
+        final status = priority.table.status;
+        if (stats.containsKey(status)) {
+          stats[status] = stats[status]! + 1;
+        }
       }
-    }
-    return stats;
-  });
+      yield stats;
+    },
+    loading: () async* {
+      yield {
+        'available': 0,
+        'occupied': 0,
+        'reserved': 0,
+        'out_of_order': 0,
+      };
+    },
+    error: (_, __) async* {
+      yield {
+        'available': 0,
+        'occupied': 0,
+        'reserved': 0,
+        'out_of_order': 0,
+      };
+    },
+  );
 });
 
 // ==================== SELECTED TABLE ====================
@@ -267,44 +284,38 @@ final tablePrioritiesProvider =
       final priorities = <TablePriority>[];
 
       for (final table in tables) {
-        if (table.status == 'occupied') {
-          try {
-            // Get active orders for this table
-            final orders = await coffeeShopService.getActiveOrdersForTable(
-                table.storeId, table.id);
+        try {
+          final orders = await coffeeShopService.getActiveOrdersForTable(
+            table.storeId,
+            table.id,
+          );
+          final effectiveTable = table.copyWith(
+            status: _resolveEffectiveTableStatus(table, orders.length),
+          );
 
-            if (orders.isNotEmpty) {
-              final oldestOrder = orders
-                  .reduce((a, b) => a.createdAt.isBefore(b.createdAt) ? a : b);
-              final waitingTime =
-                  DateTime.now().difference(oldestOrder.createdAt);
-              final priority = _calculatePriority(waitingTime, orders.length);
+          if (orders.isNotEmpty) {
+            final oldestOrder = orders
+                .reduce((a, b) => a.createdAt.isBefore(b.createdAt) ? a : b);
+            final waitingTime =
+                DateTime.now().difference(oldestOrder.createdAt);
+            final priority = _calculatePriority(waitingTime, orders.length);
 
-              priorities.add(TablePriority(
-                table: table,
-                oldestOrderTime: oldestOrder.createdAt,
-                activeOrdersCount: orders.length,
-                waitingTime: waitingTime,
-                priority: priority,
-              ));
-            } else {
-              // Table marked as occupied but no active orders - should be available
-              priorities.add(TablePriority(
-                table: table,
-                activeOrdersCount: 0,
-                priority: PriorityLevel.low,
-              ));
-            }
-          } catch (e) {
-            // If we can't get orders, treat as low priority
             priorities.add(TablePriority(
-              table: table,
-              activeOrdersCount: 0,
-              priority: PriorityLevel.low,
+              table: effectiveTable,
+              oldestOrderTime: oldestOrder.createdAt,
+              activeOrdersCount: orders.length,
+              waitingTime: waitingTime,
+              priority: priority,
             ));
+            continue;
           }
-        } else {
-          // Available tables have no priority
+
+          priorities.add(TablePriority(
+            table: effectiveTable,
+            activeOrdersCount: 0,
+            priority: PriorityLevel.low,
+          ));
+        } catch (e) {
           priorities.add(TablePriority(
             table: table,
             activeOrdersCount: 0,
@@ -336,6 +347,24 @@ final tablePrioritiesProvider =
     },
   );
 });
+
+String _resolveEffectiveTableStatus(CoffeeShopTable table, int activeOrdersCount) {
+  final rawStatus = table.status.toLowerCase();
+
+  if (rawStatus == 'out_of_order') {
+    return rawStatus;
+  }
+
+  if (activeOrdersCount > 0) {
+    return 'occupied';
+  }
+
+  if (rawStatus == 'reserved') {
+    return 'reserved';
+  }
+
+  return 'available';
+}
 
 PriorityLevel _calculatePriority(Duration waitingTime, int orderCount) {
   final minutes = waitingTime.inMinutes;

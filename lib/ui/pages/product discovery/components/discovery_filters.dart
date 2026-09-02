@@ -6,6 +6,7 @@ import '../../../../Widgets/state_builders.dart';
 import '../../../../Widgets/text_styles.dart';
 import '../../../../helpers/streams_providers.dart';
 import '../../../../helpers/text_normalizer.dart';
+import '../../../../l10n/app_localizations.dart';
 
 // This widget was migrated away from Firestore types. It accepts either
 // adapter snapshot-like objects or plain Map data produced by Supabase
@@ -35,6 +36,7 @@ class DiscoveryFilters extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context)!;
     final hasActiveFilters = selectedCategory != 'All' ||
         selectedLocation != 'All' ||
         priceRange.start > 0 ||
@@ -55,7 +57,7 @@ class DiscoveryFilters extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      'Refine results',
+                      l.refineResults,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),
@@ -70,7 +72,7 @@ class DiscoveryFilters extends ConsumerWidget {
                         onSortChanged('newest');
                       },
                       icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                      label: const Text('Reset'),
+                      label: Text(l.reset),
                     ),
                 ],
               ),
@@ -97,13 +99,14 @@ class DiscoveryFilters extends ConsumerWidget {
   }
 
   Widget _buildCategoryFilter(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context)!;
     final productsAsync = ref.watch(getProducts);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Categories',
+          l.categories,
           style: labelStyle.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600),
@@ -118,7 +121,7 @@ class DiscoveryFilters extends ConsumerWidget {
           ),
           error: (error, stack) => _buildCompactError(
             context,
-            'Error loading categories',
+            l.errorLoadingCategories,
             () => ref.refresh(getProducts),
           ),
           data: (snap) {
@@ -194,12 +197,13 @@ class DiscoveryFilters extends ConsumerWidget {
   }
 
   Widget _buildPriceRangeFilter(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Price Range',
+          l.priceRange,
           style: labelStyle.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600),
@@ -212,8 +216,8 @@ class DiscoveryFilters extends ConsumerWidget {
             max: 5000,
             divisions: 50,
             labels: RangeLabels(
-              '${priceRange.start.round()} EGP',
-              '${priceRange.end.round()} EGP',
+              '${priceRange.start.round()} ${l.egp}',
+              '${priceRange.end.round()} ${l.egp}',
             ),
             onChanged: onPriceRangeChanged,
             activeColor: cs.primary,
@@ -224,14 +228,14 @@ class DiscoveryFilters extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              '${priceRange.start.round()} EGP',
+              '${priceRange.start.round()} ${l.egp}',
               style: bodySmall.copyWith(color: cs.onSurface),
               textAlign: TextAlign.center,
               textDirection: TextDirection.rtl,
               textScaleFactor: 1.0,
             ),
             Text(
-              '${priceRange.end.round()} EGP',
+              '${priceRange.end.round()} ${l.egp}',
               style: bodySmall.copyWith(color: cs.onSurface),
               textAlign: TextAlign.center,
               textDirection: TextDirection.rtl,
@@ -244,11 +248,12 @@ class DiscoveryFilters extends ConsumerWidget {
   }
 
   Widget _buildLocationFilter(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context)!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Location',
+          l.location,
           style: labelStyle.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600),
@@ -312,7 +317,7 @@ class DiscoveryFilters extends ConsumerWidget {
           },
           error: (error, stack) => _buildCompactError(
             context,
-            'Error loading locations',
+            l.errorLoadingLocations,
             () => ref.refresh(allStoresLocationsProvider),
           ),
           loading: () => const Center(
@@ -327,12 +332,13 @@ class DiscoveryFilters extends ConsumerWidget {
   }
 
   Widget _buildSortFilter(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Sort By',
+          l.sortBy,
           style: labelStyle.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600),
@@ -358,30 +364,30 @@ class DiscoveryFilters extends ConsumerWidget {
             filled: true,
             fillColor: cs.surface,
           ),
-          items: const [
+          items: [
             DropdownMenuItem(
               value: 'newest',
-              child: Text('Newest First'),
+              child: Text(l.newestFirst),
             ),
             DropdownMenuItem(
               value: 'oldest',
-              child: Text('Oldest First'),
+              child: Text(l.oldestFirst),
             ),
             DropdownMenuItem(
               value: 'price_low_high',
-              child: Text('Price: Low to High'),
+              child: Text(l.priceLowToHigh),
             ),
             DropdownMenuItem(
               value: 'price_high_low',
-              child: Text('Price: High to Low'),
+              child: Text(l.priceHighToLow),
             ),
             DropdownMenuItem(
               value: 'name_a_z',
-              child: Text('Name: A to Z'),
+              child: Text(l.nameAToZ),
             ),
             DropdownMenuItem(
               value: 'name_z_a',
-              child: Text('Name: Z to A'),
+              child: Text(l.nameZToA),
             ),
           ],
           onChanged: (value) {

@@ -10,6 +10,7 @@ import '../../../../Widgets/text_styles.dart';
 import '../../../../helpers/change_notifiiers.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../helpers/media_url_resolver.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/order_cart_provider.dart';
 import '../../../../providers/repository_providers.dart';
 import '../../../../helpers/streams_providers.dart';
@@ -65,7 +66,10 @@ class ProductGrid extends ConsumerWidget {
 
       // Apply location filter (client-side) with normalized comparison
       if (selectedLocation != null && selectedLocation != 'All') {
-        final normalizedCity = TextNormalizer.toTitleCase(city);
+        final citySource = city.isNotEmpty
+            ? city
+            : (data['storeCity']?.toString() ?? '');
+        final normalizedCity = TextNormalizer.toTitleCase(citySource);
         if (normalizedCity != selectedLocation) {
           return false;
         }
@@ -500,7 +504,7 @@ class ProductGrid extends ConsumerWidget {
                   backgroundColor: theme.colorScheme.error.withOpacity(0.1),
                   minimumSize: const Size(32, 32),
                 ),
-                tooltip: 'Remove from cart',
+                tooltip: AppLocalizations.of(context)!.removeFromCart,
               ),
 
               const SizedBox(width: 8),
@@ -524,8 +528,8 @@ class ProductGrid extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: const Text(
-                  'Checkout',
+                child: Text(
+                  AppLocalizations.of(context)!.checkout,
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 12,
@@ -558,7 +562,7 @@ class ProductGrid extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                'Clear Cart?',
+                AppLocalizations.of(context)!.clearCartQuestion,
                 style: TextStyle(
                   color: theme.colorScheme.onSurface,
                   fontWeight: FontWeight.bold,
@@ -567,7 +571,7 @@ class ProductGrid extends ConsumerWidget {
             ],
           ),
           content: Text(
-            'Are you sure you want to remove the item from your cart? You can start over and add new items.',
+            AppLocalizations.of(context)!.clearCartConfirmationMessage,
             style: TextStyle(
               color: theme.colorScheme.onSurface,
             ),
@@ -578,7 +582,7 @@ class ProductGrid extends ConsumerWidget {
                 Navigator.of(context).pop();
               },
               child: Text(
-                'Cancel',
+                AppLocalizations.of(context)!.cancel,
                 style: TextStyle(
                   color: theme.colorScheme.outline,
                 ),
@@ -602,7 +606,7 @@ class ProductGrid extends ConsumerWidget {
                           color: theme.colorScheme.onPrimary,
                         ),
                         const SizedBox(width: 8),
-                        const Text('Cart cleared successfully'),
+                        Text(AppLocalizations.of(context)!.cartClearedSuccessfully),
                       ],
                     ),
                     backgroundColor: theme.colorScheme.primary,
@@ -618,7 +622,7 @@ class ProductGrid extends ConsumerWidget {
                 backgroundColor: theme.colorScheme.error,
                 foregroundColor: theme.colorScheme.onError,
               ),
-              child: const Text('Clear Cart'),
+              child: Text(AppLocalizations.of(context)!.clearCart),
             ),
           ],
         );
@@ -645,14 +649,15 @@ class ProductGrid extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 title: Text(
-                  'Login Required',
+                  AppLocalizations.of(context)!.loginRequired,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         color: Theme.of(context).colorScheme.onSurface,
                         fontWeight: FontWeight.bold,
                       ),
                 ),
                 content: Text(
-                  'You need to log in or sign up to continue to checkout.',
+                  AppLocalizations.of(context)!
+                      .logInOrSignUpToContinueToCheckout,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Theme.of(context).colorScheme.onSurface,
                       ),
@@ -663,7 +668,7 @@ class ProductGrid extends ConsumerWidget {
                       Navigator.of(context).pop();
                     },
                     child: Text(
-                      'Cancel',
+                      AppLocalizations.of(context)!.cancel,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.outline,
                       ),
@@ -680,7 +685,7 @@ class ProductGrid extends ConsumerWidget {
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Theme.of(context).colorScheme.onPrimary,
                     ),
-                    child: const Text('Login / Sign Up'),
+                    child: Text(AppLocalizations.of(context)!.loginSignUp),
                   ),
                 ],
               ),
@@ -691,7 +696,9 @@ class ProductGrid extends ConsumerWidget {
           if (productId.toString().isEmpty) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: const Text('This product is missing an id and cannot be added.'),
+                content: Text(
+                  AppLocalizations.of(context)!.productMissingIdCannotBeAdded,
+                ),
                 backgroundColor: Theme.of(context).colorScheme.error,
                 behavior: SnackBarBehavior.floating,
               ),
@@ -717,7 +724,8 @@ class ProductGrid extends ConsumerWidget {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'This product is already in your cart.',
+                        AppLocalizations.of(context)!
+                            .productAlreadyInCartMessage,
                         style: TextStyle(
                           color: Theme.of(context)
                               .colorScheme

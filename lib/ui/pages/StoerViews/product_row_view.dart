@@ -92,8 +92,11 @@ class _ProductRowViewState extends ConsumerState<ProductRowView>
         _syncTabController(tabs);
 
         return Column(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
               decoration: BoxDecoration(
                 border: Border(
                   bottom: BorderSide(
@@ -103,14 +106,15 @@ class _ProductRowViewState extends ConsumerState<ProductRowView>
                 ),
               ),
               child: TabBar(
+                tabAlignment: TabAlignment.center,
                 controller: _tabController,
                 isScrollable: products.length > 4,
                 labelPadding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 tabs: [
                   for (final tab in tabs)
                     Tab(
-                      height: 44,
+                      height: 46,
                       child: Text(
                         tab.label,
                         overflow: TextOverflow.ellipsis,
@@ -125,16 +129,20 @@ class _ProductRowViewState extends ConsumerState<ProductRowView>
                 dividerColor: Colors.transparent,
               ),
             ),
+            const SizedBox(height: 10),
             Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  for (final tab in tabs)
-                    _ProductTypeGrid(
-                      products: tab.products,
-                      storeId: _storeId,
-                    ),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    for (final tab in tabs)
+                      _ProductTypeGrid(
+                        products: tab.products,
+                        storeId: _storeId,
+                      ),
+                  ],
+                ),
               ),
             ),
           ],

@@ -9,6 +9,7 @@ import '../services/supabase/database/db_service.dart';
 import '../services/supabase/database/repositories/analytics_repository.dart';
 import '../services/supabase/database/repositories/order_repository.dart';
 import '../services/supabase/database/repositories/product_repository.dart';
+import '../services/supabase/database/repositories/user_repository.dart';
 import 'analytics_dashboard.dart';
 import 'models.dart';
 import 'table_models.dart';
@@ -20,6 +21,7 @@ class CoffeeShopService {
   final _orders = OrderRepository();
   final _products = ProductRepository();
   final _analytics = AnalyticsRepository();
+  final _users = UserRepository();
   final _client = Supabase.instance.client;
   final _uuid = const Uuid();
 
@@ -155,6 +157,11 @@ class CoffeeShopService {
     required CartItem item,
   }) async {
     if (_blank(storeId) || _blank(tableId) || _blank(userId)) return false;
+
+    await _users.ensureUserExists(
+      userId,
+      email: _client.auth.currentUser?.email,
+    );
 
     final existing = await _loadCartRows(
       storeId: storeId,
@@ -365,6 +372,11 @@ class CoffeeShopService {
     dynamic notes,
     String? existingOrderId,
   }) async {
+    await _users.ensureUserExists(
+      userId,
+      email: _client.auth.currentUser?.email,
+    );
+
     final orderId = !_blank(existingOrderId) ? existingOrderId! : _uuid.v4();
     final existing = await _orders.getOrderById(orderId);
     final metadata = _metadata(existing);
@@ -485,7 +497,41 @@ class CoffeeShopService {
   }
 
   Stream<AnalyticsData> getAnalyticsStream(String storeId) {
-    return Stream.fromFuture(_analytics.getStoreAnalytics(storeId));
+    if (_blank(storeId)) {
+      return Stream.value(
+        AnalyticsData(
+          totalRevenue: 0.0,
+          totalOrders: 0,
+          averageOrderValue: 0.0,
+          dailyRevenue: const {},
+          dailyOrders: const {},
+          mostOrderedItems: const [],
+          todayRevenue: 0.0,
+          todayOrders: 0,
+          averageOrderTime: 0.0,
+        ),
+      );
+    }
+
+    return _orders.observeStoreOrders(storeId).asyncMap(
+      (_) => _analytics.getStoreAnalytics(storeId),
+    );
+  }
+
+  Future<String?> getCurrentUsersPrimaryStoreId() async {
+    final userId = _client.auth.currentUser?.id;
+    if (_blank(userId)) {
+      return null;
+    }
+
+    final store = await _client
+        .from(_storesTable)
+        .select('id')
+        .eq('owner_id', userId!)
+        .limit(1)
+        .maybeSingle();
+
+    return store?['id']?.toString();
   }
 
   Future<Order?> getOrder(String orderId) async {

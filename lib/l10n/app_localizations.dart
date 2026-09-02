@@ -473,6 +473,10 @@ class AppLocalizations {
       'accountType': 'Account Type',
       'manageYourStoreAndReachCustomers':
           'Manage your store and reach customers',
+      'storeDashboardSetupGuidance':
+          'Your store is live! Next: list your first product to start reaching customers.',
+      'pleaseLogInToViewAnalytics': 'Please log in to view analytics',
+      'manageTables': 'Manage Tables',
       'browseProductsAndPlaceOrders': 'Browse products and place orders',
       'switching': 'Switching...',
       'switchRole': 'Switch Role',
@@ -532,6 +536,102 @@ class AppLocalizations {
       'storesUnavailable': 'Stores unavailable',
       'couldNotLoadStoreRecommendationsRightNow':
           'We could not load store recommendations right now.',
+      'updatedSuccessfully': 'Updated successfully',
+      'orderTrackingComingSoon': 'Order tracking coming soon',
+      'orderDetailsComingSoon': 'Order details coming soon',
+      'unableToLoadOrders': 'Unable to load orders',
+      'productNotAvailable': 'Product not available',
+      'storeUnavailable': 'Store unavailable',
+      'noDeliveryAddressAdded': 'No delivery address added',
+      'delivery': 'Delivery',
+      'pickup': 'Pickup',
+      'cash': 'Cash',
+      'card': 'Card',
+      'online': 'Online',
+      'wallet': 'Wallet',
+      'processing': 'Processing',
+      'confirmed': 'Confirmed',
+      'delivered': 'Delivered',
+      'cancelled': 'Cancelled',
+      'inStoreOrder': 'In-Store Order',
+      'orderInformationIsMissing': 'Order information is missing.',
+      'couldNotLoadThisOrder': 'Could not load this order.',
+      'thisOrderIsNoLongerAvailable': 'This order is no longer available.',
+      'backToMenu': 'Back To Menu',
+      'addMoreItems': 'Add More Items',
+      'tableLabel': 'Table',
+      'total': 'Total',
+      'invalidTable': 'Invalid Table',
+      'invalidLink': 'Invalid Link',
+      'missingStoreOrTableIdentifierPleaseScanTheQrCodeAgain':
+          'Missing store or table identifier. Please scan the QR code again.',
+      'tableLoading': 'Table Loading...',
+      'tableNotFound': 'Table Not Found',
+      'thisTableMayHaveBeenRemovedOrTheLinkIsInvalid':
+          'This table may have been removed or the link is invalid.',
+      'connectionError': 'Connection Error',
+      'unableToLoadTableInformationPleaseCheckYourConnection':
+          'Unable to load table information. Please check your connection.',
+      'loadingMenu': 'Loading menu...',
+      'goBack': 'Go Back',
+      'welcomeToTable': 'Welcome to Table {tableNumber}',
+      'scanThisTablesQrCodeToOrder': 'Scan this table\'s QR code to order',
+      'redirectingToMenu': 'Redirecting to menu...',
+      'pleaseWaitAMoment': 'Please wait a moment',
+      'moreOptions': 'More Options',
+      'seats': 'seats',
+      'totalTables': 'Total',
+      'available': 'Available',
+      'occupied': 'Occupied',
+      'reserved': 'Reserved',
+      'outOfOrder': 'Out of Order',
+      'tableNumberLabel': 'Table Number',
+      'capacity': 'Capacity',
+      'notes': 'Notes',
+      'refineResults': 'Refine results',
+      'errorLoadingCategories': 'Error loading categories',
+      'errorLoadingLocations': 'Error loading locations',
+      'priceRange': 'Price Range',
+      'sortBy': 'Sort By',
+      'newestFirst': 'Newest First',
+      'oldestFirst': 'Oldest First',
+      'priceLowToHigh': 'Price: Low to High',
+      'priceHighToLow': 'Price: High to Low',
+      'nameAToZ': 'Name: A to Z',
+      'nameZToA': 'Name: Z to A',
+      'discoverUniqueLocalStoresNearbyUseFiltersToFindExactlyWhatYouNeed':
+          'Discover unique local stores nearby. Tip: Use filters to find exactly what you need.',
+      'viewMap': 'View Map',
+      'clearCartQuestion': 'Clear Cart?',
+      'clearCart': 'Clear Cart',
+      'clearCartConfirmationMessage':
+          'Are you sure you want to remove the item from your cart? You can start over and add new items.',
+      'cartClearedSuccessfully': 'Cart cleared successfully',
+      'logInOrSignUpToContinueToCheckout':
+          'You need to log in or sign up to continue to checkout.',
+      'productMissingIdCannotBeAdded':
+          'This product is missing an id and cannot be added.',
+      'productAlreadyInCartMessage':
+          'This product is already in your cart.',
+      'removeFromCart': 'Remove from cart',
+      'analyticsDashboard': 'Analytics Dashboard',
+      'storeIdNotFoundPleaseLogInAgain':
+          'Store ID not found. Please log in again.',
+      'completeSomeOrdersToSeeAnalytics':
+          'Complete some orders to see analytics',
+      'errorLoadingAnalytics': 'Error loading analytics',
+      'todaysPerformance': 'Today\'s Performance',
+      'todayRevenue': 'Today Revenue',
+      'todayOrders': 'Today Orders',
+      'totalRevenueLabel': 'Total Revenue',
+      'totalOrdersLabel': 'Total Orders',
+      'avgOrderValueLabel': 'Avg Order Value',
+      'avgOrderTimeLabel': 'Avg Order Time',
+      'peakHourLabel': 'Peak Hour',
+      'revenueOverview': 'Revenue Overview',
+      'mostOrderedItems': 'Most Ordered Items',
+      'ordersOverTime': 'Orders Over Time',
+      'notAvailableShort': 'N/A',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بك في MyAgoraz',
@@ -702,6 +802,84 @@ class AppLocalizations {
       'shipped': 'تم الشحن',
       'delivered': 'تم التوصيل',
       'cancelled': 'تم الإلغاء',
+      'inStoreOrder': 'طلب داخل المتجر',
+      'orderInformationIsMissing': 'بيانات الطلب غير مكتملة.',
+      'couldNotLoadThisOrder': 'تعذر تحميل هذا الطلب.',
+      'thisOrderIsNoLongerAvailable': 'هذا الطلب لم يعد متاحاً.',
+      'backToMenu': 'العودة إلى المنيو',
+      'addMoreItems': 'إضافة أصناف أخرى',
+      'tableLabel': 'طاولة',
+      'total': 'الإجمالي',
+      'invalidTable': 'طاولة غير صالحة',
+      'invalidLink': 'رابط غير صالح',
+      'missingStoreOrTableIdentifierPleaseScanTheQrCodeAgain':
+          'معرّف المتجر أو الطاولة غير موجود. امسح رمز الـ QR مرة أخرى.',
+      'tableLoading': 'جارٍ تحميل الطاولة...',
+      'tableNotFound': 'الطاولة غير موجودة',
+      'thisTableMayHaveBeenRemovedOrTheLinkIsInvalid':
+          'قد تكون هذه الطاولة أزيلت أو أن الرابط غير صالح.',
+      'connectionError': 'مشكلة في الاتصال',
+      'unableToLoadTableInformationPleaseCheckYourConnection':
+          'تعذر تحميل بيانات الطاولة. تأكد من الاتصال وحاول مرة أخرى.',
+      'loadingMenu': 'جارٍ تحميل المنيو...',
+      'goBack': 'رجوع',
+      'welcomeToTable': 'أهلاً بك في طاولة {tableNumber}',
+      'scanThisTablesQrCodeToOrder': 'امسح QR الخاص بالطاولة لبدء الطلب',
+      'redirectingToMenu': 'جارٍ تحويلك إلى المنيو...',
+      'pleaseWaitAMoment': 'انتظر لحظة',
+      'moreOptions': 'خيارات إضافية',
+      'seats': 'مقاعد',
+      'totalTables': 'الإجمالي',
+      'available': 'متاحة',
+      'occupied': 'مشغولة',
+      'reserved': 'محجوزة',
+      'outOfOrder': 'خارج الخدمة',
+      'tableNumberLabel': 'رقم الطاولة',
+      'capacity': 'السعة',
+      'notes': 'ملاحظات',
+      'refineResults': 'فلترة النتائج',
+      'errorLoadingCategories': 'تعذر تحميل الفئات',
+      'errorLoadingLocations': 'تعذر تحميل المناطق',
+      'priceRange': 'نطاق السعر',
+      'sortBy': 'الترتيب حسب',
+      'newestFirst': 'الأحدث أولاً',
+      'oldestFirst': 'الأقدم أولاً',
+      'priceLowToHigh': 'السعر: من الأقل للأعلى',
+      'priceHighToLow': 'السعر: من الأعلى للأقل',
+      'nameAToZ': 'الاسم: أ إلى ي',
+      'nameZToA': 'الاسم: ي إلى أ',
+      'discoverUniqueLocalStoresNearbyUseFiltersToFindExactlyWhatYouNeed':
+          'اكتشف متاجر محلية مميزة قريبة منك. استخدم الفلاتر للوصول للي يناسبك أسرع.',
+      'viewMap': 'عرض الخريطة',
+      'clearCartQuestion': 'مسح السلة؟',
+      'clearCart': 'مسح السلة',
+      'clearCartConfirmationMessage':
+          'هل أنت متأكد أنك تريد حذف الأصناف من السلة؟ يمكنك البدء من جديد وإضافة أصناف أخرى.',
+      'cartClearedSuccessfully': 'تم مسح السلة بنجاح',
+      'logInOrSignUpToContinueToCheckout':
+          'سجّل الدخول أو أنشئ حساباً للمتابعة إلى الدفع.',
+      'productMissingIdCannotBeAdded':
+          'هذا المنتج لا يحتوي على معرف ولا يمكن إضافته.',
+      'productAlreadyInCartMessage': 'هذا المنتج موجود بالفعل في سلتك.',
+      'removeFromCart': 'إزالة من السلة',
+      'analyticsDashboard': 'لوحة التحليلات',
+      'storeIdNotFoundPleaseLogInAgain':
+          'لم يتم العثور على معرف المتجر. يرجى تسجيل الدخول مرة أخرى.',
+      'completeSomeOrdersToSeeAnalytics':
+          'أكمل بعض الطلبات لعرض التحليلات',
+      'errorLoadingAnalytics': 'تعذر تحميل التحليلات',
+      'todaysPerformance': 'أداء اليوم',
+      'todayRevenue': 'إيراد اليوم',
+      'todayOrders': 'طلبات اليوم',
+      'totalRevenueLabel': 'إجمالي الإيرادات',
+      'totalOrdersLabel': 'إجمالي الطلبات',
+      'avgOrderValueLabel': 'متوسط قيمة الطلب',
+      'avgOrderTimeLabel': 'متوسط وقت الطلب',
+      'peakHourLabel': 'ساعة الذروة',
+      'revenueOverview': 'نظرة على الإيرادات',
+      'mostOrderedItems': 'الأصناف الأكثر طلباً',
+      'ordersOverTime': 'الطلبات بمرور الوقت',
+      'notAvailableShort': 'غير متاح',
       'from': 'من: {storeName}',
       'shoppingFeed': 'سوق أجورا',
       'productDiscovery': 'اكتشاف المنتجات',
@@ -1057,6 +1235,10 @@ class AppLocalizations {
       'noEmail': 'لا يوجد بريد إلكتروني',
       'accountType': 'نوع الحساب',
       'manageYourStoreAndReachCustomers': 'أدر متجرك واصل إلى العملاء',
+      'storeDashboardSetupGuidance':
+          'متجرك بقى شغال. الخطوة الجاية: ضيف أول منتج عشان تبدأ توصل لعملاء.',
+      'pleaseLogInToViewAnalytics': 'سجّل دخولك عشان تشوف التحليلات',
+      'manageTables': 'إدارة الطاولات',
       'browseProductsAndPlaceOrders': 'تصفح المنتجات وقدّم الطلبات',
       'switching': 'جارٍ التبديل...',
       'switchRole': 'تبديل الدور',
@@ -1112,6 +1294,20 @@ class AppLocalizations {
       'storesUnavailable': 'المتاجر غير متاحة',
       'couldNotLoadStoreRecommendationsRightNow':
           'تعذر تحميل توصيات المتاجر حالياً.',
+      'updatedSuccessfully': 'تم التحديث بنجاح',
+      'orderTrackingComingSoon': 'تتبع الطلب سيتوفر قريباً',
+      'orderDetailsComingSoon': 'تفاصيل الطلب ستتوفر قريباً',
+      'unableToLoadOrders': 'تعذر تحميل الطلبات',
+      'productNotAvailable': 'المنتج غير متاح',
+      'storeUnavailable': 'المتجر غير متاح',
+      'noDeliveryAddressAdded': 'لم تتم إضافة عنوان التوصيل',
+      'delivery': 'توصيل',
+      'pickup': 'استلام',
+      'cash': 'كاش',
+      'card': 'بطاقة',
+      'online': 'أونلاين',
+      'wallet': 'محفظة',
+      'confirmed': 'تم التأكيد',
     }
   };
 
@@ -1389,6 +1585,7 @@ class AppLocalizations {
   String get editProfile => _translate('editProfile');
   String get addProduct => _translate('addProduct');
   String get addProducts => _translate('addProducts');
+  String get manageTables => _translate('manageTables');
   String get editProduct => _translate('editProduct');
   String get saveProduct => _translate('saveProduct');
   String get deleteProduct => _translate('deleteProduct');
@@ -1503,6 +1700,107 @@ class AppLocalizations {
   String get storesUnavailable => _translate('storesUnavailable');
   String get couldNotLoadStoreRecommendationsRightNow =>
       _translate('couldNotLoadStoreRecommendationsRightNow');
+  String get updatedSuccessfully => _translate('updatedSuccessfully');
+  String get orderTrackingComingSoon => _translate('orderTrackingComingSoon');
+  String get orderDetailsComingSoon => _translate('orderDetailsComingSoon');
+  String get unableToLoadOrders => _translate('unableToLoadOrders');
+  String get productNotAvailable => _translate('productNotAvailable');
+  String get storeUnavailable => _translate('storeUnavailable');
+  String get noDeliveryAddressAdded => _translate('noDeliveryAddressAdded');
+  String get delivery => _translate('delivery');
+  String get pickup => _translate('pickup');
+  String get cash => _translate('cash');
+  String get card => _translate('card');
+  String get online => _translate('online');
+  String get wallet => _translate('wallet');
+  String get processing => _translate('processing');
+  String get confirmed => _translate('confirmed');
+  String get delivered => _translate('delivered');
+  String get cancelled => _translate('cancelled');
+  String get inStoreOrder => _translate('inStoreOrder');
+  String get orderInformationIsMissing => _translate('orderInformationIsMissing');
+  String get couldNotLoadThisOrder => _translate('couldNotLoadThisOrder');
+  String get thisOrderIsNoLongerAvailable =>
+      _translate('thisOrderIsNoLongerAvailable');
+  String get backToMenu => _translate('backToMenu');
+  String get addMoreItems => _translate('addMoreItems');
+  String get tableLabel => _translate('tableLabel');
+  String get total => _translate('total');
+  String get invalidTable => _translate('invalidTable');
+  String get invalidLink => _translate('invalidLink');
+  String get missingStoreOrTableIdentifierPleaseScanTheQrCodeAgain =>
+      _translate('missingStoreOrTableIdentifierPleaseScanTheQrCodeAgain');
+  String get tableLoading => _translate('tableLoading');
+  String get tableNotFound => _translate('tableNotFound');
+  String get thisTableMayHaveBeenRemovedOrTheLinkIsInvalid =>
+      _translate('thisTableMayHaveBeenRemovedOrTheLinkIsInvalid');
+  String get connectionError => _translate('connectionError');
+  String get unableToLoadTableInformationPleaseCheckYourConnection =>
+      _translate('unableToLoadTableInformationPleaseCheckYourConnection');
+  String get loadingMenu => _translate('loadingMenu');
+  String get goBack => _translate('goBack');
+  String get scanThisTablesQrCodeToOrder =>
+      _translate('scanThisTablesQrCodeToOrder');
+  String get redirectingToMenu => _translate('redirectingToMenu');
+  String get pleaseWaitAMoment => _translate('pleaseWaitAMoment');
+  String get moreOptions => _translate('moreOptions');
+  String get seats => _translate('seats');
+  String get totalTables => _translate('totalTables');
+  String get available => _translate('available');
+  String get occupied => _translate('occupied');
+  String get reserved => _translate('reserved');
+  String get outOfOrder => _translate('outOfOrder');
+  String get tableNumberLabel => _translate('tableNumberLabel');
+  String get capacity => _translate('capacity');
+  String get notes => _translate('notes');
+  String get refineResults => _translate('refineResults');
+  String get errorLoadingCategories => _translate('errorLoadingCategories');
+  String get errorLoadingLocations => _translate('errorLoadingLocations');
+  String get priceRange => _translate('priceRange');
+  String get sortBy => _translate('sortBy');
+  String get newestFirst => _translate('newestFirst');
+  String get oldestFirst => _translate('oldestFirst');
+  String get priceLowToHigh => _translate('priceLowToHigh');
+  String get priceHighToLow => _translate('priceHighToLow');
+  String get nameAToZ => _translate('nameAToZ');
+  String get nameZToA => _translate('nameZToA');
+  String get discoverUniqueLocalStoresNearbyUseFiltersToFindExactlyWhatYouNeed =>
+      _translate('discoverUniqueLocalStoresNearbyUseFiltersToFindExactlyWhatYouNeed');
+  String get viewMap => _translate('viewMap');
+  String get clearCartQuestion => _translate('clearCartQuestion');
+  String get clearCart => _translate('clearCart');
+  String get clearCartConfirmationMessage =>
+      _translate('clearCartConfirmationMessage');
+  String get cartClearedSuccessfully => _translate('cartClearedSuccessfully');
+  String get logInOrSignUpToContinueToCheckout =>
+      _translate('logInOrSignUpToContinueToCheckout');
+  String get productMissingIdCannotBeAdded =>
+      _translate('productMissingIdCannotBeAdded');
+  String get productAlreadyInCartMessage =>
+      _translate('productAlreadyInCartMessage');
+  String get removeFromCart => _translate('removeFromCart');
+  String get analyticsDashboard => _translate('analyticsDashboard');
+  String get storeDashboardSetupGuidance =>
+      _translate('storeDashboardSetupGuidance');
+  String get pleaseLogInToViewAnalytics =>
+      _translate('pleaseLogInToViewAnalytics');
+  String get storeIdNotFoundPleaseLogInAgain =>
+      _translate('storeIdNotFoundPleaseLogInAgain');
+  String get completeSomeOrdersToSeeAnalytics =>
+      _translate('completeSomeOrdersToSeeAnalytics');
+  String get errorLoadingAnalytics => _translate('errorLoadingAnalytics');
+  String get todaysPerformance => _translate('todaysPerformance');
+  String get todayRevenue => _translate('todayRevenue');
+  String get todayOrders => _translate('todayOrders');
+  String get totalRevenueLabel => _translate('totalRevenueLabel');
+  String get totalOrdersLabel => _translate('totalOrdersLabel');
+  String get avgOrderValueLabel => _translate('avgOrderValueLabel');
+  String get avgOrderTimeLabel => _translate('avgOrderTimeLabel');
+  String get peakHourLabel => _translate('peakHourLabel');
+  String get revenueOverview => _translate('revenueOverview');
+  String get mostOrderedItems => _translate('mostOrderedItems');
+  String get ordersOverTime => _translate('ordersOverTime');
+  String get notAvailableShort => _translate('notAvailableShort');
   String get copyErrorDetails => _translate('copyErrorDetails');
   String get errorDetailsCopied => _translate('errorDetailsCopied');
   String get errorLoadingAuthentication =>
@@ -1722,6 +2020,80 @@ class AppLocalizations {
   String clearStarFilter(int stars) {
     return _translate('clearStarFilter')
         .replaceAll('{stars}', stars.toString());
+  }
+
+  String plusMoreItems(int count) {
+    if (deviceLanguage == 'ar') {
+      return '+$count أخرى';
+    }
+    return '+$count more';
+  }
+
+  String qtyShort(int count) {
+    if (deviceLanguage == 'ar') {
+      return 'الكمية $count';
+    }
+    return 'Qty $count';
+  }
+
+  String orderLabelWithNumber(String number) {
+    if (deviceLanguage == 'ar') {
+      return 'طلب #$number';
+    }
+    return 'Order #$number';
+  }
+
+  String welcomeToTableLabel(String tableNumber) {
+    return _translate('welcomeToTable').replaceAll('{tableNumber}', tableNumber);
+  }
+
+  String tableWithNumber(String tableNumber) {
+    if (deviceLanguage == 'ar') {
+      return 'طاولة $tableNumber';
+    }
+    return 'Table $tableNumber';
+  }
+
+  String seatsLabel(int count) {
+    if (deviceLanguage == 'ar') {
+      return '$count $seats';
+    }
+    return '$count $seats';
+  }
+
+  String amountWithCurrency(String amount) {
+    if (deviceLanguage == 'ar') {
+      return '$amount $egp';
+    }
+    return '$amount $egp';
+  }
+
+  String averageOrderValueSummary(String amount) {
+    if (deviceLanguage == 'ar') {
+      return '$avgOrderValueLabel: ${amountWithCurrency(amount)}';
+    }
+    return '$avgOrderValueLabel: ${amountWithCurrency(amount)}';
+  }
+
+  String ordersCountSummary(int count) {
+    if (deviceLanguage == 'ar') {
+      return '$count $orders';
+    }
+    return '$count orders';
+  }
+
+  String minutesValue(String value) {
+    if (deviceLanguage == 'ar') {
+      return '$value دقيقة';
+    }
+    return '$value min';
+  }
+
+  String peakHourValue(int hour) {
+    if (deviceLanguage == 'ar') {
+      return '$hour:00';
+    }
+    return '$hour:00';
   }
 
   String unreadNotificationsCount(int count) {

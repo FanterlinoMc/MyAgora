@@ -1070,8 +1070,24 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
               final success =
                   await ref.read(authProvider.notifier).switchRole(false);
 
-              // Rely on stream updates, but go('/') enforces re-evaluation at root if needed
-              if (mounted && success) context.go('/');
+              if (!mounted) return;
+
+              if (!success) {
+                SnackBarHelper.error(
+                  context,
+                  'We could not switch your account right now. Please try again.',
+                );
+                return;
+              }
+
+              context.go(
+                Uri(
+                  path: '/onboarding/customer-setup',
+                  queryParameters: {
+                    'refresh': DateTime.now().millisecondsSinceEpoch.toString(),
+                  },
+                ).toString(),
+              );
             },
             child: Text(ref.l((l) => l.switch_text)),
           ),

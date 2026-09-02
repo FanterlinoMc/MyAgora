@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../Widgets/button.dart';
 import '../../../Widgets/card.dart';
@@ -186,29 +185,54 @@ class _ProductRowState extends ConsumerState<ProductRow>
         // State updates are now handled by the TabController listener
 
         return Column(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            TabBar(
-              controller: _tabController,
-              isScrollable: _productTypes.length > 4,
-              tabs: [
-                for (final type in _productTypes) Tab(text: type),
-              ],
-              labelColor: theme.colorScheme.primary,
-              unselectedLabelColor:
-                  theme.colorScheme.onSurface.withOpacity(0.6),
-              indicatorColor: theme.colorScheme.primary,
-              indicatorWeight: 4,
-            ),
-            Expanded(
-              child: TabBarView(
+            Container(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: theme.colorScheme.outline.withOpacity(0.14),
+                  ),
+                ),
+              ),
+              child: TabBar(
                 controller: _tabController,
-                children: [
-                  for (int i = 0; i < _productTypes.length; i++)
-                    _ProductTypeGrid(
-                      productType: _productTypes[i],
-                      storeId: _storeId ?? '',
+                isScrollable: _productTypes.length > 4,
+                labelPadding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                tabs: [
+                  for (final type in _productTypes)
+                    Tab(
+                      height: 46,
+                      child: Text(
+                        type,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                 ],
+                labelColor: theme.colorScheme.primary,
+                unselectedLabelColor:
+                    theme.colorScheme.onSurface.withOpacity(0.6),
+                indicatorColor: theme.colorScheme.primary,
+                indicatorWeight: 3,
+                dividerColor: Colors.transparent,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    for (int i = 0; i < _productTypes.length; i++)
+                      _ProductTypeGrid(
+                        productType: _productTypes[i],
+                        storeId: _storeId ?? '',
+                      ),
+                  ],
+                ),
               ),
             ),
           ],

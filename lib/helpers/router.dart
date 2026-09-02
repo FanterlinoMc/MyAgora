@@ -1142,9 +1142,20 @@ final routerProvider = Provider<GoRouter>((ref) {
             return CustomTransitionPage(
               key: state.pageKey,
               child: Scaffold(
-                appBar: AppBar(title: const Text('Analytics Dashboard')),
-                body: const Center(
-                  child: Text('Store ID not found. Please log in again.'),
+                appBar: AppBar(
+                  title: Builder(
+                    builder: (context) => Text(
+                      AppLocalizations.of(context)!.analyticsDashboard,
+                    ),
+                  ),
+                ),
+                body: Builder(
+                  builder: (context) => Center(
+                    child: Text(
+                      AppLocalizations.of(context)!
+                          .storeIdNotFoundPleaseLogInAgain,
+                    ),
+                  ),
                 ),
               ),
               transitionsBuilder: _buildOptimizedTransition,
