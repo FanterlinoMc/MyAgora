@@ -126,14 +126,7 @@ class _ImageFallback extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            theme.colorScheme.surfaceVariant.withOpacity(0.8),
-            theme.colorScheme.surface.withOpacity(0.95),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: theme.colorScheme.surface,
       ),
       child: Center(
         child: Column(
@@ -191,13 +184,9 @@ class EmptyStateWidget extends StatelessWidget {
                 width: 88,
                 height: 88,
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      theme.colorScheme.primary.withOpacity(0.18),
-                      theme.colorScheme.secondary.withOpacity(0.1),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                  color: Color.alphaBlend(
+                    theme.colorScheme.primary.withOpacity(0.14),
+                    theme.colorScheme.surface,
                   ),
                   borderRadius: BorderRadius.circular(AppRadius.xlarge),
                 ),
@@ -1024,19 +1013,7 @@ class _ActionIconButtonState extends State<_ActionIconButton> {
           width: size,
           height: size,
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                theme.colorScheme.primary,
-                Color.lerp(
-                      theme.colorScheme.primary,
-                      theme.colorScheme.secondary,
-                      0.28,
-                    ) ??
-                    theme.colorScheme.primary,
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            color: theme.colorScheme.primary,
             borderRadius: BorderRadius.circular(AppRadius.button),
             boxShadow: [
               BoxShadow(

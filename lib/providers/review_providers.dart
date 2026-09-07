@@ -5,6 +5,8 @@ import 'package:myagoraz/services/event_bus/app_event_bus.dart';
 import 'package:myagoraz/ui/reviews/review_repository.dart';
 
 import 'auth_user_state.dart';
+import 'repository_providers.dart';
+import 'package:myagoraz/helpers/app_logger.dart';
 
 final reviewRepositoryProvider =
     Provider<ReviewRepository>((ref) => ReviewRepository());
@@ -56,10 +58,18 @@ class ReviewActionNotifier extends StateNotifier<AsyncValue<void>> {
       : super(const AsyncValue.data(null));
 
   Future<void> submitReview(Review review) async {
-    final authState = _ref.read(authUserStateProvider);
-    final role = authState.valueOrNull?.profile?.role;
-    if (role == 'store_owner') {
-      final error = StateError('Store owners cannot write reviews.');
+    if (review.userId.isEmpty || review.storeId.isEmpty) {
+      final error = StateError('Review is missing a user or store.');
+      state = AsyncValue.error(error, StackTrace.current);
+      throw error;
+    }
+
+    // Self-review check. This previously blocked every store owner from
+    // reviewing *any* store, which is broader than the rule it was meant to
+    // enforce — an owner is still a shopper elsewhere. The actual constraint
+    // is that you cannot review a store you own.
+    if (await _ownsStore(review.userId, review.storeId)) {
+      final error = StateError('You cannot review your own store.');
       state = AsyncValue.error(error, StackTrace.current);
       throw error;
     }
@@ -79,6 +89,28 @@ class ReviewActionNotifier extends StateNotifier<AsyncValue<void>> {
     } catch (e, st) {
       state = AsyncValue.error(e, st);
       rethrow;
+    }
+  }
+
+  /// True when [userId] owns [storeId].
+  ///
+  /// This is the *friendly* path only — it turns a self-review into a clear
+  /// message instead of a database error. It deliberately fails open, because a
+  /// transient lookup failure must not block a genuine shopper.
+  ///
+  /// The rule itself is enforced by the `reviews_reject_self` trigger. That
+  /// matters here because `stores.owner_id` is TEXT and may hold a legacy
+  /// Firebase UID while [userId] is a Supabase UUID, so this comparison can
+  /// legitimately miss on older stores. The trigger casts and cannot fail open.
+  Future<bool> _ownsStore(String userId, String storeId) async {
+    try {
+      final store =
+          await _ref.read(storeRepositoryProvider).getStoreById(storeId);
+      final ownerId = store?.ownerId.trim();
+      return ownerId != null && ownerId.isNotEmpty && ownerId == userId.trim();
+    } catch (e) {
+      AppLogger.error('Could not verify store ownership for review: $e');
+      return false;
     }
   }
 
@@ -107,6 +139,22 @@ class ReviewActionNotifier extends StateNotifier<AsyncValue<void>> {
   }
 }
 
+/// DEAD CODE — has no watchers, and its formula is NOT the shipped one.
+///
+/// This six-factor weighted score (Bayesian-adjusted rating 0.30, volume 0.20,
+/// verified ratio 0.15, recency 0.15, sentiment stability 0.10, community trust
+/// 0.10) is an alternative design that was never wired up.
+///
+/// The ranking the app actually shows comes from
+/// `RealtimeRankingService.calculateRankingScore`
+/// (`lib/ui/reviews/realtime_ranking_service.dart`):
+///
+///     (averageRating * confidence) + helpfulnessBoost + freshnessBoost
+///                                  + sentimentModifier
+///
+/// Notably, the live formula has **no verified-purchase term** — so this
+/// provider is not a safe source for statements about how stores are ranked.
+/// Reconcile the two before reviving this.
 final storeRankingProvider =
     FutureProvider.family<double, String>((ref, storeId) async {
   final repo = ref.read(reviewRepositoryProvider);

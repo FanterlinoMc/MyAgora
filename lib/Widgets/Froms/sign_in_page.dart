@@ -7,7 +7,6 @@ import '../../helpers/localization_helper.dart';
 import '../../l10n/app_localizations.dart';
 import '../../helpers/snackbar_helper.dart';
 import '../../providers/auth_provider.dart';
-import '../modern_background.dart';
 import '../text_styles.dart';
 
 class SignInPage extends ConsumerStatefulWidget {
@@ -28,10 +27,8 @@ class _SignInPageState extends ConsumerState<SignInPage>
     with TickerProviderStateMixin {
   late AnimationController _fadeController;
   late AnimationController _slideController;
-  late AnimationController _pulseController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
-  late Animation<double> _pulseAnimation;
   bool _isLoading = false;
 
   @override
@@ -45,11 +42,6 @@ class _SignInPageState extends ConsumerState<SignInPage>
       duration: const Duration(milliseconds: 1200),
       vsync: this,
     );
-    _pulseController = AnimationController(
-      duration: const Duration(milliseconds: 2000),
-      vsync: this,
-    );
-
     _fadeAnimation = Tween<double>(
       begin: 0.0,
       end: 1.0,
@@ -66,24 +58,14 @@ class _SignInPageState extends ConsumerState<SignInPage>
       curve: Curves.easeOutCubic,
     ));
 
-    _pulseAnimation = Tween<double>(
-      begin: 1.0,
-      end: 1.05,
-    ).animate(CurvedAnimation(
-      parent: _pulseController,
-      curve: Curves.easeInOut,
-    ));
-
     _fadeController.forward();
     _slideController.forward();
-    _pulseController.repeat(reverse: true);
   }
 
   @override
   void dispose() {
     _fadeController.dispose();
     _slideController.dispose();
-    _pulseController.dispose();
     super.dispose();
   }
 
@@ -101,407 +83,180 @@ class _SignInPageState extends ConsumerState<SignInPage>
       canPop: !disableBack,
       child: Scaffold(
         resizeToAvoidBottomInset: false,
+        // Follows the app's light/dark setting instead of a hardcoded navy
+        // backdrop, so the first screen matches everything after it.
         backgroundColor: cs.surface,
-        body: ModernInteractiveBackground(
-          child: KeyboardVisibilityBuilder(
-            builder: (context, isKeyboardVisible) {
-              return AnimatedPadding(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.of(context).viewInsets.bottom,
-                ),
-                child: SafeArea(
-                  child: Center(
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: isSmallScreen ? 20 : 32,
-                        vertical: isSmallScreen ? 24 : 40,
-                      ),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: isSmallScreen ? size.width : 540,
-                        ),
-                        child: FadeTransition(
-                          opacity: _fadeAnimation,
-                          child: SlideTransition(
-                            position: _slideAnimation,
-                            child: GlassCard(
-                              borderRadius: 36,
-                              opacity: 0.12,
-                              padding: EdgeInsets.symmetric(
-                                horizontal: isSmallScreen ? 24 : 34,
-                                vertical: isSmallScreen ? 28 : 36,
+        body: KeyboardVisibilityBuilder(
+          builder: (context, isKeyboardVisible) {
+            return AnimatedPadding(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+              ),
+              child: SafeArea(
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isSmallScreen ? 24 : 32,
+                      vertical: 32,
+                    ),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 400),
+                      child: FadeTransition(
+                        opacity: _fadeAnimation,
+                        child: SlideTransition(
+                          position: _slideAnimation,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              Center(
+                                child: Container(
+                                  width: 64,
+                                  height: 64,
+                                  decoration: BoxDecoration(
+                                    color: accentColor,
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: const Icon(
+                                    Icons.travel_explore_rounded,
+                                    size: 32,
+                                    color: Colors.white,
+                                  ),
+                                ),
                               ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  AnimatedBuilder(
-                                    animation: _pulseAnimation,
-                                    builder: (context, child) {
-                                      return Transform.scale(
-                                        scale: _pulseAnimation.value,
-                                        child: Container(
-                                          width: isSmallScreen ? 74 : 86,
-                                          height: isSmallScreen ? 74 : 86,
-                                          decoration: BoxDecoration(
-                                            borderRadius:
-                                                BorderRadius.circular(24),
-                                            gradient: LinearGradient(
-                                              colors: [
-                                                accentColor,
-                                                const Color(0xFF47C7FF),
-                                              ],
-                                              begin: Alignment.topLeft,
-                                              end: Alignment.bottomRight,
+                              const SizedBox(height: 28),
+                              Text(
+                                l((localizations) =>
+                                    localizations.welcomeTitle),
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  color: cs.onSurface,
+                                  fontSize: isSmallScreen ? 26 : 30,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.4,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                l((localizations) =>
+                                    localizations.welcomeSubtitle2),
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                  height: 1.5,
+                                ),
+                              ),
+                              const SizedBox(height: 30),
+                              _FeatureRow(
+                                icon: Icons.explore_outlined,
+                                label: l((localizations) =>
+                                    localizations.signInFeatureDiscover),
+                              ),
+                              const SizedBox(height: 14),
+                              _FeatureRow(
+                                icon: Icons.favorite_border_rounded,
+                                label: l((localizations) =>
+                                    localizations.signInFeatureSave),
+                              ),
+                              const SizedBox(height: 14),
+                              _FeatureRow(
+                                icon: Icons.flash_on_outlined,
+                                label: l((localizations) =>
+                                    localizations.signInFeatureCheckout),
+                              ),
+                              const SizedBox(height: 32),
+                              SizedBox(
+                                height: 52,
+                                child: ElevatedButton(
+                                  onPressed: _isLoading
+                                      ? null
+                                      : () => _handleSignIn(context, ref),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: accentColor,
+                                    foregroundColor: Colors.white,
+                                    disabledBackgroundColor:
+                                        accentColor.withOpacity(0.45),
+                                    disabledForegroundColor:
+                                        Colors.white.withOpacity(0.8),
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
+                                  child: _isLoading
+                                      ? const SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2.4,
+                                            valueColor:
+                                                AlwaysStoppedAnimation<Color>(
+                                              Colors.white,
                                             ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: accentColor
-                                                    .withOpacity(0.34),
-                                                blurRadius: 28,
-                                                offset: const Offset(0, 14),
-                                              ),
-                                            ],
                                           ),
-                                          child: const Icon(
-                                            Icons.travel_explore_rounded,
-                                            size: 38,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                  const SizedBox(height: 22),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 8,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withOpacity(0.08),
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(
-                                        color: Colors.white.withOpacity(0.12),
-                                      ),
-                                    ),
-                                    child: Text(
-                                      l((localizations) =>
-                                          localizations.welcomeSubtitle1),
-                                      style: bodySmall.copyWith(
-                                        color: Colors.white.withOpacity(0.88),
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.2,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 18),
-                                  ShaderMask(
-                                    shaderCallback: (bounds) =>
-                                        const LinearGradient(
-                                      colors: [
-                                        Color(0xFFFFFFFF),
-                                        Color(0xFF9EE7FF),
-                                        Color(0xFF47C7FF),
-                                      ],
-                                    ).createShader(bounds),
-                                    child: Text(
-                                      l((localizations) =>
-                                          localizations.welcomeTitle),
-                                      style: headingLarge.copyWith(
-                                        color: Colors.white,
-                                        fontSize: isSmallScreen ? 30 : 40,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 20),
-                                  Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: isSmallScreen ? 4 : 16,
-                                    ),
-                                    child: Text(
-                                      l((localizations) =>
-                                          localizations.welcomeSubtitle2),
-                                      style: bodyLarge.copyWith(
-                                        color: Colors.white.withOpacity(0.84),
-                                        fontSize: isSmallScreen ? 16 : 18,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 20),
-                                  Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: isSmallScreen ? 8 : 20,
-                                    ),
-                                    child: Text(
-                                      l((localizations) =>
-                                          localizations.signInIntroBody),
-                                      style: bodyMedium.copyWith(
-                                        color: Colors.white.withOpacity(0.72),
-                                        fontSize: isSmallScreen ? 14 : 15,
-                                      ),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 24),
-                                  Wrap(
-                                    spacing: 10,
-                                    runSpacing: 10,
-                                    alignment: WrapAlignment.center,
-                                    children: [
-                                      _SignInFeatureChip(
-                                        icon: Icons.explore_outlined,
-                                        label: l((localizations) =>
-                                            localizations
-                                                .signInFeatureDiscover),
-                                      ),
-                                      _SignInFeatureChip(
-                                        icon: Icons.favorite_border_rounded,
-                                        label: l((localizations) =>
-                                            localizations.signInFeatureSave),
-                                      ),
-                                      _SignInFeatureChip(
-                                        icon: Icons.flash_on_outlined,
-                                        label: l((localizations) =>
-                                            localizations
-                                                .signInFeatureCheckout),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 28),
-                                  Container(
-                                    width: double.infinity,
-                                    height: 64,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(20),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: accentColor.withOpacity(0.28),
-                                          blurRadius: 30,
-                                          offset: const Offset(0, 14),
-                                        ),
-                                        BoxShadow(
-                                          color: Colors.black.withOpacity(0.18),
-                                          blurRadius: 16,
-                                          offset: const Offset(0, 8),
-                                        ),
-                                      ],
-                                    ),
-                                    child: ElevatedButton(
-                                      onPressed: _isLoading
-                                          ? null
-                                          : () => _handleSignIn(context, ref),
-                                      style: landingPageButtonStyle(context)
-                                          .copyWith(
-                                        padding: const MaterialStatePropertyAll(
-                                          EdgeInsets.zero,
-                                        ),
-                                        elevation:
-                                            const MaterialStatePropertyAll(0),
-                                        shadowColor:
-                                            const MaterialStatePropertyAll(
-                                          Colors.transparent,
-                                        ),
-                                        backgroundColor:
-                                            const MaterialStatePropertyAll(
-                                          Colors.transparent,
-                                        ),
-                                        shape: MaterialStatePropertyAll(
-                                          RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(20),
-                                          ),
-                                        ),
-                                      ),
-                                      child: Ink(
-                                        decoration: BoxDecoration(
-                                          borderRadius:
-                                              BorderRadius.circular(20),
-                                          gradient: LinearGradient(
-                                            colors: [
-                                              const Color(0xFF23AFFF),
-                                              accentColor,
-                                              const Color(0xFF0B82D0),
-                                            ],
-                                            begin: Alignment.topLeft,
-                                            end: Alignment.bottomRight,
-                                          ),
-                                          border: Border.all(
-                                            color:
-                                                Colors.white.withOpacity(0.16),
-                                          ),
-                                        ),
-                                        child: Stack(
-                                          children: [
-                                            Positioned(
-                                              left: 18,
-                                              right: 18,
-                                              top: 0,
-                                              child: Container(
-                                                height: 20,
-                                                decoration: BoxDecoration(
-                                                  borderRadius:
-                                                      BorderRadius.circular(20),
-                                                  gradient: LinearGradient(
-                                                    colors: [
-                                                      Colors.white
-                                                          .withOpacity(0.22),
-                                                      Colors.white
-                                                          .withOpacity(0.02),
-                                                    ],
-                                                    begin: Alignment.topCenter,
-                                                    end: Alignment.bottomCenter,
-                                                  ),
+                                        )
+                                      : Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: <Widget>[
+                                            const _GoogleBadgeMark(),
+                                            const SizedBox(width: 12),
+                                            Flexible(
+                                              child: Text(
+                                                l((localizations) =>
+                                                    localizations
+                                                        .continueWithGoogle),
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.w600,
                                                 ),
-                                              ),
-                                            ),
-                                            Center(
-                                              child: Padding(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 18,
-                                                ),
-                                                child: _isLoading
-                                                    ? SizedBox(
-                                                        width: 24,
-                                                        height: 24,
-                                                        child:
-                                                            CircularProgressIndicator(
-                                                          strokeWidth: 2.2,
-                                                          valueColor:
-                                                              AlwaysStoppedAnimation<
-                                                                  Color>(
-                                                            cs.onPrimary,
-                                                          ),
-                                                        ),
-                                                      )
-                                                    : Row(
-                                                        children: [
-                                                          const _GoogleBadgeMark(),
-                                                          const SizedBox(
-                                                              width: 14),
-                                                          Expanded(
-                                                            child: Text(
-                                                              l((localizations) =>
-                                                                  localizations
-                                                                      .continueWithGoogle),
-                                                              style:
-                                                                  buttonStyle
-                                                                      .copyWith(
-                                                                fontSize:
-                                                                    isSmallScreen
-                                                                        ? 16
-                                                                        : 17,
-                                                                color: Colors
-                                                                    .white,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w800,
-                                                                letterSpacing:
-                                                                    0.1,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                          Container(
-                                                            width: 36,
-                                                            height: 36,
-                                                            decoration:
-                                                                BoxDecoration(
-                                                              color: Colors
-                                                                  .white
-                                                                  .withOpacity(
-                                                                      0.16),
-                                                              borderRadius:
-                                                                  BorderRadius
-                                                                      .circular(
-                                                                          12),
-                                                              border:
-                                                                  Border.all(
-                                                                color: Colors
-                                                                    .white
-                                                                    .withOpacity(
-                                                                        0.16),
-                                                              ),
-                                                            ),
-                                                            child: const Icon(
-                                                              Icons
-                                                                  .arrow_forward_rounded,
-                                                              size: 18,
-                                                              color:
-                                                                  Colors.white,
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
                                               ),
                                             ),
                                           ],
                                         ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  Text(
-                                    l((localizations) =>
-                                        localizations.signInFooter),
-                                    style: bodySmall.copyWith(
-                                      color: Colors.white.withOpacity(0.62),
-                                      fontSize: isSmallScreen ? 12 : 13,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                  const SizedBox(height: 18),
-                                  Center(
-                                    child: TextButton(
-                                      onPressed: () => context.go('/Privacy'),
-                                      style: TextButton.styleFrom(
-                                        foregroundColor:
-                                            Colors.white.withOpacity(0.82),
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 4,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.privacy_tip_outlined,
-                                            size: 16,
-                                            color:
-                                                Colors.white.withOpacity(0.8),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            l((localizations) =>
-                                                localizations.privacyPolicy),
-                                            style: bodyMedium.copyWith(
-                                              color: Colors.white
-                                                  .withOpacity(0.82),
-                                              decoration:
-                                                  TextDecoration.underline,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
-                            ),
+                              const SizedBox(height: 16),
+                              Text(
+                                l((localizations) =>
+                                    localizations.signInFooter),
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: cs.onSurfaceVariant,
+                                  height: 1.5,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Center(
+                                child: TextButton.icon(
+                                  onPressed: () => context.go('/Privacy'),
+                                  icon: Icon(
+                                    Icons.privacy_tip_outlined,
+                                    size: 16,
+                                    color: cs.primary,
+                                  ),
+                                  label: Text(
+                                    l((localizations) =>
+                                        localizations.privacyPolicy),
+                                  ),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: cs.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              );
-            },
-          ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -589,45 +344,37 @@ class _GoogleBadgeMark extends StatelessWidget {
   }
 }
 
-class _SignInFeatureChip extends StatelessWidget {
+/// One benefit, as a left-aligned row.
+///
+/// These were three bordered chips in a centre-aligned wrap, which broke to
+/// 2 + 1 and read as controls rather than as a list you scan.
+class _FeatureRow extends StatelessWidget {
   final IconData icon;
   final String label;
 
-  const _SignInFeatureChip({
+  const _FeatureRow({
     required this.icon,
     required this.label,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Colors.white.withOpacity(0.1),
-            accentColor.withOpacity(0.12),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: Colors.white.withOpacity(0.88)),
-          const SizedBox(width: 8),
-          Text(
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+
+    return Row(
+      children: <Widget>[
+        Icon(icon, size: 20, color: cs.primary),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Text(
             label,
-            style: bodySmall.copyWith(
-              color: Colors.white.withOpacity(0.88),
-              fontWeight: FontWeight.w600,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: cs.onSurface,
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

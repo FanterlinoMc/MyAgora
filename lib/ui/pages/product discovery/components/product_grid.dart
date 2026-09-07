@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'product_card.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 import '../../../../Widgets/card.dart';
 import '../../../../Widgets/spacing.dart';
 
-import 'dart:ui';
 import '../../../../Widgets/text_styles.dart';
 import '../../../../helpers/change_notifiiers.dart';
 import '../../../../helpers/localization_helper.dart';
@@ -133,254 +133,34 @@ class ProductGrid extends ConsumerWidget {
               childAspectRatio: _getChildAspectRatio(size.width),
             ),
             itemCount: sortedProducts.length,
-            itemBuilder: (context, index) =>
-                _buildProductCard(context, sortedProducts[index], ref),
+            itemBuilder: (context, index) {
+              final data = sortedProducts[index];
+              return DiscoveryProductCard(
+                data: data,
+                onAddToCart: _handleAddToCart,
+                onTap: () {
+                  final router = ref.read(cacheState);
+                  router.chanageCollectionName(
+                      data['storeId']?.toString() ?? '');
+                  router.chanageDocId(data['productId']?.toString() ?? '');
+                  router.routeSates();
+                  if (context.mounted) {
+                    context.push('/DetailPage');
+                  }
+                },
+              );
+            },
           ),
         ),
       ],
     );
   }
 
-  Widget _buildProductCard(
-      BuildContext context, Map<String, dynamic> data, WidgetRef ref) {
-    final size = MediaQuery.of(context).size;
-    final photoUrl = _resolveProductPhotoUrl(data);
-    final productName = data['name']?.toString() ?? '';
-    final storeName = data['storeName']?.toString() ?? '';
-    final price = _convertToString(data['price']);
-    final storeId = data['storeId']?.toString() ?? '';
-    final productId = data['productId']?.toString() ?? '';
-
-    final uniqueHeroTag =
-        '${photoUrl}_${productId}_${data['id'] ?? data['productId'] ?? ''}';
-
-    final theme = Theme.of(context);
-    final onSurface = theme.colorScheme.onSurface;
-    final primary = theme.colorScheme.primary;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-      child: CloudCard(
-        onTap: () {
-          final router = ref.read(cacheState);
-          router.chanageCollectionName(storeId);
-          router.chanageDocId(productId);
-          router.routeSates();
-          if (context.mounted) {
-            context.push('/DetailPage');
-          }
-        },
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Image Section with Overlays
-            Expanded(
-              flex: 3,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // Product Image
-                  Hero(
-                    tag: uniqueHeroTag,
-                    child: ClipRRect(
-                      borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(AppRadius.large)),
-                      child: AdaptiveRemoteImage(
-                        imageUrl: photoUrl,
-                        fit: BoxFit.cover,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(AppRadius.large),
-                        ),
-                        placeholderIcon: Icons.photo_outlined,
-                        errorIcon: Icons.broken_image_outlined,
-                      ),
-                    ),
-                  ),
-
-                  // Glassmorphism Offer Badge
-                  if (data['hasOffer'] == true &&
-                      (data['offerText']?.toString().isNotEmpty ?? false))
-                    Positioned(
-                      top: 8,
-                      left: 8,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(AppRadius.small),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.error.withOpacity(0.85),
-                              borderRadius:
-                                  BorderRadius.circular(AppRadius.small),
-                              border: Border.all(
-                                color: Colors.white.withOpacity(0.2),
-                                width: 0.5,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.local_offer_rounded,
-                                  color: Colors.white,
-                                  size: 10,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  data['offerText']?.toString().toUpperCase() ??
-                                      '',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                  // Favorite Button Overlay
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.2),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.favorite_border_rounded,
-                        color: Colors.white,
-                        size: 16,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Content Section
-            Expanded(
-              flex: 2,
-              child: Padding(
-                padding: const EdgeInsets.all(10.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // Product Name and Store
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          productName,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: onSurface,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                            height: 1.2,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.store_rounded,
-                              size: 12,
-                              color: onSurface.withOpacity(0.4),
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                storeName,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: onSurface.withOpacity(0.5),
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-
-                    // Price and Add Button
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Text(
-                              price,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                color: primary,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 15,
-                              ),
-                            ),
-                            const SizedBox(width: 2),
-                            Text(
-                              ref.l((localizations) =>
-                                  localizations.egp ?? 'EGP'),
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: primary.withOpacity(0.8),
-                                fontWeight: FontWeight.bold,
-                                fontSize: 9,
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        // Icon-style Add to Cart Button
-                        GestureDetector(
-                          onTap: () => _handleAddToCart(context, data, ref),
-                          child: Container(
-                            height: 34,
-                            width: 34,
-                            decoration: BoxDecoration(
-                              color: primary,
-                              borderRadius: BorderRadius.circular(12),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: primary.withOpacity(0.3),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.add_rounded,
-                              color: Colors.white,
-                              size: 22,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  // The inline product card was replaced by `ProductCard` in product_card.dart
+  // on 2026-09-07. It rendered a decorative favourite icon with no onTap, an
+  // unformatted price, and ignored original_price / stock_count / is_available
+  // entirely. Presentation now lives in one widget; this file keeps the
+  // filtering, sorting and cart concerns.
 
 // Helper method to safely convert any value to string
   String _convertToString(dynamic value) {

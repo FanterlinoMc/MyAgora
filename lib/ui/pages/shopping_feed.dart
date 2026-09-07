@@ -59,10 +59,11 @@ class ShoppingFeed extends ConsumerWidget {
                   ),
                   SliverToBoxAdapter(
                     child: GuidanceBar(
-                      message:
-                          'Your personal shopping feed. Follow stores to see their latest posts and exclusive deals!',
+                      message: ref.l(
+                          (localizations) => localizations.shoppingFeedGuidance),
                       icon: Icons.auto_awesome_outlined,
-                      actionLabel: 'Explore',
+                      actionLabel:
+                          ref.l((localizations) => localizations.exploreAction),
                       onAction: () => context.push('/SearchScreen'),
                     ),
                   ),

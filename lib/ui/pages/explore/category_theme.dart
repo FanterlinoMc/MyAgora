@@ -156,7 +156,8 @@ const Map<String, CategoryTheme> _categoryThemes = <String, CategoryTheme>{
     headline: 'Top-rated coffee spots worth opening first',
     description:
         'Check the highest-ranked cafes, compare review depth, and find the best places to order from or visit.',
-    topMessage: 'Great for fast decisions when you want the strongest coffee options now.',
+    topMessage:
+        'Great for fast decisions when you want the strongest coffee options now.',
     icon: Icons.local_cafe_rounded,
     primaryColor: Color(0xFFF7B267),
     secondaryColor: Color(0xFFD98C3D),

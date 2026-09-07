@@ -11,11 +11,12 @@ class CategoryPills extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final isLight = theme.brightness == Brightness.light;
-    final selected = normalizeDiscoverCategory(ref.watch(selectedCategoryProvider));
+    final selected =
+        normalizeDiscoverCategory(ref.watch(selectedCategoryProvider));
     final categories = discoverCategoryThemes;
 
     return SizedBox(
-      height: 58,
+      height: 46,
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         scrollDirection: Axis.horizontal,
@@ -30,39 +31,25 @@ class CategoryPills extends ConsumerWidget {
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
             decoration: BoxDecoration(
-              gradient: isSelected
-                  ? LinearGradient(
-                      colors: <Color>[
-                        category.primaryColor.withOpacity(isLight ? 0.98 : 0.92),
-                        category.secondaryColor.withOpacity(isLight ? 0.94 : 0.88),
-                      ],
-                    )
-                  : null,
               color: isSelected
-                  ? null
+                  ? category.primaryColor
                   : isLight
-                      ? theme.colorScheme.surfaceContainerLow.withOpacity(0.98)
-                      : theme.colorScheme.surface.withOpacity(0.84),
-              borderRadius: BorderRadius.circular(18),
+                      ? theme.colorScheme.surfaceContainerLow
+                      : theme.colorScheme.surface,
+              borderRadius: BorderRadius.circular(14),
+              // The fill already marks selection; a coloured glow on top of it
+              // was the loudest thing in the row.
               border: Border.all(
                 color: isSelected
-                    ? category.primaryColor.withOpacity(0.24)
-                    : theme.colorScheme.outline.withOpacity(isLight ? 0.18 : 0.16),
+                    ? category.primaryColor
+                    : theme.colorScheme.outlineVariant
+                        .withOpacity(isLight ? 0.9 : 0.4),
               ),
-              boxShadow: isSelected
-                  ? <BoxShadow>[
-                      BoxShadow(
-                        color: category.primaryColor.withOpacity(0.18),
-                        blurRadius: 18,
-                        offset: const Offset(0, 8),
-                      ),
-                    ]
-                  : null,
             ),
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(14),
                 onTap: () {
                   if (!isSelected) {
                     ref.read(selectedCategoryProvider.notifier).state =
@@ -70,36 +57,29 @@ class CategoryPills extends ConsumerWidget {
                   }
                 },
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? Colors.white.withOpacity(isLight ? 0.24 : 0.18)
-                              : category.primaryColor.withOpacity(0.12),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          category.icon,
-                          size: 18,
-                          color: isSelected
-                              ? Colors.white
-                              : category.primaryColor,
-                        ),
+                      // Only the selected pill carries a filled colour block.
+                      // Unselected pills keep the category hue on the glyph
+                      // alone, so the row reads as one accent instead of eight.
+                      Icon(
+                        category.icon,
+                        size: 16,
+                        color:
+                            isSelected ? Colors.white : category.primaryColor,
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Text(
                         category.title,
                         style: theme.textTheme.labelLarge?.copyWith(
                           color: isSelected
                               ? Colors.white
                               : theme.colorScheme.onSurface,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.1,
+                          fontWeight:
+                              isSelected ? FontWeight.w600 : FontWeight.w500,
                         ),
                       ),
                     ],

@@ -565,14 +565,7 @@ class _NotificationSummaryCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(
-          colors: [
-            cs.primary.withOpacity(0.12),
-            cs.secondary.withOpacity(0.08),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: Color.alphaBlend(cs.primary.withOpacity(0.10), cs.surface),
         border: Border.all(color: cs.outlineVariant.withOpacity(0.35)),
       ),
       child: Row(

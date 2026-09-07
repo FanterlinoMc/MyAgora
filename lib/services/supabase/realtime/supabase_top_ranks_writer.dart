@@ -5,6 +5,7 @@ import '../../../helpers/app_logger.dart';
 import '../database/repositories/store_repository.dart';
 import '../database/repositories/review_repository.dart';
 import '../../../ui/reviews/realtime_ranking_service.dart';
+import '../../../ui/reviews/sentiment_service.dart';
 
 /// Supabase-based ranking writer that listens to review changes and updates the `top_ranks` table.
 class SupabaseTopRanksWriter {
@@ -105,12 +106,20 @@ class SupabaseTopRanksWriter {
         return createdAt.isAfter(cutoff);
       }).length;
 
+      // Aggregate review text sentiment. Returns null when no review carries
+      // scoreable text, in which case the scorer omits the modifier entirely
+      // rather than assuming neutral.
+      final overallSentiment = SentimentService.overallSentiment(
+        reviews.map((r) => r['comment']?.toString() ?? ''),
+      );
+
       // 3. Compute score
       final score = RealtimeRankingService.calculateRankingScore(
         averageRating: avgRating,
         reviewCount: reviewCount,
         helpfulCount: helpfulCount,
         reviewsLast30Days: reviewsLast30Days,
+        overallSentiment: overallSentiment,
       );
 
       // 4. Upsert into top_ranks

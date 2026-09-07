@@ -1,4 +1,28 @@
-import 'dart:ui';
+// DIRECTION CONTRACT — Explore / Market Street
+//
+// THESIS: Stores are shopfronts on a street, not rows in a database. Refuses
+//   the category default this page shipped before: a podium, then a ladder,
+//   then two near-identical card grids saying the same thing three times.
+// OWN-WORLD: MyAgoraz brand blue #0185cc and navy #0D2136; per-category colour
+//   used once per tile, as a solid signage band under the store's own frontage
+//   image; hairline borders, no shadows, 16px corners, one divider weight.
+// STORY: The visitor arrives with no target, sees which local shops are
+//   winning right now, and opens one they had not heard of.
+// FIRST VIEWPORT: Title and search, the category strip, the category summary,
+//   then the ranked street — a horizontal run of storefronts in rank order,
+//   each with its rank hung off the top of its frontage. Mobile shows one and
+//   a half tiles so the next shop is visibly there; desktop shows a run.
+//   Primary action is tapping a storefront.
+// FORM: Market Street, position 5 of 7 on the resonance list, dealt as the
+//   lead of re-roll round 1. Seed key myagora01, --scope surface --mode operate.
+// FINISH: unreviewed and undocumented is unfinished; this build ends with the
+//   finish review, the verdict, DESIGN.md, and every shipping raster carrying
+//   its provenance.
+//   DISCHARGED: reviewed against this contract in light and dark; documented in
+//   .impeccable/surfaces/lib-ui-pages-explore-discover-page-dart.md. DESIGN.md
+//   is deliberately NOT written — this is one surface inside the inherited
+//   MyAgoraz world, not a replacement world, and an extension does not get to
+//   rewrite the system rulebook. No rasters were generated, so none to stamp.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,8 +33,9 @@ import '../../../providers/realtime_ranking_providers.dart';
 import 'category_theme.dart';
 import 'components/category_header.dart';
 import 'components/category_pills.dart';
+import 'components/monthly_movers_section.dart';
+import 'components/storefront.dart';
 import 'components/stores_grid.dart';
-import 'components/top_ranks_section.dart';
 import 'discover_providers.dart';
 
 class DiscoverPage extends ConsumerWidget {
@@ -40,141 +65,147 @@ class DiscoverPage extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.background,
-      body: Stack(
-        fit: StackFit.expand,
-        children: <Widget>[
-          _ExploreBackground(theme: categoryTheme),
-          CustomScrollView(
-            physics: const BouncingScrollPhysics(),
-            slivers: <Widget>[
-              SliverAppBar(
-                automaticallyImplyLeading: false,
-                pinned: true,
-                floating: false,
-                toolbarHeight: compactHeader ? 76 : 84,
-                elevation: 0,
-                backgroundColor:
-                    Theme.of(context).colorScheme.background.withOpacity(0.92),
-                expandedHeight: compactHeader ? 92 : 104,
-                flexibleSpace: FlexibleSpaceBar(
-                  expandedTitleScale: 1,
-                  titlePadding:
-                      EdgeInsetsDirectional.only(
-                        start: 20,
-                        end: 104,
-                        bottom: compactHeader ? 12 : 14,
-                      ),
-                  title: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        'Explore',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: (compactHeader
-                                ? Theme.of(context).textTheme.titleLarge
-                                : Theme.of(context).textTheme.headlineSmall)
-                            ?.copyWith(
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.8,
-                            ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Find the best stores in seconds',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onBackground
-                                  .withOpacity(0.66),
-                              fontWeight: FontWeight.w600,
-                              fontSize: 11.5,
-                            ),
-                      ),
-                    ],
-                  ),
-                ),
-                actions: <Widget>[
-                  IconButton(
-                    onPressed: () => context.push('/SearchScreen'),
-                    icon: const Icon(Icons.search_rounded),
-                    style: IconButton.styleFrom(
-                      backgroundColor: Theme.of(context)
-                          .colorScheme
-                          .surfaceVariant
-                          .withOpacity(0.5),
+      // The page sits on a flat themed surface. It previously carried three
+      // blurred colour orbs behind the content, which tinted every card
+      // unevenly and fought the solid palette.
+      body: CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: <Widget>[
+          SliverAppBar(
+            automaticallyImplyLeading: false,
+            pinned: true,
+            floating: false,
+            toolbarHeight: compactHeader ? 64 : 70,
+            elevation: 0,
+            backgroundColor: Theme.of(context).colorScheme.background,
+            expandedHeight: compactHeader ? 76 : 86,
+            flexibleSpace: FlexibleSpaceBar(
+              expandedTitleScale: 1,
+              titlePadding: EdgeInsetsDirectional.only(
+                start: 20,
+                end: 104,
+                bottom: compactHeader ? 12 : 14,
+              ),
+              title: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'Explore',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: (compactHeader
+                            ? Theme.of(context).textTheme.titleLarge
+                            : Theme.of(context).textTheme.headlineSmall)
+                        ?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    onPressed: () => _showDiscoveryControls(
+                  const SizedBox(height: 2),
+                  Text(
+                    'Find the best stores in seconds',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onBackground
+                              .withOpacity(0.66),
+                          fontWeight: FontWeight.w600,
+                          fontSize: 11.5,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            actions: <Widget>[
+              IconButton(
+                onPressed: () => context.push('/SearchScreen'),
+                icon: const Icon(Icons.search_rounded),
+                style: IconButton.styleFrom(
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .surfaceVariant
+                      .withOpacity(0.5),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                onPressed: () => _showDiscoveryControls(
+                  context,
+                  ref,
+                  hasLocationSignal: hasLocationSignal,
+                ),
+                icon: const Icon(Icons.tune_rounded),
+                style: IconButton.styleFrom(
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .surfaceVariant
+                      .withOpacity(0.5),
+                ),
+              ),
+              const SizedBox(width: 12),
+            ],
+          ),
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _StickyCategoryHeaderDelegate(
+              minExtentValue: 60,
+              maxExtentValue: 60,
+              child: const _StickyCategoryBar(),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: storesAsync.isLoading && topStoreName == null
+                ? const DiscoverCategoryHeaderSkeleton()
+                : DiscoverCategoryHeader(
+                    theme: categoryTheme,
+                    storeCount: storeCount,
+                    // No "best first pick" row: the ranked street directly
+                    // below opens with #1 as a shopfront, which says it
+                    // better than a line of text repeating the name.
+                    topStoreName: null,
+                    sortLabel: _sortLabel(sort),
+                    hasLocationSignal: hasLocationSignal,
+                    onOpenFilters: () => _showDiscoveryControls(
                       context,
                       ref,
                       hasLocationSignal: hasLocationSignal,
                     ),
-                    icon: const Icon(Icons.tune_rounded),
-                    style: IconButton.styleFrom(
-                      backgroundColor: Theme.of(context)
-                          .colorScheme
-                          .surfaceVariant
-                          .withOpacity(0.5),
-                    ),
                   ),
-                  const SizedBox(width: 12),
-                ],
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              child: _ActiveControlsRow(
+                serviceFilter: serviceFilter,
+                hasLocationSignal: hasLocationSignal,
               ),
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _StickyCategoryHeaderDelegate(
-                  minExtentValue: 72,
-                  maxExtentValue: 72,
-                  child: const _StickyCategoryBar(),
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: storesAsync.isLoading && topStoreName == null
-                    ? const DiscoverCategoryHeaderSkeleton()
-                    : DiscoverCategoryHeader(
-                        theme: categoryTheme,
-                        storeCount: storeCount,
-                        topStoreName: topStoreName,
-                        sortLabel: _sortLabel(sort),
-                        hasLocationSignal: hasLocationSignal,
-                        onOpenFilters: () => _showDiscoveryControls(
-                          context,
-                          ref,
-                          hasLocationSignal: hasLocationSignal,
-                        ),
-                      ),
-              ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                  child: _ActiveControlsRow(
-                    sort: sort,
-                    serviceFilter: serviceFilter,
-                    hasLocationSignal: hasLocationSignal,
-                  ),
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-                  child: TopRanksSection(
-                    limit: category == 'All' ? 10 : 10,
-                  ),
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 24, bottom: 40),
-                  child: const DiscoverStoresGrid(),
-                ),
-              ),
-            ],
+            ),
+          ),
+          // The ranked street leads: it is the live Top 10, rendered as
+          // shopfronts with their rank hung off the frontage.
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: RankedStreet(category: category),
+            ),
+          ),
+          // Movement sits directly under the ranked street: it is a second
+          // reading of the same leaderboard, so it belongs next to it rather
+          // than below the browse grid.
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 22),
+              child: const MonthlyMoversSection(),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 22, bottom: 32),
+              child: const DiscoverStoresGrid(),
+            ),
           ),
         ],
       ),
@@ -222,9 +253,10 @@ class DiscoverPage extends ConsumerWidget {
                     const SizedBox(height: 18),
                     Text(
                       'Sort & filters',
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w900,
-                          ),
+                      style:
+                          Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.w900,
+                              ),
                     ),
                     const SizedBox(height: 8),
                     Text(
@@ -288,10 +320,12 @@ class DiscoverPage extends ConsumerWidget {
                         Expanded(
                           child: OutlinedButton(
                             onPressed: () {
-                              ref.read(discoverSortOptionProvider.notifier).state =
-                                  DiscoverSortOption.popularity;
-                              ref.read(discoverServiceFilterProvider.notifier).state =
-                                  DiscoverServiceFilter.all;
+                              ref
+                                  .read(discoverSortOptionProvider.notifier)
+                                  .state = DiscoverSortOption.popularity;
+                              ref
+                                  .read(discoverServiceFilterProvider.notifier)
+                                  .state = DiscoverServiceFilter.all;
                             },
                             child: const Text('Reset'),
                           ),
@@ -321,26 +355,22 @@ class _StickyCategoryBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          color: Theme.of(context).colorScheme.background.withOpacity(0.82),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          child: const CategoryPills(),
-        ),
-      ),
+    // Solid, not a translucent blur band: the pills need to read clearly
+    // against whatever scrolls under them. 46px pills + 2x7 padding = 60,
+    // matching the sliver's fixed extent.
+    return Container(
+      color: Theme.of(context).colorScheme.background,
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: const CategoryPills(),
     );
   }
 }
 
 class _ActiveControlsRow extends StatelessWidget {
-  final DiscoverSortOption sort;
   final DiscoverServiceFilter serviceFilter;
   final bool hasLocationSignal;
 
   const _ActiveControlsRow({
-    required this.sort,
     required this.serviceFilter,
     required this.hasLocationSignal,
   });
@@ -348,15 +378,11 @@ class _ActiveControlsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final compact = MediaQuery.of(context).size.width < 420;
-    if (compact &&
-        serviceFilter == DiscoverServiceFilter.all &&
-        !hasLocationSignal &&
-        sort == DiscoverSortOption.popularity) {
-      return const SizedBox.shrink();
-    }
 
+    // This row reports only state the user has actively turned on. The sort is
+    // already shown in the header, and repeating it here meant the default view
+    // opened with two chips restating the same thing.
     final chips = <String>[
-      compact ? _sortLabel(sort) : 'Sorted: ${_sortLabel(sort)}',
       if (serviceFilter != DiscoverServiceFilter.all)
         compact
             ? _serviceFilterLabel(serviceFilter)
@@ -364,18 +390,21 @@ class _ActiveControlsRow extends StatelessWidget {
       if (hasLocationSignal && !compact) 'Nearby relevance active',
     ];
 
+    if (chips.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
     return Wrap(
       spacing: 10,
       runSpacing: 10,
       children: chips.map((label) {
         return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface.withOpacity(0.8),
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
-              color:
-                  Theme.of(context).colorScheme.outline.withOpacity(0.14),
+              color: Theme.of(context).colorScheme.outline.withOpacity(0.14),
             ),
           ),
           child: Text(
@@ -416,7 +445,10 @@ class _ControlChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: selected
                 ? Theme.of(context).colorScheme.primary.withOpacity(0.14)
-                : Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.34),
+                : Theme.of(context)
+                    .colorScheme
+                    .surfaceVariant
+                    .withOpacity(0.34),
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
               color: selected
@@ -430,92 +462,12 @@ class _ControlChip extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   color: selected
                       ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context).colorScheme.onSurface.withOpacity(0.76),
+                      : Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withOpacity(0.76),
                 ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ExploreBackground extends StatelessWidget {
-  final CategoryTheme theme;
-
-  const _ExploreBackground({
-    required this.theme,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: <Color>[
-            Theme.of(context).colorScheme.background,
-            Theme.of(context).colorScheme.surface.withOpacity(0.94),
-            Theme.of(context).colorScheme.background,
-          ],
-        ),
-      ),
-      child: Stack(
-        children: <Widget>[
-          Positioned(
-            top: -120,
-            left: -80,
-            child: _BlurOrb(
-              color: theme.primaryColor.withOpacity(0.16),
-              size: 300,
-            ),
-          ),
-          Positioned(
-            top: 180,
-            right: -100,
-            child: _BlurOrb(
-              color: theme.secondaryColor.withOpacity(0.14),
-              size: 280,
-            ),
-          ),
-          Positioned(
-            bottom: -120,
-            left: 40,
-            child: _BlurOrb(
-              color: theme.accentColor.withOpacity(0.08),
-              size: 240,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BlurOrb extends StatelessWidget {
-  final Color color;
-  final double size;
-
-  const _BlurOrb({
-    required this.color,
-    required this.size,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: color,
-              blurRadius: size / 2,
-              spreadRadius: size / 5,
-            ),
-          ],
         ),
       ),
     );

@@ -26,6 +26,7 @@ class AppLocalizations {
       'signInFeatureCheckout': 'Checkout with less friction',
       'signInFooter':
           'One sign-in gives you your profile, orders, and personalized discovery across MyAgoraz.',
+      'privacyPolicy': 'Privacy Policy',
       'openingGoogleSignIn': 'Opening Google sign-in...',
       'googleSignInOpenFailed':
           'Could not open Google sign-in. Please check your connection and try again.',
@@ -357,6 +358,51 @@ class AppLocalizations {
       'tryAgain': 'Try Again',
       //'remove': 'Remove',
       'shoppingFeed': 'Agora Market',
+      // Describes the feed as it actually behaves: a global feed of posts from
+      // all stores. Do not reintroduce "follow stores to see their posts" —
+      // there is no follow feature and the feed is not filtered per user.
+      'shoppingFeedGuidance':
+          'The latest posts from local stores. Explore to discover more.',
+      'exploreAction': 'Explore',
+      // Was previously only present in the Arabic map, so English callers of
+      // `somethingWentWrong` rendered an empty string.
+      'somethingWentWrong': 'Something went wrong',
+      'outOfStock': 'Out of stock',
+      'onlyNLeft': 'Only {count} left',
+      'percentOff': '{percent}% OFF',
+      'addedToCart': 'Added to cart',
+      'addToWishlist': 'Save for later',
+      'removeFromWishlist': 'Remove from saved',
+      'wasPrice': 'Was {price}',
+      // 'back' existed only in the Arabic map, so English rendered empty.
+      'back': 'Back',
+      'reviewStepOf': 'Step {current} of {total}',
+      'selectARatingToContinue': 'Tap a star to rate this store',
+      'ratingPoor': 'Poor',
+      'ratingFair': 'Fair',
+      'ratingGood': 'Good',
+      'ratingVeryGood': 'Very good',
+      'ratingExcellent': 'Excellent',
+      'ratingStarsLabel': '{count} of 5 stars',
+      'editYourReview': 'Edit your review',
+      'editingExistingReview':
+          'You have already reviewed this store. Submitting will update your existing review.',
+      'reviewUpdated': 'Your review was updated',
+      'youCannotReviewYourOwnStore': 'You cannot review your own store',
+      'reviewTooLong': 'Reviews are limited to {max} characters',
+      'likePost': 'Like',
+      'unlikePost': 'Unlike',
+      'sharePost': 'Share',
+      'checkOutThisPost': 'Check out this store on MyAgoraz',
+      'monthlyMovers': 'Monthly movers',
+      'monthlyMoversSubtitle': 'Biggest rank changes since last month',
+      // Shown for the first month after launch, and whenever a category has
+      // too few stores for movement to mean anything. Explains *why* it is
+      // empty — "no data" reads as broken.
+      'monthlyMoversEmpty': 'Movement shows up here once we have a month of '
+          'ranking history to compare.',
+      'monthlyMoversClimbed': 'Up {count}',
+      'monthlyMoversFell': 'Down {count}',
       'customerOrderHistoryHint':
           'Your order history will appear here once you make your first purchase',
       'storeNoOrdersHint':
@@ -882,6 +928,42 @@ class AppLocalizations {
       'notAvailableShort': 'غير متاح',
       'from': 'من: {storeName}',
       'shoppingFeed': 'سوق أجورا',
+      'shoppingFeedGuidance':
+          'أحدث المنشورات من المتاجر المحلية. استكشف المزيد.',
+      'exploreAction': 'استكشف',
+      // 'preview' was missing from the Arabic map, so it rendered empty.
+      'preview': 'معاينة',
+      'reviewStepOf': 'الخطوة {current} من {total}',
+      'selectARatingToContinue': 'اضغط على نجمة لتقييم هذا المتجر',
+      'ratingPoor': 'ضعيف',
+      'ratingFair': 'مقبول',
+      'ratingGood': 'جيد',
+      'ratingVeryGood': 'جيد جدًا',
+      'ratingExcellent': 'ممتاز',
+      'ratingStarsLabel': '{count} من 5 نجوم',
+      'editYourReview': 'تعديل تقييمك',
+      'editingExistingReview':
+          'لقد قيّمت هذا المتجر من قبل. الإرسال سيحدّث تقييمك الحالي.',
+      'reviewUpdated': 'تم تحديث تقييمك',
+      'youCannotReviewYourOwnStore': 'لا يمكنك تقييم متجرك الخاص',
+      'reviewTooLong': 'الحد الأقصى للتقييم {max} حرف',
+      'outOfStock': 'غير متوفر',
+      'onlyNLeft': 'باقي {count} فقط',
+      'percentOff': 'خصم {percent}%',
+      'addedToCart': 'أُضيف إلى السلة',
+      'addToWishlist': 'حفظ لاحقًا',
+      'removeFromWishlist': 'إزالة من المحفوظات',
+      'wasPrice': 'كان {price}',
+      'likePost': 'إعجاب',
+      'unlikePost': 'إلغاء الإعجاب',
+      'sharePost': 'مشاركة',
+      'checkOutThisPost': 'شاهد هذا المتجر على أجورا',
+      'monthlyMovers': 'الأكثر تغيرًا هذا الشهر',
+      'monthlyMoversSubtitle': 'أكبر تغيرات الترتيب منذ الشهر الماضي',
+      'monthlyMoversEmpty':
+          'سيظهر التغير هنا بمجرد توفر سجل ترتيب لشهر كامل للمقارنة.',
+      'monthlyMoversClimbed': 'صعود {count}',
+      'monthlyMoversFell': 'هبوط {count}',
       'productDiscovery': 'اكتشاف المنتجات',
       'selectDeliveryLocation': 'اختر موقع التوصيل',
       'selectedLocation': 'الموقع المحدد',
@@ -1570,6 +1652,47 @@ class AppLocalizations {
   String get trackOrder => _translate('trackOrder');
   String get details => _translate('details');
   String get shoppingFeed => _translate('shoppingFeed');
+  String get shoppingFeedGuidance => _translate('shoppingFeedGuidance');
+  String get exploreAction => _translate('exploreAction');
+  String get selectARatingToContinue => _translate('selectARatingToContinue');
+  String get ratingPoor => _translate('ratingPoor');
+  String get ratingFair => _translate('ratingFair');
+  String get ratingGood => _translate('ratingGood');
+  String get ratingVeryGood => _translate('ratingVeryGood');
+  String get ratingExcellent => _translate('ratingExcellent');
+  String get editYourReview => _translate('editYourReview');
+  String get editingExistingReview => _translate('editingExistingReview');
+  String get reviewUpdated => _translate('reviewUpdated');
+  String get youCannotReviewYourOwnStore =>
+      _translate('youCannotReviewYourOwnStore');
+  String reviewStepOf(int current, int total) => _translate('reviewStepOf')
+      .replaceAll('{current}', '$current')
+      .replaceAll('{total}', '$total');
+  String ratingStarsLabel(int count) =>
+      _translate('ratingStarsLabel').replaceAll('{count}', '$count');
+  String reviewTooLong(int max) =>
+      _translate('reviewTooLong').replaceAll('{max}', '$max');
+  String get outOfStock => _translate('outOfStock');
+  String get addedToCart => _translate('addedToCart');
+  String get addToWishlist => _translate('addToWishlist');
+  String get removeFromWishlist => _translate('removeFromWishlist');
+  String onlyNLeft(int count) =>
+      _translate('onlyNLeft').replaceAll('{count}', '$count');
+  String percentOff(int percent) =>
+      _translate('percentOff').replaceAll('{percent}', '$percent');
+  String wasPrice(String price) =>
+      _translate('wasPrice').replaceAll('{price}', price);
+  String get likePost => _translate('likePost');
+  String get unlikePost => _translate('unlikePost');
+  String get sharePost => _translate('sharePost');
+  String get checkOutThisPost => _translate('checkOutThisPost');
+  String get monthlyMovers => _translate('monthlyMovers');
+  String get monthlyMoversSubtitle => _translate('monthlyMoversSubtitle');
+  String get monthlyMoversEmpty => _translate('monthlyMoversEmpty');
+  String monthlyMoversClimbed(int count) =>
+      _translate('monthlyMoversClimbed').replaceAll('{count}', '$count');
+  String monthlyMoversFell(int count) =>
+      _translate('monthlyMoversFell').replaceAll('{count}', '$count');
   String get orders => _translate('orders');
   String get myOrder => _translate('myOrder');
   String get myOrders => _translate('myOrders');

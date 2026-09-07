@@ -18,6 +18,7 @@ import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/mobile_network_helper.dart';
 import '../../../helpers/router.dart';
+import '../../../providers/post_likes_provider.dart';
 import '../../../providers/video_optimization_providers.dart'
     as video_providers;
 import '../../../services/cdn_integration_service.dart';
@@ -30,6 +31,7 @@ import '../../../services/video_prefetch_service.dart';
 import '../../../services/video_state_sync_service.dart';
 import '../../../widgets/video_loading_indicators.dart';
 import '../../../Widgets/spacing.dart';
+import 'post_actions_row.dart';
 
 final videoPlaybackStateProvider =
     StateProvider<VideoPlaybackState?>((ref) => null);
@@ -113,11 +115,45 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
     }
   }
 
+  /// Double-tap means *like*, never unlike — so this calls the idempotent
+  /// `like()` rather than `toggle()`. Double-tapping an already-liked post
+  /// replays the heart flourish and leaves the like in place.
   void _onDoubleTapLike() {
     if (context.mounted) setState(() => _showHeart = true);
     Future.delayed(const Duration(milliseconds: 800), () {
       if (context.mounted) setState(() => _showHeart = false);
     });
+    _handleLikeResult(
+      ref.read(postLikesProvider.notifier).like(widget.post.id),
+    );
+  }
+
+  /// Tap-the-heart action.
+  void _toggleLike() {
+    _handleLikeResult(
+      ref.read(postLikesProvider.notifier).toggle(widget.post.id),
+    );
+  }
+
+  Future<void> _handleLikeResult(Future<LikeAttempt> pending) async {
+    final result = await pending;
+    if (!mounted) return;
+    switch (result) {
+      case LikeAttempt.requiresSignIn:
+        // Consistent with the rest of the app: send the user to sign in
+        // rather than failing silently on an RLS rejection.
+        context.push('/SignInPage');
+      case LikeAttempt.failed:
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(ref.l((l) => l.somethingWentWrong)),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      case LikeAttempt.applied:
+      case LikeAttempt.unchanged:
+        break;
+    }
   }
 
   void _navigateToReelScreen() {
@@ -556,29 +592,9 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
                                   children: [
                                     // Left side stats
                                     Flexible(
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(Icons.favorite_border_rounded,
-                                              size: 20,
-                                              color: Colors.grey[600]),
-                                          const SizedBox(width: 8),
-                                          Text('0',
-                                              style: TextStyle(
-                                                  color: Colors.grey[600])),
-                                          const SizedBox(width: 16),
-                                          Icon(Icons.comment_outlined,
-                                              size: 20,
-                                              color: Colors.grey[600]),
-                                          const SizedBox(width: 8),
-                                          Text('0',
-                                              style: TextStyle(
-                                                  color: Colors.grey[600])),
-                                          const SizedBox(width: 16),
-                                          Icon(Icons.share_rounded,
-                                              size: 20,
-                                              color: Colors.grey[600]),
-                                        ],
+                                      child: PostActionsRow(
+                                        post: widget.post,
+                                        onLike: _toggleLike,
                                       ),
                                     ),
                                     // Right side - Cache Status Indicator (for debugging)
@@ -1435,9 +1451,24 @@ class _EnhancedReelsFeedScreenState
                           c?.setVolume(!isMuted ? 0.0 : 1.0);
                         });
                       },
-                      onLike: () {
-                        // Handle like functionality
-                        // Liked post: ${post.postId}
+                      // Same notifier the scrolling feed card uses, so a like
+                      // made here is already applied when the user scrolls
+                      // back to the card (and vice versa).
+                      onLike: () async {
+                        final result = await ref
+                            .read(postLikesProvider.notifier)
+                            .toggle(post.id);
+                        if (!context.mounted) return;
+                        if (result == LikeAttempt.requiresSignIn) {
+                          context.push('/SignInPage');
+                        } else if (result == LikeAttempt.failed) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content:
+                                  Text(ref.l((l) => l.somethingWentWrong)),
+                            ),
+                          );
+                        }
                       },
                       onComment: () {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -1447,13 +1478,7 @@ class _EnhancedReelsFeedScreenState
                                       'Comments coming soon')),
                         );
                       },
-                      onShare: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                              content: Text(ref.l((l) => l.shareComingSoon) ??
-                                  'Share coming soon')),
-                        );
-                      },
+                      onShare: () => sharePost(context, ref, post),
                       onPlayPauseToggle: () {
                         final isPaused =
                             ref.read(video_providers.videoPausedProvider);
@@ -1736,7 +1761,11 @@ class _EnhancedReelItemState extends ConsumerState<EnhancedReelItem>
   late Animation<double> muteScaleAnimation;
   late Animation<double> playPauseScaleAnimation;
 
-  bool isLiked = false; // Local like state
+  /// Liked state is read from `postLikesProvider`, never held locally — the
+  /// same post is also rendered by the scrolling feed card, and a local flag
+  /// here would let the two surfaces disagree about the same post.
+  bool get isLiked =>
+      ref.watch(postLikesProvider.select((s) => s.isLiked(widget.post.id)));
 
   @override
   void initState() {
@@ -1888,9 +1917,8 @@ class _EnhancedReelItemState extends ConsumerState<EnhancedReelItem>
                         ? Theme.of(context).colorScheme.error
                         : Theme.of(context).colorScheme.onSurface,
                     onTap: () {
-                      setState(() {
-                        isLiked = !isLiked;
-                      });
+                      // No local setState: the provider owns liked state and
+                      // rebuilds this widget when it changes.
                       widget.onLike();
                       likeAnimationController.forward().then((_) {
                         likeAnimationController.reverse();
@@ -2119,7 +2147,7 @@ class VideoProgressBar extends StatelessWidget {
 }
 
 /// Full-screen image viewer with zoom and pan capabilities
-class ImageFullScreenViewer extends StatefulWidget {
+class ImageFullScreenViewer extends ConsumerStatefulWidget {
   final String imageUrl;
   final ShoppingFeedModel post;
 
@@ -2130,10 +2158,10 @@ class ImageFullScreenViewer extends StatefulWidget {
   });
 
   @override
-  State<ImageFullScreenViewer> createState() => _ImageFullScreenViewerState();
+  ConsumerState<ImageFullScreenViewer> createState() => _ImageFullScreenViewerState();
 }
 
-class _ImageFullScreenViewerState extends State<ImageFullScreenViewer> {
+class _ImageFullScreenViewerState extends ConsumerState<ImageFullScreenViewer> {
   final TransformationController transformationController =
       TransformationController();
   bool showControls = true;
@@ -2339,23 +2367,39 @@ class _ImageFullScreenViewerState extends State<ImageFullScreenViewer> {
                 ),
                 child: Row(
                   children: [
-                    IconButton(
-                      onPressed: () {
-                        // Like functionality
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                              content: Text(
-                                  LocalizationHelper.getStringForLanguage(
-                                      ui.PlatformDispatcher.instance.locale
-                                          .languageCode,
-                                      (l) => l.liked))),
-                        );
-                      },
-                      icon: const Icon(
-                        Icons.favorite_border,
-                        color: Colors.white,
-                      ),
-                    ),
+                    // Same notifier as the feed card and the reel, so this
+                    // full-screen view can never contradict them.
+                    // Consumer, not Builder: a nested Builder builds in its own
+                    // element scope, so watching the enclosing ConsumerState's
+                    // `ref` there is out of scope. Consumer supplies its own.
+                    Consumer(builder: (context, ref, _) {
+                      final liked = ref.watch(postLikesProvider
+                          .select((s) => s.isLiked(widget.post.id)));
+                      return IconButton(
+                        onPressed: () async {
+                          final result = await ref
+                              .read(postLikesProvider.notifier)
+                              .toggle(widget.post.id);
+                          if (!context.mounted) return;
+                          if (result == LikeAttempt.requiresSignIn) {
+                            context.push('/SignInPage');
+                          } else if (result == LikeAttempt.failed) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content:
+                                    Text(ref.l((l) => l.somethingWentWrong)),
+                              ),
+                            );
+                          }
+                        },
+                        icon: Icon(
+                          liked
+                              ? Icons.favorite
+                              : Icons.favorite_border,
+                          color: liked ? const Color(0xFFE53935) : Colors.white,
+                        ),
+                      );
+                    }),
                     IconButton(
                       onPressed: () {
                         // Comment functionality
@@ -2374,17 +2418,7 @@ class _ImageFullScreenViewerState extends State<ImageFullScreenViewer> {
                       ),
                     ),
                     IconButton(
-                      onPressed: () {
-                        // Share functionality
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                              content: Text(
-                                  LocalizationHelper.getStringForLanguage(
-                                      ui.PlatformDispatcher.instance.locale
-                                          .languageCode,
-                                      (l) => l.shareComingSoon))),
-                        );
-                      },
+                      onPressed: () => sharePost(context, ref, widget.post),
                       icon: const Icon(
                         Icons.share,
                         color: Colors.white,

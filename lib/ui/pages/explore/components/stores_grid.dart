@@ -60,9 +60,6 @@ class DiscoverStoresGrid extends ConsumerWidget {
           );
         }
 
-        final recommendations =
-            processedStores.take(math.min(6, processedStores.length)).toList();
-
         return LayoutBuilder(
           builder: (context, constraints) {
             final width = constraints.maxWidth;
@@ -70,48 +67,25 @@ class DiscoverStoresGrid extends ConsumerWidget {
                 ? 4
                 : width >= 980
                     ? 3
-                    : width >= 620     ? 2
+                    : width >= 620
+                        ? 2
                         : 1;
             final compact = width < 420;
-            final cardHeight = width >= 980
-              ? 130.0
-              : (compact ? 110.0 : 120.0);
-            final recommendationHeight = compact ? 122.0 : 132.0;
+            final cardHeight = width >= 980 ? 112.0 : (compact ? 98.0 : 104.0);
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
+                // The "Recommended" shelf used to sit here showing the same
+                // stores as the ranked street above it, in a second card
+                // style. One street of shopfronts, then the full list.
                 _SectionText(
-                  title: hasLocation
-                      ? 'Recommended'
-                      : category == 'All'
-                          ? 'Recommended'
-                          : 'Top in $category',
+                  title: category == 'All'
+                      ? 'Every store'
+                      : 'Every store in $category',
                   subtitle: compact
-                      ? 'Quick picks.'
-                      : 'Quick picks worth opening first.',
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  height: recommendationHeight,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: recommendations.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 14),
-                    itemBuilder: (context, index) {
-                      return _QuickPickCard(store: recommendations[index]);
-                    },
-                  ),
-                ),
-                const SizedBox(height: 24),
-                _SectionText(
-                  title:
-                      category == 'All' ? 'Browse stores' : 'Browse $category',
-                  subtitle: compact
-                      ? 'Simple store cards.'
-                      : 'Compare the essentials at a glance.',
+                      ? 'The full list.'
+                      : 'Everything on the street, not just the ranked ones.',
                 ),
                 const SizedBox(height: 12),
                 GridView.builder(
@@ -121,8 +95,8 @@ class DiscoverStoresGrid extends ConsumerWidget {
                   itemCount: processedStores.length,
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: crossAxisCount,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
                     mainAxisExtent: cardHeight,
                   ),
                   itemBuilder: (context, index) {
@@ -301,103 +275,6 @@ int _compareByRating(_ProcessedStore a, _ProcessedStore b) {
   return a.name.compareTo(b.name);
 }
 
-class _QuickPickCard extends StatelessWidget {
-  final _ProcessedStore store;
-
-  const _QuickPickCard({
-    required this.store,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final compact = MediaQuery.of(context).size.width < 420;
-    final isLight = Theme.of(context).brightness == Brightness.light;
-    final accent = store.ranking != null
-        ? _rankAccent(store.ranking!.currentRank)
-        : Theme.of(context).colorScheme.primary;
-    final score = _storeScoreLabel(store.ranking?.rankingScore);
-    final meta = _quickPickMeta(store);
-    final imageSize = compact ? 64.0 : 70.0;
-
-    return SizedBox(
-      width: compact ? 240 : 270,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => _openStore(context, store.profileId),
-        child: Container(
-          padding: EdgeInsets.all(compact ? 10 : 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            color: isLight
-                ? Theme.of(context)
-                    .colorScheme
-                    .surfaceContainerLow
-                    .withOpacity(0.98)
-                : Theme.of(context).colorScheme.surface.withOpacity(0.96),
-            border: Border.all(
-              color: accent.withOpacity(isLight ? 0.24 : 0.18),
-            ),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: Theme.of(context)
-                    .shadowColor
-                    .withOpacity(isLight ? 0.06 : 0.12),
-                blurRadius: isLight ? 10 : 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Row(
-            children: <Widget>[
-              _DiscoveryLogo(
-                imageUrl: store.imageUrl,
-                size: imageSize,
-                rank: store.ranking?.currentRank,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    Text(
-                      store.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w900,
-                          ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      meta,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurface
-                                .withOpacity(isLight ? 0.78 : 0.68),
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                    const SizedBox(height: 6),
-                    _StoreMiniPill(
-                      label: score,
-                      accent: accent,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _DiscoveryStoreCard extends ConsumerWidget {
   final _ProcessedStore store;
 
@@ -416,29 +293,23 @@ class _DiscoveryStoreCard extends ConsumerWidget {
         ? _rankAccent(store.ranking!.currentRank)
         : colorScheme.primary;
 
-    final imageSize = compact ? 74.0 : 80.0;
+    // The logo fills the card height minus its padding, instead of floating
+    // small inside it: 98-20 compact, 104-24 elsewhere.
+    final imageSize = compact ? 74.0 : 78.0;
 
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        color: colorScheme.surface.withOpacity(0.95),
+        borderRadius: BorderRadius.circular(16),
+        color: colorScheme.surface,
+        // Elevation is declared once: a hairline border, no shadow.
         border: Border.all(
-          color: colorScheme.outline.withOpacity(isLight ? 0.12 : 0.06),
+          color: colorScheme.outlineVariant.withOpacity(isLight ? 0.9 : 0.4),
         ),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: Theme.of(context)
-                .shadowColor
-                .withOpacity(isLight ? 0.08 : 0.12),
-            blurRadius: isLight ? 14 : 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(16),
           onTap: () => _openStore(context, store.profileId),
           child: Padding(
             padding: EdgeInsets.all(compact ? 10 : 12),
@@ -666,7 +537,7 @@ class _StoresLoadingState extends StatelessWidget {
             child: block(
               height: 320,
               width: double.infinity,
-              radius: BorderRadius.circular(28),
+              radius: BorderRadius.circular(16),
             ),
           ),
         ),

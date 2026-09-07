@@ -1,158 +1,61 @@
-import 'package:myagoraz/Models/review.dart';
-import 'package:myagoraz/providers/review_providers.dart';
-import 'package:myagoraz/providers/auth_user_state.dart';
-import 'package:myagoraz/services/supabase/supabase_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
+import 'write_review_sheet.dart';
 
-class ReviewForm extends ConsumerStatefulWidget {
+/// Entry point to the review flow from an embedded reviews list.
+///
+/// This used to be a second, independent review form with its own submit path.
+/// It carried the same defects as the sheet (a rating pre-set to 5, no length
+/// enforcement, `ScaffoldMessenger` touched after an await with no `mounted`
+/// guard) and additionally collected a title that was silently discarded before
+/// reaching the database.
+///
+/// It now opens [WriteReviewSheet], so there is exactly one review submission
+/// path to keep correct. The self-review rule, the one-review-per-store
+/// constraint, and validation all live behind that single flow.
+class ReviewForm extends ConsumerWidget {
   final String storeId;
+
+  /// Retained for source compatibility with existing call sites; the sheet
+  /// resolves the signed-in user itself.
   final String? currentUserId;
+
   const ReviewForm({required this.storeId, this.currentUserId, super.key});
 
   @override
-  ConsumerState<ReviewForm> createState() => _ReviewFormState();
-}
-
-class _ReviewFormState extends ConsumerState<ReviewForm> {
-  final _formKey = GlobalKey<FormState>();
-  int _rating = 5;
-  String? _title;
-  String _text = '';
-
-  bool _submitting = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final authState = ref.watch(authUserStateProvider);
-    final isStoreOwner = authState.valueOrNull?.profile?.role == 'store_owner';
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
-
-    if (isStoreOwner) {
-      return Card(
-        margin: const EdgeInsets.all(12),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              const Icon(Icons.info_outline),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(l.storeOwnersCannotWriteReviews),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+    final theme = Theme.of(context);
 
     return Card(
       margin: const EdgeInsets.all(12),
       child: Padding(
-        padding: const EdgeInsets.all(12.0),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l.writeReview,
-                style:
-                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: <Widget>[
+            Icon(Icons.rate_review_outlined, color: theme.colorScheme.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                l.rateYourExperience,
+                style: theme.textTheme.bodyMedium,
               ),
-              const SizedBox(height: 8),
-              Row(children: [
-                Text(l.ratingLabel),
-                const SizedBox(width: 8),
-                DropdownButton<int>(
-                    value: _rating,
-                    items: List.generate(5, (i) => i + 1)
-                        .map((v) =>
-                            DropdownMenuItem(value: v, child: Text('$v')))
-                        .toList(),
-                    onChanged: (v) => setState(() => _rating = v ?? 5)),
-              ]),
-              TextFormField(
-                  decoration:
-                      InputDecoration(labelText: l.reviewTitleOptional),
-                  onSaved: (v) => _title = v),
-              TextFormField(
-                decoration: InputDecoration(labelText: l.reviewTextLabel),
-                minLines: 2,
-                maxLines: 6,
-                validator: (v) => (v == null || v.trim().length < 5)
-                    ? l.pleaseWriteAtLeastFiveCharacters
-                    : null,
-                onSaved: (v) => _text = v?.trim() ?? '',
+            ),
+            const SizedBox(width: 12),
+            FilledButton(
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                showDragHandle: true,
+                builder: (_) => WriteReviewSheet(storeId: storeId),
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  ElevatedButton(
-                    onPressed: _submitting ? null : _submit,
-                    child: _submitting
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : Text(l.submitReview),
-                  ),
-                ],
-              )
-            ],
-          ),
+              child: Text(l.writeReview),
+            ),
+          ],
         ),
       ),
     );
-  }
-
-  Future _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    _formKey.currentState!.save();
-    final userId = SupabaseClientManager().userId;
-    if (userId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLocalizations.of(context)!.pleaseSignInToSubmitReview,
-          ),
-        ),
-      );
-      return;
-    }
-
-    setState(() => _submitting = true);
-    try {
-      final review = Review(
-        id: '',
-        storeId: widget.storeId,
-        userId: userId,
-        rating: _rating,
-        title: _title,
-        text: _text,
-        isVerified: false,
-      );
-
-      await ref.read(reviewActionProvider.notifier).submitReview(review);
-      _formKey.currentState!.reset();
-      setState(() => _rating = 5);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context)!.reviewSubmitted),
-        ),
-      );
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            AppLocalizations.of(context)!.failedToSubmitReviewMessage('$e'),
-          ),
-        ),
-      );
-    } finally {
-      setState(() => _submitting = false);
-    }
   }
 }

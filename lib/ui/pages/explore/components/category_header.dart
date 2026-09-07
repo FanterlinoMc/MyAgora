@@ -30,30 +30,23 @@ class DiscoverCategoryHeader extends StatelessWidget {
     final narrow = screenWidth < 420;
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 18, 16, 8),
-      padding: EdgeInsets.all(narrow ? 14 : compact ? 16 : 20),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: EdgeInsets.all(narrow
+          ? 12
+          : compact
+              ? 14
+              : 16),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[
-            theme.primaryColor.withOpacity(isLight ? 0.18 : 0.22),
-            theme.secondaryColor.withOpacity(isLight ? 0.12 : 0.14),
-            colorScheme.surface.withOpacity(0.94),
-          ],
-          stops: const <double>[0.0, 0.4, 1.0],
+        borderRadius: BorderRadius.circular(16),
+        // A whisper of the category hue, not a coloured panel.
+        color: Color.alphaBlend(
+          theme.primaryColor.withOpacity(isLight ? 0.05 : 0.08),
+          colorScheme.surface,
         ),
+        // Elevation is declared once: a hairline border, no shadow.
         border: Border.all(
-          color: colorScheme.outline.withOpacity(isLight ? 0.12 : 0.08),
+          color: colorScheme.outlineVariant.withOpacity(isLight ? 0.9 : 0.4),
         ),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: theme.primaryColor.withOpacity(isLight ? 0.08 : 0.1),
-            blurRadius: isLight ? 18 : 28,
-            offset: const Offset(0, 12),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -119,56 +112,50 @@ class DiscoverCategoryHeader extends StatelessWidget {
                 ),
             ],
           ),
+          // Top pick sits inside the header as a divided row. It used to be a
+          // bordered card nested inside this card, which read as two competing
+          // surfaces for one piece of information.
           if (topPick.isNotEmpty) ...<Widget>[
-            SizedBox(height: narrow ? 14 : 18),
-            Container(
-              padding: EdgeInsets.all(narrow ? 12 : 14),
-              decoration: BoxDecoration(
-                color: isLight
-                    ? colorScheme.surface.withOpacity(0.92)
-                    : colorScheme.surfaceContainerHighest.withOpacity(0.32),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: colorScheme.outline.withOpacity(isLight ? 0.12 : 0.08),
+            SizedBox(height: narrow ? 12 : 16),
+            Divider(
+              height: 1,
+              thickness: 1,
+              color:
+                  colorScheme.outlineVariant.withOpacity(isLight ? 0.7 : 0.3),
+            ),
+            SizedBox(height: narrow ? 12 : 14),
+            Row(
+              children: <Widget>[
+                Container(
+                  width: narrow ? 30 : 34,
+                  height: narrow ? 30 : 34,
+                  decoration: BoxDecoration(
+                    color: theme.primaryColor,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  alignment: Alignment.center,
+                  child: const Text(
+                    '#1',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
-              ),
-              child: Row(
-                children: <Widget>[
-                  Container(
-                    width: narrow ? 32 : 36,
-                    height: narrow ? 32 : 36,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: <Color>[
-                          theme.primaryColor.withOpacity(0.92),
-                          theme.secondaryColor.withOpacity(0.92),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    alignment: Alignment.center,
-                    child: const Text(
-                      '#1',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Best first pick: $topPick',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: colorScheme.onSurface,
+                        ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      narrow ? 'Best first pick: $topPick' : 'Best first pick: $topPick',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: colorScheme.onSurface,
-                          ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
         ],
@@ -182,7 +169,8 @@ class DiscoverCategoryHeaderSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.45);
+    final color =
+        Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.45);
 
     Widget block({
       required double height,
@@ -204,7 +192,7 @@ class DiscoverCategoryHeaderSkeleton extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface.withOpacity(0.9),
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: Theme.of(context).colorScheme.outline.withOpacity(0.1),
         ),
@@ -265,8 +253,8 @@ class _HeaderIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: compact ? 46 : 52,
-      height: compact ? 46 : 52,
+      width: compact ? 38 : 42,
+      height: compact ? 38 : 42,
       decoration: BoxDecoration(
         color: theme.primaryColor.withOpacity(0.16),
         borderRadius: BorderRadius.circular(18),
@@ -277,7 +265,7 @@ class _HeaderIcon extends StatelessWidget {
       child: Icon(
         theme.icon,
         color: theme.iconColor,
-        size: compact ? 22 : 24,
+        size: compact ? 19 : 21,
       ),
     );
   }
@@ -375,8 +363,8 @@ class _MetaPill extends StatelessWidget {
     return Container(
       constraints: BoxConstraints(maxWidth: compact ? 220 : 280),
       padding: EdgeInsets.symmetric(
-        horizontal: compact ? 10 : 12,
-        vertical: compact ? 8 : 10,
+        horizontal: compact ? 8 : 10,
+        vertical: compact ? 5 : 6,
       ),
       decoration: BoxDecoration(
         color: tinted
@@ -396,7 +384,7 @@ class _MetaPill extends StatelessWidget {
         children: <Widget>[
           Icon(
             icon,
-            size: 16,
+            size: 14,
             color: tinted ? accent : colorScheme.onSurface.withOpacity(0.72),
           ),
           const SizedBox(width: 8),
@@ -408,7 +396,8 @@ class _MetaPill extends StatelessWidget {
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: tinted
                         ? accent
-                        : colorScheme.onSurface.withOpacity(isLight ? 0.88 : 0.76),
+                        : colorScheme.onSurface
+                            .withOpacity(isLight ? 0.88 : 0.76),
                     fontWeight: FontWeight.w700,
                   ),
             ),

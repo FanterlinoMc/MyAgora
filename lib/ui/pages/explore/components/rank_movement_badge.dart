@@ -1,5 +1,14 @@
 import 'package:flutter/material.dart';
 
+/// UNUSED — no call sites.
+///
+/// The Explore Top-10 renders rank movement with its own inline badge inside
+/// `top_ranks_section.dart` (see `_directionIcon` / the `direction:` argument),
+/// which is driven by a `'up' | 'down' | 'stable'` string rather than the
+/// integer delta this widget takes.
+///
+/// Either adopt this widget in `top_ranks_section.dart` and delete the inline
+/// version, or delete this file — keeping both invites them to drift.
 class RankMovementBadge extends StatelessWidget {
   final int delta; // positive => up, negative => down, 0 => neutral
   const RankMovementBadge({required this.delta, super.key});

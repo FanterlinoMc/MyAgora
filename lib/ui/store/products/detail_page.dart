@@ -222,14 +222,7 @@ class DetailPage extends ConsumerWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Theme.of(context).colorScheme.error,
-                      Theme.of(context).colorScheme.error.withOpacity(0.8),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
+                  color: Theme.of(context).colorScheme.error,
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(

@@ -5,7 +5,48 @@ import 'package:video_player/video_player.dart';
 
 import '../helpers/app_logger.dart';
 import 'enhanced_video_preloader.dart';
+import 'user_interaction_service.dart';
 import 'video_cache_service.dart';
+
+/// Browsers reject `play()` on an audible element until the user has interacted
+/// with the document. Muted playback is always permitted, so autoplay starts
+/// silent on web and is unmuted once a real gesture has been recorded.
+double initialAutoplayVolume(bool autoPlay) {
+  if (!autoPlay) return 0.0;
+  if (kIsWeb && !UserInteractionService().hasUserInteracted) return 0.0;
+  return 1.0;
+}
+
+/// True when [error] is the browser's autoplay-policy rejection rather than a
+/// real playback failure. Chrome renders the apostrophe in "didn't" as U+2019,
+/// so match on stable substrings only.
+bool isAutoplayBlockedError(Object? error) {
+  final text = error?.toString().toLowerCase() ?? '';
+  if (text.isEmpty) return false;
+  return text.contains('notallowederror') ||
+      text.contains('autoplay') ||
+      (text.contains('play()') && text.contains('interact'));
+}
+
+/// Starts playback, swallowing an autoplay-policy rejection.
+///
+/// Returns false only when `play()` throws. Note that on web `play()` does not
+/// throw: `video_player_web` catches the DOMException and re-emits it on the
+/// controller's event stream, so a blocked autoplay surfaces later via
+/// `value.hasError` with code `NotAllowedError` — see the handling in
+/// RobustVideoPlayer._handleVideoError.
+Future<bool> startPlaybackSafely(VideoPlayerController controller) async {
+  try {
+    await controller.play();
+    return true;
+  } catch (e) {
+    if (isAutoplayBlockedError(e)) {
+      AppLogger.debug('Autoplay blocked by browser policy; awaiting gesture');
+      return false;
+    }
+    rethrow;
+  }
+}
 
 /// Optimized video controller manager for reel performance
 class OptimizedVideoControllerManager {
@@ -58,9 +99,9 @@ class OptimizedVideoControllerManager {
       _preloader.removePreloadedController(videoUrl);
 
       // Configure for active use
-      await preloadedController.setVolume(autoPlay ? 1.0 : 0.0);
+      await preloadedController.setVolume(initialAutoplayVolume(autoPlay));
       if (autoPlay) {
-        await preloadedController.play();
+        await startPlaybackSafely(preloadedController);
       }
 
       // Track as active controller
@@ -128,8 +169,8 @@ class OptimizedVideoControllerManager {
       );
       await controller.initialize().timeout(const Duration(seconds: 15));
       await controller.setLooping(looping);
-      await controller.setVolume(autoPlay ? 1.0 : 0.0);
-      if (autoPlay) await controller.play();
+      await controller.setVolume(initialAutoplayVolume(autoPlay));
+      if (autoPlay) await startPlaybackSafely(controller);
       return controller;
     } catch (e) {
       AppLogger.debug('Failed to create transient controller: $e');
@@ -165,10 +206,10 @@ class OptimizedVideoControllerManager {
 
       // Configure controller
       await controller.setLooping(looping);
-      await controller.setVolume(autoPlay ? 1.0 : 0.0);
+      await controller.setVolume(initialAutoplayVolume(autoPlay));
 
       if (autoPlay) {
-        await controller.play();
+        await startPlaybackSafely(controller);
       }
 
       // Track as active controller

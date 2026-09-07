@@ -95,7 +95,11 @@ class Review {
             : <String, num>{},
         title: (m['title'] as String?) ?? '',
         text: (m['text'] ?? m['review'] ?? m['comment'] ?? '') as String,
-        isVerified: (m['isVerified'] ?? false) as bool,
+        // Supabase returns the snake_case column; the camelCase key only
+        // appears on legacy Firestore documents. Reading just `isVerified`
+        // meant this was always false and the "Verified" badge in
+        // review_item.dart could never render.
+        isVerified: (m['is_verified'] ?? m['isVerified'] ?? false) as bool,
         createdAt: (m['created_at'] != null)
             ? DateTime.tryParse(m['created_at'].toString()) ?? DateTime.now()
             : (m['createdAt'] is Timestamp)
@@ -107,9 +111,17 @@ class Review {
             : (m['status'] != null && m['status'] == 'flagged')
                 ? ReviewStatus.flagged
                 : ReviewStatus.visible,
-        sentiment: m['sentiment'] != null
-            ? SentimentResult.fromMap(Map<String, dynamic>.from(m['sentiment']))
-            : null,
+        // Supabase nests this under `metadata`; the top-level key is the
+        // legacy Firestore shape. Checking only the top level meant stored
+        // sentiment was never read back.
+        sentiment: (() {
+          final raw = m['sentiment'] ??
+              (m['metadata'] is Map
+                  ? (m['metadata'] as Map)['sentiment']
+                  : null);
+          if (raw is! Map) return null;
+          return SentimentResult.fromMap(Map<String, dynamic>.from(raw));
+        })(),
         helpfulCount: (() {
           final v = m['helpful_count'] ?? m['helpfulCount'];
           if (v == null) return 0;

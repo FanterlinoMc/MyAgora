@@ -8,7 +8,24 @@ class ProductModel {
   final String name;
   final String description;
   final double price;
+
+  /// Pre-discount price. `0` (the column default) means "no discount" — the
+  /// card only shows a strikethrough when this is strictly greater than
+  /// [price]. Present in the `products` table but previously dropped by this
+  /// model, so the discount could never be displayed.
+  final double originalPrice;
+
   final int quantity;
+
+  /// Seller-maintained stock level. Distinct from [isActive], which is listing
+  /// visibility and is already filtered server-side.
+  final int stockCount;
+
+  /// Seller's "can be bought right now" flag. Do not confuse with [isActive]:
+  /// `toDatabaseMap` historically wrote `is_available` from `isActive`, which
+  /// conflated availability with visibility.
+  final bool isAvailable;
+
   final String category;
   final String productType; // 'DELIVERY' or 'IN_STORE'
   final String? photoUrl;
@@ -29,7 +46,10 @@ class ProductModel {
     required this.name,
     required this.description,
     required this.price,
+    this.originalPrice = 0.0,
     required this.quantity,
+    this.stockCount = 0,
+    this.isAvailable = true,
     required this.category,
     required this.productType,
     this.photoUrl,
@@ -51,7 +71,10 @@ class ProductModel {
     String? name,
     String? description,
     double? price,
+    double? originalPrice,
     int? quantity,
+    int? stockCount,
+    bool? isAvailable,
     String? category,
     String? productType,
     String? photoUrl,
@@ -72,7 +95,10 @@ class ProductModel {
       name: name ?? this.name,
       description: description ?? this.description,
       price: price ?? this.price,
+      originalPrice: originalPrice ?? this.originalPrice,
       quantity: quantity ?? this.quantity,
+      stockCount: stockCount ?? this.stockCount,
+      isAvailable: isAvailable ?? this.isAvailable,
       category: category ?? this.category,
       productType: productType ?? this.productType,
       photoUrl: photoUrl ?? this.photoUrl,
@@ -98,7 +124,13 @@ class ProductModel {
       'name': name,
       'description': description,
       'price': price,
+      'original_price': originalPrice,
+      'originalPrice': originalPrice, // Alias for legacy UI
       'quantity': quantity,
+      'stock_count': stockCount,
+      'stockCount': stockCount, // Alias for legacy UI
+      'is_available': isAvailable,
+      'isAvailable': isAvailable, // Alias for legacy UI
       'category': category,
       'product_type': productType,
       'productType': productType, // Alias for legacy UI
@@ -137,8 +169,21 @@ class ProductModel {
       'product_type': productType,
       'has_offer': hasOffer,
       'is_active': isActive,
-      'is_available': isActive,
+      // Availability is the seller's own flag; is_active is listing
+      // visibility. Writing one from the other conflated them.
+      'is_available': isAvailable,
     };
+
+    // `original_price` and `stock_count` are deliberately omitted when unset.
+    //
+    // The product form (`lib/Widgets/Froms/product.dart`) builds ProductModel
+    // field-by-field and does not populate either, so they take their `0`
+    // defaults. Writing those unconditionally would zero out a discount or a
+    // stock level on every save — including values set by seed data or an
+    // admin tool. Same "only send fields that carry a value" rule the optional
+    // fields below already follow.
+    if (originalPrice > 0) map['original_price'] = originalPrice;
+    if (stockCount > 0) map['stock_count'] = stockCount;
     // Only include optional fields if they have a value
     if (photoUrl != null && photoUrl!.isNotEmpty) map['photo_url'] = photoUrl;
     if (storeName != null && storeName!.isNotEmpty) map['store_name'] = storeName;
@@ -156,7 +201,14 @@ class ProductModel {
       name: map['name']?.toString() ?? '',
       description: map['description']?.toString() ?? '',
       price: (map['price'] as num?)?.toDouble() ?? 0.0,
+      originalPrice: (map['original_price'] as num?)?.toDouble() ??
+          (map['originalPrice'] as num?)?.toDouble() ??
+          0.0,
       quantity: (map['quantity'] as num?)?.toInt() ?? 0,
+      stockCount: (map['stock_count'] as num?)?.toInt() ??
+          (map['stockCount'] as num?)?.toInt() ??
+          0,
+      isAvailable: map['is_available'] ?? map['isAvailable'] ?? true,
       category: map['category']?.toString() ?? '',
       productType: map['product_type']?.toString() ?? map['productType']?.toString() ?? 'DELIVERY',
       photoUrl: resolveMediaUrl(

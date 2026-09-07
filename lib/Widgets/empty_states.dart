@@ -209,13 +209,9 @@ class EmptyStates {
                 width: 120,
                 height: 120,
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      theme.colorScheme.primary.withOpacity(0.1),
-                      theme.colorScheme.primary.withOpacity(0.02),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                  color: Color.alphaBlend(
+                    theme.colorScheme.primary.withOpacity(0.08),
+                    theme.colorScheme.surface,
                   ),
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(
@@ -551,13 +547,9 @@ class EmptyStates {
                 width: 120,
                 height: 120,
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      theme.colorScheme.primary.withOpacity(0.1),
-                      theme.colorScheme.primary.withOpacity(0.02),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+                  color: Color.alphaBlend(
+                    theme.colorScheme.primary.withOpacity(0.08),
+                    theme.colorScheme.surface,
                   ),
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(

@@ -217,14 +217,7 @@ class _OrderContent extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            cs.primary,
-            Color.lerp(cs.primary, cs.surface, 0.24) ?? cs.primary,
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: cs.primary,
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(

@@ -29,10 +29,50 @@ class ReviewRepository {
         });
   }
 
+  /// This user's existing review of [storeId], or null. Used by the write
+  /// sheet to preload the form so an edit shows what is already there.
+  Future<Map<String, dynamic>?> getUserReviewForStore({
+    required String userId,
+    required String storeId,
+  }) {
+    return _supabaseRepo.getUserReviewForStore(
+      userId: userId,
+      storeId: storeId,
+    );
+  }
+
+  /// Creates the user's review of a store, or updates it if one already exists.
+  ///
+  /// A user may hold only one store review (`reviews_user_store_uniq`), so a
+  /// resubmission is an edit, not a second row — without this, the second
+  /// submit would fail on the unique index with an opaque database error.
   Future addReview(Review review) async {
-    final map = review.toMap();
-    // analyze sentiment before saving
+    // Previously this result was computed and then dropped, so sentiment was
+    // never stored despite the analysis running on every write. It is now
+    // persisted into `reviews.metadata`.
     final sentiment = await SentimentService().analyze(review.text);
+    final sentimentMap = sentiment.toMap();
+
+    final existing = await _supabaseRepo.getUserReviewForStore(
+      userId: review.userId,
+      storeId: review.storeId,
+    );
+
+    if (existing != null) {
+      await _supabaseRepo.updateReview(
+        reviewId: existing['id'].toString(),
+        rating: review.rating.toInt(),
+        comment: review.text,
+        title: review.title,
+        sentiment: sentimentMap,
+        existingMetadata: existing['metadata'] is Map
+            ? Map<String, dynamic>.from(existing['metadata'] as Map)
+            : null,
+      );
+      // Return the row shape callers expect, carrying the real id so the
+      // ReviewCreatedEvent still identifies the right review.
+      return <String, dynamic>{...existing, 'id': existing['id']};
+    }
 
     return _supabaseRepo.createReview(
       reviewId: const Uuid().v4(), // Generate proper UUID
@@ -42,6 +82,8 @@ class ReviewRepository {
       comment: review.text,
       photoUrl: review.photoUrl,
       displayName: review.displayName,
+      title: review.title,
+      sentiment: sentimentMap,
     );
   }
 

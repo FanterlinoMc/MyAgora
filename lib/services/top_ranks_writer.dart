@@ -1,3 +1,23 @@
+// DEAD CODE — NOT ON THE LIVE RANKING PATH. Do not source ranking behaviour
+// from this file.
+//
+// This is the Firestore-era ranking writer. It has no instantiations anywhere
+// in `lib/` (the `TopRanksWriter` mention in `app_config.dart` is a stale
+// comment, not a usage). The live writer is:
+//
+//     lib/services/supabase/realtime/supabase_top_ranks_writer.dart
+//
+// which is what `main.dart` starts and what feeds the Explore Top-10 the app
+// actually renders. Both call the same scorer
+// (`RealtimeRankingService.calculateRankingScore`), so the *formula* here is
+// still accurate — but the surrounding data flow, field names and collection
+// are Firestore and no longer reflect production.
+//
+// Its dependency `TopStoresRepository` is dead for the same reason.
+//
+// Kept for reference during the Firestore -> Supabase migration. Delete once
+// the migration is confirmed complete.
+
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';

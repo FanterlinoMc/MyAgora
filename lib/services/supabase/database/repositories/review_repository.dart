@@ -17,6 +17,8 @@ class ReviewRepository {
     String? comment,
     String? photoUrl,
     String? displayName,
+    String? title,
+    Map<String, dynamic>? sentiment,
   }) async {
     // Validate UUIDs to prevent PGRST202 or 22P02 errors
     if (!_isValidUuid(reviewId)) {
@@ -49,11 +51,18 @@ class ReviewRepository {
         'rating': rating,
         'comment': comment ?? '',
         'photo_url': photoUrl,
+        'title': title?.trim() ?? '',
+        // `is_verified` is deliberately not sent: it is derived by the
+        // `reviews_set_verified` trigger from the user's delivered orders, so
+        // a client cannot claim a verified purchase it does not have.
         'metadata': {
           if (displayName != null && displayName.trim().isNotEmpty)
             'display_name': displayName.trim(),
           if (photoUrl != null && photoUrl.trim().isNotEmpty)
             'photo_url': photoUrl.trim(),
+          // Persisted at write time so the ranking writer can read it instead
+          // of re-analysing every review's text on every scoring pass.
+          if (sentiment != null) 'sentiment': sentiment,
         },
         'created_at': DateTime.now().toIso8601String(),
         'updated_at': DateTime.now().toIso8601String(),
@@ -66,6 +75,35 @@ class ReviewRepository {
     } catch (e) {
       AppLogger.error('Failed to create review: $e');
       rethrow;
+    }
+  }
+
+  /// This user's existing review of [storeId], or null.
+  ///
+  /// A user may hold only one store review (enforced by the
+  /// `reviews_user_store_uniq` index), so the edit flow needs to find it before
+  /// deciding between insert and update.
+  Future<Map<String, dynamic>?> getUserReviewForStore({
+    required String userId,
+    required String storeId,
+  }) async {
+    // Only `storeId` is validated. Gating on `userId` too would return null for
+    // any non-UUID (legacy) user id, and a null here means the write sheet
+    // shows a blank form and then hits the unique index on submit — the user
+    // would retype a review only to get a raw constraint error.
+    if (storeId.isEmpty || !_isValidUuid(storeId) || userId.isEmpty) {
+      return null;
+    }
+    try {
+      final results = await _dbService.select(
+        table: _reviewsTable,
+        filters: {'user_id': userId, 'store_id': storeId},
+        limit: 1,
+      );
+      return results.isEmpty ? null : results.first;
+    } catch (e) {
+      AppLogger.error('Failed to load existing review: $e');
+      return null;
     }
   }
 
@@ -135,12 +173,18 @@ class ReviewRepository {
     }
   }
 
-  /// Update a review
+  /// Update a review.
+  ///
+  /// [existingMetadata] is merged rather than replaced, so rewriting a review
+  /// cannot drop the author's stored display name.
   Future<void> updateReview({
     required String reviewId,
     int? rating,
     String? comment,
     String? photoUrl,
+    String? title,
+    Map<String, dynamic>? sentiment,
+    Map<String, dynamic>? existingMetadata,
   }) async {
     try {
       AppLogger.info('Updating review: $reviewId');
@@ -149,6 +193,12 @@ class ReviewRepository {
         if (rating != null) 'rating': rating,
         if (comment != null) 'comment': comment,
         if (photoUrl != null) 'photo_url': photoUrl,
+        if (title != null) 'title': title.trim(),
+        if (sentiment != null)
+          'metadata': <String, dynamic>{
+            ...?existingMetadata,
+            'sentiment': sentiment,
+          },
         'updated_at': DateTime.now().toIso8601String(),
       };
 

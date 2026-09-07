@@ -3,6 +3,24 @@ import 'dart:math';
 
 import 'package:myagoraz/compat/firestore_adapter.dart';
 
+/// DEAD CODE — only referenced by the equally dead `TopRanksWriter`
+/// (`lib/services/top_ranks_writer.dart`). Reads Firestore; the live ranking
+/// path is Supabase.
+///
+/// Note for anyone reviving the weekly-movers feature: the chain here is closed
+/// and can never produce results as written.
+///
+///   `recomputeAll()` iterates `_cache.keys`
+///     -> `_cache` is only populated by `fetchTopStores()`
+///       -> `fetchTopStores()` has no external callers
+///         -> so the cache is always empty
+///           -> `_maybeRecordSnapshot()` never runs
+///             -> no documents in `ranking_snapshots`
+///               -> `computeWeeklyMovers()` always returns []
+///
+/// Fixing this on Firestore would be wasted work. Week-over-week movers needs
+/// to be built on the Supabase `top_ranks` table, with snapshots written by a
+/// scheduled server-side job rather than by clients.
 class TopStoresRepository {
   final FirebaseFirestore _firestore;
 

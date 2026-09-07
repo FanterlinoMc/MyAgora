@@ -32,14 +32,7 @@ class StoreReviewsOverview extends ConsumerWidget {
             margin: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  cs.surfaceContainerHighest.withOpacity(0.7),
-                  cs.surface.withOpacity(0.96),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+              color: cs.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(24),
               border: Border.all(color: cs.outline.withOpacity(0.12)),
             ),
@@ -81,14 +74,7 @@ class StoreReviewsOverview extends ConsumerWidget {
 
         return Container(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                cs.surfaceContainerHighest.withOpacity(0.55),
-                cs.surface.withOpacity(0.98),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            color: cs.surface,
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
               color: cs.outline.withOpacity(0.12),

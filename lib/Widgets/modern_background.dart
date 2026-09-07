@@ -27,12 +27,7 @@ class ModernInteractiveBackground extends StatelessWidget {
             height: 400,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [
-                  accentColor.withOpacity(0.3),
-                  accentColor.withOpacity(0),
-                ],
-              ),
+              color: accentColor.withOpacity(0.15),
             ),
           ),
         ),
@@ -46,12 +41,7 @@ class ModernInteractiveBackground extends StatelessWidget {
             height: 500,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [
-                  accentColor.withOpacity(0.2),
-                  accentColor.withOpacity(0),
-                ],
-              ),
+              color: accentColor.withOpacity(0.10),
             ),
           ),
         ),
@@ -65,12 +55,7 @@ class ModernInteractiveBackground extends StatelessWidget {
             height: 350,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [
-                  Colors.white.withOpacity(0.05),
-                  Colors.white.withOpacity(0),
-                ],
-              ),
+              color: Colors.white.withOpacity(0.03),
             ),
           ),
         ),

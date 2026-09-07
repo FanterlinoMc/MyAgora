@@ -53,14 +53,7 @@ class _CloudCardState extends State<CloudCard> {
           height: widget.height,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                theme.colorScheme.surface.withOpacity(0.98),
-                theme.colorScheme.surfaceVariant.withOpacity(0.22),
-              ],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            color: theme.colorScheme.surface,
             borderRadius: BorderRadius.circular(AppRadius.card),
             boxShadow: [
               BoxShadow(

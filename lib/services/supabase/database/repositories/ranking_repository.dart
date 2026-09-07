@@ -45,6 +45,74 @@ class RankingRepository {
     }
   }
 
+  /// Records this calendar month's ranking snapshot, if one does not exist yet.
+  ///
+  /// Safe to call from any client, on any platform, in release builds — unlike
+  /// the score writer, which is dev-only because every client running it would
+  /// compete over the same rows. This is idempotent per month and guarded by a
+  /// UNIQUE constraint with ON CONFLICT DO NOTHING, so concurrent callers
+  /// converge to one snapshot. Do not gate it behind
+  /// `AppConfig.enableTopRanksWriter`.
+  ///
+  /// Returns the number of rows written (0 when this month is already
+  /// captured). Never throws: a failed capture must not take down the surface
+  /// that triggered it.
+  /// Set once a capture has been attempted in this session. The RPC is
+  /// idempotent, but it still runs a full INSERT..SELECT over `top_ranks`, and
+  /// the movers provider is `autoDispose.family` — without this guard every
+  /// category switch would re-fire it dozens of times per session.
+  static bool _snapshotAttemptedThisSession = false;
+
+  Future<int> captureMonthlySnapshot() async {
+    if (_snapshotAttemptedThisSession) return 0;
+    _snapshotAttemptedThisSession = true;
+    try {
+      final response = await _dbService.rpc(
+        functionName: 'capture_monthly_ranking_snapshot',
+      );
+      final inserted = response is int
+          ? response
+          : int.tryParse(response?.toString() ?? '') ?? 0;
+      if (inserted > 0) {
+        AppLogger.info('Captured monthly ranking snapshot: $inserted rows');
+      }
+      return inserted;
+    } catch (e) {
+      AppLogger.error('Failed to capture monthly ranking snapshot: $e');
+      return 0;
+    }
+  }
+
+  /// Stores whose rank changed against the most recent prior month's snapshot.
+  ///
+  /// Returns an empty list when there is no baseline month yet, or when the
+  /// category holds too few ranked stores for movement to be informative —
+  /// both are normal states, not errors. Callers should render an explanatory
+  /// empty state rather than treating this as a failure.
+  Future<List<Map<String, dynamic>>> getMonthlyMovers({
+    String category = 'All',
+    int limit = 10,
+  }) async {
+    try {
+      final response = await _dbService.rpc(
+        functionName: 'get_monthly_movers',
+        params: {
+          'p_category': category,
+          'p_limit': limit,
+        },
+      );
+      if (response is List) {
+        return response
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList(growable: false);
+      }
+      return const [];
+    } catch (e) {
+      AppLogger.error('Failed to fetch monthly movers: $e');
+      return const [];
+    }
+  }
+
   /// Create or update ranking entry
   Future<Map<String, dynamic>> upsertRanking({
     required String rankingId,

@@ -49,10 +49,10 @@ class TopRanksSection extends ConsumerWidget {
               topStore: topStore,
               onViewAll: () => _showFullTopTen(context, ranking),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 12),
             TopRankPodiumSection(stores: featured),
             if (rest.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
               Align(
                 alignment: Alignment.centerLeft,
                 child: ConstrainedBox(
@@ -63,7 +63,7 @@ class TopRanksSection extends ConsumerWidget {
                           .colorScheme
                           .surface
                           .withOpacity(0.78),
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: Theme.of(context)
                             .colorScheme
@@ -201,7 +201,7 @@ class TopRankPodiumSection extends StatelessWidget {
         final isBigScreen = width >= 980;
 
         // Unified height and responsive widths
-        final cardHeight = isBigScreen ? 320.0 : (width < 450 ? 300.0 : 310.0);
+        final cardHeight = isBigScreen ? 268.0 : (width < 450 ? 250.0 : 258.0);
 
         return SizedBox(
           height: cardHeight,
@@ -322,7 +322,8 @@ class _TopRankSpecialCardState extends ConsumerState<TopRankSpecialCard> {
                 color: (isLight ? theme.shadowColor : style.shadow).withOpacity(
                   _hovered ? (isLight ? 0.12 : 0.22) : (isLight ? 0.08 : 0.16),
                 ),
-                blurRadius: _hovered ? (isLight ? 18 : 24) : (isLight ? 12 : 18),
+                blurRadius:
+                    _hovered ? (isLight ? 18 : 24) : (isLight ? 12 : 18),
                 offset: Offset(0, _hovered ? 14 : 10),
               ),
             ],
@@ -336,16 +337,11 @@ class _TopRankSpecialCardState extends ConsumerState<TopRankSpecialCard> {
                 padding: EdgeInsets.all(cardPadding),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(16),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: _cardGradientColors(
-                      colorScheme: colorScheme,
-                      style: style,
-                      rank: widget.rank,
-                      isLight: isLight,
-                    ),
-                    stops: const <double>[0.0, 0.55, 1.0],
+                  color: _cardBackgroundColor(
+                    colorScheme: colorScheme,
+                    style: style,
+                    rank: widget.rank,
+                    isLight: isLight,
                   ),
                   border: Border.all(
                     color: style.edge.withOpacity(
@@ -358,7 +354,7 @@ class _TopRankSpecialCardState extends ConsumerState<TopRankSpecialCard> {
                 ),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    minHeight: isVeryNarrow ? 170 : (isCompact ? 188 : 208),
+                    minHeight: isVeryNarrow ? 148 : (isCompact ? 162 : 176),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -484,7 +480,8 @@ class _TopRankSpecialCardState extends ConsumerState<TopRankSpecialCard> {
                               isLight: isLight,
                             ),
                             side: BorderSide(
-                              color: style.edge.withOpacity(isLight ? 0.24 : 0.18),
+                              color:
+                                  style.edge.withOpacity(isLight ? 0.24 : 0.18),
                             ),
                             textStyle: theme.textTheme.labelLarge?.copyWith(
                               fontWeight: FontWeight.w800,
@@ -631,9 +628,7 @@ class RankMedalBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: Color.alphaBlend(
           accent.withOpacity(isLight ? 0.08 : 0.12),
-          isLight
-              ? colorScheme.surface
-              : colorScheme.surfaceContainerHighest,
+          isLight ? colorScheme.surface : colorScheme.surfaceContainerHighest,
         ),
         borderRadius: BorderRadius.circular(5),
         border: Border.all(
@@ -744,31 +739,20 @@ class RankMovementChip extends StatelessWidget {
   }
 }
 
-List<Color> _cardGradientColors({
+/// Solid card background: the rank's accent tinted into the surface, so the
+/// #1 card still reads warmer than the rest without needing a gradient.
+Color _cardBackgroundColor({
   required ColorScheme colorScheme,
   required _RankStyle style,
   required int rank,
   required bool isLight,
 }) {
-  if (isLight) {
-    return <Color>[
-      Color.alphaBlend(
-        style.edge.withOpacity(rank == 1 ? 0.07 : 0.04),
-        colorScheme.surface,
-      ),
-      colorScheme.surface.withOpacity(0.995),
-      colorScheme.surfaceContainerLow.withOpacity(0.98),
-    ];
-  }
-
-  return <Color>[
-    Color.alphaBlend(
-      style.edge.withOpacity(rank == 1 ? 0.12 : 0.08),
-      colorScheme.surface,
+  return Color.alphaBlend(
+    style.edge.withOpacity(
+      isLight ? (rank == 1 ? 0.07 : 0.04) : (rank == 1 ? 0.12 : 0.08),
     ),
-    colorScheme.surface.withOpacity(0.98),
-    colorScheme.surfaceContainerHigh.withOpacity(0.96),
-  ];
+    colorScheme.surface,
+  );
 }
 
 Color _buttonBackground({
@@ -973,10 +957,9 @@ class _MetricChip extends StatelessWidget {
           Icon(
             icon,
             size: dense ? 12 : 14,
-            color:
-                emphasized
-                    ? accent
-                    : colorScheme.onSurface.withOpacity(isLight ? 0.84 : 0.72),
+            color: emphasized
+                ? accent
+                : colorScheme.onSurface.withOpacity(isLight ? 0.84 : 0.72),
           ),
           SizedBox(width: dense ? 4 : 6),
           Flexible(
@@ -1112,7 +1095,7 @@ class _CompactRankTile extends StatelessWidget {
     final accent = _rankAccent(rank);
 
     return InkWell(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(16),
       onTap: () => _openStore(context, store.profileId),
       child: Padding(
         padding: EdgeInsets.symmetric(
@@ -1224,7 +1207,7 @@ class _ExpandedRankCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface.withOpacity(0.96),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: Theme.of(context).colorScheme.outline.withOpacity(0.14),
         ),
@@ -1233,15 +1216,10 @@ class _ExpandedRankCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Container(
-            width: 44,
-            height: 44,
+            width: 38,
+            height: 38,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: <Color>[
-                  _rankAccent(rank).withOpacity(0.94),
-                  _rankAccent(rank).withOpacity(0.7),
-                ],
-              ),
+              color: _rankAccent(rank),
               borderRadius: BorderRadius.circular(14),
             ),
             alignment: Alignment.center,
@@ -1502,8 +1480,8 @@ class _CompactRankBadge extends StatelessWidget {
     final accent = _rankAccent(rank);
 
     return Container(
-      width: 48,
-      height: 48,
+      width: 40,
+      height: 40,
       decoration: BoxDecoration(
         color: accent.withOpacity(rank <= 3 ? 0.18 : 0.12),
         borderRadius: BorderRadius.circular(14),

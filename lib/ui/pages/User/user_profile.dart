@@ -524,14 +524,7 @@ class _ActionButtonState extends State<_ActionButton>
                   height:
                       ResponsiveHelper.responsiveValue(widget.context, 60, 60),
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        widget.color.withOpacity(0.1),
-                        widget.color.withOpacity(0.2),
-                      ],
-                    ),
+                    color: widget.color.withOpacity(0.15),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: widget.color.withOpacity(0.2),

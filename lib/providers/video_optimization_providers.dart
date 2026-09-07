@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -46,8 +47,12 @@ final currentVideoIndexProvider = StateProvider<int>((ref) => 0);
 final videoPlaybackStateProvider =
     StateProvider<VideoPlaybackState?>((ref) => null);
 
-/// Video mute state provider
-final isMutedProvider = StateProvider<bool>((ref) => false);
+/// Video mute state provider.
+///
+/// Web starts muted: browsers only allow autoplay on silent media, so feed
+/// videos must begin silent for playback to start at all. The mute toggle is
+/// itself a user gesture, so tapping it both unmutes and unblocks audio.
+final isMutedProvider = StateProvider<bool>((ref) => kIsWeb);
 
 /// Video pause state provider
 final videoPausedProvider = StateProvider<bool>((ref) => false);

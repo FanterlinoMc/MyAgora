@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -34,7 +35,9 @@ final videoPlaybackStateProvider =
 
 // State management for video player
 final currentVideoIndexProvider = StateProvider<int>((ref) => 0);
-final isMutedProvider = StateProvider<bool>((ref) => false);
+/// Starts muted on web so autoplay is permitted by the browser; the mute
+/// toggle is a user gesture, so tapping it also unblocks audio.
+final isMutedProvider = StateProvider<bool>((ref) => kIsWeb);
 final likedPostsProvider =
     StateNotifierProvider<LikedPostsNotifier, Set<String>>(
         (ref) => LikedPostsNotifier());

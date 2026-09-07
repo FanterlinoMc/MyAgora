@@ -128,19 +128,16 @@ class ShoppingFeedManager extends ChangeNotifier {
     }
   }
 
-  Future<bool> likePost(String postId) async {
-    final userId = _supabase.userId;
-    if (userId == null) return false;
-
-    try {
-      AppLogger.debug('Liking post: $postId');
-      await _feedRepo.likePost(postId, userId);
-      return true;
-    } catch (e) {
-      AppLogger.error('Failed to like post: $e');
-      return false;
-    }
-  }
+  // `likePost` was removed on 2026-09-07 along with the repository method it
+  // wrapped. It bumped `posts.likes_count` directly without writing the `likes`
+  // table, so a "like" could not be attributed to a user, undone, or counted
+  // accurately.
+  //
+  // Use `postLikesProvider` (`lib/providers/post_likes_provider.dart`). It
+  // writes the `likes` table via `LikeRepository`, holds optimistic state, and
+  // `posts.likes_count` is kept in step by a database trigger.
+  //
+  // This had no callers outside its own class when it was removed.
 }
 
 

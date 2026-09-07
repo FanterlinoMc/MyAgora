@@ -51,26 +51,14 @@ class ShoppingFeedRepository {
     }
   }
 
-  /// Like a post
-  Future<void> likePost(String postId, String userId) async {
-    try {
-      // In a real app, this would use a 'likes' table
-      // For now, we increment the likes_count on the post
-      final post = await _getPostData(postId);
-      if (post == null) return;
-
-      final currentLikes = post['likes_count'] as int? ?? 0;
-      
-      await _dbService.update(
-        table: _postsTable,
-        data: {'likes_count': currentLikes + 1},
-        filters: {'id': postId},
-        returnData: false,
-      );
-    } catch (e) {
-      AppLogger.error('Failed to like post: $e');
-    }
-  }
+  // `likePost` was removed on 2026-09-07. It incremented `posts.likes_count`
+  // with a read-modify-write, never decremented, and was disconnected from the
+  // `likes` table — a second source of truth that could only drift.
+  //
+  // Likes now go through `LikeRepository` (which writes the `likes` table), and
+  // `posts.likes_count` is derived by the `likes_sync_post_count` trigger added
+  // in `supabase/migrations/20260907_wire_post_likes.sql`. Use
+  // `postLikesProvider` from the UI.
 
   /// Delete a post
   Future<void> deletePost(String postId) async {

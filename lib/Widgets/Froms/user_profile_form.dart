@@ -318,12 +318,7 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm>
                                             height: 130,
                                             decoration: BoxDecoration(
                                               shape: BoxShape.circle,
-                                              gradient: LinearGradient(
-                                                colors: [
-                                                  cs.primary,
-                                                  cs.secondary,
-                                                ],
-                                              ),
+                                              color: cs.primary,
                                               boxShadow: [
                                                 BoxShadow(
                                                   color: cs.primary

@@ -26,8 +26,15 @@ class AppConfig {
   // Feature Flags
   static bool get enableLogging => !isProduction;
   static bool get enableDebugBanner => isDevelopment;
-  // Enable the in-app TopRanksWriter (for development/testing). Set to
-  // `false` in production to avoid multiple writers running across clients.
+  // Enables the in-app SupabaseTopRanksWriter (development/testing only).
+  // Deliberately false in production: every client running this would be a
+  // competing writer to the shared `top_ranks` table. main.dart also skips it
+  // on web entirely.
+  //
+  // KNOWN GAP: because of the above, nothing writes ranking scores in a
+  // production build — the ranking is only refreshed by developer devices.
+  // The fix is a scheduled server-side job (Supabase edge/cron function) that
+  // owns ranking writes; this flag should stay dev-only regardless.
   static bool get enableTopRanksWriter => isDevelopment;
 
   // Show lightweight ranking debug labels in the UI (storeId, score, updatedAt)

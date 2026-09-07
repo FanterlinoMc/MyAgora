@@ -55,7 +55,6 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
   static const int _maxRetries = 3;
 
   // Web autoplay policy compliance
-  final bool _hasUserInteracted = false;
   bool _needsUserInteraction = false;
 
   final VideoCacheService _cacheService = VideoCacheService();
@@ -148,56 +147,44 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
         throw Exception('Failed to get controller from manager');
       }
 
-      // Sync volume with global state
-      final isMuted = ref.read(video_providers.isMutedProvider);
-      await _controller!.setVolume(isMuted ? 0.0 : 1.0);
-
-      // Add listener before initialization
+      // Add listener before initialization so early errors are observed
       _controller!.addListener(_onVideoPlayerUpdate);
 
-      // Initialize with timeout and retry logic
-      await _controller!.initialize().timeout(
-        const Duration(seconds: 20),
-        onTimeout: () {
-          throw Exception('Video initialization timeout after 20 seconds');
-        },
-      );
+      // The manager hands back controllers that are already initialized
+      // (preloaded or freshly created). Calling initialize() again re-registers
+      // the data source and costs a second network round-trip, so only do it
+      // when the controller really is uninitialized.
+      if (!_controller!.value.isInitialized) {
+        await _controller!.initialize().timeout(
+          const Duration(seconds: 20),
+          onTimeout: () {
+            throw Exception('Video initialization timeout after 20 seconds');
+          },
+        );
+      }
 
       // Configure player settings
       if (widget.looping) {
         _controller!.setLooping(true);
       }
 
+      // Match the global mute state, but stay silent until the browser has seen
+      // a gesture — an audible play() would be rejected outright on web.
+      await _syncVolume();
+
       setState(() {
         _isInitialized = true;
         _isBuffering = false;
       });
 
-      // Auto-play if enabled and user has interacted (web autoplay policy compliance)
+      // Muted autoplay is permitted by every browser, so attempt it directly
+      // and only fall back to a tap-to-play overlay if it is still refused.
       if (widget.autoPlay) {
-        final userInteractionService = UserInteractionService();
-        if (userInteractionService.hasUserInteracted) {
-          try {
-            await _controller!.play();
-          } catch (e) {
-            // If autoplay fails due to browser policy, show play button instead
-            if (mounted &&
-                (e.toString().contains('user didn\'t interact') ||
-                    e.toString().contains('autoplay'))) {
-              setState(() {
-                _needsUserInteraction = true;
-              });
-            } else {
-              rethrow;
-            }
-          }
-        } else {
-          // Show play button for user interaction
-          if (mounted) {
-            setState(() {
-              _needsUserInteraction = true;
-            });
-          }
+        final started = await startPlaybackSafely(_controller!);
+        if (!started && mounted) {
+          setState(() {
+            _needsUserInteraction = true;
+          });
         }
       }
 
@@ -209,22 +196,33 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
     }
   }
 
+  /// Apply the global mute state, keeping the video silent until the browser
+  /// has recorded a user gesture (an audible play() is rejected before that).
+  Future<void> _syncVolume() async {
+    final controller = _controller;
+    if (controller == null) return;
+    final isMuted = ref.read(video_providers.isMutedProvider);
+    final mayBeAudible = !kIsWeb || UserInteractionService().hasUserInteracted;
+    await controller.setVolume(isMuted || !mayBeAudible ? 0.0 : 1.0);
+  }
+
   /// Handle user interaction for web autoplay policy compliance
-  void _handleUserInteraction() {
-    // Mark global user interaction
+  Future<void> _handleUserInteraction() async {
+    // Mark global user interaction — this gesture unblocks audible playback
     UserInteractionService().markUserInteraction();
 
     if (mounted) {
       setState(() {
         _needsUserInteraction = false;
+        _hasError = false;
+        _errorMessage = null;
       });
     }
 
-    // Try to play video after user interaction
+    // Now that a gesture exists, the video may play with sound.
     if (_controller != null && _isInitialized && widget.autoPlay) {
-      _controller!.play().catchError((e) {
-        // Video play error after user interaction: $e
-      });
+      await _syncVolume();
+      await startPlaybackSafely(_controller!);
     }
   }
 
@@ -252,6 +250,25 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
   void _handleVideoError(String errorDescription) {
     if (!mounted) return;
     // Video error: $errorDescription
+
+    // An autoplay-policy rejection is not a playback failure — the video is
+    // fine, the browser just wants a gesture first. Offer tap-to-play instead
+    // of the error card, and do not burn retries on it.
+    if (isAutoplayBlockedError(errorDescription)) {
+      // video_player_web latches this on the controller and never clears it,
+      // so once the user has tapped, ignore the stale error rather than
+      // re-showing the overlay over a video that is now playing.
+      if (UserInteractionService().hasUserInteracted) return;
+      // The listener fires on every tick; only rebuild on the first transition.
+      if (_needsUserInteraction) return;
+      setState(() {
+        _hasError = false;
+        _errorMessage = null;
+        _isBuffering = false;
+        _needsUserInteraction = true;
+      });
+      return;
+    }
 
     // Check for specific FFmpeg demuxer errors
     if (errorDescription.toLowerCase().contains('pipeline_error_read') ||
@@ -290,6 +307,18 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
     // Video error: $error
     if (!mounted) return;
 
+    // Autoplay rejections reach here via the init paths too; they are
+    // recoverable with a tap rather than a retry.
+    if (isAutoplayBlockedError(error)) {
+      setState(() {
+        _hasError = false;
+        _errorMessage = null;
+        _isBuffering = false;
+        _needsUserInteraction = true;
+      });
+      return;
+    }
+
     setState(() {
       _hasError = true;
       _errorMessage = error;
@@ -298,11 +327,15 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
 
     widget.onError?.call(error);
 
-    // Intelligent retry logic with format fallback
-    if (_retryCount < _maxRetries && _shouldRetry(error)) {
+    // Intelligent retry logic with format fallback.
+    // On web the three header strategies are byte-identical retries, so the
+    // 2s + 4s + 6s ladder only delayed the error by 12s. One fast retry instead.
+    final maxRetries = kIsWeb ? 1 : _maxRetries;
+    if (_retryCount < maxRetries && _shouldRetry(error)) {
       _retryCount++;
-      final retryDelay =
-          Duration(seconds: _retryCount * 2); // Exponential backoff
+      final retryDelay = kIsWeb
+          ? const Duration(milliseconds: 400)
+          : Duration(seconds: _retryCount * 2); // Exponential backoff
 
       _retryTimer = Timer(retryDelay, () {
         if (mounted) {
@@ -334,7 +367,9 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
       // Try different strategies based on retry count
       String videoUrl = widget.videoUrl;
 
-      // Strategy: Try with different headers for better compatibility
+      // Strategy: Try with different headers for better compatibility.
+      // video_player_web ignores httpHeaders entirely, so on web these variants
+      // are identical retries — see the shorter backoff in _shouldRetry.
       Map<String, String> headers;
 
       switch (_retryCount) {
@@ -416,8 +451,14 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
       });
 
       // Auto-play if enabled
+      await _syncVolume();
       if (widget.autoPlay) {
-        await _controller!.play();
+        final started = await startPlaybackSafely(_controller!);
+        if (!started && mounted) {
+          setState(() {
+            _needsUserInteraction = true;
+          });
+        }
       }
 
       widget.onControllerReady?.call(_controller!);

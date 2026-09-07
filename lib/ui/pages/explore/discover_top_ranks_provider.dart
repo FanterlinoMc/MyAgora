@@ -1,3 +1,18 @@
+// DEAD CODE — NOT ON THE LIVE RANKING PATH.
+//
+// These providers read the Firestore `top_ranks` collection. Nothing watches
+// them: the Explore Top-10 (`components/top_ranks_section.dart`) uses
+// `rankingStreamProvider` from `lib/providers/realtime_ranking_providers.dart`,
+// which reads Supabase via `rankingRepositoryProvider`.
+//
+// `topRanksReorderProvider` below is doubly inert and worth understanding
+// before anyone revives it: it overwrites `rankingScore` with a positional
+// value (`100 - index`), which would replace earned, review-derived scores with
+// a hand-sorted order. If manual curation is ever wanted, it needs its own
+// field so it cannot silently destroy computed scores.
+//
+// Kept for reference during the Firestore -> Supabase migration.
+
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';

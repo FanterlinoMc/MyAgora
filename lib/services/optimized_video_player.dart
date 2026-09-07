@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 
 import '../helpers/app_logger.dart';
+import '../services/optimized_video_controller_manager.dart'
+    show isAutoplayBlockedError, startPlaybackSafely;
 import '../services/video_prefetch_service.dart';
 
 /// Optimized video player with pre-buffering, adaptive streaming, and network handling
@@ -182,9 +184,9 @@ class _OptimizedVideoPlayerState extends ConsumerState<OptimizedVideoPlayer>
       // Notify parent
       widget.onControllerReady?.call(_controller!);
 
-      // Auto-play if enabled
+      // Auto-play if enabled (already muted above, so browsers permit it)
       if (widget.autoPlay && mounted) {
-        await _controller!.play();
+        await startPlaybackSafely(_controller!);
       }
     } catch (e) {
       _handleError('Failed to initialize video: $e');
@@ -214,6 +216,22 @@ class _OptimizedVideoPlayerState extends ConsumerState<OptimizedVideoPlayer>
   /// Handle errors with retry logic
   void _handleError(String error) {
     AppLogger.debug('Video player error: $error');
+
+    // An autoplay-policy rejection means the video is fine and the browser is
+    // just waiting for a gesture. Leave the frame visible and paused instead of
+    // replacing it with an error card, and don't spend retries on it.
+    if (isAutoplayBlockedError(error)) {
+      // The listener fires on every tick and the error stays latched, so only
+      // rebuild if we were actually showing the error card.
+      if (mounted && _hasError) {
+        setState(() {
+          _hasError = false;
+          _errorMessage = null;
+          _isBuffering = false;
+        });
+      }
+      return;
+    }
 
     setState(() {
       _hasError = true;
