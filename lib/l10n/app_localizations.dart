@@ -725,6 +725,32 @@ class AppLocalizations {
       'rankedSearchTooltip': 'Search stores',
       'rankedFiltersTooltip': 'Sort and filters',
       'rankedKmAway': '{km} km',
+      // Screen 2i — onboarding, role selection.
+      'roleWhichSideTitle': 'Which side of the market are you on?',
+      'roleSwitchLaterBody':
+          'You can switch later. This just decides what you see first.',
+      'roleRunStoreTitle': 'I run a store',
+      'roleRunStoreBody':
+          'Get discovered through the ranking, post to the feed, and run orders end to end.',
+      'roleShopTitle': "I'm here to shop",
+      'roleShopBody':
+          'See the live ranking of local stores, follow the ones you like, order delivery or pick up in store.',
+      'roleContinueLabel': 'Continue',
+      'roleChooseOneHint': 'Choose one to continue.',
+      'roleContinueAsShopper': 'Continue as shopper',
+      'roleContinueAsStore': 'Continue as store owner',
+      'roleNextForShopper':
+          'Next: your name, phone number, and a photo if you want one.',
+      'roleNextForStore':
+          'Next: your business name, where to find you, and opening hours.',
+      'rolePreparingTitle': 'Preparing your account',
+      'rolePreparingBody': 'Checking your saved role before we ask anything.',
+      'roleVerifyFailedTitle': 'We could not check your account yet',
+      'roleVerifyFailedBody':
+          'Retry and we will fetch your profile again. Nothing has been saved.',
+      'roleWelcomeBackTitle': 'Welcome back',
+      'roleWelcomeBackBody': 'You already chose. Taking you there now.',
+      'roleSaveFailedTitle': 'Could not save your choice',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بك في MyAgoraz',
@@ -1481,6 +1507,30 @@ class AppLocalizations {
       'rankedSearchTooltip': 'البحث عن المتاجر',
       'rankedFiltersTooltip': 'الترتيب والتصفية',
       'rankedKmAway': '{km} كم',
+      // Screen 2i — onboarding, role selection.
+      'roleWhichSideTitle': 'في أي جانب من السوق أنت؟',
+      'roleSwitchLaterBody':
+          'يمكنك التبديل لاحقاً. هذا يحدد فقط ما تراه أولاً.',
+      'roleRunStoreTitle': 'أنا صاحب متجر',
+      'roleRunStoreBody':
+          'اظهر للمتسوقين عبر الترتيب، وانشر في الموجز، وأدر طلباتك من أولها إلى آخرها.',
+      'roleShopTitle': 'أنا هنا للتسوق',
+      'roleShopBody':
+          'تابع الترتيب المباشر للمتاجر القريبة، وتابع ما يعجبك منها، واطلب توصيلاً أو استلم من المتجر.',
+      'roleContinueLabel': 'متابعة',
+      'roleChooseOneHint': 'اختر واحداً للمتابعة.',
+      'roleContinueAsShopper': 'المتابعة كمتسوق',
+      'roleContinueAsStore': 'المتابعة كصاحب متجر',
+      'roleNextForShopper': 'التالي: اسمك ورقم هاتفك وصورة إن أردت.',
+      'roleNextForStore': 'التالي: اسم متجرك وموقعه وساعات العمل.',
+      'rolePreparingTitle': 'نجهّز حسابك',
+      'rolePreparingBody': 'نتحقق من دورك المحفوظ قبل أن نسألك أي شيء.',
+      'roleVerifyFailedTitle': 'تعذر التحقق من حسابك حتى الآن',
+      'roleVerifyFailedBody':
+          'أعد المحاولة وسنجلب ملفك مرة أخرى. لم يُحفظ أي شيء.',
+      'roleWelcomeBackTitle': 'أهلاً بعودتك',
+      'roleWelcomeBackBody': 'لقد اخترت من قبل. نأخذك إلى هناك الآن.',
+      'roleSaveFailedTitle': 'تعذر حفظ اختيارك',
     }
   };
 
@@ -2368,6 +2418,27 @@ class AppLocalizations {
   String get rankedBoardUnavailable => _translate('rankedBoardUnavailable');
   String get rankedSearchTooltip => _translate('rankedSearchTooltip');
   String get rankedFiltersTooltip => _translate('rankedFiltersTooltip');
+
+  // Screen 2i — onboarding, role selection.
+  String get roleWhichSideTitle => _translate('roleWhichSideTitle');
+  String get roleSwitchLaterBody => _translate('roleSwitchLaterBody');
+  String get roleRunStoreTitle => _translate('roleRunStoreTitle');
+  String get roleRunStoreBody => _translate('roleRunStoreBody');
+  String get roleShopTitle => _translate('roleShopTitle');
+  String get roleShopBody => _translate('roleShopBody');
+  String get roleContinueLabel => _translate('roleContinueLabel');
+  String get roleChooseOneHint => _translate('roleChooseOneHint');
+  String get roleContinueAsShopper => _translate('roleContinueAsShopper');
+  String get roleContinueAsStore => _translate('roleContinueAsStore');
+  String get roleNextForShopper => _translate('roleNextForShopper');
+  String get roleNextForStore => _translate('roleNextForStore');
+  String get rolePreparingTitle => _translate('rolePreparingTitle');
+  String get rolePreparingBody => _translate('rolePreparingBody');
+  String get roleVerifyFailedTitle => _translate('roleVerifyFailedTitle');
+  String get roleVerifyFailedBody => _translate('roleVerifyFailedBody');
+  String get roleWelcomeBackTitle => _translate('roleWelcomeBackTitle');
+  String get roleWelcomeBackBody => _translate('roleWelcomeBackBody');
+  String get roleSaveFailedTitle => _translate('roleSaveFailedTitle');
 
   String rankedInCity(String city) =>
       _translate('rankedInCity').replaceAll('{city}', city);
