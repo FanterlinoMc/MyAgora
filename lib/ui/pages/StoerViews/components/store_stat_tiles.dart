@@ -37,9 +37,23 @@ class StoreStatTiles extends ConsumerWidget {
     final standing = ref.watch(
       storeRankStandingProvider((storeId: store.id, category: category)),
     );
-    final movement = ref.watch(
-      storeMonthlyMovementProvider((storeId: store.id, category: category)),
-    );
+    final resolved = standing.valueOrNull;
+
+    // Movement is asked of the board the rank actually came from, not of the
+    // store's raw category. A store that is only globally ranked has its
+    // snapshot rows under category 'All'; asking `get_monthly_movers` for
+    // 'Fashion' would return nothing and the arrow would be silently dead on
+    // that path — while the rank beside it said "ranked overall".
+    final delta = resolved == null
+        ? 0
+        : ref
+                .watch(storeMonthlyMovementProvider((
+              storeId: store.id,
+              category: resolved.category ?? 'All',
+            )))
+                .valueOrNull ??
+            0;
+
     final summary = ref.watch(storeReviewSummaryProvider(store.id));
     final distanceKm =
         storeProfileDistanceKm(store, ref.watch(deliveryFeeNotifierProvider));
@@ -53,11 +67,8 @@ class StoreStatTiles extends ConsumerWidget {
           eyebrow: l10n.storeRankEyebrow,
           child: const _ValueSkeleton(),
         )
-      else if (standing.valueOrNull != null)
-        _RankTile(
-          standing: standing.valueOrNull!,
-          delta: movement.valueOrNull ?? 0,
-        ),
+      else if (resolved != null)
+        _RankTile(standing: resolved, delta: delta),
       _ScoreTile(summary: summary),
       if (distanceKm != null)
         _DistanceTile(distanceKm: distanceKm, store: store),

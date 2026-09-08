@@ -8,6 +8,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../Models/store.dart';
 import '../../../../Widgets/design_tokens.dart';
@@ -73,16 +74,16 @@ class StoreProfileCover extends ConsumerWidget {
 
 /// Back, over the cover.
 ///
-/// Only shown when there is something to go back to. A profile opened from a
-/// shared link is the first route in the stack, and a back button that pops
-/// nothing is the decorative control the brief rules out.
+/// Always present, because both of its outcomes are real. Opened from the feed
+/// or the ranked board it pops. Opened from a shared link — the case this
+/// screen exists for — there is nothing beneath it and `/p/:userId` sits
+/// outside the tab shell, so the visitor would otherwise have no way into the
+/// app at all; there it goes home instead.
 class _CoverBackButton extends ConsumerWidget {
   const _CoverBackButton();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!Navigator.of(context).canPop()) return const SizedBox.shrink();
-
     final label = ref.l((l) => l.back);
 
     return Semantics(
@@ -97,7 +98,13 @@ class _CoverBackButton extends ConsumerWidget {
           shape: const CircleBorder(),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: () => Navigator.of(context).maybePop(),
+            onTap: () {
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              } else {
+                context.go('/');
+              }
+            },
             child: const SizedBox(
               width: AgoraTokens.iconButton34,
               height: AgoraTokens.iconButton34,
