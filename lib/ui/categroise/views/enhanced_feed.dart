@@ -295,8 +295,9 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
                             widget.post.storeName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style:
-                                AgoraTokens.title15.copyWith(color: onSurface),
+                            style: ref
+                                .localizedStyle(AgoraTokens.title15)
+                                .copyWith(color: onSurface),
                           ),
                         ),
                         const SizedBox(width: 7),
@@ -308,7 +309,8 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
                         meta,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: AgoraTokens.body125
+                        style: ref
+                            .localizedStyle(AgoraTokens.body125)
                             .copyWith(color: onSurface.withOpacity(0.6)),
                       ),
                   ],
@@ -511,7 +513,7 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AgoraTokens.body125.copyWith(
+                    style: ref.localizedStyle(AgoraTokens.body125).copyWith(
                       color: theme.colorScheme.onSurface.withOpacity(0.6),
                     ),
                   ),
@@ -550,7 +552,7 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
               Text(
                 ref.l((l) => l.youAreOffline),
                 textAlign: TextAlign.center,
-                style: AgoraTokens.body125.copyWith(
+                style: ref.localizedStyle(AgoraTokens.body125).copyWith(
                   color: theme.colorScheme.onSurface.withOpacity(0.6),
                 ),
               ),
@@ -646,7 +648,11 @@ class _ExpandableCaptionState extends ConsumerState<_ExpandableCaption> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final style = AgoraTokens.body135
+    // Localised before it reaches the TextPainter below: measuring the Latin
+    // metrics and then rendering the Arabic ones would make the "more" link
+    // appear on captions that do not overflow, and hide it on ones that do.
+    final style = ref
+        .localizedStyle(AgoraTokens.body135)
         .copyWith(color: theme.colorScheme.onSurface.withOpacity(0.86));
 
     return LayoutBuilder(
@@ -677,7 +683,7 @@ class _ExpandableCaptionState extends ConsumerState<_ExpandableCaption> {
                   padding: const EdgeInsetsDirectional.only(top: 2),
                   child: Text(
                     ref.l((l) => _expanded ? l.captionLess : l.captionMore),
-                    style: AgoraTokens.label12.copyWith(
+                    style: ref.localizedStyle(AgoraTokens.label12).copyWith(
                       color: theme.colorScheme.onSurface.withOpacity(0.55),
                     ),
                   ),

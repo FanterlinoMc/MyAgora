@@ -75,7 +75,8 @@ class _FeedHeader extends ConsumerWidget {
               ref.l((l) => l.navFeed),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AgoraTokens.displayMobile22
+              style: ref
+                  .localizedStyle(AgoraTokens.displayMobile22)
                   .copyWith(color: theme.colorScheme.onSurface),
             ),
           ),
@@ -202,8 +203,22 @@ class _FeedTabs extends ConsumerWidget {
       }
     }
 
+    // Resolved here, not inside `itemBuilder`. `ref.l` watches the language
+    // provider, and `itemBuilder` runs during sliver layout rather than during
+    // build — reading a provider from there is a different lifecycle than
+    // Riverpod expects.
+    final labels = <FeedTab, String>{
+      for (final tab in FeedTab.values) tab: ref.l((l) => labelFor(tab, l)),
+    };
+    final labelStyle = ref.localizedStyle(AgoraTokens.label125);
+
+    // A hard 44 clips the chip once the user's text scale grows; the strip is
+    // a horizontal list, so its cross-axis extent has to be bounded and cannot
+    // simply size to content.
+    final stripHeight = MediaQuery.textScalerOf(context).scale(44);
+
     return SizedBox(
-      height: 44,
+      height: stripHeight,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsetsDirectional.symmetric(
@@ -215,7 +230,8 @@ class _FeedTabs extends ConsumerWidget {
           final tab = FeedTab.values[index];
           return Align(
             child: _TabChip(
-              label: ref.l((l) => labelFor(tab, l)),
+              label: labels[tab]!,
+              labelStyle: labelStyle,
               selected: tab == selected,
               onTap: () => ref.read(feedTabProvider.notifier).state = tab,
             ),
@@ -229,11 +245,13 @@ class _FeedTabs extends ConsumerWidget {
 /// Chip 6×12 r9.
 class _TabChip extends StatelessWidget {
   final String label;
+  final TextStyle labelStyle;
   final bool selected;
   final VoidCallback onTap;
 
   const _TabChip({
     required this.label,
+    required this.labelStyle,
     required this.selected,
     required this.onTap,
   });
@@ -270,7 +288,7 @@ class _TabChip extends StatelessWidget {
             child: Text(
               label,
               maxLines: 1,
-              style: AgoraTokens.label125.copyWith(
+              style: labelStyle.copyWith(
                 color: selected
                     ? theme.colorScheme.onSurface
                     : theme.colorScheme.onSurface.withOpacity(0.6),
@@ -369,7 +387,7 @@ class _FeedList extends ConsumerWidget {
   }
 }
 
-class _FollowingEmpty extends StatelessWidget {
+class _FollowingEmpty extends ConsumerWidget {
   final String message;
   final String actionLabel;
   final VoidCallback onAction;
@@ -381,7 +399,7 @@ class _FollowingEmpty extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
 
     return Center(
@@ -399,9 +417,9 @@ class _FollowingEmpty extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: AgoraTokens.body135.copyWith(
-                color: theme.colorScheme.onSurface.withOpacity(0.65),
-              ),
+              style: ref.localizedStyle(AgoraTokens.body135).copyWith(
+                    color: theme.colorScheme.onSurface.withOpacity(0.65),
+                  ),
             ),
             const SizedBox(height: AgoraTokens.s18),
             SizedBox(

@@ -121,7 +121,9 @@ class _ShopThisPostButton extends ConsumerWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               // Navy on accent, never white: white measures 2.22:1 here.
-              style: AgoraTokens.label125.copyWith(color: AgoraTokens.onAccent),
+              style: ref
+                  .localizedStyle(AgoraTokens.label125)
+                  .copyWith(color: AgoraTokens.onAccent),
             ),
           ),
         ),

@@ -18,16 +18,16 @@ class FollowRepository {
 
   /// Realtime view of one user's follows.
   ///
-  /// Filters client-side after the stream, matching
-  /// `FavoriteRepository.observeFavorites`: `.stream()` in supabase_flutter
-  /// only supports `eq` on the primary key, so a `user_id` filter cannot be
-  /// pushed down here.
+  /// Filtered server-side. `FavoriteRepository.observeFavorites` filters in
+  /// Dart instead, which is only harmless there because `favorites` RLS is
+  /// `USING (auth.uid() = user_id)` and the server has already narrowed the
+  /// rows. `store_follows` is deliberately world-readable so a store can be
+  /// shown a follower count, so an unfiltered stream here would push every
+  /// user's follows to every client.
   Stream<List<Map<String, dynamic>>> observeFollows(String userId) {
     return _dbService.client
         .from(_followsTable)
-        .stream(primaryKey: const ['id']).map(
-      (rows) => rows.where((row) => row['user_id'] == userId).toList(),
-    );
+        .stream(primaryKey: const ['id']).eq('user_id', userId);
   }
 
   /// Store ids this user follows.

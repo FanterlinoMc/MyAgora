@@ -115,14 +115,19 @@ final feedPostsProvider = FutureProvider.autoDispose
 
   switch (tab) {
     case FeedTab.following:
-      final follows = ref.watch(storeFollowsProvider);
+      // Watched through a value key rather than as the whole state.
+      // `StoreFollowsState` has no `==`, so every optimistic override and every
+      // commit is a new instance — watching the object directly would refetch
+      // the feed two or three times per follow tap, plus once more on the
+      // realtime echo, for a set that never changed between them.
+      final followKey = ref.watch(
+        storeFollowsProvider.select(_followSetKey),
+      );
       // Wait for the follow set before querying. Firing on an unhydrated empty
       // set would return "no posts" and then flip to a full feed a moment
       // later, which reads as a bug.
-      if (!follows.isSignedIn || !follows.isHydrated) {
-        return const <ShoppingFeedModel>[];
-      }
-      return repository.getPostsForStores(follows.storeIds.toList());
+      if (followKey == null) return const <ShoppingFeedModel>[];
+      return repository.getPostsForStores(followKey.split(','));
 
     case FeedTab.topRanked:
       final posts = await repository.getFeedPosts();
@@ -134,6 +139,17 @@ final feedPostsProvider = FutureProvider.autoDispose
       return repository.getFeedPosts();
   }
 });
+
+/// A `==`-comparable stand-in for the follow set.
+///
+/// Null while signed out or unhydrated — the two cases where the correct
+/// answer is "do not query yet" rather than "query for nothing". Sorted so a
+/// set that arrives in a different order does not read as a change.
+String? _followSetKey(StoreFollowsState state) {
+  if (!state.isSignedIn || !state.isHydrated) return null;
+  final ids = state.storeIds.toList()..sort();
+  return ids.join(',');
+}
 
 /// Orders posts by their store's rank, best first.
 ///

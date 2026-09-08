@@ -92,7 +92,9 @@ class FollowStoreButton extends ConsumerWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AgoraTokens.label12.copyWith(color: foreground),
+                      style: ref
+                          .localizedStyle(AgoraTokens.label12)
+                          .copyWith(color: foreground),
                     ),
                   ],
                 ],
