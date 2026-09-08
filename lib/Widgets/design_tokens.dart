@@ -50,6 +50,19 @@ class AgoraTokens {
   static const Color navy = Color(0xFF0D2136);
   static const Color accent = Color(0xFF4FB8F0);
 
+  /// The spec's dark page and the panel that sits on it (page 2, "Page /
+  /// surface"). These are the signage surfaces the dark frames were drawn on;
+  /// a screen that follows the theme should use `colorScheme.surface` instead.
+  static const Color pageDark = Color(0xFF0A0E12);
+  static const Color surfaceDark = Color(0xFF121820);
+
+  /// Added for screen 2i: onboarding is drawn on its own canvas, darker than
+  /// [pageDark] ("Background #020817"). It is a fixed signage surface in both
+  /// themes — first run happens before anyone has expressed a theme
+  /// preference, and the spec's first impression is this one. Content on it
+  /// uses the [ink] roles, whose contrast is measured against dark.
+  static const Color onboardingCanvas = Color(0xFF020817);
+
   /// Text/icon colour to place ON [accent].
   ///
   /// White on #4FB8F0 measures 2.22:1 — far below the 4.5:1 body-text bar
@@ -114,6 +127,11 @@ class AgoraTokens {
   // ── Radius ────────────────────────────────────────────────────────────────
   // The spec's radius scale: 5 · 8 · 9 · 11 · 13 · 14 · 16 · 18 · 20, pill 999.
 
+  /// Added for screen 2i: the onboarding progress rail is "100×5 r3". Bars
+  /// carry a radius of about half their height so they read as lozenges, and
+  /// 3 is below the page radius scale for that reason.
+  static const double r3 = 3;
+
   static const double r5 = 5;
   static const double r8 = 8;
   static const double r9 = 9;
@@ -163,6 +181,13 @@ class AgoraTokens {
   /// must hit reliably.
   static const double iconButton34 = 34;
 
+  /// Added for screen 2i: the role card's icon box is "44 r13". It is
+  /// decoration inside a tappable card, not a target of its own.
+  static const double iconBox44 = 44;
+
+  /// Added for screen 2i: the 22px selection check badge on a role card.
+  static const double checkBadge22 = 22;
+
   static const double avatar32 = 32;
   static const double avatar34 = 34;
   static const double avatar38 = 38;
@@ -209,6 +234,11 @@ class AgoraTokens {
   static const double bar6 = 6;
   static const double bar10 = 10;
   static const double bar11 = 11;
+
+  /// Added for screen 2i: the onboarding step rail is "100×5". Width is fixed
+  /// rather than fluid — it is a step counter, not a loading bar, and a rail
+  /// that spans the page reads as progress through a download.
+  static const double onboardingRailWidth = 100;
 
   /// List row vertical padding, on top of a 1px rule (spec page 3).
   static const double listRowPadMin = 11;
@@ -290,6 +320,12 @@ class AgoraTokens {
       TextStyle(fontSize: 12, fontWeight: FontWeight.w600);
   static const TextStyle label115 =
       TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600);
+
+  /// Added for screen 2i: the footnote under a primary action is "11.5/400
+  /// centred". [label115] is the same size at weight 600 — a label, not a
+  /// sentence — and the two are not interchangeable.
+  static const TextStyle footnote115 =
+      TextStyle(fontSize: 11.5, fontWeight: FontWeight.w400, height: 1.5);
 
   /// Eyebrows: caps, weight 700, letter-spacing .1–.16em.
   static const TextStyle eyebrow11 =
