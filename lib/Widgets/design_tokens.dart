@@ -204,6 +204,17 @@ class AgoraTokens {
   static const double heroFrontageWebMin = 216;
   static const double heroFrontageWebMax = 508;
 
+  /// Added for screen 2b: the store profile's cover is "216 h". Kept distinct
+  /// from [heroFrontageMobile] even though both are storefront photography —
+  /// a cover identifies one store at the top of its own page, a frontage is a
+  /// card in a list, and the two sizes move independently.
+  static const double storeCoverMobile = 216;
+
+  /// Added for screen 2b: product grid media is "122 h r14" on mobile. The
+  /// tile's *total* height is deliberately not a token — it depends on how
+  /// tall the name and price render at the active locale and text scale.
+  static const double productMediaMobile = 122;
+
   // ── Controls ──────────────────────────────────────────────────────────────
 
   /// Minimum interactive target. Note this is below Material's 48dp; the spec
@@ -226,6 +237,11 @@ class AgoraTokens {
 
   static const double filterChipHeight = 29;
   static const double bottomNavIcon = 21;
+
+  /// Added for screen 2b: "tab underline 3px". A section switcher marks its
+  /// selection with a rule this thick under the label, not with a filled pill
+  /// — that treatment belongs to the feed's filter chips.
+  static const double tabUnderline = 3;
 
   /// Score and progress bars (spec page 3). The radius is always half the
   /// height, so a bar reads as a lozenge rather than a rectangle.
@@ -282,6 +298,12 @@ class AgoraTokens {
       TextStyle(fontSize: 30, fontWeight: FontWeight.w900, height: 1);
   static const TextStyle numeral24 =
       TextStyle(fontSize: 24, fontWeight: FontWeight.w900, height: 1);
+
+  /// Added for screen 2b: the store profile's stat tiles are "numerals 22/900".
+  /// Same size as [displayMobile22] and not interchangeable with it — that one
+  /// is a page title and sets its leading for a line of prose.
+  static const TextStyle numeral22 =
+      TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1);
   static const TextStyle numeral19 =
       TextStyle(fontSize: 19, fontWeight: FontWeight.w900, height: 1);
   static const TextStyle numeral17 =

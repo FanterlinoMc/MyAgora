@@ -751,6 +751,22 @@ class AppLocalizations {
       'roleWelcomeBackTitle': 'Welcome back',
       'roleWelcomeBackBody': 'You already chose. Taking you there now.',
       'roleSaveFailedTitle': 'Could not save your choice',
+      // Screen 2b — Store profile (cover, stat tiles, action pills, sections).
+      'storeRankEyebrow': 'RANK',
+      'storeScoreEyebrow': 'SCORE',
+      'storeDistanceEyebrow': 'DISTANCE',
+      'storeRankedInLive': 'in {category}, live',
+      'storeRankedOverallLive': 'ranked overall, live',
+      'storeMovedUpThisMonth': 'Up {count} since last month',
+      'storeMovedDownThisMonth': 'Down {count} since last month',
+      'storeServiceDelivery': 'Delivery available',
+      'storeServiceInStore': 'In store only',
+      'storeChatAction': 'Chat',
+      'storeKmUnit': 'km',
+      'storeChatUnavailable': 'Could not open chat right now.',
+      'storeProfileMissingTitle': 'This store is not available',
+      'storeProfileMissingBody':
+          'The link may be out of date, or the store may have been removed.',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بك في MyAgoraz',
@@ -1531,6 +1547,22 @@ class AppLocalizations {
       'roleWelcomeBackTitle': 'أهلاً بعودتك',
       'roleWelcomeBackBody': 'لقد اخترت من قبل. نأخذك إلى هناك الآن.',
       'roleSaveFailedTitle': 'تعذر حفظ اختيارك',
+      // شاشة 2b — ملف المتجر (الغلاف، بطاقات الأرقام، أزرار الإجراءات، الأقسام).
+      'storeRankEyebrow': 'الترتيب',
+      'storeScoreEyebrow': 'التقييم',
+      'storeDistanceEyebrow': 'المسافة',
+      'storeRankedInLive': 'في {category}، مباشر',
+      'storeRankedOverallLive': 'الترتيب العام، مباشر',
+      'storeMovedUpThisMonth': 'صعد {count} عن الشهر الماضي',
+      'storeMovedDownThisMonth': 'نزل {count} عن الشهر الماضي',
+      'storeServiceDelivery': 'التوصيل متاح',
+      'storeServiceInStore': 'في المتجر فقط',
+      'storeChatAction': 'محادثة',
+      'storeKmUnit': 'كم',
+      'storeChatUnavailable': 'تعذر فتح المحادثة الآن.',
+      'storeProfileMissingTitle': 'هذا المتجر غير متاح',
+      'storeProfileMissingBody':
+          'قد يكون الرابط قديماً، أو تمت إزالة المتجر.',
     }
   };
 
@@ -2454,6 +2486,32 @@ class AppLocalizations {
 
   String rankedKmAway(String km) =>
       _translate('rankedKmAway').replaceAll('{km}', km);
+
+  // ── Screen 2b — Store profile ─────────────────────────────────────────────
+
+  String get storeRankEyebrow => _translate('storeRankEyebrow');
+  String get storeScoreEyebrow => _translate('storeScoreEyebrow');
+  String get storeDistanceEyebrow => _translate('storeDistanceEyebrow');
+  String get storeRankedOverallLive => _translate('storeRankedOverallLive');
+  String get storeServiceDelivery => _translate('storeServiceDelivery');
+  String get storeServiceInStore => _translate('storeServiceInStore');
+  String get storeChatAction => _translate('storeChatAction');
+  String get storeKmUnit => _translate('storeKmUnit');
+  String get storeChatUnavailable => _translate('storeChatUnavailable');
+  String get storeProfileMissingTitle => _translate('storeProfileMissingTitle');
+  String get storeProfileMissingBody => _translate('storeProfileMissingBody');
+
+  String storeRankedInLive(String category) =>
+      _translate('storeRankedInLive').replaceAll('{category}', category);
+
+  /// Month-over-month rank movement, spelled out for assistive technology.
+  /// [formattedCount] follows the locale's digits; the badge beside it keeps
+  /// Western numerals, as the spec requires of every rank numeral.
+  String storeMovedThisMonth(int delta, String formattedCount) {
+    return _translate(
+      delta > 0 ? 'storeMovedUpThisMonth' : 'storeMovedDownThisMonth',
+    ).replaceAll('{count}', formattedCount);
+  }
 }
 
 class _AppLocalizationsDelegate
