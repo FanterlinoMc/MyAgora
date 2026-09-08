@@ -4,6 +4,7 @@ import '../services/supabase/database/repositories/user_repository.dart';
 import '../services/supabase/database/repositories/store_repository.dart';
 import '../services/supabase/database/repositories/customer_repository.dart';
 import '../services/supabase/database/repositories/favorite_repository.dart';
+import '../services/supabase/database/repositories/follow_repository.dart';
 import '../services/supabase/storage/storage_service.dart';
 import '../services/supabase/supabase_client.dart';
 import '../Models/user.dart';
@@ -18,6 +19,7 @@ class FirestoreService {
   final _userRepo = UserRepository();
   final _storeRepo = StoreRepository();
   final _favoriteRepo = FavoriteRepository();
+  final _followRepo = FollowRepository();
   final _customerRepo = CustomerRepository();
   final _roleRepo = RoleRepository(Supabase.instance.client);
 
@@ -75,12 +77,23 @@ class FirestoreService {
   }
 
   // Store management
+  /// Follows or unfollows a store.
+  ///
+  /// This was a no-op that only `debugPrint`ed — the follow it claimed to
+  /// perform did not exist anywhere in the backend. It now writes
+  /// `public.store_follows` through [FollowRepository]. New code should use
+  /// `storeFollowsProvider`, which carries optimistic state; this remains for
+  /// legacy callers of the compatibility layer.
   Future<void> toggleStore({
     required String userId,
     required String storeId,
     required bool isFollowing,
   }) async {
-    debugPrint('FirestoreService.toggleStore: $storeId -> $isFollowing');
+    if (isFollowing) {
+      await _followRepo.follow(userId: userId, storeId: storeId);
+    } else {
+      await _followRepo.unfollow(userId: userId, storeId: storeId);
+    }
   }
 
   Future<Map<String, dynamic>?> getUserProfile(String userId) async {

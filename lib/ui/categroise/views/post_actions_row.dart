@@ -1,17 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../Models/shopping_feed_model.dart';
+import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/app_logger.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../providers/post_likes_provider.dart';
 
-/// Like / comment / share controls for a feed post.
+/// The feed post's action row, to spec screen 2a:
+/// heart 24 · share 22 · "Shop this post" CTA at 7×12 r9.
 ///
-/// Used by the scrolling feed card. The reel and the full-screen image viewer
-/// have their own overlay chrome but read the same `postLikesProvider`, so all
-/// three surfaces always agree about a given post.
+/// Only the CTA is filled. The heart and share are bare glyphs — the spec is
+/// explicit that the shopping action is the one thing on the card with weight,
+/// and giving the secondary actions any fill would flatten that.
+///
+/// The decorative comment button that used to sit between the heart and share
+/// is gone. It opened a "coming soon" snackbar and nothing else; the redesign's
+/// rule is that a control which looks live and does nothing is worse than no
+/// control.
 class PostActionsRow extends ConsumerWidget {
   final ShoppingFeedModel post;
   final VoidCallback onLike;
@@ -24,6 +32,8 @@ class PostActionsRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
     // `countFor` falls back to the count already carried on the post row until
     // the notifier has a fresher one, so the first paint shows a real number
     // rather than flashing zero.
@@ -31,44 +41,104 @@ class PostActionsRow extends ConsumerWidget {
     final isLiked = likesState.isLiked(post.id);
     final likeCount = likesState.countFor(post.id, fallback: post.likesCount);
 
-    final baseColor = Colors.grey[600]!;
+    final baseColor = theme.colorScheme.onSurface.withOpacity(0.72);
 
     return Row(
-      mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        _ActionButton(
+        _GlyphButton(
           icon: isLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+          size: AgoraTokens.icon24,
           // Red reads as "liked" on both light and dark backgrounds.
           color: isLiked ? const Color(0xFFE53935) : baseColor,
           label: likeCount > 0 ? '$likeCount' : null,
           tooltip: ref.l((l) => isLiked ? l.unlikePost : l.likePost),
           onTap: onLike,
         ),
-        const SizedBox(width: 16),
-        // Comments are not built. The icon stays for layout continuity with
-        // the reels screen, which already answers with the same message, but
-        // it deliberately shows no count rather than a fabricated zero.
-        _ActionButton(
-          icon: Icons.comment_outlined,
-          color: baseColor,
-          tooltip: ref.l((l) => l.commentsComingSoon),
-          onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(ref.l((l) => l.commentsComingSoon)),
-              behavior: SnackBarBehavior.floating,
-            ),
-          ),
-        ),
-        const SizedBox(width: 16),
-        _ActionButton(
-          icon: Icons.share_rounded,
+        const SizedBox(width: AgoraTokens.s14),
+        _GlyphButton(
+          icon: Icons.ios_share_rounded,
+          size: AgoraTokens.icon22,
           color: baseColor,
           tooltip: ref.l((l) => l.sharePost),
           onTap: () => sharePost(context, ref, post),
         ),
+        // Expanded + trailing Align rather than `Spacer()` + `Flexible`: two
+        // flexible children would split the free space evenly and leave the
+        // CTA floating short of the trailing edge, because the button takes
+        // less than its flex share. This gives it the whole remainder to sit
+        // at the end of, and still lets a long label (Arabic runs about 30%
+        // longer than the English) ellipsize instead of overflowing at 320dp.
+        Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: _ShopThisPostButton(post: post),
+          ),
+        ),
       ],
     );
   }
+}
+
+/// The single filled action on the card.
+///
+/// It routes to the post's **store**, not to a product. `ShoppingFeedModel`
+/// carries no product association and the schema has no post→product tagging,
+/// so there is nothing narrower to open. This is the same target
+/// [sharePost] resolves, which keeps the two consistent: what you share is
+/// what the button opens.
+class _ShopThisPostButton extends ConsumerWidget {
+  final ShoppingFeedModel post;
+
+  const _ShopThisPostButton({required this.post});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final target = _postStoreTarget(post);
+    if (target.isEmpty) {
+      // No store to open. Rendering a dead button would be worse than
+      // rendering none.
+      return const SizedBox.shrink();
+    }
+
+    final label = ref.l((l) => l.shopThisPost);
+
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: AgoraTokens.accent,
+        borderRadius: BorderRadius.circular(AgoraTokens.r9),
+        child: InkWell(
+          onTap: () => context.push('/p/$target'),
+          borderRadius: BorderRadius.circular(AgoraTokens.r9),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: 12,
+              vertical: 7,
+            ),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              // Navy on accent, never white: white measures 2.22:1 here.
+              style: AgoraTokens.label125.copyWith(color: AgoraTokens.onAccent),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The store a post opens onto.
+///
+/// Prefers `storeId` over `userId`: `posts.user_id` is a `users.id` UUID while
+/// `stores.owner_id` is TEXT that may hold a legacy Firebase UID, so the two
+/// are not interchangeable and the author id can fail to resolve on older
+/// stores.
+String _postStoreTarget(ShoppingFeedModel post) {
+  final storeId = post.storeId.trim();
+  return storeId.isNotEmpty ? storeId : post.userId.trim();
 }
 
 /// Shares a feed post. Top-level so all three feed surfaces produce identical
@@ -78,20 +148,12 @@ class PostActionsRow extends ConsumerWidget {
 /// where a recipient lands to see the post in context. A true post deep link
 /// needs a `/post/:id` route added first; linking to one that does not exist
 /// would produce a 404.
-///
-/// Uses `storeId` rather than `userId`: `_resolveProfileStore` tries
-/// `getOwnerStores(id)` and then falls back to `getStoreById(id)`, so a store
-/// id always resolves via the second path. `posts.user_id` is a `users.id`
-/// UUID, while `stores.owner_id` is TEXT that may hold a legacy Firebase UID —
-/// those are not guaranteed to be the same identifier, so sharing the author
-/// id could 404 on older stores.
 Future<void> sharePost(
   BuildContext context,
   WidgetRef ref,
   ShoppingFeedModel post,
 ) async {
-  final targetId =
-      post.storeId.trim().isNotEmpty ? post.storeId.trim() : post.userId.trim();
+  final targetId = _postStoreTarget(post);
   if (targetId.isEmpty) {
     AppLogger.error('Cannot share post ${post.id}: no store or author id');
     if (context.mounted) {
@@ -117,15 +179,19 @@ Future<void> sharePost(
   }
 }
 
-class _ActionButton extends StatelessWidget {
+/// A bare glyph with an optional count. No fill, no border — the spec gives
+/// these no chrome at all.
+class _GlyphButton extends StatelessWidget {
   final IconData icon;
+  final double size;
   final Color color;
   final String? label;
   final String tooltip;
   final VoidCallback onTap;
 
-  const _ActionButton({
+  const _GlyphButton({
     required this.icon,
+    required this.size,
     required this.color,
     required this.tooltip,
     required this.onTap,
@@ -139,18 +205,21 @@ class _ActionButton extends StatelessWidget {
       label: tooltip,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AgoraTokens.r9),
         child: Padding(
-          // Keeps the tap target at the 48dp minimum without visually
-          // enlarging the icons.
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          // Pads the tap target out towards 48dp without visually enlarging
+          // the glyph, which the spec fixes at 24 and 22.
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: 6,
+            vertical: 8,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              Icon(icon, size: 20, color: color),
+              Icon(icon, size: size, color: color),
               if (label != null) ...<Widget>[
                 const SizedBox(width: 6),
-                Text(label!, style: TextStyle(color: color)),
+                Text(label!, style: AgoraTokens.label125.copyWith(color: color)),
               ],
             ],
           ),
