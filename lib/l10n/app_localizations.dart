@@ -358,12 +358,32 @@ class AppLocalizations {
       'tryAgain': 'Try Again',
       //'remove': 'Remove',
       'shoppingFeed': 'Agora Market',
-      // Describes the feed as it actually behaves: a global feed of posts from
-      // all stores. Do not reintroduce "follow stores to see their posts" —
-      // there is no follow feature and the feed is not filtered per user.
+      // Was written when the feed was global and unfiltered. Following is real
+      // as of 2026-09-08 (`store_follows`), but the *default* tab is still the
+      // global feed, so the wording still describes what "For you" shows.
       'shoppingFeedGuidance':
           'The latest posts from local stores. Explore to discover more.',
       'exploreAction': 'Explore',
+      'searchAction': 'Search',
+      // ── Feed, spec screen 2a ────────────────────────────────────────────
+      'feedTabForYou': 'For you',
+      'feedTabFollowing': 'Following',
+      'feedTabTopRanked': 'Top ranked',
+      'followStore': 'Follow',
+      // Button label once the follow exists. Tapping it unfollows, which is
+      // why `unfollowStore` below is its accessibility label rather than its
+      // visible text.
+      'followingStore': 'Following',
+      'unfollowStore': 'Unfollow',
+      'shopThisPost': 'Shop this post',
+      'followingFeedEmpty':
+          'Follow a store and its posts land here. Nothing else changes — following is not the same as saving.',
+      'followingFeedSignedOut':
+          'Sign in to follow stores and give this tab something to show.',
+      // Inline caption affordances. Lowercase and distinct from `more`, which
+      // is a navigation label rendered as "More".
+      'captionMore': 'more',
+      'captionLess': 'less',
       // Was previously only present in the Arabic map, so English callers of
       // `somethingWentWrong` rendered an empty string.
       'somethingWentWrong': 'Something went wrong',
@@ -957,6 +977,21 @@ class AppLocalizations {
       'shoppingFeedGuidance':
           'أحدث المنشورات من المتاجر المحلية. استكشف المزيد.',
       'exploreAction': 'استكشف',
+      'searchAction': 'بحث',
+      // ── Feed, spec screen 2a ────────────────────────────────────────────
+      'feedTabForYou': 'لك',
+      'feedTabFollowing': 'أتابعها',
+      'feedTabTopRanked': 'الأعلى ترتيبًا',
+      'followStore': 'متابعة',
+      'followingStore': 'تتابعه',
+      'unfollowStore': 'إلغاء المتابعة',
+      'shopThisPost': 'تسوّق من هذا المنشور',
+      'followingFeedEmpty':
+          'تابع متجرًا لتظهر منشوراته هنا. المتابعة ليست كالحفظ في المفضلة.',
+      'followingFeedSignedOut':
+          'سجّل الدخول لمتابعة المتاجر وملء هذا التبويب.',
+      'captionMore': 'المزيد',
+      'captionLess': 'أقل',
       // 'preview' was missing from the Arabic map, so it rendered empty.
       'preview': 'معاينة',
       'reviewStepOf': 'الخطوة {current} من {total}',
@@ -1710,6 +1745,25 @@ class AppLocalizations {
   String get shoppingFeed => _translate('shoppingFeed');
   String get shoppingFeedGuidance => _translate('shoppingFeedGuidance');
   String get exploreAction => _translate('exploreAction');
+  String get searchAction => _translate('searchAction');
+
+  // ── Feed, spec screen 2a ──────────────────────────────────────────────────
+  String get feedTabForYou => _translate('feedTabForYou');
+  String get feedTabFollowing => _translate('feedTabFollowing');
+  String get feedTabTopRanked => _translate('feedTabTopRanked');
+  String get followStore => _translate('followStore');
+  String get followingStore => _translate('followingStore');
+  String get unfollowStore => _translate('unfollowStore');
+  String get shopThisPost => _translate('shopThisPost');
+  String get followingFeedEmpty => _translate('followingFeedEmpty');
+  String get followingFeedSignedOut => _translate('followingFeedSignedOut');
+  String get captionMore => _translate('captionMore');
+  String get captionLess => _translate('captionLess');
+
+  // Both keys existed in the en and ar maps with no getter, so nothing could
+  // reach them.
+  String get youAreOffline => _translate('youAreOffline');
+  String get more => _translate('more');
   String get selectARatingToContinue => _translate('selectARatingToContinue');
   String get ratingPoor => _translate('ratingPoor');
   String get ratingFair => _translate('ratingFair');

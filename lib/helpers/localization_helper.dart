@@ -1,5 +1,7 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../Widgets/design_tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/language_provider.dart';
 
@@ -71,4 +73,18 @@ extension LocalizationExtension on WidgetRef {
 
   /// Check if current language is English
   bool get isEnglish => LocalizationHelper.isEnglish(this);
+
+  /// An [AgoraTokens] text style adjusted for the active locale.
+  ///
+  /// The redesign spec sets Arabic 2px smaller with 1.4–1.5 leading
+  /// (`AgoraTokens.arabic`), because Alexandria runs taller than Roboto at the
+  /// same nominal size. Directional insets get RTL *mirroring* right; they do
+  /// nothing for type, so every localised label needs this as well.
+  ///
+  /// Do **not** apply it to rank numerals, prices, or clock values: the spec
+  /// keeps those in Western digits at weight 900 in both languages, and
+  /// shrinking them would break the alignment they share with the Latin
+  /// composition.
+  TextStyle localizedStyle(TextStyle base) =>
+      isArabic ? AgoraTokens.arabic(base) : base;
 }

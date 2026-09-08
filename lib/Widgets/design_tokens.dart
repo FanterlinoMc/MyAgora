@@ -117,6 +117,11 @@ class AgoraTokens {
   static const double r5 = 5;
   static const double r8 = 8;
   static const double r9 = 9;
+
+  /// Added for screen 2a: the feed's header icon buttons are "34 r10". 10 was
+  /// missing from the transcribed scale on pages 2–3.
+  static const double r10 = 10;
+
   static const double r11 = 11;
   static const double r13 = 13;
   static const double r14 = 14;
@@ -145,7 +150,18 @@ class AgoraTokens {
   static const double icon17 = 17;
   static const double icon19 = 19;
   static const double icon21 = 21;
+
+  /// Added for screen 2a: the feed post's share glyph is 22 against a 24 heart.
+  static const double icon22 = 22;
   static const double icon24 = 24;
+
+  /// Square icon-button box in page headers (spec 2a: "icon buttons 34 r10").
+  /// Distinct from [avatar34], which is a circular image of the same size —
+  /// same number, different thing, and they should not be confused at the call
+  /// site. Note this is under Material's 48dp target; header buttons are
+  /// secondary actions, and [primaryButtonMin] still governs anything a user
+  /// must hit reliably.
+  static const double iconButton34 = 34;
 
   static const double avatar32 = 32;
   static const double avatar34 = 34;
@@ -218,6 +234,12 @@ class AgoraTokens {
       TextStyle(fontSize: 30, fontWeight: FontWeight.w900, height: 1.1);
   static const TextStyle displayMobile27 =
       TextStyle(fontSize: 27, fontWeight: FontWeight.w900, height: 1.1);
+
+  /// Added for screen 2a: the mobile page title is "22/900". [title22] is the
+  /// same size at weight 700 — both exist in the spec and they are not
+  /// interchangeable.
+  static const TextStyle displayMobile22 =
+      TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1.15);
 
   /// Numerals, weight 900. Used for rank plates and scores.
   static const TextStyle numeral96 =

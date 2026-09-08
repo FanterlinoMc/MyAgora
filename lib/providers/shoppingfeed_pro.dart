@@ -7,6 +7,7 @@ import '../helpers/app_logger.dart';
 import '../helpers/streams_providers.dart';
 import '../services/supabase/database/repositories/shopping_feed_repository.dart';
 import '../services/supabase/supabase_client.dart';
+import 'feed_providers.dart';
 
 
 class ShoppingFeedManager extends ChangeNotifier {
@@ -111,6 +112,11 @@ class ShoppingFeedManager extends ChangeNotifier {
 
       await _feedRepo.createPost(post);
       _ref.invalidate(getPosts);
+      // The redesigned feed (screen 2a) reads `feedPostsProvider`, not
+      // `getPosts`. Invalidating the family with no argument clears every tab,
+      // which is right: a new post belongs in For you, in Top ranked, and in
+      // Following for anyone who follows the store.
+      _ref.invalidate(feedPostsProvider);
       return true;
     } catch (e) {
       AppLogger.error('Failed to create post: $e');

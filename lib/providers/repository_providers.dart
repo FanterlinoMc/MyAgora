@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/supabase/database/repositories/cart_repository.dart';
 import '../services/supabase/database/repositories/customer_repository.dart';
 import '../services/supabase/database/repositories/favorite_repository.dart';
+import '../services/supabase/database/repositories/follow_repository.dart';
 import '../services/supabase/database/repositories/like_repository.dart';
 import '../services/supabase/database/repositories/menu_repository.dart';
 import '../services/supabase/database/repositories/message_repository.dart';
@@ -66,6 +67,12 @@ final tableRepositoryProvider = Provider((ref) {
 
 final likeRepositoryProvider = Provider((ref) {
   return LikeRepository();
+});
+
+/// Store follows — the subscription behind the feed's "Following" tab.
+/// Distinct from [favoriteRepositoryProvider], which is a private bookmark.
+final followRepositoryProvider = Provider((ref) {
+  return FollowRepository();
 });
 
 final rankingRepositoryProvider = Provider((ref) {

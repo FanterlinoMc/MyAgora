@@ -30,7 +30,10 @@ import '../../../services/video_cache_service.dart';
 import '../../../services/video_prefetch_service.dart';
 import '../../../services/video_state_sync_service.dart';
 import '../../../widgets/video_loading_indicators.dart';
+import '../../../Widgets/design_tokens.dart';
+import '../../../Widgets/follow_store_button.dart';
 import '../../../Widgets/spacing.dart';
+import '../../../Widgets/store_rank_chip.dart';
 import 'post_actions_row.dart';
 
 final videoPlaybackStateProvider =
@@ -44,16 +47,30 @@ class VideoPlaybackState {
       {required this.index, required this.position, required this.isPlaying});
 }
 
-/// Enhanced FeedPost with optimized video loading
+/// A single post in the scrolling feed, to spec screen 2a.
+///
+/// The post is no longer a card. The spec's "media full-bleed at 392h" and
+/// "1px divider inset 18 between posts" are mutually exclusive with a rounded,
+/// inset card: the media has to run edge to edge, and posts are separated by a
+/// rule rather than by a gap between two surfaces. `CloudCard`, the hover
+/// scale, and the debug network/cache chips that used to sit inside it are all
+/// gone.
 class EnhancedFeedPost extends ConsumerStatefulWidget {
   final ShoppingFeedModel post;
   final List<ShoppingFeedModel> allPosts;
   final int currentIndex;
+
+  /// The rule that separates this post from the next one. The last post in a
+  /// list passes false — a trailing rule under the final post divides it from
+  /// nothing.
+  final bool showDivider;
+
   const EnhancedFeedPost(
       {super.key,
       required this.post,
       required this.allPosts,
-      required this.currentIndex});
+      required this.currentIndex,
+      this.showDivider = true});
 
   @override
   ConsumerState<EnhancedFeedPost> createState() => _EnhancedFeedPostState();
@@ -63,19 +80,23 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
     with TickerProviderStateMixin {
   VideoPlayerController? _videoController;
   bool _isVideoVisible = false;
-  bool _isHovered = false;
   bool _showHeart = false;
   String? _videoError;
 
-  @override
-  void initState() {
-    super.initState();
-    // Video initialization is now handled by OptimizedVideoPlayer
-  }
+  /// Set once the controller reports a real duration. Null keeps the duration
+  /// chip off the media rather than showing a placeholder.
+  Duration? _videoDuration;
 
   @override
   void dispose() {
-    // Controller disposal is handled by OptimizedVideoPlayer
+    // The controller itself belongs to RobustVideoPlayer, which disposes it.
+    // Only the duration listener added here is ours to remove — leaving it
+    // attached would fire setState on a dead State.
+    try {
+      _videoController?.removeListener(_syncDuration);
+    } catch (_) {
+      // Already disposed by the player; nothing to detach from.
+    }
     super.dispose();
   }
 
@@ -190,459 +211,318 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
 
   @override
   Widget build(BuildContext context) {
-    final router = ref.read(cacheState);
-    final size = MediaQuery.of(context).size;
-
-    // Performance: Use .select to only rebuild when specific properties change
+    final theme = Theme.of(context);
     final isOnline = ref.watch(video_providers.isOnlineProvider);
-    final networkQuality = ref.watch(video_providers.networkQualityProvider);
 
-    // Handle offline state with proper fallback
-    if (!isOnline) {
-      return _buildOfflineWidget(size);
-    }
+    // Spec 2a: media is full-bleed, so the media block gets no horizontal
+    // padding at all and only the header and body are inset by the page's 18.
+    final mediaHeight = AgoraTokens.isWeb(context)
+        ? AgoraTokens.postMediaWeb
+        : AgoraTokens.postMediaMobile;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // Calculate responsive padding based on screen size
-        final screenWidth = constraints.maxWidth;
-        final isSmallScreen = screenWidth < 600;
-        final isMediumScreen = screenWidth >= 600 && screenWidth < 1200;
-        final isLargeScreen = screenWidth >= 1200;
-
-        // Responsive padding
-        final horizontalPadding = isSmallScreen
-            ? 4.0
-            : isMediumScreen
-                ? 8.0
-                : 12.0;
-        final verticalPadding = isSmallScreen ? 20.0 : 30.0;
-
-        return MouseRegion(
-          onEnter: (_) => setState(() => _isHovered = true),
-          onExit: (_) => setState(() => _isHovered = false),
-          child: AnimatedScale(
-            scale: _isHovered ? 1.01 : 1.0,
-            duration: AppDuration.standard,
-            curve: AppCurves.stateChange,
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: horizontalPadding,
-                vertical: verticalPadding,
+    return RepaintBoundary(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          _buildHeader(theme),
+          if (!_hasMedia)
+            // Text-only post. Offline or not, there is no media box to fill.
+            const SizedBox.shrink()
+          else if (isOnline)
+            _buildMedia(mediaHeight)
+          else
+            _buildOfflinePlaceholder(theme, mediaHeight),
+          _buildBody(theme),
+          if (widget.showDivider)
+            const Padding(
+              padding: EdgeInsetsDirectional.symmetric(
+                horizontal: AgoraTokens.mobilePageInset,
               ),
-              child: RepaintBoundary(
-                child: CloudCard(
-                  height:
-                      null, // Allow content to determine height for better visibility
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Network Status Indicator (for debugging)
-                      if (kDebugMode)
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          margin: const EdgeInsets.only(bottom: 8),
-                          decoration: BoxDecoration(
-                            color: isOnline
-                                ? Colors.green.shade100
-                                : Colors.red.shade100,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                isOnline ? Icons.wifi : Icons.wifi_off,
-                                color: isOnline ? Colors.green : Colors.red,
-                                size: 16,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                isOnline ? networkQuality : 'Offline',
-                                style: TextStyle(
-                                  color: isOnline
-                                      ? Colors.green.shade800
-                                      : Colors.red.shade800,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+              child: Divider(
+                height: AgoraTokens.hairlineWidth,
+                thickness: AgoraTokens.hairlineWidth,
+                color: AgoraTokens.hairline,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
-                      // Store Info Header - Responsive
-                      Padding(
-                        padding: EdgeInsets.all(isSmallScreen ? 8 : 12),
-                        child: Row(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(
-                                  isSmallScreen ? 16 : 18),
-                              child: CachedNetworkImage(
-                                imageUrl: widget.post.storeProfile,
-                                width: isSmallScreen ? 32 : 36,
-                                height: isSmallScreen ? 32 : 36,
-                                fit: BoxFit.cover,
-                                placeholder: (context, url) => Container(
-                                  color: Colors.grey[200],
-                                  child: Icon(Icons.person,
-                                      color: Colors.grey[400], size: 20),
-                                ),
-                                errorWidget: (context, url, error) => Container(
-                                  color: Colors.grey[200],
-                                  child: Icon(Icons.person,
-                                      color: Colors.grey[400], size: 20),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    widget.post.storeName,
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: isSmallScreen ? 14 : 16,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                    maxLines: 1,
-                                  ),
-                                  Text(
-                                    DateFormat('MMM d, y')
-                                        .format(DateTime.now()),
-                                    style: TextStyle(
-                                      color: Colors.grey[600],
-                                      fontSize: isSmallScreen ? 10 : 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            // Network Quality Indicator
-                            // Container(
-                            // padding:
-                            // const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            // decoration: BoxDecoration(
-                            // color: _getNetworkQualityColor(networkQuality),
-                            // borderRadius: BorderRadius.circular(12),
-                            // ),
-                            // child: Text(
-                            // networkQuality.toUpperCase(),
-                            // style: const TextStyle(
-                            // color: Colors.white,
-                            // fontSize: 10,
-                            // fontWeight: FontWeight.bold,
-                            // ),
-                            // ),
-                            // ),
-                          ],
-                        ),
-                      ),
+  // ── Header ─────────────────────────────────────────────────────────────────
 
-                      // Media Content (Video or Image) - Responsive
-                      if (widget.post.postVideo.isNotEmpty)
-                        // Video Content
-                        SizedBox(
-                          width: size.width,
-                          height: size.height * 0.8,
-                          child: RepaintBoundary(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: VisibilityDetector(
-                                key: Key('video_${widget.post.postId}'),
-                                onVisibilityChanged: _onVisibilityChanged,
-                                child: GestureDetector(
-                                  onDoubleTap: _onDoubleTapLike,
-                                  onTap: _navigateToReelScreen,
-                                  child: Stack(
-                                    children: [
-                                      RobustVideoPlayer(
-                                        key: ValueKey(
-                                            'player_${widget.post.postId}'),
-                                        videoUrl: widget.post.postVideo,
-                                        postId: widget.post.postId,
-                                        autoPlay: _isVideoVisible,
-                                        looping: true,
-                                        showControls: true,
-                                        onFullScreenTap: _navigateToReelScreen,
-                                        loadingWidget: VideoLoadingIndicator(
-                                          thumbnailUrl:
-                                              widget.post.postImage.isNotEmpty
-                                                  ? widget.post.postImage
-                                                  : null,
-                                          videoUrl: widget.post.postVideo,
-                                          showThumbnail: true,
-                                          showProgress: true,
-                                        ),
-                                        errorWidget: Container(
-                                          height: size.height * 0.8,
-                                          color: Colors.grey[900],
-                                          child: Center(
-                                            child: Column(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              children: [
-                                                const Icon(
-                                                  Icons.error_outline,
-                                                  color: Colors.white,
-                                                  size: 48,
-                                                ),
-                                                const SizedBox(height: 16),
-                                                const Text(
-                                                  'Video failed to load',
-                                                  style: TextStyle(
-                                                      color: Colors.white),
-                                                ),
-                                                const SizedBox(height: 8),
-                                                Text(
-                                                  _videoError ??
-                                                      'Unknown error',
-                                                  style: const TextStyle(
-                                                      color: Colors.white70,
-                                                      fontSize: 12),
-                                                ),
-                                                const SizedBox(height: 16),
-                                                ElevatedButton(
-                                                  onPressed: () {
-                                                    setState(() {
-                                                      _videoError = null;
-                                                    });
-                                                  },
-                                                  child: const Text('Retry'),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                        onControllerReady: (controller) {
-                                          _videoController = controller;
-                                        },
-                                        onError: (error) {
-                                          if (mounted) {
-                                            setState(() => _videoError = error);
-                                          }
-                                        },
-                                      ),
-                                      if (_showHeart)
-                                        Positioned.fill(
-                                          child: Center(
-                                            child: Lottie.asset(
-                                              'assets/heart_animation.json',
-                                              width: 100,
-                                              height: 100,
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+  /// Avatar 38 · store name with the store's rank chip · follow control.
+  ///
+  /// Exactly one child flexes — the name/meta column. The rank chip and the
+  /// follow button are intrinsically sized: making either of them flexible
+  /// would let them fight the name for space and produce a different, worse
+  /// truncation on every card.
+  Widget _buildHeader(ThemeData theme) {
+    final onSurface = theme.colorScheme.onSurface;
+    final meta = _metaLine();
 
-                      if (widget.post.postImage.isNotEmpty)
-                        // Image Content - Responsive
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s14,
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s10,
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // At the 424 frame the row is 388 wide and everything fits with the
+          // store name ellipsizing. Below roughly 340 the fixed children —
+          // avatar 38, rank chip, labelled follow button — stop fitting at
+          // all, and no amount of ellipsis on the name recovers it. Dropping
+          // the follow button's label there buys back about 60dp and moves the
+          // limit under 280, which is narrower than any phone this ships to.
+          final compactFollow = constraints.maxWidth < 340;
+
+          return Row(
+            children: <Widget>[
+              _buildAvatar(theme),
+              const SizedBox(width: AgoraTokens.s10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
                         Flexible(
-                          child: GestureDetector(
-                            onDoubleTap: _onDoubleTapLike,
-                            onTap: _navigateToImageFullScreen,
-                            child: Stack(
-                              children: [
-                                // Optimized Image Display
-                                Center(
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: ConstrainedBox(
-                                      constraints:
-                                          const BoxConstraints(maxWidth: 600),
-                                      child: AspectRatio(
-                                        aspectRatio: 4 / 5,
-                                        child: CachedNetworkImage(
-                                          imageUrl: widget.post.postImage,
-                                          fit: BoxFit.cover,
-                                          fadeOutDuration:
-                                              const Duration(milliseconds: 300),
-                                          fadeInDuration:
-                                              const Duration(milliseconds: 500),
-                                          placeholder: (context, url) =>
-                                              Container(
-                                            color: Colors.grey[900],
-                                            child: const Center(
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                valueColor:
-                                                    AlwaysStoppedAnimation<
-                                                        Color>(Colors.white24),
-                                              ),
-                                            ),
-                                          ),
-                                          errorWidget: (context, url, error) =>
-                                              Container(
-                                            color: Colors.grey[200],
-                                            child: Center(
-                                              child: Column(
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.center,
-                                                children: [
-                                                  Icon(
-                                                    Icons.broken_image,
-                                                    size: 48,
-                                                    color: Colors.grey[400],
-                                                  ),
-                                                  const SizedBox(height: 16),
-                                                  const Text(
-                                                    'Failed to load image',
-                                                    style: TextStyle(
-                                                      color: Colors.grey,
-                                                      fontSize: 14,
-                                                    ),
-                                                  ),
-                                                  const SizedBox(height: 8),
-                                                  ElevatedButton(
-                                                    onPressed: () {
-                                                      setState(() {});
-                                                    },
-                                                    child: const Text('Retry'),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-
-                                // Heart Animation Overlay
-                                if (_showHeart)
-                                  Center(
-                                    child: Lottie.asset(
-                                      'assets/heart_animation.json',
-                                      width: 100,
-                                      height: 100,
-                                    ),
-                                  ),
-
-                                // Full-screen indicator for images
-                                Positioned(
-                                  top: 10,
-                                  left: 16,
-                                  child: Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withOpacity(0.6),
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.zoom_in,
-                                          color: Colors.white,
-                                          size: 16,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          'Tap to view full size',
-                                          style: TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                          child: Text(
+                            widget.post.storeName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ref
+                                .localizedStyle(AgoraTokens.title15)
+                                .copyWith(color: onSurface),
                           ),
                         ),
-
-                      // Post Content - Responsive
-                      Padding(
-                        padding: EdgeInsets.all(isSmallScreen ? 8 : 12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Post Caption - Responsive text
-                            Text(
-                              widget.post.postContent,
-                              style: TextStyle(
-                                fontSize: isSmallScreen ? 13 : 14,
-                                height: isSmallScreen ? 1.3 : 1.4,
-                              ),
-                              maxLines: isSmallScreen ? 2 : 3,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 12),
-
-                            // Post Stats - Responsive layout
-                            LayoutBuilder(
-                              builder: (context, constraints) {
-                                return Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    // Left side stats
-                                    Flexible(
-                                      child: PostActionsRow(
-                                        post: widget.post,
-                                        onLike: _toggleLike,
-                                      ),
-                                    ),
-                                    // Right side - Cache Status Indicator (for debugging)
-                                    if (kDebugMode)
-                                      Flexible(
-                                        child: Consumer(
-                                          builder: (context, ref, child) {
-                                            final cacheStats = ref.watch(
-                                                video_providers
-                                                    .videoCacheStatsProvider);
-                                            return cacheStats.when(
-                                              data: (stats) => Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        horizontal: 6,
-                                                        vertical: 2),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.blue.shade100,
-                                                  borderRadius:
-                                                      BorderRadius.circular(8),
-                                                ),
-                                                child: Text(
-                                                  'C: ${stats['files'] ?? 0}',
-                                                  style: TextStyle(
-                                                    color: Colors.blue.shade800,
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
-                                                ),
-                                              ),
-                                              loading: () =>
-                                                  const SizedBox.shrink(),
-                                              error: (_, __) =>
-                                                  const SizedBox.shrink(),
-                                            );
-                                          },
-                                        ),
-                                      ),
-                                  ],
-                                );
-                              },
-                            ),
-                          ],
-                        ),
+                        const SizedBox(width: 7),
+                        StoreRankChip(storeId: widget.post.storeId),
+                      ],
+                    ),
+                    if (meta.isNotEmpty)
+                      Text(
+                        meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ref
+                            .localizedStyle(AgoraTokens.body125)
+                            .copyWith(color: onSurface.withOpacity(0.6)),
                       ),
-                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: AgoraTokens.s10),
+              FollowStoreButton(
+                storeId: widget.post.storeId,
+                compact: compactFollow,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildAvatar(ThemeData theme) {
+    final fallback = Container(
+      color: theme.colorScheme.onSurface.withOpacity(0.08),
+      child: Icon(
+        Icons.storefront_outlined,
+        size: AgoraTokens.icon19,
+        color: theme.colorScheme.onSurface.withOpacity(0.4),
+      ),
+    );
+
+    return ClipOval(
+      child: SizedBox(
+        width: AgoraTokens.avatar38,
+        height: AgoraTokens.avatar38,
+        child: widget.post.storeProfile.isEmpty
+            ? fallback
+            : CachedNetworkImage(
+                imageUrl: widget.post.storeProfile,
+                width: AgoraTokens.avatar38,
+                height: AgoraTokens.avatar38,
+                fit: BoxFit.cover,
+                placeholder: (context, url) => fallback,
+                errorWidget: (context, url, error) => fallback,
+              ),
+      ),
+    );
+  }
+
+  /// "Fashion · 2h ago". Each part is dropped when it is not known, rather
+  /// than padded out with a separator that leads nowhere.
+  ///
+  /// The old header printed `DateFormat('MMM d, y').format(DateTime.now())` —
+  /// today's date, on every post, regardless of when it was written.
+  String _metaLine() {
+    final parts = <String>[];
+    final category = widget.post.category.trim();
+    if (category.isNotEmpty) parts.add(category);
+    final age = _relativeTime(widget.post.createdAt);
+    if (age.isNotEmpty) parts.add(age);
+    return parts.join(' · ');
+  }
+
+  String _relativeTime(DateTime created) {
+    final elapsed = DateTime.now().difference(created);
+    if (elapsed.inMinutes < 1) return ref.l((l) => l.justNow);
+    if (elapsed.inHours < 1) {
+      return ref
+          .l((l) => l.minutesAgo)
+          .replaceAll('{minutes}', '${elapsed.inMinutes}');
+    }
+    if (elapsed.inDays < 1) {
+      return ref
+          .l((l) => l.hoursAgo)
+          .replaceAll('{hours}', '${elapsed.inHours}');
+    }
+    return ref.l((l) => l.daysAgo).replaceAll('{days}', '${elapsed.inDays}');
+  }
+
+  // ── Media ──────────────────────────────────────────────────────────────────
+
+  bool get _hasMedia =>
+      widget.post.postVideo.isNotEmpty || widget.post.postImage.isNotEmpty;
+
+  Widget _buildMedia(double height) {
+    if (widget.post.postVideo.isNotEmpty) return _buildVideo(height);
+    return _buildImage(height);
+  }
+
+  Widget _buildVideo(double height) {
+    return SizedBox(
+      width: double.infinity,
+      height: height,
+      child: VisibilityDetector(
+        key: Key('video_${widget.post.postId}'),
+        onVisibilityChanged: _onVisibilityChanged,
+        child: GestureDetector(
+          onDoubleTap: _onDoubleTapLike,
+          onTap: _navigateToReelScreen,
+          child: Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              RobustVideoPlayer(
+                key: ValueKey('player_${widget.post.postId}'),
+                videoUrl: widget.post.postVideo,
+                postId: widget.post.postId,
+                autoPlay: _isVideoVisible,
+                looping: true,
+                showControls: false,
+                onFullScreenTap: _navigateToReelScreen,
+                loadingWidget: VideoLoadingIndicator(
+                  thumbnailUrl: widget.post.postImage.isNotEmpty
+                      ? widget.post.postImage
+                      : null,
+                  videoUrl: widget.post.postVideo,
+                  showThumbnail: true,
+                  showProgress: true,
+                ),
+                errorWidget: _mediaFailure(_videoError),
+                onControllerReady: _attachController,
+                onError: (error) {
+                  if (mounted) setState(() => _videoError = error);
+                },
+              ),
+              // Duration chip, 4×9 r999. Rendered only once the controller has
+              // actually reported a duration — never as a placeholder "0:00".
+              if (_videoDuration != null)
+                PositionedDirectional(
+                  start: AgoraTokens.s14,
+                  bottom: AgoraTokens.s14,
+                  child: _DurationChip(duration: _videoDuration!),
+                ),
+              if (_showHeart)
+                Center(
+                  child: Lottie.asset(
+                    'assets/heart_animation.json',
+                    width: 100,
+                    height: 100,
                   ),
                 ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildImage(double height) {
+    return SizedBox(
+      width: double.infinity,
+      height: height,
+      child: GestureDetector(
+        onDoubleTap: _onDoubleTapLike,
+        onTap: _navigateToImageFullScreen,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            CachedNetworkImage(
+              imageUrl: widget.post.postImage,
+              fit: BoxFit.cover,
+              fadeInDuration: const Duration(milliseconds: 220),
+              placeholder: (context, url) => ColoredBox(
+                color:
+                    Theme.of(context).colorScheme.onSurface.withOpacity(0.06),
+              ),
+              errorWidget: (context, url, error) => _mediaFailure(null),
+            ),
+            if (_showHeart)
+              Center(
+                child: Lottie.asset(
+                  'assets/heart_animation.json',
+                  width: 100,
+                  height: 100,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Shared failure surface for both media types. Says what happened and
+  /// offers the one action that can change it.
+  Widget _mediaFailure(String? detail) {
+    return Builder(
+      builder: (context) {
+        final theme = Theme.of(context);
+        return ColoredBox(
+          color: theme.colorScheme.onSurface.withOpacity(0.06),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AgoraTokens.s18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(
+                    Icons.broken_image_outlined,
+                    size: AgoraTokens.icon24,
+                    color: theme.colorScheme.onSurface.withOpacity(0.45),
+                  ),
+                  const SizedBox(height: AgoraTokens.s10),
+                  Text(
+                    detail ?? ref.l((l) => l.somethingWentWrong),
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: ref.localizedStyle(AgoraTokens.body125).copyWith(
+                      color: theme.colorScheme.onSurface.withOpacity(0.6),
+                    ),
+                  ),
+                  const SizedBox(height: AgoraTokens.s10),
+                  TextButton(
+                    onPressed: () => setState(() => _videoError = null),
+                    child: Text(ref.l((l) => l.retry)),
+                  ),
+                ],
               ),
             ),
           ),
@@ -651,202 +531,200 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
     );
   }
 
-  /// Calculate responsive media height based on screen size
-  double _calculateMediaHeight(
-      Size size, bool isSmallScreen, bool isMediumScreen, bool isLargeScreen) {
-    if (isSmallScreen) {
-      // Small screens: use more height for better visibility
-      return size.height * 0.6;
-    } else if (isMediumScreen) {
-      // Medium screens: balanced height
-      return size.height * 0.6;
-    } else {
-      // Large screens: optimized height
-      return size.height * 0.6;
-    }
+  /// Offline stand-in, sized to the media box so a post does not change height
+  /// when connectivity drops mid-scroll.
+  Widget _buildOfflinePlaceholder(ThemeData theme, double height) {
+    return SizedBox(
+      width: double.infinity,
+      height: height,
+      child: ColoredBox(
+        color: theme.colorScheme.onSurface.withOpacity(0.06),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                Icons.wifi_off_rounded,
+                size: AgoraTokens.icon24,
+                color: theme.colorScheme.onSurface.withOpacity(0.45),
+              ),
+              const SizedBox(height: AgoraTokens.s10),
+              Text(
+                ref.l((l) => l.youAreOffline),
+                textAlign: TextAlign.center,
+                style: ref.localizedStyle(AgoraTokens.body125).copyWith(
+                  color: theme.colorScheme.onSurface.withOpacity(0.6),
+                ),
+              ),
+              const SizedBox(height: AgoraTokens.s10),
+              TextButton(
+                onPressed: () => ref
+                    .read(video_providers.networkHandlingServiceProvider)
+                    .checkConnection(),
+                child: Text(ref.l((l) => l.retry)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
-  /// Build offline widget for when network is unavailable
-  Widget _buildOfflineWidget(Size size) {
+  /// The controller is handed over before it has finished initialising, so the
+  /// duration is not readable yet. Listening is the only way to catch it; a
+  /// one-shot read here would leave the chip permanently absent.
+  void _attachController(VideoPlayerController controller) {
+    if (identical(_videoController, controller)) return;
+    _videoController?.removeListener(_syncDuration);
+    _videoController = controller;
+    controller.addListener(_syncDuration);
+    _syncDuration();
+  }
+
+  void _syncDuration() {
+    final controller = _videoController;
+    if (controller == null || !mounted) return;
+
+    final Duration duration;
+    try {
+      if (!controller.value.isInitialized) return;
+      duration = controller.value.duration;
+    } catch (_) {
+      // The player owns this controller and may have disposed it between the
+      // notification and this read.
+      return;
+    }
+
+    if (duration <= Duration.zero || _videoDuration == duration) return;
+    setState(() => _videoDuration = duration);
+  }
+
+  // ── Body ───────────────────────────────────────────────────────────────────
+
+  Widget _buildBody(ThemeData theme) {
+    final caption = widget.post.postContent.trim();
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s14,
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s18,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (caption.isNotEmpty) ...<Widget>[
+            _ExpandableCaption(text: caption),
+            const SizedBox(height: AgoraTokens.s10),
+          ],
+          PostActionsRow(post: widget.post, onLike: _toggleLike),
+        ],
+      ),
+    );
+  }
+}
+
+/// Caption that shows two lines and a "more" affordance — but only when the
+/// text really does overflow two lines.
+///
+/// The overflow is measured with a [TextPainter] against the actual width
+/// rather than guessed from a character count, because the same 90 characters
+/// wrap differently in Arabic, at 360dp, and at the user's text scale.
+class _ExpandableCaption extends ConsumerStatefulWidget {
+  final String text;
+
+  const _ExpandableCaption({required this.text});
+
+  @override
+  ConsumerState<_ExpandableCaption> createState() => _ExpandableCaptionState();
+}
+
+class _ExpandableCaptionState extends ConsumerState<_ExpandableCaption> {
+  static const int _collapsedLines = 2;
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // Localised before it reaches the TextPainter below: measuring the Latin
+    // metrics and then rendering the Arabic ones would make the "more" link
+    // appear on captions that do not overflow, and hide it on ones that do.
+    final style = ref
+        .localizedStyle(AgoraTokens.body135)
+        .copyWith(color: theme.colorScheme.onSurface.withOpacity(0.86));
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        final screenWidth = constraints.maxWidth;
-        final isSmallScreen = screenWidth < 600;
-        final horizontalPadding = isSmallScreen ? 4.0 : 8.0;
+        final painter = TextPainter(
+          text: TextSpan(text: widget.text, style: style),
+          maxLines: _collapsedLines,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout(maxWidth: constraints.maxWidth);
+        final overflows = painter.didExceedMaxLines;
+        painter.dispose();
 
-        return Padding(
-          padding:
-              EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 8),
-          child: CloudCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Offline indicator
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade100,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.wifi_off, color: Colors.red.shade700),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'You are offline. Some features may be unavailable.',
-                          style: TextStyle(
-                            color: Colors.red.shade700,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // Store info (cached)
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 18,
-                        backgroundImage: NetworkImage(
-                          widget.post.storeProfile,
-                          headers:
-                              kIsWeb ? null : {'Cache-Control': 'max-age=3600'},
-                        ),
-                        onBackgroundImageError: (_, __) {},
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.post.storeName,
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: isSmallScreen ? 14 : 16,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                              maxLines: 1,
-                            ),
-                            Text(
-                              'Offline Mode',
-                              style: TextStyle(
-                                color: Colors.grey[600],
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Content placeholder
-                Container(
-                  width: double.infinity,
-                  height: size.height * 0.4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[200],
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.signal_wifi_off,
-                          size: 48,
-                          color: Colors.grey[400],
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Content unavailable offline',
-                          style: TextStyle(
-                            color: Colors.grey[600],
-                            fontSize: 16,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Connect to the internet to view this content',
-                          style: TextStyle(
-                            color: Colors.grey[500],
-                            fontSize: 12,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              widget.text,
+              style: style,
+              maxLines: _expanded ? null : _collapsedLines,
+              overflow: _expanded ? TextOverflow.clip : TextOverflow.ellipsis,
+            ),
+            if (overflows)
+              GestureDetector(
+                onTap: () => setState(() => _expanded = !_expanded),
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(top: 2),
+                  child: Text(
+                    ref.l((l) => _expanded ? l.captionLess : l.captionMore),
+                    style: ref.localizedStyle(AgoraTokens.label12).copyWith(
+                      color: theme.colorScheme.onSurface.withOpacity(0.55),
                     ),
                   ),
                 ),
-
-                const SizedBox(height: 16),
-
-                // Post content (cached)
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.post.postContent,
-                        style: const TextStyle(fontSize: 14),
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Retry button
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: () {
-                            // Trigger manual network check
-                            ref
-                                .read(video_providers
-                                    .networkHandlingServiceProvider)
-                                .checkConnection();
-                          },
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('Retry Connection'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.blue,
-                            foregroundColor: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+              ),
+          ],
         );
       },
     );
   }
+}
 
-  Color _getNetworkQualityColor(String quality) {
-    switch (quality.toLowerCase()) {
-      case 'excellent':
-        return Colors.green;
-      case 'good':
-        return Colors.blue;
-      case 'poor':
-        return Colors.orange;
-      default:
-        return Colors.grey;
-    }
+/// Video length, 4×9 r999, over the media.
+class _DurationChip extends StatelessWidget {
+  final Duration duration;
+
+  const _DurationChip({required this.duration});
+
+  @override
+  Widget build(BuildContext context) {
+    final minutes = duration.inMinutes;
+    final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.55),
+        borderRadius: BorderRadius.circular(AgoraTokens.pill),
+      ),
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: 9,
+        vertical: 4,
+      ),
+      child: Text(
+        '$minutes:$seconds',
+        // Fixed LTR: a clock value is not mirrored in Arabic. Prefixed because
+        // `package:intl` also exports a `TextDirection` and shadows the one
+        // from `dart:ui` in this file.
+        textDirection: ui.TextDirection.ltr,
+        style: AgoraTokens.label115.copyWith(color: Colors.white),
+      ),
+    );
   }
 }
 
