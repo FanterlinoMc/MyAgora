@@ -232,6 +232,13 @@ class _MyAppState extends ConsumerState<MyApp> {
           useMaterial3: true,
           colorSchemeSeed: appBarColor,
           brightness: Brightness.light,
+          // Per-locale brand face. Alexandria was referenced by styles for
+          // years but never applied app-wide: the font was not registered in
+          // pubspec (fixed 576fce6a) and this theme set no family, so Arabic
+          // fell back to the default face. Latin numerals inside Arabic text
+          // (prices, ranks) are pinned back to Roboto via AgoraTokens.numerals.
+          fontFamily:
+              currentLocale.languageCode == 'ar' ? 'Alexandria' : 'Roboto',
           appBarTheme: const AppBarTheme(
             centerTitle: true,
             elevation: 0,
@@ -335,6 +342,9 @@ class _MyAppState extends ConsumerState<MyApp> {
           brightness: Brightness.dark,
           useMaterial3: true,
           colorSchemeSeed: appBarColor,
+          // Same per-locale family as the light theme above.
+          fontFamily:
+              currentLocale.languageCode == 'ar' ? 'Alexandria' : 'Roboto',
           appBarTheme: const AppBarTheme(
             centerTitle: true,
             elevation: 0,
