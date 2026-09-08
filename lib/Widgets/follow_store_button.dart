@@ -67,10 +67,14 @@ class FollowStoreButton extends ConsumerWidget {
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(AgoraTokens.r9),
+                // `AgoraTokens.hairline` is the navy-surface rule; over a light
+                // themed page it computes to roughly 1.05:1 and the chip loses
+                // its outline entirely. Both of this button's homes — the feed
+                // card and the store profile — are themed surfaces.
+                // The two states are already told apart by the fill behind
+                // them, so the rule itself is the same weight in both.
                 border: Border.all(
-                  color: isFollowing
-                      ? AgoraTokens.hairline
-                      : AgoraTokens.hairlineStrong,
+                  color: AgoraTokens.hairlineOn(context),
                   width: AgoraTokens.hairlineWidth,
                 ),
               ),

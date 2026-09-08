@@ -1,237 +1,62 @@
-import 'package:cached_network_image/cached_network_image.dart';
-// import 'package:cloud_firestore/cloud_firestore.dart'; // DEPRECATED
+// DIRECTION CONTRACT — the store profile (spec 2b)
+//
+// THESIS: This is where every inbound tap lands — the feed's CTA, the ranked
+//   board, a shared link. So it answers, in order, the three questions that
+//   decide whether the visit continues: where this store ranks and which way
+//   it is moving, what its score is built on, and how far away it is. Then it
+//   shows the goods. Products lead over Feed because that is what a shopper
+//   came for.
+// OWN-WORLD: Unlike screen 1a's signage band, nothing here is a fixed navy
+//   surface. A profile is the store's page inside the app's chrome, not a shop
+//   sign, so it is theme-driven throughout and reads correctly in both.
+// HONESTY: Every tile and every pill is dropped rather than faked. No ranking
+//   row means no rank tile — never "#—". No location signal means no distance
+//   tile and no map pill. No reviews means an em dash and "No reviews yet",
+//   not a zero. The cover spends the store's one photograph, so the logo tile
+//   is a monogram rather than the same image printed twice.
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../Models/store.dart';
-import '../../../Widgets/state_builders.dart';
-import '../../../Widgets/text_styles.dart';
-import '../../../helpers/change_notifiiers.dart';
-import '../../../helpers/error_mapper.dart';
+import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
-import 'product_row_view.dart';
-import 'product_text_view.dart' as text_view;
+import '../../../l10n/app_localizations.dart';
+import 'components/store_action_pills.dart';
+import 'components/store_products_grid.dart';
+import 'components/store_profile_header.dart';
+import 'components/store_profile_sections.dart';
+import 'components/store_stat_tiles.dart';
 import 'profile_feed_view.dart';
 
-class ProfileView extends StatelessWidget {
-  const ProfileView({
-    super.key,
-  });
+class ProfileView extends ConsumerWidget {
+  const ProfileView({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Consumer(builder: (context, ref, child) {
-      final store = ref.watch(getStoreView);
-      final clowdlink = ref.read(clowdLink);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final storeAsync = ref.watch(resolvedProfileStoreProvider);
 
-      return AsyncValueBuilder<List<StoreModel>>(
-        value: store,
-        isEmpty: (snapshot) => snapshot.isEmpty,
-        empty: () => Scaffold(
-          body: Center(
-            child: Text(
-              ref.l((localizations) =>
-                  localizations.noStoreDataAvailable ??
-                  'No store data available'), // Fallback can stay, but l10n is preferred
-              style: headingMedium,
-            ),
-          ),
-        ),
-        data: (value) => _ProfileContent(
-          storeData: value,
-          clowdlink: clowdlink,
-        ),
-        error: (error, stack) => Scaffold(
-          body: ErrorRetryWidget(
-            message: ErrorMapper.mapFirebaseException(error),
-            onRetry: () => ref.refresh(getStoreView),
-          ),
-        ),
-      );
-    });
-  }
-}
-
-class _ProfileContent extends ConsumerStatefulWidget {
-  final List<StoreModel> storeData;
-  final dynamic clowdlink;
-
-  const _ProfileContent({
-    required this.storeData,
-    required this.clowdlink,
-  });
-
-  @override
-  ConsumerState<_ProfileContent> createState() => _ProfileContentState();
-}
-
-class _ProfileContentState extends ConsumerState<_ProfileContent>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-  final ScrollController _scrollController = ScrollController();
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 2, vsync: this); // Feed, Products
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final isSmallScreen = size.width <= 600;
-    final isDesktop = size.width > 1200;
-    final store = widget.storeData[0];
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: theme.colorScheme.surface,
       body: Center(
+        // The frame the spec was drawn at. A SizedBox still honours the
+        // incoming constraints, so this is min(424, viewport) — a clamp on
+        // desktop, a no-op on a 320 phone. The desktop composition of this
+        // screen is 4b, and it is a different design.
         child: SizedBox(
-          height: MediaQuery.of(context).size.height,
-          width: isDesktop ? 500 : MediaQuery.of(context).size.width,
-          // floatingActionButton: FloatingActionButton(
-          // heroTag: 'scrollToTop',
-          // onPressed: () {
-          // _scrollController.animateTo(
-          // 0,
-          // duration: const Duration(milliseconds: 500),
-          // curve: Curves.easeInOut,
-          // );
-          // },
-          // tooltip: 'Scroll to top',
-          // child: const Icon(Icons.arrow_upward),
-          // ),
-          child: NestedScrollView(
-            controller: _scrollController,
-            physics: const BouncingScrollPhysics(),
-            headerSliverBuilder: (context, innerBoxIsScrolled) => [
-              SliverAppBar(
-                automaticallyImplyLeading: false,
-                pinned: true,
-                expandedHeight:
-                    isSmallScreen ? size.height / 2.4 : size.height * 0.55,
-                flexibleSpace: FlexibleSpaceBar(
-                  background: Column(
-                    //  alignment: WrapAlignment.spaceBetween,
-                    children: [
-                      _buildHeroImage(size, isSmallScreen),
-                      Expanded(
-                          child: text_view.ProductTextView(searchInfo: store)),
-                    ],
-                  ),
-                ),
-                title: Text(
-                  store.businessName,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface,
-                        fontWeight: FontWeight.bold,
-                      ),
-                ),
-                centerTitle: true,
-                forceElevated: innerBoxIsScrolled,
-                backgroundColor: Theme.of(context).colorScheme.surface,
-                foregroundColor: Theme.of(context).colorScheme.onSurface,
-              ),
-              SliverPersistentHeader(
-                pinned: true,
-                delegate: _TabBarDelegate(
-                  TabBar(
-                    controller: _tabController,
-                    tabs: [
-                      Tab(
-                        child: Text(
-                          ref.l((localizations) => localizations.feed),
-                          style:
-                              Theme.of(context).textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                        ),
-                      ),
-                      Tab(
-                        child: Text(
-                          ref.l((localizations) => localizations.products),
-                          style:
-                              Theme.of(context).textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                        ),
-                      ),
-                    ],
-                    labelColor: Theme.of(context).colorScheme.primary,
-                    unselectedLabelColor: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withOpacity(0.6),
-                    indicatorColor: Theme.of(context).colorScheme.primary,
-                    indicatorWeight: 3,
-                    indicatorSize: TabBarIndicatorSize.tab,
-                    dividerColor:
-                        Theme.of(context).colorScheme.outline.withOpacity(0.2),
-                    overlayColor: WidgetStateProperty.all(
-                      Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            body: TabBarView(
-              controller: _tabController,
-              children: [
-                // Feed tab
-                const CustomScrollView(
-                  physics: BouncingScrollPhysics(),
-                  slivers: [
-                    // Padding(
-                    // padding: EdgeInsets.all(isSmallScreen ? 10 : 15),
-                    // child: TextProRowView(searchInfo: store),
-                    // ),
-                    ProfileFeedSliver(),
-                  ],
-                ),
-                // Products tab
-                ProductRowView(storeData: store), // <-- Pass the store data!
-              ],
+          width: AgoraTokens.mobileFrame.width,
+          child: storeAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, __) => _ProfileMessage(
+              onRetry: () => ref.invalidate(resolvedProfileStoreProvider),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeroImage(Size size, bool isSmallScreen) {
-    return Hero(
-      tag: 'store-${widget.storeData[0].photoUrl}',
-      child: CachedNetworkImage(
-        imageUrl: widget.storeData[0].photoUrl ?? '',
-        fit: BoxFit.cover,
-        height: isSmallScreen ? size.height / 2.8 : size.height * 0.5,
-        width: isSmallScreen ? size.width / 1 : size.width,
-        imageBuilder: (context, imageProvider) => Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.vertical(
-              bottom: Radius.circular(isSmallScreen ? 5 : 20),
-            ),
-            image: DecorationImage(image: imageProvider, fit: BoxFit.cover),
-          ),
-        ),
-        placeholder: (context, url) => Container(
-          color: Theme.of(context).colorScheme.surfaceVariant,
-          alignment: Alignment.center,
-          child: const CircularProgressIndicator(strokeWidth: 2),
-        ),
-        errorWidget: (context, url, error) => Container(
-          color: Theme.of(context).colorScheme.surfaceVariant,
-          alignment: Alignment.center,
-          child: Icon(
-            Icons.image_not_supported_outlined,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            data: (store) => store == null
+                ? _ProfileMessage(
+                    onRetry: () => ref.invalidate(resolvedProfileStoreProvider),
+                  )
+                : _StoreProfile(store: store),
           ),
         ),
       ),
@@ -239,34 +64,170 @@ class _ProfileContentState extends ConsumerState<_ProfileContent>
   }
 }
 
-class _TabBarDelegate extends SliverPersistentHeaderDelegate {
-  final TabBar _tabBar;
-  _TabBarDelegate(this._tabBar);
+class _StoreProfile extends ConsumerWidget {
+  final StoreModel store;
+
+  const _StoreProfile({required this.store});
 
   @override
-  double get minExtent => _tabBar.preferredSize.height;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final section = ref.watch(storeProfileSectionProvider);
+
+    // Both counts are watched regardless of which section is showing: the tab
+    // labels carry them, and a count that only appears once you have opened
+    // the tab is a count that arrives too late to be useful.
+    final products = ref.watch(storeProfileProductsProvider(store.id));
+    final posts = ref.watch(getUserPostView);
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(resolvedProfileStoreProvider);
+        ref.invalidate(getUserPostView);
+        ref.invalidate(
+          getProductsFamily((storeId: store.id, productType: '')),
+        );
+      },
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: <Widget>[
+          SliverToBoxAdapter(child: StoreProfileCover(store: store)),
+          SliverToBoxAdapter(child: StoreIdentityRow(store: store)),
+          const SliverToBoxAdapter(child: SizedBox(height: AgoraTokens.s16)),
+          SliverToBoxAdapter(child: StoreStatTiles(store: store)),
+          const SliverToBoxAdapter(child: SizedBox(height: AgoraTokens.s14)),
+          SliverToBoxAdapter(child: StoreActionPills(store: store)),
+          const SliverToBoxAdapter(child: SizedBox(height: AgoraTokens.s16)),
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _SectionBarDelegate(
+              height: _sectionBarHeight(context),
+              productCount: products.valueOrNull?.length,
+              postCount: posts.valueOrNull?.length,
+            ),
+          ),
+          if (section == StoreProfileSection.products)
+            StoreProductsSliver(storeId: store.id)
+          else
+            const ProfileFeedSliver(),
+          SliverToBoxAdapter(
+            child: SizedBox(height: MediaQuery.paddingOf(context).bottom),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The pinned section bar's extent, which a sliver delegate has to state up
+  /// front and cannot measure.
+  ///
+  /// 12 above the label, 9 below it, then the 3px rule. The label's own line is
+  /// derived from the active text scale so the bar grows with it instead of
+  /// clipping — the same reason the action-pill strip sizes itself.
+  static double _sectionBarHeight(BuildContext context) {
+    final labelLine = MediaQuery.textScalerOf(context)
+        .scale(AgoraTokens.title14.fontSize ?? 14) *
+        1.35;
+    return 12 + labelLine + 9 + AgoraTokens.tabUnderline;
+  }
+}
+
+class _SectionBarDelegate extends SliverPersistentHeaderDelegate {
+  final double height;
+  final int? productCount;
+  final int? postCount;
+
+  const _SectionBarDelegate({
+    required this.height,
+    required this.productCount,
+    required this.postCount,
+  });
+
   @override
-  double get maxExtent => _tabBar.preferredSize.height;
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
 
   @override
   Widget build(
-      BuildContext context, double shrinkOffset, bool overlapsContent) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        border: Border(
-          bottom: BorderSide(
-            color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
-            width: 1,
-          ),
-        ),
-      ),
-      child: _tabBar,
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return StoreProfileSectionBar(
+      productCount: productCount,
+      postCount: postCount,
     );
   }
 
   @override
-  bool shouldRebuild(_TabBarDelegate oldDelegate) {
-    return false;
+  bool shouldRebuild(_SectionBarDelegate oldDelegate) {
+    return oldDelegate.height != height ||
+        oldDelegate.productCount != productCount ||
+        oldDelegate.postCount != postCount;
+  }
+}
+
+/// What a profile shows when the store behind the link cannot be resolved.
+///
+/// One state for "not found" and "lookup failed" on purpose: from the
+/// shopper's side they are the same event, and retry covers both.
+class _ProfileMessage extends ConsumerWidget {
+  final VoidCallback onRetry;
+
+  const _ProfileMessage({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AgoraTokens.s26),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              Icons.storefront_outlined,
+              size: 44,
+              color: theme.colorScheme.onSurface.withOpacity(0.35),
+            ),
+            const SizedBox(height: AgoraTokens.s16),
+            Text(
+              l10n.storeProfileMissingTitle,
+              textAlign: TextAlign.center,
+              style: ref
+                  .localizedStyle(AgoraTokens.title17)
+                  .copyWith(color: theme.colorScheme.onSurface),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              l10n.storeProfileMissingBody,
+              textAlign: TextAlign.center,
+              style: ref.localizedStyle(AgoraTokens.body135).copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+            ),
+            const SizedBox(height: AgoraTokens.s18),
+            SizedBox(
+              height: AgoraTokens.primaryButtonMin,
+              child: FilledButton(
+                onPressed: onRetry,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AgoraTokens.accent,
+                  // Navy on accent, never white.
+                  foregroundColor: AgoraTokens.onAccent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AgoraTokens.r13),
+                  ),
+                ),
+                child: Text(ref.l((l) => l.retry)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
