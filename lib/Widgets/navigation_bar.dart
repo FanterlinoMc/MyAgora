@@ -1,17 +1,31 @@
-import 'package:bottom_navy_bar/bottom_navy_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:myagoraz/ui/pages/shopping_feed.dart';
-import '../providers/onboarding_providers.dart';
-import '../ui/WebUI/web_profile.dart';
-import '../ui/pages/product discovery/discovery_page.dart';
-import '../ui/pages/more.dart';
-import '../ui/pages/near_me_page.dart';
 
+import '../helpers/localization_helper.dart';
+import '../ui/pages/explore/discover_page.dart';
+import '../ui/pages/near_me_page.dart';
+import '../ui/pages/more.dart';
+import 'design_tokens.dart';
+
+/// App shell for the 2026-09 redesign.
+///
+/// The spec (`docs/design/SCREEN_SPECS.txt`, screen 2a) shows a four-tab bar:
+/// **Ranked · Feed · Near me · You**, replacing the previous five
+/// (Me/Hub · Search · Shopping · Near Me · More).
+///
+/// Two consequences worth stating, because they are product changes rather
+/// than restyling:
+///
+/// * **Ranked is now a primary destination.** The live ranking previously sat
+///   behind the "More" tab, which meant the product's signature surface took
+///   two taps to reach. It opens the app now.
+/// * **Search is no longer a tab.** It remains reachable as a route
+///   (`/SearchScreen`) from the surfaces that need it, per screen 1c, which
+///   presents search as a destination you arrive at with a query rather than
+///   a place you browse.
 class NaviBar extends ConsumerStatefulWidget {
-  const NaviBar({
-    super.key,
-  });
+  const NaviBar({super.key});
 
   @override
   ConsumerState<NaviBar> createState() => _NaviBarState();
@@ -19,23 +33,22 @@ class NaviBar extends ConsumerStatefulWidget {
 
 class _NaviBarState extends ConsumerState<NaviBar>
     with AutomaticKeepAliveClientMixin {
+  /// Opens on Ranked.
+  int _selectedPage = 0;
+  late PageController _pageController;
+
+  static const List<Widget> _pages = <Widget>[
+    DiscoverPage(), // Ranked
+    ShoppingFeed(), // Feed
+    NearMePage(), // Near me
+    More(), // You
+  ];
+
   @override
   void initState() {
     super.initState();
     _pageController = PageController(initialPage: _selectedPage);
   }
-
-  int _selectedPage = 2;
-  late PageController _pageController;
-
-  // Cache the pages to improve performance
-  final List<Widget> _pageView = const [
-    WebProfile(),
-    DiscoveryPage(),
-    ShoppingFeed(),
-    NearMePage(),
-    More(),
-  ];
 
   @override
   void dispose() {
@@ -46,9 +59,7 @@ class _NaviBarState extends ConsumerState<NaviBar>
   @override
   bool get wantKeepAlive => true;
 
-  void _onPageChanged(int index) {
-    setState(() => _selectedPage = index);
-  }
+  void _onPageChanged(int index) => setState(() => _selectedPage = index);
 
   void _onItemSelected(int index) {
     _pageController.animateToPage(
@@ -62,70 +73,130 @@ class _NaviBarState extends ConsumerState<NaviBar>
   Widget build(BuildContext context) {
     super.build(context);
     final theme = Theme.of(context);
-    final onboardingState = ref.watch(onboardingStateProvider);
-    final isStoreOwner =
-        onboardingState == AppOnboardingStep.completedStoreOwner;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: theme.colorScheme.surface,
       body: PageView(
         controller: _pageController,
         onPageChanged: _onPageChanged,
-        // physics: const NeverScrollableScrollPhysics(),
-        children: _pageView,
+        children: _pages,
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          boxShadow: [
-            BoxShadow(
-              color: theme.shadowColor.withOpacity(0.08),
-              blurRadius: 10,
-              offset: const Offset(0, -5),
-            ),
-          ],
+      bottomNavigationBar: _AgoraBottomNav(
+        selectedIndex: _selectedPage,
+        onItemSelected: _onItemSelected,
+      ),
+    );
+  }
+}
+
+/// Bottom nav to spec: 64 h + a 1px rule, 21px icons, 10.5/700 labels, and no
+/// shadow — the system is hairlines, not elevation.
+class _AgoraBottomNav extends ConsumerWidget {
+  final int selectedIndex;
+  final ValueChanged<int> onItemSelected;
+
+  const _AgoraBottomNav({
+    required this.selectedIndex,
+    required this.onItemSelected,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    final items = <_NavItem>[
+      _NavItem(Icons.leaderboard_rounded, ref.l((l) => l.navRanked)),
+      _NavItem(Icons.dynamic_feed_rounded, ref.l((l) => l.navFeed)),
+      _NavItem(Icons.near_me_rounded, ref.l((l) => l.navNearMe)),
+      _NavItem(Icons.person_rounded, ref.l((l) => l.navYou)),
+    ];
+
+    return Container(
+      decoration: const BoxDecoration(
+        border: Border(
+          top: BorderSide(
+            color: AgoraTokens.hairline,
+            width: AgoraTokens.hairlineWidth,
+          ),
         ),
-        child: SafeArea(
-          child: BottomNavyBar(
-            backgroundColor: theme.colorScheme.surface,
-            curve: Curves.easeInOut,
-            animationDuration: const Duration(milliseconds: 200),
-            selectedIndex: _selectedPage,
-            onItemSelected: _onItemSelected,
-            items: [
-              _buildNavItem(
-                  isStoreOwner
-                      ? Icons.store_rounded
-                      : Icons.account_circle_rounded,
-                  isStoreOwner ? 'Hub' : 'Me'),
-              _buildNavItem(Icons.search_rounded, 'Search'),
-              _buildNavItem(Icons.home_rounded, 'Shopping'),
-              _buildNavItem(Icons.near_me_rounded, 'Near Me'),
-              _buildNavItem(Icons.menu_rounded, 'More'),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: AgoraTokens.bottomNavHeight,
+          child: Row(
+            children: <Widget>[
+              for (var i = 0; i < items.length; i++)
+                Expanded(
+                  child: _NavButton(
+                    item: items[i],
+                    selected: i == selectedIndex,
+                    onTap: () => onItemSelected(i),
+                    theme: theme,
+                  ),
+                ),
             ],
           ),
         ),
       ),
     );
   }
+}
 
-  BottomNavyBarItem _buildNavItem(IconData icon, String title) {
-    return BottomNavyBarItem(
-      icon: Icon(
-        icon,
-        size: 24,
-        color: Theme.of(context).colorScheme.primary,
-      ),
-      title: Text(
-        title,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: Theme.of(context).colorScheme.onSurface,
+class _NavItem {
+  final IconData icon;
+  final String label;
+  const _NavItem(this.icon, this.label);
+}
+
+class _NavButton extends StatelessWidget {
+  final _NavItem item;
+  final bool selected;
+  final VoidCallback onTap;
+  final ThemeData theme;
+
+  const _NavButton({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+    required this.theme,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // On a dark surface the accent carries selection; on light, navy does —
+    // white on #4FB8F0 is only 2.22:1 and would fail as a label colour.
+    final selectedColor = theme.brightness == Brightness.dark
+        ? AgoraTokens.accent
+        : AgoraTokens.navy;
+    final color = selected
+        ? selectedColor
+        : theme.colorScheme.onSurface.withOpacity(0.55);
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Icon(item.icon, size: AgoraTokens.bottomNavIcon, color: color),
+            const SizedBox(height: 3),
+            Text(
+              item.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
+          ],
         ),
       ),
-      activeColor: Theme.of(context).colorScheme.primary,
-      textAlign: TextAlign.center,
     );
   }
 }

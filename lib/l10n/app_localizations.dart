@@ -367,6 +367,10 @@ class AppLocalizations {
       // Was previously only present in the Arabic map, so English callers of
       // `somethingWentWrong` rendered an empty string.
       'somethingWentWrong': 'Something went wrong',
+      'navRanked': 'Ranked',
+      'navFeed': 'Feed',
+      'navNearMe': 'Near me',
+      'navYou': 'You',
       'outOfStock': 'Out of stock',
       'onlyNLeft': 'Only {count} left',
       'percentOff': '{percent}% OFF',
@@ -947,6 +951,10 @@ class AppLocalizations {
       'reviewUpdated': 'تم تحديث تقييمك',
       'youCannotReviewYourOwnStore': 'لا يمكنك تقييم متجرك الخاص',
       'reviewTooLong': 'الحد الأقصى للتقييم {max} حرف',
+      'navRanked': 'الترتيب',
+      'navFeed': 'المنشورات',
+      'navNearMe': 'بالقرب مني',
+      'navYou': 'حسابي',
       'outOfStock': 'غير متوفر',
       'onlyNLeft': 'باقي {count} فقط',
       'percentOff': 'خصم {percent}%',
@@ -1672,6 +1680,10 @@ class AppLocalizations {
       _translate('ratingStarsLabel').replaceAll('{count}', '$count');
   String reviewTooLong(int max) =>
       _translate('reviewTooLong').replaceAll('{max}', '$max');
+  String get navRanked => _translate('navRanked');
+  String get navFeed => _translate('navFeed');
+  String get navNearMe => _translate('navNearMe');
+  String get navYou => _translate('navYou');
   String get outOfStock => _translate('outOfStock');
   String get addedToCart => _translate('addedToCart');
   String get addToWishlist => _translate('addToWishlist');

@@ -1,0 +1,1159 @@
+M Y A G O R A Z
+Screen specifications
+mobile and web
+One page per screen: the design, what it is doing and why, and the measured size of every widget on it. Mobile frames are 424 ×
+764 (the shipped web-mobile viewport); web canvases are 1440 × 900. Notation: size/weight for type (20/700 = 20 px, weight
+700), r for corner radius, pad a/b for vertical/horizontal padding.
+15
+mobile screens · 424 × 764
+11
+web screens · 1440 × 900
+29
+pages, one per screen
+Tokens: navy #0D2136 · accent #4FB8F0 · Roboto (Latin) · Alexandria (Arabic) · 8 September 2026
+
+-- 1 of 29 --
+
+Canvas, grid and type
+M O B I L E C A N VA S
+Frame 	424 × 764
+Page inset 	18 px
+Bottom nav 	64 px + 1px rule
+Header block 	18 pad · 22–27 title
+Grid 	2 columns, gap 12–13
+Sheet radius 	22–24 top
+Min target 	38 px (primary 48–52)
+W E B C A N VA S
+Canvas 	1440 × 900
+Top bar 	64 px + 1px rule
+Content inset 	32 px
+Spine 	1200–1376 px
+Split 	flex + 326–436 fixed
+Column gap 	26–28 px
+Grid 	4 columns, gap 18
+T Y P E S C A L E
+Display 900 	40 / 34 / 32 web · 30 / 27 mobile
+Numerals 900 	96 · 52 · 44 · 30 · 24 · 19 · 17
+Title 700 	28 / 22 / 20 / 17 / 15 / 14
+Body 400 	14.5 / 13.5 / 13 / 12.5, 1.5–1.7
+Label 600 	13 / 12.5 / 12 / 11.5
+Eyebrow 700 	11 / 10 / 9.5 caps, .1–.16em
+Arabic 	Alexandria, −2px, 1.4–1.5
+S PA C I N G A N D S H A P E
+Radius
+scale
+5 · 8 · 9 · 11 · 13 · 14 · 16 · 18 · 20
+Pill 	999
+Hairline 	1px rgba(143,203,238,.14–.18)
+Focus ring 	1.5px #4FB8F0
+Rhythm 	10 · 14 · 16 · 18 · 22 · 26
+Elevation 	none (light: 0 2 8 / 0 4 16)
+I C O N S A N D M E D I A
+Icons 	13 · 15 · 17 · 19 · 21 · 24
+Avatar 	32 · 34 · 38 · 40 · 48 · 62
+Logo tile 	42 · 46 · 50 · 58 · 76, r11–20
+Product media 	122 · 132 · 168 · 186 tall
+Post media 	392 mobile · 420 web
+Hero frontage 	172 mobile · 216–508 web
+C O LO U R R O L E S
+Page / surface 	#0A0E12 / #121820
+Bar 	#0D1319 · navy #0D2136
+Ink 	#E9EFF4 · #92A2B0 · #6E7E8C
+Accent 	#4FB8F0 · light #0166A0
+Movement 	#56D364 / #FF7B72
+Tier 	#E8B23A / #A8B4BE
+
+-- 2 of 29 --
+
+Widget sizes
+Shared across both platforms unless a platform is named. Per-screen values follow on each screen’s own page.
+C O N T R O L S
+Bottom nav (mobile) 	64 h · icon 21 · label 10.5/700
+Top bar (web) 	64 h · nav 13.5/700 · underline 3
+Search field 	42 h r12 mobile · 38 h r11 web (440 max)
+Text input 	44–46 h · r11–12 · pad 0/13
+Textarea 	104 h · pad 12/14 · r12
+Primary button 	48–52 h · r13–14 · 14.5/700
+Secondary button 	40–48 h · 1px border · r11–13
+Filter chip 	29 h (6×12) · r9 · 12/500–700
+Pill chip 	7×12 · r999 · 12/600
+Segmented control 	34 h buttons in 3px tray, r8 in r11
+C O N TA I N E R S A N D I N D I C AT O R S
+Content card 	r16–18 · pad 12–18 · hairline
+Hero card 	r18–20 · media + band
+Stat tile 	pad 10–16 · r11–16 · numeral 15–30/900
+List row 	11–14 vertical pad + 1px rule
+Rank chip 	2×6–7 · r5 · 10/700
+Tier chip 	4–5×9–10 · r999 · 10/700 caps
+Rank pin (map) 	5–6 × 9–13 · r9–11
+Score / progress bar 	4 · 5 · 6 · 10 · 11 h · r half
+Timeline 	dot 9–10 · connector 2 h
+Status pill 	6–7×11–12 · r999 · 11.5/700
+
+-- 3 of 29 --
+
+1a 1a Ranked — hero storefront + ladder (dark)
+M O B I L E · 4 2 4 × 7 6 4
+The board opens with #1 rendered as a storefront: the frontage fills the card, the rank is set at 96/900
+hanging off the image edge, and a quiet signage band carries name, place, score and today’s movement.
+Below it a compact ladder shows the chase — rank, thumbnail, score bar, delta — so ten stores fit without
+ten cards. Search is demoted to an icon because the ranking is the page.
+M E A S U R E M E N T S
+Page inset 18 · title 27/900 (−1px) · eyebrow 10/700 caps
+Category pills 6×12 pad, r9, row gap 7
+Hero card r18 · frontage 172 h · rank numeral 96/900
+Band pad 22/16/15 · confidence bar 5 h r3
+Ladder row 11 pad · thumb 44 r11 · score bar 52×4
+Bottom nav 64 h · icon 21 · label 10.5/700
+F R O M T H E S Y S T E M
+Page inset 18 · hairline 1px · no shadows · radius from the 9/11/13/16/18 scale · primary action 48–52 h ·
+bottom nav 64 h.
+U P D AT I N G L I V E
+Ranked in Cairo
+Earned by reviews, not ad spend
+All 	Fashion 	Coffee 	Tech 	Bea…
+Store name
+Fashion · Zamalek · 2.1 km
+4.6
+▲ 2 today
+Rating counts at full strength 	86 reviews
+C H A S I N G T H E T O P S P OT 	Top 10
+2 Store name
+Coffee · Maadi 	4.4 ▼1
+3 Store name
+Fashion · Heliopolis 	4.1 ▲3
+4
+Store name
+Tech · Nasr
+City
+7 REVIEWS · BUILDING
+TRUST
+2.7 	—
+Ranked 	Feed 	Near me 	You
+STORE FRONTAGE — 16:9
+GOLD TIER
+1
+
+-- 4 of 29 --
+
+1b 1b Ranked — the board, movement-first (light)
+M O B I L E · 4 2 4 × 7 6 4
+The same surface argued differently: movement first. The navy header leads with how many stores
+moved in the last hour, then a leaderboard table with tier chips. A short explainer states why a five-star
+store can sit at #12 — the integrity story told in plain language rather than a formula.
+M E A S U R E M E N T S
+Navy header pad 20/18/18 · headline 26/900
+Stat tiles pad 10/11 r12, gap 9 · numerals 20/900
+Chip bar on white, 1px rule · chips 6×12 r9
+List row 14×18 · rank column 26 w · thumb 50 r13
+Score 19/900 #0166A0 · explainer card pad 13/14 r12
+F R O M T H E S Y S T E M
+Page inset 18 · hairline 1px · no shadows · radius from the 9/11/13/16/18 scale · primary action 48–52 h ·
+bottom nav 64 h.
+T H E B O A R D · C A I R O 	live
+14 stores moved
+in the last hour
+▲ 9
+climbing
+▼ 5
+sliding
+42
+ranked
+All 	Fashion 	Coffee 	Tech
+1
+▲2
+Store name GOLD
+Fashion · Zamalek · 86 reviews
+4.6
+score
+2
+▼1
+Store name SILVER
+Coffee · Maadi · 41 reviews
+4.4
+score
+3
+▲3
+Store name
+Fashion · Heliopolis · 23 reviews
+4.1
+score
+4
+—
+Store name
+Tech · Nasr City · 7 reviews — rating not yet at
+full weight
+2.7
+score
+Why a 5★ store can sit at #12
+A rating only counts at full strength after about nine reviews. One
+glowing review can't buy the top spot.
+Ranked 	Feed 	Near me 	You
+
+-- 5 of 29 --
+
+1c 1c Search — stores and products, never mixed (dark)
+M O B I L E · 4 2 4 × 7 6 4
+Results split into Products and Stores with live counts, so you always know which you are browsing — the
+ambiguity in the current build. Every product card carries its store’s rank, and the best-ranked matching
+store is promoted as its own strip so a search can also answer “who should I buy from”.
+M E A S U R E M E N T S
+Search field 42 h r12 · segmented 34 h r8 in r11 tray
+Filter chips 6×11 r9 · dashed 1px for unset
+Grid 2-col gap 13 · card r16 · media 132 h
+Add button 30×30 r9 · rank badge 3×7 r6, 10/700
+Promoted store strip pad 13/14 r14 · logo 42 r11
+F R O M T H E S Y S T E M
+Page inset 18 · hairline 1px · no shadows · radius from the 9/11/13/16/18 scale · primary action 48–52 h ·
+bottom nav 64 h.
+oversized tee 	×
+Products 128 	Stores 24
+Under 700 EGP × 	Category 	Delivery
+128 products from 24 stores 	Best ranked ▾
+Oversized tee
+Store name · 4.6
+500 EGP
+Boxy graphic tee
+Store name · 3.9
+640 EGP
+800
+T O P - R A N K E D S T O R E F O R T H I S S E A R C H
+Store name · #1 in Fashion Open
+Ranked 	Feed 	Near me 	You
+PRODUCT
+SHOT
+#1 FASHION
+PRODUCT
+SHOT
+#6 FASHION
+ONLY 3 LEFT
+
+-- 6 of 29 --
+
+1d 1d Product detail — the store's rank is the trust signal (dark)
+M O B I L E · 4 2 4 × 7 6 4
+A full-bleed image leads, and the store’s live rank sits directly beneath the price — the trust signal placed
+where the buying decision happens. Score, review count and distance are three equal tiles; actions dock
+to the bottom so they survive a long description.
+M E A S U R E M E N T S
+Media full-bleed 330 h · overlay buttons 36 circle
+Page dots 18×4 active / 4×4 · title 20/700
+Price 24/900 · stock label 11/600
+Store card pad 14 r16 · avatar 46 r13 · tiles r11
+CTA dock: primary 50 h r13 · secondary 118×50
+F R O M T H E S Y S T E M
+Page inset 18 · hairline 1px · no shadows · radius from the 9/11/13/16/18 scale · primary action 48–52 h ·
+bottom nav 64 h.
+Ribbed knit tee
+T-shirts · Fashion
+500 EGP
+In stock
+Store name
+#3 IN FASHION ▲ 2 today
+4.1
+score
+23
+reviews
+2.1 km
+from you
+Product description from the store, given room to breathe
+instead of being wedged between a price label and a
+category chip.
+Delivery 2–4 days 	In-store pickup
+PRODUCT SHOT — FULL BLEED 4:3
+Add to cart 	Buy now
+
+-- 7 of 29 --
+
+1e 1e Near me — map-first, rank on the pin (light)
+M O B I L E · 4 2 4 × 7 6 4
+Proximity and standing read together: the rank rides on the map pin. The sheet below lists stores by rank
+with distance and opening hours, and the leader’s pin is the only filled one, so the strongest nearby store
+is findable without reading a list.
+M E A S U R E M E N T S
+Map full-bleed · float layer inset 16
+Search bar 46 h r14 · chips 7×12 r999
+Rank pins: leader 6×10 r10 · others 5×9 r9
+Sheet r22 top · handle 40×4 · row 13 pad
+Row thumb 52 r14 · score 17/900
+F R O M T H E S Y S T E M
+Page inset 18 · hairline 1px · no shadows · radius from the 9/11/13/16/18 scale · primary action 48–52 h ·
+bottom nav 64 h.
+GOOGLE MAP — LIVE CAMERA
+#9
+
+-- 8 of 29 --
+
+1f 1f 1a in Arabic — RTL, Alexandria
+M O B I L E · 4 2 4 × 7 6 4
+The lead screen in Arabic. Layout mirrors fully, Alexandria carries the Arabic text, and Latin numerals stay
+in Roboto 900 for the score and the rank plate — the pattern the codebase already follows for prices.
+M E A S U R E M E N T S
+dir=rtl · Alexandria for Arabic, Roboto for numerals
+Title 25/900 Alexandria · body 11.5–12 / 1.5
+Rank numeral stays 96/900 Roboto, mirrored to the right
+Icons and chevrons flipped · inset 18 unchanged
+F R O M T H E S Y S T E M
+Page inset 18 · hairline 1px · no shadows · radius from the 9/11/13/16/18 scale · primary action 48–52 h ·
+bottom nav 64 h.
+رشﺎﺒﻣ ﺚﻳﺪﺤﺗ
+ةﺮﻫﺎﻘﻟا ﻲﻓ ﺐﻴﺗرتﻟا
+تﺎﻧﻼﻋﻹﺎﺑ ﻻ ،تﺎﻤﻴﻴﻘﺘﻟﺎﺑ ﺐﺴﺘﻜﻣ
+ﻞﻜﻟا	ءﺎﻳأز	ةﻮﻬﻗ	ﺔﻴﻨﻘﺗ
+ﺮﺠﺘﻤﻟا ﻢﺳا
+ﻢﻛ ٢٫١ · ﻚﻟﺎﻣﺰﻟا · ءﺎﻳأز
+4.6
+٢ ▲	مﻮﻴﻟا
+ﻪﻧوز ﻞﻣﺎﻜﺑ ﻢﻴﻴﻘﺘﻟا	ﺔﻌﺟاﺮﻣ ٨٦
+ارةﺪﺼﻟا ﻰﻠﻋ ﺔﺴﻓﺎﻨﻤﻟا ﻲﻓ	١٠ ﻞﻀﻓأ
+2
+ﺮﺠﺘﻤﻟا ﻢﺳا
+ديﺎﻌﻤﻟا · ةﻮﻬﻗ	4.4	١▼
+3
+ﺮﺠﺘﻤﻟا ﻢﺳا
+ةﺪﻳﺪﺠﻟا رصﻣ · ءﺎﻳأز	4.1	٣▲
+ﺐﻴﺗرتﻟا	ﺔﻳﺬﻐﺘﻟا	ﻲﻨﻣ ﺐﻳﺮﻗ	ﻲﺑﺎﺴﺣ
+ﺮﺠﺘﻤﻟا ﺔﮭﺟوا رةﻮﺻ
+ﺔﻴﺒﻫذ ﺔﺌﻓ
+1
+
+-- 9 of 29 --
+
+2a 2a Feed — final shopping_feed.dart
+M O B I L E · 4 2 4 × 7 6 4
+Media stays full-bleed and the chrome stays minimal. The store’s rank chip travels with every post, so the
+feed keeps feeding the ranking story, and “Shop this post” is the only filled action on the card.
+M E A S U R E M E N T S
+Title 22/900 · icon buttons 34 r10 · dot 6px badge
+Chips 6×12 r9 gap 7 · post avatar 38 circle
+Media 392 h full-bleed · duration chip 4×9 r999
+Actions: heart 24 · share 22 · CTA 7×12 r9
+Divider 1px inset 18 between posts
+F R O M T H E S Y S T E M
+Page inset 18 · hairline 1px · no shadows · radius from the 9/11/13/16/18 scale · primary action 48–52 h ·
+bottom nav 64 h.
+Feed 	
+For you 	Following 12 	Top ranked
+Store name #3 FASHION
+Zamalek · 2 h ago 	
+ 248  Share 	Shop this
+Caption from the store, two lines before it truncates. more
+Store name #1 COFFEE
+Maadi · 5 h ago
+
+Ranked
+
+Feed
+
+Near me
+
+You
+
+POST MEDIA — VIDEO, AUTOPLAYS ON VISIBILITY,
+NEXT POSTS PRELOADED
+ 0:14
+
+-- 10 of 29 --
+
+2b 2b Store profile — final StoerViews/profile_view.dart
+M O B I L E · 4 2 4 × 7 6 4
+The cover identifies the store; three tiles then answer the three questions that decide a tap — where it
+ranks and which way it is moving, what its score is built on, and how far away it is. Products lead over
+Feed because that is what a shopper came for.
+M E A S U R E M E N T S
+Cover 216 h · logo 58 r16 with 2px frame
+Stat tiles pad 11/12 r14 gap 9 · numerals 22/900
+Action pills 38 h r11 gap 8 · icon 17
+Tab underline 3px · label 14/700
+Product grid 2-col gap 12 · media 122 h r14
+F R O M T H E S Y S T E M
+Page inset 18 · hairline 1px · no shadows · radius from the 9/11/13/16/18 scale · primary action 48–52 h ·
+bottom nav 64 h.
+ GOLD
+#3 ▲ 2
+in Fashion, live
+SCORE
+4.1
+23 reviews
+DISTANCE
+2.1 km
+delivery 2–4 d
+ Chat 	 Reviews 	 Map
+Products 34 	Feed 12
+PRODUCT
+Ribbed knit tee
+500 EGP
+PRODUCT
+Boxy graphic tee
+640 EGP
+STORE COVER
+ 	 
+LOGO 	Store name
+Fashion · Zamalek · open until 22:00
+
+-- 11 of 29 --
+
+2c 2c Reviews — final reviews/store_reviews_overview.dart + reviews_list.dart
+M O B I L E · 4 2 4 × 7 6 4
+Reviews explain the score instead of just averaging it: breakdown bars, the 30-day freshness note,
+sentiment phrases lifted from review text, and a Helpful button labelled with what it actually does to the
+store’s rank.
+M E A S U R E M E N T S
+Overview card pad 18 r18 · average 44/900 (−2.5px)
+Stars 19px · breakdown bars 10 h r5 gap 9
+Sentiment chips 5×10 r8 · 11.5/600
+Review avatar 34 · helpful button 6×11 r9
+CTA 50 h r13 over a 40% bottom fade
+F R O M T H E S Y S T E M
+Page inset 18 · hairline 1px · no shadows · radius from the 9/11/13/16/18 scale · primary action 48–52 h ·
+bottom nav 64 h.
+ Reviews
+Store name
+4.1
+
+23 reviews
+14 in the last 30 days
+→ freshness bonus earned
+5 	12
+4 	6
+3 	3
+2 	1
+1 	1
+fast delivery 9 	good quality 7 	sizing off 4
+MOST HELPFUL 	Newest ▾
+Reviewer name
+3 days ago 	
+Review title
+Review body, up to three lines before it truncates with a more link.
+ Helpful 14 Helpful votes lift the store's rank
+ Write a review
+
+-- 12 of 29 --
+
+2d 2d Write a review — final, step 2 of 3 reviews/write_review_sheet.dart
+M O B I L E · 4 2 4 × 7 6 4
+Three steps with a visible progress rail. The rating stays summarised and re-editable while you type, the
+character count is honest about the five-character floor, and the copy states the ±0.05 wording effect
+rather than implying an AI verdict.
+M E A S U R E M E N T S
+Sheet top 120 · r24 · handle 44×4
+Progress 3 segments × 4 h · question 24/900
+Rating strip pad 11/13 r12 · stars 18px
+Title field 46 h r12 · textarea 104 h, 1.5px ring
+Footer: Back 104×48 r13 · Next flex 48 h r13
+F R O M T H E S Y S T E M
+Page inset 18 · hairline 1px · no shadows · radius from the 9/11/13/16/18 scale · primary action 48–52 h ·
+bottom nav 64 h.
+STORE PROFILE BEHIND THE SHEET
+S T E P 2 O F 3 	Store name
+What should other
+shoppers know?
+ 4 stars 	Change
+Title
+Great fit, quick delivery
+Your review 	84 / 500
+Ordered on Thursday and it arrived the next morning.
+Sizing runs a little small.|
+At least 5 characters. Wording is read for tone in English and Arabic, and
+nudges the store's score by up to ±0.05.
+Back 	Next
+
+-- 13 of 29 --
+
+2e 2e Cart &amp; checkout — final checkout/checkout.dart
+M O B I L E · 4 2 4 × 7 6 4
+One scroll of numbered steps, with the delivery fee shown where the address is entered rather than
+discovered at the end. The totals bar is pinned, and payment states plainly that cash on delivery is the
+only live method.
+M E A S U R E M E N T S
+Item card pad 12 r16 · thumb 52 r12 · 1px split rule
+Step rows pad 13/14 r14 gap 10 · badge 22 circle
+Address field 44 h r11 · fee row 12px rule
+Totals bar pad 16/18/18 · total 22/900
+Place order 50 h r13
+F R O M T H E S Y S T E M
+Page inset 18 · hairline 1px · no shadows · radius from the 9/11/13/16/18 scale · primary action 48–52 h ·
+bottom nav 64 h.
+ Checkout 	2 items
+Ribbed knit tee
+Store name · delivery
+500
+× 1
+Boxy graphic tee
+Store name · in-store pickup
+640
+× 1
+ Contact
+Name · 010 0000 0000 	
+2 Delivery address 	 Use my location
+Street, building, floor
+Delivery fee, by distance 	35 EGP
+3 Payment
+Cash on delivery — the only method live today
+Subtotal 	1,140 EGP
+Delivery 	35 EGP
+Total 	1,175 EGP
+Place order
+
+-- 14 of 29 --
+
+2f 2f Orders — final User/orders.dart
+M O B I L E · 4 2 4 × 7 6 4
+Status leads: a pill, a three-stage timeline, and Track and Details as equal actions. A delivered order
+swaps its actions for “Write a review”, which is the moment the ranking actually gets fed.
+M E A S U R E M E N T S
+Order card r18 · header pad 14/16 · 1px rule
+Status pill 6×11 r999 11.5/700 · thumb 56 r13
+Timeline dots 9px · connector 2 h · labels 10.5/500
+Buttons 40 h r11 gap 10
+F R O M T H E S Y S T E M
+Page inset 18 · hairline 1px · no shadows · radius from the 9/11/13/16/18 scale · primary action 48–52 h ·
+bottom nav 64 h.
+ My orders
+Active 2 	Completed 9
+O R D E R
+#A-10428 On the way
+Ribbed knit tee
+Store name · 2 items
+12 Street name, Maadi
+1,175
+Placed 	Shipped 	Delivered
+Track order 	Details
+O R D E R
+#A-10391 	 Delivered
+Flannel overshirt
+Store name · 1 item Review
+
+-- 15 of 29 --
+
+2g 2g You — final, replaces Agora Hub + Discover menu User/user_profile.dart + more.dart
+M O B I L E · 4 2 4 × 7 6 4
+You absorbs the old Discover menu. Four tiles cover favourites, orders, cart and chats; a callout reports
+what your reviews did to the board; and the Business switch sits at the bottom of the settings list rather
+than in a shopper tab.
+M E A S U R E M E N T S
+Profile card pad 16 r18 · avatar 62 · Edit 7×11 r9
+Tile grid 2-col gap 11 pad 14 r15 · icon 21
+Reviews callout pad 14/16 r15 · numeral 17/900
+Settings rows 13 pad · icon 20 · 1px rules
+F R O M T H E S Y S T E M
+Page inset 18 · hairline 1px · no shadows · radius from the 9/11/13/16/18 scale · primary action 48–52 h ·
+bottom nav 64 h.
+You 	
+PHOTO
+Your name
+name@email.com
+010 0000 0000
+Edit
+
+Favourites
+18 saved
+
+Orders
+2 active
+
+Cart
+2 items
+
+Chats
+1 unread
+Your reviews move the board 	6
+Six reviews written · 41 shoppers found them helpful, which counted
+toward those stores' rank.
+ Language 	English 
+ Theme 	System 
+ Switch to Business 	
+
+Ranked
+
+Feed
+
+Near me
+
+You
+
+
+-- 16 of 29 --
+
+2h 2h Business dashboard — final store/dash_bord.dart
+M O B I L E · 4 2 4 × 7 6 4
+The dashboard turns the score formula into a growth tool. Rank and score lead, then the bonuses with
+headroom — and the note says out loud that more reviews alone will not help once rating weight has
+saturated.
+M E A S U R E M E N T S
+Navy header pad 16/18/18 · logo 46 r13
+KPI tiles pad 12 r15 gap 9 · numerals 24/900
+Climb panel pad 15/16 r16 · bars 5 h r3
+Action grid 3-col gap 10 · pad 13/10 · r14 · icon 20
+F R O M T H E S Y S T E M
+Page inset 18 · hairline 1px · no shadows · radius from the 9/11/13/16/18 scale · primary action 48–52 h ·
+bottom nav 64 h.
+ B U S I N E S S M O D E 	Switch to shopping 
+LOGO 	Store name
+Fashion · Zamalek
+YOUR RANK
+#3 ▲2
+in Fashion
+SCORE
+4.1
+of 5.0
+ORDERS
+7
+today
+How to climb from #3
+Recent-activity bonus 	+0.18 of 0.20
+Helpful-review bonus 	+0.11 of 0.30
+Your biggest remaining gain is reviews other shoppers mark helpful.
+Volume alone won't help — rating weight is already maxed at 23 reviews.
+R U N T H E S TO R E
+
+Add product
+
+Orders 3
+
+New post
+
+Analytics
+
+Edit profile
+
+Tables
+
+-- 17 of 29 --
+
+2i 2i Onboarding, role selection — final features/roles/role_selection_screen.dart
+M O B I L E · 4 2 4 × 7 6 4
+Each choice states its consequence in a sentence, so the decision is about what you will see rather than
+what you are called. The Step 1 of 2 rail from the current build is kept.
+M E A S U R E M E N T S
+Background #020817 · inset 22 · progress 100×5 r3
+Headline 30/900 (−1.2px) · body 13.5/1.55
+Role cards pad 18 r18 gap 14 · icon box 44 r13
+Selected: 1.5px accent border + 22px check badge
+CTA 52 h r14 · footnote 11.5/400 centred
+F R O M T H E S Y S T E M
+Page inset 18 · hairline 1px · no shadows · radius from the 9/11/13/16/18 scale · primary action 48–52 h ·
+bottom nav 64 h.
+Step 1 of 2
+Which side of
+the market are
+you on?
+You can switch later. This just decides what you see first.
+
+I run a store
+Get discovered through the ranking, post to the feed, and run
+orders end to end.
+Continue as shopper 
+Next: your name, city, and favourite categories
+
+I'm here to shop
+See the live ranking of local stores, follow the ones you like,
+order delivery or pick up in store.
+
+
+-- 18 of 29 --
+
+3a 3a Ranked — desktop
+W E B · 1 4 4 0 × 9 0 0
+The board keeps the content column and the width goes to a decision column: what is moving right
+now, how a store earns its place, and monthly movers. The #1 storefront becomes a horizontal card
+so the hero and the ladder are visible in the same viewport.
+M E A S U R E M E N T S
+Top bar 64 h · nav underline 3px · search 440max × 38 r11
+Content inset 32 · board flex + 376 fixed, gap 28
+Hero card r20 · frontage 300×216 · numeral 86/900
+Ladder row 13 pad · thumb 48 r12 · name col 220
+Panels pad 18 r18 · stat tiles pad 11 r12
+myagoraz 	 Ranked 	 Feed 	 Near me 	 Search stores and products 	⌘K 	EN 	ع 	Business
+U P D AT I N G L I V E
+Ranked in Cairo 	 Sort: Popularity 	 All services
+All 	 Fashion 	 Shopping 	 Tech 	 Coffee 	 Beauty
+Store name 	 GOLD TIER
+Fashion · Zamalek · 2.1 km · delivery and in-store
+4.6
+▲ 2 today
+86
+reviews
++0.18
+activity bonus
++0.27
+helpful bonus 	Reviews 	Open store
+C H A S I N G T H E T O P S P OT 	See all 42
+2 Store name
+Coffee · Maadi SILVER 	4.4 	▼ 1
+3 Store name
+Fashion · Heliopolis SILVER 	4.1 	▲ 3
+4 Store name
+Tech · Nasr City 7 REVIEWS · BUILDING TRUST 	2.7 	—
+5 Store name
+Beauty · Dokki 2.5 	▲ 1
+Moving now 	last hour
+▲ 9
+climbing
+▼ 5
+sliding
+42
+ranked
+Store name
+Fashion 	#7 → #3
+Store name
+Coffee 	#2 → #6
+Store name
+Tech 	#11 → #8
+How a store earns its place
+ Rating counts more as reviews accumulate — full weight
+lands around nine reviews, so one glowing review can't
+buy the top spot.
+ Recent activity adds up to +0.20. Old reviews never expire
+— a quiet store just forgoes the bonus.
+ Reviews other shoppers mark helpful add up to +0.30.
+Monthly movers 	This month
+Month-over-month climbers appear here once a month of ranking
+history has accumulated.
+
+STORE FRONTAGE
+1
+
+-- 19 of 29 --
+
+3b 3b Search — desktop, filter rail instead of an accordion
+W E B · 1 4 4 0 × 9 0 0
+The collapsing filter accordion becomes a persistent rail, which is what desktop width is for, and the
+grid goes 4-up. Store standing joins price and category as a filter, and the promoted store banner
+spans the grid.
+M E A S U R E M E N T S
+Filter rail 264 w with 1px divider
+Range track 4 h · handles 14 · checkbox 17 r5 · radio 17
+Segmented tray pad 3 r11 · buttons 8×16 r8
+Promoted banner pad 14/18 r15
+Grid 4-col gap 18 · card r16 · media 186 h
+myagoraz 	 Ranked 	 Feed 	 Near me 	 oversized tee 	 	EN 	ع 	 2
+Filters 	Clear all
+P R I C E , E G P
+0 	700
+C AT E G O RY
+ Fashion 	98
+Shopping 	21
+Tech 	9
+S E RV I C E
+All services
+Delivery
+In-store
+S TO R E S TA N D I N G
+Top 10 only
+Gold tier
+“oversized tee”
+128 products from 24 stores
+Products 128 	Stores 24 	Best ranked ▾
+T O P - R A N K E D S T O R E M AT C H I N G T H I S S E A R C H
+Store name 	#1 FASHION · GOLD 	14 matching products 	Open store
+Oversized tee
+Store name · 4.6
+500 EGP 	
+Boxy graphic tee
+Store name · 3.9
+640 EGP
+800 	
+Washed tee
+Store name · 4.1
+450 EGP 	
+Cropped tee
+Store name · 3.4
+380 EGP 	
+PRODUCT SHOT
+#1 FASHION 	
+PRODUCT SHOT
+#6 FASHION
+ONLY 3 LEFT
+
+PRODUCT SHOT
+#4 FASHION 	
+PRODUCT SHOT
+
+
+-- 20 of 29 --
+
+3c 3c Business dashboard — desktop
+W E B · 1 4 4 0 × 9 0 0
+Growth signal and day’s work on one screen: the score breakdown with its headroom sits beside the
+orders queue, with the newest review underneath so feedback and rank stay connected.
+M E A S U R E M E N T S
+Side nav 236 w · rows pad 10/11 r10 · icon 19
+KPI row 4 cards pad 16 r16 gap 16 · numerals 30/900
+Score bars 6 h r3 · note pad 13/14 r12
+Orders panel 436 w · row 14 pad · Accept 7×12 r9
+myagoraz 	BUSINESS
+Store name
+Fashion · Zamalek
+ Overview
+ Orders 	3
+ Products
+ Posts
+ Reviews
+ Tables
+ Settings
+ Switch to shopping
+Overview
+Monday, 8 September · rank updates as reviews land 	 New post 	 Add product
+ YOUR RANK · GOLD
+#3 ▲ 2 today
+of 42 stores in Fashion
+SCORE
+4.1
+of a possible 5.0
+ORDERS TODAY
+7
+3 awaiting action
+REVIEWS
+23
+14 in the last 30 days
+How to climb from #3 	live score breakdown
+Rating weight — maxed at 23 reviews 	full strength
+Recent-activity bonus 	+0.18 of 0.20
+Helpful-review bonus 	+0.11 of 0.30
+Review wording, tiebreaker 	+0.03 of 0.05
+Your remaining headroom is almost entirely in reviews other shoppers mark helpful — worth up to
++0.30, and you hold +0.11. More reviews alone won't move you: rating weight saturates around nine.
+Orders needing action 	View all
+#A-10428 · 2 items
+Delivery to Maadi · 1,175 EGP 	Accept
+#A-10427 · 1 item
+In-store pickup · 640 EGP 	Accept
+#A-10425 · 3 items
+Delivery to Zamalek · 1,860 EGP 	Accept
+NEWEST REVIEW
+ 2 h ago
+“Great fit, quick delivery. Sizing runs a little small.”
+
+-- 21 of 29 --
+
+4a 4a Product detail — desktop
+W E B · 1 4 4 0 × 9 0 0
+Gallery and buy box split. The store card with its rank lives inside the buy column, above the actions,
+so the trust signal is read on the way to the button rather than below the fold.
+M E A S U R E M E N T S
+Thumb rail 96 w gap 11 · active 2px accent border
+Hero 508 h r20 · overlay buttons 38 circle
+Buy column 412 w · title 28/900 · price 34/900
+Store card pad 16 r16 · avatar 46 r13 · tiles r11
+CTA: Add to cart flex 52 h r13 · Checkout 150×52
+myagoraz 	 Ranked 	 Feed 	 Near me 	 Search stores and products 	EN 	ع 	 2
+Ranked  Fashion  Store name  Ribbed knit tee
++2
+Ribbed knit tee
+T-shirts · Fashion
+500EGP 	In stock
+Store name
+#3 IN FASHION 	▲ 2 today 	
+4.1
+score
+23
+reviews
+2.1 km
+from you
+ Add to cart 	Checkout
+ Delivery 2–4 days 	 In-store pickup
+DESCRIPTION
+Product description from the store, with room to run three or four
+lines on desktop instead of being squeezed under the price label.
+M O R E F R O M T H I S S T O R E 	All 34 products
+PRODUCT SHOT — 4:5, ZOOM ON HOVER
+ 	
+
+-- 22 of 29 --
+
+4b 4b Store profile — desktop
+W E B · 1 4 4 0 × 9 0 0
+The storefront card lifts over the cover and stays beside the catalogue, holding rank, tier, score and the
+review summary while the products scroll — the identity does not scroll away.
+M E A S U R E M E N T S
+Cover 228 h full-bleed with 120px bottom fade
+Store card 352 w r20, pulled up 72 · logo 76 r20
+Stat row 3-up · buttons 44 h / 42 h r12
+Tabs underline 3px · label 15/700
+Grid 4-col gap 18 · media 168 h r16
+myagoraz 	 Ranked 	 Feed 	 Near me 	 Search stores and products 	
+Store name
+Fashion · Zamalek, Cairo · open until 22:00
+ GOLD TIER 	#3 IN FASHION
+4.1
+score
+23
+reviews
+▲2
+today
+ Chat with the store
+ Follow 	 Share
+Reviews 	See all 23
+4.1 
+fast delivery 9 	good quality 7 	sizing off 4
+Products 34 	Feed 12 	About 	All categories ▾ 	Newest ▾
+PRODUCT
+Ribbed knit tee
+500 EGP 	
+Boxy graphic tee
+640 EGP 	
+PRODUCT
+Flannel overshirt
+890 EGP 	
+PRODUCT
+Web-print shirt
+760 EGP 	
+PRODUCT 	PRODUCT 	PRODUCT 	PRODUCT
+STORE COVER — FULL WIDTH
+PRODUCT
+ONLY 3 LEFT
+
+-- 23 of 29 --
+
+4c 4c Checkout — desktop
+W E B · 1 4 4 0 × 9 0 0
+Forms at 700px, summary pinned at 400px. The delivery fee is explained next to a map thumbnail, and
+the summary states the two-store, two-service reality of the cart rather than flattening it.
+M E A S U R E M E N T S
+Form column 700 w · summary 400 w · gap 26
+Step cards pad 18 r18 gap 14 · badge 24 circle
+Fields 46 h r11 · map thumb 88×56 r9
+Summary rows 13px rhythm · total 26/900
+Place order 52 h r13
+myagoraz 	Checkout 	 Your details stay with the store you're buying from
+Two items, two stores
+One is delivery, one is in-store pickup — the fee below only applies to the delivery item.
+ 	Contact 	Edit
+Name
+Your name
+Phone
+010 0000 0000
+2 	Delivery address 	 Use my location
+Street and building
+12 Street name|
+Area
+Maadi 	
+MAP 	Fee is calculated from the store's distance to this address. 	35 EGP
+3 	Payment
+Cash on delivery
+The only method live today — card payment is not wired yet 	
+Order summary
+Ribbed knit tee
+Store name · delivery · × 1 	500
+Boxy graphic tee
+Store name · pickup · × 1 	640
+Subtotal, 2 items 	1,140 EGP
+Delivery 	35 EGP
+Total 	1,175 EGP
+Place order
+You'll get an order number straight away, and the store gets it in their
+dashboard.
+
+-- 24 of 29 --
+
+4d 4d Feed — desktop
+W E B · 1 4 4 0 × 9 0 0
+Three columns: navigation and follows, a 620px post column that keeps captions readable as prose,
+and live movement — so the feed and the board stay one product.
+M E A S U R E M E N T S
+Left rail 210 w · feed column 620 w · right 326 w
+Post card r20 · header avatar 40 · media 420 h
+Actions: heart 24 · share 22 · CTA 8×14 r10
+Follow chips 6×10 r8 · panels pad 18 r18
+myagoraz 	 Ranked 	 Feed 	 Near me 	 Search stores and products 	
+FEED
+ For you
+ Following 	12
+ Top ranked
+STORES YOU FOLLOW
+Store name
+Store name
+Store name
+Store name 	#3 FASHION
+Zamalek · 2 h ago Follow 	
+ 248 	 Share 	Shop this post
+Caption from the store, with the width to read as a sentence rather than a column of five words.
+Store name 	#1 COFFEE
+Maadi · 5 h ago
+Moving now 	last hour
+Store name
+Fashion 	#7 → #3
+Store name
+Coffee 	#2 → #6
+Open the board
+New stores worth a look
+Store name
+Tech · 7 reviews so far 	Follow
+Store name
+Beauty · 4 reviews so far 	Follow
+POST MEDIA — VIDEO, AUTOPLAYS ON VISIBILITY
+ Tap for sound
+
+-- 25 of 29 --
+
+4e 4e Near me — desktop
+W E B · 1 4 4 0 × 9 0 0
+The mobile layout inverts: list rail on the left, map filling the rest, and a floating card for the selected
+store. Category chips carry counts because on desktop there is room for them.
+M E A S U R E M E N T S
+List rail 452 w · map fills remainder
+List cards pad 14 r16 gap 10 · thumb 56 r14
+Selected card 1.5px accent ring
+Map controls 40 r11, stacked gap 8
+Floating card 330 w pad 16 r18 · buttons 38 h r10
+myagoraz 	 Ranked 	 Feed 	 Near me 	 Search stores near you 	
+24 stores near you
+Within 2 km of Maadi, Cairo 	Best ranked ▾
+All 24 	 Coffee 6 	 Fashion 9 	 Tech 4
+Store name 	#1
+Coffee · 350 m · open until 23:00
+4.6
+86 reviews
+Store name 	#4
+Fashion · 900 m · closes 21:00
+4.1
+23 reviews
+Store name 	#9
+Tech · 1.4 km · closes 20:00
+3.6
+12 reviews
+Store name
+Beauty · 1.6 km · 7 reviews, building trust
+2.7
+7 reviews
+GOOGLE MAP — LIVE CAMERA, STORE MARKERS
+#1
+#4
+#9
+
+
+
+Store name #1
+Coffee · 350 m · 4.6 score
+Open store 	Directions
+
+-- 26 of 29 --
+
+4f 4f Account — desktop, orders view
+W E B · 1 4 4 0 × 9 0 0
+An account shell — orders, favourites, cart, reviews, chats — with the order card spreading its timeline
+beside the items instead of stacking under them.
+M E A S U R E M E N T S
+Account rail 256 w · rows pad 10/11 r10
+Profile card pad 16 r18 · avatar 48
+Order card r18 · header pad 16/20 · thumb 54 r13
+Timeline block 380 w · dots 10 · buttons 40 h r11
+myagoraz 	 Ranked 	 Feed 	 Near me 	EN 	ع 	Your name
+Your name
+name@email.com
+ Orders 	11
+ Favourites 	18
+ Cart 	2
+ Your reviews 	6
+ Chats
+ Settings
+ Switch to Business
+Run a store? Your dashboard lives on the
+other side of this switch.
+Your orders
+2 active · 9 completed Active 	Completed
+O R D E R
+#A-10428
+P L A C E D
+6 Sep, 14:20
+T OTA L
+1,175 EGP 	On the way
+Ribbed knit tee
+Store name · × 1 · 500 EGP
+Boxy graphic tee
+Store name · × 1 · 640 EGP
+Placed 	Shipped 	Delivered
+Delivering to 12 Street name, Maadi
+Track order 	Details
+O R D E R
+#A-10391
+Flannel overshirt
+Store name · 1 item · 890 EGP 	 Delivered 	Write a review
+
+-- 27 of 29 --
+
+4g 4g Store reviews — desktop
+W E B · 1 4 4 0 × 9 0 0
+The score anatomy sits in a fixed column, with the review list beside it at real prose width. Mixed and
+negative reviews stay in place: the ranking is only trustworthy if the downside is visible.
+M E A S U R E M E N T S
+Overview column 396 w · card pad 22 r20
+Average 52/900 (−3px) · stars 22px
+Breakdown bars 11 h r6 gap 10
+Review cards pad 18/20 r18 gap 14 · avatar 38
+Write review CTA 48 h r12
+myagoraz 	 Ranked 	 Feed 	 Near me 	 Search stores and products 	
+Store name  Reviews
+4.1
+
+23 reviews
+14 in the last 30 days
+→ freshness bonus earned
+5 	12
+4 	6
+3 	3
+2 	1
+1 	1
+ Write a review
+What people mention
+fast delivery 9 	good quality 7 	sizing off 4
+packaging 3
+Read from review wording in English and Arabic. It nudges the score
+by up to ±0.05 — a tiebreaker, not a pillar.
+23 reviews 	All stars 	With photos 	Most helpful ▾
+Reviewer name
+3 days ago 	
+Review title
+Review body with the width to read as prose — two or three sentences without turning into a narrow ribbon of text.
+ Helpful 14 	Helpful votes lift this store's rank, up to +0.30
+Reviewer name
+1 week ago 	
+Review title
+Mixed review, kept in place rather than buried — the ranking is only trustworthy if the negatives are visible too.
+ Helpful 5
+
+-- 28 of 29 --
+
+4h 4h Onboarding, role selection — desktop
+W E B · 1 4 4 0 × 9 0 0
+The empty half of the window carries the product’s one-line case and two honest numbers, while the
+role cards list what each side actually gets after the choice.
+M E A S U R E M E N T S
+Value panel 520 w #04101F · pad 44/48
+Headline 40/900 (−1.8px) · body 14.5/1.7 max 380
+Form side pad 44/64 · progress 120×5
+Role cards pad 24 r20 gap 20 · icon box 50 r15
+CTA 52 h r14 with 26px horizontal pad
+myagoraz
+The local brands
+worth knowing —
+ranked live by real
+customers.
+Not by ad spend. A store's place on the board comes from
+its ratings, how recently people reviewed it, and which
+reviews other shoppers found helpful.
+42
+stores ranked in Cairo
+EN / ع
+full right-to-left support
+Step 1 of 2 	EN 	ع
+Which side of the market are you on?
+You can switch later. This just decides what you see first.
+
+I run a store
+Get discovered through the ranking, post to the
+feed, and run orders end to end.
+ Your rank and how to climb
+ Orders and products
+Continue as shopper  	Next: your name, city, and favourite categories
+
+I'm here to shop
+See the live ranking of local stores, follow the
+ones you like, order delivery or pick up in store.
+ The board, by category
+ Stores near you
+
+
+-- 29 of 29 --
+

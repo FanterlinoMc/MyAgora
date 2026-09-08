@@ -1,0 +1,227 @@
+import 'package:flutter/material.dart';
+
+/// Design tokens for the 2026-09 screen specification
+/// (`docs/design/SCREEN_SPECS.txt`, pages 2–3).
+///
+/// This is the single source of truth for the redesign. Screen work must pull
+/// values from here rather than hardcoding them — 26 screens each inventing
+/// their own spacing and type scale is how a design system dies.
+///
+/// Values are transcribed from the spec's measured sizes. Where the spec gives
+/// a range (e.g. "content card r16–18"), both ends are exposed rather than a
+/// midpoint being invented.
+class AgoraTokens {
+  const AgoraTokens._();
+
+  // ── Canvas ────────────────────────────────────────────────────────────────
+
+  /// The shipped web-mobile viewport the mobile frames were drawn at.
+  static const Size mobileFrame = Size(424, 764);
+  static const Size webCanvas = Size(1440, 900);
+
+  static const double mobilePageInset = 18;
+  static const double webContentInset = 32;
+
+  static const double bottomNavHeight = 64;
+  static const double webTopBarHeight = 64;
+
+  /// Max content width on web; the spec calls this the "spine".
+  static const double webSpineMin = 1200;
+  static const double webSpineMax = 1376;
+
+  /// Fixed side column on web split layouts (flex + fixed).
+  static const double webSideColumnMin = 326;
+  static const double webSideColumnMax = 436;
+
+  static const double mobileGridGap = 12;
+  static const double webGridGap = 18;
+  static const double webColumnGap = 26;
+
+  static const int mobileGridColumns = 2;
+  static const int webGridColumns = 4;
+
+  /// Breakpoint between the mobile and web compositions. The mobile frame is
+  /// 424 wide and the web canvas 1440; 900 is the point where the spec's
+  /// desktop screens (3a–4h) take over.
+  static const double webBreakpoint = 900;
+
+  // ── Colour ────────────────────────────────────────────────────────────────
+
+  static const Color navy = Color(0xFF0D2136);
+  static const Color accent = Color(0xFF4FB8F0);
+
+  /// Text/icon colour to place ON [accent].
+  ///
+  /// White on #4FB8F0 measures 2.22:1 — far below the 4.5:1 body-text bar
+  /// PRODUCT.md commits to. Navy on accent measures 7.33:1. Filled primary
+  /// buttons therefore carry navy content, not white. Do not override this
+  /// per-screen.
+  static const Color onAccent = navy;
+
+  /// Hairline rule. The spec gives rgba(143,203,238,.14–.18).
+  static const Color hairline = Color(0x248FCBEE);
+  static const Color hairlineStrong = Color(0x2E8FCBEE);
+
+  static const double hairlineWidth = 1;
+
+  /// Focus ring: 1.5px accent.
+  static const double focusRingWidth = 1.5;
+
+  // ── Radius ────────────────────────────────────────────────────────────────
+  // The spec's radius scale: 5 · 8 · 9 · 11 · 13 · 14 · 16 · 18 · 20, pill 999.
+
+  static const double r5 = 5;
+  static const double r8 = 8;
+  static const double r9 = 9;
+  static const double r11 = 11;
+  static const double r13 = 13;
+  static const double r14 = 14;
+  static const double r16 = 16;
+  static const double r18 = 18;
+  static const double r20 = 20;
+  static const double pill = 999;
+
+  /// Top radius for bottom sheets (spec: 22–24).
+  static const double sheetTopRadius = 22;
+
+  // ── Spacing rhythm ────────────────────────────────────────────────────────
+  // The spec's rhythm: 10 · 14 · 16 · 18 · 22 · 26.
+
+  static const double s10 = 10;
+  static const double s14 = 14;
+  static const double s16 = 16;
+  static const double s18 = 18;
+  static const double s22 = 22;
+  static const double s26 = 26;
+
+  // ── Icons, avatars, media ─────────────────────────────────────────────────
+
+  static const double icon13 = 13;
+  static const double icon15 = 15;
+  static const double icon17 = 17;
+  static const double icon19 = 19;
+  static const double icon21 = 21;
+  static const double icon24 = 24;
+
+  static const double avatar32 = 32;
+  static const double avatar34 = 34;
+  static const double avatar38 = 38;
+  static const double avatar40 = 40;
+  static const double avatar48 = 48;
+  static const double avatar62 = 62;
+
+  /// Post media height — full-bleed in the feed.
+  static const double postMediaMobile = 392;
+  static const double postMediaWeb = 420;
+
+  /// Hero storefront frontage height.
+  static const double heroFrontageMobile = 172;
+  static const double heroFrontageWebMin = 216;
+  static const double heroFrontageWebMax = 508;
+
+  // ── Controls ──────────────────────────────────────────────────────────────
+
+  /// Minimum interactive target. Note this is below Material's 48dp; the spec
+  /// reserves 48–52 for primary actions. Prefer [primaryButtonMin] for
+  /// anything a user must hit reliably.
+  static const double minTarget = 38;
+
+  static const double primaryButtonMin = 48;
+  static const double primaryButtonMax = 52;
+  static const double secondaryButtonMin = 40;
+  static const double secondaryButtonMax = 48;
+
+  static const double searchFieldMobile = 42;
+  static const double searchFieldWeb = 38;
+  static const double searchFieldWebMaxWidth = 440;
+
+  static const double textInputMin = 44;
+  static const double textInputMax = 46;
+  static const double textareaHeight = 104;
+
+  static const double filterChipHeight = 29;
+  static const double bottomNavIcon = 21;
+
+  // ── Type ──────────────────────────────────────────────────────────────────
+  // Families are resolved by the app theme; these carry size/weight/height
+  // only, so they inherit Roboto for Latin and Alexandria for Arabic.
+
+  /// Display, weight 900.
+  static const TextStyle displayWeb40 =
+      TextStyle(fontSize: 40, fontWeight: FontWeight.w900, height: 1.05);
+  static const TextStyle displayWeb34 =
+      TextStyle(fontSize: 34, fontWeight: FontWeight.w900, height: 1.08);
+  static const TextStyle displayMobile30 =
+      TextStyle(fontSize: 30, fontWeight: FontWeight.w900, height: 1.1);
+  static const TextStyle displayMobile27 =
+      TextStyle(fontSize: 27, fontWeight: FontWeight.w900, height: 1.1);
+
+  /// Numerals, weight 900. Used for rank plates and scores.
+  static const TextStyle numeral96 =
+      TextStyle(fontSize: 96, fontWeight: FontWeight.w900, height: 0.9);
+  static const TextStyle numeral52 =
+      TextStyle(fontSize: 52, fontWeight: FontWeight.w900, height: 0.95);
+  static const TextStyle numeral44 =
+      TextStyle(fontSize: 44, fontWeight: FontWeight.w900, height: 0.95);
+  static const TextStyle numeral30 =
+      TextStyle(fontSize: 30, fontWeight: FontWeight.w900, height: 1);
+  static const TextStyle numeral24 =
+      TextStyle(fontSize: 24, fontWeight: FontWeight.w900, height: 1);
+  static const TextStyle numeral19 =
+      TextStyle(fontSize: 19, fontWeight: FontWeight.w900, height: 1);
+  static const TextStyle numeral17 =
+      TextStyle(fontSize: 17, fontWeight: FontWeight.w900, height: 1);
+
+  /// Titles, weight 700.
+  static const TextStyle title28 =
+      TextStyle(fontSize: 28, fontWeight: FontWeight.w700, height: 1.15);
+  static const TextStyle title22 =
+      TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.2);
+  static const TextStyle title20 =
+      TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.2);
+  static const TextStyle title17 =
+      TextStyle(fontSize: 17, fontWeight: FontWeight.w700, height: 1.25);
+  static const TextStyle title15 =
+      TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.3);
+  static const TextStyle title14 =
+      TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.3);
+
+  /// Body, weight 400, line height 1.5–1.7.
+  static const TextStyle body145 =
+      TextStyle(fontSize: 14.5, fontWeight: FontWeight.w400, height: 1.55);
+  static const TextStyle body135 =
+      TextStyle(fontSize: 13.5, fontWeight: FontWeight.w400, height: 1.55);
+  static const TextStyle body13 =
+      TextStyle(fontSize: 13, fontWeight: FontWeight.w400, height: 1.6);
+  static const TextStyle body125 =
+      TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400, height: 1.6);
+
+  /// Labels, weight 600.
+  static const TextStyle label13 =
+      TextStyle(fontSize: 13, fontWeight: FontWeight.w600);
+  static const TextStyle label125 =
+      TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600);
+  static const TextStyle label12 =
+      TextStyle(fontSize: 12, fontWeight: FontWeight.w600);
+  static const TextStyle label115 =
+      TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600);
+
+  /// Eyebrows: caps, weight 700, letter-spacing .1–.16em.
+  static const TextStyle eyebrow11 = TextStyle(
+      fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.1);
+  static const TextStyle eyebrow10 = TextStyle(
+      fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.2);
+  static const TextStyle eyebrow95 = TextStyle(
+      fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 1.4);
+
+  /// Arabic sits 2px smaller with tighter leading (spec: Alexandria, −2px,
+  /// 1.4–1.5). Apply to any style when the active locale is Arabic.
+  static TextStyle arabic(TextStyle base) => base.copyWith(
+        fontSize: (base.fontSize ?? 14) - 2,
+        height: 1.45,
+      );
+
+  /// True when the layout should use the web composition.
+  static bool isWeb(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= webBreakpoint;
+}
