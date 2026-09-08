@@ -147,30 +147,29 @@ class _MastheadAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
+    // Tooltip already supplies the semantic label and InkWell already supplies
+    // the button role and the tap action, so there is no hand-written
+    // Semantics node in between to double-announce it.
     return Tooltip(
       message: tooltip,
-      child: Semantics(
-        button: true,
-        label: tooltip,
-        child: Material(
-          color: colorScheme.surfaceContainerHighest.withOpacity(0.6),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AgoraTokens.r13),
-            side: BorderSide(color: AgoraTokens.hairline),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onPressed,
-            child: SizedBox(
-              // The spec's minimum target, not Material's 48: the masthead
-              // actions are secondary to the board itself.
-              width: AgoraTokens.minTarget,
-              height: AgoraTokens.minTarget,
-              child: Icon(
-                icon,
-                size: AgoraTokens.icon19,
-                color: colorScheme.onSurface,
-              ),
+      child: Material(
+        color: colorScheme.surfaceContainerHighest.withOpacity(0.6),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AgoraTokens.r13),
+          side: BorderSide(color: AgoraTokens.hairlineOn(context)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox(
+            // The spec's minimum target, not Material's 48: the masthead
+            // actions are secondary to the board itself.
+            width: AgoraTokens.minTarget,
+            height: AgoraTokens.minTarget,
+            child: Icon(
+              icon,
+              size: AgoraTokens.icon19,
+              color: colorScheme.onSurface,
             ),
           ),
         ),

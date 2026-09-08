@@ -69,10 +69,13 @@ class RankLadder extends StatelessWidget {
         else
           for (var i = 0; i < chasers.length; i++) ...<Widget>[
             if (i > 0)
-              const Divider(
+              Divider(
                 height: AgoraTokens.hairlineWidth,
                 thickness: AgoraTokens.hairlineWidth,
-                color: AgoraTokens.hairline,
+                // The themed hairline, not the spec's dark-page one: that is
+                // a light-blue overlay and would leave the ladder with no row
+                // separation at all in light theme.
+                color: AgoraTokens.hairlineOn(context),
                 indent: AgoraTokens.mobilePageInset,
                 endIndent: AgoraTokens.mobilePageInset,
               ),
@@ -98,7 +101,7 @@ class _CountPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: colorScheme.surfaceContainerHighest.withOpacity(0.7),
         borderRadius: BorderRadius.circular(AgoraTokens.pill),
-        border: Border.all(color: AgoraTokens.hairline),
+        border: Border.all(color: AgoraTokens.hairlineOn(context)),
       ),
       child: Text(
         label,
@@ -205,17 +208,22 @@ class _LadderRow extends StatelessWidget {
                         ).copyWith(color: colorScheme.onSurfaceVariant),
                       ),
                     ],
-                    // A store whose rating already carries full weight gets
-                    // the bar. One still gathering reviews gets told so
-                    // instead — the bar would imply a precision it has not
-                    // earned, and on this board most stores are in that state.
-                    if (hasRating && atFullStrength) ...<Widget>[
+                    // The bar shows the rating out of 5, and a 2.7 off seven
+                    // reviews is a true 2.7 — so any rated store gets it.
+                    // What seven reviews does not buy is *weight*, and the
+                    // line below says so. The spec's own fourth row carries
+                    // both: "7 REVIEWS · BUILDING TRUST" and a 2.7. A store
+                    // still gathering reviews therefore reads as more
+                    // explained, not as less rendered — which on this board,
+                    // with three stores, is the ordinary case.
+                    if (hasRating) ...<Widget>[
                       const SizedBox(height: 5),
                       _ScoreBar(
                         value: store.averageRating / 5,
                         width: _scoreBarWidth,
                       ),
-                    ] else ...<Widget>[
+                    ],
+                    if (!atFullStrength) ...<Widget>[
                       const SizedBox(height: 4),
                       Text(
                         store.reviewCount == 0

@@ -64,7 +64,9 @@ class CategoryPills extends ConsumerWidget {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AgoraTokens.r9),
               side: BorderSide(
-                color: isSelected ? AgoraTokens.accent : AgoraTokens.hairline,
+                color: isSelected
+                    ? AgoraTokens.accent
+                    : AgoraTokens.hairlineOn(context),
               ),
             ),
             clipBehavior: Clip.antiAlias,

@@ -80,7 +80,7 @@ class _BoardMessage extends StatelessWidget {
         decoration: BoxDecoration(
           color: colorScheme.surfaceContainerHighest.withOpacity(0.4),
           borderRadius: BorderRadius.circular(AgoraTokens.r16),
-          border: Border.all(color: AgoraTokens.hairline),
+          border: Border.all(color: AgoraTokens.hairlineOn(context)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

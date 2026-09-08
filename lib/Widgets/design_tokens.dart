@@ -69,8 +69,21 @@ class AgoraTokens {
       Theme.of(context).brightness == Brightness.light ? accentLight : accent;
 
   /// Hairline rule. The spec gives rgba(143,203,238,.14–.18).
+  ///
+  /// This is a light-blue overlay drawn for the spec's dark page. On [navy] or
+  /// another dark signage surface it reads correctly; over a light M3 surface
+  /// it computes to about #EFF8FD — roughly 1.05:1 — and disappears. On a
+  /// themed page surface use [hairlineOn] instead.
   static const Color hairline = Color(0x248FCBEE);
   static const Color hairlineStrong = Color(0x2E8FCBEE);
+
+  /// The hairline to use on the current theme's page surface. Same weight as
+  /// [hairline] in dark, and a real rule rather than a ghost in light.
+  static Color hairlineOn(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.colorScheme.outlineVariant
+        .withOpacity(theme.brightness == Brightness.light ? 0.9 : 0.4);
+  }
 
   static const double hairlineWidth = 1;
 
