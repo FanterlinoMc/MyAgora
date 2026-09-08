@@ -499,8 +499,7 @@ class AppLocalizations {
       'ratingLabel': 'Rating:',
       'reviewTitleOptional': 'Title (optional)',
       'reviewTextLabel': 'Review',
-      'pleaseWriteAtLeastFiveCharacters':
-          'Please write at least 5 characters',
+      'pleaseWriteAtLeastFiveCharacters': 'Please write at least 5 characters',
       'submitReview': 'Submit Review',
       'pleaseSignInToSubmitReview': 'Please sign in to submit a review',
       'reviewSubmitted': 'Review submitted',
@@ -572,8 +571,7 @@ class AppLocalizations {
       'notificationsDisabled': 'Notifications are disabled',
       'notificationPermissionNotDetermined':
           'Notification permission not determined',
-      'provisionalNotificationsEnabled':
-          'Provisional notifications enabled',
+      'provisionalNotificationsEnabled': 'Provisional notifications enabled',
       'browseCuratedPicksNearby': 'Browse curated picks nearby',
       'recommendationForYou': 'Recommendation for you',
       'noRankingsAvailable': 'No rankings available',
@@ -661,8 +659,7 @@ class AppLocalizations {
           'You need to log in or sign up to continue to checkout.',
       'productMissingIdCannotBeAdded':
           'This product is missing an id and cannot be added.',
-      'productAlreadyInCartMessage':
-          'This product is already in your cart.',
+      'productAlreadyInCartMessage': 'This product is already in your cart.',
       'removeFromCart': 'Remove from cart',
       'analyticsDashboard': 'Analytics Dashboard',
       'storeIdNotFoundPleaseLogInAgain':
@@ -682,6 +679,32 @@ class AppLocalizations {
       'mostOrderedItems': 'Most Ordered Items',
       'ordersOverTime': 'Orders Over Time',
       'notAvailableShort': 'N/A',
+      // Screen 1a — Ranked (hero storefront + ladder).
+      'rankedUpdatingLive': 'Updating live',
+      'rankedInCity': 'Ranked in {city}',
+      'rankedLiveTitle': 'Ranked live',
+      'rankedEarnedByReviews': 'Earned by reviews, not ad spend',
+      'rankedChasingTopSpot': 'Chasing the top spot',
+      'rankedTopCount': 'Top {count}',
+      'rankedGoldTier': 'Gold tier',
+      'rankedRatingFullStrength': 'Rating counts at full strength',
+      'rankedRatingBuilding': 'Rating still building',
+      'rankedReviewCountOne': '1 review',
+      'rankedReviewCountOther': '{count} reviews',
+      'rankedBuildingTrust': 'Building trust',
+      'rankedNotRatedYet': 'Not rated yet',
+      'rankedJustMoved': 'just moved',
+      'rankedHoldingPosition': 'Holding position',
+      'rankedNoChallengersYet': 'No challengers yet',
+      'rankedNoChallengersBody':
+          'This is the only ranked store here so far. The ladder fills in as more stores collect reviews.',
+      'rankedBoardEmptyTitle': 'Nothing ranked here yet',
+      'rankedBoardEmptyBody':
+          'The board fills in as soon as stores start collecting reviews.',
+      'rankedBoardUnavailable': 'Live ranking is unavailable right now.',
+      'rankedSearchTooltip': 'Search stores',
+      'rankedFiltersTooltip': 'Sort and filters',
+      'rankedKmAway': '{km} km',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بك في MyAgoraz',
@@ -915,8 +938,7 @@ class AppLocalizations {
       'analyticsDashboard': 'لوحة التحليلات',
       'storeIdNotFoundPleaseLogInAgain':
           'لم يتم العثور على معرف المتجر. يرجى تسجيل الدخول مرة أخرى.',
-      'completeSomeOrdersToSeeAnalytics':
-          'أكمل بعض الطلبات لعرض التحليلات',
+      'completeSomeOrdersToSeeAnalytics': 'أكمل بعض الطلبات لعرض التحليلات',
       'errorLoadingAnalytics': 'تعذر تحميل التحليلات',
       'todaysPerformance': 'أداء اليوم',
       'todayRevenue': 'إيراد اليوم',
@@ -1398,6 +1420,32 @@ class AppLocalizations {
       'online': 'أونلاين',
       'wallet': 'محفظة',
       'confirmed': 'تم التأكيد',
+      // شاشة 1a — الترتيب (واجهة المتجر الأولى + سلم المنافسة).
+      'rankedUpdatingLive': 'تحديث مباشر',
+      'rankedInCity': 'الترتيب في {city}',
+      'rankedLiveTitle': 'الترتيب المباشر',
+      'rankedEarnedByReviews': 'مكتسب بالتقييمات، لا بالإعلانات',
+      'rankedChasingTopSpot': 'المنافسة على الصدارة',
+      'rankedTopCount': 'أفضل {count}',
+      'rankedGoldTier': 'الفئة الذهبية',
+      'rankedRatingFullStrength': 'التقييم بكامل وزنه',
+      'rankedRatingBuilding': 'التقييم قيد التكوين',
+      'rankedReviewCountOne': 'تقييم واحد',
+      'rankedReviewCountOther': '{count} تقييم',
+      'rankedBuildingTrust': 'يبني الثقة',
+      'rankedNotRatedYet': 'لم يُقيَّم بعد',
+      'rankedJustMoved': 'تحرك للتو',
+      'rankedHoldingPosition': 'يحافظ على مركزه',
+      'rankedNoChallengersYet': 'لا يوجد منافسون بعد',
+      'rankedNoChallengersBody':
+          'هذا هو المتجر الوحيد المُرتَّب هنا حتى الآن. يمتلئ السلم كلما جمعت متاجر أخرى تقييمات.',
+      'rankedBoardEmptyTitle': 'لا يوجد ترتيب هنا بعد',
+      'rankedBoardEmptyBody':
+          'تظهر اللوحة بمجرد أن تبدأ المتاجر في جمع التقييمات.',
+      'rankedBoardUnavailable': 'الترتيب المباشر غير متاح الآن.',
+      'rankedSearchTooltip': 'البحث عن المتاجر',
+      'rankedFiltersTooltip': 'الترتيب والتصفية',
+      'rankedKmAway': '{km} كم',
     }
   };
 
@@ -1780,8 +1828,7 @@ class AppLocalizations {
       _translate('browseProductsAndPlaceOrders');
   String get switching => _translate('switching');
   String get switchRole => _translate('switchRole');
-  String get roleSwitchedSuccessfully =>
-      _translate('roleSwitchedSuccessfully');
+  String get roleSwitchedSuccessfully => _translate('roleSwitchedSuccessfully');
   String get failedToSwitchRole => _translate('failedToSwitchRole');
   String get security => _translate('security');
   String get dangerZone => _translate('dangerZone');
@@ -1821,8 +1868,7 @@ class AppLocalizations {
       _translate('notificationPermissionNotDetermined');
   String get provisionalNotificationsEnabled =>
       _translate('provisionalNotificationsEnabled');
-  String get browseCuratedPicksNearby =>
-      _translate('browseCuratedPicksNearby');
+  String get browseCuratedPicksNearby => _translate('browseCuratedPicksNearby');
   String get recommendationForYou => _translate('recommendationForYou');
   String get noRankingsAvailable => _translate('noRankingsAvailable');
   String get agoraRatings => _translate('agoraRatings');
@@ -1853,7 +1899,8 @@ class AppLocalizations {
   String get delivered => _translate('delivered');
   String get cancelled => _translate('cancelled');
   String get inStoreOrder => _translate('inStoreOrder');
-  String get orderInformationIsMissing => _translate('orderInformationIsMissing');
+  String get orderInformationIsMissing =>
+      _translate('orderInformationIsMissing');
   String get couldNotLoadThisOrder => _translate('couldNotLoadThisOrder');
   String get thisOrderIsNoLongerAvailable =>
       _translate('thisOrderIsNoLongerAvailable');
@@ -1900,7 +1947,8 @@ class AppLocalizations {
   String get nameAToZ => _translate('nameAToZ');
   String get nameZToA => _translate('nameZToA');
   String get discoverUniqueLocalStoresNearbyUseFiltersToFindExactlyWhatYouNeed =>
-      _translate('discoverUniqueLocalStoresNearbyUseFiltersToFindExactlyWhatYouNeed');
+      _translate(
+          'discoverUniqueLocalStoresNearbyUseFiltersToFindExactlyWhatYouNeed');
   String get viewMap => _translate('viewMap');
   String get clearCartQuestion => _translate('clearCartQuestion');
   String get clearCart => _translate('clearCart');
@@ -2179,7 +2227,8 @@ class AppLocalizations {
   }
 
   String welcomeToTableLabel(String tableNumber) {
-    return _translate('welcomeToTable').replaceAll('{tableNumber}', tableNumber);
+    return _translate('welcomeToTable')
+        .replaceAll('{tableNumber}', tableNumber);
   }
 
   String tableWithNumber(String tableNumber) {
@@ -2244,6 +2293,42 @@ class AppLocalizations {
     return _translate('orderPlacedSuccessfullyWithNumber')
         .replaceAll('{orderNumber}', number);
   }
+
+  // ── Screen 1a — Ranked ────────────────────────────────────────────────────
+
+  String get rankedUpdatingLive => _translate('rankedUpdatingLive');
+  String get rankedLiveTitle => _translate('rankedLiveTitle');
+  String get rankedEarnedByReviews => _translate('rankedEarnedByReviews');
+  String get rankedChasingTopSpot => _translate('rankedChasingTopSpot');
+  String get rankedGoldTier => _translate('rankedGoldTier');
+  String get rankedRatingFullStrength => _translate('rankedRatingFullStrength');
+  String get rankedRatingBuilding => _translate('rankedRatingBuilding');
+  String get rankedBuildingTrust => _translate('rankedBuildingTrust');
+  String get rankedNotRatedYet => _translate('rankedNotRatedYet');
+  String get rankedJustMoved => _translate('rankedJustMoved');
+  String get rankedHoldingPosition => _translate('rankedHoldingPosition');
+  String get rankedNoChallengersYet => _translate('rankedNoChallengersYet');
+  String get rankedNoChallengersBody => _translate('rankedNoChallengersBody');
+  String get rankedBoardEmptyTitle => _translate('rankedBoardEmptyTitle');
+  String get rankedBoardEmptyBody => _translate('rankedBoardEmptyBody');
+  String get rankedBoardUnavailable => _translate('rankedBoardUnavailable');
+  String get rankedSearchTooltip => _translate('rankedSearchTooltip');
+  String get rankedFiltersTooltip => _translate('rankedFiltersTooltip');
+
+  String rankedInCity(String city) =>
+      _translate('rankedInCity').replaceAll('{city}', city);
+
+  String rankedTopCount(String count) =>
+      _translate('rankedTopCount').replaceAll('{count}', count);
+
+  String rankedReviewCount(int count, String formattedCount) {
+    if (count == 1) return _translate('rankedReviewCountOne');
+    return _translate('rankedReviewCountOther')
+        .replaceAll('{count}', formattedCount);
+  }
+
+  String rankedKmAway(String km) =>
+      _translate('rankedKmAway').replaceAll('{km}', km);
 }
 
 class _AppLocalizationsDelegate

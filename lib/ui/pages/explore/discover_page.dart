@@ -1,40 +1,38 @@
-// DIRECTION CONTRACT — Explore / Market Street
+// DIRECTION CONTRACT — Ranked (spec 1a), the app's first tab
 //
-// THESIS: Stores are shopfronts on a street, not rows in a database. Refuses
-//   the category default this page shipped before: a podium, then a ladder,
-//   then two near-identical card grids saying the same thing three times.
-// OWN-WORLD: MyAgoraz brand blue #0185cc and navy #0D2136; per-category colour
-//   used once per tile, as a solid signage band under the store's own frontage
-//   image; hairline borders, no shadows, 16px corners, one divider weight.
-// STORY: The visitor arrives with no target, sees which local shops are
-//   winning right now, and opens one they had not heard of.
-// FIRST VIEWPORT: Title and search, the category strip, the category summary,
-//   then the ranked street — a horizontal run of storefronts in rank order,
-//   each with its rank hung off the top of its frontage. Mobile shows one and
-//   a half tiles so the next shop is visibly there; desktop shows a run.
-//   Primary action is tapping a storefront.
-// FORM: Market Street, position 5 of 7 on the resonance list, dealt as the
-//   lead of re-roll round 1. Seed key myagora01, --scope surface --mode operate.
-// FINISH: unreviewed and undocumented is unfinished; this build ends with the
-//   finish review, the verdict, DESIGN.md, and every shipping raster carrying
-//   its provenance.
-//   DISCHARGED: reviewed against this contract in light and dark; documented in
-//   .impeccable/surfaces/lib-ui-pages-explore-discover-page-dart.md. DESIGN.md
-//   is deliberately NOT written — this is one surface inside the inherited
-//   MyAgoraz world, not a replacement world, and an extension does not get to
-//   rewrite the system rulebook. No rasters were generated, so none to stamp.
+// THESIS: The ranking is the page. Stores are shopfronts on a street, not rows
+//   in a database, and the store at the top gets rendered as a building: its
+//   frontage fills the card and the rank is painted on it at 96/900.
+// OWN-WORLD: Navy #0D2136 and accent #4FB8F0 from AgoraTokens; hairline
+//   borders, no shadows, radius off the 9/11/13/16/18 scale. The hero's
+//   signage band is navy in both themes — a shop sign does not change colour
+//   when the room does.
+// STORY: The visitor arrives with no target, sees who is winning right now and
+//   how much that score is actually worth, and opens a shop they had not heard
+//   of. Search is demoted to an icon because the ranking is the page.
+// FIRST VIEWPORT (424 × 764): masthead, category strip, the #1 storefront,
+//   then the ladder — rank, thumbnail, score bar, delta — so ten stores fit
+//   without ten cards. Browse (movers, category summary, grid) continues below
+//   the fold.
+// HONESTY: Sparse data is the normal case here, not an edge case. Three stores
+//   and some with no score is what this database holds, so "no movement" and
+//   "still building trust" are the *default* renderings, and the section count
+//   says "Top 3" when three is what there is.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../providers/realtime_ranking_providers.dart';
 import 'category_theme.dart';
 import 'components/category_header.dart';
 import 'components/category_pills.dart';
 import 'components/monthly_movers_section.dart';
-import 'components/storefront.dart';
+import 'components/ranked_board.dart';
+import 'components/ranked_formatting.dart';
+import 'components/ranked_masthead.dart';
 import 'components/stores_grid.dart';
 import 'discover_providers.dart';
 
@@ -43,7 +41,6 @@ class DiscoverPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final compactHeader = MediaQuery.of(context).size.width < 720;
     final category = ref.watch(selectedDiscoverCategoryProvider);
     final categoryTheme = ref.watch(categoryThemeProvider(category));
     final storesAsync = ref.watch(browsingStoresProvider(category));
@@ -58,156 +55,106 @@ class DiscoverPage extends ConsumerWidget {
       data: (stores) => stores.length,
       orElse: () => 0,
     );
-    final topStoreName = rankingsAsync.maybeWhen(
-      data: (stores) => stores.isEmpty ? null : stores.first.name,
+    // The board's title names the place the board is ranking, taken from the
+    // ranked stores themselves rather than from a location permission. It
+    // arrives on the emission that carries store details, so until then the
+    // masthead reads "Ranked live" — the same heading, one word shorter.
+    final city = rankingsAsync.maybeWhen(
+      data: boardCity,
       orElse: () => null,
     );
+
+    // The sticky strip and the pills inside it have to agree on one height, and
+    // that height moves with the user's text scale.
+    final pillsBandHeight = categoryPillsBandHeight(context);
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.background,
       // The page sits on a flat themed surface. It previously carried three
       // blurred colour orbs behind the content, which tinted every card
       // unevenly and fought the solid palette.
-      body: CustomScrollView(
-        physics: const BouncingScrollPhysics(),
-        slivers: <Widget>[
-          SliverAppBar(
-            automaticallyImplyLeading: false,
-            pinned: true,
-            floating: false,
-            toolbarHeight: compactHeader ? 64 : 70,
-            elevation: 0,
-            backgroundColor: Theme.of(context).colorScheme.background,
-            expandedHeight: compactHeader ? 76 : 86,
-            flexibleSpace: FlexibleSpaceBar(
-              expandedTitleScale: 1,
-              titlePadding: EdgeInsetsDirectional.only(
-                start: 20,
-                end: 104,
-                bottom: compactHeader ? 12 : 14,
-              ),
-              title: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    'Explore',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: (compactHeader
-                            ? Theme.of(context).textTheme.titleLarge
-                            : Theme.of(context).textTheme.headlineSmall)
-                        ?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Find the best stores in seconds',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onBackground
-                              .withOpacity(0.66),
-                          fontWeight: FontWeight.w600,
-                          fontSize: 11.5,
-                        ),
-                  ),
-                ],
-              ),
-            ),
-            actions: <Widget>[
-              IconButton(
-                onPressed: () => context.push('/SearchScreen'),
-                icon: const Icon(Icons.search_rounded),
-                style: IconButton.styleFrom(
-                  backgroundColor: Theme.of(context)
-                      .colorScheme
-                      .surfaceVariant
-                      .withOpacity(0.5),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton(
-                onPressed: () => _showDiscoveryControls(
+      body: SafeArea(
+        bottom: false,
+        child: CustomScrollView(
+          physics: const BouncingScrollPhysics(),
+          slivers: <Widget>[
+            // The masthead scrolls away; the category strip pins. The spec has
+            // no app bar here — a title bar over a board that already names
+            // itself is chrome for its own sake.
+            SliverToBoxAdapter(
+              child: RankedMasthead(
+                city: city,
+                onSearch: () => context.push('/SearchScreen'),
+                onFilters: () => _showDiscoveryControls(
                   context,
                   ref,
                   hasLocationSignal: hasLocationSignal,
                 ),
-                icon: const Icon(Icons.tune_rounded),
-                style: IconButton.styleFrom(
-                  backgroundColor: Theme.of(context)
-                      .colorScheme
-                      .surfaceVariant
-                      .withOpacity(0.5),
-                ),
               ),
-              const SizedBox(width: 12),
-            ],
-          ),
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: _StickyCategoryHeaderDelegate(
-              minExtentValue: 60,
-              maxExtentValue: 60,
-              child: const _StickyCategoryBar(),
             ),
-          ),
-          SliverToBoxAdapter(
-            child: storesAsync.isLoading && topStoreName == null
-                ? const DiscoverCategoryHeaderSkeleton()
-                : DiscoverCategoryHeader(
-                    theme: categoryTheme,
-                    storeCount: storeCount,
-                    // No "best first pick" row: the ranked street directly
-                    // below opens with #1 as a shopfront, which says it
-                    // better than a line of text repeating the name.
-                    topStoreName: null,
-                    sortLabel: _sortLabel(sort),
-                    hasLocationSignal: hasLocationSignal,
-                    onOpenFilters: () => _showDiscoveryControls(
-                      context,
-                      ref,
-                      hasLocationSignal: hasLocationSignal,
-                    ),
-                  ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _StickyCategoryHeaderDelegate(
+                minExtentValue: pillsBandHeight,
+                maxExtentValue: pillsBandHeight,
+                child: const _StickyCategoryBar(),
+              ),
+            ),
+            SliverToBoxAdapter(
               child: _ActiveControlsRow(
                 serviceFilter: serviceFilter,
                 hasLocationSignal: hasLocationSignal,
               ),
             ),
-          ),
-          // The ranked street leads: it is the live Top 10, rendered as
-          // shopfronts with their rank hung off the frontage.
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 14),
-              child: RankedStreet(category: category),
+            // The board leads: #1 as a storefront, then the ladder chasing it.
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: AgoraTokens.s14),
+                child: RankedBoard(category: category),
+              ),
             ),
-          ),
-          // Movement sits directly under the ranked street: it is a second
-          // reading of the same leaderboard, so it belongs next to it rather
-          // than below the browse grid.
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 22),
-              child: const MonthlyMoversSection(),
+            // Month-over-month movement is a second reading of the same
+            // leaderboard over a longer window than the board's live delta, so
+            // it belongs next to it rather than below the browse grid.
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.only(top: AgoraTokens.s26),
+                child: MonthlyMoversSection(),
+              ),
             ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 22, bottom: 32),
-              child: const DiscoverStoresGrid(),
+            // Browse continues below the board. The category summary is the
+            // lead-in to the grid, which is where a summary of the grid
+            // belongs — it is not part of the ranking.
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: AgoraTokens.s26),
+                child: storesAsync.isLoading && storeCount == 0
+                    ? const DiscoverCategoryHeaderSkeleton()
+                    : DiscoverCategoryHeader(
+                        theme: categoryTheme,
+                        storeCount: storeCount,
+                        // No "best first pick" row: the board above opens
+                        // with #1 as a shopfront, which says it better than a
+                        // line of text repeating the name.
+                        topStoreName: null,
+                        sortLabel: _sortLabel(sort),
+                        hasLocationSignal: hasLocationSignal,
+                        onOpenFilters: () => _showDiscoveryControls(
+                          context,
+                          ref,
+                          hasLocationSignal: hasLocationSignal,
+                        ),
+                      ),
+              ),
             ),
-          ),
-        ],
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.only(bottom: 32),
+                child: DiscoverStoresGrid(),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -356,11 +303,12 @@ class _StickyCategoryBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Solid, not a translucent blur band: the pills need to read clearly
-    // against whatever scrolls under them. 46px pills + 2x7 padding = 60,
-    // matching the sliver's fixed extent.
+    // against whatever scrolls under them. The padding is the spec's 7px row
+    // gap, and `categoryPillsBandHeight` adds the same 7 twice to the pill
+    // height to produce the sliver's extent — one source, two readers.
     return Container(
       color: Theme.of(context).colorScheme.background,
-      padding: const EdgeInsets.symmetric(vertical: 7),
+      padding: const EdgeInsets.symmetric(vertical: categoryPillsGap),
       child: const CategoryPills(),
     );
   }
@@ -390,33 +338,45 @@ class _ActiveControlsRow extends StatelessWidget {
       if (hasLocationSignal && !compact) 'Nearby relevance active',
     ];
 
+    // An empty row takes no space at all, padding included: the board should
+    // start directly under the category strip when nothing is filtered.
     if (chips.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: chips.map((label) {
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface.withOpacity(0.8),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: Theme.of(context).colorScheme.outline.withOpacity(0.14),
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s10,
+        AgoraTokens.mobilePageInset,
+        0,
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: chips.map((label) {
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface.withOpacity(0.8),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outline.withOpacity(0.14),
+              ),
             ),
-          ),
-          child: Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color:
-                      Theme.of(context).colorScheme.onSurface.withOpacity(0.72),
-                ),
-          ),
-        );
-      }).toList(),
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withOpacity(0.72),
+                  ),
+            ),
+          );
+        }).toList(),
+      ),
     );
   }
 }
