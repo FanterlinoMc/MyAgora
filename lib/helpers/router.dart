@@ -428,6 +428,20 @@ class _ProfileDirectWrapper extends ConsumerStatefulWidget {
 }
 
 class _ProfileDirectWrapperState extends ConsumerState<_ProfileDirectWrapper> {
+  /// Whether the cache carries THIS route's target yet.
+  ///
+  /// The cache write has to stay in a post-frame callback (notifying
+  /// `cacheState`'s listeners mid-build throws), but building [ProfileView]
+  /// before the write lands meant `_resolveProfileTargetId` fell through its
+  /// candidate list — stale previous-profile id, then the signed-in user's own
+  /// id — so a store owner opening someone else's shared /p/ link could see
+  /// their OWN store for the first frame(s). Found by the design/2b child.
+  ///
+  /// Gating the child on this flag makes the first frame a spinner instead of
+  /// the wrong store; resolution providers are autoDispose and unwatched until
+  /// ProfileView builds, so nothing resolves early either.
+  bool _cacheReady = false;
+
   @override
   void initState() {
     super.initState();
@@ -438,25 +452,35 @@ class _ProfileDirectWrapperState extends ConsumerState<_ProfileDirectWrapper> {
   void didUpdateWidget(_ProfileDirectWrapper oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.userId != widget.userId) {
+      setState(() => _cacheReady = false);
       _updateCache();
     }
   }
 
   void _updateCache() {
-    if (widget.userId.isNotEmpty) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          final cache = ref.read(cacheState);
-          cache.chanageRandomString(widget.userId);
-          cache.chanageUserId(widget.userId);
-          cache.chanageRouterId(widget.userId);
-        }
-      });
+    if (widget.userId.isEmpty) {
+      // Nothing to point at; let ProfileView fall back to its own resolution
+      // (the signed-in user's profile), which is correct for an empty target.
+      _cacheReady = true;
+      return;
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final cache = ref.read(cacheState);
+      cache.chanageRandomString(widget.userId);
+      cache.chanageUserId(widget.userId);
+      cache.chanageRouterId(widget.userId);
+      setState(() => _cacheReady = true);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!_cacheReady) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
     return const ProfileView();
   }
 }
