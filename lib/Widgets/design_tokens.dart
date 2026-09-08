@@ -58,14 +58,58 @@ class AgoraTokens {
   /// per-screen.
   static const Color onAccent = navy;
 
+  /// The accent shifted for light surfaces (spec page 2: "Accent #4FB8F0 ·
+  /// light #0166A0"). [accent] itself measures about 2:1 on a white page, so
+  /// accent-coloured *text* on a light surface uses this instead. Filled
+  /// accent surfaces keep [accent] with [onAccent] content in both themes.
+  static const Color accentLight = Color(0xFF0166A0);
+
+  /// The accent to use for text and icons on the current theme's page surface.
+  static Color accentOn(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.light ? accentLight : accent;
+
   /// Hairline rule. The spec gives rgba(143,203,238,.14–.18).
+  ///
+  /// This is a light-blue overlay drawn for the spec's dark page. On [navy] or
+  /// another dark signage surface it reads correctly; over a light M3 surface
+  /// it computes to about #EFF8FD — roughly 1.05:1 — and disappears. On a
+  /// themed page surface use [hairlineOn] instead.
   static const Color hairline = Color(0x248FCBEE);
   static const Color hairlineStrong = Color(0x2E8FCBEE);
+
+  /// The hairline to use on the current theme's page surface. Same weight as
+  /// [hairline] in dark, and a real rule rather than a ghost in light.
+  static Color hairlineOn(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.colorScheme.outlineVariant
+        .withOpacity(theme.brightness == Brightness.light ? 0.9 : 0.4);
+  }
 
   static const double hairlineWidth = 1;
 
   /// Focus ring: 1.5px accent.
   static const double focusRingWidth = 1.5;
+
+  /// Movement roles (spec page 2, "Movement"). A rank that climbed wears
+  /// [movementUp]; one that fell wears [movementDown]. The arrows beside them
+  /// are vertical, so they do not mirror in RTL.
+  static const Color movementUp = Color(0xFF56D364);
+  static const Color movementDown = Color(0xFFFF7B72);
+
+  /// Tier roles (spec page 2, "Tier"). Rank 1 wears [tierGold]; the rest of
+  /// the podium wears [tierSilver]. Both are light fills, so content on them
+  /// is [navy] — see [onAccent] for the same reasoning.
+  static const Color tierGold = Color(0xFFE8B23A);
+  static const Color tierSilver = Color(0xFFA8B4BE);
+
+  /// Ink roles for content sitting on [navy] or another dark signage surface
+  /// (spec page 2, "Ink"). These are *not* theme colours: on a themed page
+  /// surface use `colorScheme.onSurface`. Measured on navy, [ink] is 13.4:1
+  /// and [inkMuted] 6.0:1; [inkFaint] is 3.6:1 and is for rules and decoration
+  /// only, never body text.
+  static const Color ink = Color(0xFFE9EFF4);
+  static const Color inkMuted = Color(0xFF92A2B0);
+  static const Color inkFaint = Color(0xFF6E7E8C);
 
   // ── Radius ────────────────────────────────────────────────────────────────
   // The spec's radius scale: 5 · 8 · 9 · 11 · 13 · 14 · 16 · 18 · 20, pill 999.
@@ -142,6 +186,25 @@ class AgoraTokens {
   static const double filterChipHeight = 29;
   static const double bottomNavIcon = 21;
 
+  /// Score and progress bars (spec page 3). The radius is always half the
+  /// height, so a bar reads as a lozenge rather than a rectangle.
+  static const double bar4 = 4;
+  static const double bar5 = 5;
+  static const double bar6 = 6;
+  static const double bar10 = 10;
+  static const double bar11 = 11;
+
+  /// List row vertical padding, on top of a 1px rule (spec page 3).
+  static const double listRowPadMin = 11;
+  static const double listRowPadMax = 14;
+
+  /// Logo and thumbnail tiles (spec page 3), radius from the r11–r20 scale.
+  static const double logoTile42 = 42;
+  static const double logoTile46 = 46;
+  static const double logoTile50 = 50;
+  static const double logoTile58 = 58;
+  static const double logoTile76 = 76;
+
   // ── Type ──────────────────────────────────────────────────────────────────
   // Families are resolved by the app theme; these carry size/weight/height
   // only, so they inherit Roboto for Latin and Alexandria for Arabic.
@@ -207,12 +270,12 @@ class AgoraTokens {
       TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600);
 
   /// Eyebrows: caps, weight 700, letter-spacing .1–.16em.
-  static const TextStyle eyebrow11 = TextStyle(
-      fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.1);
-  static const TextStyle eyebrow10 = TextStyle(
-      fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.2);
-  static const TextStyle eyebrow95 = TextStyle(
-      fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 1.4);
+  static const TextStyle eyebrow11 =
+      TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.1);
+  static const TextStyle eyebrow10 =
+      TextStyle(fontSize: 10, fontWeight: FontWeight.w700, letterSpacing: 1.2);
+  static const TextStyle eyebrow95 =
+      TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 1.4);
 
   /// Arabic sits 2px smaller with tighter leading (spec: Alexandria, −2px,
   /// 1.4–1.5). Apply to any style when the active locale is Arabic.
@@ -220,6 +283,24 @@ class AgoraTokens {
         fontSize: (base.fontSize ?? 14) - 2,
         height: 1.45,
       );
+
+  /// True when the active locale is Arabic, which is what selects the
+  /// Alexandria / −2px treatment. Prefer this over reading `Directionality`:
+  /// writing direction and typeface are separate concerns, and a screen can
+  /// be mirrored without being Arabic.
+  static bool isArabic(BuildContext context) =>
+      Localizations.localeOf(context).languageCode == 'ar';
+
+  /// [base] in Latin, [arabic] of it when the locale is Arabic. This is the
+  /// call a screen should make; [arabic] is the raw transform behind it.
+  static TextStyle localized(BuildContext context, TextStyle base) =>
+      isArabic(context) ? arabic(base) : base;
+
+  /// Numerals stay Western digits in Roboto 900 even in Arabic — the spec's
+  /// 1f page and the existing `DiscoveryProductCard` price treatment both do
+  /// this. Wrap any rank plate, score or price style in it.
+  static TextStyle numerals(TextStyle base) =>
+      base.copyWith(fontFamily: 'Roboto');
 
   /// True when the layout should use the web composition.
   static bool isWeb(BuildContext context) =>

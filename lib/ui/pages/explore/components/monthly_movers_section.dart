@@ -123,8 +123,8 @@ class _MonthlyMoversExplainer extends ConsumerWidget {
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest
-                  .withOpacity(theme.brightness == Brightness.dark ? 0.35 : 0.5),
+              color: theme.colorScheme.surfaceContainerHighest.withOpacity(
+                  theme.brightness == Brightness.dark ? 0.35 : 0.5),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
@@ -294,8 +294,8 @@ class _MonthlyMoverCard extends ConsumerWidget {
                           climbing
                               ? ref.l((l) =>
                                   l.monthlyMoversClimbed(mover.delta.abs()))
-                              : ref.l(
-                                  (l) => l.monthlyMoversFell(mover.delta.abs())),
+                              : ref.l((l) =>
+                                  l.monthlyMoversFell(mover.delta.abs())),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelMedium?.copyWith(
