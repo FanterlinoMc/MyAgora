@@ -725,6 +725,14 @@ class AppLocalizations {
       'rankedSearchTooltip': 'Search stores',
       'rankedFiltersTooltip': 'Sort and filters',
       'rankedKmAway': '{km} km',
+      // Screen 1e — Near me, map-first.
+      'nearMeSearchHint': 'Search stores near you',
+      'nearMeSheetEyebrow': 'Stores by rank',
+      'nearMeStoreCountOne': '1 store',
+      'nearMeStoreCountOther': '{count} stores',
+      'nearMeLeaderLegend': 'The filled pin leads the ranking',
+      'nearMeNoDistances': 'Turn on location to see distances',
+      'nearMeNoMappedStores': 'No store here has map coordinates yet',
       // Screen 2i — onboarding, role selection.
       'roleWhichSideTitle': 'Which side of the market are you on?',
       'roleSwitchLaterBody':
@@ -1537,6 +1545,14 @@ class AppLocalizations {
       'rankedSearchTooltip': 'البحث عن المتاجر',
       'rankedFiltersTooltip': 'الترتيب والتصفية',
       'rankedKmAway': '{km} كم',
+      // Screen 1e — Near me, map-first.
+      'nearMeSearchHint': 'ابحث عن متاجر قريبة منك',
+      'nearMeSheetEyebrow': 'المتاجر حسب الترتيب',
+      'nearMeStoreCountOne': 'متجر واحد',
+      'nearMeStoreCountOther': '{count} متجر',
+      'nearMeLeaderLegend': 'الدبوس الممتلئ يتصدر الترتيب',
+      'nearMeNoDistances': 'فعّل الموقع لعرض المسافات',
+      'nearMeNoMappedStores': 'لا يوجد متجر هنا له إحداثيات على الخريطة بعد',
       // Screen 2i — onboarding, role selection.
       'roleWhichSideTitle': 'في أي جانب من السوق أنت؟',
       'roleSwitchLaterBody':
@@ -2512,6 +2528,20 @@ class AppLocalizations {
 
   String rankedKmAway(String km) =>
       _translate('rankedKmAway').replaceAll('{km}', km);
+
+  // ── Screen 1e — Near me, map-first ────────────────────────────────────────
+
+  String get nearMeSearchHint => _translate('nearMeSearchHint');
+  String get nearMeSheetEyebrow => _translate('nearMeSheetEyebrow');
+  String get nearMeLeaderLegend => _translate('nearMeLeaderLegend');
+  String get nearMeNoDistances => _translate('nearMeNoDistances');
+  String get nearMeNoMappedStores => _translate('nearMeNoMappedStores');
+
+  String nearMeStoreCount(int count, String formattedCount) {
+    if (count == 1) return _translate('nearMeStoreCountOne');
+    return _translate('nearMeStoreCountOther')
+        .replaceAll('{count}', formattedCount);
+  }
 
   // ── Screen 2b — Store profile ─────────────────────────────────────────────
 
