@@ -28,10 +28,11 @@ const int kProductDetailLowStock = 5;
 /// Some rows only maintain `quantity` and some only `stock_count`; the larger
 /// is taken as the truth rather than declaring a stocked product sold out.
 /// This is the rule `DiscoveryProductCard` already applies.
-int productEffectiveStock(ProductModel product) => product.stockCount >
-        product.quantity
-    ? product.stockCount
-    : product.quantity;
+int productEffectiveStock(ProductModel product) {
+  return product.stockCount > product.quantity
+      ? product.stockCount
+      : product.quantity;
+}
 
 /// Stock, not visibility. `is_active` governs whether a product is listed at
 /// all and is already filtered server-side.

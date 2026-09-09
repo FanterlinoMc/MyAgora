@@ -177,7 +177,11 @@ class _ProductDetailView extends ConsumerWidget {
                         onTap: () => _openStore(context, ref),
                       ),
                       const SizedBox(height: AgoraTokens.s14),
-                      ProductStatTiles(store: store, distanceKm: distanceKm),
+                      ProductStatTiles(
+                        storeId: product.storeId,
+                        store: store,
+                        distanceKm: distanceKm,
+                      ),
                       const SizedBox(height: AgoraTokens.s22),
                       _Description(product: product),
                       const SizedBox(height: AgoraTokens.s16),

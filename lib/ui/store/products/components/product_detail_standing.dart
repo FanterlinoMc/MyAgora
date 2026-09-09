@@ -273,6 +273,12 @@ class _StoreAvatar extends StatelessWidget {
 /// stream, and the distance tile falls back to the store's city — so the row
 /// never re-flows to two columns after the page has settled.
 class ProductStatTiles extends ConsumerWidget {
+  /// Taken from the product rather than from [store], which arrives a beat
+  /// later. Keyed on the store row instead, the reviews stream would answer
+  /// "0 reviews" for that beat — a number, and the wrong one — before flipping
+  /// to the real count.
+  final String storeId;
+
   final StoreModel? store;
 
   /// Straight-line distance to the shopper, or null when there is no location
@@ -281,6 +287,7 @@ class ProductStatTiles extends ConsumerWidget {
 
   const ProductStatTiles({
     super.key,
+    required this.storeId,
     required this.store,
     required this.distanceKm,
   });
@@ -288,7 +295,7 @@ class ProductStatTiles extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final summary = ref.watch(storeReviewSummaryProvider(store?.id ?? ''));
+    final summary = ref.watch(storeReviewSummaryProvider(storeId));
     final value = summary.valueOrNull;
     final place = store == null ? '' : storePlace(store!);
 
@@ -308,7 +315,11 @@ class ProductStatTiles extends ConsumerWidget {
           Expanded(
             child: _StatTile(
               caption: l10n.productReviewsTile,
-              child: value == null
+              // `storeReviewSummaryProvider` answers an empty id with
+              // `data(count: 0)` rather than loading, so a product row with a
+              // blank `store_id` would otherwise print "0" — a number, and one
+              // nobody counted.
+              child: value == null || storeId.isEmpty
                   ? const _DashValue()
                   : _NumeralValue(text: latinInt(value.count)),
             ),
@@ -327,8 +338,11 @@ class ProductStatTiles extends ConsumerWidget {
                 // narrower question with something real — where the store is —
                 // rather than dropping out and leaving a two-tile row, or
                 // worse, quoting a distance nobody measured.
+                // `city` rather than a "store city" of its own: beside SCORE
+                // and REVIEWS the subject is already the store, and the longer
+                // caption does not fit one line at a 320 frame.
                 : _StatTile(
-                    caption: l10n.productStoreCityTile,
+                    caption: l10n.city,
                     child: place.isEmpty
                         ? const _DashValue()
                         : _WordValue(text: place),
@@ -375,7 +389,12 @@ class _StatTile extends ConsumerWidget {
           Text(
             // Arabic is not a bicameral script, so it is left as written.
             AgoraTokens.isArabic(context) ? caption : caption.toUpperCase(),
-            maxLines: 2,
+            // Exactly one line, always. `IntrinsicHeight` above measures each
+            // tile at unbounded width, where every caption is one line; a
+            // caption that wrapped to two at 64px would overflow the height
+            // the row was sized to. Every caption here fits one line at 320,
+            // and a raised text scale ellipsizes rather than bursting the row.
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: ref.localizedStyle(AgoraTokens.eyebrow10).copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
