@@ -215,6 +215,18 @@ class AgoraTokens {
   /// tall the name and price render at the active locale and text scale.
   static const double productMediaMobile = 122;
 
+  /// Added for screen 1d: the product detail's lead image is "Media full-bleed
+  /// 330 h". Deliberately not folded into [productMediaMobile] (122) — that is
+  /// a grid tile's thumbnail and this is a page's lead, and a screen that
+  /// confused the two would be off by 208.
+  static const double productDetailMedia = 330;
+
+  /// Added for screen 1d: the circular buttons floating on that media are
+  /// "overlay buttons 36 circle". Larger than [iconButton34], which sits on a
+  /// page: a control over photography has no surface behind it to help a
+  /// reader find it.
+  static const double overlayButton36 = 36;
+
   // ── Controls ──────────────────────────────────────────────────────────────
 
   /// Minimum interactive target. Note this is below Material's 48dp; the spec
@@ -237,6 +249,17 @@ class AgoraTokens {
 
   static const double filterChipHeight = 29;
   static const double bottomNavIcon = 21;
+
+  /// Added for screen 1d: "CTA dock: primary 50 h r13 · secondary 118×50".
+  /// 50 sits inside the [primaryButtonMin]–[primaryButtonMax] band; both
+  /// actions in a dock share it, so the row reads as one bar rather than as
+  /// two buttons that happen to be adjacent.
+  static const double dockedActionHeight = 50;
+
+  /// Added for screen 1d: the secondary action in a CTA dock is a fixed 118
+  /// wide and the primary takes what is left. A dock's two actions are not
+  /// equals, so they are not equal columns.
+  static const double dockedSecondaryWidth = 118;
 
   /// Added for screen 2b: "tab underline 3px". A section switcher marks its
   /// selection with a rule this thick under the label, not with a filled pill
@@ -342,6 +365,12 @@ class AgoraTokens {
       TextStyle(fontSize: 12, fontWeight: FontWeight.w600);
   static const TextStyle label115 =
       TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600);
+
+  /// Added for screen 1d: the stock line under the price is "11/600".
+  /// [eyebrow11] is the same size at weight 700 with caps tracking; a label
+  /// and an eyebrow are not interchangeable.
+  static const TextStyle label11 =
+      TextStyle(fontSize: 11, fontWeight: FontWeight.w600);
 
   /// Added for screen 2i: the footnote under a primary action is "11.5/400
   /// centred". [label115] is the same size at weight 600 — a label, not a

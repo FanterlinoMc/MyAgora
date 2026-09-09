@@ -1,0 +1,158 @@
+// The docked actions — spec 1d, "actions dock to the bottom so they survive a
+// long description".
+//
+// The dock is outside the scroll view, not pinned inside it: a description of
+// any length scrolls under a bar that never leaves. "CTA dock: primary 50 h r13
+// · secondary 118×50", which is why the two are not equal columns — the
+// secondary takes 118 and the primary takes the rest.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../Widgets/design_tokens.dart';
+import '../../../../helpers/localization_helper.dart';
+
+/// Add to cart · Buy now, docked above the safe area.
+class ProductActionDock extends ConsumerWidget {
+  /// Null disables the action for real — not merely in appearance.
+  final VoidCallback? onAddToCart;
+  final VoidCallback? onBuyNow;
+
+  /// What the primary says when there is nothing to buy.
+  final bool soldOut;
+
+  const ProductActionDock({
+    super.key,
+    required this.onAddToCart,
+    required this.onBuyNow,
+    required this.soldOut,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    // `viewPadding`, not `padding`: the dock clears the home indicator whether
+    // or not a keyboard is up. Nothing on this page takes text input, but
+    // `padding` collapses to zero behind an open keyboard on any page that
+    // does, and the two are easy to confuse.
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        border: BorderDirectional(
+          top: BorderSide(
+            color: AgoraTokens.hairlineOn(context),
+            width: AgoraTokens.hairlineWidth,
+          ),
+        ),
+      ),
+      padding: EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s14,
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s14 + bottomInset,
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: _DockButton(
+              label: ref.l((l) => soldOut ? l.outOfStock : l.addToCart),
+              onTap: onAddToCart,
+              filled: true,
+            ),
+          ),
+          const SizedBox(width: AgoraTokens.s14),
+          SizedBox(
+            width: AgoraTokens.dockedSecondaryWidth,
+            child: _DockButton(
+              label: ref.l((l) => l.productBuyNow),
+              onTap: onBuyNow,
+              filled: false,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One docked action: 50 high, r13.
+///
+/// The box height is fixed and the *label* is what gives way — `FittedBox`
+/// scales it down rather than letting Arabic at a raised text scale burst a bar
+/// the whole page is laid out around.
+class _DockButton extends ConsumerWidget {
+  final String label;
+  final VoidCallback? onTap;
+  final bool filled;
+
+  const _DockButton({
+    required this.label,
+    required this.onTap,
+    required this.filled,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final enabled = onTap != null;
+
+    final Color background;
+    final Color foreground;
+    if (filled) {
+      // Navy on accent, never white: white on #4FB8F0 measures 2.22:1.
+      background = enabled
+          ? AgoraTokens.accent
+          : theme.colorScheme.onSurface.withOpacity(0.12);
+      foreground = enabled
+          ? AgoraTokens.onAccent
+          : theme.colorScheme.onSurface.withOpacity(0.45);
+    } else {
+      background = Colors.transparent;
+      foreground = enabled
+          ? theme.colorScheme.onSurface
+          : theme.colorScheme.onSurface.withOpacity(0.45);
+    }
+
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      child: Material(
+        color: background,
+        borderRadius: BorderRadius.circular(AgoraTokens.r13),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          // A disabled control must not merely look disabled.
+          onTap: onTap,
+          child: Container(
+            height: AgoraTokens.dockedActionHeight,
+            alignment: Alignment.center,
+            padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
+            decoration: filled
+                ? null
+                : BoxDecoration(
+                    borderRadius: BorderRadius.circular(AgoraTokens.r13),
+                    border: Border.all(
+                      color: AgoraTokens.hairlineOn(context),
+                      width: AgoraTokens.hairlineWidth,
+                    ),
+                  ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: ref
+                    .localizedStyle(AgoraTokens.title15)
+                    .copyWith(color: foreground),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
