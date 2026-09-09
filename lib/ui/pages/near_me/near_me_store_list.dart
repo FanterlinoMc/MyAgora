@@ -136,7 +136,13 @@ class NearMeStoreRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              Expanded(child: _Details(store: store, isLeader: isLeader)),
+              Expanded(
+                child: _Details(
+                  store: store,
+                  isLeader: isLeader,
+                  l10n: l10n,
+                ),
+              ),
               const SizedBox(width: AgoraTokens.s10),
               SizedBox(
                 width: 54 * scale,
@@ -164,8 +170,13 @@ class NearMeStoreRow extends StatelessWidget {
 class _Details extends StatelessWidget {
   final NearMeStore store;
   final bool isLeader;
+  final AppLocalizations l10n;
 
-  const _Details({required this.store, required this.isLeader});
+  const _Details({
+    required this.store,
+    required this.isLeader,
+    required this.l10n,
+  });
 
   /// "Coffee · 350 m · Sat–Thu 9:00–22:00".
   ///
@@ -188,7 +199,6 @@ class _Details extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context)!;
     final meta = _meta(context, l10n);
     final atFullStrength = ratingIsAtFullStrength(store.reviewCount);
 
