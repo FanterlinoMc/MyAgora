@@ -143,6 +143,14 @@ class ProductRepository {
         case 'name_z_a':
           request = request.order('name', ascending: false);
           break;
+        default:
+          // Without this, an unrecognised token skipped .order() entirely and
+          // Postgres returned rows in whatever order it liked — no error, no
+          // log, silently unordered results. Same class of defect as the
+          // missing ORDER BY once carried by getFeedPosts. Found by the
+          // design/search-split child while building screen 1c.
+          request = request.order('created_at', ascending: false);
+          break;
       }
       
       final results = await request.limit(limit);

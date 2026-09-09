@@ -391,6 +391,8 @@ class AppLocalizations {
       'navFeed': 'Feed',
       'navNearMe': 'Near me',
       'navYou': 'You',
+      // Was Arabic-only, so it rendered as an empty string in English.
+      'loading': 'Loading...',
       'outOfStock': 'Out of stock',
       'onlyNLeft': 'Only {count} left',
       'percentOff': '{percent}% OFF',

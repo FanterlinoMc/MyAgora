@@ -221,7 +221,15 @@ class StoreRepository {
   }
 
   /// Search stores using server-side filtering
-  Future<List<StoreModel>> searchStores(String query) async {
+  /// Searches stores, or returns all of them when [query] is empty.
+  ///
+  /// [limit] defaults to 200 rather than the previous hardcoded 50. Callers
+  /// browse with this — `browsingStoresProvider` passes an empty query to list
+  /// every store — so a 50-row cap silently truncated the Ranked tab's browse
+  /// grid and its store count with no error and no log. Found by the
+  /// design/search-split child while building screen 1c, which had to route
+  /// around the same cap for its own Stores count.
+  Future<List<StoreModel>> searchStores(String query, {int limit = 200}) async {
     try {
       AppLogger.debug('Searching stores for: $query');
 
@@ -233,7 +241,7 @@ class StoreRepository {
             .or('business_name.ilike.%$query%,description.ilike.%$query%');
       }
 
-      final results = await request.limit(50);
+      final results = await request.limit(limit);
       return (results as List).map((m) => StoreModel.fromMap(m)).toList();
     } catch (e) {
       AppLogger.error('Failed to search stores: $e');

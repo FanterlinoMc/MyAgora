@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:myagoraz/ui/pages/shopping_feed.dart';
 
 import '../helpers/localization_helper.dart';
-import '../ui/WebUI/web_profile.dart';
+import '../ui/pages/User/you_page.dart';
 import '../ui/pages/explore/discover_page.dart';
 import '../ui/pages/near_me_page.dart';
 import 'design_tokens.dart';
@@ -41,12 +41,12 @@ class _NaviBarState extends ConsumerState<NaviBar>
     DiscoverPage(), // Ranked
     ShoppingFeed(), // Feed
     NearMePage(), // Near me
-    // You. NOT `More()` — that widget returns `DiscoverPage()`, which was
-    // correct when Ranked lived behind the old "More" tab, but under the
-    // four-tab shell it made You a second copy of Ranked. Screen 2g replaces
-    // this surface properly ("You — replaces Agora Hub + Discover menu");
-    // until then it is the account screen the old Me/Hub tab pointed at.
-    WebProfile(), // You
+    // You — screen 2g. Was `More()`, which returned `DiscoverPage()` and so
+    // made this tab a duplicate of Ranked under the four-tab shell; then
+    // WebProfile as a stopgap. more.dart is now an alias to YouPage, so the
+    // legacy /More route stops being a second Ranked too.
+
+    YouPage(), // You
   ];
 
   @override
