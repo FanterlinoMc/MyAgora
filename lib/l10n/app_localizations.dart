@@ -416,6 +416,16 @@ class AppLocalizations {
       'reviewUpdated': 'Your review was updated',
       'youCannotReviewYourOwnStore': 'You cannot review your own store',
       'reviewTooLong': 'Reviews are limited to {max} characters',
+      // Screen 2d. The question the sheet asks on step 2.
+      'reviewQuestionStep2': 'What should other shoppers know?',
+      'reviewTitleHint': 'Great fit, quick delivery',
+      'reviewChangeRating': 'Change',
+      // The ±0.05 is the real bound: SentimentService feeds
+      // RealtimeRankingService.calculateRankingScore a modifier of exactly
+      // +0.05 / 0 / -0.05. The copy states that rather than implying a verdict.
+      'reviewToneNote':
+          'At least 5 characters. Wording is read for tone in English and '
+              'Arabic, and nudges the store\'s score by up to ±0.05.',
       'likePost': 'Like',
       'unlikePost': 'Unlike',
       'sharePost': 'Share',
@@ -1158,6 +1168,13 @@ class AppLocalizations {
       'reviewUpdated': 'تم تحديث تقييمك',
       'youCannotReviewYourOwnStore': 'لا يمكنك تقييم متجرك الخاص',
       'reviewTooLong': 'الحد الأقصى للتقييم {max} حرف',
+      // Screen 2d.
+      'reviewQuestionStep2': 'ما الذي يهمّ المتسوقين الآخرين معرفته؟',
+      'reviewTitleHint': 'مقاس مضبوط وتوصيل سريع',
+      'reviewChangeRating': 'تغيير',
+      'reviewToneNote':
+          'خمسة أحرف على الأقل. تُقرأ صياغة الكلام لمعرفة نبرته بالعربية '
+              'والإنجليزية، وتحرّك تقييم المتجر بمقدار ±0.05 كحد أقصى.',
       'navRanked': 'الترتيب',
       'navFeed': 'المنشورات',
       'navNearMe': 'بالقرب مني',
@@ -2062,6 +2079,10 @@ class AppLocalizations {
       _translate('ratingStarsLabel').replaceAll('{count}', '$count');
   String reviewTooLong(int max) =>
       _translate('reviewTooLong').replaceAll('{max}', '$max');
+  String get reviewQuestionStep2 => _translate('reviewQuestionStep2');
+  String get reviewTitleHint => _translate('reviewTitleHint');
+  String get reviewChangeRating => _translate('reviewChangeRating');
+  String get reviewToneNote => _translate('reviewToneNote');
   String get navRanked => _translate('navRanked');
   String get navFeed => _translate('navFeed');
   String get navNearMe => _translate('navNearMe');

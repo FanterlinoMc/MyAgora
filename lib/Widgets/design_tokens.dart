@@ -23,6 +23,12 @@ class AgoraTokens {
   static const double webContentInset = 32;
 
   static const double bottomNavHeight = 64;
+
+  /// Added for screen 2d: "Sheet top 120" — the gap left above a full-height
+  /// modal sheet, so the page behind it stays visible and the sheet reads as
+  /// sitting *over* the store rather than replacing it. It is a maximum, not
+  /// a height: a sheet with less content is shorter.
+  static const double sheetTopInset = 120;
   static const double webTopBarHeight = 64;
 
   /// Max content width on web; the spec calls this the "spine".
@@ -175,10 +181,23 @@ class AgoraTokens {
   /// Top radius for bottom sheets (spec: 22–24).
   static const double sheetTopRadius = 22;
 
+  /// Added for screen 2d: the write-review sheet names the open end of that
+  /// range by itself — "Sheet top 120 · r24". Both ends are exposed rather
+  /// than a midpoint being invented, the same way [mobileGridGap] and
+  /// [mobileGridGapMax] are. A sheet that fills most of the screen wears the
+  /// larger corner; a sheet that peeks over a map wears [sheetTopRadius].
+  static const double sheetTopRadiusMax = 24;
+
   /// Added for screen 1e: the drag handle on a bottom sheet is "40×4". The
   /// height is [bar4] and the radius half of it, so the handle reads as the
   /// same lozenge the score bars do.
   static const double sheetHandleWidth = 40;
+
+  /// Added for screen 2d: that sheet's handle is "44×4". Wider than
+  /// [sheetHandleWidth] because this sheet is dismissed rather than dragged
+  /// between detents — the handle is the only exit from a three-step form, so
+  /// it is drawn to be found.
+  static const double sheetHandleWidthWide = 44;
 
   // ── Spacing rhythm ────────────────────────────────────────────────────────
   // The spec's rhythm: 10 · 14 · 16 · 18 · 22 · 26.
@@ -201,6 +220,11 @@ class AgoraTokens {
   /// transcribed sizes step 19 → 21; 20 is the settings-list weight, one notch
   /// under the 21 the tile grid uses, so a row reads as quieter than a tile.
   static const double icon20 = 20;
+
+  /// Added for screen 2d: the rating strip's stars are "18px". One notch under
+  /// the [icon19] the reviews overview uses for its own stars — a summary of a
+  /// rating you already chose is quieter than the rating itself.
+  static const double icon18 = 18;
 
   static const double icon21 = 21;
 
@@ -343,6 +367,20 @@ class AgoraTokens {
   static const double rankPinPadV = 5;
   static const double rankPinPadH = 9;
 
+  /// Added for screen 2d: the rating strip that summarises step 1 while you
+  /// type on step 2 is "pad 11/13 r12". Named rather than borrowed from
+  /// [listRowPadMin] / [listRowPadSheet] — those are list rows, and a strip
+  /// that carries one control is not a row in a list. Same reasoning as the
+  /// [rankPinLeaderPadV] pair.
+  static const double reviewRatingStripPadV = 11;
+  static const double reviewRatingStripPadH = 13;
+
+  /// Added for screen 2d: the sheet footer is "Back 104×48 · Next flex 48 h".
+  /// Back is a fixed 104 and Next takes what is left, so the two actions are
+  /// visibly unequal — the same arrangement [dockedSecondaryWidth] gives the
+  /// CTA dock on 1d, at the narrower width a two-word label needs.
+  static const double sheetBackWidth = 104;
+
   /// Added for screen 2i: the onboarding step rail is "100×5". Width is fixed
   /// rather than fluid — it is a step counter, not a loading bar, and a rail
   /// that spans the page reads as progress through a download.
@@ -387,6 +425,12 @@ class AgoraTokens {
   /// interchangeable.
   static const TextStyle displayMobile22 =
       TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1.15);
+
+  /// Added for screen 2d: the sheet's question is "24/900". A question asked
+  /// of the reader sits one step above a page title ([displayMobile22]) —
+  /// the sheet has no app bar, so this line is the whole heading.
+  static const TextStyle displayMobile24 =
+      TextStyle(fontSize: 24, fontWeight: FontWeight.w900, height: 1.15);
 
   /// Numerals, weight 900. Used for rank plates and scores.
   static const TextStyle numeral96 =
