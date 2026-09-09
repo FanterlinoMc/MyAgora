@@ -1,0 +1,510 @@
+// The trust signal — spec 1d, "the store's live rank sits directly beneath the
+// price".
+//
+// THESIS: A shopper deciding whether to buy is really deciding whether to trust
+//   the seller. The store's standing is therefore not a footer credit; it is the
+//   line under the price, in the same eye movement as the number being asked
+//   for.
+// OWN-WORLD: The store card is navy in both themes, like screen 1a's signage
+//   band and for the same reason — a shop sign does not change colour when the
+//   room does. Content on it uses the `ink` roles and the raw `accent`, whose
+//   contrast is measured against navy; `accentOn(context)` would resolve to
+//   #0166A0 in light and die there. The stat tiles below sit on the themed page
+//   and use `hairlineOn(context)` and `colorScheme.onSurface` instead.
+// HONESTY: There is no "#—". A store with no ranking row gets no rank line; a
+//   shopper with no location signal gets the store's city, not an invented
+//   distance; and a store with no reviews gets an em dash, not a zero dressed
+//   up as a score.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../Models/product.dart';
+import '../../../../Models/store.dart';
+import '../../../../Widgets/design_tokens.dart';
+import '../../../../helpers/localization_helper.dart';
+import '../../../../l10n/app_localizations.dart';
+import '../../../pages/StoerViews/components/store_profile_data.dart';
+import '../../../pages/explore/components/storefront.dart';
+
+/// Spec 1d: "Store card pad 14 r16 · avatar 46 r13".
+const double _cardPad = AgoraTokens.s14;
+
+/// Spec 1d: "tiles r11". The gap is the page rhythm's smallest step.
+const double _tileGap = AgoraTokens.s10;
+
+/// Avatar · store name · where that store stands, on one tappable navy card.
+class ProductStoreStanding extends ConsumerWidget {
+  final ProductModel product;
+  final StoreModel? store;
+  final VoidCallback onTap;
+
+  const ProductStoreStanding({
+    super.key,
+    required this.product,
+    required this.store,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return Semantics(
+      button: true,
+      child: Material(
+        color: AgoraTokens.navy,
+        borderRadius: BorderRadius.circular(AgoraTokens.r16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.all(_cardPad),
+            child: Row(
+              children: <Widget>[
+                _StoreAvatar(product: product, store: store),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        _storeName(l10n),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ref
+                            .localizedStyle(AgoraTokens.title15)
+                            .copyWith(color: AgoraTokens.ink),
+                      ),
+                      const SizedBox(height: 4),
+                      _StandingLine(storeId: product.storeId, store: store),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AgoraTokens.s10),
+                // Declared `matchTextDirection: true`, so it points the way the
+                // reader is going in both languages.
+                const Icon(
+                  Icons.arrow_forward_rounded,
+                  size: AgoraTokens.icon17,
+                  color: AgoraTokens.inkMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _storeName(AppLocalizations l10n) {
+    final fromStore = store?.businessName.trim() ?? '';
+    if (fromStore.isNotEmpty) return fromStore;
+    final fromProduct = product.storeName?.trim() ?? '';
+    if (fromProduct.isNotEmpty) return fromProduct;
+    return l10n.storeUnavailable;
+  }
+}
+
+/// "#3 · in Fashion, live", or an invitation when the store is not ranked.
+class _StandingLine extends ConsumerWidget {
+  final String storeId;
+  final StoreModel? store;
+
+  const _StandingLine({required this.storeId, required this.store});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final category = store == null ? '' : storePrimaryCategory(store!);
+
+    final standing = ref.watch(
+      storeRankStandingProvider((storeId: storeId, category: category)),
+    );
+    final resolved = standing.valueOrNull;
+
+    if (resolved == null) {
+      // Loading and unranked read the same here on purpose: the alternative is
+      // a skeleton that flashes for one frame on a line two words long. What
+      // the card must never do is print "#—".
+      return Text(
+        l10n.visitStore,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: ref
+            .localizedStyle(AgoraTokens.label115)
+            .copyWith(color: AgoraTokens.inkMuted),
+      );
+    }
+
+    // Movement is asked of the board the rank actually came from, not of the
+    // store's raw category — the reasoning `store_stat_tiles.dart` sets out.
+    // It is month-over-month, from a captured snapshot, which is why the label
+    // beside it does not say "today" as the spec's caption does: no daily
+    // snapshot exists to back that word.
+    final delta = ref
+            .watch(storeMonthlyMovementProvider((
+              storeId: storeId,
+              category: resolved.category ?? 'All',
+            )))
+            .valueOrNull ??
+        0;
+
+    final board = resolved.category == null
+        ? l10n.storeRankedOverallLive
+        : l10n.storeRankedInLive(resolved.category!);
+    final spokenMovement = delta == 0
+        ? ''
+        : ' ${l10n.storeMovedThisMonth(delta, localeInt(context, delta.abs()))}';
+
+    return Semantics(
+      label: '${l10n.storeRankEyebrow} ${resolved.rank}, $board.$spokenMovement',
+      excludeSemantics: true,
+      child: Row(
+        children: <Widget>[
+          // A 900-weight plate cannot grow with the user's text scale inside a
+          // 46-high card row, so it takes the same exemption screen 1a's rank
+          // plate and 2b's stat tiles take.
+          MediaQuery.withNoTextScaling(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  '#${latinInt(resolved.rank)}',
+                  // A rank is written left-to-right in both languages: "#3",
+                  // never "3#".
+                  textDirection: TextDirection.ltr,
+                  maxLines: 1,
+                  style: AgoraTokens.numerals(AgoraTokens.numeral17)
+                      .copyWith(color: AgoraTokens.accent),
+                ),
+                if (delta != 0) ...<Widget>[
+                  const SizedBox(width: 5),
+                  _MovementBadge(delta: delta),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 7),
+          Flexible(
+            child: Text(
+              board,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ref
+                  .localizedStyle(AgoraTokens.label115)
+                  .copyWith(color: AgoraTokens.inkMuted),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Month-over-month movement. Vertical arrows carry no reading direction, so
+/// they do not mirror in Arabic.
+class _MovementBadge extends StatelessWidget {
+  final int delta;
+
+  const _MovementBadge({required this.delta});
+
+  @override
+  Widget build(BuildContext context) {
+    final climbed = delta > 0;
+    final color = climbed ? AgoraTokens.movementUp : AgoraTokens.movementDown;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Icon(
+          climbed ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+          size: AgoraTokens.icon13,
+          color: color,
+        ),
+        const SizedBox(width: 1),
+        Text(
+          latinInt(delta.abs()),
+          textDirection: TextDirection.ltr,
+          maxLines: 1,
+          style: AgoraTokens.numerals(AgoraTokens.numeral17)
+              .copyWith(fontSize: 13, color: color),
+        ),
+      ],
+    );
+  }
+}
+
+/// 46 square, r13. The store's photograph when it has one, its category mark
+/// when it does not — never a stand-in that pretends to be a logo.
+class _StoreAvatar extends StatelessWidget {
+  final ProductModel product;
+  final StoreModel? store;
+
+  const _StoreAvatar({required this.product, required this.store});
+
+  @override
+  Widget build(BuildContext context) {
+    final photoUrl = (store?.photoUrl.trim().isNotEmpty ?? false)
+        ? store!.photoUrl
+        : (product.storePhotoUrl ?? '');
+
+    return SizedBox(
+      width: AgoraTokens.logoTile46,
+      height: AgoraTokens.logoTile46,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AgoraTokens.r13),
+        child: StorefrontFrontage(
+          imageUrl: photoUrl,
+          category: store == null ? null : storePrimaryCategory(store!),
+          iconSize: AgoraTokens.icon21,
+        ),
+      ),
+    );
+  }
+}
+
+/// Score · reviews · distance, as three equal tiles.
+///
+/// Equal by construction: every tile is an `Expanded` in one row, and the row
+/// is equalised to the tallest so a two-line caption does not leave a ragged
+/// edge. All three are always present — score and reviews come from the same
+/// stream, and the distance tile falls back to the store's city — so the row
+/// never re-flows to two columns after the page has settled.
+class ProductStatTiles extends ConsumerWidget {
+  final StoreModel? store;
+
+  /// Straight-line distance to the shopper, or null when there is no location
+  /// signal or no coordinates to measure from.
+  final double? distanceKm;
+
+  const ProductStatTiles({
+    super.key,
+    required this.store,
+    required this.distanceKm,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final summary = ref.watch(storeReviewSummaryProvider(store?.id ?? ''));
+    final value = summary.valueOrNull;
+    final place = store == null ? '' : storePlace(store!);
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Expanded(
+            child: _StatTile(
+              caption: l10n.storeScoreEyebrow,
+              child: value == null || !value.hasRating
+                  ? const _DashValue()
+                  : _NumeralValue(text: latinScore(value.average)),
+            ),
+          ),
+          const SizedBox(width: _tileGap),
+          Expanded(
+            child: _StatTile(
+              caption: l10n.productReviewsTile,
+              child: value == null
+                  ? const _DashValue()
+                  : _NumeralValue(text: latinInt(value.count)),
+            ),
+          ),
+          const SizedBox(width: _tileGap),
+          Expanded(
+            child: distanceKm != null
+                ? _StatTile(
+                    caption: l10n.productFromYou,
+                    child: _NumeralValue(
+                      text: latinScore(distanceKm!),
+                      unit: l10n.storeKmUnit,
+                    ),
+                  )
+                // No location signal is the ordinary case. The tile answers a
+                // narrower question with something real — where the store is —
+                // rather than dropping out and leaving a two-tile row, or
+                // worse, quoting a distance nobody measured.
+                : _StatTile(
+                    caption: l10n.productStoreCityTile,
+                    child: place.isEmpty
+                        ? const _DashValue()
+                        : _WordValue(text: place),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One tile: a value, then the caption that says what it is.
+class _StatTile extends ConsumerWidget {
+  final String caption;
+  final Widget child;
+
+  const _StatTile({required this.caption, required this.child});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        12,
+        AgoraTokens.listRowPadMin,
+        12,
+        AgoraTokens.listRowPadMin,
+      ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.35),
+        borderRadius: BorderRadius.circular(AgoraTokens.r11),
+        border: Border.all(
+          color: AgoraTokens.hairlineOn(context),
+          width: AgoraTokens.hairlineWidth,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          child,
+          const SizedBox(height: 5),
+          Text(
+            // Arabic is not a bicameral script, so it is left as written.
+            AgoraTokens.isArabic(context) ? caption : caption.toUpperCase(),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: ref.localizedStyle(AgoraTokens.eyebrow10).copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A tile's value line.
+///
+/// Two protections covering different failures. `withNoTextScaling` keeps a
+/// 22/900 plate from bursting an 11-high tile at 1.3×, the exemption every
+/// numeral plate in this design takes. `FittedBox` covers what text scale
+/// cannot: at a 320-wide frame each tile has about 64px of inner width, and
+/// "2.1 km" needs more than that at any scale.
+class _ValueLine extends StatelessWidget {
+  final List<Widget> children;
+
+  const _ValueLine({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery.withNoTextScaling(
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: children,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "4.1", or "2.1 km" when a unit follows.
+class _NumeralValue extends ConsumerWidget {
+  final String text;
+  final String? unit;
+
+  const _NumeralValue({required this.text, this.unit});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    return _ValueLine(
+      children: <Widget>[
+        Text(
+          text,
+          textDirection: TextDirection.ltr,
+          maxLines: 1,
+          style: AgoraTokens.numerals(AgoraTokens.numeral22)
+              .copyWith(color: theme.colorScheme.onSurface),
+        ),
+        if (unit != null) ...<Widget>[
+          const SizedBox(width: 4),
+          // The unit is a word, not a numeral, so it keeps the locale's
+          // typeface and its Arabic size step.
+          Padding(
+            padding: const EdgeInsetsDirectional.only(bottom: 2),
+            child: Text(
+              unit!,
+              maxLines: 1,
+              style: ref.localizedStyle(AgoraTokens.label12).copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// A place name in the value slot.
+///
+/// Words, so it takes the locale's typeface rather than the numeral treatment —
+/// and it ellipsizes rather than going through [_ValueLine]'s `FittedBox`. A
+/// city name is arbitrarily long, and scaling "Sheikh Zayed City" down to fit
+/// 64px would make it smaller than its own caption.
+class _WordValue extends ConsumerWidget {
+  final String text;
+
+  const _WordValue({required this.text});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    return MediaQuery.withNoTextScaling(
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: ref
+              .localizedStyle(AgoraTokens.title17)
+              .copyWith(color: theme.colorScheme.onSurface),
+        ),
+      ),
+    );
+  }
+}
+
+/// The em dash a tile wears when there is nothing to put in it.
+class _DashValue extends StatelessWidget {
+  const _DashValue();
+
+  @override
+  Widget build(BuildContext context) {
+    return _ValueLine(
+      children: <Widget>[
+        Text(
+          '—',
+          maxLines: 1,
+          style: AgoraTokens.numerals(AgoraTokens.numeral22).copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+  }
+}
