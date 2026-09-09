@@ -17,6 +17,7 @@ import '../../../helpers/streams_providers.dart';
 import '../../../providers/store_review_provider.dart';
 import '../../../providers/supabase_auth_providers.dart';
 import '../../../providers/unified_favorites_provider.dart';
+import 'orders_data.dart';
 
 // ── Counts ──────────────────────────────────────────────────────────────────
 
@@ -34,34 +35,17 @@ final youSavedCountProvider = Provider.autoDispose<int?>((ref) {
   return favorites.productIds.length + favorites.storeIds.length;
 });
 
-/// Order statuses that mean the order is over, one way or the other.
-///
-/// Taken from the vocabulary `order_repository.dart` actually writes and
-/// filters on rather than invented here. Anything outside this set — including
-/// the `'processing'` that `orders.dart` falls back to when a row carries no
-/// status at all — is still in flight, which is the honest default: an order
-/// whose state we cannot read has not been shown to have finished.
-const Set<String> _settledOrderStatuses = <String>{
-  'delivered',
-  'completed',
-  'cancelled',
-  'canceled',
-  'refunded',
-  'returned',
-};
-
+/// Whether an order has finished is screen 2f's question, and it is answered
+/// once — `orderIsSettled` in `orders_data.dart`, the pure-Dart half of the
+/// orders page. This tile and that page's Active tab count the same rows with
+/// the same predicate, so "2 active" here and "Active 2" there cannot drift.
 final youActiveOrderCountProvider = Provider.autoDispose<int?>((ref) {
   final snapshot = ref.watch(getUserOrders).valueOrNull;
   if (snapshot == null) return null;
 
   var active = 0;
   for (final doc in snapshot.docs) {
-    final data = doc.data();
-    final status = (data['status'] ?? data['orderStatus'] ?? '')
-        .toString()
-        .trim()
-        .toLowerCase();
-    if (!_settledOrderStatuses.contains(status)) active++;
+    if (!orderIsSettled(doc.data())) active++;
   }
   return active;
 });

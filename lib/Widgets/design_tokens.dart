@@ -343,6 +343,20 @@ class AgoraTokens {
   static const double rankPinPadV = 5;
   static const double rankPinPadH = 9;
 
+  /// Added for screen 2f: the status pill on an order card is "6×11 r999".
+  /// Deliberately not folded into the rank-pin padding above (5×9 / 6×10):
+  /// that badge is painted onto a map pin over photography, this one is a
+  /// word on a card, and the two move independently.
+  static const double statusPillPadV = 6;
+  static const double statusPillPadH = 11;
+
+  /// Added for screen 2f: the order card's progress track is "timeline dots
+  /// 9px · connector 2 h". The connector is the thinnest rule in the system —
+  /// thinner than [hairlineWidth] would look wrong beside a 9px dot, and
+  /// thicker would read as a [bar4] score bar, which means something else.
+  static const double timelineDot = 9;
+  static const double timelineConnector = 2;
+
   /// Added for screen 2i: the onboarding step rail is "100×5". Width is fixed
   /// rather than fluid — it is a step counter, not a loading bar, and a rail
   /// that spans the page reads as progress through a download.
@@ -365,6 +379,13 @@ class AgoraTokens {
 
   /// Added for screen 1e: the map sheet's row thumbnail is "52 r14".
   static const double logoTile52 = 52;
+
+  /// Added for screen 2f: an order card's thumbnail is "thumb 56 r13". It is
+  /// deliberately not [logoTile58] — that one is a *store* mark and this is a
+  /// photograph of the thing that was bought, and the order card's 56 sits
+  /// against a 14/16 header pad that a 58 would push out of rhythm.
+  static const double logoTile56 = 56;
+
   static const double logoTile58 = 58;
   static const double logoTile76 = 76;
 
@@ -449,6 +470,23 @@ class AgoraTokens {
   /// and an eyebrow are not interchangeable.
   static const TextStyle label11 =
       TextStyle(fontSize: 11, fontWeight: FontWeight.w600);
+
+  /// Added for screen 2f: the timeline stage labels are "10.5/500".
+  ///
+  /// The exception to "labels are weight 600" above, and named for its role
+  /// rather than its size so the exception cannot spread by accident: these
+  /// three words sit under three dots and have to read as a scale, not as
+  /// three labels competing with the status pill directly above them.
+  static const TextStyle timelineLabel105 =
+      TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, height: 1.3);
+
+  /// Added for screen 2f: the status pill's word is "11.5/700".
+  ///
+  /// Not interchangeable with [label115], which is the same size at weight
+  /// 600: that one is a label on a surface, this one is the single loudest
+  /// word on the card and the reason the card can be read at a glance.
+  static const TextStyle title115 =
+      TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, height: 1.2);
 
   /// Added for screen 2i: the footnote under a primary action is "11.5/400
   /// centred". [label115] is the same size at weight 600 — a label, not a
