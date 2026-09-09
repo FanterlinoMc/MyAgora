@@ -50,13 +50,9 @@ class StoreReviewsPage extends ConsumerWidget {
       floatingActionButton: isStoreOwner
           ? null
           : FloatingActionButton.extended(
-              onPressed: () {
-                showModalBottomSheet(
-                    context: context,
-                    backgroundColor: theme.colorScheme.surface,
-                    isScrollControlled: true,
-                    builder: (_) => WriteReviewSheet(storeId: storeId));
-              },
+              // Presentation (120 top inset, r24, 44×4 handle) belongs to the
+              // sheet, so both entry points get the same one.
+              onPressed: () => WriteReviewSheet.show(context, storeId: storeId),
               backgroundColor: theme.colorScheme.primary,
               foregroundColor: theme.colorScheme.onPrimary,
               icon: const Icon(Icons.rate_review),

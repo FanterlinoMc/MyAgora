@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 
 /// Design tokens for the 2026-09 screen specification
-/// (`docs/design/SCREEN_SPECS.txt`, pages 2–3).
+/// (`docs/design/SCREEN_SPECS.txt`, pages 2â€“3).
 ///
 /// This is the single source of truth for the redesign. Screen work must pull
-/// values from here rather than hardcoding them — 26 screens each inventing
+/// values from here rather than hardcoding them â€” 26 screens each inventing
 /// their own spacing and type scale is how a design system dies.
 ///
 /// Values are transcribed from the spec's measured sizes. Where the spec gives
-/// a range (e.g. "content card r16–18"), both ends are exposed rather than a
+/// a range (e.g. "content card r16â€“18"), both ends are exposed rather than a
 /// midpoint being invented.
 class AgoraTokens {
   const AgoraTokens._();
 
-  // ── Canvas ────────────────────────────────────────────────────────────────
+  // â”€â”€ Canvas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   /// The shipped web-mobile viewport the mobile frames were drawn at.
   static const Size mobileFrame = Size(424, 764);
@@ -23,6 +23,12 @@ class AgoraTokens {
   static const double webContentInset = 32;
 
   static const double bottomNavHeight = 64;
+
+  /// Added for screen 2d: "Sheet top 120" â€” the gap left above a full-height
+  /// modal sheet, so the page behind it stays visible and the sheet reads as
+  /// sitting *over* the store rather than replacing it. It is a maximum, not
+  /// a height: a sheet with less content is shorter.
+  static const double sheetTopInset = 120;
   static const double webTopBarHeight = 64;
 
   /// Max content width on web; the spec calls this the "spine".
@@ -33,7 +39,7 @@ class AgoraTokens {
   static const double webSideColumnMin = 326;
   static const double webSideColumnMax = 436;
 
-  /// The spec's mobile grid gap is a range, "2 columns, gap 12–13" (page 2).
+  /// The spec's mobile grid gap is a range, "2 columns, gap 12â€“13" (page 2).
   /// [mobileGridGap] is the tight end, used by screen 2b's store grid;
   /// [mobileGridGapMax] is the open end, which screen 1c's search results ask
   /// for by name ("Grid 2-col gap 13").
@@ -48,10 +54,10 @@ class AgoraTokens {
 
   /// Breakpoint between the mobile and web compositions. The mobile frame is
   /// 424 wide and the web canvas 1440; 900 is the point where the spec's
-  /// desktop screens (3a–4h) take over.
+  /// desktop screens (3aâ€“4h) take over.
   static const double webBreakpoint = 900;
 
-  // ── Colour ────────────────────────────────────────────────────────────────
+  // â”€â”€ Colour â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   static const Color navy = Color(0xFF0D2136);
   static const Color accent = Color(0xFF4FB8F0);
@@ -64,20 +70,20 @@ class AgoraTokens {
 
   /// Added for screen 2i: onboarding is drawn on its own canvas, darker than
   /// [pageDark] ("Background #020817"). It is a fixed signage surface in both
-  /// themes — first run happens before anyone has expressed a theme
+  /// themes â€” first run happens before anyone has expressed a theme
   /// preference, and the spec's first impression is this one. Content on it
   /// uses the [ink] roles, whose contrast is measured against dark.
   static const Color onboardingCanvas = Color(0xFF020817);
 
   /// Text/icon colour to place ON [accent].
   ///
-  /// White on #4FB8F0 measures 2.22:1 — far below the 4.5:1 body-text bar
+  /// White on #4FB8F0 measures 2.22:1 â€” far below the 4.5:1 body-text bar
   /// PRODUCT.md commits to. Navy on accent measures 7.33:1. Filled primary
   /// buttons therefore carry navy content, not white. Do not override this
   /// per-screen.
   static const Color onAccent = navy;
 
-  /// The accent shifted for light surfaces (spec page 2: "Accent #4FB8F0 ·
+  /// The accent shifted for light surfaces (spec page 2: "Accent #4FB8F0 Â·
   /// light #0166A0"). [accent] itself measures about 2:1 on a white page, so
   /// accent-coloured *text* on a light surface uses this instead. Filled
   /// accent surfaces keep [accent] with [onAccent] content in both themes.
@@ -87,11 +93,11 @@ class AgoraTokens {
   static Color accentOn(BuildContext context) =>
       Theme.of(context).brightness == Brightness.light ? accentLight : accent;
 
-  /// Hairline rule. The spec gives rgba(143,203,238,.14–.18).
+  /// Hairline rule. The spec gives rgba(143,203,238,.14â€“.18).
   ///
   /// This is a light-blue overlay drawn for the spec's dark page. On [navy] or
   /// another dark signage surface it reads correctly; over a light M3 surface
-  /// it computes to about #EFF8FD — roughly 1.05:1 — and disappears. On a
+  /// it computes to about #EFF8FD â€” roughly 1.05:1 â€” and disappears. On a
   /// themed page surface use [hairlineOn] instead.
   static const Color hairline = Color(0x248FCBEE);
   static const Color hairlineStrong = Color(0x2E8FCBEE);
@@ -117,7 +123,7 @@ class AgoraTokens {
 
   /// Tier roles (spec page 2, "Tier"). Rank 1 wears [tierGold]; the rest of
   /// the podium wears [tierSilver]. Both are light fills, so content on them
-  /// is [navy] — see [onAccent] for the same reasoning.
+  /// is [navy] â€” see [onAccent] for the same reasoning.
   static const Color tierGold = Color(0xFFE8B23A);
   static const Color tierSilver = Color(0xFFA8B4BE);
 
@@ -130,10 +136,10 @@ class AgoraTokens {
   static const Color inkMuted = Color(0xFF92A2B0);
   static const Color inkFaint = Color(0xFF6E7E8C);
 
-  // ── Radius ────────────────────────────────────────────────────────────────
-  // The spec's radius scale: 5 · 8 · 9 · 11 · 13 · 14 · 16 · 18 · 20, pill 999.
+  // â”€â”€ Radius â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // The spec's radius scale: 5 Â· 8 Â· 9 Â· 11 Â· 13 Â· 14 Â· 16 Â· 18 Â· 20, pill 999.
 
-  /// Added for screen 2i: the onboarding progress rail is "100×5 r3". Bars
+  /// Added for screen 2i: the onboarding progress rail is "100Ã—5 r3". Bars
   /// carry a radius of about half their height so they read as lozenges, and
   /// 3 is below the page radius scale for that reason.
   static const double r3 = 3;
@@ -141,21 +147,21 @@ class AgoraTokens {
   static const double r5 = 5;
 
   /// Added for screen 1c: the rank badge on a search result's media is
-  /// "3×7 r6". Like [r3], it sits below the page radius scale because it
-  /// belongs to a box only ~16px tall — a 9 there would read as a circle.
+  /// "3Ã—7 r6". Like [r3], it sits below the page radius scale because it
+  /// belongs to a box only ~16px tall â€” a 9 there would read as a circle.
   static const double r6 = 6;
 
   static const double r8 = 8;
   static const double r9 = 9;
 
   /// Added for screen 2a: the feed's header icon buttons are "34 r10". 10 was
-  /// missing from the transcribed scale on pages 2–3.
+  /// missing from the transcribed scale on pages 2â€“3.
   static const double r10 = 10;
 
   static const double r11 = 11;
 
-  /// Added for screen 1c. The spec's own control table asks for it — "Search
-  /// field 42 h r12 mobile" (page 3), repeated on 1c — but 12 was missing from
+  /// Added for screen 1c. The spec's own control table asks for it â€” "Search
+  /// field 42 h r12 mobile" (page 3), repeated on 1c â€” but 12 was missing from
   /// the transcribed radius scale on page 2.
   static const double r12 = 12;
 
@@ -163,8 +169,8 @@ class AgoraTokens {
   static const double r14 = 14;
 
   /// Added for screen 2g: the You tab's tile grid and its reviews callout are
-  /// both "r15". The transcribed scale on pages 2–3 jumps 14 → 16, and the
-  /// difference matters at this size — the tiles sit directly beside the r18
+  /// both "r15". The transcribed scale on pages 2â€“3 jumps 14 â†’ 16, and the
+  /// difference matters at this size â€” the tiles sit directly beside the r18
   /// profile card above them, so a 16 would read as the same corner.
   static const double r15 = 15;
   static const double r16 = 16;
@@ -172,16 +178,29 @@ class AgoraTokens {
   static const double r20 = 20;
   static const double pill = 999;
 
-  /// Top radius for bottom sheets (spec: 22–24).
+  /// Top radius for bottom sheets (spec: 22â€“24).
   static const double sheetTopRadius = 22;
 
-  /// Added for screen 1e: the drag handle on a bottom sheet is "40×4". The
+  /// Added for screen 2d: the write-review sheet names the open end of that
+  /// range by itself â€” "Sheet top 120 Â· r24". Both ends are exposed rather
+  /// than a midpoint being invented, the same way [mobileGridGap] and
+  /// [mobileGridGapMax] are. A sheet that fills most of the screen wears the
+  /// larger corner; a sheet that peeks over a map wears [sheetTopRadius].
+  static const double sheetTopRadiusMax = 24;
+
+  /// Added for screen 1e: the drag handle on a bottom sheet is "40Ã—4". The
   /// height is [bar4] and the radius half of it, so the handle reads as the
   /// same lozenge the score bars do.
   static const double sheetHandleWidth = 40;
 
-  // ── Spacing rhythm ────────────────────────────────────────────────────────
-  // The spec's rhythm: 10 · 14 · 16 · 18 · 22 · 26.
+  /// Added for screen 2d: that sheet's handle is "44Ã—4". Wider than
+  /// [sheetHandleWidth] because this sheet is dismissed rather than dragged
+  /// between detents â€” the handle is the only exit from a three-step form, so
+  /// it is drawn to be found.
+  static const double sheetHandleWidthWide = 44;
+
+  // â”€â”€ Spacing rhythm â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // The spec's rhythm: 10 Â· 14 Â· 16 Â· 18 Â· 22 Â· 26.
 
   static const double s10 = 10;
   static const double s14 = 14;
@@ -190,7 +209,7 @@ class AgoraTokens {
   static const double s22 = 22;
   static const double s26 = 26;
 
-  // ── Icons, avatars, media ─────────────────────────────────────────────────
+  // â”€â”€ Icons, avatars, media â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   static const double icon13 = 13;
   static const double icon15 = 15;
@@ -198,9 +217,14 @@ class AgoraTokens {
   static const double icon19 = 19;
 
   /// Added for screen 2g: settings rows carry a 20px leading glyph. The
-  /// transcribed sizes step 19 → 21; 20 is the settings-list weight, one notch
+  /// transcribed sizes step 19 â†’ 21; 20 is the settings-list weight, one notch
   /// under the 21 the tile grid uses, so a row reads as quieter than a tile.
   static const double icon20 = 20;
+
+  /// Added for screen 2d: the rating strip's stars are "18px". One notch under
+  /// the [icon19] the reviews overview uses for its own stars â€” a summary of a
+  /// rating you already chose is quieter than the rating itself.
+  static const double icon18 = 18;
 
   static const double icon21 = 21;
 
@@ -209,7 +233,7 @@ class AgoraTokens {
   static const double icon24 = 24;
 
   /// Square icon-button box in page headers (spec 2a: "icon buttons 34 r10").
-  /// Distinct from [avatar34], which is a circular image of the same size —
+  /// Distinct from [avatar34], which is a circular image of the same size â€”
   /// same number, different thing, and they should not be confused at the call
   /// site. Note this is under Material's 48dp target; header buttons are
   /// secondary actions, and [primaryButtonMin] still governs anything a user
@@ -217,8 +241,8 @@ class AgoraTokens {
   static const double iconButton34 = 34;
 
   /// Added for screen 1c: the add-to-cart control on a search result is
-  /// "30×30 r9". That is below [minTarget], so the *visual* box is 30 and the
-  /// hit area around it is expanded to the spec's minimum — see the card.
+  /// "30Ã—30 r9". That is below [minTarget], so the *visual* box is 30 and the
+  /// hit area around it is expanded to the spec's minimum â€” see the card.
   static const double iconButton30 = 30;
 
   /// Added for screen 2i: the role card's icon box is "44 r13". It is
@@ -235,7 +259,7 @@ class AgoraTokens {
   static const double avatar48 = 48;
   static const double avatar62 = 62;
 
-  /// Post media height — full-bleed in the feed.
+  /// Post media height â€” full-bleed in the feed.
   static const double postMediaMobile = 392;
   static const double postMediaWeb = 420;
 
@@ -245,18 +269,18 @@ class AgoraTokens {
   static const double heroFrontageWebMax = 508;
 
   /// Added for screen 2b: the store profile's cover is "216 h". Kept distinct
-  /// from [heroFrontageMobile] even though both are storefront photography —
+  /// from [heroFrontageMobile] even though both are storefront photography â€”
   /// a cover identifies one store at the top of its own page, a frontage is a
   /// card in a list, and the two sizes move independently.
   static const double storeCoverMobile = 216;
 
   /// Added for screen 2b: product grid media is "122 h r14" on mobile. The
-  /// tile's *total* height is deliberately not a token — it depends on how
+  /// tile's *total* height is deliberately not a token â€” it depends on how
   /// tall the name and price render at the active locale and text scale.
   static const double productMediaMobile = 122;
 
   /// Added for screen 1d: the product detail's lead image is "Media full-bleed
-  /// 330 h". Deliberately not folded into [productMediaMobile] (122) — that is
+  /// 330 h". Deliberately not folded into [productMediaMobile] (122) â€” that is
   /// a grid tile's thumbnail and this is a page's lead, and a screen that
   /// confused the two would be off by 208.
   static const double productDetailMedia = 330;
@@ -266,16 +290,16 @@ class AgoraTokens {
   /// page: a control over photography has no surface behind it to help a
   /// reader find it.
   static const double overlayButton36 = 36;
-  /// Added for screen 1c: search results are "media 132 h" — the next step up
-  /// the spec's own product-media scale (122 · 132 · 168 · 186, page 2). A
+  /// Added for screen 1c: search results are "media 132 h" â€” the next step up
+  /// the spec's own product-media scale (122 Â· 132 Â· 168 Â· 186, page 2). A
   /// search result is browsed colder than a store's own grid, so it gets the
   /// larger photograph.
   static const double productMedia132 = 132;
 
-  // ── Controls ──────────────────────────────────────────────────────────────
+  // â”€â”€ Controls â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   /// Minimum interactive target. Note this is below Material's 48dp; the spec
-  /// reserves 48–52 for primary actions. Prefer [primaryButtonMin] for
+  /// reserves 48â€“52 for primary actions. Prefer [primaryButtonMin] for
   /// anything a user must hit reliably.
   static const double minTarget = 38;
 
@@ -290,7 +314,7 @@ class AgoraTokens {
 
   /// Added for screen 1e: the search bar floating over the map is "46 h r14".
   /// Taller than [searchFieldMobile] (42) because it sits on photography
-  /// rather than on a page — a control with no surface behind it needs more
+  /// rather than on a page â€” a control with no surface behind it needs more
   /// body to read as a control. Deliberately not [textInputMax], which is the
   /// same number in a different role: that one is a form field in a column,
   /// and the two move independently.
@@ -303,8 +327,8 @@ class AgoraTokens {
   static const double filterChipHeight = 29;
   static const double bottomNavIcon = 21;
 
-  /// Added for screen 1d: "CTA dock: primary 50 h r13 · secondary 118×50".
-  /// 50 sits inside the [primaryButtonMin]–[primaryButtonMax] band; both
+  /// Added for screen 1d: "CTA dock: primary 50 h r13 Â· secondary 118Ã—50".
+  /// 50 sits inside the [primaryButtonMin]â€“[primaryButtonMax] band; both
   /// actions in a dock share it, so the row reads as one bar rather than as
   /// two buttons that happen to be adjacent.
   static const double dockedActionHeight = 50;
@@ -322,7 +346,7 @@ class AgoraTokens {
 
   /// Added for screen 2b: "tab underline 3px". A section switcher marks its
   /// selection with a rule this thick under the label, not with a filled pill
-  /// — that treatment belongs to the feed's filter chips.
+  /// â€” that treatment belongs to the feed's filter chips.
   static const double tabUnderline = 3;
 
   /// Score and progress bars (spec page 3). The radius is always half the
@@ -334,8 +358,8 @@ class AgoraTokens {
   static const double bar11 = 11;
 
   /// Added for screen 1e: the rank badge painted onto a map pin. The leader's
-  /// pin is larger and filled ("leader 6×10 r10"), everyone else's is smaller
-  /// and outlined ("others 5×9 r9") — that size step is what makes the
+  /// pin is larger and filled ("leader 6Ã—10 r10"), everyone else's is smaller
+  /// and outlined ("others 5Ã—9 r9") â€” that size step is what makes the
   /// strongest nearby store findable without reading the list, so it is a
   /// measurement and not a decoration. Radii come from [r10] and [r9].
   static const double rankPinLeaderPadV = 6;
@@ -343,22 +367,35 @@ class AgoraTokens {
   static const double rankPinPadV = 5;
   static const double rankPinPadH = 9;
 
-  /// Added for screen 2f: the status pill on an order card is "6×11 r999".
-  /// Deliberately not folded into the rank-pin padding above (5×9 / 6×10):
+  /// Added for screen 2f: the status pill on an order card is "6Ã—11 r999".
+  /// Deliberately not folded into the rank-pin padding above (5Ã—9 / 6Ã—10):
   /// that badge is painted onto a map pin over photography, this one is a
   /// word on a card, and the two move independently.
   static const double statusPillPadV = 6;
   static const double statusPillPadH = 11;
 
   /// Added for screen 2f: the order card's progress track is "timeline dots
-  /// 9px · connector 2 h". The connector is the thinnest rule in the system —
+  /// 9px Â· connector 2 h". The connector is the thinnest rule in the system â€”
   /// thinner than [hairlineWidth] would look wrong beside a 9px dot, and
   /// thicker would read as a [bar4] score bar, which means something else.
   static const double timelineDot = 9;
   static const double timelineConnector = 2;
+  /// Added for screen 2d: the rating strip that summarises step 1 while you
+  /// type on step 2 is "pad 11/13 r12". Named rather than borrowed from
+  /// [listRowPadMin] / [listRowPadSheet] â€” those are list rows, and a strip
+  /// that carries one control is not a row in a list. Same reasoning as the
+  /// [rankPinLeaderPadV] pair.
+  static const double reviewRatingStripPadV = 11;
+  static const double reviewRatingStripPadH = 13;
 
-  /// Added for screen 2i: the onboarding step rail is "100×5". Width is fixed
-  /// rather than fluid — it is a step counter, not a loading bar, and a rail
+  /// Added for screen 2d: the sheet footer is "Back 104Ã—48 Â· Next flex 48 h".
+  /// Back is a fixed 104 and Next takes what is left, so the two actions are
+  /// visibly unequal â€” the same arrangement [dockedSecondaryWidth] gives the
+  /// CTA dock on 1d, at the narrower width a two-word label needs.
+  static const double sheetBackWidth = 104;
+
+  /// Added for screen 2i: the onboarding step rail is "100Ã—5". Width is fixed
+  /// rather than fluid â€” it is a step counter, not a loading bar, and a rail
   /// that spans the page reads as progress through a download.
   static const double onboardingRailWidth = 100;
 
@@ -367,12 +404,12 @@ class AgoraTokens {
   static const double listRowPadMax = 14;
 
   /// Added for screen 1e: the map sheet's rows are "13 pad". It sits inside
-  /// the [listRowPadMin]–[listRowPadMax] band rather than at either end — a
+  /// the [listRowPadMin]â€“[listRowPadMax] band rather than at either end â€” a
   /// row carrying a 52px thumbnail needs more air than the 44px ladder row at
   /// 11, and the sheet has less height to spend than a page at 14.
   static const double listRowPadSheet = 13;
 
-  /// Logo and thumbnail tiles (spec page 3), radius from the r11–r20 scale.
+  /// Logo and thumbnail tiles (spec page 3), radius from the r11â€“r20 scale.
   static const double logoTile42 = 42;
   static const double logoTile46 = 46;
   static const double logoTile50 = 50;
@@ -381,7 +418,7 @@ class AgoraTokens {
   static const double logoTile52 = 52;
 
   /// Added for screen 2f: an order card's thumbnail is "thumb 56 r13". It is
-  /// deliberately not [logoTile58] — that one is a *store* mark and this is a
+  /// deliberately not [logoTile58] â€” that one is a *store* mark and this is a
   /// photograph of the thing that was bought, and the order card's 56 sits
   /// against a 14/16 header pad that a 58 would push out of rhythm.
   static const double logoTile56 = 56;
@@ -389,7 +426,7 @@ class AgoraTokens {
   static const double logoTile58 = 58;
   static const double logoTile76 = 76;
 
-  // ── Type ──────────────────────────────────────────────────────────────────
+  // â”€â”€ Type â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // Families are resolved by the app theme; these carry size/weight/height
   // only, so they inherit Roboto for Latin and Alexandria for Arabic.
 
@@ -404,10 +441,16 @@ class AgoraTokens {
       TextStyle(fontSize: 27, fontWeight: FontWeight.w900, height: 1.1);
 
   /// Added for screen 2a: the mobile page title is "22/900". [title22] is the
-  /// same size at weight 700 — both exist in the spec and they are not
+  /// same size at weight 700 â€” both exist in the spec and they are not
   /// interchangeable.
   static const TextStyle displayMobile22 =
       TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1.15);
+
+  /// Added for screen 2d: the sheet's question is "24/900". A question asked
+  /// of the reader sits one step above a page title ([displayMobile22]) â€”
+  /// the sheet has no app bar, so this line is the whole heading.
+  static const TextStyle displayMobile24 =
+      TextStyle(fontSize: 24, fontWeight: FontWeight.w900, height: 1.15);
 
   /// Numerals, weight 900. Used for rank plates and scores.
   static const TextStyle numeral96 =
@@ -422,7 +465,7 @@ class AgoraTokens {
       TextStyle(fontSize: 24, fontWeight: FontWeight.w900, height: 1);
 
   /// Added for screen 2b: the store profile's stat tiles are "numerals 22/900".
-  /// Same size as [displayMobile22] and not interchangeable with it — that one
+  /// Same size as [displayMobile22] and not interchangeable with it â€” that one
   /// is a page title and sets its leading for a line of prose.
   static const TextStyle numeral22 =
       TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1);
@@ -445,7 +488,7 @@ class AgoraTokens {
   static const TextStyle title14 =
       TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.3);
 
-  /// Body, weight 400, line height 1.5–1.7.
+  /// Body, weight 400, line height 1.5â€“1.7.
   static const TextStyle body145 =
       TextStyle(fontSize: 14.5, fontWeight: FontWeight.w400, height: 1.55);
   static const TextStyle body135 =
@@ -489,12 +532,12 @@ class AgoraTokens {
       TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, height: 1.2);
 
   /// Added for screen 2i: the footnote under a primary action is "11.5/400
-  /// centred". [label115] is the same size at weight 600 — a label, not a
-  /// sentence — and the two are not interchangeable.
+  /// centred". [label115] is the same size at weight 600 â€” a label, not a
+  /// sentence â€” and the two are not interchangeable.
   static const TextStyle footnote115 =
       TextStyle(fontSize: 11.5, fontWeight: FontWeight.w400, height: 1.5);
 
-  /// Eyebrows: caps, weight 700, letter-spacing .1–.16em.
+  /// Eyebrows: caps, weight 700, letter-spacing .1â€“.16em.
   static const TextStyle eyebrow11 =
       TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.1);
   static const TextStyle eyebrow10 =
@@ -502,12 +545,12 @@ class AgoraTokens {
   static const TextStyle eyebrow95 =
       TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, letterSpacing: 1.4);
 
-  /// Arabic sits 2px smaller with tighter leading (spec: Alexandria, −2px,
-  /// 1.4–1.5). Apply to any style when the active locale is Arabic.
+  /// Arabic sits 2px smaller with tighter leading (spec: Alexandria, âˆ’2px,
+  /// 1.4â€“1.5). Apply to any style when the active locale is Arabic.
   /// Letter-spacing is also cleared, not just reduced.
   ///
   /// Arabic is a cursive script: its letters join. Positive tracking pulls
-  /// those joins apart, so a word set with the eyebrow styles' 1.1–1.4
+  /// those joins apart, so a word set with the eyebrow styles' 1.1â€“1.4
   /// tracking renders as a row of disconnected letterforms rather than a
   /// word. The Latin tracking is a Latin-only refinement and has no Arabic
   /// equivalent, so it is dropped rather than scaled.
@@ -523,7 +566,7 @@ class AgoraTokens {
       );
 
   /// True when the active locale is Arabic, which is what selects the
-  /// Alexandria / −2px treatment. Prefer this over reading `Directionality`:
+  /// Alexandria / âˆ’2px treatment. Prefer this over reading `Directionality`:
   /// writing direction and typeface are separate concerns, and a screen can
   /// be mirrored without being Arabic.
   static bool isArabic(BuildContext context) =>
@@ -534,7 +577,7 @@ class AgoraTokens {
   static TextStyle localized(BuildContext context, TextStyle base) =>
       isArabic(context) ? arabic(base) : base;
 
-  /// Numerals stay Western digits in Roboto 900 even in Arabic — the spec's
+  /// Numerals stay Western digits in Roboto 900 even in Arabic â€” the spec's
   /// 1f page and the existing `DiscoveryProductCard` price treatment both do
   /// this. Wrap any rank plate, score or price style in it.
   static TextStyle numerals(TextStyle base) =>

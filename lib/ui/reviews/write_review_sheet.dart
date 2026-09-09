@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,8 +9,12 @@ import 'package:myagoraz/providers/auth_provider.dart';
 import 'package:myagoraz/services/supabase/supabase_client.dart';
 
 import '../../Models/review.dart';
+import '../../Widgets/design_tokens.dart';
+import '../../helpers/localization_helper.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/review_providers.dart';
+import '../../providers/store_review_provider.dart' show storeDetailProvider;
+import '../pages/explore/components/ranked_formatting.dart';
 
 /// Maximum review length. Previously the sheet displayed a `/500` counter with
 /// no enforcement behind it, so a user could type past the limit and only find
@@ -19,9 +25,57 @@ const int kMaxReviewLength = 500;
 /// already used.
 const int kMinReviewLength = 5;
 
+/// Write a review — spec 2d.
+///
+/// Three steps behind a visible rail: choose a rating, write the review, read
+/// it back. The rating stays summarised and re-editable while you type, the
+/// character count is honest about the five-character floor, and the note
+/// under the textarea states the real ±0.05 wording effect rather than
+/// implying a verdict — `SentimentService` feeds
+/// `RealtimeRankingService.calculateRankingScore` a modifier of exactly
+/// +0.05 / 0 / −0.05, and nothing wider.
+///
+/// Nothing here is fixed-height. The spec's boxes (title field 46, textarea
+/// 104, buttons 48) are *minimums*, because a locale or a text scale that
+/// needs a second line has to get one rather than be clipped.
 class WriteReviewSheet extends ConsumerStatefulWidget {
   final String storeId;
   const WriteReviewSheet({super.key, required this.storeId});
+
+  /// The one way to present this sheet.
+  ///
+  /// Shape, extent and the drag handle belong to `showModalBottomSheet`, not
+  /// to the widget, so a call site that rolled its own lost the spec's
+  /// "Sheet top 120 · r24 · handle 44×4". Both entry points route through
+  /// here; the handle is drawn by the sheet itself because Material's own is a
+  /// fixed 32×4 that no parameter can resize.
+  static Future<void> show(
+    BuildContext context, {
+    required String storeId,
+  }) {
+    final double height = MediaQuery.sizeOf(context).height;
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: false,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      constraints: BoxConstraints(
+        // Half the viewport is the floor, so a short window (a folded phone,
+        // a browser with a toolbar) does not end up with a sheet of negative
+        // height.
+        maxHeight: math.max(
+          height * 0.5,
+          height - AgoraTokens.sheetTopInset,
+        ),
+      ),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AgoraTokens.sheetTopRadiusMax),
+        ),
+      ),
+      builder: (_) => WriteReviewSheet(storeId: storeId),
+    );
+  }
 
   @override
   ConsumerState<WriteReviewSheet> createState() => _WriteReviewSheetState();
@@ -104,105 +158,243 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
     }
   }
 
+  // ── Layout ────────────────────────────────────────────────────────────────
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
 
-    return SafeArea(
-      child: KeyboardVisibilityBuilder(builder: (context, isKeyboardVisible) {
-        return SingleChildScrollView(
-          padding: EdgeInsets.only(
-            bottom: isKeyboardVisible
-                ? MediaQuery.of(context).viewInsets.bottom
-                : 0,
+    return KeyboardVisibilityBuilder(builder: (context, isKeyboardVisible) {
+      return Padding(
+        // The whole sheet lifts, not just its scroll view: the footer carries
+        // Next, and a footer under the keyboard is a form you cannot finish.
+        padding: EdgeInsets.only(
+          bottom:
+              isKeyboardVisible ? MediaQuery.viewInsetsOf(context).bottom : 0,
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              _handle(),
+              _header(l),
+              // Flexible, so the body scrolls and the header and footer stay
+              // put. `mainAxisSize.min` keeps a short step from stretching the
+              // sheet to the full 120-inset extent.
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    AgoraTokens.mobilePageInset,
+                    0,
+                    AgoraTokens.mobilePageInset,
+                    AgoraTokens.s18,
+                  ),
+                  child: _body(l),
+                ),
+              ),
+              _footer(l),
+            ],
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                _header(l),
-                const SizedBox(height: 16),
-                if (_loadingExisting)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 32),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (_step == 1)
-                  _starStep(l),
-                if (_step == 2) _textStep(l),
-                if (_step == 3) _previewStep(l),
-                const SizedBox(height: 16),
-                _navigation(l),
-              ],
-            ),
+        ),
+      );
+    });
+  }
+
+  Widget _handle() {
+    return Padding(
+      padding: const EdgeInsets.only(
+        top: AgoraTokens.s10,
+        bottom: AgoraTokens.s14,
+      ),
+      child: Center(
+        child: Container(
+          width: AgoraTokens.sheetHandleWidthWide,
+          height: AgoraTokens.bar4,
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.outline,
+            // Radius is half the height, so the handle reads as a lozenge —
+            // the same treatment every bar in the spec gets.
+            borderRadius: BorderRadius.circular(AgoraTokens.bar4 / 2),
           ),
-        );
-      }),
+        ),
+      ),
     );
   }
 
   Widget _header(AppLocalizations l) {
-    final theme = Theme.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    // Real data or nothing: the store's name comes from `stores.business_name`
+    // and simply does not render until it has arrived.
+    final storeName =
+        ref.watch(storeDetailProvider(widget.storeId)).valueOrNull?.businessName;
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        0,
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s16,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              // Both cells flex. The eyebrow is short in either language, but
+              // an unbounded Text beside an Expanded is the one arrangement
+              // that can overflow a 320 row at a large text scale.
+              Flexible(
+                flex: 4,
+                child: Text(
+                  l.reviewStepOf(_step, _totalSteps).toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.eyebrow11)
+                      .copyWith(color: AgoraTokens.accentOn(context)),
+                ),
+              ),
+              const SizedBox(width: AgoraTokens.s10),
+              Expanded(
+                flex: 6,
+                child: Text(
+                  storeName ?? '',
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.label125)
+                      .copyWith(color: colorScheme.onSurfaceVariant),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AgoraTokens.s10),
+          _progressRail(l),
+        ],
+      ),
+    );
+  }
+
+  /// The question, and the edit-mode note under it.
+  ///
+  /// It scrolls with the body rather than being pinned beside the rail: with
+  /// the keyboard open on a short window the sheet has very little height
+  /// left, and a pinned two-line 24/900 heading is what would push the footer
+  /// out of the column.
+  Widget _questionBlock(AppLocalizations l) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          _isEditing ? l.editYourReview : l.writeReview,
-          style: theme.textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        // Progress was previously invisible: three steps with no indication of
-        // where you were or how many remained.
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: LinearProgressIndicator(
-                  value: _step / _totalSteps,
-                  minHeight: 4,
-                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              l.reviewStepOf(_step, _totalSteps),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurface.withOpacity(0.65),
-              ),
-            ),
-          ],
+          _question(l),
+          style: ref
+              .localizedStyle(AgoraTokens.displayMobile24)
+              .copyWith(color: colorScheme.onSurface),
         ),
         if (_isEditing) ...<Widget>[
-          const SizedBox(height: 10),
+          const SizedBox(height: AgoraTokens.s10),
           Text(
             l.editingExistingReview,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurface.withOpacity(0.7),
-            ),
+            style: ref
+                .localizedStyle(AgoraTokens.footnote115)
+                .copyWith(color: colorScheme.onSurfaceVariant),
           ),
         ],
+        const SizedBox(height: AgoraTokens.s18),
       ],
     );
   }
 
-  Widget _starStep(AppLocalizations l) {
-    final theme = Theme.of(context);
+  String _question(AppLocalizations l) {
+    switch (_step) {
+      case 1:
+        return l.rateYourExperience;
+      case 2:
+        return l.reviewQuestionStep2;
+      default:
+        return l.preview;
+    }
+  }
+
+  /// Three discrete segments, not a continuous bar — the spec draws steps, and
+  /// a filling bar would suggest progress it cannot measure.
+  ///
+  /// A plain `Row` fills from the start edge, which is the right edge in
+  /// Arabic, so no mirroring code is needed here.
+  Widget _progressRail(AppLocalizations l) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Semantics(
+      label: l.reviewStepOf(_step, _totalSteps),
+      child: ExcludeSemantics(
+        child: Row(
+          children: List<Widget>.generate(_totalSteps, (i) {
+            final bool reached = i < _step;
+            return Expanded(
+              child: Padding(
+                // The gap between segments is their own height, which is what
+                // makes three bars read as three rather than as one rule.
+                padding: EdgeInsetsDirectional.only(
+                  end: i == _totalSteps - 1 ? 0 : AgoraTokens.bar4,
+                ),
+                child: Container(
+                  height: AgoraTokens.bar4,
+                  decoration: BoxDecoration(
+                    color: reached
+                        ? AgoraTokens.accentOn(context)
+                        : colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(AgoraTokens.bar4 / 2),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ),
+      ),
+    );
+  }
+
+  Widget _body(AppLocalizations l) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(l.rateYourExperience,
-            style: theme.textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 12),
+        _questionBlock(l),
+        if (_loadingExisting)
+          const SizedBox(
+            width: double.infinity,
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: AgoraTokens.s26),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          )
+        else if (_step == 1)
+          _ratingStep(l)
+        else if (_step == 2)
+          _writeStep(l)
+        else
+          _previewStep(l),
+      ],
+    );
+  }
+
+  // ── Step 1: the rating ────────────────────────────────────────────────────
+
+  Widget _ratingStep(AppLocalizations l) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
         // FittedBox keeps five 48dp targets on one line at 320dp width instead
         // of overflowing.
         FittedBox(
           fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: List<Widget>.generate(5, (i) {
@@ -214,8 +406,10 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
                 tooltip: l.ratingStarsLabel(value),
                 icon: Icon(
                   filled ? Icons.star_rounded : Icons.star_border_rounded,
-                  color: filled ? Colors.amber : theme.disabledColor,
-                  size: 36,
+                  color: filled
+                      ? AgoraTokens.tierGold
+                      : colorScheme.onSurfaceVariant,
+                  size: AgoraTokens.icon24,
                   semanticLabel: l.ratingStarsLabel(value),
                 ),
                 onPressed: () {
@@ -226,15 +420,17 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
             }),
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: AgoraTokens.s10),
         Text(
           _rating == 0 ? l.selectARatingToContinue : _ratingWord(l, _rating),
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: _rating == 0
-                ? theme.colorScheme.onSurface.withOpacity(0.6)
-                : theme.colorScheme.primary,
-            fontWeight: _rating == 0 ? FontWeight.normal : FontWeight.w700,
-          ),
+          style: ref
+              .localizedStyle(
+                  _rating == 0 ? AgoraTokens.body135 : AgoraTokens.title15)
+              .copyWith(
+                color: _rating == 0
+                    ? colorScheme.onSurfaceVariant
+                    : colorScheme.onSurface,
+              ),
         ),
       ],
     );
@@ -255,96 +451,269 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
     }
   }
 
-  Widget _textStep(AppLocalizations l) {
-    final theme = Theme.of(context);
+  // ── Step 2: the writing ───────────────────────────────────────────────────
+
+  /// The rating from step 1, summarised and still editable — spec 2d:
+  /// "Rating strip pad 11/13 r12 · stars 18px".
+  ///
+  /// "Change" returns to step 1 rather than opening a second star editor. Two
+  /// editors would mean two pieces of state for one value.
+  Widget _ratingStrip(AppLocalizations l) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Container(
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: AgoraTokens.reviewRatingStripPadH,
+        vertical: AgoraTokens.reviewRatingStripPadV,
+      ),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest.withOpacity(0.5),
+        borderRadius: BorderRadius.circular(AgoraTokens.r12),
+        border: Border.all(
+          color: AgoraTokens.hairlineOn(context),
+          width: AgoraTokens.hairlineWidth,
+        ),
+      ),
+      child: Row(
+        children: <Widget>[
+          Semantics(
+            label: l.ratingStarsLabel(_rating),
+            child: ExcludeSemantics(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: List<Widget>.generate(
+                  5,
+                  (i) => Icon(
+                    i < _rating
+                        ? Icons.star_rounded
+                        : Icons.star_border_rounded,
+                    size: AgoraTokens.icon18,
+                    color: i < _rating
+                        ? AgoraTokens.tierGold
+                        : colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // The action takes the rest of the row and aligns to the end, so a
+          // long "Change" at a large text scale ellipsises inside its own
+          // button instead of pushing the stars off the strip.
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed:
+                    _submitting ? null : () => setState(() => _step = 1),
+                style: TextButton.styleFrom(
+                  foregroundColor: AgoraTokens.accentOn(context),
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: AgoraTokens.s10,
+                  ),
+                  minimumSize: const Size(0, AgoraTokens.minTarget),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  l.reviewChangeRating,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref.localizedStyle(AgoraTokens.label13),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _writeStep(AppLocalizations l) {
+    final colorScheme = Theme.of(context).colorScheme;
     final length = _textController.text.characters.length;
     final overLimit = length > kMaxReviewLength;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        TextField(
-          controller: _titleController,
-          textInputAction: TextInputAction.next,
-          maxLength: 80,
-          decoration: InputDecoration(
-            border: const OutlineInputBorder(),
-            labelText: l.reviewTitleOptional,
-            counterText: '',
+        _ratingStrip(l),
+        const SizedBox(height: AgoraTokens.s18),
+        _fieldLabel(l.reviewTitleOptional),
+        const SizedBox(height: AgoraTokens.s10),
+        ConstrainedBox(
+          // A minimum, not a fixed height: the spec's 46 box would clip the
+          // line the user is typing at a large text scale.
+          constraints: const BoxConstraints(minHeight: AgoraTokens.textInputMax),
+          child: TextField(
+            controller: _titleController,
+            textInputAction: TextInputAction.next,
+            maxLength: 80,
+            cursorColor: AgoraTokens.accentOn(context),
+            style: ref
+                .localizedStyle(AgoraTokens.body135)
+                .copyWith(color: colorScheme.onSurface),
+            decoration: _inputDecoration(hint: l.reviewTitleHint),
           ),
         ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _textController,
-          maxLines: 6,
-          // Hard limit, so the counter below now describes something real.
-          maxLength: kMaxReviewLength,
-          maxLengthEnforcement: MaxLengthEnforcement.enforced,
-          decoration: InputDecoration(
-            border: const OutlineInputBorder(),
-            labelText: l.reviewTextLabel,
-            hintText: l.shareDetails,
-            errorText: _textError,
-            counterText: '',
-          ),
+        const SizedBox(height: AgoraTokens.s18),
+        Row(
+          children: <Widget>[
+            Expanded(child: _fieldLabel(l.reviewTextLabel)),
+            const SizedBox(width: AgoraTokens.s10),
+            Text(
+              // Western digits at both ends, the treatment the spec gives
+              // every count in the app.
+              '${latinInt(length)} / ${latinInt(kMaxReviewLength)}',
+              style: AgoraTokens.numerals(AgoraTokens.label12).copyWith(
+                color: overLimit
+                    ? colorScheme.error
+                    : colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 6),
-        Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: Text(
-            '$length/$kMaxReviewLength',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: overLimit
-                  ? theme.colorScheme.error
-                  : theme.colorScheme.onSurface.withOpacity(0.6),
+        const SizedBox(height: AgoraTokens.s10),
+        ConstrainedBox(
+          constraints:
+              const BoxConstraints(minHeight: AgoraTokens.textareaHeight),
+          child: TextField(
+            controller: _textController,
+            minLines: 4,
+            maxLines: null,
+            keyboardType: TextInputType.multiline,
+            textAlignVertical: TextAlignVertical.top,
+            // Hard limit, so the counter above now describes something real.
+            maxLength: kMaxReviewLength,
+            maxLengthEnforcement: MaxLengthEnforcement.enforced,
+            cursorColor: AgoraTokens.accentOn(context),
+            style: ref
+                .localizedStyle(AgoraTokens.body135)
+                .copyWith(color: colorScheme.onSurface),
+            decoration: _inputDecoration(
+              hint: l.shareDetails,
+              // The spec draws this one with a 1.5px ring at rest, not only on
+              // focus: it is the field the whole sheet exists for.
+              restingRingWidth: AgoraTokens.focusRingWidth,
             ),
           ),
+        ),
+        const SizedBox(height: AgoraTokens.s10),
+        // The validator's message replaces the note rather than adding a third
+        // line under a 104-high box.
+        Text(
+          _textError ?? l.reviewToneNote,
+          style: ref.localizedStyle(AgoraTokens.footnote115).copyWith(
+                color: _textError != null
+                    ? colorScheme.error
+                    : colorScheme.onSurfaceVariant,
+              ),
         ),
       ],
     );
   }
 
+  Widget _fieldLabel(String text) => Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: ref.localizedStyle(AgoraTokens.label125).copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+      );
+
+  InputDecoration _inputDecoration({
+    required String hint,
+    double restingRingWidth = AgoraTokens.hairlineWidth,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    OutlineInputBorder ring(Color color, double width) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AgoraTokens.r12),
+          borderSide: BorderSide(color: color, width: width),
+        );
+
+    return InputDecoration(
+      isDense: true,
+      contentPadding: const EdgeInsetsDirectional.symmetric(
+        horizontal: AgoraTokens.reviewRatingStripPadH,
+        vertical: AgoraTokens.reviewRatingStripPadV,
+      ),
+      hintText: hint,
+      hintStyle: ref
+          .localizedStyle(AgoraTokens.body135)
+          .copyWith(color: colorScheme.onSurfaceVariant),
+      filled: true,
+      fillColor: colorScheme.surfaceContainerHighest.withOpacity(0.5),
+      // The counter lives on the label row above the field, where the spec
+      // draws it; Material's built-in one would be a second, duplicate count.
+      counterText: '',
+      border: ring(AgoraTokens.hairlineOn(context), restingRingWidth),
+      enabledBorder: ring(AgoraTokens.hairlineOn(context), restingRingWidth),
+      focusedBorder:
+          ring(AgoraTokens.accentOn(context), AgoraTokens.focusRingWidth),
+    );
+  }
+
+  // ── Step 3: reading it back ───────────────────────────────────────────────
+
   Widget _previewStep(AppLocalizations l) {
-    final theme = Theme.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
     final title = _titleController.text.trim();
     final body = _textController.text.trim();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(l.preview,
-            style: theme.textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 12),
-        Row(
-          children: <Widget>[
-            ...List<Widget>.generate(
-              5,
-              (i) => Icon(
-                i < _rating ? Icons.star_rounded : Icons.star_border_rounded,
-                color: i < _rating ? Colors.amber : theme.disabledColor,
-                size: 20,
-              ),
+        _ratingStrip(l),
+        const SizedBox(height: AgoraTokens.s18),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(AgoraTokens.s14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AgoraTokens.r12),
+            border: Border.all(
+              color: AgoraTokens.hairlineOn(context),
+              width: AgoraTokens.hairlineWidth,
             ),
-            const SizedBox(width: 8),
-            Text(_ratingWord(l, _rating),
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w600)),
-          ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              if (title.isNotEmpty) ...<Widget>[
+                Text(
+                  title,
+                  style: ref
+                      .localizedStyle(AgoraTokens.title15)
+                      .copyWith(color: colorScheme.onSurface),
+                ),
+                const SizedBox(height: AgoraTokens.s10),
+              ],
+              Text(
+                body.isEmpty ? l.noText : body,
+                style: ref.localizedStyle(AgoraTokens.body135).copyWith(
+                      color: body.isEmpty
+                          ? colorScheme.onSurfaceVariant
+                          : colorScheme.onSurface,
+                    ),
+              ),
+            ],
+          ),
         ),
-        if (title.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 12),
-          Text(title,
-              style: theme.textTheme.titleSmall
-                  ?.copyWith(fontWeight: FontWeight.w700)),
-        ],
-        const SizedBox(height: 8),
-        Text(body.isEmpty ? l.noText : body, style: theme.textTheme.bodyMedium),
+        const SizedBox(height: AgoraTokens.s10),
+        Text(
+          l.reviewToneNote,
+          style: ref
+              .localizedStyle(AgoraTokens.footnote115)
+              .copyWith(color: colorScheme.onSurfaceVariant),
+        ),
       ],
     );
   }
 
-  Widget _navigation(AppLocalizations l) {
+  // ── Footer ────────────────────────────────────────────────────────────────
+
+  Widget _footer(AppLocalizations l) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     // Gating each step on its own requirement, rather than letting an empty
     // rating or empty body reach the preview and fail at submit.
     final canAdvance = switch (_step) {
@@ -356,24 +725,87 @@ class _WriteReviewSheetState extends ConsumerState<WriteReviewSheet> {
       _ => true,
     };
 
-    return Row(
-      children: <Widget>[
-        if (_step > 1)
-          TextButton(
-            onPressed: _submitting ? null : () => setState(() => _step--),
-            child: Text(l.back),
+    return Container(
+      decoration: BoxDecoration(
+        border: BorderDirectional(
+          top: BorderSide(
+            color: AgoraTokens.hairlineOn(context),
+            width: AgoraTokens.hairlineWidth,
           ),
-        const Spacer(),
-        FilledButton(
-          onPressed: (_submitting || !canAdvance) ? null : _next,
-          child: _submitting
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2))
-              : Text(_step < _totalSteps ? l.next : l.submitReview),
         ),
-      ],
+      ),
+      padding: const EdgeInsets.all(AgoraTokens.mobilePageInset),
+      child: Row(
+        children: <Widget>[
+          if (_step > 1) ...<Widget>[
+            SizedBox(
+              width: AgoraTokens.sheetBackWidth,
+              child: OutlinedButton(
+                onPressed: _submitting ? null : () => setState(() => _step--),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: colorScheme.onSurface,
+                  minimumSize:
+                      const Size.fromHeight(AgoraTokens.primaryButtonMin),
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: AgoraTokens.s10,
+                  ),
+                  side: BorderSide(
+                    color: AgoraTokens.hairlineOn(context),
+                    width: AgoraTokens.hairlineWidth,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AgoraTokens.r13),
+                  ),
+                ),
+                child: Text(
+                  l.back,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref.localizedStyle(AgoraTokens.label13),
+                ),
+              ),
+            ),
+            const SizedBox(width: AgoraTokens.s10),
+          ],
+          Expanded(
+            child: FilledButton(
+              onPressed: (_submitting || !canAdvance) ? null : _next,
+              style: FilledButton.styleFrom(
+                // Content on a filled accent surface is navy: white on
+                // #4FB8F0 measures 2.22:1, navy 7.33:1.
+                backgroundColor: AgoraTokens.accent,
+                foregroundColor: AgoraTokens.onAccent,
+                disabledBackgroundColor:
+                    colorScheme.surfaceContainerHighest,
+                disabledForegroundColor: colorScheme.onSurfaceVariant,
+                minimumSize:
+                    const Size.fromHeight(AgoraTokens.primaryButtonMin),
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: AgoraTokens.s10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AgoraTokens.r13),
+                ),
+              ),
+              child: _submitting
+                  ? const SizedBox(
+                      width: AgoraTokens.icon17,
+                      height: AgoraTokens.icon17,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AgoraTokens.onAccent,
+                      ),
+                    )
+                  : Text(
+                      _step < _totalSteps ? l.next : l.submitReview,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ref.localizedStyle(AgoraTokens.title15),
+                    ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
