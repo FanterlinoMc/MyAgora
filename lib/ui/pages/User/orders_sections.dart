@@ -121,11 +121,10 @@ class _CardHeader extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Text(
-                  l10n.order.toUpperCase(),
+                  eyebrowText(context, l10n.order),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ref
-                      .localizedStyle(AgoraTokens.eyebrow10)
+                  style: eyebrowStyle(context, ref)
                       .copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
                 // No `#` line at all when the row carries no reference — the
@@ -806,9 +805,8 @@ class _OrderDetailsSheet extends ConsumerWidget {
               if (order.items.isNotEmpty) ...<Widget>[
                 const SizedBox(height: AgoraTokens.s14),
                 Text(
-                  l10n.items.toUpperCase(),
-                  style: ref
-                      .localizedStyle(AgoraTokens.eyebrow10)
+                  eyebrowText(context, l10n.items),
+                  style: eyebrowStyle(context, ref)
                       .copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: AgoraTokens.s10),
@@ -955,6 +953,25 @@ class _ItemRow extends ConsumerWidget {
 }
 
 // ── Copy ────────────────────────────────────────────────────────────────────
+
+/// An eyebrow's word, cased for the active script.
+///
+/// `toUpperCase()` is a no-op on Arabic, so the merged screens already drop it
+/// there (1a's tier chip, 1c's promoted eyebrow). This is the same call.
+String eyebrowText(BuildContext context, String label) =>
+    AgoraTokens.isArabic(context) ? label : label.toUpperCase();
+
+/// [AgoraTokens.eyebrow10] with its caps tracking removed in Arabic.
+///
+/// The other half of the same fix, and not cosmetic: the eyebrow carries
+/// `letterSpacing: 1.2`, and positive tracking on Arabic pulls apart the
+/// cursive joins — the word renders as disconnected letterforms rather than a
+/// word. `localizedStyle` resizes and re-leads for Alexandria but does not
+/// touch tracking, so it cannot catch this on its own.
+TextStyle eyebrowStyle(BuildContext context, WidgetRef ref) {
+  final base = ref.localizedStyle(AgoraTokens.eyebrow10);
+  return AgoraTokens.isArabic(context) ? base.copyWith(letterSpacing: 0) : base;
+}
 
 /// The status, in the vocabulary the schema actually writes.
 ///
