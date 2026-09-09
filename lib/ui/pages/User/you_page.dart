@@ -1,0 +1,659 @@
+// DIRECTION CONTRACT — You, the fourth tab (spec 2g)
+//
+// THESIS: You absorbs the old Discover menu. The four things a shopper came
+//   back for — favourites, orders, cart, chats — are tiles under their name
+//   rather than rows behind a hamburger, and between them and the settings
+//   list sits the one sentence that closes the product's loop: what your
+//   reviews did to the board. The Business switch is the last row of settings,
+//   not a tab, because it is a mode of one account rather than a place.
+// OWN-WORLD: this is the account's page inside the app's chrome, so it is
+//   theme-driven throughout — `colorScheme` roles, `hairlineOn(context)`,
+//   `accentOn(context)`. The fixed navy and dark canvases belong to signage
+//   (1a) and to onboarding (2i); nothing here is signage.
+// HONESTY: every count comes from the provider that backs the page it opens
+//   (see `you_data.dart`), and "not loaded yet" renders as no subtitle rather
+//   than as a zero. The reviews callout drops its helpful clause instead of
+//   claiming nought found them useful, and disappears entirely rather than
+//   guess. The Business row exists only for an account that has a store; there
+//   is no reversible role switch in this codebase, so a shopper is not offered
+//   a one-way trapdoor dressed as a toggle.
+//
+// This replaces `More`, which returned `DiscoverPage()` — correct when Ranked
+// lived behind the old "More" tab, a duplicate of Ranked under the four-tab
+// shell. `UserProfile` in `user_profile.dart` is deliberately left alone:
+// `web_profile.dart` still uses it as a column of the desktop composition,
+// which is screen 4-series work and has not been redesigned yet.
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../Widgets/Froms/sign_in_page.dart';
+import '../../../Widgets/design_tokens.dart';
+import '../../../helpers/localization_helper.dart';
+import '../../../helpers/media_url_resolver.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../../providers/auth_provider.dart';
+import '../../../providers/auth_user_state.dart';
+import '../../../providers/language_provider.dart';
+import '../../../providers/onboarding_providers.dart';
+import '../../../providers/theme_provider.dart';
+import 'you_data.dart';
+import 'you_sections.dart';
+
+/// Spec 2g: "Profile card pad 16 r18 · avatar 62 · Edit 7×11 r9".
+const double _profileCardPad = AgoraTokens.s16;
+const double _editChipPadVertical = 7;
+const double _editChipPadHorizontal = 11;
+
+/// Screen 2g — You.
+///
+/// Wire this to tab index 3 of `navigation_bar.dart`; it has a const
+/// constructor so it can sit in that file's `static const List<Widget>`.
+class YouPage extends ConsumerWidget {
+  const YouPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final onboarding = ref.watch(onboardingStateProvider);
+
+    switch (onboarding) {
+      case AppOnboardingStep.notAuthenticated:
+        // Not a redirect: You is a tab, and bouncing the whole shell to a
+        // route because one tab needs an account would take the other three
+        // with it.
+        return const SignInPage(redirectAfterSignIn: false);
+
+      case AppOnboardingStep.loading:
+      case AppOnboardingStep.needsRoleSelection:
+      case AppOnboardingStep.needsCustomerProfileSetup:
+      case AppOnboardingStep.needsStoreProfileSetup:
+        // The router's redirect owns all three "needs" states; this is the
+        // frame or two before it lands.
+        return const _YouPending();
+
+      case AppOnboardingStep.error:
+        return _YouMessage(
+          title: ref.l((l) => l.youLoadFailedTitle),
+          body: ref.l((l) => l.youLoadFailedBody),
+          actionLabel: ref.l((l) => l.retry),
+          onAction: () {
+            final user = ref.read(supabaseUserStreamProvider).value;
+            if (user != null) {
+              ref.invalidate(authUserProfileProvider(user.id));
+            }
+            ref.invalidate(authUserStateProvider);
+          },
+        );
+
+      case AppOnboardingStep.completedStoreOwner:
+      case AppOnboardingStep.completedCustomer:
+        return _YouBody(
+          isStoreOwner: onboarding == AppOnboardingStep.completedStoreOwner,
+        );
+    }
+  }
+}
+
+class _YouBody extends ConsumerWidget {
+  final bool isStoreOwner;
+
+  const _YouBody({required this.isStoreOwner});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      backgroundColor: theme.colorScheme.surface,
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          // The frame the spec was drawn at. `SizedBox` still honours the
+          // incoming constraints, so this is min(424, viewport) — a clamp on
+          // desktop, a no-op on a 320 phone.
+          child: SizedBox(
+            width: AgoraTokens.mobileFrame.width,
+            child: RefreshIndicator(
+              onRefresh: () async {
+                ref.invalidate(appUserStreamProvider);
+                ref.invalidate(appStoreStreamProvider);
+                ref.invalidate(youReviewImpactProvider);
+              },
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  AgoraTokens.mobilePageInset,
+                  AgoraTokens.s10,
+                  AgoraTokens.mobilePageInset,
+                  AgoraTokens.s26 + MediaQuery.paddingOf(context).bottom,
+                ),
+                children: <Widget>[
+                  const _YouHeader(),
+                  const SizedBox(height: AgoraTokens.s16),
+                  const _YouProfileCard(),
+                  const SizedBox(height: AgoraTokens.s14),
+                  const YouTileGrid(),
+                  const YouReviewsCallout(),
+                  const SizedBox(height: AgoraTokens.s18),
+                  _YouSettings(isStoreOwner: isStoreOwner),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "You", and the way to the settings this screen does not surface inline.
+///
+/// One glyph, not two. The notifications bell the old profile carried is not
+/// part of screen 2g and `/NotificationsPage` is still routable; the gear is
+/// here because without it `/Settings` — and the "reset language to device"
+/// control that only lives there — would be reachable by URL alone.
+class _YouHeader extends ConsumerWidget {
+  const _YouHeader();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            l10n.navYou,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ref
+                .localizedStyle(AgoraTokens.displayMobile22)
+                .copyWith(color: theme.colorScheme.onSurface),
+          ),
+        ),
+        const SizedBox(width: AgoraTokens.s10),
+        Semantics(
+          button: true,
+          label: l10n.settings,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => context.push('/Settings'),
+              borderRadius: BorderRadius.circular(AgoraTokens.r10),
+              child: Container(
+                width: AgoraTokens.iconButton34,
+                height: AgoraTokens.iconButton34,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AgoraTokens.r10),
+                  border: Border.all(
+                    color: AgoraTokens.hairlineOn(context),
+                    width: AgoraTokens.hairlineWidth,
+                  ),
+                ),
+                child: Icon(
+                  Icons.tune_rounded,
+                  size: AgoraTokens.icon19,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Who you are, from the `users` row — and nothing else.
+///
+/// Email and phone are dropped when the column is empty rather than filled
+/// with "Not provided", which the old profile printed into a pill as though it
+/// were a value. Both are rendered LTR whatever the locale: an address and a
+/// number are Latin strings, and mirroring them corrupts them.
+class _YouProfileCard extends ConsumerWidget {
+  const _YouProfileCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final userDoc = ref.watch(appUserStreamProvider).valueOrNull;
+    // `DocumentSnapshot.data()` casts its payload unconditionally, so it is
+    // only safe to call once `exists` says there is one.
+    final data = userDoc != null && userDoc.exists
+        ? userDoc.data()
+        : const <String, dynamic>{};
+
+    final name = ((data['name'] ?? data['userName']) as String? ?? '').trim();
+    final email = (data['email'] as String? ?? '').trim();
+    final phone = (data['phone'] as String? ?? '').trim();
+    final photoUrl = resolveMediaUrl(
+      (data['photo_url'] ?? data['photoUrl']) as String? ?? '',
+      bucketCandidates: profileImageBuckets,
+    );
+
+    // A row with no name is not anonymous, it is incomplete — and the Edit
+    // chip beside it is the fix. Saying so beats printing "User".
+    final headline = name.isNotEmpty
+        ? name
+        : (email.isNotEmpty ? email : l10n.youAddYourName);
+
+    final secondaries = <String>[
+      if (name.isNotEmpty && email.isNotEmpty) email,
+      if (phone.isNotEmpty) phone,
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(_profileCardPad),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AgoraTokens.r18),
+        border: Border.all(
+          color: AgoraTokens.hairlineOn(context),
+          width: AgoraTokens.hairlineWidth,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: <Widget>[
+          _YouAvatar(photoUrl: photoUrl, name: name),
+          const SizedBox(width: AgoraTokens.s14),
+          // Expanded against two fixed-width siblings: the identity absorbs
+          // every width from 320 up, so the row cannot overflow.
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  headline,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.title17)
+                      .copyWith(color: theme.colorScheme.onSurface),
+                ),
+                for (final line in secondaries) ...<Widget>[
+                  const SizedBox(height: 2),
+                  Text(
+                    line,
+                    textDirection: TextDirection.ltr,
+                    textAlign: TextAlign.start,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ref.localizedStyle(AgoraTokens.body125).copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: AgoraTokens.s10),
+          _EditChip(
+            // The card shows the person, so Edit edits the person — for both
+            // roles. An owner's storefront is edited from the dashboard, which
+            // is what the Business row below opens.
+            onTap: () => context.push('/EditProfilePage'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 62px, circular, and a monogram when there is no photograph — the same
+/// choice screen 2b makes for a store with no logo. A generic person glyph
+/// says "we have nothing"; an initial says "this is you".
+class _YouAvatar extends StatelessWidget {
+  final String photoUrl;
+  final String name;
+
+  const _YouAvatar({required this.photoUrl, required this.name});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final initial = name.isEmpty ? '' : name.characters.first.toUpperCase();
+
+    Widget fallback() => Container(
+          width: AgoraTokens.avatar62,
+          height: AgoraTokens.avatar62,
+          alignment: Alignment.center,
+          color: theme.colorScheme.surfaceContainerHighest,
+          child: initial.isEmpty
+              ? Icon(
+                  Icons.person_outline_rounded,
+                  size: AgoraTokens.icon24,
+                  color: theme.colorScheme.onSurfaceVariant,
+                )
+              : Text(
+                  initial,
+                  style: AgoraTokens.title22
+                      .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+        );
+
+    return ClipOval(
+      child: SizedBox(
+        width: AgoraTokens.avatar62,
+        height: AgoraTokens.avatar62,
+        child: photoUrl.isEmpty
+            ? fallback()
+            : CachedNetworkImage(
+                imageUrl: photoUrl,
+                width: AgoraTokens.avatar62,
+                height: AgoraTokens.avatar62,
+                fit: BoxFit.cover,
+                placeholder: (_, __) => fallback(),
+                errorWidget: (_, __, ___) => fallback(),
+              ),
+      ),
+    );
+  }
+}
+
+/// "Edit" — 7×11 padding, r9, an outline rather than a fill.
+///
+/// It is the card's secondary action, not the page's primary one; a filled
+/// accent chip here would outrank the four tiles below it.
+class _EditChip extends ConsumerWidget {
+  final VoidCallback onTap;
+
+  const _EditChip({required this.onTap});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final label = ref.l((l) => l.youEditAction);
+
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AgoraTokens.r9),
+          child: ExcludeSemantics(
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                vertical: _editChipPadVertical,
+                horizontal: _editChipPadHorizontal,
+              ),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AgoraTokens.r9),
+                border: Border.all(
+                  color: AgoraTokens.accentOn(context),
+                  width: AgoraTokens.hairlineWidth,
+                ),
+              ),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ref
+                    .localizedStyle(AgoraTokens.label12)
+                    .copyWith(color: AgoraTokens.accentOn(context)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Language, Theme, and — for an account that has a store — the Business
+/// switch, with sign out as the last thing on the page.
+class _YouSettings extends ConsumerWidget {
+  final bool isStoreOwner;
+
+  const _YouSettings({required this.isStoreOwner});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final languageCode = ref.watch(currentLanguageProvider);
+    final themeMode = ref.watch(themeProvider);
+
+    return Column(
+      children: <Widget>[
+        const YouSettingsRule(),
+        YouSettingsRow(
+          icon: Icons.translate_rounded,
+          label: l10n.language,
+          // Endonyms — "English", "العربية" — so each option is legible to the
+          // person who would choose it, whichever language is active.
+          value: LanguageProvider.languageNames[languageCode] ?? languageCode,
+          onTap: () => _pickLanguage(context, ref, languageCode),
+        ),
+        const YouSettingsRule(),
+        YouSettingsRow(
+          icon: Icons.contrast_rounded,
+          label: l10n.theme,
+          value: _themeLabel(l10n, themeMode),
+          onTap: () => _pickTheme(context, ref, themeMode),
+        ),
+        const YouSettingsRule(),
+        if (isStoreOwner) ...<Widget>[
+          const _BusinessRow(),
+          const YouSettingsRule(),
+        ],
+        YouSettingsRow(
+          icon: Icons.logout_rounded,
+          label: l10n.signOut,
+          isDestructive: true,
+          onTap: () => _confirmSignOut(context, ref),
+        ),
+        const YouSettingsRule(),
+      ],
+    );
+  }
+
+  static String _themeLabel(AppLocalizations l10n, ThemeMode mode) {
+    switch (mode) {
+      case ThemeMode.light:
+        return l10n.light;
+      case ThemeMode.dark:
+        return l10n.dark;
+      case ThemeMode.system:
+        return l10n.system;
+    }
+  }
+
+  Future<void> _pickLanguage(
+    BuildContext context,
+    WidgetRef ref,
+    String current,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final choice = await showYouChoiceSheet<String>(
+      context: context,
+      title: l10n.language,
+      selected: current,
+      options: <({String value, String label})>[
+        for (final code in LanguageProvider.supportedLanguages)
+          (value: code, label: LanguageProvider.languageNames[code] ?? code),
+      ],
+    );
+
+    if (choice != null && choice != current) {
+      await ref.read(languageProviderInstance).changeLanguage(choice);
+    }
+  }
+
+  Future<void> _pickTheme(
+    BuildContext context,
+    WidgetRef ref,
+    ThemeMode current,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final choice = await showYouChoiceSheet<ThemeMode>(
+      context: context,
+      title: l10n.theme,
+      selected: current,
+      options: <({ThemeMode value, String label})>[
+        (value: ThemeMode.system, label: l10n.system),
+        (value: ThemeMode.light, label: l10n.light),
+        (value: ThemeMode.dark, label: l10n.dark),
+      ],
+    );
+
+    if (choice != null && choice != current) {
+      await ref.read(themeProvider.notifier).setThemeMode(choice);
+    }
+  }
+
+  /// Signing out is cheap to do and expensive to undo on a slow connection, so
+  /// it asks — and the question says what survives, because the fear it
+  /// answers is losing the cart.
+  Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context)!;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.youSignOutConfirmTitle),
+        content: Text(l10n.youSignOutConfirmBody),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.signOut),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    await ref.read(authProvider.notifier).signOut();
+    if (context.mounted) context.go('/SignInPage');
+  }
+}
+
+/// The Business switch — the last row of settings, per the spec, rather than a
+/// tab of its own.
+///
+/// It carries the store's own name once that row arrives, and the label alone
+/// until then, so the row does not reflow under the finger. Only an account
+/// whose onboarding reached `completedStoreOwner` ever sees it, and that state
+/// already guarantees the store profile exists.
+class _BusinessRow extends ConsumerWidget {
+  const _BusinessRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final storeDoc = ref.watch(appStoreStreamProvider).valueOrNull;
+    final storeName = storeDoc != null && storeDoc.exists
+        ? (storeDoc.data()['business_name'] as String? ?? '')
+        : '';
+
+    return YouSettingsRow(
+      icon: Icons.storefront_outlined,
+      label: ref.l((l) => l.youSwitchToBusiness),
+      value: storeName.trim().isEmpty ? null : storeName.trim(),
+      onTap: () => context.push('/Dashboard'),
+    );
+  }
+}
+
+/// The tab's shape while onboarding is still resolving. Same surface as the
+/// page it becomes, so the transition is not a flash of a different screen.
+class _YouPending extends StatelessWidget {
+  const _YouPending();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      body: const Center(
+        child: SizedBox(
+          width: AgoraTokens.icon24,
+          height: AgoraTokens.icon24,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      ),
+    );
+  }
+}
+
+class _YouMessage extends ConsumerWidget {
+  final String title;
+  final String body;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  const _YouMessage({
+    required this.title,
+    required this.body,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      backgroundColor: theme.colorScheme.surface,
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AgoraTokens.s22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(
+                Icons.error_outline_rounded,
+                size: AgoraTokens.icon24,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(height: AgoraTokens.s18),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: ref
+                    .localizedStyle(AgoraTokens.title17)
+                    .copyWith(color: theme.colorScheme.onSurface),
+              ),
+              const SizedBox(height: AgoraTokens.s10),
+              Text(
+                body,
+                textAlign: TextAlign.center,
+                style: ref
+                    .localizedStyle(AgoraTokens.body135)
+                    .copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: AgoraTokens.s18),
+              SizedBox(
+                height: AgoraTokens.primaryButtonMin,
+                child: ElevatedButton(
+                  onPressed: onAction,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AgoraTokens.accent,
+                    foregroundColor: AgoraTokens.onAccent,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AgoraTokens.r14),
+                    ),
+                  ),
+                  child: Text(
+                    actionLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ref.localizedStyle(AgoraTokens.title15),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

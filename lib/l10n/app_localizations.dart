@@ -767,6 +767,48 @@ class AppLocalizations {
       'storeProfileMissingTitle': 'This store is not available',
       'storeProfileMissingBody':
           'The link may be out of date, or the store may have been removed.',
+      // Repairs, found while building screen 2g. `language` and `theme` had
+      // getters but no entry in *either* map, so they rendered '' everywhere
+      // — including on the live Settings page. `settings` and `myOrders`
+      // existed in 'ar' only. The `?? 'Settings'` fallbacks at those call
+      // sites never fired: `_translate` returns '', not null.
+      'settings': 'Settings',
+      'myOrders': 'My orders',
+      'language': 'Language',
+      'theme': 'Theme',
+      // Screen 2g — You (profile card, tile grid, reviews callout, settings).
+      'youEditAction': 'Edit',
+      'youAddYourName': 'Add your name',
+      'youFavouritesLabel': 'Favourites',
+      'youSavedNone': 'Nothing saved yet',
+      'youSavedOne': '1 saved',
+      'youSavedMany': '{count} saved',
+      'youOrdersActiveNone': 'No active orders',
+      'youOrdersActiveOne': '1 active',
+      'youOrdersActiveMany': '{count} active',
+      'youCartNone': 'Cart is empty',
+      'youCartOne': '1 item',
+      'youCartMany': '{count} items',
+      'youChatsNone': 'All caught up',
+      'youChatsOne': '1 unread',
+      'youChatsMany': '{count} unread',
+      'youReviewsTitle': 'Your reviews move the board',
+      'youReviewsBody':
+          '{reviews} written · {helpful} shoppers found them helpful, which counted toward those stores\' rank.',
+      'youReviewsBodyNoHelpful':
+          '{reviews} written, counting toward those stores\' rank.',
+      'youReviewsOneWritten': 'One review',
+      'youReviewsManyWritten': '{count} reviews',
+      'youReviewsEmptyTitle': 'Reviews are what move the board',
+      'youReviewsEmptyBody':
+          'You have not written one yet. A review after an order counts toward that store\'s rank.',
+      'youSwitchToBusiness': 'Switch to Business',
+      'youSignOutConfirmTitle': 'Sign out?',
+      'youSignOutConfirmBody':
+          'Your favourites, orders and cart stay on your account.',
+      'youLoadFailedTitle': 'Could not load your account',
+      'youLoadFailedBody':
+          'Retry and we will fetch it again. Nothing has been changed.',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بك في MyAgoraz',
@@ -1563,6 +1605,40 @@ class AppLocalizations {
       'storeProfileMissingTitle': 'هذا المتجر غير متاح',
       'storeProfileMissingBody':
           'قد يكون الرابط قديماً، أو تمت إزالة المتجر.',
+      // إصلاحات: مفتاحا 'language' و'theme' لم يكونا في أي من الخريطتين.
+      // 'settings' و'myOrders' موجودان بالعربية أعلاه.
+      'language': 'اللغة',
+      'theme': 'المظهر',
+      // شاشة 2g — حسابي (بطاقة الملف، شبكة البطاقات، المراجعات، الإعدادات).
+      'youEditAction': 'تعديل',
+      'youAddYourName': 'أضف اسمك',
+      'youFavouritesLabel': 'المفضلة',
+      'youSavedNone': 'لا شيء محفوظ بعد',
+      'youSavedOne': 'عنصر محفوظ واحد',
+      'youSavedMany': '{count} عناصر محفوظة',
+      'youOrdersActiveNone': 'لا طلبات نشطة',
+      'youOrdersActiveOne': 'طلب نشط واحد',
+      'youOrdersActiveMany': '{count} طلبات نشطة',
+      'youCartNone': 'السلة فارغة',
+      'youCartOne': 'عنصر واحد',
+      'youCartMany': '{count} عناصر',
+      'youChatsNone': 'لا جديد',
+      'youChatsOne': 'رسالة واحدة غير مقروءة',
+      'youChatsMany': '{count} رسائل غير مقروءة',
+      'youReviewsTitle': 'مراجعاتك تحرّك الترتيب',
+      'youReviewsBody':
+          '{reviews} · وجدها {helpful} من المتسوقين مفيدة، وهذا احتُسب في ترتيب تلك المتاجر.',
+      'youReviewsBodyNoHelpful': '{reviews}، وتُحتسب في ترتيب تلك المتاجر.',
+      'youReviewsOneWritten': 'مراجعة واحدة مكتوبة',
+      'youReviewsManyWritten': '{count} مراجعات مكتوبة',
+      'youReviewsEmptyTitle': 'المراجعات هي ما يحرّك الترتيب',
+      'youReviewsEmptyBody':
+          'لم تكتب واحدة بعد. مراجعة بعد الطلب تُحتسب في ترتيب ذلك المتجر.',
+      'youSwitchToBusiness': 'التبديل إلى وضع الأعمال',
+      'youSignOutConfirmTitle': 'تسجيل الخروج؟',
+      'youSignOutConfirmBody': 'تبقى مفضلاتك وطلباتك وسلتك على حسابك.',
+      'youLoadFailedTitle': 'تعذر تحميل حسابك',
+      'youLoadFailedBody': 'أعد المحاولة وسنجلبه مرة أخرى. لم يتغير أي شيء.',
     }
   };
 
@@ -2511,6 +2587,66 @@ class AppLocalizations {
     return _translate(
       delta > 0 ? 'storeMovedUpThisMonth' : 'storeMovedDownThisMonth',
     ).replaceAll('{count}', formattedCount);
+  }
+
+  // ── Screen 2g — You ───────────────────────────────────────────────────────
+
+  String get youEditAction => _translate('youEditAction');
+  String get youAddYourName => _translate('youAddYourName');
+  String get youFavouritesLabel => _translate('youFavouritesLabel');
+  String get youReviewsTitle => _translate('youReviewsTitle');
+  String get youReviewsEmptyTitle => _translate('youReviewsEmptyTitle');
+  String get youReviewsEmptyBody => _translate('youReviewsEmptyBody');
+  String get youSwitchToBusiness => _translate('youSwitchToBusiness');
+  String get youSignOutConfirmTitle => _translate('youSignOutConfirmTitle');
+  String get youSignOutConfirmBody => _translate('youSignOutConfirmBody');
+  String get youLoadFailedTitle => _translate('youLoadFailedTitle');
+  String get youLoadFailedBody => _translate('youLoadFailedBody');
+
+  /// The four tile subtitles. Each carries an explicit zero, one and many
+  /// form: this file has no plural machinery, and "1 items" is the kind of
+  /// detail the redesign exists to stop shipping. [formattedCount] follows the
+  /// locale's digits — these are prose, not rank numerals.
+  String youSavedCount(int count, String formattedCount) =>
+      _countForm('youSaved', count, formattedCount);
+
+  String youOrdersActiveCount(int count, String formattedCount) =>
+      _countForm('youOrdersActive', count, formattedCount);
+
+  String youCartCount(int count, String formattedCount) =>
+      _countForm('youCart', count, formattedCount);
+
+  String youChatsCount(int count, String formattedCount) =>
+      _countForm('youChats', count, formattedCount);
+
+  String _countForm(String prefix, int count, String formattedCount) {
+    if (count <= 0) return _translate('${prefix}None');
+    if (count == 1) return _translate('${prefix}One');
+    return _translate('${prefix}Many').replaceAll('{count}', formattedCount);
+  }
+
+  /// "6 reviews" / "One review" — the subject of [youReviewsImpact].
+  String youReviewsWritten(int count, String formattedCount) =>
+      count == 1
+          ? _translate('youReviewsOneWritten')
+          : _translate('youReviewsManyWritten')
+              .replaceAll('{count}', formattedCount);
+
+  /// What those reviews did. The helpful clause is dropped rather than
+  /// rendered as a zero: "0 shoppers found them helpful" reads as a verdict on
+  /// the writer, and the sentence's claim is about what counted toward rank.
+  String youReviewsImpact(
+    String writtenPhrase,
+    int helpfulCount,
+    String formattedHelpful,
+  ) {
+    if (helpfulCount <= 0) {
+      return _translate('youReviewsBodyNoHelpful')
+          .replaceAll('{reviews}', writtenPhrase);
+    }
+    return _translate('youReviewsBody')
+        .replaceAll('{reviews}', writtenPhrase)
+        .replaceAll('{helpful}', formattedHelpful);
   }
 }
 

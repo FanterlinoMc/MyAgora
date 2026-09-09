@@ -143,6 +143,12 @@ class AgoraTokens {
   static const double r11 = 11;
   static const double r13 = 13;
   static const double r14 = 14;
+
+  /// Added for screen 2g: the You tab's tile grid and its reviews callout are
+  /// both "r15". The transcribed scale on pages 2–3 jumps 14 → 16, and the
+  /// difference matters at this size — the tiles sit directly beside the r18
+  /// profile card above them, so a 16 would read as the same corner.
+  static const double r15 = 15;
   static const double r16 = 16;
   static const double r18 = 18;
   static const double r20 = 20;
@@ -167,6 +173,12 @@ class AgoraTokens {
   static const double icon15 = 15;
   static const double icon17 = 17;
   static const double icon19 = 19;
+
+  /// Added for screen 2g: settings rows carry a 20px leading glyph. The
+  /// transcribed sizes step 19 → 21; 20 is the settings-list weight, one notch
+  /// under the 21 the tile grid uses, so a row reads as quieter than a tile.
+  static const double icon20 = 20;
+
   static const double icon21 = 21;
 
   /// Added for screen 2a: the feed post's share glyph is 22 against a 24 heart.
