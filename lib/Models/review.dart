@@ -122,8 +122,16 @@ class Review {
           if (raw is! Map) return null;
           return SentimentResult.fromMap(Map<String, dynamic>.from(raw));
         })(),
+        // `reviews.likes_count` is the column that exists — see
+        // `20260314_init_schema.sql`. The reviews table has no `helpful_count`,
+        // so reading only that key left `helpfulCount` at zero on every
+        // Supabase row, silently zeroing the helpfulness term of the shipped
+        // ranking formula wherever it was read back through this model. The
+        // coalesce order matches the one `realtime_ranking_providers.dart` and
+        // `you_data.dart` already use against the same rows.
         helpfulCount: (() {
-          final v = m['helpful_count'] ?? m['helpfulCount'];
+          final v =
+              m['likes_count'] ?? m['helpful_count'] ?? m['helpfulCount'];
           if (v == null) return 0;
           if (v is int) return v;
           if (v is num) return v.toInt();

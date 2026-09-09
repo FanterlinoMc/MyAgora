@@ -875,6 +875,46 @@ class AppLocalizations {
       'searchAddToCartFailed':
           'Could not add this product to the cart right now.',
       'searchAddToCartPending': 'Checking your session…',
+      // Screen 2h — Business dashboard. The score formula as a growth tool.
+      'dashboardModeEyebrow': 'Business mode',
+      'dashboardSwitchToShopping': 'Switch to shopping',
+      'dashboardYourStore': 'Your store',
+      'dashboardRankEyebrow': 'Your rank',
+      'dashboardRankedIn': 'in {category}',
+      'dashboardRankedOverall': 'overall',
+      'dashboardScoreEyebrow': 'Score',
+      'dashboardOutOfFive': 'of 5.0',
+      'dashboardOrdersEyebrow': 'Orders',
+      'dashboardToday': 'today',
+      'dashboardClimbTitle': 'How to climb from #{rank}',
+      'dashboardClimbTitleUnranked': 'How ranking works',
+      'dashboardRatingWeightTerm': 'Rating weight',
+      'dashboardRatingWeightNote':
+          'Your {score} carries only part of its weight until nine reviews — {count} to go.',
+      'dashboardFreshnessTerm': 'Recent-activity bonus',
+      'dashboardHelpfulnessTerm': 'Helpful-review bonus',
+      'dashboardOfWord': 'of',
+      'dashboardOfCap': '{value} of {cap}',
+      'dashboardGainRatingWeight':
+          'Your biggest remaining gain is reviews. Nine is where a rating carries its full weight in the ranking, and you need {count} more.',
+      'dashboardGainHelpfulness':
+          'Your biggest remaining gain is reviews other shoppers mark helpful. Volume alone will not help — rating weight is already maxed at {count} reviews.',
+      'dashboardGainFreshness':
+          'Your biggest remaining gain is a review written recently. Volume alone will not help — rating weight is already maxed at {count} reviews.',
+      'dashboardGainNone':
+          'Every bonus in the formula is at its ceiling. From here the score moves only on a higher average rating.',
+      'dashboardNoReviewsBody':
+          'Nothing has been measured yet. Ranking starts with reviews, and nine is where a rating carries its full weight — that is the whole distance to competing.',
+      'dashboardRunTheStore': 'Run the store',
+      'dashboardAddProduct': 'Add product',
+      'dashboardNewPost': 'New post',
+      'dashboardAnalytics': 'Analytics',
+      'dashboardEditProfile': 'Edit profile',
+      'dashboardTables': 'Tables',
+      'dashboardOpenOrders': '{count} still open',
+      'dashboardUnavailableTitle': 'Could not load your store',
+      'dashboardUnavailableBody':
+          'Retry and we will fetch it again. Nothing has been changed.',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بك في MyAgoraz',
@@ -1761,6 +1801,46 @@ class AppLocalizations {
       'youSignOutConfirmBody': 'تبقى مفضلاتك وطلباتك وسلتك على حسابك.',
       'youLoadFailedTitle': 'تعذر تحميل حسابك',
       'youLoadFailedBody': 'أعد المحاولة وسنجلبه مرة أخرى. لم يتغير أي شيء.',
+      // الشاشة 2h — لوحة تحكم المتجر.
+      'dashboardModeEyebrow': 'وضع الأعمال',
+      'dashboardSwitchToShopping': 'العودة إلى التسوق',
+      'dashboardYourStore': 'متجرك',
+      'dashboardRankEyebrow': 'ترتيبك',
+      'dashboardRankedIn': 'في {category}',
+      'dashboardRankedOverall': 'إجمالاً',
+      'dashboardScoreEyebrow': 'التقييم',
+      'dashboardOutOfFive': 'من 5.0',
+      'dashboardOrdersEyebrow': 'الطلبات',
+      'dashboardToday': 'اليوم',
+      'dashboardClimbTitle': 'كيف ترتقي من #{rank}',
+      'dashboardClimbTitleUnranked': 'كيف يعمل الترتيب',
+      'dashboardRatingWeightTerm': 'وزن التقييم',
+      'dashboardRatingWeightNote':
+          'تقييمك {score} يُحتسب بجزء من وزنه حتى تسع مراجعات — بقيت {count}.',
+      'dashboardFreshnessTerm': 'مكافأة النشاط الحديث',
+      'dashboardHelpfulnessTerm': 'مكافأة المراجعات المفيدة',
+      'dashboardOfWord': 'من',
+      'dashboardOfCap': '{value} من {cap}',
+      'dashboardGainRatingWeight':
+          'أكبر مكسب متبقٍ لك هو المراجعات. عند تسع مراجعات يحمل التقييم وزنه الكامل في الترتيب، وتحتاج {count} أخرى.',
+      'dashboardGainHelpfulness':
+          'أكبر مكسب متبقٍ لك هو مراجعات يصفها المتسوقون بأنها مفيدة. العدد وحده لن يفيد — وزن التقييم بلغ حده الأقصى عند {count} مراجعة.',
+      'dashboardGainFreshness':
+          'أكبر مكسب متبقٍ لك هو مراجعة مكتوبة حديثاً. العدد وحده لن يفيد — وزن التقييم بلغ حده الأقصى عند {count} مراجعة.',
+      'dashboardGainNone':
+          'كل مكافآت المعادلة بلغت سقفها. من هنا لا يتحرك التقييم إلا بمتوسط تقييم أعلى.',
+      'dashboardNoReviewsBody':
+          'لم يُقَس شيء بعد. يبدأ الترتيب بالمراجعات، وعند تسع مراجعات يحمل التقييم وزنه الكامل — تلك هي المسافة كلها إلى المنافسة.',
+      'dashboardRunTheStore': 'إدارة المتجر',
+      'dashboardAddProduct': 'إضافة منتج',
+      'dashboardNewPost': 'منشور جديد',
+      'dashboardAnalytics': 'التحليلات',
+      'dashboardEditProfile': 'تعديل الملف',
+      'dashboardTables': 'الطاولات',
+      'dashboardOpenOrders': '{count} قيد التنفيذ',
+      'dashboardUnavailableTitle': 'تعذر تحميل متجرك',
+      'dashboardUnavailableBody':
+          'أعد المحاولة وسنجلبه مرة أخرى. لم يتغير أي شيء.',
     }
   };
 
@@ -2813,6 +2893,68 @@ class AppLocalizations {
   String get youSignOutConfirmBody => _translate('youSignOutConfirmBody');
   String get youLoadFailedTitle => _translate('youLoadFailedTitle');
   String get youLoadFailedBody => _translate('youLoadFailedBody');
+
+  // ── Screen 2h — Business dashboard ────────────────────────────────────────
+
+  String get dashboardModeEyebrow => _translate('dashboardModeEyebrow');
+  String get dashboardSwitchToShopping =>
+      _translate('dashboardSwitchToShopping');
+  String get dashboardYourStore => _translate('dashboardYourStore');
+  String get dashboardRankEyebrow => _translate('dashboardRankEyebrow');
+  String get dashboardRankedOverall => _translate('dashboardRankedOverall');
+  String get dashboardScoreEyebrow => _translate('dashboardScoreEyebrow');
+  String get dashboardOutOfFive => _translate('dashboardOutOfFive');
+  String get dashboardOrdersEyebrow => _translate('dashboardOrdersEyebrow');
+  String get dashboardToday => _translate('dashboardToday');
+  String get dashboardClimbTitleUnranked =>
+      _translate('dashboardClimbTitleUnranked');
+  String get dashboardRatingWeightTerm =>
+      _translate('dashboardRatingWeightTerm');
+  String get dashboardFreshnessTerm => _translate('dashboardFreshnessTerm');
+  String get dashboardHelpfulnessTerm => _translate('dashboardHelpfulnessTerm');
+  String get dashboardOfWord => _translate('dashboardOfWord');
+  String get dashboardGainNone => _translate('dashboardGainNone');
+  String get dashboardNoReviewsBody => _translate('dashboardNoReviewsBody');
+  String get dashboardRunTheStore => _translate('dashboardRunTheStore');
+  String get dashboardAddProduct => _translate('dashboardAddProduct');
+  String get dashboardNewPost => _translate('dashboardNewPost');
+  String get dashboardAnalytics => _translate('dashboardAnalytics');
+  String get dashboardEditProfile => _translate('dashboardEditProfile');
+  String get dashboardTables => _translate('dashboardTables');
+  String get dashboardUnavailableTitle =>
+      _translate('dashboardUnavailableTitle');
+  String get dashboardUnavailableBody => _translate('dashboardUnavailableBody');
+
+  String dashboardRankedIn(String category) =>
+      _translate('dashboardRankedIn').replaceAll('{category}', category);
+
+  /// [rank] arrives already formatted in Western digits — the spec keeps every
+  /// rank numeral Latin in both languages, so this must not re-format it.
+  String dashboardClimbTitle(String rank) =>
+      _translate('dashboardClimbTitle').replaceAll('{rank}', rank);
+
+  /// [count] follows the locale's digits (it reads as prose); [score] does not
+  /// (it is the same numeral the SCORE tile shows).
+  String dashboardRatingWeightNote(String count, String score) =>
+      _translate('dashboardRatingWeightNote')
+          .replaceAll('{count}', count)
+          .replaceAll('{score}', score);
+
+  /// The bonus and its ceiling, spelled out for assistive technology — the
+  /// visual form is a numeral, a word and a numeral in three different styles.
+  String dashboardOfCap(String value, String cap) => _translate('dashboardOfCap')
+      .replaceAll('{value}', value)
+      .replaceAll('{cap}', cap);
+
+  String dashboardGainRatingWeight(String count) =>
+      _translate('dashboardGainRatingWeight').replaceAll('{count}', count);
+  String dashboardGainHelpfulness(String count) =>
+      _translate('dashboardGainHelpfulness').replaceAll('{count}', count);
+  String dashboardGainFreshness(String count) =>
+      _translate('dashboardGainFreshness').replaceAll('{count}', count);
+
+  String dashboardOpenOrders(String count) =>
+      _translate('dashboardOpenOrders').replaceAll('{count}', count);
 
   /// The four tile subtitles. Each carries an explicit zero, one and many
   /// form: this file has no plural machinery, and "1 items" is the kind of
