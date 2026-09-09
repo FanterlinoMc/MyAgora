@@ -466,9 +466,22 @@ class AgoraTokens {
 
   /// Arabic sits 2px smaller with tighter leading (spec: Alexandria, −2px,
   /// 1.4–1.5). Apply to any style when the active locale is Arabic.
+  /// Letter-spacing is also cleared, not just reduced.
+  ///
+  /// Arabic is a cursive script: its letters join. Positive tracking pulls
+  /// those joins apart, so a word set with the eyebrow styles' 1.1–1.4
+  /// tracking renders as a row of disconnected letterforms rather than a
+  /// word. The Latin tracking is a Latin-only refinement and has no Arabic
+  /// equivalent, so it is dropped rather than scaled.
+  ///
+  /// This lives here, in the one funnel every localized style passes through,
+  /// because the alternative is remembering it at ~26 screens' worth of call
+  /// sites. Found by the design/orders-list child, which noticed every caps
+  /// eyebrow in the shipped redesign was already rendering this way.
   static TextStyle arabic(TextStyle base) => base.copyWith(
         fontSize: (base.fontSize ?? 14) - 2,
         height: 1.45,
+        letterSpacing: 0,
       );
 
   /// True when the active locale is Arabic, which is what selects the
