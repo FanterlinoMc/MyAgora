@@ -1,221 +1,223 @@
-import 'package:flutter/foundation.dart';
+// DIRECTION CONTRACT — Business dashboard, screen 2h
+//
+// THESIS: "The dashboard turns the score formula into a growth tool." Rank and
+//   score lead because they are what the owner is judged on; the climb panel
+//   takes the ranking score apart into the three terms an owner can actually
+//   move, each beside the ceiling it is climbing toward; and the action grid
+//   is last, because knowing what to do comes before the button that does it.
+// OWN-WORLD: The header band is navy in both themes — signage, like screen
+//   1a's band and 1d's store card, using the `ink` roles and the raw `accent`.
+//   Everything below it is on the themed page: `colorScheme` roles,
+//   `hairlineOn(context)`, `accentOn(context)`.
+// HONESTY: Nothing on this screen is a number nobody counted.
+//   · Rank comes from `rankingStreamProvider`, which derives position
+//     client-side over `ranking_score` — `top_ranks.rank` is written only by a
+//     dev-only, web-skipped writer. A store with no ranking row gets no rank
+//     tile and a panel titled "How ranking works" instead of "How to climb
+//     from #3". Per the brief's known gap, that is the ordinary case on a
+//     production web build, so nothing here promises a live-updating position.
+//   · Movement is month-over-month, from `get_monthly_movers`' captured
+//     snapshot, and degrades to no arrow when that RPC is absent.
+//   · Score is the plain mean of the store's own reviews, the same number
+//     screens 2b and 2c show. The climb panel's terms sum to the *ranking*
+//     score, which is a different number on the same range — the rating-weight
+//     row says so in words rather than leaving the owner to spot it.
+//   · Orders today are counted from the store's own rows against a *local*
+//     midnight, not read from `AnalyticsData.todayOrders`, which compares a
+//     UTC-parsed timestamp against a local day string.
+//   · The store is the one owned by the signed-in account
+//     (`appStoreStreamProvider`), never `resolvedProfileStoreProvider`, which
+//     prefers the last store the user looked at.
+//
+// This replaces a screen of `CloudButton`s in two `Wrap`s whose Analytics and
+// Tables were both gated on `cacheState.randomMap == 'Coffee Shops'` — a UI
+// cache of the last map viewed, not a fact about the store. `/Dashboard` is
+// reached from the You tab's owner-only Business row (screen 2g) and is
+// guarded by the router, which bounces a completed customer away from it.
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../Widgets/adaptive_appbar.dart';
-
-import '../../Widgets/button.dart';
-import '../../helpers/change_notifiiers.dart';
+import '../../Models/store.dart';
+import '../../Widgets/design_tokens.dart';
 import '../../helpers/localization_helper.dart';
-import '../../systems/providers.dart';
-import '../../Widgets/guidance_bar.dart';
+import '../../l10n/app_localizations.dart';
+import '../../providers/auth_provider.dart';
+import '../pages/StoerViews/components/store_profile_data.dart';
+import 'components/dashboard_actions.dart';
+import 'components/dashboard_climb.dart';
+import 'components/dashboard_data.dart';
+import 'components/dashboard_header.dart';
+import 'components/dashboard_kpis.dart';
 
-/// Dashboard for store owners with state management fixes
-/// - Uses ConsumerStatefulWidget to properly manage state across navigation
-/// - Watches cacheState to determine which features to show
-/// - Maintains scroll position with ScrollController
-class Dashboard extends ConsumerStatefulWidget {
+/// Screen 2h — what a store owner sees.
+class Dashboard extends ConsumerWidget {
+  /// Kept for the router, which passes `state.extra` straight through.
+  ///
+  /// No longer read: the store is resolved from the signed-in account rather
+  /// than from whatever the previous route happened to be holding, so an owner
+  /// arriving from a link and an owner arriving from the You tab see the same
+  /// store — their own.
   final dynamic storeInfo;
 
   const Dashboard({super.key, this.storeInfo});
 
   @override
-  ConsumerState<Dashboard> createState() => _DashboardState();
-}
-
-class _DashboardState extends ConsumerState<Dashboard> {
-  late ScrollController _scrollController;
-
-  String? _storeIdFromExtra() {
-    final extra = widget.storeInfo;
-    if (extra is Map) {
-      final id = extra['id'] ?? extra['store_id'] ?? extra['storeId'];
-      return id?.toString();
-    }
-
-    if (extra != null) {
-      try {
-        return extra.id?.toString();
-      } catch (_) {
-        return null;
-      }
-    }
-
-    return null;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController = ScrollController();
-    // Cache loading should happen at the app level or when needed, 
-    // not on every dashboard mount to avoid rebuild loops.
-  }
-
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // Watch the cache state to determine if Coffee Shops feature should show
-    // This ensures buttons remain visible when returning from other routes
-    // Watch the cache state
-    // Watch only the randomMap property to avoid unnecessary rebuilds
-    final String randomMap = ref.watch(cacheState.select((c) => c.randomMap ?? ''));
-    final bool show = randomMap == 'Coffee Shops';
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final storeAsync = ref.watch(dashboardStoreProvider);
+    final store = storeAsync.valueOrNull;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      body: CustomScrollView(
-        controller: _scrollController,
-        slivers: [
-          // App bar with settings button
-          AdaptiveSliverAppBar(
-            automaticallyImplyLeading: false,
-            actions: [
-              IconButton(
-                onPressed: () {
-                  context.push('/Settings');
-                },
-                icon: const Icon(Icons.settings),
+      backgroundColor: theme.colorScheme.surface,
+      body: SafeArea(
+        // The navy band runs under the status bar and pads for it itself.
+        top: false,
+        bottom: false,
+        child: Center(
+          // The frame the spec was drawn at. `SizedBox` still honours the
+          // incoming constraints, so this is min(424, viewport) — a clamp on
+          // desktop, a no-op on a 320 phone. Same construction as screen 2g.
+          child: SizedBox(
+            width: AgoraTokens.mobileFrame.width,
+            child: RefreshIndicator(
+              onRefresh: () async {
+                ref.invalidate(appStoreStreamProvider);
+                final id = store?.id ?? '';
+                if (id.isNotEmpty) ref.invalidate(dashboardOrdersProvider(id));
+              },
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                children: <Widget>[
+                  DashboardHeader(store: store),
+                  if (storeAsync.hasError && store == null)
+                    const _StoreUnavailable()
+                  else
+                    _DashboardBody(store: store),
+                ],
               ),
-            ],
+            ),
           ),
-          // Main content
-          SliverList(
-            delegate: SliverChildListDelegate(
-              [
-                // Store Setup Guidance
-                GuidanceBar(
-                  message: ref.l(
-                    (localizations) =>
-                        localizations.storeDashboardSetupGuidance,
-                  ),
-                  icon: Icons.rocket_launch_outlined,
-                  actionLabel:
-                      ref.l((localizations) => localizations.addProduct),
-                  onAction: () => context.push('/EditProduct'),
-                ),
+        ),
+      ),
+    );
+  }
+}
 
-                // Analytics Button (only for Coffee Shops)
-                if (show)
-                  Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: CloudButton(
-                      isPrimary: true,
-                      name: ref.l(
-                        (localizations) => localizations.analyticsDashboard,
-                      ),
-                      onPressed: () async {
-                        final storeId = _storeIdFromExtra() ??
-                            ref.read(currentStoreProvider)?.id ??
-                            await ref
-                                .read(coffeeShopServiceProvider)
-                                .getCurrentUsersPrimaryStoreId();
-                        if (storeId != null &&
-                            storeId.isNotEmpty &&
-                            context.mounted) {
-                          context.push('/AnalyticsDashboard', extra: storeId);
-                        } else if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                ref.l(
-                                  (localizations) =>
-                                      localizations.pleaseLogInToViewAnalytics,
-                                ),
-                              ),
-                            ),
-                          );
-                        }
-                      },
-                    ),
-                  ),
-                if (show) const SizedBox(height: 16),
+/// Everything below the navy band, on the themed page at the 18 inset.
+class _DashboardBody extends ConsumerWidget {
+  final StoreModel? store;
 
-                // First row: Add Products, Edit Profile
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    runAlignment: WrapAlignment.center,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      CloudButton(
-                        isPrimary: false,
-                        name: ref.l((localizations) =>
-                            localizations.addProducts ?? 'Add Products'),
-                        onPressed: () {
-                          if (context.mounted) {
-                            context.push('/EditProduct');
-                          }
-                        },
-                      ),
-                      CloudButton(
-                        isPrimary: false,
-                        name: ref.l((localizations) =>
-                            localizations.editProfile ?? 'Edit Profile'),
-                        onPressed: () {
-                          if (context.mounted) {
-                            context.push('/EditStoreProfilePage');
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
+  const _DashboardBody({required this.store});
 
-                // Second row: Orders, Post, Manage Tables (conditionally)
-                Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    runAlignment: WrapAlignment.center,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      CloudButton(
-                        isPrimary: false,
-                        name: ref.l((localizations) =>
-                            localizations.orders ?? 'Orders'),
-                        onPressed: () {
-                          if (context.mounted) {
-                            context.push('/OrderPage');
-                          }
-                        },
-                      ),
-                      CloudButton(
-                        isPrimary: false,
-                        name: ref
-                            .l((localizations) => localizations.post ?? 'Post'),
-                        onPressed: () {
-                          if (context.mounted) {
-                            context.push('/AddPost');
-                          }
-                        },
-                      ),
-                      // Manage Tables button (only for Coffee Shops)
-                      if (show)
-                        CloudButton(
-                          isPrimary: false,
-                          name: ref.l(
-                            (localizations) => localizations.manageTables,
-                          ),
-                          onPressed: () {
-                            if (context.mounted) {
-                              context.push('/ManageTables');
-                            }
-                          },
-                        ),
-                    ],
-                  ),
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final storeId = store?.id ?? '';
+    final category = store == null ? '' : storePrimaryCategory(store!);
+
+    final rank = ref.watch(
+      storeRankStandingProvider((storeId: storeId, category: category)),
+    );
+    final standing = rank.valueOrNull;
+
+    // Movement is asked of the board the rank actually came from, not of the
+    // store's raw category — the reasoning `store_stat_tiles.dart` sets out. A
+    // store that is only globally ranked has its snapshot rows under 'All',
+    // and asking for 'Fashion' would leave the arrow silently dead.
+    final delta = standing == null
+        ? 0
+        : ref
+                .watch(storeMonthlyMovementProvider((
+              storeId: storeId,
+              category: standing.category ?? 'All',
+            )))
+                .valueOrNull ??
+            0;
+
+    final score = ref.watch(dashboardStandingProvider(storeId));
+    final orders = ref.watch(dashboardOrdersProvider(storeId));
+    final orderRows = orders.valueOrNull;
+
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s16,
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s26 + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          DashboardKpis(
+            standing: standing,
+            delta: delta,
+            // The store row has to land before the ranking stream can be asked
+            // anything, so "no store yet" reads as loading rather than as a
+            // store nobody ranked.
+            rankLoading: storeId.isEmpty || rank.isLoading,
+            score: score,
+            ordersToday: orders.whenData(dashboardOrdersToday),
+          ),
+          const SizedBox(height: AgoraTokens.s14),
+          DashboardClimbPanel(standing: standing, score: score),
+          const SizedBox(height: AgoraTokens.s22),
+          DashboardActions(
+            store: store,
+            openOrders:
+                orderRows == null ? null : dashboardOpenOrders(orderRows),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The store row failed to load.
+///
+/// Distinct from a store that does not exist: the router only routes an
+/// account whose onboarding reached `completedStoreOwner` here, and that state
+/// already guarantees a store profile. So this is a connection that dropped,
+/// and it says so rather than offering to create a store the owner has.
+class _StoreUnavailable extends ConsumerWidget {
+  const _StoreUnavailable();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s26,
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s26,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            l10n.dashboardUnavailableTitle,
+            style: ref
+                .localizedStyle(AgoraTokens.title17)
+                .copyWith(color: theme.colorScheme.onSurface),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            l10n.dashboardUnavailableBody,
+            style: ref.localizedStyle(AgoraTokens.body135).copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
-              ],
+          ),
+          const SizedBox(height: AgoraTokens.s14),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton(
+              onPressed: () => ref.invalidate(appStoreStreamProvider),
+              child: Text(l10n.retry),
             ),
           ),
         ],
