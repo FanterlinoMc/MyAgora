@@ -267,6 +267,17 @@ class _NearMePageState extends ConsumerState<NearMePage>
     final mapped =
         visible.where((store) => store.hasPosition).toList(growable: false);
 
+    // The map widget is unmounted whenever nothing can be placed on it — a
+    // search that matches only stores without coordinates is enough. Letting
+    // the controller outlive its platform view is how the plugin ends up being
+    // driven after disposal, so the reference goes when the widget does and
+    // the camera re-places itself if the map comes back.
+    if (mapped.isEmpty && _mapController != null) {
+      _mapController = null;
+      _mapDisposed = true;
+      _cameraPlaced = false;
+    }
+
     _placeCamera(mapped, user);
 
     return Scaffold(
@@ -585,6 +596,13 @@ class _Sheet extends StatelessWidget {
             // the handle included — moves the sheet.
             child: CustomScrollView(
               controller: controller,
+              // Always scrollable, even when the rows do not fill the sheet.
+              // Without this the default physics refuse a drag whenever the
+              // content fits — which with two nearby stores, or an empty or
+              // failed load, would freeze the sheet at its resting height and
+              // take the ranked full-height view away exactly when it is the
+              // only thing left.
+              physics: const AlwaysScrollableScrollPhysics(),
               slivers: <Widget>[
                 SliverToBoxAdapter(
                   child: Column(
