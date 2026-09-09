@@ -1,16 +1,43 @@
+// DIRECTION CONTRACT — Orders, the shopper's history (spec 2f)
+//
+// THESIS: status leads. A card opens with the state of the order, not with the
+//   product, because the question that brings anyone here is "where is it" —
+//   and the answer is a three-stage track on the card itself rather than a
+//   screen behind a button. A finished order swaps its actions for "Write a
+//   review", which is the moment the ranking actually gets fed.
+// OWN-WORLD: this is the account's history inside the app's chrome, so it is
+//   theme-driven throughout — `colorScheme` roles, `hairlineOn(context)`,
+//   `accentOn(context)`. Nothing here is signage.
+// HONESTY: there is no order tracking in this backend. `orders` carries one
+//   `status`, a `created_at`, and an `updated_at` that moves on any write;
+//   there is no per-status timestamp history and no courier. So the track is
+//   drawn from `status` alone, no stage carries a time, a pickup order gets
+//   two stages instead of a "Shipped" dot it can never light, and a cancelled
+//   order gets a sentence instead of a row of grey dots. The spec's "Track
+//   order" button is not a snackbar apology — it is replaced by chat with the
+//   store, which is how a shopper actually finds out where an order is here.
+//
+// The tabs' counts and the You tab's "2 active" ask the same predicate,
+// `orderIsSettled` in `orders_data.dart`, so the two surfaces cannot disagree.
+// `Completed` means "not active", so a cancelled order lands there rather than
+// disappearing from the account entirely.
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:myagoraz/Widgets/adaptive_appbar.dart';
-import 'package:myagoraz/helpers/snackbar_helper.dart';
-import 'package:myagoraz/helpers/streams_providers.dart';
-import 'package:myagoraz/ui/Notification/commerce_ui.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../../Widgets/state_builders.dart';
-import '../../../Widgets/text_styles.dart';
+import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
-import '../../../helpers/media_url_resolver.dart';
+import '../../../helpers/streams_providers.dart';
 import '../../../l10n/app_localizations.dart';
+import 'orders_data.dart';
+import 'orders_sections.dart';
 
+/// Spec 2f: the segmented switcher is the system control — "34 h buttons in a
+/// 3px tray, r8 in r11" (spec page 3).
+const double _tabTrayPad = AgoraTokens.segmentedTrayPad;
+
+/// Screen 2f — Orders. Reached from the You tab's Orders tile, `/UserOrders`.
 class UserOrders extends ConsumerStatefulWidget {
   const UserOrders({super.key});
 
@@ -19,230 +46,416 @@ class UserOrders extends ConsumerStatefulWidget {
 }
 
 class _UserOrdersState extends ConsumerState<UserOrders> {
-  int? _lastOrderCount;
+  OrdersTab _tab = OrdersTab.active;
 
   @override
   Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
-    ref.listen<AsyncValue<QuerySnapshot<Map<String, dynamic>>>>(
-      getUserOrders,
-      (previous, next) {
-        next.whenData((snapshot) {
-          final count = snapshot.docs.length;
-          if (_lastOrderCount != null && _lastOrderCount != count && mounted) {
-            SnackBarHelper.info(context, l.updatedSuccessfully);
-          }
-          _lastOrderCount = count;
-        });
-      },
-    );
-
+    final theme = Theme.of(context);
     final ordersState = ref.watch(getUserOrders);
 
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      appBar: AdaptiveAppBar(
-        automaticallyImplyLeading: false,
-        title: Text(
-          ref.l((localizations) => localizations.myOrders),
-          style: appBarTitle.copyWith(
-            color: Theme.of(context).colorScheme.onSurface,
+      backgroundColor: theme.colorScheme.surface,
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          // The frame the spec was drawn at. `SizedBox` still honours the
+          // incoming constraints, so this is min(424, viewport) — a clamp on
+          // desktop, a no-op on a 320 phone.
+          child: SizedBox(
+            width: AgoraTokens.mobileFrame.width,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                const _OrdersHeader(),
+                Expanded(
+                  child: ordersState.when(
+                    loading: () => const _OrdersPending(),
+                    error: (error, _) => _OrdersMessage(
+                      title: ref.l((l) => l.unableToLoadOrders),
+                      body: error.toString(),
+                      actionLabel: ref.l((l) => l.tryAgain),
+                      onAction: () => ref.invalidate(getUserOrders),
+                    ),
+                    data: (snapshot) => _OrdersBody(
+                      partition: OrdersPartition.of(
+                        snapshot.docs.map((doc) => doc.data()),
+                      ),
+                      tab: _tab,
+                      onTabChanged: (tab) => setState(() => _tab = tab),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-      body: AsyncValueBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        value: ordersState,
-        isEmpty: (value) => value.docs.isEmpty,
-        empty: () => EmptyStateWidget(
-          icon: Icons.receipt_long_outlined,
-          title: ref.l((localizations) => localizations.noOrdersYet),
-          message: ref.l(
-            (localizations) => localizations.customerOrderHistoryHint,
+    );
+  }
+}
+
+/// The title, and the way back to the tab that opened this page.
+class _OrdersHeader extends ConsumerWidget {
+  const _OrdersHeader();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    // A back chevron carries reading direction, so unlike the vertical rank
+    // arrows on 1a it is one of the glyphs that must mirror.
+    final backIcon = Directionality.of(context) == TextDirection.rtl
+        ? Icons.chevron_right_rounded
+        : Icons.chevron_left_rounded;
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s10,
+        AgoraTokens.mobilePageInset,
+        0,
+      ),
+      child: Row(
+        children: <Widget>[
+          Semantics(
+            button: true,
+            label: l10n.back,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () {
+                  // `pop` only when there is something to pop back to: this
+                  // route is reachable by URL on web, where popping would
+                  // leave a blank history entry.
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/');
+                  }
+                },
+                borderRadius: BorderRadius.circular(AgoraTokens.r10),
+                child: Container(
+                  width: AgoraTokens.iconButton34,
+                  height: AgoraTokens.iconButton34,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AgoraTokens.r10),
+                    border: Border.all(
+                      color: AgoraTokens.hairlineOn(context),
+                      width: AgoraTokens.hairlineWidth,
+                    ),
+                  ),
+                  child: Icon(
+                    backIcon,
+                    size: AgoraTokens.icon19,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: AgoraTokens.s14),
+          Expanded(
+            child: Text(
+              l10n.myOrders,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ref
+                  .localizedStyle(AgoraTokens.displayMobile22)
+                  .copyWith(color: theme.colorScheme.onSurface),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The switcher and the list under it — or, for an account that has never
+/// ordered, one empty state and no switcher to divide nothing in two.
+class _OrdersBody extends ConsumerWidget {
+  final OrdersPartition partition;
+  final OrdersTab tab;
+  final ValueChanged<OrdersTab> onTabChanged;
+
+  const _OrdersBody({
+    required this.partition,
+    required this.tab,
+    required this.onTabChanged,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+
+    if (partition.isEmpty) {
+      return _OrdersMessage(
+        title: l10n.noOrdersYet,
+        body: l10n.customerOrderHistoryHint,
+      );
+    }
+
+    final orders = partition.forTab(tab);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AgoraTokens.mobilePageInset,
+            AgoraTokens.s16,
+            AgoraTokens.mobilePageInset,
+            0,
+          ),
+          child: _OrdersTabs(
+            selected: tab,
+            activeCount: partition.active.length,
+            completedCount: partition.completed.length,
+            onChanged: onTabChanged,
           ),
         ),
-        loading: () => const Padding(
-          padding: EdgeInsets.all(16),
-          child: LoadingSkeleton.list(itemCount: 4),
+        Expanded(
+          child: orders.isEmpty
+              // A shopper with nine finished orders and none in flight must
+              // not be told they have never ordered.
+              ? _OrdersMessage(
+                  title: tab == OrdersTab.active
+                      ? l10n.ordersActiveEmptyTitle
+                      : l10n.ordersCompletedEmptyTitle,
+                  body: tab == OrdersTab.active
+                      ? l10n.ordersActiveEmptyBody
+                      : l10n.ordersCompletedEmptyBody,
+                )
+              : RefreshIndicator(
+                  onRefresh: () async => ref.invalidate(getUserOrders),
+                  child: ListView.separated(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      AgoraTokens.mobilePageInset,
+                      AgoraTokens.s16,
+                      AgoraTokens.mobilePageInset,
+                      AgoraTokens.s26 + MediaQuery.paddingOf(context).bottom,
+                    ),
+                    itemCount: orders.length,
+                    separatorBuilder: (_, __) =>
+                        const SizedBox(height: AgoraTokens.s14),
+                    itemBuilder: (context, index) =>
+                        OrderCard2f(order: orders[index]),
+                  ),
+                ),
         ),
-        data: (value) {
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: value.docs.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 16),
-            itemBuilder: (context, index) {
-              final orderData =
-                  (value.docs[index].data() as Map<String, dynamic>?) ??
-                      <String, dynamic>{};
+      ],
+    );
+  }
+}
 
-              return OrderCard(
-                orderNumber: _resolveOrderNumber(orderData),
-                status: _resolveStatus(orderData),
-                productName: _resolveProductName(orderData),
-                storeName: _resolveStoreName(orderData),
-                priceLabel: _resolvePriceLabel(orderData),
-                address: _resolveAddress(orderData),
-                imageUrl: _resolveImageUrl(orderData),
-                primaryActionLabel: ref.l(
-                  (localizations) => localizations.trackOrder,
-                ),
-                onPrimaryAction: () {
-                  SnackBarHelper.info(context, l.orderTrackingComingSoon);
-                },
-                secondaryActionLabel: ref.l(
-                  (localizations) => localizations.details,
-                ),
-                onSecondaryAction: () {
-                  SnackBarHelper.info(context, l.orderDetailsComingSoon);
-                },
-              );
-            },
-          );
-        },
-        error: (err, stack) => EmptyStateWidget(
-          icon: Icons.error_outline_rounded,
-          title: l.unableToLoadOrders,
-          message: err.toString(),
-          actionLabel: ref.l((localizations) => localizations.tryAgain),
-          onAction: () => ref.refresh(getUserOrders),
+/// "Active 2 · Completed 9" — the system's segmented control.
+///
+/// Both counts come from one partition of one snapshot, so they cannot
+/// disagree with each other, and both are real: an account with nothing
+/// finished shows a 0 rather than a hidden tab, because the tab is where the
+/// finished orders will appear.
+class _OrdersTabs extends ConsumerWidget {
+  final OrdersTab selected;
+  final int activeCount;
+  final int completedCount;
+  final ValueChanged<OrdersTab> onChanged;
+
+  const _OrdersTabs({
+    required this.selected,
+    required this.activeCount,
+    required this.completedCount,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final language = ref.currentLanguage;
+
+    return Container(
+      padding: const EdgeInsets.all(_tabTrayPad),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+        borderRadius: BorderRadius.circular(AgoraTokens.r11),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: _TabButton(
+              label: l10n.ordersTabActive,
+              count: orderLocaleInt(language, activeCount),
+              isSelected: selected == OrdersTab.active,
+              onTap: () => onChanged(OrdersTab.active),
+            ),
+          ),
+          Expanded(
+            child: _TabButton(
+              label: l10n.ordersTabCompleted,
+              count: orderLocaleInt(language, completedCount),
+              isSelected: selected == OrdersTab.completed,
+              onTap: () => onChanged(OrdersTab.completed),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TabButton extends ConsumerWidget {
+  final String label;
+  final String count;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _TabButton({
+    required this.label,
+    required this.count,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final foreground =
+        isSelected ? AgoraTokens.onAccent : theme.colorScheme.onSurfaceVariant;
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: '$label $count',
+      child: Material(
+        color: isSelected ? AgoraTokens.accent : Colors.transparent,
+        borderRadius: BorderRadius.circular(AgoraTokens.r8),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AgoraTokens.r8),
+          child: ExcludeSemantics(
+            child: SizedBox(
+              height: AgoraTokens.segmentedButtonHeight,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  // Flexible so a long label at a large text scale ellipsises
+                  // rather than overflowing a 139-wide half-tray at 320.
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ref
+                          .localizedStyle(AgoraTokens.label13)
+                          .copyWith(color: foreground),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    count,
+                    style: ref
+                        .localizedStyle(AgoraTokens.label13)
+                        .copyWith(color: foreground),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
+}
 
-  Map<String, dynamic>? _firstOrderItem(Map<String, dynamic> orderData) {
-    final rawItems = orderData['items_detail'] ?? orderData['items'];
-    if (rawItems is List && rawItems.isNotEmpty && rawItems.first is Map) {
-      return Map<String, dynamic>.from(rawItems.first as Map);
-    }
-    return null;
-  }
+/// The page's shape while the first snapshot is in flight. Same surface as the
+/// page it becomes, so the transition is not a flash of a different screen.
+class _OrdersPending extends StatelessWidget {
+  const _OrdersPending();
 
-  String _resolveOrderNumber(Map<String, dynamic> orderData) {
-    return orderData['order_number']?.toString() ??
-        orderData['orderNumber']?.toString() ??
-        orderData['id']?.toString() ??
-        '';
-  }
-
-  String _resolveStatus(Map<String, dynamic> orderData) {
-    return orderData['status']?.toString() ??
-        orderData['orderStatus']?.toString() ??
-        'processing';
-  }
-
-  String _resolveProductName(Map<String, dynamic> orderData) {
-    final l = AppLocalizations.of(context)!;
-    final firstItem = _firstOrderItem(orderData);
-    final productName = CommerceFallbacks.productName(
-      orderData['name']?.toString() ??
-          orderData['product_name']?.toString() ??
-          firstItem?['product_name']?.toString() ??
-          firstItem?['name']?.toString(),
-      localizations: l,
-    );
-    final totalQuantity = _resolveQuantity(orderData);
-    final itemCount = (orderData['item_count'] as num?)?.toInt() ??
-        ((orderData['items_detail'] as List?)?.length ?? 0);
-    final suffix = <String>[
-      if (itemCount > 1) l.plusMoreItems(itemCount - 1),
-      if (totalQuantity > 0) l.qtyShort(totalQuantity),
-    ].join(' • ');
-    return suffix.isEmpty ? productName : '$productName • $suffix';
-  }
-
-  String _resolveStoreName(Map<String, dynamic> orderData) {
-    final l = AppLocalizations.of(context)!;
-    final firstItem = _firstOrderItem(orderData);
-    final storeName = CommerceFallbacks.storeName(
-      orderData['store_name']?.toString() ??
-          orderData['storeName']?.toString() ??
-          orderData['store']?.toString() ??
-          firstItem?['store_name']?.toString(),
-      localizations: l,
-    );
-    final orderType = _resolveOrderType(orderData);
-    return '$storeName • ${orderType == 'delivery' ? l.delivery : l.pickup}';
-  }
-
-  String _resolveImageUrl(Map<String, dynamic> orderData) {
-    final firstItem = _firstOrderItem(orderData);
-    return resolveMediaUrl(
-      orderData['photo_url']?.toString() ??
-          orderData['photoUrl']?.toString() ??
-          firstItem?['photo_url']?.toString() ??
-          firstItem?['photoUrl']?.toString() ??
-          '',
-      bucketCandidates: productImageBuckets,
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: SizedBox(
+        width: AgoraTokens.icon24,
+        height: AgoraTokens.icon24,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      ),
     );
   }
+}
 
-  String _resolvePriceLabel(Map<String, dynamic> orderData) {
-    final l = AppLocalizations.of(context)!;
-    final rawValue = orderData['total_price'] ?? orderData['price'] ?? 0;
-    final price = rawValue is num
-        ? rawValue.toDouble()
-        : double.tryParse(rawValue.toString()) ?? 0.0;
-    return '${price.toStringAsFixed(2)} ${l.egp}';
-  }
+/// An empty state, or a failure — one shape for both, because the difference
+/// that matters to a reader is the sentence, not the furniture.
+class _OrdersMessage extends ConsumerWidget {
+  final String title;
+  final String body;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
-  String _resolveAddress(Map<String, dynamic> orderData) {
-    final l = AppLocalizations.of(context)!;
-    final address = CommerceFallbacks.address(
-      orderData['delivery_address']?.toString() ??
-          orderData['userAddress']?.toString() ??
-          orderData['useraddress']?.toString() ??
-          orderData['address']?.toString(),
-      localizations: l,
+  const _OrdersMessage({
+    required this.title,
+    required this.body,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AgoraTokens.s22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              Icons.receipt_long_outlined,
+              size: AgoraTokens.icon24,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: AgoraTokens.s18),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: ref
+                  .localizedStyle(AgoraTokens.title17)
+                  .copyWith(color: theme.colorScheme.onSurface),
+            ),
+            const SizedBox(height: AgoraTokens.s10),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: ref
+                  .localizedStyle(AgoraTokens.body135)
+                  .copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            if (actionLabel != null && onAction != null) ...<Widget>[
+              const SizedBox(height: AgoraTokens.s18),
+              SizedBox(
+                height: AgoraTokens.primaryButtonMin,
+                child: ElevatedButton(
+                  onPressed: onAction,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AgoraTokens.accent,
+                    foregroundColor: AgoraTokens.onAccent,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AgoraTokens.r14),
+                    ),
+                  ),
+                  child: Text(
+                    actionLabel!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ref.localizedStyle(AgoraTokens.title15),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
-    final paymentMethod =
-        _paymentMethodLabel(orderData['payment_method']?.toString());
-    final createdAt = _resolveCreatedAt(orderData);
-    final meta = [
-      paymentMethod,
-      if (createdAt != null) _formatOrderDate(createdAt),
-    ].join(' • ');
-    return meta.isEmpty ? address : '$address\n$meta';
-  }
-
-  int _resolveQuantity(Map<String, dynamic> orderData) {
-    final totalQuantity = orderData['total_quantity'];
-    if (totalQuantity is num) {
-      return totalQuantity.toInt();
-    }
-
-    final firstItem = _firstOrderItem(orderData);
-    return (firstItem?['quantity'] as num?)?.toInt() ?? 0;
-  }
-
-  String _resolveOrderType(Map<String, dynamic> orderData) {
-    return orderData['order_type']?.toString().toLowerCase() ?? 'delivery';
-  }
-
-  String _paymentMethodLabel(String? rawValue) {
-    final l = AppLocalizations.of(context)!;
-    switch (rawValue?.trim().toLowerCase()) {
-      case 'card':
-        return l.card;
-      case 'online':
-        return l.online;
-      case 'wallet':
-        return l.wallet;
-      case 'cash':
-      case null:
-      case '':
-        return l.cash;
-      default:
-        return rawValue!;
-    }
-  }
-
-  DateTime? _resolveCreatedAt(Map<String, dynamic> orderData) {
-    final raw = orderData['created_at']?.toString();
-    return raw == null ? null : DateTime.tryParse(raw);
-  }
-
-  String _formatOrderDate(DateTime dateTime) {
-    final local = dateTime.toLocal();
-    return '${local.day}/${local.month}/${local.year} ${local.hour}:${local.minute.toString().padLeft(2, '0')}';
   }
 }

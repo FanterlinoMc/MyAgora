@@ -875,6 +875,25 @@ class AppLocalizations {
       'searchAddToCartFailed':
           'Could not add this product to the cart right now.',
       'searchAddToCartPending': 'Checking your session…',
+      // ── Screen 2f, Orders ─────────────────────────────────────────────
+      'ordersTabActive': 'Active',
+      'ordersTabCompleted': 'Completed',
+      'ordersStatusPreparing': 'Preparing',
+      'ordersStatusOnTheWay': 'On the way',
+      'ordersStagePlaced': 'Placed',
+      'ordersStagePickedUp': 'Picked up',
+      'ordersItemsOne': '1 item',
+      'ordersItemsMany': '{count} items',
+      'ordersActiveEmptyTitle': 'No orders on the way',
+      'ordersActiveEmptyBody':
+          'An order you place shows its progress here until it arrives.',
+      'ordersCompletedEmptyTitle': 'Nothing finished yet',
+      'ordersCompletedEmptyBody':
+          'Delivered and cancelled orders stay here, with what you paid.',
+      'ordersDetailsTitle': 'Order details',
+      'ordersReferenceLabel': 'Order reference',
+      'ordersPaymentLabel': 'Payment',
+      'ordersNoTimelineForCancelled': 'This order was cancelled.',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بك في MyAgoraz',
@@ -1761,6 +1780,24 @@ class AppLocalizations {
       'youSignOutConfirmBody': 'تبقى مفضلاتك وطلباتك وسلتك على حسابك.',
       'youLoadFailedTitle': 'تعذر تحميل حسابك',
       'youLoadFailedBody': 'أعد المحاولة وسنجلبه مرة أخرى. لم يتغير أي شيء.',
+      // ── Screen 2f, Orders ─────────────────────────────────────────────
+      'ordersTabActive': 'نشطة',
+      'ordersTabCompleted': 'مكتملة',
+      'ordersStatusPreparing': 'قيد التحضير',
+      'ordersStatusOnTheWay': 'في الطريق',
+      'ordersStagePlaced': 'تم الطلب',
+      'ordersStagePickedUp': 'تم الاستلام',
+      'ordersItemsOne': 'عنصر واحد',
+      'ordersItemsMany': '{count} عناصر',
+      'ordersActiveEmptyTitle': 'لا توجد طلبات في الطريق',
+      'ordersActiveEmptyBody': 'يظهر هنا تقدّم أي طلب تقوم به حتى يصل إليك.',
+      'ordersCompletedEmptyTitle': 'لم يكتمل أي طلب بعد',
+      'ordersCompletedEmptyBody':
+          'تبقى الطلبات التي وصلت والتي أُلغيت هنا، مع ما دفعته.',
+      'ordersDetailsTitle': 'تفاصيل الطلب',
+      'ordersReferenceLabel': 'رقم الطلب',
+      'ordersPaymentLabel': 'الدفع',
+      'ordersNoTimelineForCancelled': 'تم إلغاء هذا الطلب.',
     }
   };
 
@@ -2856,6 +2893,41 @@ class AppLocalizations {
         one: _translate('youChatsOne'),
         many: _translate('youChatsMany'),
       );
+
+  // ── Screen 2f, Orders ───────────────────────────────────────────────────
+
+  /// Already in both maps — the getter was the missing third edit, which is
+  /// the bug AGENT_BRIEF §6 exists to stop. `orders.status` defaults to
+  /// `'pending'` in the schema, so screen 2f needs to be able to say it.
+  String get pending => _translate('pending');
+
+  String get ordersTabActive => _translate('ordersTabActive');
+  String get ordersTabCompleted => _translate('ordersTabCompleted');
+  String get ordersStatusPreparing => _translate('ordersStatusPreparing');
+  String get ordersStatusOnTheWay => _translate('ordersStatusOnTheWay');
+  String get ordersStagePlaced => _translate('ordersStagePlaced');
+  String get ordersStagePickedUp => _translate('ordersStagePickedUp');
+  String get ordersActiveEmptyTitle => _translate('ordersActiveEmptyTitle');
+  String get ordersActiveEmptyBody => _translate('ordersActiveEmptyBody');
+  String get ordersCompletedEmptyTitle =>
+      _translate('ordersCompletedEmptyTitle');
+  String get ordersCompletedEmptyBody => _translate('ordersCompletedEmptyBody');
+  String get ordersDetailsTitle => _translate('ordersDetailsTitle');
+  String get ordersReferenceLabel => _translate('ordersReferenceLabel');
+  String get ordersPaymentLabel => _translate('ordersPaymentLabel');
+  String get ordersNoTimelineForCancelled =>
+      _translate('ordersNoTimelineForCancelled');
+
+  /// "2 items" under a store's name on an order card.
+  ///
+  /// No zero form: an order with no items is not an order, and the card drops
+  /// the clause instead of saying "0 items" — see `orders_data.dart`. The two
+  /// keys are spelled out for the same reason the 2g counts are: a key built
+  /// by interpolation is invisible to the grep that checks each string appears
+  /// three times.
+  String ordersItemsCount(int count, String formattedCount) => count == 1
+      ? _translate('ordersItemsOne')
+      : _translate('ordersItemsMany').replaceAll('{count}', formattedCount);
 
   String _countForm(
     int count,
