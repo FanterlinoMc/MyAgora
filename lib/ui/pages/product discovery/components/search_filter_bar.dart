@@ -136,18 +136,18 @@ void openSearchFilters(BuildContext context, WidgetRef ref) {
 
 /// Maps the filter panel's sort token onto the header's [SearchOrder].
 ///
-/// The panel offers six tokens and the header four. The two it does not show
-/// — `oldest`, `name_a_z`, `name_z_a` — are still applied by the database;
-/// the header simply stops claiming to name the ordering, rather than showing
-/// a label that is a guess.
+/// The panel offers six tokens and the header four. The three it does not
+/// name — `oldest`, `name_a_z`, `name_z_a` — are still applied by the
+/// database, and the header goes to null for them: it stops claiming to name
+/// the ordering rather than leaving "Newest" over rows the database sorted by
+/// name.
 void _adoptRepositorySort(WidgetRef ref, String token) {
   ref.read(discoverySortProvider.notifier).state = token;
-  final order = <String, SearchOrder>{
+  ref.read(searchOrderProvider.notifier).state = <String, SearchOrder>{
     'newest': SearchOrder.newest,
     'price_low_high': SearchOrder.priceLowHigh,
     'price_high_low': SearchOrder.priceHighLow,
   }[token];
-  if (order != null) ref.read(searchOrderProvider.notifier).state = order;
 }
 
 class _FilterChip extends ConsumerWidget {
@@ -350,7 +350,9 @@ String searchOrderLabel(AppLocalizations l10n, SearchOrder order) {
 }
 
 class _OrderButton extends ConsumerWidget {
-  final SearchOrder order;
+  /// Null when the ordering was set from the filter panel to something this
+  /// control cannot name — the label falls back to the neutral "Sort by".
+  final SearchOrder? order;
 
   const _OrderButton({required this.order});
 
@@ -389,7 +391,7 @@ class _OrderButton extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Text(
-            searchOrderLabel(l10n, order),
+            order == null ? l10n.sortBy : searchOrderLabel(l10n, order!),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: ref

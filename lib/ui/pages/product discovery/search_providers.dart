@@ -42,8 +42,13 @@ final searchSegmentProvider =
     StateProvider.autoDispose<SearchSegment>((ref) => SearchSegment.products);
 
 /// The spec's own default: "Best ranked ▾".
+///
+/// Null means the ordering was set from the filter panel, which offers three
+/// tokens this control does not name (`oldest`, `name_a_z`, `name_z_a`). The
+/// database still applies them; the header stops naming the order rather than
+/// printing a label that is a guess.
 final searchOrderProvider =
-    StateProvider.autoDispose<SearchOrder>((ref) => SearchOrder.bestRanked);
+    StateProvider.autoDispose<SearchOrder?>((ref) => SearchOrder.bestRanked);
 
 /// A store in the results, with the rank it is carrying — or no rank at all.
 ///
@@ -112,7 +117,7 @@ final searchStoreResultsProvider =
   // their previous value, and the results should hold steady rather than
   // blanking between keystrokes.
   final stores = storesAsync.valueOrNull;
-  final products = productsAsync.valueOrNull;
+  final products = productsAsync.valueOrNull?.items;
   if (stores == null || products == null) {
     return const AsyncValue<List<SearchStoreResult>>.loading();
   }
@@ -128,23 +133,36 @@ final searchStoreResultsProvider =
   for (final store in stores) {
     if (store.id.isEmpty) continue;
 
-    // The chips apply to both halves. Price does not — a store has no price —
-    // and the chip row says so by disabling nothing and claiming nothing.
-    if (category != 'All') {
-      final categories =
-          store.categories.split(',').map(_fold).where((c) => c.isNotEmpty);
-      if (!categories.contains(_fold(category))) continue;
-    }
-    if (location != 'All' && _fold(store.city) != _fold(location)) continue;
-
+    // Selling one of the listed products is unconditional entry. The gates
+    // below only decide whether a store that matched on its *own* words
+    // belongs here, because they are gates on the store record and the
+    // products were filtered on the product record.
+    //
+    // This ordering is load-bearing for the category chip. The chip list is
+    // built from `products.category` (see `discovery_filters.dart`), while a
+    // store carries a separate, free-text `stores.categories`. Gating first
+    // would drop a store whose products are in the chosen category but whose
+    // own category string does not spell it the same way — and the screen
+    // would then read "12 products · 0 stores" while asserting both.
     final sellsMatch = productCounts.containsKey(store.id);
-    final matchesWords = query.isEmpty ||
-        _fold(store.businessName).contains(query) ||
-        _fold(store.description).contains(query) ||
-        _fold(store.categories).contains(query) ||
-        _fold(store.city).contains(query);
 
-    if (!sellsMatch && !matchesWords) continue;
+    if (!sellsMatch) {
+      // The chips apply to both halves. Price does not — a store has no
+      // price — and the chip row claims nothing about one.
+      if (category != 'All') {
+        final categories =
+            store.categories.split(',').map(_fold).where((c) => c.isNotEmpty);
+        if (!categories.contains(_fold(category))) continue;
+      }
+      if (location != 'All' && _fold(store.city) != _fold(location)) continue;
+
+      final matchesWords = query.isEmpty ||
+          _fold(store.businessName).contains(query) ||
+          _fold(store.description).contains(query) ||
+          _fold(store.categories).contains(query) ||
+          _fold(store.city).contains(query);
+      if (!matchesWords) continue;
+    }
 
     final rank = ranks[store.id];
     results.add(SearchStoreResult(
@@ -179,7 +197,8 @@ final searchStoreResultsProvider =
 /// implementation of the same ordering.
 final searchProductResultsProvider =
     Provider.autoDispose<AsyncValue<List<Map<String, dynamic>>>>((ref) {
-  final productsAsync = ref.watch(discoveryProductsStreamProvider);
+  final page = ref.watch(discoveryProductsStreamProvider);
+  final productsAsync = page.whenData((page) => page.items);
   final order = ref.watch(searchOrderProvider);
 
   if (order != SearchOrder.bestRanked) return productsAsync;
@@ -205,6 +224,13 @@ final searchProductResultsProvider =
 
     return <Map<String, dynamic>>[for (final i in order) products[i]];
   });
+});
+
+/// True when the products half is showing a page that stopped at
+/// [kDiscoveryProductLimit] — so the count beside it must say so.
+final searchProductsTruncatedProvider = Provider.autoDispose<bool>((ref) {
+  return ref.watch(discoveryProductsStreamProvider).valueOrNull?.truncated ??
+      false;
 });
 
 /// The best-ranked store among the matches — the strip's whole reason to

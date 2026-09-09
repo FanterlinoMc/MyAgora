@@ -389,6 +389,16 @@ class DiscoveryProductCard extends ConsumerWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textDirection: TextDirection.ltr,
+                        // Pinned, not inherited. With only a colour in
+                        // `style`, the strut would come from the ambient
+                        // `DefaultTextStyle`, and a theme whose body text is
+                        // taller than 17 × 1.35 would grow this line past the
+                        // height `tileExtent` reserved for it — an overflow
+                        // no analyzer can see.
+                        strutStyle: StrutStyle.fromTextStyle(
+                          _priceStyle,
+                          forceStrutHeight: true,
+                        ),
                         style: TextStyle(
                           color: soldOut
                               ? colorScheme.onSurfaceVariant
@@ -563,7 +573,11 @@ class _AddToCartButton extends ConsumerWidget {
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              borderRadius: BorderRadius.circular(AgoraTokens.r9),
+              // The ink covers the 38 target, not the 30 button, so it is a
+              // circular response around the square — the shape an
+              // `IconButton` uses for the same reason — rather than a
+              // mismatched rounded square hanging off two of its edges.
+              customBorder: const CircleBorder(),
               // A disabled control must not merely look disabled.
               onTap: enabled ? onPressed : null,
               child: Align(

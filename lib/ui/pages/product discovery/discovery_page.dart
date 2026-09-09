@@ -98,8 +98,9 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
 
     final products = productsAsync.valueOrNull;
     final stores = storesAsync.valueOrNull;
-    final productsAtLimit =
-        products != null && products.length >= kDiscoveryProductLimit;
+    // Reported by the query that did the truncating, not inferred from the
+    // length of what survived the filters after it.
+    final productsAtLimit = ref.watch(searchProductsTruncatedProvider);
 
     final bandHeight = searchSegmentsBandHeight(context);
 
@@ -341,7 +342,11 @@ class _SwitchSegmentButton extends ConsumerWidget {
 ///
 /// Search is reached by an icon from the Ranked and Feed headers rather than
 /// by a tab, and `/SearchScreen` is a top-level route with no bottom nav under
-/// it — so the only way back is the one this row draws.
+/// it — so the only way back is the one this row draws. It is drawn
+/// unconditionally: `isPublicAppPath` admits `/SearchScreen`, and
+/// `router.dart` publishes it as the site's search target, so a visitor can
+/// land here with nothing to pop. Screen 2b's cover hit the same case and
+/// answers it the same way.
 class _QueryRow extends ConsumerWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
@@ -367,36 +372,42 @@ class _QueryRow extends ConsumerWidget {
       ),
       child: Row(
         children: <Widget>[
-          if (context.canPop()) ...<Widget>[
-            Tooltip(
-              message: l10n.back,
-              child: Material(
-                color: colorScheme.surfaceContainerHighest.withOpacity(0.5),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AgoraTokens.r12),
-                  side: BorderSide(color: AgoraTokens.hairlineOn(context)),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => context.pop(),
-                  child: SizedBox(
-                    width: AgoraTokens.searchFieldMobile,
-                    height: AgoraTokens.searchFieldMobile,
-                    child: Icon(
-                      // A back arrow carries reading direction and mirrors in
-                      // Arabic — unlike the vertical rank arrows, which do
-                      // not. `Icons.arrow_back` declares that itself
-                      // (`matchTextDirection`); the rounded variant does not.
-                      Icons.arrow_back,
-                      size: AgoraTokens.icon19,
-                      color: colorScheme.onSurface,
-                    ),
+          Tooltip(
+            message: l10n.back,
+            child: Material(
+              color: colorScheme.surfaceContainerHighest.withOpacity(0.5),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AgoraTokens.r12),
+                side: BorderSide(color: AgoraTokens.hairlineOn(context)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () {
+                  // Nothing to pop means the visitor arrived here directly.
+                  // Sending them to the app rather than nowhere.
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/');
+                  }
+                },
+                child: SizedBox(
+                  width: AgoraTokens.searchFieldMobile,
+                  height: AgoraTokens.searchFieldMobile,
+                  child: Icon(
+                    // A back arrow carries reading direction and mirrors in
+                    // Arabic — unlike the vertical rank arrows, which do not.
+                    // `Icons.arrow_back` declares that itself
+                    // (`matchTextDirection`); the rounded variant does not.
+                    Icons.arrow_back,
+                    size: AgoraTokens.icon19,
+                    color: colorScheme.onSurface,
                   ),
                 ),
               ),
             ),
-            const SizedBox(width: AgoraTokens.s10),
-          ],
+          ),
+          const SizedBox(width: AgoraTokens.s10),
           Expanded(
             child: SearchQueryField(
               controller: controller,
