@@ -781,11 +781,16 @@ class AppLocalizations {
       'productMissingTitle': 'This product is not available',
       'productMissingBody':
           'The link may be out of date, or the product may have been removed.',
-      // Repairs, found while building screen 2g. `language` and `theme` had
-      // getters but no entry in *either* map, so they rendered '' everywhere
-      // — including on the live Settings page. `settings` and `myOrders`
-      // existed in 'ar' only. The `?? 'Settings'` fallbacks at those call
-      // sites never fired: `_translate` returns '', not null.
+      // Repairs, found while building screen 2g. The language and theme keys
+      // had getters but no entry in *either* map, so they rendered an empty
+      // string everywhere — including on the live Settings page. The settings
+      // and myOrders keys existed in Arabic only. The fallbacks at those call
+      // sites never fired: _translate returns '', not null.
+      //
+      // Key names are written unquoted in this comment on purpose. A string
+      // literal here would show up in the grep that checks each key appears
+      // exactly three times, and that grep is what catches a missing Arabic
+      // entry before it ships.
       'settings': 'Settings',
       'myOrders': 'My orders',
       'language': 'Language',
@@ -1631,8 +1636,8 @@ class AppLocalizations {
       'productSignInToSave': 'سجّل الدخول لحفظ المنتجات.',
       'productMissingTitle': 'هذا المنتج غير متاح',
       'productMissingBody': 'قد يكون الرابط قديماً، أو تمت إزالة المنتج.',
-      // إصلاحات: مفتاحا 'language' و'theme' لم يكونا في أي من الخريطتين.
-      // 'settings' و'myOrders' موجودان بالعربية أعلاه.
+      // إصلاحات: مفتاحا language وtheme لم يكونا في أي من الخريطتين.
+      // ومفتاحا settings وmyOrders موجودان بالعربية أعلاه.
       'language': 'اللغة',
       'theme': 'المظهر',
       // شاشة 2g — حسابي (بطاقة الملف، شبكة البطاقات، المراجعات، الإعدادات).
@@ -2646,22 +2651,55 @@ class AppLocalizations {
   /// form: this file has no plural machinery, and "1 items" is the kind of
   /// detail the redesign exists to stop shipping. [formattedCount] follows the
   /// locale's digits — these are prose, not rank numerals.
-  String youSavedCount(int count, String formattedCount) =>
-      _countForm('youSaved', count, formattedCount);
+  ///
+  /// The twelve keys are spelled out rather than assembled from a prefix. A
+  /// key built by interpolation is invisible to the grep that checks a string
+  /// appears three times — en map, ar map, getter — and that grep is the only
+  /// thing standing between this file and another silently English-only
+  /// entry. `_translate` returns '' for a missing key, not null, so nothing
+  /// else would catch it.
+  String youSavedCount(int count, String formattedCount) => _countForm(
+        count,
+        formattedCount,
+        none: _translate('youSavedNone'),
+        one: _translate('youSavedOne'),
+        many: _translate('youSavedMany'),
+      );
 
-  String youOrdersActiveCount(int count, String formattedCount) =>
-      _countForm('youOrdersActive', count, formattedCount);
+  String youOrdersActiveCount(int count, String formattedCount) => _countForm(
+        count,
+        formattedCount,
+        none: _translate('youOrdersActiveNone'),
+        one: _translate('youOrdersActiveOne'),
+        many: _translate('youOrdersActiveMany'),
+      );
 
-  String youCartCount(int count, String formattedCount) =>
-      _countForm('youCart', count, formattedCount);
+  String youCartCount(int count, String formattedCount) => _countForm(
+        count,
+        formattedCount,
+        none: _translate('youCartNone'),
+        one: _translate('youCartOne'),
+        many: _translate('youCartMany'),
+      );
 
-  String youChatsCount(int count, String formattedCount) =>
-      _countForm('youChats', count, formattedCount);
+  String youChatsCount(int count, String formattedCount) => _countForm(
+        count,
+        formattedCount,
+        none: _translate('youChatsNone'),
+        one: _translate('youChatsOne'),
+        many: _translate('youChatsMany'),
+      );
 
-  String _countForm(String prefix, int count, String formattedCount) {
-    if (count <= 0) return _translate('${prefix}None');
-    if (count == 1) return _translate('${prefix}One');
-    return _translate('${prefix}Many').replaceAll('{count}', formattedCount);
+  String _countForm(
+    int count,
+    String formattedCount, {
+    required String none,
+    required String one,
+    required String many,
+  }) {
+    if (count <= 0) return none;
+    if (count == 1) return one;
+    return many.replaceAll('{count}', formattedCount);
   }
 
   /// "6 reviews" / "One review" — the subject of [youReviewsImpact].
