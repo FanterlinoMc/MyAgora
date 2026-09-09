@@ -850,6 +850,19 @@ final discoveryPriceRangeProvider =
 final discoveryLocationProvider = StateProvider<String>((ref) => 'All');
 final discoverySortProvider = StateProvider<String>((ref) => 'newest');
 
+/// How many discovery products a single query may return.
+///
+/// `getDiscoveryProducts` defaults to 50 and this provider used to accept that
+/// silently, which made screen 1c's live "Products N" count top out at 50 and
+/// quietly stop being true. 200 clears the real dataset by a wide margin; the
+/// screen still renders "200+" rather than a flat number when a result set
+/// reaches it, because a capped count that does not say it is capped is the
+/// ambiguity that screen exists to remove.
+///
+/// This is a ceiling, not a fix: the filtering and sorting below still happen
+/// client-side, and none of it scales past a few hundred products.
+const int kDiscoveryProductLimit = 200;
+
 final discoveryProductsStreamProvider =
     FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
   final query = ref.watch(discoverySearchQueryProvider);
@@ -886,6 +899,7 @@ final discoveryProductsStreamProvider =
       minPrice: priceRange.start,
       maxPrice: priceRange.end,
       sort: sort,
+      limit: kDiscoveryProductLimit,
     );
 
     return products
@@ -899,6 +913,10 @@ final discoveryProductsStreamProvider =
             data['storeCategory'] = store.categories;
             data['storeName'] =
                 product.storeName ?? data['storeName'] ?? store.businessName;
+            // Screen 1c's card reads "Store name · 4.6". The rating is the
+            // store's own `stores.rating`, carried across here rather than
+            // re-fetched per card; 0 means unrated and the card drops it.
+            data['storeRating'] = store.rating;
           }
           return data;
         })

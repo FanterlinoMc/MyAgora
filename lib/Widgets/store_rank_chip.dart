@@ -20,7 +20,22 @@ import 'design_tokens.dart';
 class StoreRankChip extends ConsumerWidget {
   final String storeId;
 
-  const StoreRankChip({super.key, required this.storeId});
+  /// The 1c variant: "rank badge 3×7 r6, 10/700", worn on a product's
+  /// photograph in the search grid rather than beside a store name on a card.
+  ///
+  /// Two things change with it, both forced by the surface. The fill goes
+  /// **opaque accent** — 2a's 16% tint is legible over a themed card and
+  /// invisible over an arbitrary product shot — and with a filled accent
+  /// surface the content becomes navy, never white (`AgoraTokens.onAccent`).
+  /// The category label also loses its 72px cap: the grid column is 135 wide
+  /// at 320dp, so the badge ellipsises against the column instead.
+  final bool dense;
+
+  const StoreRankChip({
+    super.key,
+    required this.storeId,
+    this.dense = false,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,45 +50,62 @@ class StoreRankChip extends ConsumerWidget {
 
     final theme = Theme.of(context);
     final onSurface = theme.colorScheme.onSurface;
+    final ink = dense ? AgoraTokens.onAccent : onSurface;
     final category = data.category;
+
+    final rank = Text(
+      '#${data.rank}',
+      textDirection: TextDirection.ltr,
+      style: dense
+          ? AgoraTokens.numerals(AgoraTokens.eyebrow10)
+              .copyWith(color: ink, letterSpacing: 0)
+          : AgoraTokens.numeral17.copyWith(fontSize: 12.5, color: ink),
+    );
+
+    final label = category == null
+        ? null
+        : Text(
+            category.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AgoraTokens.eyebrow10.copyWith(
+              color: dense ? ink : ink.withOpacity(0.7),
+            ),
+          );
 
     return Container(
       decoration: BoxDecoration(
         // Accent-tinted rather than accent-filled: spec 2a reserves the one
-        // filled surface on the card for "Shop this post".
-        color: AgoraTokens.accent.withOpacity(0.16),
-        borderRadius: BorderRadius.circular(AgoraTokens.r9),
+        // filled surface on the card for "Shop this post". The dense badge
+        // has no such card under it and must hold up over a photograph.
+        color:
+            dense ? AgoraTokens.accent : AgoraTokens.accent.withOpacity(0.16),
+        borderRadius:
+            BorderRadius.circular(dense ? AgoraTokens.r6 : AgoraTokens.r9),
       ),
-      padding: const EdgeInsetsDirectional.symmetric(
-        horizontal: 12,
-        vertical: 6,
+      padding: EdgeInsetsDirectional.symmetric(
+        horizontal: dense ? 7 : 12,
+        vertical: dense ? 3 : 6,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           // Western digits in weight 900, per the spec: rank numerals do not
           // localise, in either language.
-          Text(
-            '#${data.rank}',
-            textDirection: TextDirection.ltr,
-            style: AgoraTokens.numeral17
-                .copyWith(fontSize: 12.5, color: onSurface),
-          ),
-          if (category != null) ...<Widget>[
-            const SizedBox(width: 5),
+          rank,
+          if (label != null) ...<Widget>[
+            SizedBox(width: dense ? 4 : 5),
             // Constrained so a long category name ellipsizes rather than
-            // pushing the store name out of the header at 360dp.
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 72),
-              child: Text(
-                category.toUpperCase(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AgoraTokens.eyebrow10.copyWith(
-                  color: onSurface.withOpacity(0.7),
-                ),
+            // pushing the store name out of the header at 360dp. The dense
+            // badge is already inside a grid column and takes its bound from
+            // there.
+            if (dense)
+              Flexible(child: label)
+            else
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 72),
+                child: label,
               ),
-            ),
           ],
         ],
       ),
