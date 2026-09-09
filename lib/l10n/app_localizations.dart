@@ -767,6 +767,19 @@ class AppLocalizations {
       'storeProfileMissingTitle': 'This store is not available',
       'storeProfileMissingBody':
           'The link may be out of date, or the store may have been removed.',
+      // Screen 1d — Product detail (media, price, store standing, CTA dock).
+      'productReviewsTile': 'Reviews',
+      'productFromYou': 'From you',
+      'productBuyNow': 'Buy now',
+      'productInStock': 'In stock',
+      'productInStorePickup': 'In-store pickup',
+      'productNoDescription':
+          'The store has not written a description for this product yet.',
+      'productLinkCopied': 'Link copied',
+      'productSignInToSave': 'Sign in to save products.',
+      'productMissingTitle': 'This product is not available',
+      'productMissingBody':
+          'The link may be out of date, or the product may have been removed.',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بك في MyAgoraz',
@@ -1563,6 +1576,17 @@ class AppLocalizations {
       'storeProfileMissingTitle': 'هذا المتجر غير متاح',
       'storeProfileMissingBody':
           'قد يكون الرابط قديماً، أو تمت إزالة المتجر.',
+      // شاشة 1d — تفاصيل المنتج (الصورة، السعر، ترتيب المتجر، شريط الإجراءات).
+      'productReviewsTile': 'المراجعات',
+      'productFromYou': 'من موقعك',
+      'productBuyNow': 'اشترِ الآن',
+      'productInStock': 'متوفر',
+      'productInStorePickup': 'استلام من المتجر',
+      'productNoDescription': 'لم يكتب المتجر وصفاً لهذا المنتج بعد.',
+      'productLinkCopied': 'تم نسخ الرابط',
+      'productSignInToSave': 'سجّل الدخول لحفظ المنتجات.',
+      'productMissingTitle': 'هذا المنتج غير متاح',
+      'productMissingBody': 'قد يكون الرابط قديماً، أو تمت إزالة المنتج.',
     }
   };
 
@@ -2512,6 +2536,19 @@ class AppLocalizations {
       delta > 0 ? 'storeMovedUpThisMonth' : 'storeMovedDownThisMonth',
     ).replaceAll('{count}', formattedCount);
   }
+
+  // ── Screen 1d — Product detail ────────────────────────────────────────────
+
+  String get productReviewsTile => _translate('productReviewsTile');
+  String get productFromYou => _translate('productFromYou');
+  String get productBuyNow => _translate('productBuyNow');
+  String get productInStock => _translate('productInStock');
+  String get productInStorePickup => _translate('productInStorePickup');
+  String get productNoDescription => _translate('productNoDescription');
+  String get productLinkCopied => _translate('productLinkCopied');
+  String get productSignInToSave => _translate('productSignInToSave');
+  String get productMissingTitle => _translate('productMissingTitle');
+  String get productMissingBody => _translate('productMissingBody');
 }
 
 class _AppLocalizationsDelegate

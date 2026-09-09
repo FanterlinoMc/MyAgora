@@ -1,27 +1,51 @@
-import 'package:cached_network_image/cached_network_image.dart';
+// DIRECTION CONTRACT — Product detail (spec 1d), the page a tap on any product
+// opens.
+//
+// THESIS: The store's rank is the trust signal, so it sits directly beneath the
+//   price — the two facts a buying decision is made from, in one eye movement.
+//   Everything else on the page is downstream of that pairing.
+// OWN-WORLD: The page is a themed surface; the store card on it is navy in both
+//   themes, like screen 1a's signage band and for the same reason — a shop sign
+//   does not change colour when the room does. Hairlines, no shadows, radius off
+//   the 9/11/13/16/18 scale.
+// STORY: A shopper arrives from a grid, a shared link or the feed, sees the
+//   product at full bleed, sees what it costs and who is selling it and where
+//   that seller stands, and buys — without the actions ever scrolling away.
+// FIRST VIEWPORT (424 × 764): media 330, then title, price, stock, the store's
+//   standing and the three tiles. The description and the fulfilment chip
+//   continue below the fold; the 50-high dock is pinned outside the scroll view,
+//   so a description of any length cannot push the actions off the page.
+// HONESTY: An unranked store gets no rank, never "#—". A shopper with no
+//   location signal gets the store's city, not a fabricated distance. Sold out
+//   disables both actions for real. The spec's page dots and its "2–4 days"
+//   delivery estimate have nothing behind them in this schema and are absent.
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:myagoraz/Models/product.dart';
-import 'package:myagoraz/Models/store.dart';
-import 'package:myagoraz/helpers/seo_meta.dart';
 
-import '../../../Widgets/button.dart';
-import '../../../Widgets/card.dart';
+import '../../../Models/product.dart';
+import '../../../Models/store.dart';
+import '../../../Widgets/design_tokens.dart';
 import '../../../Widgets/shimmer_loading.dart';
-import '../../../Widgets/text_styles.dart';
-import '../../../core/utils/product_category_display.dart';
-import '../../../core/deep_links/application/providers/deep_link_service.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/router.dart';
+import '../../../helpers/seo_meta.dart';
 import '../../../helpers/streams_providers.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../../providers/direct_checkout_provider.dart';
 import '../../../providers/repository_providers.dart';
-import '../../../providers/unified_favorites_provider.dart';
 import '../../Notification/commerce_ui.dart';
-import '../../Notification/favorite_heart_button.dart';
+import '../../pages/StoerViews/components/store_profile_data.dart';
+import 'components/product_detail_data.dart';
+import 'components/product_detail_dock.dart';
+import 'components/product_detail_media.dart';
+import 'components/product_detail_standing.dart';
+
+/// Above this the composition stops growing and centres — the spec draws one
+/// mobile frame, and a 1440-wide product page is not it.
+const double _maxContentWidth = 600;
 
 class DetailPage extends ConsumerWidget {
   final String? productId;
@@ -31,103 +55,31 @@ class DetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final size = MediaQuery.of(context).size;
-    final isSmallScreen = size.width < 600;
+    // Route resolution is unchanged: `/DetailPage` arrives with the ids the
+    // cache state carries, `/product/:productId` with the ids in the URL.
+    final productDetail = (productId != null && productId!.isNotEmpty)
+        ? ref.watch(getProductDetailById(ProductDetailParams(
+            productId: productId!,
+            storeId: storeId,
+          )))
+        : ref.watch(getProductDetail);
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
-      body: Consumer(
-        builder: (context, ref, _) {
-          final productDetail = (productId != null && productId!.isNotEmpty)
-              ? ref.watch(getProductDetailById(ProductDetailParams(
-                  productId: productId!,
-                  storeId: storeId,
-                )))
-              : ref.watch(getProductDetail);
-          final router = ref.read(cacheState);
-
-          return productDetail.when(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+          child: productDetail.when(
             data: (products) {
-              if (products.isEmpty) {
-                return _buildErrorState(context, ref);
-              }
-
+              if (products.isEmpty) return const _MissingState();
               final product = products.first;
-              final storeValue =
-                  ref.watch(selectedStoreStream(product.storeId)).valueOrNull;
-              final store = storeValue is StoreModel ? storeValue : null;
-
               _setSeoMeta(product);
-
-              return Center(
-                child: SizedBox(
-                  width: isSmallScreen ? double.infinity : 600,
-                  child: CustomScrollView(
-                    slivers: [
-                      SliverAppBar(
-                        automaticallyImplyLeading: false,
-                        pinned: true,
-                        expandedHeight:
-                            MediaQuery.of(context).size.height * 0.52,
-                        flexibleSpace: FlexibleSpaceBar(
-                          background: Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: _buildHeroImageWithOverlay(
-                              context,
-                              product,
-                              isSmallScreen,
-                              ref,
-                            ),
-                          ),
-                        ),
-                        actions: [
-                          _buildFavoriteButton(context, product, ref),
-                        ],
-                      ),
-                      SliverToBoxAdapter(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const SizedBox(height: 16),
-                            _buildProductInfoCard(
-                              product,
-                              isSmallScreen,
-                              context,
-                              ref,
-                            ),
-                            const SizedBox(height: 16),
-                            _buildStoreInfoCard(
-                              router,
-                              context,
-                              product,
-                              store,
-                              isSmallScreen,
-                              ref,
-                            ),
-                            const SizedBox(height: 25),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              child: _buildActionButtons(
-                                context,
-                                product,
-                                ref,
-                              ),
-                            ),
-                            const SizedBox(height: 50),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
+              return _ProductDetailView(product: product);
             },
-            loading: () => _buildLoadingState(context, isSmallScreen),
-            error: (error, stack) => _buildErrorState(context, ref),
-          );
-        },
+            loading: () => const _LoadingState(),
+            error: (_, __) => const _MissingState(),
+          ),
+        ),
       ),
     );
   }
@@ -136,10 +88,9 @@ class DetailPage extends ConsumerWidget {
     final name = CommerceFallbacks.productName(product.name);
     final description = CommerceFallbacks.subtitle(
       product.description,
-      fallback: 'Product details will be available soon.',
+      fallback: name,
     );
-    final image = product.photoUrl ?? '';
-    final price = product.price.toStringAsFixed(2);
+    final image = productImageUrl(product);
     final uri = Uri.base;
 
     SeoMetaHelper.setTitle('$name – Agora');
@@ -151,210 +102,296 @@ class DetailPage extends ConsumerWidget {
     }
     SeoMetaHelper.setProperty(property: 'og:url', content: uri.toString());
     SeoMetaHelper.setCanonical(uri.toString());
-    SeoMetaHelper.setJsonLd('product-${product.id}', {
+    SeoMetaHelper.setJsonLd('product-${product.id}', <String, dynamic>{
       '@context': 'https://schema.org',
       '@type': 'Product',
       'name': name,
       'description': description,
-      'image': [if (image.isNotEmpty) image],
-      'brand': {
+      'image': <String>[if (image.isNotEmpty) image],
+      'brand': <String, String>{
         '@type': 'Brand',
         'name': product.storeName ?? '',
       },
-      'offers': {
+      'offers': <String, String>{
         '@type': 'Offer',
         'priceCurrency': 'EGP',
-        'price': price,
+        'price': product.price.toStringAsFixed(2),
         'url': uri.toString(),
-        'availability': 'https://schema.org/InStock',
+        // The page computes availability anyway; asserting InStock
+        // unconditionally put a claim in the markup that the page itself
+        // contradicts three lines further down.
+        'availability': productIsSoldOut(product)
+            ? 'https://schema.org/OutOfStock'
+            : 'https://schema.org/InStock',
       },
     });
   }
+}
 
-  Widget _buildHeroImageWithOverlay(
-    BuildContext context,
-    ProductModel product,
-    bool isSmallScreen,
-    WidgetRef ref,
-  ) {
-    final imageUrl = product.photoUrl ?? '';
-    final heroTag = imageUrl.isNotEmpty ? imageUrl : 'product-${product.id}';
+/// Media, then the page, then the dock.
+class _ProductDetailView extends ConsumerWidget {
+  final ProductModel product;
 
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 0 : 24),
-      child: Stack(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: Material(
-              elevation: 4,
-              child: Hero(
-                tag: heroTag,
-                child: imageUrl.isNotEmpty
-                    ? CachedNetworkImage(
-                        imageUrl: imageUrl,
-                        width: double.infinity,
-                        height: MediaQuery.of(context).size.height * 0.55,
-                        fit: BoxFit.fitHeight,
-                        placeholder: (context, url) => Container(
-                          color: Theme.of(context).colorScheme.surfaceVariant,
-                          alignment: Alignment.center,
-                          child:
-                              const CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                        errorWidget: (context, url, error) =>
-                            _buildImageFallback(context),
-                      )
-                    : _buildImageFallback(context),
-              ),
-            ),
-          ),
-          Align(
-            alignment: Alignment.bottomRight,
-            child: _buildShareButton(context, product, ref),
-          ),
-          if (product.hasOffer &&
-              (product.offerText?.trim().isNotEmpty ?? false))
-            Positioned(
-              top: 16,
-              left: 16,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.error,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.local_offer,
-                      color: Theme.of(context).colorScheme.onError,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      product.offerText?.trim() ?? '',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onError,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
+  const _ProductDetailView({required this.product});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final storeValue =
+        ref.watch(selectedStoreStream(product.storeId)).valueOrNull;
+    final store = storeValue is StoreModel ? storeValue : null;
+
+    final soldOut = productIsSoldOut(product);
+    final distanceKm = productDistanceKm(
+      product,
+      store,
+      ref.watch(deliveryFeeNotifierProvider),
+    );
+
+    return Column(
+      children: <Widget>[
+        Expanded(
+          child: CustomScrollView(
+            physics: const BouncingScrollPhysics(),
+            slivers: <Widget>[
+              SliverToBoxAdapter(child: ProductDetailMedia(product: product)),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    AgoraTokens.mobilePageInset,
+                    AgoraTokens.s18,
+                    AgoraTokens.mobilePageInset,
+                    AgoraTokens.s26,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      _TitleBlock(product: product),
+                      const SizedBox(height: AgoraTokens.s14),
+                      _PriceLine(product: product),
+                      const SizedBox(height: 6),
+                      _StockLine(product: product),
+                      const SizedBox(height: AgoraTokens.s18),
+                      ProductStoreStanding(
+                        product: product,
+                        store: store,
+                        onTap: () => _openStore(context, ref),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+                      const SizedBox(height: AgoraTokens.s14),
+                      ProductStatTiles(
+                        storeId: product.storeId,
+                        store: store,
+                        distanceKm: distanceKm,
+                      ),
+                      const SizedBox(height: AgoraTokens.s22),
+                      _Description(product: product),
+                      const SizedBox(height: AgoraTokens.s16),
+                      _FulfilmentChip(product: product),
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ],
+          ),
+        ),
+        ProductActionDock(
+          soldOut: soldOut,
+          // Sold out is not a styling state: the taps genuinely do nothing,
+          // because there is nothing to add and nothing to buy.
+          onAddToCart: soldOut ? null : () => _addToCart(context, ref),
+          onBuyNow: soldOut ? null : () => _buyNow(context, ref),
+        ),
+      ],
+    );
+  }
+
+  void _openStore(BuildContext context, WidgetRef ref) {
+    if (product.storeId.isEmpty) return;
+
+    ref.read(cacheState)
+      ..chanageRandomString(product.storeId)
+      ..routeSates();
+    context.push(profileLocation(product.storeId));
+  }
+
+  /// The established cart flow, unchanged: check for a duplicate, add through
+  /// `addToCartSafe`, clear the direct-checkout and cart-checkout state the
+  /// cart page reads, then open the cart.
+  ///
+  /// Signed out this routes to sign-in, as screen 2b's action pills do. It
+  /// previously opened a bottom sheet whose title was a hardcoded English
+  /// string — untranslated chrome in front of a destination the shopper was
+  /// going to anyway.
+  Future<void> _addToCart(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    final user = ref.read(authStateStraem).valueOrNull;
+
+    if (user == null) {
+      context.push('/SignInPage');
+      return;
+    }
+
+    final cartRepo = ref.read(cartRepositoryProvider);
+
+    if (await cartRepo.isProductInCart(
+      userId: user.uid,
+      productId: product.id,
+    )) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(l10n.productAlreadyInCart),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    final result = await cartRepo.addToCartSafe(
+      userId: user.uid,
+      productId: product.id,
+      quantity: 1,
+    );
+
+    if (!result.success) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(result.error?.message ?? l10n.error),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    ref.read(directCheckoutProvider.notifier).clear();
+    ref.read(cartCheckoutProvider.notifier).clearLocalState();
+
+    if (!context.mounted) return;
+    context.push('/CartPage');
+  }
+
+  /// Buy now is the direct-checkout path: this product alone, straight to
+  /// checkout, bypassing the cart.
+  void _buyNow(BuildContext context, WidgetRef ref) {
+    if (ref.read(authStateStraem).valueOrNull == null) {
+      context.push('/SignInPage');
+      return;
+    }
+
+    ref.read(cartCheckoutProvider.notifier).clearLocalState();
+    ref.read(directCheckoutProvider.notifier).setProduct(product);
+    context.push('/CheckOut');
+  }
+}
+
+/// The name, and the category it belongs to.
+class _TitleBlock extends ConsumerWidget {
+  final ProductModel product;
+
+  const _TitleBlock({required this.product});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final category = productCategoryLabel(product);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          CommerceFallbacks.productName(
+            product.name,
+            localizations: AppLocalizations.of(context),
+          ),
+          // Two lines, then it ellipsizes. A product name is seller-entered
+          // free text and routinely longer than "Ribbed knit tee".
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: ref
+              .localizedStyle(AgoraTokens.title20)
+              .copyWith(color: theme.colorScheme.onSurface),
+        ),
+        if (category.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 5),
+          Text(
+            category,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ref.localizedStyle(AgoraTokens.label115).copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+          ),
         ],
-      ),
+      ],
     );
   }
+}
 
-  Widget _buildImageFallback(BuildContext context) {
-    return Container(
-      color: Theme.of(context).colorScheme.surfaceVariant,
-      alignment: Alignment.center,
-      child: Icon(
-        Icons.image_not_supported_outlined,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-        size: 48,
-      ),
-    );
-  }
+/// "500 EGP", with the pre-discount price struck through beside it.
+///
+/// The saving as a percentage is on the media, not here: the strikethrough
+/// already says a discount exists, and repeating it would spend a second line
+/// on one fact.
+class _PriceLine extends ConsumerWidget {
+  final ProductModel product;
 
-  Widget _buildProductInfoCard(
-    ProductModel product,
-    bool isSmallScreen,
-    BuildContext context,
-    WidgetRef ref,
-  ) {
-    final categoryLabel = _buildCategoryLabel(product);
+  const _PriceLine({required this.product});
 
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
-      child: CloudCard(
-        child: Padding(
-          padding: EdgeInsets.all(isSmallScreen ? 16 : 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final soldOut = productIsSoldOut(product);
+
+    final priceColour = soldOut
+        ? theme.colorScheme.onSurfaceVariant
+        : theme.colorScheme.onSurface;
+
+    // A 24/900 plate cannot grow with the user's text scale next to a currency
+    // label and a strikethrough; `FittedBox` shrinks the whole line instead of
+    // letting a six-figure price wrap or clip at a 320 frame.
+    return MediaQuery.withNoTextScaling(
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: <Widget>[
               Text(
-                CommerceFallbacks.productName(product.name),
-                style: bodySmall.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface,
-                  fontSize: isSmallScreen ? 16 : 18,
-                  fontWeight: FontWeight.w700,
-                ),
+                latinPrice(product.price),
+                // Prices stay Western digits in both languages, as
+                // `DiscoveryProductCard` already renders them.
+                textDirection: TextDirection.ltr,
+                maxLines: 1,
+                style: AgoraTokens.numerals(AgoraTokens.numeral24)
+                    .copyWith(color: priceColour),
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Text(
-                    '${ref.l((localizations) => localizations.price)}: ',
-                    style: bodyLarge.copyWith(
-                      fontSize: isSmallScreen ? 14 : 16,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                  Flexible(
-                    child: Text(
-                      '${product.price.toStringAsFixed(2)} ${ref.l((localizations) => localizations.egp)}',
-                      style: headingSmall.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface,
-                        fontSize: isSmallScreen ? 14 : 16,
+              const SizedBox(width: 5),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(bottom: 2),
+                child: Text(
+                  ref.l((l) => l.egp),
+                  maxLines: 1,
+                  style: ref.localizedStyle(AgoraTokens.label12).copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (productHasDiscount(product)) ...<Widget>[
+                const SizedBox(width: AgoraTokens.s10),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(bottom: 2),
+                  child: Text(
+                    latinPrice(product.originalPrice),
+                    textDirection: TextDirection.ltr,
+                    maxLines: 1,
+                    style: AgoraTokens.numerals(AgoraTokens.label115).copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      decoration: TextDecoration.lineThrough,
+                      decorationColor: theme.colorScheme.onSurfaceVariant,
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                CommerceFallbacks.subtitle(
-                  product.description,
-                  fallback: 'Product details will be available soon.',
-                ),
-                style: bodyLarge.copyWith(
-                  color:
-                      Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-                  fontSize: isSmallScreen ? 13 : 15,
-                ),
-              ),
-              if (categoryLabel.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Text(
-                  'Category',
-                  style: bodyMedium.copyWith(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withOpacity(0.75),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Chip(
-                  label: Text(categoryLabel),
-                  backgroundColor:
-                      Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                  side: BorderSide(
-                    color:
-                        Theme.of(context).colorScheme.primary.withOpacity(0.14),
-                  ),
-                  labelStyle: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
@@ -364,596 +401,244 @@ class DetailPage extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Widget _buildStoreInfoCard(
-    dynamic router,
-    BuildContext context,
-    ProductModel product,
-    StoreModel? store,
-    bool isSmallScreen,
-    WidgetRef ref,
-  ) {
-    final storeName = CommerceFallbacks.storeName(
-      store?.businessName ?? product.storeName,
-    );
-    final storeImage = store?.photoUrl ?? product.storePhotoUrl ?? '';
+/// "In stock", "Only 3 left", or "Out of stock" — spec 1d, "stock label 11/600".
+class _StockLine extends ConsumerWidget {
+  final ProductModel product;
 
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
-      child: CloudCard(
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => _handleStoreTap(router, product.storeId, context),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 28,
-                  backgroundColor: Theme.of(context).colorScheme.surfaceVariant,
-                  backgroundImage: storeImage.isNotEmpty
-                      ? CachedNetworkImageProvider(storeImage)
-                      : null,
-                  child: storeImage.isEmpty
-                      ? Icon(
-                          Icons.storefront_outlined,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        )
-                      : null,
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        storeName,
-                        style: bodyLarge.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        ref.l((localizations) => localizations.visitStore),
-                        style: bodyMedium.copyWith(
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  const _StockLine({required this.product});
 
-  Widget _buildActionButtons(
-    BuildContext context,
-    ProductModel product,
-    WidgetRef ref,
-  ) {
-    return Column(
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: CloudButton(
-                isPrimary: true,
-                name: ref.l((localizations) => localizations.addToCart),
-                onPressed: () => _handleAddToCart(context, product, ref),
-                height: 48,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: CloudButton(
-                isPrimary: false,
-                name: ref.l((localizations) => localizations.checkout),
-                onPressed: () => _handleCheckout(context, product, ref),
-                height: 48,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final soldOut = productIsSoldOut(product);
+    final lowStock = productIsLowStock(product);
 
-  Widget _buildFavoriteButton(
-    BuildContext context,
-    ProductModel product,
-    WidgetRef ref,
-  ) {
-    final isFavorited = product.id.isNotEmpty &&
-        ref.watch(isProductFavoritedProvider(product.id));
-    final isPending = product.id.isNotEmpty &&
-        ref.watch(isProductFavoritePendingProvider(product.id));
-
-    return Material(
-      color: Colors.black.withOpacity(0.3),
-      shape: const CircleBorder(),
-      child: FavoriteHeartButton(
-        isFavorited: isFavorited,
-        isBusy: isPending,
-        iconColor: Theme.of(context).colorScheme.onSurface,
-        backgroundColor: Colors.transparent,
-        tooltip: 'Favorite this product',
-        onPressed: () async {
-          final user = ref.read(supabaseProvider).user;
-          if (user == null) {
-            showFavoriteFeedback(
-              context,
-              message: 'Please sign in to favorite products.',
-              isError: true,
-            );
-            return;
-          }
-
-          final result =
-              await ref.read(unifiedFavoritesProvider.notifier).toggleProduct(
-                    productId: product.id,
-                    storeId: product.storeId,
-                    productName: product.name,
-                  );
-          if (context.mounted) {
-            showFavoriteFeedback(
-              context,
-              message: result.message,
-              isError: !result.success,
-            );
-          }
-        },
-      ),
-    );
-  }
-
-  Widget _buildShareButton(
-    BuildContext context,
-    ProductModel product,
-    WidgetRef ref,
-  ) {
-    return Material(
-      color: Colors.black.withOpacity(0.3),
-      shape: const CircleBorder(),
-      child: IconButton(
-        icon: Icon(
-          Icons.share,
-          color: Theme.of(context).colorScheme.onSurface,
-        ),
-        onPressed: () => _handleShare(context, product, ref),
-      ),
-    );
-  }
-
-  Future<void> _handleShare(
-    BuildContext context,
-    ProductModel product,
-    WidgetRef ref,
-  ) async {
-    try {
-      final service = ref.read(deepLinkServiceProvider.notifier);
-      final link = await service.generateProductLink(
-        productId: product.id,
-        storeId: product.storeId,
-        title: product.name.isNotEmpty ? product.name : null,
-        description:
-            product.description.isNotEmpty ? product.description : null,
-        imageUrl:
-            (product.photoUrl?.isNotEmpty ?? false) ? product.photoUrl : null,
-      );
-
-      await Clipboard.setData(ClipboardData(text: link));
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Link copied to clipboard')),
-        );
-      }
-    } catch (_) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(ref.l((l) => l.error))),
-        );
-      }
-    }
-  }
-
-  Widget _buildLoadingState(BuildContext context, bool isSmallScreen) {
-    final size = MediaQuery.of(context).size;
-    return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(horizontal: isSmallScreen ? 16 : 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ThemedShimmer(
-            child: Container(
-              height: size.height * 0.4,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceVariant,
-                borderRadius: BorderRadius.circular(24),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          ThemedShimmer(
-            child: Container(
-              height: 220,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceVariant,
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          ThemedShimmer(
-            child: Container(
-              height: 100,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceVariant,
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
-          ),
-          const SizedBox(height: 32),
-          ThemedShimmer(
-            child: Container(
-              height: 48,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceVariant,
-                borderRadius: BorderRadius.circular(24),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildErrorState(BuildContext context, WidgetRef ref) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.error_outline,
-            color: Theme.of(context).colorScheme.error,
-            size: 48,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            ref.l((localizations) => localizations.error),
-            style: headingMedium.copyWith(
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 8),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).maybePop(),
-            child: Text(ref.l((localizations) => localizations.back)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _buildCategoryLabel(ProductModel product) {
-    final label = normalizeProductCategoryLabel(product.category);
-    return isCustomerFacingProductCategory(label) ? label : '';
-  }
-
-  void _handleStoreTap(dynamic router, String storeId, BuildContext context) {
-    if (storeId.isEmpty) {
-      return;
+    final String label;
+    if (soldOut) {
+      label = ref.l((l) => l.outOfStock);
+    } else if (lowStock) {
+      label = ref.l((l) => l.onlyNLeft(productEffectiveStock(product)));
+    } else {
+      label = ref.l((l) => l.productInStock);
     }
 
-    router.chanageRandomString(storeId);
-    router.routeSates();
-    if (context.mounted) {
-      context.push(profileLocation(storeId));
-    }
-  }
+    // Scarcity and absence are the two states worth colouring. "In stock" is
+    // the default and does not need to shout — and a green would fail contrast
+    // on the light theme's page anyway.
+    final colour = soldOut || lowStock
+        ? theme.colorScheme.error
+        : theme.colorScheme.onSurfaceVariant;
 
-  void _handleAddToCart(
-    BuildContext context,
-    ProductModel product,
-    WidgetRef ref,
-  ) {
-    final authState = ref.read(authStateStraem);
-
-    authState.when(
-      data: (user) async {
-        if (user == null) {
-          showModalBottomSheet(
-            isScrollControlled: true,
-            context: context,
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-            ),
-            builder: (context) => Container(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 24),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.outline,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  Container(
-                    width: 64,
-                    height: 64,
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.login,
-                      size: 32,
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                    ),
-                  ),
-                  Text(
-                    'Authentication Required',
-                    style: headingLarge.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    ref.l((localizations) =>
-                        localizations.authenticationRequired),
-                    style: bodyLarge.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 32),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                          },
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: Text(
-                            ref.l((localizations) => localizations.dismiss),
-                            style: bodyMedium.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        flex: 2,
-                        child: ElevatedButton(
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                            if (context.mounted) {
-                        context.go('/SignInPage');
-                            }
-                          },
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: Text(
-                            ref.l((localizations) => localizations.signIn),
-                            style: bodyMedium.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: MediaQuery.of(context).padding.bottom + 16),
-                ],
-              ),
-            ),
-          );
-          return;
-        }
-
-        final cartRepo = ref.read(cartRepositoryProvider);
-        final alreadyInCart = await cartRepo.isProductInCart(
-          userId: user.uid,
-          productId: product.id,
-        );
-
-        if (alreadyInCart) {
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  ref.l(
-                    (localizations) => localizations.productAlreadyInCart,
-                  ),
-                  style: bodySmall.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-                backgroundColor: Theme.of(context).colorScheme.secondary,
-              ),
-            );
-          }
-          return;
-        }
-
-        final result = await cartRepo.addToCartSafe(
-          userId: user.uid,
-          productId: product.id,
-          quantity: 1,
-        );
-
-        if (!result.success) {
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  result.error?.message ??
-                      ref.l((localizations) => localizations.error),
-                ),
-              ),
-            );
-          }
-          return;
-        }
-
-        ref.read(directCheckoutProvider.notifier).clear();
-        ref.read(cartCheckoutProvider.notifier).clearLocalState();
-
-        if (context.mounted) {
-          context.push('/CartPage');
-        }
-      },
-      loading: () {},
-      error: (e, s) {},
+    return Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: ref.localizedStyle(AgoraTokens.label11).copyWith(color: colour),
     );
   }
 }
 
-void _handleCheckout(
-    BuildContext context, ProductModel product, WidgetRef ref) {
-  final authState = ref.read(authStateStraem);
-  authState.when(
-    data: (user) {
-      if (user == null) {
-        showModalBottomSheet(
-          isScrollControlled: true,
-          context: context,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+/// The seller's own copy, given room to breathe.
+class _Description extends ConsumerWidget {
+  final ProductModel product;
+
+  const _Description({required this.product});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    return Text(
+      CommerceFallbacks.subtitle(
+        product.description,
+        // Was a hardcoded English sentence, which an Arabic reader saw in
+        // English on a page that was otherwise entirely translated.
+        fallback: ref.l((l) => l.productNoDescription),
+      ),
+      style: ref.localizedStyle(AgoraTokens.body135).copyWith(
+            color: theme.colorScheme.onSurface.withOpacity(0.8),
           ),
-          builder: (context) => Container(
-            padding: const EdgeInsets.all(24),
+    );
+  }
+}
+
+/// What happens after the order — "Delivery" or "In-store pickup".
+///
+/// The spec writes "Delivery 2–4 days". Nothing in this schema records a
+/// delivery window, so the chip states the fulfilment method the row does
+/// record and stops there rather than inventing an interval a shopper would
+/// hold the seller to.
+class _FulfilmentChip extends ConsumerWidget {
+  final ProductModel product;
+
+  const _FulfilmentChip({required this.product});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+    final inStore = product.productType.trim().toUpperCase() == 'IN_STORE';
+
+    return Container(
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: 12,
+        vertical: 7,
+      ),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AgoraTokens.r9),
+        border: Border.all(
+          color: AgoraTokens.hairlineOn(context),
+          width: AgoraTokens.hairlineWidth,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(
+            inStore ? Icons.storefront_outlined : Icons.local_shipping_outlined,
+            size: AgoraTokens.icon15,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 7),
+          Flexible(
+            child: Text(
+              productFulfilmentLabel(l10n, product),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ref.localizedStyle(AgoraTokens.label125).copyWith(
+                    color: theme.colorScheme.onSurface,
+                  ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The page's shape while the product is in flight, so nothing jumps when it
+/// lands.
+class _LoadingState extends StatelessWidget {
+  const _LoadingState();
+
+  @override
+  Widget build(BuildContext context) {
+    final topInset = MediaQuery.paddingOf(context).top;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        ThemedShimmer(
+          child: Container(
+            height: AgoraTokens.productDetailMedia + topInset,
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          ),
+        ),
+        const Expanded(
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              AgoraTokens.mobilePageInset,
+              AgoraTokens.s18,
+              AgoraTokens.mobilePageInset,
+              0,
+            ),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 24),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.outline,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                Container(
-                  width: 64,
-                  height: 64,
-                  margin: const EdgeInsets.only(bottom: 16),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.secondaryContainer,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.shopping_cart_checkout,
-                    size: 32,
-                    color: Theme.of(context).colorScheme.onSecondaryContainer,
-                  ),
-                ),
-                Text(
-                  'Authentication Required',
-                  style: headingLarge.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  ref.l((l) => l.authenticationRequired),
-                  style: bodyLarge.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 32),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                        },
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: Text(
-                          ref.l((l) => l.dismiss),
-                          style: bodyMedium.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      flex: 2,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                          if (context.mounted) {
-                        context.go('/SignInPage');
-                          }
-                        },
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: Text(
-                          ref.l((l) => l.signIn),
-                          style: bodyMedium.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: MediaQuery.of(context).padding.bottom + 16),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                _SkeletonBar(height: 22, widthFactor: 0.7),
+                SizedBox(height: AgoraTokens.s14),
+                _SkeletonBar(height: 26, widthFactor: 0.4),
+                SizedBox(height: AgoraTokens.s18),
+                _SkeletonBar(height: 74, widthFactor: 1),
+                SizedBox(height: AgoraTokens.s14),
+                _SkeletonBar(height: 62, widthFactor: 1),
               ],
             ),
           ),
-        );
-      } else {
-        ref.read(cartCheckoutProvider.notifier).clearLocalState();
-        ref.read(directCheckoutProvider.notifier).setProduct(product);
-        if (context.mounted) {
-          context.push('/CheckOut');
-        }
-      }
-    },
-    loading: () {},
-    error: (e, s) {},
-  );
+        ),
+      ],
+    );
+  }
+}
+
+class _SkeletonBar extends StatelessWidget {
+  final double height;
+  final double widthFactor;
+
+  const _SkeletonBar({required this.height, required this.widthFactor});
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: FractionallySizedBox(
+        alignment: AlignmentDirectional.centerStart,
+        widthFactor: widthFactor,
+        child: ThemedShimmer(
+          child: Container(
+            height: height,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(AgoraTokens.r11),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// No product behind the id — a stale share link, or a listing that has been
+/// taken down. Says which, and offers a way onward rather than a dead end.
+class _MissingState extends ConsumerWidget {
+  const _MissingState();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.all(AgoraTokens.s26),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          Icon(
+            Icons.inventory_2_outlined,
+            size: AgoraTokens.avatar40,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(height: AgoraTokens.s16),
+          Text(
+            l10n.productMissingTitle,
+            textAlign: TextAlign.center,
+            style: ref
+                .localizedStyle(AgoraTokens.title17)
+                .copyWith(color: theme.colorScheme.onSurface),
+          ),
+          const SizedBox(height: AgoraTokens.s10),
+          Text(
+            l10n.productMissingBody,
+            textAlign: TextAlign.center,
+            style: ref.localizedStyle(AgoraTokens.body135).copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+          ),
+          const SizedBox(height: AgoraTokens.s22),
+          TextButton(
+            onPressed: () {
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              } else {
+                context.go('/');
+              }
+            },
+            child: Text(l10n.back),
+          ),
+        ],
+      ),
+    );
+  }
 }
