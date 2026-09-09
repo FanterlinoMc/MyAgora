@@ -33,7 +33,13 @@ class AgoraTokens {
   static const double webSideColumnMin = 326;
   static const double webSideColumnMax = 436;
 
+  /// The spec's mobile grid gap is a range, "2 columns, gap 12–13" (page 2).
+  /// [mobileGridGap] is the tight end, used by screen 2b's store grid;
+  /// [mobileGridGapMax] is the open end, which screen 1c's search results ask
+  /// for by name ("Grid 2-col gap 13").
   static const double mobileGridGap = 12;
+  static const double mobileGridGapMax = 13;
+
   static const double webGridGap = 18;
   static const double webColumnGap = 26;
 
@@ -133,6 +139,12 @@ class AgoraTokens {
   static const double r3 = 3;
 
   static const double r5 = 5;
+
+  /// Added for screen 1c: the rank badge on a search result's media is
+  /// "3×7 r6". Like [r3], it sits below the page radius scale because it
+  /// belongs to a box only ~16px tall — a 9 there would read as a circle.
+  static const double r6 = 6;
+
   static const double r8 = 8;
   static const double r9 = 9;
 
@@ -141,6 +153,12 @@ class AgoraTokens {
   static const double r10 = 10;
 
   static const double r11 = 11;
+
+  /// Added for screen 1c. The spec's own control table asks for it — "Search
+  /// field 42 h r12 mobile" (page 3), repeated on 1c — but 12 was missing from
+  /// the transcribed radius scale on page 2.
+  static const double r12 = 12;
+
   static const double r13 = 13;
   static const double r14 = 14;
 
@@ -193,6 +211,11 @@ class AgoraTokens {
   /// must hit reliably.
   static const double iconButton34 = 34;
 
+  /// Added for screen 1c: the add-to-cart control on a search result is
+  /// "30×30 r9". That is below [minTarget], so the *visual* box is 30 and the
+  /// hit area around it is expanded to the spec's minimum — see the card.
+  static const double iconButton30 = 30;
+
   /// Added for screen 2i: the role card's icon box is "44 r13". It is
   /// decoration inside a tappable card, not a target of its own.
   static const double iconBox44 = 44;
@@ -238,6 +261,11 @@ class AgoraTokens {
   /// page: a control over photography has no surface behind it to help a
   /// reader find it.
   static const double overlayButton36 = 36;
+  /// Added for screen 1c: search results are "media 132 h" — the next step up
+  /// the spec's own product-media scale (122 · 132 · 168 · 186, page 2). A
+  /// search result is browsed colder than a store's own grid, so it gets the
+  /// larger photograph.
+  static const double productMedia132 = 132;
 
   // ── Controls ──────────────────────────────────────────────────────────────
 
@@ -272,6 +300,12 @@ class AgoraTokens {
   /// wide and the primary takes what is left. A dock's two actions are not
   /// equals, so they are not equal columns.
   static const double dockedSecondaryWidth = 118;
+  /// Segmented control (spec page 3): "34 h buttons in 3px tray, r8 in r11".
+  /// The tray's radius is [r11] and each button's is [r8]; the 3px inset
+  /// between them is what makes the selected button read as sitting *in* the
+  /// tray rather than replacing it.
+  static const double segmentedButtonHeight = 34;
+  static const double segmentedTrayPad = 3;
 
   /// Added for screen 2b: "tab underline 3px". A section switcher marks its
   /// selection with a rule this thick under the label, not with a filled pill

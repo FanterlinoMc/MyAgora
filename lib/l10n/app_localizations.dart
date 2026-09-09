@@ -828,6 +828,43 @@ class AppLocalizations {
       'youLoadFailedTitle': 'Could not load your account',
       'youLoadFailedBody':
           'Retry and we will fetch it again. Nothing has been changed.',
+      // Screen 1c — Search (products and stores, never mixed).
+      'searchSplitHint': 'Search products and stores',
+      'searchClearQuery': 'Clear search',
+      'searchSegmentProducts': 'Products',
+      'searchSegmentStores': 'Stores',
+      'searchCountsSummary': '{products} products · {stores} stores',
+      'searchOrderBestRanked': 'Best ranked',
+      'searchOrderNewest': 'Newest',
+      'searchOrderPriceLowHigh': 'Price: low first',
+      'searchOrderPriceHighLow': 'Price: high first',
+      'searchOrderTooltip': 'Change order',
+      'searchFilterPrice': 'Price',
+      'searchFilterCategory': 'Category',
+      'searchFilterLocation': 'Location',
+      'searchPriceUnder': 'Under {max} EGP',
+      'searchPriceBetween': '{min}–{max} EGP',
+      'searchClearFilter': 'Clear {filter}',
+      'searchPromotedEyebrow': 'Top-ranked store for this search',
+      'searchPromotedRankInCategory': 'in {category}',
+      'searchPromotedRankOverall': 'ranked overall',
+      'searchOpenStore': 'Open',
+      'searchStoreMatchesOne': '1 matching product',
+      'searchStoreMatchesOther': '{count} matching products',
+      'searchStoreMatchedByName': 'Matched by name',
+      'searchStoreUnranked': 'Not ranked yet',
+      'searchNoProductsTitle': 'No products match',
+      'searchNoProductsBody':
+          'Stores still match this search. Switch to Stores to see who they are.',
+      'searchNoStoresTitle': 'No stores match',
+      'searchNoStoresBody':
+          'Products still match this search. Switch to Products to see them.',
+      'searchNothingTitle': 'Nothing matches',
+      'searchNothingBody': 'Try fewer words, or clear one of the filters.',
+      'searchResultsUnavailable': 'Results are unavailable right now.',
+      'searchAddToCartFailed':
+          'Could not add this product to the cart right now.',
+      'searchAddToCartPending': 'Checking your session…',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بك في MyAgoraz',
@@ -1621,6 +1658,42 @@ class AppLocalizations {
       'storeChatAction': 'محادثة',
       'storeKmUnit': 'كم',
       'storeChatUnavailable': 'تعذر فتح المحادثة الآن.',
+      // Screen 1c — Search (products and stores, never mixed).
+      'searchSplitHint': 'ابحث في المنتجات والمتاجر',
+      'searchClearQuery': 'مسح البحث',
+      'searchSegmentProducts': 'المنتجات',
+      'searchSegmentStores': 'المتاجر',
+      'searchCountsSummary': '{products} منتج · {stores} متجر',
+      'searchOrderBestRanked': 'الأعلى ترتيبًا',
+      'searchOrderNewest': 'الأحدث',
+      'searchOrderPriceLowHigh': 'السعر: الأقل أولاً',
+      'searchOrderPriceHighLow': 'السعر: الأعلى أولاً',
+      'searchOrderTooltip': 'تغيير الترتيب',
+      'searchFilterPrice': 'السعر',
+      'searchFilterCategory': 'الفئة',
+      'searchFilterLocation': 'الموقع',
+      'searchPriceUnder': 'أقل من {max} ج.م',
+      'searchPriceBetween': '{min}–{max} ج.م',
+      'searchClearFilter': 'إزالة {filter}',
+      'searchPromotedEyebrow': 'المتجر الأعلى ترتيبًا لهذا البحث',
+      'searchPromotedRankInCategory': 'في {category}',
+      'searchPromotedRankOverall': 'الترتيب العام',
+      'searchOpenStore': 'افتح',
+      'searchStoreMatchesOne': 'منتج واحد مطابق',
+      'searchStoreMatchesOther': '{count} منتج مطابق',
+      'searchStoreMatchedByName': 'مطابق بالاسم',
+      'searchStoreUnranked': 'غير مصنّف بعد',
+      'searchNoProductsTitle': 'لا توجد منتجات مطابقة',
+      'searchNoProductsBody':
+          'ما زالت هناك متاجر مطابقة لهذا البحث. انتقل إلى المتاجر لمعرفتها.',
+      'searchNoStoresTitle': 'لا توجد متاجر مطابقة',
+      'searchNoStoresBody':
+          'ما زالت هناك منتجات مطابقة لهذا البحث. انتقل إلى المنتجات لعرضها.',
+      'searchNothingTitle': 'لا توجد نتائج',
+      'searchNothingBody': 'جرّب كلمات أقل، أو أزل أحد المرشحات.',
+      'searchResultsUnavailable': 'تعذر تحميل النتائج الآن.',
+      'searchAddToCartFailed': 'تعذرت إضافة هذا المنتج إلى السلة الآن.',
+      'searchAddToCartPending': 'جارٍ التحقق من جلستك…',
       'storeProfileMissingTitle': 'هذا المتجر غير متاح',
       'storeProfileMissingBody':
           'قد يكون الرابط قديماً، أو تمت إزالة المتجر.',
@@ -2607,6 +2680,68 @@ class AppLocalizations {
   String get storeChatUnavailable => _translate('storeChatUnavailable');
   String get storeProfileMissingTitle => _translate('storeProfileMissingTitle');
   String get storeProfileMissingBody => _translate('storeProfileMissingBody');
+
+  // Screen 1c — Search (products and stores, never mixed).
+  String get searchSplitHint => _translate('searchSplitHint');
+  String get searchClearQuery => _translate('searchClearQuery');
+  String get searchSegmentProducts => _translate('searchSegmentProducts');
+  String get searchSegmentStores => _translate('searchSegmentStores');
+
+  /// Both counts are pre-formatted by the caller: the numerals stay Western
+  /// while the words around them follow the locale.
+  String searchCountsSummary(String products, String stores) =>
+      _translate('searchCountsSummary')
+          .replaceAll('{products}', products)
+          .replaceAll('{stores}', stores);
+  String get searchOrderBestRanked => _translate('searchOrderBestRanked');
+  String get searchOrderNewest => _translate('searchOrderNewest');
+  String get searchOrderPriceLowHigh => _translate('searchOrderPriceLowHigh');
+  String get searchOrderPriceHighLow => _translate('searchOrderPriceHighLow');
+  String get searchOrderTooltip => _translate('searchOrderTooltip');
+  String get searchFilterPrice => _translate('searchFilterPrice');
+  String get searchFilterCategory => _translate('searchFilterCategory');
+  String get searchFilterLocation => _translate('searchFilterLocation');
+  String searchPriceUnder(String max) =>
+      _translate('searchPriceUnder').replaceAll('{max}', max);
+  String searchPriceBetween(String min, String max) =>
+      _translate('searchPriceBetween')
+          .replaceAll('{min}', min)
+          .replaceAll('{max}', max);
+  String searchClearFilter(String filter) =>
+      _translate('searchClearFilter').replaceAll('{filter}', filter);
+  String get searchPromotedEyebrow => _translate('searchPromotedEyebrow');
+  /// The rank numeral is *not* part of this string. It is a plate — Western
+  /// digits at weight 900 in both languages — and embedding "#1" inside an
+  /// Arabic sentence hands its placement to the bidi algorithm. The caller
+  /// renders the numeral itself; this supplies only the words beside it.
+  String searchPromotedRankInCategory(String category) =>
+      _translate('searchPromotedRankInCategory')
+          .replaceAll('{category}', category);
+  String get searchPromotedRankOverall =>
+      _translate('searchPromotedRankOverall');
+  String get searchOpenStore => _translate('searchOpenStore');
+
+  /// [count] selects the form; [formattedCount] is the numeral to print, so
+  /// the caller decides whether it follows the locale's digits.
+  String searchStoreMatches(int count, String formattedCount) {
+    if (count == 1) return _translate('searchStoreMatchesOne');
+    return _translate('searchStoreMatchesOther')
+        .replaceAll('{count}', formattedCount);
+  }
+
+  String get searchStoreMatchedByName =>
+      _translate('searchStoreMatchedByName');
+  String get searchStoreUnranked => _translate('searchStoreUnranked');
+  String get searchNoProductsTitle => _translate('searchNoProductsTitle');
+  String get searchNoProductsBody => _translate('searchNoProductsBody');
+  String get searchNoStoresTitle => _translate('searchNoStoresTitle');
+  String get searchNoStoresBody => _translate('searchNoStoresBody');
+  String get searchNothingTitle => _translate('searchNothingTitle');
+  String get searchNothingBody => _translate('searchNothingBody');
+  String get searchResultsUnavailable =>
+      _translate('searchResultsUnavailable');
+  String get searchAddToCartFailed => _translate('searchAddToCartFailed');
+  String get searchAddToCartPending => _translate('searchAddToCartPending');
 
   String storeRankedInLive(String category) =>
       _translate('storeRankedInLive').replaceAll('{category}', category);

@@ -519,7 +519,8 @@ final messageList =
   });
 });
 
-final unreadMessagesCountProvider = Provider.autoDispose<AsyncValue<int>>((ref) {
+final unreadMessagesCountProvider =
+    Provider.autoDispose<AsyncValue<int>>((ref) {
   final conversationsAsync = ref.watch(messageList);
   return conversationsAsync.whenData(
     (conversations) => conversations.fold<int>(
@@ -850,8 +851,38 @@ final discoveryPriceRangeProvider =
 final discoveryLocationProvider = StateProvider<String>((ref) => 'All');
 final discoverySortProvider = StateProvider<String>((ref) => 'newest');
 
+/// How many discovery products a single query may return.
+///
+/// `getDiscoveryProducts` defaults to 50 and this provider used to accept that
+/// silently, which made screen 1c's live "Products N" count top out at 50 and
+/// quietly stop being true. 200 clears the real dataset by a wide margin; the
+/// screen still renders "200+" rather than a flat number when a result set
+/// reaches it, because a capped count that does not say it is capped is the
+/// ambiguity that screen exists to remove.
+///
+/// This is a ceiling, not a fix: the filtering and sorting below still happen
+/// client-side, and none of it scales past a few hundred products.
+const int kDiscoveryProductLimit = 200;
+
+/// A page of discovery products, and whether there were more.
+///
+/// [truncated] is measured against what the *repository* returned, before the
+/// client-side location pass below drops anything. Inferring it from the final
+/// list length would hide the cap the moment any filter is set: 200 rows in,
+/// one dropped, 199 out, and the "200+" that says the count is incomplete
+/// never appears.
+class DiscoveryProducts {
+  final List<Map<String, dynamic>> items;
+  final bool truncated;
+
+  const DiscoveryProducts({required this.items, required this.truncated});
+
+  static const DiscoveryProducts empty =
+      DiscoveryProducts(items: <Map<String, dynamic>>[], truncated: false);
+}
+
 final discoveryProductsStreamProvider =
-    FutureProvider.autoDispose<List<Map<String, dynamic>>>((ref) async {
+    FutureProvider.autoDispose<DiscoveryProducts>((ref) async {
   final query = ref.watch(discoverySearchQueryProvider);
   final category = ref.watch(discoveryCategoryProvider);
   final priceRange = ref.watch(discoveryPriceRangeProvider);
@@ -886,33 +917,42 @@ final discoveryProductsStreamProvider =
       minPrice: priceRange.start,
       maxPrice: priceRange.end,
       sort: sort,
+      limit: kDiscoveryProductLimit,
     );
 
-    return products
+    // Measured here, against the repository's own page, not against what
+    // survives the filters below.
+    final truncated = products.length >= kDiscoveryProductLimit;
+
+    final items = products
         .where((product) => product.productType.toUpperCase() == 'DELIVERY')
         .map((product) {
-          final store = storesById[product.storeId];
-          final data = product.toMap();
-          if (store != null) {
-            data['city'] = store.city;
-            data['storeCity'] = store.city;
-            data['storeCategory'] = store.categories;
-            data['storeName'] =
-                product.storeName ?? data['storeName'] ?? store.businessName;
-          }
-          return data;
-        })
-        .where((data) {
-          if (location == 'All') return true;
-          final city = ((data['city'] ?? data['storeCity'])?.toString() ?? '')
-              .trim()
-              .toLowerCase();
-          return city == location.trim().toLowerCase();
-        })
-        .toList();
+      final store = storesById[product.storeId];
+      final data = product.toMap();
+      if (store != null) {
+        data['city'] = store.city;
+        data['storeCity'] = store.city;
+        data['storeCategory'] = store.categories;
+        data['storeName'] =
+            product.storeName ?? data['storeName'] ?? store.businessName;
+        // Screen 1c's card reads "Store name · 4.6". The rating is the
+        // store's own `stores.rating`, carried across here rather than
+        // re-fetched per card; 0 means unrated and the card drops it.
+        data['storeRating'] = store.rating;
+      }
+      return data;
+    }).where((data) {
+      if (location == 'All') return true;
+      final city = ((data['city'] ?? data['storeCity'])?.toString() ?? '')
+          .trim()
+          .toLowerCase();
+      return city == location.trim().toLowerCase();
+    }).toList();
+
+    return DiscoveryProducts(items: items, truncated: truncated);
   } catch (e) {
     AppLogger.error('Error in discoveryProductsProvider: $e');
-    return [];
+    return DiscoveryProducts.empty;
   }
 });
 
