@@ -63,6 +63,12 @@ final dashboardOrdersProvider = StreamProvider.autoDispose
 /// boundary sits at 02:00 or 03:00 Cairo time — the bug
 /// `analytics_repository._formatDate` still has, which is why this count is
 /// derived here rather than read from `AnalyticsData.todayOrders`.
+///
+/// The comparison mixes a converted-local instant against a naive-local
+/// midnight on purpose, and it is correct: `isBefore` compares
+/// `microsecondsSinceEpoch`, and `.toLocal()` has already put the parsed row on
+/// the same timeline the naive `DateTime(y, m, d)` sits on. Dropping the
+/// `.toLocal()` is precisely the bug being avoided.
 int dashboardOrdersToday(List<Map<String, dynamic>> rows) {
   final now = DateTime.now();
   final midnight = DateTime(now.year, now.month, now.day);
@@ -75,26 +81,44 @@ int dashboardOrdersToday(List<Map<String, dynamic>> rows) {
   return count;
 }
 
-/// The order statuses that still need the owner to do something.
+/// Order statuses that mean the order is over, one way or the other.
 ///
-/// Taken from the vocabulary `servicescoffee_shop_service._normalizeStatus`
-/// writes and `orders.dart` reads back. Anything outside this set — delivered,
-/// cancelled, completed, or a status this build has never seen — is not
-/// counted, because a badge an owner cannot interpret is worse than no badge.
-const Set<String> _openOrderStatuses = <String>{
-  'pending',
-  'confirmed',
-  'preparing',
-  'ready',
-  'out_for_delivery',
+/// The same set screen 2g uses for the shopper's side of the identical
+/// question (`you_data.dart`'s `_settledOrderStatuses`), mirrored rather than
+/// shared because that one is private — the two screens must agree on what an
+/// open order is, since they can be counting the same row.
+///
+/// Deliberately an exclusion rather than an allow-list of open states. There
+/// is no single vocabulary to allow-list: `orders.status` is free TEXT whose
+/// schema comment names `pending · confirmed · preparing · out_for_delivery ·
+/// delivered · cancelled`, while `servicescoffee_shop_service._normalizeStatus`
+/// also writes `ready` and `completed`, and `orders.dart` falls back to
+/// `processing`. An allow-list would silently drop whichever of those it had
+/// not been told about, and the badge would just never appear. Excluding the
+/// terminal states instead fails the other way, and matches the shape of
+/// `_activeStatus`, which is that file's own answer to this question.
+///
+/// An unreadable status therefore counts as open, which is the honest default
+/// and what `_normalizeStatus` already assumes: an order whose state we cannot
+/// read has not been shown to have finished.
+const Set<String> _settledOrderStatuses = <String>{
+  'delivered',
+  'completed',
+  'cancelled',
+  'canceled',
+  'refunded',
+  'returned',
 };
 
 /// How many orders are still open.
 int dashboardOpenOrders(List<Map<String, dynamic>> rows) {
   var count = 0;
   for (final row in rows) {
-    final status = row['status']?.toString().trim().toLowerCase() ?? '';
-    if (_openOrderStatuses.contains(status)) count++;
+    final status = (row['status'] ?? row['orderStatus'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+    if (!_settledOrderStatuses.contains(status)) count++;
   }
   return count;
 }
