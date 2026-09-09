@@ -175,6 +175,11 @@ class AgoraTokens {
   /// Top radius for bottom sheets (spec: 22–24).
   static const double sheetTopRadius = 22;
 
+  /// Added for screen 1e: the drag handle on a bottom sheet is "40×4". The
+  /// height is [bar4] and the radius half of it, so the handle reads as the
+  /// same lozenge the score bars do.
+  static const double sheetHandleWidth = 40;
+
   // ── Spacing rhythm ────────────────────────────────────────────────────────
   // The spec's rhythm: 10 · 14 · 16 · 18 · 22 · 26.
 
@@ -283,6 +288,14 @@ class AgoraTokens {
   static const double searchFieldWeb = 38;
   static const double searchFieldWebMaxWidth = 440;
 
+  /// Added for screen 1e: the search bar floating over the map is "46 h r14".
+  /// Taller than [searchFieldMobile] (42) because it sits on photography
+  /// rather than on a page — a control with no surface behind it needs more
+  /// body to read as a control. Deliberately not [textInputMax], which is the
+  /// same number in a different role: that one is a form field in a column,
+  /// and the two move independently.
+  static const double searchFieldFloating = 46;
+
   static const double textInputMin = 44;
   static const double textInputMax = 46;
   static const double textareaHeight = 104;
@@ -320,6 +333,16 @@ class AgoraTokens {
   static const double bar10 = 10;
   static const double bar11 = 11;
 
+  /// Added for screen 1e: the rank badge painted onto a map pin. The leader's
+  /// pin is larger and filled ("leader 6×10 r10"), everyone else's is smaller
+  /// and outlined ("others 5×9 r9") — that size step is what makes the
+  /// strongest nearby store findable without reading the list, so it is a
+  /// measurement and not a decoration. Radii come from [r10] and [r9].
+  static const double rankPinLeaderPadV = 6;
+  static const double rankPinLeaderPadH = 10;
+  static const double rankPinPadV = 5;
+  static const double rankPinPadH = 9;
+
   /// Added for screen 2i: the onboarding step rail is "100×5". Width is fixed
   /// rather than fluid — it is a step counter, not a loading bar, and a rail
   /// that spans the page reads as progress through a download.
@@ -329,10 +352,19 @@ class AgoraTokens {
   static const double listRowPadMin = 11;
   static const double listRowPadMax = 14;
 
+  /// Added for screen 1e: the map sheet's rows are "13 pad". It sits inside
+  /// the [listRowPadMin]–[listRowPadMax] band rather than at either end — a
+  /// row carrying a 52px thumbnail needs more air than the 44px ladder row at
+  /// 11, and the sheet has less height to spend than a page at 14.
+  static const double listRowPadSheet = 13;
+
   /// Logo and thumbnail tiles (spec page 3), radius from the r11–r20 scale.
   static const double logoTile42 = 42;
   static const double logoTile46 = 46;
   static const double logoTile50 = 50;
+
+  /// Added for screen 1e: the map sheet's row thumbnail is "52 r14".
+  static const double logoTile52 = 52;
   static const double logoTile58 = 58;
   static const double logoTile76 = 76;
 

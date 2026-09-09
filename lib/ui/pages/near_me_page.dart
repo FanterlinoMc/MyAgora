@@ -1,29 +1,49 @@
+// DIRECTION CONTRACT — Near me (spec 1e), the app's third tab
+//
+// THESIS: The rank rides on the pin. Proximity and standing are one reading,
+//   not two, so the map is the page and the leader's pin is the only filled
+//   one — the strongest shop nearby is findable without reading a list.
+// OWN-WORLD: Accent #4FB8F0 from AgoraTokens on a float layer inset 16;
+//   hairline outlines, no shadows, radius off the 9/11/13/16/18 scale. The
+//   pins are painted from the same tokens the sheet's rank badges use, so the
+//   map and the list are visibly one surface.
+// STORY: The shopper opens the tab, sees where the good shops are before
+//   reading a single name, taps the filled pin because it is obviously the
+//   leader, and gets its distance and its opening hours without leaving the
+//   map.
+// FIRST VIEWPORT (424 × 764): search and category chips floating at the top,
+//   a band of live map, then the sheet at ~42% showing the leader and its
+//   nearest challengers. Dragging the sheet up turns the screen into the
+//   ranked list — which is also what the shopper gets if the map tiles never
+//   draw.
+// HONESTY: Distance exists only where the shopper has given a location
+//   signal, so it is absent by default rather than estimated, and the sheet
+//   says so and offers the real control. Opening hours are the owner's own
+//   free-text string, verbatim: `working_hours` is validated only for length,
+//   so "open until 23:00" would be a claim the data cannot support. An
+//   unranked store gets no rank badge and no numbered pin, only a dot.
+
 import 'dart:async';
-import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
+import '../../Widgets/design_tokens.dart';
 import '../../helpers/change_notifiiers.dart';
-import '../../helpers/firestore_utils.dart';
-import '../../helpers/localization_helper.dart';
-import '../../helpers/near_me_service.dart';
-import '../../helpers/streams_providers.dart' as streams;
+import '../../helpers/error_mapper.dart';
 import '../../l10n/app_localizations.dart';
-import '../../providers/store_porvider.dart';
-import '../../Models/store.dart';
-import '../../systems/providers.dart';
+import '../../providers/realtime_ranking_providers.dart';
+import '../../Widgets/state_builders.dart';
+import 'explore/components/ranked_formatting.dart';
+import 'explore/components/storefront.dart';
+import 'explore/discover_providers.dart';
 import 'near_me/near_me_category_chips.dart';
 import 'near_me/near_me_controller.dart';
+import 'near_me/near_me_data.dart';
+import 'near_me/near_me_rank_pin.dart';
 import 'near_me/near_me_store_list.dart';
-import '../../Widgets/state_builders.dart';
-import '../../helpers/error_mapper.dart';
-import '../../Widgets/empty_states.dart';
 
 class NearMePage extends ConsumerStatefulWidget {
   const NearMePage({super.key});
@@ -34,1188 +54,822 @@ class NearMePage extends ConsumerStatefulWidget {
 
 class _NearMePageState extends ConsumerState<NearMePage>
     with AutomaticKeepAliveClientMixin {
-  static const CameraPosition _fallbackCameraPosition = CameraPosition(
-    target: LatLng(29.9712422, 31.2740701),
-    zoom: 14,
-  );
+  /// The sheet's resting height, as a fraction of the page.
+  ///
+  /// At 424×764 this leaves roughly 300px of live map above it — enough for a
+  /// cluster of pins to read as a place rather than as a row of markers.
+  static const double _sheetInitial = 0.42;
+  static const double _sheetMin = 0.30;
+  static const double _sheetMax = 0.94;
 
-  final _controller = Completer<GoogleMapController>();
   GoogleMapController? _mapController;
-  late final TextEditingController _searchController;
-  LatLng? _initialCenter;
-  bool _mobileShowList = true;
-  bool _mapDisposed = false;
-  bool _mapViewReady = false;
-  bool _hasAlignedInitialCamera = false;
-  // NOTE: _mapDisposed is used to prevent attempting to drive the
-  // GoogleMaps controller after the widget (or map) has been disposed.
 
+  /// Set before the controller is released so any in-flight camera work stops
+  /// rather than driving a disposed platform view. Manually disposing the
+  /// controller here crashes the web plugin, so the `GoogleMap` widget is left
+  /// to tear its own view down.
+  bool _mapDisposed = false;
+
+  final NearMePinCache _pins = NearMePinCache();
+  Brightness? _pinBrightness;
+  bool _pinsScheduled = false;
+
+  late final TextEditingController _searchController;
   Timer? _searchDebounce;
+
+  /// The camera is placed once, and never again after the shopper has moved
+  /// it themselves.
+  bool _cameraPlaced = false;
+  bool _cameraScheduled = false;
 
   @override
   void initState() {
     super.initState();
     _searchController = TextEditingController();
     _searchController.addListener(() {
-      if (!mounted) return;
-
       _searchDebounce?.cancel();
-      _searchDebounce = Timer(const Duration(milliseconds: 500), () {
-        if (mounted) {
-          ref
-              .read(nearMeProvider.notifier)
-              .setSearch(_searchController.text, initialize: false);
-        }
-      });
-    });
-
-    // Load cached/user location as initial center if available
-    try {
-      final cache = ref.read(cacheState);
-      final lat = cache.lat;
-      final lng = cache.lng;
-      if (lat != 0 && lng != 0) {
-        _initialCenter = LatLng(lat, lng);
-      }
-      // Sync cached provider-backed state AFTER first frame to avoid
-      // modifying Riverpod state during the first widget build.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      _searchDebounce = Timer(const Duration(milliseconds: 300), () {
         if (!mounted) return;
-        final nearMeNotifier = ref.read(nearMeProvider.notifier);
-        if (_initialCenter != null) {
-          nearMeNotifier.setUserLocation(_initialCenter);
-        }
-        final cachedCat = cache.randomMap?.toString();
-        if (cachedCat != null && cachedCat.isNotEmpty && cachedCat != 'All') {
-          // Use systems provider for UI state
-          ref.read(selectedCategoryProvider.notifier).state = cachedCat;
-          nearMeNotifier.setCategory(cachedCat, initialize: false);
-        } else {
-          ref.read(selectedCategoryProvider.notifier).state = null; // All
-          nearMeNotifier.setCategory('all', initialize: false);
-        }
-      });
-    } catch (e, st) {
-      if (kDebugMode)
-        debugPrint('near_me.initState: cache load failed: $e\n$st');
-    }
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      setState(() {
-        _mapViewReady = true;
+        ref.read(nearMeProvider.notifier).setSearch(_searchController.text);
       });
     });
   }
 
   @override
-  void dispose() {
-    // Mark disposed first so any async retries stop early
-    _mapDisposed = true;
-
-    // Note: We do NOT manually dispose _mapController here.
-    // The GoogleMap widget handles the platform view disposal.
-    // Manually disposing the controller on Web can cause "Maps cannot be retrieved before calling buildView!" crashes.
-    _mapController = null;
-
-    try {
-      _searchController.dispose();
-    } catch (e) {
-      if (kDebugMode)
-        debugPrint('near_me.dispose: searchController.dispose failed: $e');
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final brightness = Theme.of(context).brightness;
+    if (_pinBrightness != null && _pinBrightness != brightness) {
+      // Pins carry theme colours baked into a bitmap, so a theme flip has to
+      // repaint them rather than leave last night's pins on this morning's map.
+      _pins.clear();
     }
+    _pinBrightness = brightness;
+  }
 
+  @override
+  void dispose() {
+    _mapDisposed = true;
+    _mapController = null;
     _searchDebounce?.cancel();
+    _searchController.dispose();
     super.dispose();
   }
 
-  /// Helper that retries a map action until the web map view is ready.
-  /// Prevents plugin assertions like "Maps cannot be retrieved before calling buildView!".
-  /// Returns `null` when operation can't be performed (disposed or controller not ready).
-  Future<T?> _runWhenMapReady<T>(
-    Future<T> Function() action, {
-    int retries = 6,
-    Duration delay = const Duration(milliseconds: 250),
-    Duration controllerWaitTimeout = const Duration(milliseconds: 500),
-  }) async {
-    // Quick guard: if widget already disposed, bail out.
-    if (!mounted || _mapDisposed) return null;
-
-    for (var attempt = 0; attempt < retries; attempt++) {
-      try {
-        if (!mounted || _mapDisposed) return null;
-
-        // If concrete controller is present, execute safely.
-        if (_mapController != null) {
-          try {
-            if (!mounted || _mapDisposed) return null;
-            return await action();
-          } catch (e) {
-            // action itself might throw due to plugin; catch and retry.
-            if (kDebugMode)
-              debugPrint(
-                  'near_me._runWhenMapReady: action failed attempt $attempt: $e');
-            if (!mounted || _mapDisposed) return null;
-            await Future.delayed(delay);
-            continue;
-          }
-        }
-
-        // Wait for the completer to complete but with a timeout so we don't block forever.
-        try {
-          await Future.any([
-            _controller.future,
-            Future.delayed(controllerWaitTimeout),
-          ]);
-        } catch (_) {
-          // ignore
-        }
-
-        // Wait for a frame so the underlying platform view can finish building.
-        try {
-          final completer = Completer<void>();
-          WidgetsBinding.instance
-              .addPostFrameCallback((_) => completer.complete());
-          await Future.any([
-            completer.future,
-            Future.delayed(const Duration(milliseconds: 80))
-          ]);
-        } catch (_) {}
-
-        if (!mounted || _mapDisposed) return null;
-
-        if (_mapController != null) {
-          try {
-            return await action();
-          } catch (e) {
-            if (kDebugMode)
-              debugPrint(
-                  'near_me._runWhenMapReady: action failed after controller ready: $e');
-            if (!mounted || _mapDisposed) return null;
-            await Future.delayed(delay);
-            continue;
-          }
-        }
-
-        // Controller still not ready - wait and retry.
-        await Future.delayed(delay);
-      } catch (e, st) {
-        // Unexpected exception in helper - don't crash the app. Retry unless disposed.
-        if (kDebugMode)
-          debugPrint('near_me._runWhenMapReady: unexpected error: $e\n$st');
-        if (!mounted || _mapDisposed) return null;
-        await Future.delayed(delay);
-      }
+  /// Runs [action] against the map controller, or does nothing.
+  ///
+  /// Every camera move on this screen is a convenience: if the platform view
+  /// is not ready, or has gone, the screen is still complete without it.
+  Future<void> _withMap(
+    Future<void> Function(GoogleMapController map) action,
+  ) async {
+    final map = _mapController;
+    if (!mounted || _mapDisposed || map == null) return;
+    try {
+      await action(map);
+    } catch (e) {
+      if (kDebugMode) debugPrint('near_me: camera action failed: $e');
     }
+  }
 
-    // Final: couldn't get controller or action failed repeatedly.
-    if (kDebugMode)
-      debugPrint('near_me._runWhenMapReady: giving up after $retries attempts');
-    return null;
+  Future<void> _flyTo(NearMeStore store) async {
+    final lat = store.latitude;
+    final lng = store.longitude;
+    if (lat == null || lng == null) return;
+    _cameraPlaced = true;
+    await _withMap((map) => map.animateCamera(
+          CameraUpdate.newLatLngZoom(LatLng(lat, lng), 16),
+        ));
+  }
+
+  /// Asks the app's one location owner for a fix.
+  ///
+  /// `DeliveryFeeNotifier` is where the rest of the app reads the shopper's
+  /// coordinates from, so filling it here lights up distances on the Ranked
+  /// board and the store profile too — rather than this screen keeping a
+  /// private location nobody else can see.
+  Future<void> _useCurrentLocation() async {
+    final delivery = ref.read(deliveryFeeNotifierProvider);
+    final located = await delivery.getCurrentLocation();
+    if (!mounted || !located) return;
+
+    _cameraPlaced = true;
+    await _withMap((map) => map.animateCamera(
+          CameraUpdate.newLatLngZoom(
+            LatLng(delivery.customerLat, delivery.customerLng),
+            14,
+          ),
+        ));
+  }
+
+  /// Places the camera once, on the first frame that has something to look at.
+  ///
+  /// `initialCameraPosition` has already put the map somewhere truthful; this
+  /// is the refinement that frames the whole set. It does not mark itself done
+  /// until the platform view actually exists, so a first frame that arrives
+  /// before `onMapCreated` is retried rather than lost.
+  void _placeCamera(List<NearMeStore> mapped, LatLng? user) {
+    if (_cameraPlaced || _cameraScheduled || mapped.isEmpty) return;
+    _cameraScheduled = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _cameraScheduled = false;
+      if (!mounted || _mapDisposed || _mapController == null) return;
+      _cameraPlaced = true;
+
+      if (user != null) {
+        // The shopper's own position is the honest centre of a "near me" map.
+        _withMap((map) => map.animateCamera(
+              CameraUpdate.newLatLngZoom(user, 14),
+            ));
+        return;
+      }
+
+      // With no location signal the camera frames the stores themselves —
+      // never an invented position. One far outlier is not allowed to set the
+      // zoom for everyone, so a span this wide falls back to the leader.
+      var minLat = mapped.first.latitude!;
+      var maxLat = minLat;
+      var minLng = mapped.first.longitude!;
+      var maxLng = minLng;
+      for (final store in mapped) {
+        minLat = minLat < store.latitude! ? minLat : store.latitude!;
+        maxLat = maxLat > store.latitude! ? maxLat : store.latitude!;
+        minLng = minLng < store.longitude! ? minLng : store.longitude!;
+        maxLng = maxLng > store.longitude! ? maxLng : store.longitude!;
+      }
+
+      final anchor = nearMeLeader(mapped) ?? mapped.first;
+      final spread = (maxLat - minLat).abs() > 1.5 ||
+          (maxLng - minLng).abs() > 1.5 ||
+          ((maxLat - minLat).abs() < 0.0005 &&
+              (maxLng - minLng).abs() < 0.0005);
+
+      if (spread) {
+        _withMap((map) => map.animateCamera(
+              CameraUpdate.newLatLngZoom(
+                LatLng(anchor.latitude!, anchor.longitude!),
+                13,
+              ),
+            ));
+        return;
+      }
+
+      _withMap((map) => map.animateCamera(
+            CameraUpdate.newLatLngBounds(
+              LatLngBounds(
+                southwest: LatLng(minLat, minLng),
+                northeast: LatLng(maxLat, maxLng),
+              ),
+              AgoraTokens.s26 * 2,
+            ),
+          ));
+    });
+  }
+
+  void _schedulePins(List<NearMePinSpec> specs) {
+    if (_pinsScheduled) return;
+    _pinsScheduled = true;
+
+    final palette = NearMePinPalette.of(context);
+    final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final painted = await _pins.ensure(
+        specs,
+        palette: palette,
+        devicePixelRatio: devicePixelRatio,
+      );
+      _pinsScheduled = false;
+      if (painted && mounted) setState(() {});
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final theme = Theme.of(context);
 
-    // ROOT Optimization: We do NOT watch the whole nearMeProvider here.
-    // This prevents the entire Scaffold (and Google Map) from rebuilding
-    // when only the list results or category changes.
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final category = ref.watch(selectedDiscoverCategoryProvider);
+    final state = ref.watch(nearMeProvider);
+    final storesAsync = ref.watch(nearMeStoresProvider(category));
+    final delivery = ref.watch(deliveryFeeNotifierProvider);
+    final hasLocationSignal =
+        delivery.customerLat != 0 && delivery.customerLng != 0;
+    final user = hasLocationSignal
+        ? LatLng(delivery.customerLat, delivery.customerLng)
+        : null;
+
+    final all = storesAsync.value ?? const <NearMeStore>[];
+    final visible = filterNearMeStores(all, state.searchQuery);
+    final leader = nearMeLeader(visible);
+    final mapped =
+        visible.where((store) => store.hasPosition).toList(growable: false);
+
+    // The map widget is unmounted whenever nothing can be placed on it — a
+    // search that matches only stores without coordinates is enough. Letting
+    // the controller outlive its platform view is how the plugin ends up being
+    // driven after disposal, so the reference goes when the widget does and
+    // the camera re-places itself if the map comes back.
+    if (mapped.isEmpty && _mapController != null) {
+      _mapController = null;
+      _mapDisposed = true;
+      _cameraPlaced = false;
+    }
+
+    _placeCamera(mapped, user);
+
     return Scaffold(
-      backgroundColor: theme.colorScheme.surface,
-      body: _buildResponsive(theme),
-    );
-  }
-
-  Widget _buildResponsive(ThemeData theme) {
-    final isMobile = MediaQuery.of(context).size.width < 1000;
-
-    if (isMobile) {
-      return Column(
-        children: [
-          Consumer(builder: (context, ref, child) {
-            final state = ref.watch(nearMeProvider);
-            return _buildTopBar(theme, state);
-          }),
-          Expanded(
-            child: Consumer(builder: (context, ref, child) {
-              final state = ref.watch(nearMeProvider);
-              return _buildBody(theme, state);
-            }),
+      backgroundColor: colorScheme.surface,
+      body: Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: mapped.isEmpty
+                ? _MapAbsent(
+                    message: storesAsync.isLoading && all.isEmpty
+                        ? null
+                        : l10n.nearMeNoMappedStores,
+                  )
+                : _buildMap(mapped, leader, user),
           ),
-        ],
-      );
-    }
-
-    // Desktop/large screens: Google Maps-like overlay UI
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: Consumer(builder: (context, ref, child) {
-            final isInitialized =
-                ref.watch(nearMeProvider.select((s) => s.isInitialized));
-            if (!isInitialized) {
-              return Container(
-                color: theme.colorScheme.surfaceVariant.withOpacity(0.1),
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.map_outlined,
-                          size: 48,
-                          color: theme.colorScheme.primary.withOpacity(0.4)),
-                      const SizedBox(height: 16),
-                      Text(
-                        ref.l((l) => l.selectCategoryToViewMap),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }
-            // Optimization: Watch only what affects markers directly,
-            // to avoid full map widget identity changes on every zoom/pan.
-            final bounds =
-                ref.watch(nearMeProvider.select((s) => s.visibleBounds));
-
-            return _buildMap(theme, visibleBounds: bounds);
-          }),
-        ),
-        // Top search/category bar overlay
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: Consumer(builder: (context, ref, child) {
-            final state = ref.watch(nearMeProvider);
-            return _buildTopBar(theme, state);
-          }),
-        ),
-        // Left side store panel overlay
-        Positioned(
-          top: 170,
-          left: 16,
-          bottom: 16,
-          child: SizedBox(
-            width: 380,
-            height: MediaQuery.of(context).size.height - 136,
-            child: Card(
-              elevation: 6,
-              margin: EdgeInsets.zero,
-              clipBehavior: Clip.hardEdge,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 0),
-                child: Consumer(builder: (context, ref, child) {
-                  final state = ref.watch(nearMeProvider);
-                  return _buildSideList(theme, state);
-                }),
-              ),
-            ),
+          _FloatLayer(
+            searchController: _searchController,
+            onUseCurrentLocation: _useCurrentLocation,
+            isLocating: delivery.isLoading,
           ),
-        ),
-        // Locate-me button on map
-        Positioned(
-          right: 24,
-          bottom: 24,
-          child: FloatingActionButton.small(
-            onPressed: _centerOnUser,
-            tooltip: ref.l((l) => l.locateMe),
-            child: const Icon(Icons.my_location_rounded),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildTopBar(ThemeData theme, NearMeState state) {
-    final isDesktop = MediaQuery.of(context).size.width >= 1000;
-    final content = Column(
-      children: [
-        _buildSearchBar(theme),
-        const SizedBox(height: 12),
-        NearMeCategoryChips(
-          selectedCategory: state.selectedCategory,
-          onCategoryChange: (cat) {
-            // Update both Riverpod category state and cache for persistence
-            ref.read(nearMeProvider.notifier).setCategory(cat);
-            ref.read(selectedCategoryProvider.notifier).state =
-                (cat == 'All' || cat == 'all') ? null : cat;
-            try {
-              final cache = ref.read(cacheState);
-              cache.chanageRandomMap(cat);
-              cache.routeSates();
-            } catch (e) {
-              if (kDebugMode)
-                debugPrint('near_me.onCategoryChange cache update failed: $e');
-            }
-          },
-        ),
-      ],
-    );
-
-    if (!isDesktop) {
-      return Container(
-        padding: EdgeInsets.only(
-          top: MediaQuery.of(context).padding.top + 8,
-          left: 16,
-          right: 16,
-          bottom: 8,
-        ),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          boxShadow: [
-            BoxShadow(
-              color: theme.shadowColor.withOpacity(0.1),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: content,
-      );
-    }
-
-    // Desktop frosted bar
-    return Padding(
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 12,
-        left: 16,
-        right: 16,
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surface.withOpacity(0.7),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: theme.colorScheme.outline.withOpacity(0.2),
-              ),
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1200),
-              child: content,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSearchBar(ThemeData theme) {
-    return KeyboardVisibilityBuilder(builder: (context, isKeyboardVisible) {
-      return AnimatedPadding(
-        duration: const Duration(milliseconds: 200),
-        padding: EdgeInsets.only(
-            bottom: isKeyboardVisible
-                ? MediaQuery.of(context).viewInsets.bottom
-                : 0),
-        child: Container(
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: theme.colorScheme.outline.withOpacity(0.2),
-            ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchController,
-                  cursorColor: theme.colorScheme.primary,
-                  decoration: InputDecoration(
-                    contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 16),
-                    hintText: ref.l((l) => l.searchStoresHint),
-                    prefixIcon: Icon(Icons.search_rounded,
-                        color: theme.colorScheme.primary),
-                    border: InputBorder.none,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: ref.l((l) => l.locateMe),
-                onPressed: _centerOnUser,
-                icon: const Icon(Icons.my_location_rounded),
-              ),
-            ],
-          ),
-        ),
-      );
-    });
-  }
-
-  // Simple autocomplete suggestions under search bar using streams provider
-  Widget _buildSearchSuggestions(ThemeData theme, NearMeState state) {
-    if (_searchController.text.isEmpty) return const SizedBox.shrink();
-    final storesAsync =
-        ref.watch(streams.storeSearchProvider(_searchController.text));
-    return SizedBox(
-      height: 140,
-      child: storesAsync.when(
-        loading: () => const SizedBox.shrink(),
-        error: (_, __) => const SizedBox.shrink(),
-        data: (snapshot) {
-          final q = _searchController.text.toLowerCase();
-          final docs = snapshot
-              .where((d) {
-                final name = d.businessName.toLowerCase();
-                final cat = d.categories.toLowerCase();
-                final addr = d.address.toLowerCase();
-                return name.contains(q) || cat.contains(q) || addr.contains(q);
-              })
-              .take(8)
-              .toList();
-          if (docs.isEmpty) return const SizedBox.shrink();
-          return ListView.separated(
-            itemCount: docs.length,
-            separatorBuilder: (_, __) => Divider(
-                height: 1, color: theme.colorScheme.outline.withOpacity(0.1)),
-            itemBuilder: (context, i) {
-              final d = docs[i];
-              return ListTile(
-                dense: true,
-                leading: const Icon(Icons.store_rounded),
-                title: Text(d.businessName),
-                subtitle: Text(d.address),
-                onTap: () async {
-                  // early bail if disposed
-                  if (!mounted) return;
-
-                  _searchController.text = d.businessName;
-                  ref
-                      .read(nearMeProvider.notifier)
-                      .setSearch(_searchController.text);
-                  try {
-                    // Attempt to animate the camera safely; ignore if controller isn't ready
-                    await _runWhenMapReady(() async {
-                      if (!mounted || _mapDisposed || _mapController == null)
-                        return;
-                      try {
-                        return await _mapController!.animateCamera(
-                          CameraUpdate.newLatLngZoom(
-                            LatLng(d.latitude, d.longitude),
-                            17,
-                          ),
-                        );
-                      } catch (e) {
-                        if (kDebugMode)
-                          debugPrint(
-                              'near_me.search tap animateCamera failed: $e');
-                        return;
-                      }
-                    });
-                  } catch (e) {
-                    if (kDebugMode)
-                      debugPrint(
-                          'near_me.search tap _runWhenMapReady threw: $e');
-                  }
-
-                  NearMeService.updateCacheFromDoc(ref, d.toMap());
-                  _showStoreSheet(d.toMap());
-                },
-              );
-            },
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildBody(ThemeData theme, NearMeState state) {
-    final isMobile = MediaQuery.of(context).size.width < 768;
-    if (isMobile) {
-      return Column(
-        children: [
-          Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            alignment: Alignment.centerLeft,
-            child: SegmentedButton<bool>(
-              segments: [
-                ButtonSegment(
-                    value: true,
-                    label: Text(ref.l((l) => l.list)),
-                    icon: const Icon(Icons.list_rounded)),
-                ButtonSegment(
-                    value: false,
-                    label: Text(ref.l((l) => l.map)),
-                    icon: const Icon(Icons.map_rounded)),
-              ],
-              selected: {_mobileShowList},
-              onSelectionChanged: (set) {
-                if (set.isNotEmpty) {
-                  if (!mounted) return;
-                  setState(() => _mobileShowList = set.first);
-                }
+          // Filled rather than left to the Stack's loose constraints: the
+          // sheet sizes itself as a fraction of the height it is given, and a
+          // loose box would hand it the wrong one.
+          Positioned.fill(
+            child: _Sheet(
+              storesAsync: storesAsync,
+              stores: visible,
+              selectedStoreId: state.selectedStoreId,
+              leaderStoreId: leader?.id,
+              hasLocationSignal: hasLocationSignal,
+              hasLeader: leader != null,
+              initialSize: _sheetInitial,
+              minSize: _sheetMin,
+              maxSize: _sheetMax,
+              onTapStore: (store) {
+                ref.read(nearMeProvider.notifier).selectStore(store.id);
+                _flyTo(store);
+              },
+              onUseCurrentLocation: _useCurrentLocation,
+              onRetry: () {
+                ref.invalidate(rankingStreamProvider(category));
+                ref.invalidate(browsingStoresProvider(category));
               },
             ),
           ),
-          Expanded(
-            child: IndexedStack(
-              index: _mobileShowList ? 0 : 1,
-              children: [
-                _buildSideList(theme, state),
-                _buildMap(theme, visibleBounds: state.visibleBounds),
-              ],
-            ),
-          ),
         ],
-      );
-    }
-
-    // Tablet/Desktop layout
-    return Row(
-      children: [
-        AspectRatio(
-          aspectRatio: 2,
-          child: _buildMap(theme, visibleBounds: state.visibleBounds),
-        ),
-        Flexible(
-          child: Align(
-            alignment: Alignment.topLeft,
-            child: SizedBox(
-              width: 380,
-              // Expanded cannot be used here because its parent is not a Flex.
-              // Provide the side list directly; the surrounding Flexible/Align
-              // will handle sizing.
-              child: _buildSideList(theme, state),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  LatLng? _resolveQueryAnchor(NearMeState state) {
-    return state.userLocation ?? state.mapCenter ?? _initialCenter;
-  }
-
-  double _distanceKmBetween(LatLng start, LatLng end) {
-    const earthRadiusKm = 6371.0;
-    final dLat = _toRadians(end.latitude - start.latitude);
-    final dLng = _toRadians(end.longitude - start.longitude);
-    final a = (math.sin(dLat / 2) * math.sin(dLat / 2)) +
-        math.cos(_toRadians(start.latitude)) *
-            math.cos(_toRadians(end.latitude)) *
-            math.sin(dLng / 2) *
-            math.sin(dLng / 2);
-    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
-    return earthRadiusKm * c;
-  }
-
-  double _toRadians(double degrees) => degrees * (3.14159265359 / 180.0);
-
-  double _radiusKmForState(NearMeState state) {
-    final anchor = _resolveQueryAnchor(state);
-    final bounds = state.visibleBounds;
-    if (anchor == null || bounds == null) {
-      return 15.0;
-    }
-
-    final northEast = bounds.northeast;
-    final southWest = bounds.southwest;
-    final radius = [
-      _distanceKmBetween(anchor, northEast),
-      _distanceKmBetween(anchor, southWest),
-    ].fold<double>(0, (current, value) => value > current ? value : current);
-
-    return radius.clamp(3.0, 35.0);
-  }
-
-  AsyncValue<List<StoreModel>> _watchActiveStores(NearMeState state) {
-    if (state.visibleBounds != null) {
-      return ref.watch(
-        streams.storeMapFiltered(
-          streams.MapBounds(
-            north: state.visibleBounds!.northeast.latitude,
-            south: state.visibleBounds!.southwest.latitude,
-            east: state.visibleBounds!.northeast.longitude,
-            west: state.visibleBounds!.southwest.longitude,
-            category: state.selectedCategory,
-          ),
-        ),
-      );
-    }
-
-    final anchor = _resolveQueryAnchor(state);
-    if (anchor != null) {
-      return ref.watch(
-        streams.nearbyStoresMapProvider(
-          streams.NearbyStoreQuery(
-            latitude: anchor.latitude,
-            longitude: anchor.longitude,
-            radiusKm: _radiusKmForState(state),
-            category: state.selectedCategory,
-          ),
-        ),
-      );
-    }
-
-    return const AsyncValue.data(<StoreModel>[]);
-  }
-
-  List<StoreModel> _filterAndSortStores(
-    List<StoreModel> stores,
-    NearMeState state,
-  ) {
-    final q = state.searchQuery.trim().toLowerCase();
-    final filtered = stores.where((store) {
-      if (store.latitude.abs() < 0.000001 && store.longitude.abs() < 0.000001) {
-        return false;
-      }
-
-      if (q.isEmpty) {
-        return true;
-      }
-
-      return store.businessName.toLowerCase().contains(q) ||
-          store.categories.toLowerCase().contains(q) ||
-          store.address.toLowerCase().contains(q) ||
-          store.city.toLowerCase().contains(q);
-    }).toList();
-
-    final anchor = _resolveQueryAnchor(state);
-    if (anchor == null) {
-      return filtered;
-    }
-
-    filtered.sort((left, right) {
-      final leftDistance = _distanceKmBetween(
-        anchor,
-        LatLng(left.latitude, left.longitude),
-      );
-      final rightDistance = _distanceKmBetween(
-        anchor,
-        LatLng(right.latitude, right.longitude),
-      );
-      return leftDistance.compareTo(rightDistance);
-    });
-
-    return filtered;
-  }
-
-  void _scheduleInitialCameraAlignment(
-    List<StoreModel> stores,
-    EdgeInsets mapPadding,
-  ) {
-    if (_hasAlignedInitialCamera || !_mapViewReady || !mounted || _mapDisposed) {
-      return;
-    }
-
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted || _mapDisposed || _hasAlignedInitialCamera) return;
-
-      if (stores.isNotEmpty) {
-        final result = await _runWhenMapReady(
-          () => _fitCameraToStores(stores, mapPadding: mapPadding),
-        );
-        if (result != null) {
-          _hasAlignedInitialCamera = true;
-          return;
-        }
-      }
-
-      final target = _initialCenter ?? ref.read(nearMeProvider).userLocation;
-      if (target == null) return;
-
-      final result = await _runWhenMapReady(() async {
-        if (!mounted || _mapDisposed || _mapController == null) {
-          return false;
-        }
-        await _mapController!.moveCamera(
-          CameraUpdate.newCameraPosition(
-            CameraPosition(target: target, zoom: 15),
-          ),
-        );
-        return true;
-      });
-
-      if (result == true) {
-        _hasAlignedInitialCamera = true;
-      }
-    });
-  }
-
-  Future<bool> _fitCameraToStores(
-    List<StoreModel> stores, {
-    required EdgeInsets mapPadding,
-  }) async {
-    if (!mounted || _mapDisposed || _mapController == null || stores.isEmpty) {
-      return false;
-    }
-
-    if (stores.length == 1) {
-      final onlyStore = stores.first;
-      await _mapController!.animateCamera(
-        CameraUpdate.newLatLngZoom(
-          LatLng(onlyStore.latitude, onlyStore.longitude),
-          16,
-        ),
-      );
-      return true;
-    }
-
-    var minLat = stores.first.latitude;
-    var maxLat = stores.first.latitude;
-    var minLng = stores.first.longitude;
-    var maxLng = stores.first.longitude;
-
-    for (final store in stores.skip(1)) {
-      minLat = math.min(minLat, store.latitude);
-      maxLat = math.max(maxLat, store.latitude);
-      minLng = math.min(minLng, store.longitude);
-      maxLng = math.max(maxLng, store.longitude);
-    }
-
-    if ((maxLat - minLat).abs() < 0.0001 && (maxLng - minLng).abs() < 0.0001) {
-      await _mapController!.animateCamera(
-        CameraUpdate.newLatLngZoom(
-          LatLng(minLat, minLng),
-          16,
-        ),
-      );
-      return true;
-    }
-
-    final padding = math.max(
-      48.0,
-      math.max(mapPadding.left + mapPadding.right, mapPadding.top + mapPadding.bottom),
-    );
-
-    await _mapController!.animateCamera(
-      CameraUpdate.newLatLngBounds(
-        LatLngBounds(
-          southwest: LatLng(minLat, minLng),
-          northeast: LatLng(maxLat, maxLng),
-        ),
-        padding,
       ),
     );
-
-    return true;
   }
 
-  Widget _buildMap(ThemeData theme, {LatLngBounds? visibleBounds}) {
-    final size = MediaQuery.of(context).size;
-    final isDesktop = size.width >= 1000;
-    final mapPadding = isDesktop
-        ? const EdgeInsets.fromLTRB(380 + 32, 120, 24, 96)
-        : const EdgeInsets.fromLTRB(8, 8, 8, 96);
-
-    // Optimized: watch the data for the current viewport only
-    final state = ref.watch(nearMeProvider);
-    final storesAsync = _watchActiveStores(state);
-    final snapshot = storesAsync.value;
-
+  Widget _buildMap(
+    List<NearMeStore> mapped,
+    NearMeStore? leader,
+    LatLng? user,
+  ) {
+    final brightness = Theme.of(context).brightness;
     final markers = <Marker>{};
-    final stores = snapshot == null
-        ? <StoreModel>[]
-        : _filterAndSortStores(snapshot, state);
-    final hasUserLocation = state.userLocation != null;
+    final missing = <NearMePinSpec>[];
 
-    for (final data in stores) {
-      final id = data.id;
-      final lat = data.latitude;
-      final lng = data.longitude;
-      if (lat.abs() < 0.000001 && lng.abs() < 0.000001) {
-        continue;
-      }
+    for (final store in mapped) {
+      final spec = NearMePinSpec(
+        rank: store.rank,
+        isLeader: store.id == leader?.id,
+        brightness: brightness,
+      );
 
-      if (visibleBounds != null) {
-        final withinLat = lat >= visibleBounds.southwest.latitude &&
-            lat <= visibleBounds.northeast.latitude;
-        final withinLng = lng >= visibleBounds.southwest.longitude &&
-            lng <= visibleBounds.northeast.longitude;
-        if (!(withinLat && withinLng)) {
-          continue;
-        }
-      }
+      final icon = _pins.iconFor(spec);
+      if (icon == null) missing.add(spec);
 
       markers.add(
         Marker(
-          markerId: MarkerId(id),
-          position: LatLng(lat, lng),
-          onTap: () {
-            NearMeService.updateCacheFromDoc(ref, data);
-            _showStoreSheet(data);
-          },
-          infoWindow: InfoWindow(title: data.businessName),
+          markerId: MarkerId(store.id),
+          position: LatLng(store.latitude!, store.longitude!),
+          icon: icon ?? BitmapDescriptor.defaultMarker,
+          anchor: nearMePinAnchor(spec),
+          infoWindow: InfoWindow(title: store.name),
+          onTap: () => ref.read(nearMeProvider.notifier).selectStore(store.id),
         ),
       );
     }
 
-    _scheduleInitialCameraAlignment(stores, mapPadding);
-
-    if (!_mapViewReady) {
-      return const Center(child: CircularProgressIndicator());
-    }
+    if (missing.isNotEmpty) _schedulePins(missing);
 
     return GoogleMap(
       key: const PageStorageKey<String>('near-me-google-map'),
-      initialCameraPosition: _fallbackCameraPosition,
-      myLocationEnabled: hasUserLocation,
-      myLocationButtonEnabled: hasUserLocation,
-      padding: mapPadding,
-      onCameraMoveStarted: () {
-        _hasAlignedInitialCamera = true;
-      },
-      onMapCreated: (c) {
-        // Map has been created; clear disposed flag and keep a reference.
-        _mapDisposed = false;
-        _mapController = c;
-        _hasAlignedInitialCamera = false;
-        try {
-          if (!_controller.isCompleted) _controller.complete(c);
-        } catch (e) {
-          // ignore; completing twice can throw - safe to ignore.
-        }
-
-        // If we have an initial center, attempt a safe camera move via helper.
-        if (_initialCenter != null) {
-          // don't await here (onMapCreated callback) but use helper which will
-          // short-circuit if widget disposed.
-          _runWhenMapReady(() async {
-            if (!mounted || _mapDisposed || _mapController == null) return;
-            try {
-              return await _mapController!.moveCamera(
-                CameraUpdate.newCameraPosition(
-                  CameraPosition(target: _initialCenter!, zoom: 15),
-                ),
-              );
-            } catch (e) {
-              if (kDebugMode)
-                debugPrint('near_me.onMapCreated moveCamera failed: $e');
-              return;
-            }
-          });
-        }
-      },
-      onCameraIdle: () async {
-        try {
-          final b =
-              await _runWhenMapReady(() => _mapController!.getVisibleRegion());
-          if (b == null) return;
-
-          final center = LatLng(
-            (b.northeast.latitude + b.southwest.latitude) / 2,
-            (b.northeast.longitude + b.southwest.longitude) / 2,
-          );
-
-          final zoom =
-              await _runWhenMapReady(() => _mapController!.getZoomLevel());
-          if (zoom == null) return;
-
-          // Guard provider/UI updates behind `mounted` to avoid setState-after-dispose
-          if (!mounted) return;
-          ref
-              .read(nearMeProvider.notifier)
-              .setMapViewport(bounds: b, center: center, zoom: zoom);
-        } catch (e) {
-          if (kDebugMode) debugPrint('near_me.onCameraIdle error: $e');
-          // ignore errors from the map plugin during camera idle handling.
-        }
-      },
-      markers: markers,
-    );
-  }
-
-  Widget _buildSideList(ThemeData theme, NearMeState state) {
-    return Column(
-      children: [
-        Container(
-          height: 48,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          alignment: Alignment.centerLeft,
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            border: Border(
-              bottom: BorderSide(
-                color: theme.colorScheme.outline.withOpacity(0.1),
-              ),
-            ),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.storefront_rounded),
-              const SizedBox(width: 8),
-              Text(ref.l((l) => l.storesLabel),
-                  style: theme.textTheme.titleMedium),
-              const Spacer(),
-              IconButton(
-                tooltip: ref.l((l) => l.refresh),
-                icon: const Icon(Icons.refresh_rounded),
-                onPressed: () async {
-                  try {
-                    final cache = ref.read(cacheState);
-                    cache.chanageRandomMap('All');
-                    cache.chanageRandomString('');
-                    cache.chanageName('');
-                    cache.chanagePhotoUrl('');
-                    cache.chanageLat(0);
-                    cache.chanageLng(0);
-                    await cache.routeSates();
-                  } catch (e) {
-                    if (kDebugMode)
-                      debugPrint('near_me.refresh cache.routeSates failed: $e');
-                  }
-
-                  // Reset providers and UI state
-                  if (!mounted) return;
-                  ref.read(selectedCategoryProvider.notifier).state =
-                      null; // All
-                  ref.read(nearMeProvider.notifier).setCategory('all');
-                  ref.read(nearMeProvider.notifier).selectStore(null);
-                  _searchController.clear();
-                  ref.read(nearMeProvider.notifier).setSearch('');
-
-                  if (mounted) setState(() {});
-                },
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: AsyncValueBuilder<List<StoreModel>>(
-            value: _watchActiveStores(state),
-            data: (snapshot) {
-              if (snapshot.isEmpty) {
-                return EmptyStates.noStores(context);
-              }
-
-              final docs = _filterAndSortStores(snapshot, state);
-              if (docs.isEmpty) {
-                return state.searchQuery.trim().isNotEmpty
-                    ? EmptyStates.noSearchResults(
-                        context,
-                        query: state.searchQuery,
-                      )
-                    : EmptyStates.noStores(context);
-              }
-
-              return NearMeStoreList(
-                stores: docs,
-                selectedStoreId: state.selectedStoreId,
-                onTapStore: (doc) async {
-                  if (!mounted) return;
-                  final data = NearMeService.dataFromDoc(doc);
-                  final id = NearMeService.idFromDoc(doc);
-                  ref.read(nearMeProvider.notifier).selectStore(id);
-                  NearMeService.updateCacheFromDoc(ref, doc);
-                  try {
-                    await _runWhenMapReady(() async {
-                      if (!mounted || _mapDisposed || _mapController == null)
-                        return;
-                      try {
-                        return await _mapController!.animateCamera(
-                          CameraUpdate.newLatLngZoom(
-                            LatLng(
-                              (data['latitude'] as num?)?.toDouble() ?? 0,
-                              (data['longitude'] as num?)?.toDouble() ?? 0,
-                            ),
-                            17,
-                          ),
-                        );
-                      } catch (e) {
-                        if (kDebugMode)
-                          debugPrint(
-                              'near_me.sideList animateCamera failed: $e');
-                        return;
-                      }
-                    });
-                  } catch (e) {
-                    if (kDebugMode)
-                      debugPrint('near_me.sideList _runWhenMapReady threw: $e');
-                  }
-                  _showStoreSheet(doc);
-                },
-                onViewProfile: (doc) {
-                  if (!mounted) return;
-                  NearMeService.updateCacheFromDoc(ref, doc);
-                  context.push('/ProfileView');
-                },
-              );
-            },
-            error: (error, stack) => ErrorRetryWidget(
-              message: ErrorMapper.mapFirebaseException(error),
-              onRetry: () {
-                final anchor = _resolveQueryAnchor(state);
-                if (anchor != null) {
-                  ref.refresh(
-                    streams.nearbyStoresMapProvider(
-                      streams.NearbyStoreQuery(
-                        latitude: anchor.latitude,
-                        longitude: anchor.longitude,
-                        radiusKm: _radiusKmForState(state),
-                        category: state.selectedCategory,
-                      ),
-                    ),
-                  );
-                } else if (state.visibleBounds != null) {
-                  ref.refresh(streams.storeMapFiltered(streams.MapBounds(
-                    north: state.visibleBounds!.northeast.latitude,
-                    south: state.visibleBounds!.southwest.latitude,
-                    east: state.visibleBounds!.northeast.longitude,
-                    west: state.visibleBounds!.southwest.longitude,
-                    category: state.selectedCategory,
-                  )));
-                }
-              },
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // Cache updates handled by NearMeService.updateCacheFromDoc(ref, doc)
-
-  void _showStoreSheet(dynamic doc) {
-    // Use the Scaffold/BuildContext at the time of call; the modal's context is separate.
-    if (!mounted) return;
-    final data = NearMeService.dataFromDoc(doc);
-
-    showModalBottomSheet(
-      isScrollControlled: true,
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      initialCameraPosition: CameraPosition(
+        target: user ??
+            LatLng(mapped.first.latitude!, mapped.first.longitude!),
+        zoom: 13,
       ),
-      builder: (context) {
-        final l = AppLocalizations.of(context)!;
-        final name =
-            (data['businessName'] ?? data['business_name'] ?? '').toString();
-        final category =
-            (data['categories'] ?? data['category'] ?? '').toString();
-        final ratingVal = () {
-          try {
-            final r = data['rating'];
-            if (r is num) return r.toDouble();
-            if (r is String) return double.tryParse(r) ?? 4.5;
-            return 4.5;
-          } catch (_) {
-            return 4.5;
-          }
-        }();
-        return Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(name, style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 4),
-              Text(category, style: Theme.of(context).textTheme.bodyMedium),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Icon(Icons.star, color: Colors.amber),
-                  const SizedBox(width: 4),
-                  Text(ratingVal.toStringAsFixed(1)),
-                ],
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () async {
-                    // The modal's context is valid here; navigator.pop will close it.
-                    Navigator.of(context).pop();
-                    final lat = (data['latitude'] as num?)?.toDouble();
-                    final lng = (data['longitude'] as num?)?.toDouble();
-                    if (lat != null && lng != null) {
-                      try {
-                        await _runWhenMapReady(() async {
-                          if (!mounted ||
-                              _mapDisposed ||
-                              _mapController == null) return;
-                          try {
-                            return await _mapController!.animateCamera(
-                              CameraUpdate.newLatLngZoom(LatLng(lat, lng), 17),
-                            );
-                          } catch (e) {
-                            if (kDebugMode)
-                              debugPrint(
-                                  'near_me.viewOnMap animateCamera failed: $e');
-                            return;
-                          }
-                        });
-                      } catch (e) {
-                        if (kDebugMode)
-                          debugPrint(
-                              'near_me.viewOnMap _runWhenMapReady threw: $e');
-                      }
-                    }
-                  },
-                  child: Text(l.viewOnMap),
-                ),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    // push profile only if still mounted
-                    if (mounted) {
-                      context.push('/ProfileView');
-                    }
-                  },
-                  child: Text(l.storeProfile),
-                ),
-              ),
-            ],
-          ),
-        );
+      myLocationEnabled: user != null,
+      myLocationButtonEnabled: false,
+      zoomControlsEnabled: false,
+      mapToolbarEnabled: false,
+      markers: markers,
+      onMapCreated: (controller) {
+        if (!mounted) return;
+        // A rebuild, not a bare assignment: the camera placement waits for
+        // this controller and only retries on the next frame.
+        setState(() {
+          _mapDisposed = false;
+          _mapController = controller;
+        });
       },
+      onCameraMoveStarted: () => _cameraPlaced = true,
+      onTap: (_) => ref.read(nearMeProvider.notifier).selectStore(null),
     );
-  }
-
-  Future<void> _centerOnUser() async {
-    try {
-      // Use existing provider to resolve user location and cache
-      await ref.read(storeManagerProvider).getLocation();
-      final cache = ref.read(cacheState);
-      final lat = cache.lat;
-      final lng = cache.lng;
-      if (lat != 0 && lng != 0) {
-        try {
-          await _runWhenMapReady(() async {
-            if (!mounted || _mapDisposed || _mapController == null) return;
-            try {
-              return await _mapController!.animateCamera(
-                CameraUpdate.newLatLngZoom(LatLng(lat, lng), 16),
-              );
-            } catch (e) {
-              if (kDebugMode)
-                debugPrint('near_me._centerOnUser animateCamera failed: $e');
-              return;
-            }
-          });
-        } catch (e) {
-          if (kDebugMode)
-            debugPrint('near_me._centerOnUser _runWhenMapReady threw: $e');
-        }
-
-        if (mounted) {
-          ref.read(nearMeProvider.notifier).setUserLocation(LatLng(lat, lng));
-          _hasAlignedInitialCamera = true;
-        }
-      }
-    } catch (e) {
-      if (kDebugMode) debugPrint('near_me._centerOnUser failed: $e');
-    }
   }
 
   @override
   bool get wantKeepAlive => true;
+}
+
+/// The map's stand-in when nothing here can be put on it.
+///
+/// Not a grey box: it says which of the two things is true — still loading, or
+/// this category's stores have never recorded coordinates — and the sheet
+/// below it still carries the full ranked list.
+class _MapAbsent extends StatelessWidget {
+  final String? message;
+
+  const _MapAbsent({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return ColoredBox(
+      color: colorScheme.surfaceContainerHighest.withOpacity(0.35),
+      child: Center(
+        child: message == null
+            ? const CircularProgressIndicator()
+            : Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AgoraTokens.s26,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(
+                      Icons.map_outlined,
+                      size: AgoraTokens.icon24,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: AgoraTokens.s10),
+                    Text(
+                      message!,
+                      textAlign: TextAlign.center,
+                      style: AgoraTokens.localized(
+                        context,
+                        AgoraTokens.body135,
+                      ).copyWith(color: colorScheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+/// Search and categories, floating over the map at the spec's inset of 16.
+class _FloatLayer extends StatelessWidget {
+  final TextEditingController searchController;
+  final VoidCallback onUseCurrentLocation;
+  final bool isLocating;
+
+  const _FloatLayer({
+    required this.searchController,
+    required this.onUseCurrentLocation,
+    required this.isLocating,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+
+    return PositionedDirectional(
+      top: MediaQuery.paddingOf(context).top + AgoraTokens.s16,
+      start: AgoraTokens.s16,
+      end: AgoraTokens.s16,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          // Spec 1e: search bar 46 h r14.
+          Container(
+            height: AgoraTokens.searchFieldFloating,
+            decoration: BoxDecoration(
+              color: colorScheme.surface.withOpacity(0.96),
+              borderRadius: BorderRadius.circular(AgoraTokens.r14),
+              border: Border.all(
+                color: AgoraTokens.hairlineOn(context),
+                width: AgoraTokens.hairlineWidth,
+              ),
+            ),
+            child: Row(
+              children: <Widget>[
+                const SizedBox(width: 12),
+                Icon(
+                  Icons.search_rounded,
+                  size: AgoraTokens.icon19,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: searchController,
+                    textAlignVertical: TextAlignVertical.center,
+                    cursorColor: AgoraTokens.accentOn(context),
+                    style: AgoraTokens.localized(
+                      context,
+                      AgoraTokens.body135,
+                    ).copyWith(color: colorScheme.onSurface),
+                    decoration: InputDecoration(
+                      isCollapsed: true,
+                      border: InputBorder.none,
+                      hintText: l10n.nearMeSearchHint,
+                      hintStyle: AgoraTokens.localized(
+                        context,
+                        AgoraTokens.body135,
+                      ).copyWith(color: colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                ),
+                // The one control that can turn distances on, kept inside the
+                // bar so the map itself carries no floating furniture.
+                IconButton(
+                  onPressed: isLocating ? null : onUseCurrentLocation,
+                  tooltip: l10n.useCurrentLocation,
+                  iconSize: AgoraTokens.icon19,
+                  visualDensity: VisualDensity.compact,
+                  icon: isLocating
+                      ? SizedBox(
+                          width: AgoraTokens.icon17,
+                          height: AgoraTokens.icon17,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AgoraTokens.accentOn(context),
+                          ),
+                        )
+                      : Icon(
+                          Icons.my_location_rounded,
+                          color: AgoraTokens.accentOn(context),
+                        ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AgoraTokens.s10),
+          const NearMeCategoryChips(),
+        ],
+      ),
+    );
+  }
+}
+
+/// The ranked sheet (spec 1e: r22 top, handle 40×4).
+class _Sheet extends StatelessWidget {
+  final AsyncValue<List<NearMeStore>> storesAsync;
+  final List<NearMeStore> stores;
+  final String? selectedStoreId;
+  final String? leaderStoreId;
+  final bool hasLocationSignal;
+  final bool hasLeader;
+  final double initialSize;
+  final double minSize;
+  final double maxSize;
+  final ValueChanged<NearMeStore> onTapStore;
+  final VoidCallback onUseCurrentLocation;
+  final VoidCallback onRetry;
+
+  const _Sheet({
+    required this.storesAsync,
+    required this.stores,
+    required this.selectedStoreId,
+    required this.leaderStoreId,
+    required this.hasLocationSignal,
+    required this.hasLeader,
+    required this.initialSize,
+    required this.minSize,
+    required this.maxSize,
+    required this.onTapStore,
+    required this.onUseCurrentLocation,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return DraggableScrollableSheet(
+      initialChildSize: initialSize,
+      minChildSize: minSize,
+      maxChildSize: maxSize,
+      builder: (context, controller) {
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: colorScheme.surface,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AgoraTokens.sheetTopRadius),
+            ),
+            border: Border(
+              top: BorderSide(
+                color: AgoraTokens.hairlineOn(context),
+                width: AgoraTokens.hairlineWidth,
+              ),
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AgoraTokens.sheetTopRadius),
+            ),
+            // One scrollable for the whole sheet, so a drag anywhere on it —
+            // the handle included — moves the sheet.
+            child: CustomScrollView(
+              controller: controller,
+              // Always scrollable, even when the rows do not fill the sheet.
+              // Without this the default physics refuse a drag whenever the
+              // content fits — which with two nearby stores, or an empty or
+              // failed load, would freeze the sheet at its resting height and
+              // take the ranked full-height view away exactly when it is the
+              // only thing left.
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: <Widget>[
+                SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      const _Handle(),
+                      _SheetHeader(
+                        count: stores.length,
+                        hasLocationSignal: hasLocationSignal,
+                        hasLeader: hasLeader,
+                        onUseCurrentLocation: onUseCurrentLocation,
+                      ),
+                      _SelectedActions(store: _selected()),
+                    ],
+                  ),
+                ),
+                ..._bodySlivers(context),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height:
+                        MediaQuery.paddingOf(context).bottom + AgoraTokens.s18,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  NearMeStore? _selected() {
+    if (selectedStoreId == null) return null;
+    for (final store in stores) {
+      if (store.id == selectedStoreId) return store;
+    }
+    return null;
+  }
+
+  List<Widget> _bodySlivers(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    if (stores.isNotEmpty) {
+      return <Widget>[
+        NearMeStoreSliver(
+          stores: stores,
+          selectedStoreId: selectedStoreId,
+          leaderStoreId: leaderStoreId,
+          onTapStore: onTapStore,
+        ),
+      ];
+    }
+
+    final error = storesAsync.error;
+
+    return <Widget>[
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AgoraTokens.mobilePageInset,
+            vertical: AgoraTokens.s18,
+          ),
+          child: storesAsync.isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : error != null
+                  ? ErrorRetryWidget(
+                      message: ErrorMapper.mapFirebaseException(error),
+                      onRetry: onRetry,
+                    )
+                  : Text(
+                      l10n.rankedBoardEmptyBody,
+                      textAlign: TextAlign.center,
+                      style:
+                          AgoraTokens.localized(context, AgoraTokens.body135)
+                              .copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+        ),
+      ),
+    ];
+  }
+}
+
+/// Spec 1e: handle 40×4.
+class _Handle extends StatelessWidget {
+  const _Handle();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AgoraTokens.s10),
+      child: Center(
+        child: Container(
+          width: AgoraTokens.sheetHandleWidth,
+          height: AgoraTokens.bar4,
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(
+                  0.35,
+                ),
+            borderRadius: BorderRadius.circular(AgoraTokens.bar4 / 2),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SheetHeader extends StatelessWidget {
+  final int count;
+  final bool hasLocationSignal;
+  final bool hasLeader;
+  final VoidCallback onUseCurrentLocation;
+
+  const _SheetHeader({
+    required this.count,
+    required this.hasLocationSignal,
+    required this.hasLeader,
+    required this.onUseCurrentLocation,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final isArabic = AgoraTokens.isArabic(context);
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        0,
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s10,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  isArabic
+                      ? l10n.nearMeSheetEyebrow
+                      : l10n.nearMeSheetEyebrow.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AgoraTokens.localized(context, AgoraTokens.eyebrow11)
+                      .copyWith(color: colorScheme.onSurfaceVariant),
+                ),
+              ),
+              const SizedBox(width: AgoraTokens.s10),
+              // Flexible, not bare: at a large text scale the count is the
+              // one box in this row that could push past 320.
+              Flexible(
+                child: Text(
+                  l10n.nearMeStoreCount(count, localeInt(context, count)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AgoraTokens.localized(context, AgoraTokens.label12)
+                      .copyWith(color: colorScheme.onSurfaceVariant),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          if (!hasLocationSignal)
+            // The absence of distance is stated, and the control that fixes it
+            // is right there — rather than a distance being guessed.
+            Row(
+              children: <Widget>[
+                Flexible(
+                  child: Text(
+                    l10n.nearMeNoDistances,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        AgoraTokens.localized(context, AgoraTokens.footnote115)
+                            .copyWith(color: colorScheme.onSurfaceVariant),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: GestureDetector(
+                    onTap: onUseCurrentLocation,
+                    child: Text(
+                      l10n.useCurrentLocation,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          AgoraTokens.localized(context, AgoraTokens.label115)
+                              .copyWith(color: AgoraTokens.accentOn(context)),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          else if (hasLeader)
+            Text(
+              l10n.nearMeLeaderLegend,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AgoraTokens.localized(context, AgoraTokens.footnote115)
+                  .copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What a selected store can do, as one bar at the top of the sheet rather
+/// than a control on every row — 320px of row has no space for a button, and
+/// a per-row action would push the name out.
+class _SelectedActions extends StatelessWidget {
+  final NearMeStore? store;
+
+  const _SelectedActions({required this.store});
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = store;
+    if (selected == null) return const SizedBox.shrink();
+
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        0,
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s10,
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              selected.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AgoraTokens.localized(context, AgoraTokens.title14)
+                  .copyWith(color: colorScheme.onSurface),
+            ),
+          ),
+          const SizedBox(width: AgoraTokens.s10),
+          Flexible(
+            child: TextButton(
+              onPressed: selected.profileId.isEmpty
+                  ? null
+                  : () => openStorefront(context, selected.profileId),
+              style: TextButton.styleFrom(
+                foregroundColor: AgoraTokens.accentOn(context),
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              child: Text(
+                l10n.storeProfile,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AgoraTokens.localized(context, AgoraTokens.label125),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
