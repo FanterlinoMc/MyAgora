@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../ui/WebUI/web_profile.dart';
+import '../ui/pages/User/you_page.dart';
+import '../ui/pages/explore/discover_page.dart';
 import '../ui/pages/product discovery/discovery_page.dart';
-import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
 import '../ui/pages/shopping_feed.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -80,19 +80,35 @@ class _MyTabState extends ConsumerState<MyTab>
               ),
               padding: EdgeInsets.zero,
               controller: tabController,
-              tabs: tabs.map((tab) => _buildTab(tab, size)).toList(),
+              tabs: <Widget>[
+                for (var i = 0; i < tabs.length; i++)
+                  _buildTab(tabs[i], size, showsNotificationBadge: i == 0),
+              ],
             ),
           ),
           Expanded(
             child: TabBarView(
               // physics: const NeverScrollableScrollPhysics(),
               controller: tabController,
+              // Order matches the `tabs` labels above.
+              //
+              // Agora Hub carries the account — screen 2g's YouPage, which is
+              // what "Hub" has always meant here (the spec calls 2g "You —
+              // replaces Agora Hub + Discover menu"). It previously showed
+              // WebProfile.
+              //
+              // Agora Discover carries the live ranking board. It used to get
+              // there via `More()`, but that widget became an alias for
+              // YouPage when 2g landed, which silently put the account page on
+              // this tab and left web with no ranking board at all. Pointing
+              // at DiscoverPage directly removes the indirection that caused
+              // it.
               children: const [
-                WebProfile(),
-                DiscoveryPage(),
-                ShoppingFeed(),
-                NearMePage(),
-                More(),
+                YouPage(), // Agora Hub
+                DiscoveryPage(), // Agora Explore
+                ShoppingFeed(), // Agora Feed
+                NearMePage(), // Agora Nearby
+                DiscoverPage(), // Agora Discover
               ],
             ),
           )
@@ -101,7 +117,13 @@ class _MyTabState extends ConsumerState<MyTab>
     );
   }
 
-  Widget _buildTab(TabItem tab, Size size) {
+  /// [showsNotificationBadge] marks the account tab.
+  ///
+  /// This used to be decided by comparing `tab.label` to the literal "Agora
+  /// Hub", which silently failed for store owners — their tab is labelled
+  /// "Business Hub", so they never saw an unread badge at all. Keyed on
+  /// position now, since it is the first tab either way.
+  Widget _buildTab(TabItem tab, Size size, {bool showsNotificationBadge = false}) {
     final isSmallScreen = size.width < 600;
     final isMediumScreen = size.width >= 600 && size.width < 900;
     final isDesktop = size.width >= 1200;
@@ -127,7 +149,7 @@ class _MyTabState extends ConsumerState<MyTab>
                   color: Theme.of(context).colorScheme.primary,
                 );
 
-                if (tab.label == 'Agora Hub') {
+                if (showsNotificationBadge) {
                   return unreadCountAsync.when(
                     data: (count) => count > 0
                         ? Badge(
