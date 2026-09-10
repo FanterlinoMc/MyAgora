@@ -23,6 +23,12 @@ class AgoraTokens {
   static const double webContentInset = 32;
 
   static const double bottomNavHeight = 64;
+
+  /// Added for screen 2d: "Sheet top 120" — the gap left above a full-height
+  /// modal sheet, so the page behind it stays visible and the sheet reads as
+  /// sitting *over* the store rather than replacing it. It is a maximum, not
+  /// a height: a sheet with less content is shorter.
+  static const double sheetTopInset = 120;
   static const double webTopBarHeight = 64;
 
   /// Max content width on web; the spec calls this the "spine".
@@ -33,6 +39,13 @@ class AgoraTokens {
   static const double webSideColumnMin = 326;
   static const double webSideColumnMax = 436;
 
+  /// Added for screen 3a: that board's split is "flex + 376 fixed, gap 28".
+  /// 376 sits inside the [webSideColumnMin]–[webSideColumnMax] band rather
+  /// than at either end, so it is named rather than derived — the decision
+  /// column carries three stacked panels and the width is what makes a
+  /// three-tile stat row fit across it without wrapping.
+  static const double webSideColumn376 = 376;
+
   /// The spec's mobile grid gap is a range, "2 columns, gap 12–13" (page 2).
   /// [mobileGridGap] is the tight end, used by screen 2b's store grid;
   /// [mobileGridGapMax] is the open end, which screen 1c's search results ask
@@ -42,6 +55,11 @@ class AgoraTokens {
 
   static const double webGridGap = 18;
   static const double webColumnGap = 26;
+
+  /// The open end of the spec's "Column gap 26–28" (page 2). Screen 3a asks
+  /// for it by name; both ends are exposed rather than a midpoint being
+  /// invented, the same way [mobileGridGap] and [mobileGridGapMax] are.
+  static const double webColumnGapMax = 28;
 
   static const int mobileGridColumns = 2;
   static const int webGridColumns = 4;
@@ -175,10 +193,23 @@ class AgoraTokens {
   /// Top radius for bottom sheets (spec: 22–24).
   static const double sheetTopRadius = 22;
 
+  /// Added for screen 2d: the write-review sheet names the open end of that
+  /// range by itself — "Sheet top 120 · r24". Both ends are exposed rather
+  /// than a midpoint being invented, the same way [mobileGridGap] and
+  /// [mobileGridGapMax] are. A sheet that fills most of the screen wears the
+  /// larger corner; a sheet that peeks over a map wears [sheetTopRadius].
+  static const double sheetTopRadiusMax = 24;
+
   /// Added for screen 1e: the drag handle on a bottom sheet is "40×4". The
   /// height is [bar4] and the radius half of it, so the handle reads as the
   /// same lozenge the score bars do.
   static const double sheetHandleWidth = 40;
+
+  /// Added for screen 2d: that sheet's handle is "44×4". Wider than
+  /// [sheetHandleWidth] because this sheet is dismissed rather than dragged
+  /// between detents — the handle is the only exit from a three-step form, so
+  /// it is drawn to be found.
+  static const double sheetHandleWidthWide = 44;
 
   // ── Spacing rhythm ────────────────────────────────────────────────────────
   // The spec's rhythm: 10 · 14 · 16 · 18 · 22 · 26.
@@ -201,6 +232,11 @@ class AgoraTokens {
   /// transcribed sizes step 19 → 21; 20 is the settings-list weight, one notch
   /// under the 21 the tile grid uses, so a row reads as quieter than a tile.
   static const double icon20 = 20;
+
+  /// Added for screen 2d: the rating strip's stars are "18px". One notch under
+  /// the [icon19] the reviews overview uses for its own stars — a summary of a
+  /// rating you already chose is quieter than the rating itself.
+  static const double icon18 = 18;
 
   static const double icon21 = 21;
 
@@ -243,6 +279,13 @@ class AgoraTokens {
   static const double heroFrontageMobile = 172;
   static const double heroFrontageWebMin = 216;
   static const double heroFrontageWebMax = 508;
+
+  /// Added for screen 3a: on desktop the #1 storefront turns on its side and
+  /// the frontage becomes "300 × 216" — a fixed *width* beside the signage
+  /// band rather than a fixed height above it. The height is
+  /// [heroFrontageWebMin]; this is the other axis, which only the horizontal
+  /// composition has.
+  static const double heroFrontageWebWidth = 300;
 
   /// Added for screen 2b: the store profile's cover is "216 h". Kept distinct
   /// from [heroFrontageMobile] even though both are storefront photography —
@@ -343,6 +386,33 @@ class AgoraTokens {
   static const double rankPinPadV = 5;
   static const double rankPinPadH = 9;
 
+  /// Added for screen 2f: the status pill on an order card is "6×11 r999".
+  /// Deliberately not folded into the rank-pin padding above (5×9 / 6×10):
+  /// that badge is painted onto a map pin over photography, this one is a
+  /// word on a card, and the two move independently.
+  static const double statusPillPadV = 6;
+  static const double statusPillPadH = 11;
+
+  /// Added for screen 2f: the order card's progress track is "timeline dots
+  /// 9px · connector 2 h". The connector is the thinnest rule in the system —
+  /// thinner than [hairlineWidth] would look wrong beside a 9px dot, and
+  /// thicker would read as a [bar4] score bar, which means something else.
+  static const double timelineDot = 9;
+  static const double timelineConnector = 2;
+  /// Added for screen 2d: the rating strip that summarises step 1 while you
+  /// type on step 2 is "pad 11/13 r12". Named rather than borrowed from
+  /// [listRowPadMin] / [listRowPadSheet] — those are list rows, and a strip
+  /// that carries one control is not a row in a list. Same reasoning as the
+  /// [rankPinLeaderPadV] pair.
+  static const double reviewRatingStripPadV = 11;
+  static const double reviewRatingStripPadH = 13;
+
+  /// Added for screen 2d: the sheet footer is "Back 104×48 · Next flex 48 h".
+  /// Back is a fixed 104 and Next takes what is left, so the two actions are
+  /// visibly unequal — the same arrangement [dockedSecondaryWidth] gives the
+  /// CTA dock on 1d, at the narrower width a two-word label needs.
+  static const double sheetBackWidth = 104;
+
   /// Added for screen 2i: the onboarding step rail is "100×5". Width is fixed
   /// rather than fluid — it is a step counter, not a loading bar, and a rail
   /// that spans the page reads as progress through a download.
@@ -356,6 +426,11 @@ class AgoraTokens {
   /// the [listRowPadMin]–[listRowPadMax] band rather than at either end — a
   /// row carrying a 52px thumbnail needs more air than the 44px ladder row at
   /// 11, and the sheet has less height to spend than a page at 14.
+  ///
+  /// Screen 3a's desktop ladder is also "13 pad" and reuses this rather than
+  /// declaring a second 13: its 48px thumbnail is the same case the name
+  /// describes — a row whose leading box is larger than the 44 that [listRowPadMin]
+  /// was measured against. A screen wanting a *third* 13 should reuse this too.
   static const double listRowPadSheet = 13;
 
   /// Logo and thumbnail tiles (spec page 3), radius from the r11–r20 scale.
@@ -365,8 +440,33 @@ class AgoraTokens {
 
   /// Added for screen 1e: the map sheet's row thumbnail is "52 r14".
   static const double logoTile52 = 52;
+
+  /// Added for screen 2f: an order card's thumbnail is "thumb 56 r13". It is
+  /// deliberately not [logoTile58] — that one is a *store* mark and this is a
+  /// photograph of the thing that was bought, and the order card's 56 sits
+  /// against a 14/16 header pad that a 58 would push out of rhythm.
+  static const double logoTile56 = 56;
+
+  /// Added for screen 3a: the desktop ladder's thumbnail is "48 r12". Same
+  /// number as [avatar48] and deliberately not that one — an avatar is a
+  /// circular portrait of a person, this is a rounded tile carrying a shop's
+  /// frontage, and the two move independently.
+  static const double logoTile48 = 48;
+
   static const double logoTile58 = 58;
   static const double logoTile76 = 76;
+
+  /// Added for screen 3a: "name col 220" in the desktop ladder. It is a cap,
+  /// not a fixed width — the column shrinks below it on a narrow board and
+  /// simply stops growing past it on a wide one, which is what keeps the
+  /// score and the delta in the same place down the whole ladder.
+  static const double webLadderNameColumn = 220;
+
+  /// Added for screen 3a: "stat tiles pad 11 r12". Named rather than borrowed
+  /// from [reviewRatingStripPadV], which is the same number in a different
+  /// role — that one is a strip carrying a control, this is a tile carrying a
+  /// numeral and its label.
+  static const double statTilePad = 11;
 
   // ── Type ──────────────────────────────────────────────────────────────────
   // Families are resolved by the app theme; these carry size/weight/height
@@ -388,9 +488,22 @@ class AgoraTokens {
   static const TextStyle displayMobile22 =
       TextStyle(fontSize: 22, fontWeight: FontWeight.w900, height: 1.15);
 
+  /// Added for screen 2d: the sheet's question is "24/900". A question asked
+  /// of the reader sits one step above a page title ([displayMobile22]) —
+  /// the sheet has no app bar, so this line is the whole heading.
+  static const TextStyle displayMobile24 =
+      TextStyle(fontSize: 24, fontWeight: FontWeight.w900, height: 1.15);
+
   /// Numerals, weight 900. Used for rank plates and scores.
   static const TextStyle numeral96 =
       TextStyle(fontSize: 96, fontWeight: FontWeight.w900, height: 0.9);
+
+  /// Added for screen 3a: the desktop hero's rank plate is "86/900". The
+  /// mobile plate is [numeral96] against a 172-tall frontage; on desktop the
+  /// frontage is 216 tall but only 300 wide, so the plate steps down to stay
+  /// a number painted on a building rather than one covering it.
+  static const TextStyle numeral86 =
+      TextStyle(fontSize: 86, fontWeight: FontWeight.w900, height: 0.9);
   static const TextStyle numeral52 =
       TextStyle(fontSize: 52, fontWeight: FontWeight.w900, height: 0.95);
   static const TextStyle numeral44 =
@@ -450,6 +563,23 @@ class AgoraTokens {
   static const TextStyle label11 =
       TextStyle(fontSize: 11, fontWeight: FontWeight.w600);
 
+  /// Added for screen 2f: the timeline stage labels are "10.5/500".
+  ///
+  /// The exception to "labels are weight 600" above, and named for its role
+  /// rather than its size so the exception cannot spread by accident: these
+  /// three words sit under three dots and have to read as a scale, not as
+  /// three labels competing with the status pill directly above them.
+  static const TextStyle timelineLabel105 =
+      TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, height: 1.3);
+
+  /// Added for screen 2f: the status pill's word is "11.5/700".
+  ///
+  /// Not interchangeable with [label115], which is the same size at weight
+  /// 600: that one is a label on a surface, this one is the single loudest
+  /// word on the card and the reason the card can be read at a glance.
+  static const TextStyle title115 =
+      TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, height: 1.2);
+
   /// Added for screen 2i: the footnote under a primary action is "11.5/400
   /// centred". [label115] is the same size at weight 600 — a label, not a
   /// sentence — and the two are not interchangeable.
@@ -466,9 +596,22 @@ class AgoraTokens {
 
   /// Arabic sits 2px smaller with tighter leading (spec: Alexandria, −2px,
   /// 1.4–1.5). Apply to any style when the active locale is Arabic.
+  /// Letter-spacing is also cleared, not just reduced.
+  ///
+  /// Arabic is a cursive script: its letters join. Positive tracking pulls
+  /// those joins apart, so a word set with the eyebrow styles' 1.1–1.4
+  /// tracking renders as a row of disconnected letterforms rather than a
+  /// word. The Latin tracking is a Latin-only refinement and has no Arabic
+  /// equivalent, so it is dropped rather than scaled.
+  ///
+  /// This lives here, in the one funnel every localized style passes through,
+  /// because the alternative is remembering it at ~26 screens' worth of call
+  /// sites. Found by the design/orders-list child, which noticed every caps
+  /// eyebrow in the shipped redesign was already rendering this way.
   static TextStyle arabic(TextStyle base) => base.copyWith(
         fontSize: (base.fontSize ?? 14) - 2,
         height: 1.45,
+        letterSpacing: 0,
       );
 
   /// True when the active locale is Arabic, which is what selects the

@@ -95,7 +95,21 @@ Three properties of the real formula are marketable because they are true:
    at the same rating.
 3. **The community decides which reviews matter.** Reviews other shoppers marked
    helpful add up to +0.3. Reputation is weighted by peer validation, not just
-   star count.
+   star count. 🚨 **Not true yet — do not use.** See the warning immediately
+   below.
+
+🚨 **Correction on #3 — the helpfulness term is inert.** All three ranking writers
+read `helpfulCount` from `reviews.likes_count`, a column declared `DEFAULT 0` that
+**nothing has ever written**: helpful reactions land in `review_reactions`,
+thumb-ups in `review_likes`, and no trigger syncs either into it. So
+`helpfulnessBoost = min(0.3, 0 ÷ n) = 0` for every store, and has been since the
+ranking shipped. A third of the formula is currently doing nothing.
+
+Found by the screen-2c agent on 2026-09-10 and verified independently. A migration
+(`20260910_wire_review_helpful.sql`) derives the column from helpful reactions by
+trigger and repairs all three scorers — **but it is not applied yet.** Until you
+confirm it is, the campaign has two live factors, not three: confidence-weighted
+rating and recent activity. Do not claim peer validation moves rank.
 
 **Precision required on #2.** Freshness is a *bounded bonus*, not a decay penalty —
 a store with old reviews doesn't lose points, it just forgoes the boost. Write
@@ -173,7 +187,8 @@ Five main tabs: **Profile · Search · Shopping · Near Me · More.**
 
 **Reviews and trust**
 - Write reviews with title and body; store review overview and full review list.
-- Mark reviews helpful — and helpfulness feeds the store's ranking score.
+- Mark reviews helpful. (Intended to feed the ranking score, but the term is inert
+  until `20260910_wire_review_helpful.sql` is applied — see §3.)
 - Automatic sentiment analysis (English + Arabic, with negation handling) runs on
   review text and contributes a small ±0.05 ranking modifier — see §3.
 
@@ -262,9 +277,10 @@ know their names.**
 ad budget — plus the tools to convert it once it arrives.**
 
 - **A growth loop you can actually influence.** Serve customers well, keep reviews
-  coming, and stay active — rating, recent review activity, and community-marked
-  helpfulness are what move your score. Effort maps to visibility. That is a
-  fundamentally different promise from platforms where reach is an auction.
+  coming, and stay active — rating and recent review activity are what move your
+  score. Effort maps to visibility. That is a fundamentally different promise from
+  platforms where reach is an auction. (Community-marked helpfulness is designed to
+  count too, but that term is inert until the migration in §3 is applied.)
 - **Rankings are per-category.** A great new café competes against cafés, not
   against the whole marketplace.
 - **Size stops helping after about nine reviews.** The confidence factor maxes out
@@ -295,9 +311,9 @@ ad budget — plus the tools to convert it once it arrives.**
 ```
 Shoppers discover a store via the ranking
         ↓
-They order, and leave reviews other shoppers mark helpful
+They order, and leave reviews
         ↓
-The store's score rises — rating, recent activity, and helpfulness
+The store's score rises — rating and recent activity
         ↓
 The store climbs the Top-10, and shoppers see it moving up
         ↓
@@ -319,9 +335,11 @@ other's, which is what makes the loop defensible.
 > For people in Egypt who want to discover local brands worth buying from, MyAgoraz
 > is a marketplace built around a live ranking of stores. Unlike marketplaces where
 > placement is bought, MyAgoraz ranks stores on what their customers actually did —
-> weighting ratings by how many people left them, rewarding recent activity, and
-> counting the reviews the community found helpful — so shoppers can trust an
-> unfamiliar name and merchants can earn their way to the top.
+> weighting ratings by how many people left them and rewarding recent activity — so
+> shoppers can trust an unfamiliar name and merchants can earn their way to the top.
+>
+> *(Add "and counting the reviews the community found helpful" only once
+> `20260910_wire_review_helpful.sql` is applied — see §3.)*
 
 **Category to claim:** not "another marketplace" but *the ranked marketplace* /
 *the local brand leaderboard*.

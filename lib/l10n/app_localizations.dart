@@ -416,6 +416,16 @@ class AppLocalizations {
       'reviewUpdated': 'Your review was updated',
       'youCannotReviewYourOwnStore': 'You cannot review your own store',
       'reviewTooLong': 'Reviews are limited to {max} characters',
+      // Screen 2d. The question the sheet asks on step 2.
+      'reviewQuestionStep2': 'What should other shoppers know?',
+      'reviewTitleHint': 'Great fit, quick delivery',
+      'reviewChangeRating': 'Change',
+      // The ±0.05 is the real bound: SentimentService feeds
+      // RealtimeRankingService.calculateRankingScore a modifier of exactly
+      // +0.05 / 0 / -0.05. The copy states that rather than implying a verdict.
+      'reviewToneNote':
+          'At least 5 characters. Wording is read for tone in English and '
+              'Arabic, and nudges the store\'s score by up to ±0.05.',
       'likePost': 'Like',
       'unlikePost': 'Unlike',
       'sharePost': 'Share',
@@ -727,6 +737,42 @@ class AppLocalizations {
       'rankedSearchTooltip': 'Search stores',
       'rankedFiltersTooltip': 'Sort and filters',
       'rankedKmAway': '{km} km',
+      // Screen 3a — Ranked, desktop.
+      'rankedSilverTier': 'Silver tier',
+      'rankedReviewsTileLabel': 'reviews',
+      'rankedActivityBonus': 'activity bonus',
+      'rankedHelpfulBonus': 'helpful bonus',
+      'rankedOpenStore': 'Open store',
+      'rankedReviewsAction': 'Reviews',
+      'rankedSeeAll': 'See all {count}',
+      'rankedShowTop': 'Show top {count}',
+      'rankedSortLabel': 'Sort: {value}',
+      'rankedSortPopularity': 'Popularity',
+      'rankedSortRating': 'Rating',
+      'rankedSortNewest': 'Newest',
+      'rankedSortNearest': 'Nearest',
+      'rankedServiceAll': 'All services',
+      'rankedServiceDelivery': 'Delivery',
+      'rankedServiceInStore': 'In-store',
+      'rankedMovingNow': 'Moving now',
+      // Deliberately not "last hour": `rankDelta` is measured against the
+      // previous emission of this stream, so the only window it can honestly
+      // name is the last update.
+      'rankedMovingNowWindow': 'on the last update',
+      'rankedClimbing': 'climbing',
+      'rankedSliding': 'sliding',
+      'rankedRankedTileLabel': 'ranked',
+      'rankedNothingMovedBody':
+          'No store changed position on the last update. A held board is the ordinary state, not a stalled one.',
+      'rankedRankHash': '#{rank}',
+      'rankedEarnsTitle': 'How a store earns its place',
+      'rankedEarnsRating':
+          "Rating counts more as reviews accumulate — full weight lands around nine reviews, so one glowing review can't buy the top spot.",
+      'rankedEarnsActivity':
+          'Recent activity adds up to +0.20. Old reviews never expire — a quiet store just forgoes the bonus.',
+      'rankedEarnsHelpful':
+          'Reviews other shoppers mark helpful add up to +0.30.',
+      'rankedThisMonth': 'This month',
       // Screen 1e — Near me, map-first.
       'nearMeSearchHint': 'Search stores near you',
       'nearMeSheetEyebrow': 'Stores by rank',
@@ -912,6 +958,78 @@ class AppLocalizations {
           'Your cart could not be loaded. Try again — nothing has been ordered.',
       'checkoutOrderPlacedBody': 'Order {number} is with the store.',
       'checkoutOrderPlacedBodyNoNumber': 'Your order is with the store.',
+      // ── Screen 2f, Orders ─────────────────────────────────────────────
+      'ordersTabActive': 'Active',
+      'ordersTabCompleted': 'Completed',
+      'ordersStatusPreparing': 'Preparing',
+      'ordersStatusOnTheWay': 'On the way',
+      'ordersStagePlaced': 'Placed',
+      'ordersStagePickedUp': 'Picked up',
+      'ordersItemsOne': '1 item',
+      'ordersItemsMany': '{count} items',
+      'ordersActiveEmptyTitle': 'No orders on the way',
+      'ordersActiveEmptyBody':
+          'An order you place shows its progress here until it arrives.',
+      'ordersCompletedEmptyTitle': 'Nothing finished yet',
+      'ordersCompletedEmptyBody':
+          'Delivered and cancelled orders stay here, with what you paid.',
+      'ordersDetailsTitle': 'Order details',
+      'ordersReferenceLabel': 'Order reference',
+      'ordersPaymentLabel': 'Payment',
+      'ordersNoTimelineForCancelled': 'This order was cancelled.',
+      // Screen 2h — Business dashboard. The score formula as a growth tool.
+      'dashboardModeEyebrow': 'Business mode',
+      'dashboardSwitchToShopping': 'Switch to shopping',
+      'dashboardYourStore': 'Your store',
+      'dashboardRankEyebrow': 'Your rank',
+      'dashboardRankedIn': 'in {category}',
+      'dashboardRankedOverall': 'overall',
+      'dashboardScoreEyebrow': 'Score',
+      'dashboardOutOfFive': 'of 5.0',
+      'dashboardOrdersEyebrow': 'Orders',
+      'dashboardToday': 'today',
+      'dashboardClimbTitle': 'How to climb from #{rank}',
+      'dashboardClimbTitleUnranked': 'How ranking works',
+      'dashboardRatingWeightTerm': 'Rating weight',
+      'dashboardRatingWeightNote':
+          'Your {score} carries only part of its weight until nine reviews — {count} to go.',
+      'dashboardFreshnessTerm': 'Recent-activity bonus',
+      'dashboardHelpfulnessTerm': 'Helpful-review bonus',
+      'dashboardOfWord': 'of',
+      'dashboardOfCap': '{value} of {cap}',
+      'dashboardGainRatingWeight':
+          'Your biggest remaining gain is reviews. Nine is where a rating carries its full weight in the ranking, and you need {count} more.',
+      'dashboardGainHelpfulness':
+          'Your biggest remaining gain is reviews other shoppers mark helpful. Volume alone will not help — rating weight is already maxed at {count} reviews.',
+      'dashboardGainFreshness':
+          'Your biggest remaining gain is a review written recently. Volume alone will not help — rating weight is already maxed at {count} reviews.',
+      'dashboardGainNone':
+          'Every bonus in the formula is at its ceiling. From here the score moves only on a higher average rating.',
+      'dashboardNoReviewsBody':
+          'Nothing has been measured yet. Ranking starts with reviews, and nine is where a rating carries its full weight — that is the whole distance to competing.',
+      'dashboardRunTheStore': 'Run the store',
+      'dashboardAddProduct': 'Add product',
+      'dashboardNewPost': 'New post',
+      'dashboardAnalytics': 'Analytics',
+      'dashboardEditProfile': 'Edit profile',
+      'dashboardTables': 'Tables',
+      'dashboardOpenOrders': '{count} still open',
+      'dashboardUnavailableTitle': 'Could not load your store',
+      'dashboardUnavailableBody':
+          'Retry and we will fetch it again. Nothing has been changed.',
+
+      // Screen 2c — Reviews (score anatomy, mentions, helpful).
+      'reviewHelpfulAction': 'Helpful',
+      'reviewHelpfulLiftsRank':
+          "Helpful votes lift this store's rank, up to +0.30",
+      'reviewsInLastThirtyDays': '{count} in the last 30 days',
+      'reviewsFreshnessBonusEarned': 'freshness bonus earned',
+      'reviewsBeTheFirst': 'Be the first to share your experience',
+      'reviewsSortMostHelpful': 'Most helpful',
+      'reviewsSortLowestRated': 'Lowest rated',
+      'reviewsSortTooltip': 'Sort reviews',
+      'reviewsStarBreakdown': '{stars} stars, {count} reviews',
+      'reviewsMentionedIn': 'Mentioned in {count} reviews: {phrase}',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بك في MyAgoraz',
@@ -1175,8 +1293,7 @@ class AppLocalizations {
       'shopThisPost': 'تسوّق من هذا المنشور',
       'followingFeedEmpty':
           'تابع متجرًا لتظهر منشوراته هنا. المتابعة ليست كالحفظ في المفضلة.',
-      'followingFeedSignedOut':
-          'سجّل الدخول لمتابعة المتاجر وملء هذا التبويب.',
+      'followingFeedSignedOut': 'سجّل الدخول لمتابعة المتاجر وملء هذا التبويب.',
       'captionMore': 'المزيد',
       'captionLess': 'أقل',
       // 'preview' was missing from the Arabic map, so it rendered empty.
@@ -1195,6 +1312,13 @@ class AppLocalizations {
       'reviewUpdated': 'تم تحديث تقييمك',
       'youCannotReviewYourOwnStore': 'لا يمكنك تقييم متجرك الخاص',
       'reviewTooLong': 'الحد الأقصى للتقييم {max} حرف',
+      // Screen 2d.
+      'reviewQuestionStep2': 'ما الذي يهمّ المتسوقين الآخرين معرفته؟',
+      'reviewTitleHint': 'مقاس مضبوط وتوصيل سريع',
+      'reviewChangeRating': 'تغيير',
+      'reviewToneNote':
+          'خمسة أحرف على الأقل. تُقرأ صياغة الكلام لمعرفة نبرته بالعربية '
+              'والإنجليزية، وتحرّك تقييم المتجر بمقدار ±0.05 كحد أقصى.',
       'navRanked': 'الترتيب',
       'navFeed': 'المنشورات',
       'navNearMe': 'بالقرب مني',
@@ -1668,6 +1792,39 @@ class AppLocalizations {
       'rankedSearchTooltip': 'البحث عن المتاجر',
       'rankedFiltersTooltip': 'الترتيب والتصفية',
       'rankedKmAway': '{km} كم',
+      // Screen 3a — Ranked, desktop.
+      'rankedSilverTier': 'الفئة الفضية',
+      'rankedReviewsTileLabel': 'تقييم',
+      'rankedActivityBonus': 'مكافأة النشاط',
+      'rankedHelpfulBonus': 'مكافأة الإفادة',
+      'rankedOpenStore': 'افتح المتجر',
+      'rankedReviewsAction': 'التقييمات',
+      'rankedSeeAll': 'عرض الكل {count}',
+      'rankedShowTop': 'عرض أفضل {count}',
+      'rankedSortLabel': 'الترتيب: {value}',
+      'rankedSortPopularity': 'الأكثر رواجًا',
+      'rankedSortRating': 'التقييم',
+      'rankedSortNewest': 'الأحدث',
+      'rankedSortNearest': 'الأقرب',
+      'rankedServiceAll': 'كل الخدمات',
+      'rankedServiceDelivery': 'التوصيل',
+      'rankedServiceInStore': 'في المتجر',
+      'rankedMovingNow': 'يتحرك الآن',
+      'rankedMovingNowWindow': 'في آخر تحديث',
+      'rankedClimbing': 'يصعد',
+      'rankedSliding': 'يهبط',
+      'rankedRankedTileLabel': 'مُرتَّب',
+      'rankedNothingMovedBody':
+          'لم يغيّر أي متجر مركزه في آخر تحديث. ثبات اللوحة هو الحالة المعتادة، لا حالة تعطل.',
+      'rankedRankHash': '#{rank}',
+      'rankedEarnsTitle': 'كيف يكسب المتجر مركزه',
+      'rankedEarnsRating':
+          'يزداد وزن التقييم كلما تراكمت المراجعات — ويكتمل وزنه عند تسع مراجعات تقريبًا، فلا تشتري مراجعة واحدة متحمسة مركز الصدارة.',
+      'rankedEarnsActivity':
+          'يضيف النشاط الحديث ما يصل إلى ‎+0.20‎. المراجعات القديمة لا تنتهي صلاحيتها أبدًا — المتجر الهادئ يتنازل عن المكافأة فقط.',
+      'rankedEarnsHelpful':
+          'المراجعات التي يصفها المتسوقون بأنها مفيدة تضيف ما يصل إلى ‎+0.30‎.',
+      'rankedThisMonth': 'هذا الشهر',
       // Screen 1e — Near me, map-first.
       'nearMeSearchHint': 'ابحث عن متاجر قريبة منك',
       'nearMeSheetEyebrow': 'المتاجر حسب الترتيب',
@@ -1750,8 +1907,7 @@ class AppLocalizations {
       'searchAddToCartFailed': 'تعذرت إضافة هذا المنتج إلى السلة الآن.',
       'searchAddToCartPending': 'جارٍ التحقق من جلستك…',
       'storeProfileMissingTitle': 'هذا المتجر غير متاح',
-      'storeProfileMissingBody':
-          'قد يكون الرابط قديماً، أو تمت إزالة المتجر.',
+      'storeProfileMissingBody': 'قد يكون الرابط قديماً، أو تمت إزالة المتجر.',
       // شاشة 1d — تفاصيل المنتج (الصورة، السعر، ترتيب المتجر، شريط الإجراءات).
       'productReviewsTile': 'المراجعات',
       'productFromYou': 'من موقعك',
@@ -1827,6 +1983,81 @@ class AppLocalizations {
           'تعذّر تحميل سلتك. أعد المحاولة — لم يتم طلب أي شيء.',
       'checkoutOrderPlacedBody': 'الطلب {number} وصل إلى المتجر.',
       'checkoutOrderPlacedBodyNoNumber': 'وصل طلبك إلى المتجر.',
+      // ── Screen 2f, Orders ─────────────────────────────────────────────
+      'ordersTabActive': 'نشطة',
+      'ordersTabCompleted': 'مكتملة',
+      'ordersStatusPreparing': 'قيد التحضير',
+      'ordersStatusOnTheWay': 'في الطريق',
+      'ordersStagePlaced': 'تم الطلب',
+      'ordersStagePickedUp': 'تم الاستلام',
+      'ordersItemsOne': 'عنصر واحد',
+      'ordersItemsMany': '{count} عناصر',
+      'ordersActiveEmptyTitle': 'لا توجد طلبات في الطريق',
+      'ordersActiveEmptyBody': 'يظهر هنا تقدّم أي طلب تقوم به حتى يصل إليك.',
+      'ordersCompletedEmptyTitle': 'لم يكتمل أي طلب بعد',
+      'ordersCompletedEmptyBody':
+          'تبقى الطلبات التي وصلت والتي أُلغيت هنا، مع ما دفعته.',
+      'ordersDetailsTitle': 'تفاصيل الطلب',
+      'ordersReferenceLabel': 'رقم الطلب',
+      'ordersPaymentLabel': 'الدفع',
+      'ordersNoTimelineForCancelled': 'تم إلغاء هذا الطلب.',
+      // الشاشة 2h — لوحة تحكم المتجر.
+      'dashboardModeEyebrow': 'وضع الأعمال',
+      'dashboardSwitchToShopping': 'العودة إلى التسوق',
+      'dashboardYourStore': 'متجرك',
+      'dashboardRankEyebrow': 'ترتيبك',
+      'dashboardRankedIn': 'في {category}',
+      'dashboardRankedOverall': 'إجمالاً',
+      'dashboardScoreEyebrow': 'التقييم',
+      'dashboardOutOfFive': 'من 5.0',
+      'dashboardOrdersEyebrow': 'الطلبات',
+      'dashboardToday': 'اليوم',
+      'dashboardClimbTitle': 'كيف ترتقي من #{rank}',
+      'dashboardClimbTitleUnranked': 'كيف يعمل الترتيب',
+      'dashboardRatingWeightTerm': 'وزن التقييم',
+      'dashboardRatingWeightNote':
+          'تقييمك {score} يُحتسب بجزء من وزنه حتى تسع مراجعات — بقيت {count}.',
+      'dashboardFreshnessTerm': 'مكافأة النشاط الحديث',
+      'dashboardHelpfulnessTerm': 'مكافأة المراجعات المفيدة',
+      'dashboardOfWord': 'من',
+      'dashboardOfCap': '{value} من {cap}',
+      'dashboardGainRatingWeight':
+          'أكبر مكسب متبقٍ لك هو المراجعات. عند تسع مراجعات يحمل التقييم وزنه الكامل في الترتيب، وتحتاج {count} أخرى.',
+      'dashboardGainHelpfulness':
+          'أكبر مكسب متبقٍ لك هو مراجعات يصفها المتسوقون بأنها مفيدة. العدد وحده لن يفيد — وزن التقييم بلغ حده الأقصى عند {count} مراجعة.',
+      'dashboardGainFreshness':
+          'أكبر مكسب متبقٍ لك هو مراجعة مكتوبة حديثاً. العدد وحده لن يفيد — وزن التقييم بلغ حده الأقصى عند {count} مراجعة.',
+      'dashboardGainNone':
+          'كل مكافآت المعادلة بلغت سقفها. من هنا لا يتحرك التقييم إلا بمتوسط تقييم أعلى.',
+      'dashboardNoReviewsBody':
+          'لم يُقَس شيء بعد. يبدأ الترتيب بالمراجعات، وعند تسع مراجعات يحمل التقييم وزنه الكامل — تلك هي المسافة كلها إلى المنافسة.',
+      'dashboardRunTheStore': 'إدارة المتجر',
+      'dashboardAddProduct': 'إضافة منتج',
+      'dashboardNewPost': 'منشور جديد',
+      'dashboardAnalytics': 'التحليلات',
+      'dashboardEditProfile': 'تعديل الملف',
+      'dashboardTables': 'الطاولات',
+      'dashboardOpenOrders': '{count} قيد التنفيذ',
+      'dashboardUnavailableTitle': 'تعذر تحميل متجرك',
+      'dashboardUnavailableBody':
+          'أعد المحاولة وسنجلبه مرة أخرى. لم يتغير أي شيء.',
+
+      // شاشة 2c — التقييمات (تشريح الدرجة، ما يذكره الناس، «مفيد»).
+      'reviewHelpfulAction': 'مفيد',
+      // The signed number is wrapped in LEFT-TO-RIGHT MARKs (U+200E). Without
+      // them the '+' is a bidi-neutral character at the end of an RTL run and
+      // renders on the wrong side of the digits — "0.30+" instead of "+0.30",
+      // which reads as a different claim.
+      'reviewHelpfulLiftsRank':
+          'أصوات «مفيد» ترفع ترتيب هذا المتجر، حتى ‎+0.30‎',
+      'reviewsInLastThirtyDays': '{count} خلال آخر 30 يوماً',
+      'reviewsFreshnessBonusEarned': 'مكافأة الحداثة مستحقة',
+      'reviewsBeTheFirst': 'كن أول من يشارك تجربته',
+      'reviewsSortMostHelpful': 'الأكثر فائدة',
+      'reviewsSortLowestRated': 'الأقل تقييماً',
+      'reviewsSortTooltip': 'ترتيب التقييمات',
+      'reviewsStarBreakdown': '{stars} نجوم، {count} تقييم',
+      'reviewsMentionedIn': 'ورد في {count} تقييم: {phrase}',
     }
   };
 
@@ -2128,6 +2359,10 @@ class AppLocalizations {
       _translate('ratingStarsLabel').replaceAll('{count}', '$count');
   String reviewTooLong(int max) =>
       _translate('reviewTooLong').replaceAll('{max}', '$max');
+  String get reviewQuestionStep2 => _translate('reviewQuestionStep2');
+  String get reviewTitleHint => _translate('reviewTitleHint');
+  String get reviewChangeRating => _translate('reviewChangeRating');
+  String get reviewToneNote => _translate('reviewToneNote');
   String get navRanked => _translate('navRanked');
   String get navFeed => _translate('navFeed');
   String get navNearMe => _translate('navNearMe');
@@ -2715,6 +2950,44 @@ class AppLocalizations {
   String get rankedSearchTooltip => _translate('rankedSearchTooltip');
   String get rankedFiltersTooltip => _translate('rankedFiltersTooltip');
 
+  // Screen 3a — Ranked, desktop.
+  String get rankedSilverTier => _translate('rankedSilverTier');
+  String get rankedReviewsTileLabel => _translate('rankedReviewsTileLabel');
+  String get rankedActivityBonus => _translate('rankedActivityBonus');
+  String get rankedHelpfulBonus => _translate('rankedHelpfulBonus');
+  String get rankedOpenStore => _translate('rankedOpenStore');
+  String get rankedReviewsAction => _translate('rankedReviewsAction');
+  String get rankedSortPopularity => _translate('rankedSortPopularity');
+  String get rankedSortRating => _translate('rankedSortRating');
+  String get rankedSortNewest => _translate('rankedSortNewest');
+  String get rankedSortNearest => _translate('rankedSortNearest');
+  String get rankedServiceAll => _translate('rankedServiceAll');
+  String get rankedServiceDelivery => _translate('rankedServiceDelivery');
+  String get rankedServiceInStore => _translate('rankedServiceInStore');
+  String get rankedMovingNow => _translate('rankedMovingNow');
+  String get rankedMovingNowWindow => _translate('rankedMovingNowWindow');
+  String get rankedClimbing => _translate('rankedClimbing');
+  String get rankedSliding => _translate('rankedSliding');
+  String get rankedRankedTileLabel => _translate('rankedRankedTileLabel');
+  String get rankedNothingMovedBody => _translate('rankedNothingMovedBody');
+  String get rankedEarnsTitle => _translate('rankedEarnsTitle');
+  String get rankedEarnsRating => _translate('rankedEarnsRating');
+  String get rankedEarnsActivity => _translate('rankedEarnsActivity');
+  String get rankedEarnsHelpful => _translate('rankedEarnsHelpful');
+  String get rankedThisMonth => _translate('rankedThisMonth');
+
+  String rankedSeeAll(String count) =>
+      _translate('rankedSeeAll').replaceAll('{count}', count);
+
+  String rankedShowTop(String count) =>
+      _translate('rankedShowTop').replaceAll('{count}', count);
+
+  String rankedSortLabel(String value) =>
+      _translate('rankedSortLabel').replaceAll('{value}', value);
+
+  String rankedRankHash(String rank) =>
+      _translate('rankedRankHash').replaceAll('{rank}', rank);
+
   // Screen 2i — onboarding, role selection.
   String get roleWhichSideTitle => _translate('roleWhichSideTitle');
   String get roleSwitchLaterBody => _translate('roleSwitchLaterBody');
@@ -2808,6 +3081,7 @@ class AppLocalizations {
   String searchClearFilter(String filter) =>
       _translate('searchClearFilter').replaceAll('{filter}', filter);
   String get searchPromotedEyebrow => _translate('searchPromotedEyebrow');
+
   /// The rank numeral is *not* part of this string. It is a plate — Western
   /// digits at weight 900 in both languages — and embedding "#1" inside an
   /// Arabic sentence hands its placement to the bidi algorithm. The caller
@@ -2827,8 +3101,7 @@ class AppLocalizations {
         .replaceAll('{count}', formattedCount);
   }
 
-  String get searchStoreMatchedByName =>
-      _translate('searchStoreMatchedByName');
+  String get searchStoreMatchedByName => _translate('searchStoreMatchedByName');
   String get searchStoreUnranked => _translate('searchStoreUnranked');
   String get searchNoProductsTitle => _translate('searchNoProductsTitle');
   String get searchNoProductsBody => _translate('searchNoProductsBody');
@@ -2836,8 +3109,7 @@ class AppLocalizations {
   String get searchNoStoresBody => _translate('searchNoStoresBody');
   String get searchNothingTitle => _translate('searchNothingTitle');
   String get searchNothingBody => _translate('searchNothingBody');
-  String get searchResultsUnavailable =>
-      _translate('searchResultsUnavailable');
+  String get searchResultsUnavailable => _translate('searchResultsUnavailable');
   String get searchAddToCartFailed => _translate('searchAddToCartFailed');
   String get searchAddToCartPending => _translate('searchAddToCartPending');
 
@@ -2879,6 +3151,68 @@ class AppLocalizations {
   String get youSignOutConfirmBody => _translate('youSignOutConfirmBody');
   String get youLoadFailedTitle => _translate('youLoadFailedTitle');
   String get youLoadFailedBody => _translate('youLoadFailedBody');
+
+  // ── Screen 2h — Business dashboard ────────────────────────────────────────
+
+  String get dashboardModeEyebrow => _translate('dashboardModeEyebrow');
+  String get dashboardSwitchToShopping =>
+      _translate('dashboardSwitchToShopping');
+  String get dashboardYourStore => _translate('dashboardYourStore');
+  String get dashboardRankEyebrow => _translate('dashboardRankEyebrow');
+  String get dashboardRankedOverall => _translate('dashboardRankedOverall');
+  String get dashboardScoreEyebrow => _translate('dashboardScoreEyebrow');
+  String get dashboardOutOfFive => _translate('dashboardOutOfFive');
+  String get dashboardOrdersEyebrow => _translate('dashboardOrdersEyebrow');
+  String get dashboardToday => _translate('dashboardToday');
+  String get dashboardClimbTitleUnranked =>
+      _translate('dashboardClimbTitleUnranked');
+  String get dashboardRatingWeightTerm =>
+      _translate('dashboardRatingWeightTerm');
+  String get dashboardFreshnessTerm => _translate('dashboardFreshnessTerm');
+  String get dashboardHelpfulnessTerm => _translate('dashboardHelpfulnessTerm');
+  String get dashboardOfWord => _translate('dashboardOfWord');
+  String get dashboardGainNone => _translate('dashboardGainNone');
+  String get dashboardNoReviewsBody => _translate('dashboardNoReviewsBody');
+  String get dashboardRunTheStore => _translate('dashboardRunTheStore');
+  String get dashboardAddProduct => _translate('dashboardAddProduct');
+  String get dashboardNewPost => _translate('dashboardNewPost');
+  String get dashboardAnalytics => _translate('dashboardAnalytics');
+  String get dashboardEditProfile => _translate('dashboardEditProfile');
+  String get dashboardTables => _translate('dashboardTables');
+  String get dashboardUnavailableTitle =>
+      _translate('dashboardUnavailableTitle');
+  String get dashboardUnavailableBody => _translate('dashboardUnavailableBody');
+
+  String dashboardRankedIn(String category) =>
+      _translate('dashboardRankedIn').replaceAll('{category}', category);
+
+  /// [rank] arrives already formatted in Western digits — the spec keeps every
+  /// rank numeral Latin in both languages, so this must not re-format it.
+  String dashboardClimbTitle(String rank) =>
+      _translate('dashboardClimbTitle').replaceAll('{rank}', rank);
+
+  /// [count] follows the locale's digits (it reads as prose); [score] does not
+  /// (it is the same numeral the SCORE tile shows).
+  String dashboardRatingWeightNote(String count, String score) =>
+      _translate('dashboardRatingWeightNote')
+          .replaceAll('{count}', count)
+          .replaceAll('{score}', score);
+
+  /// The bonus and its ceiling, spelled out for assistive technology — the
+  /// visual form is a numeral, a word and a numeral in three different styles.
+  String dashboardOfCap(String value, String cap) => _translate('dashboardOfCap')
+      .replaceAll('{value}', value)
+      .replaceAll('{cap}', cap);
+
+  String dashboardGainRatingWeight(String count) =>
+      _translate('dashboardGainRatingWeight').replaceAll('{count}', count);
+  String dashboardGainHelpfulness(String count) =>
+      _translate('dashboardGainHelpfulness').replaceAll('{count}', count);
+  String dashboardGainFreshness(String count) =>
+      _translate('dashboardGainFreshness').replaceAll('{count}', count);
+
+  String dashboardOpenOrders(String count) =>
+      _translate('dashboardOpenOrders').replaceAll('{count}', count);
 
   /// The four tile subtitles. Each carries an explicit zero, one and many
   /// form: this file has no plural machinery, and "1 items" is the kind of
@@ -2923,6 +3257,41 @@ class AppLocalizations {
         many: _translate('youChatsMany'),
       );
 
+  // ── Screen 2f, Orders ───────────────────────────────────────────────────
+
+  /// Already in both maps — the getter was the missing third edit, which is
+  /// the bug AGENT_BRIEF §6 exists to stop. `orders.status` defaults to
+  /// `'pending'` in the schema, so screen 2f needs to be able to say it.
+  String get pending => _translate('pending');
+
+  String get ordersTabActive => _translate('ordersTabActive');
+  String get ordersTabCompleted => _translate('ordersTabCompleted');
+  String get ordersStatusPreparing => _translate('ordersStatusPreparing');
+  String get ordersStatusOnTheWay => _translate('ordersStatusOnTheWay');
+  String get ordersStagePlaced => _translate('ordersStagePlaced');
+  String get ordersStagePickedUp => _translate('ordersStagePickedUp');
+  String get ordersActiveEmptyTitle => _translate('ordersActiveEmptyTitle');
+  String get ordersActiveEmptyBody => _translate('ordersActiveEmptyBody');
+  String get ordersCompletedEmptyTitle =>
+      _translate('ordersCompletedEmptyTitle');
+  String get ordersCompletedEmptyBody => _translate('ordersCompletedEmptyBody');
+  String get ordersDetailsTitle => _translate('ordersDetailsTitle');
+  String get ordersReferenceLabel => _translate('ordersReferenceLabel');
+  String get ordersPaymentLabel => _translate('ordersPaymentLabel');
+  String get ordersNoTimelineForCancelled =>
+      _translate('ordersNoTimelineForCancelled');
+
+  /// "2 items" under a store's name on an order card.
+  ///
+  /// No zero form: an order with no items is not an order, and the card drops
+  /// the clause instead of saying "0 items" — see `orders_data.dart`. The two
+  /// keys are spelled out for the same reason the 2g counts are: a key built
+  /// by interpolation is invisible to the grep that checks each string appears
+  /// three times.
+  String ordersItemsCount(int count, String formattedCount) => count == 1
+      ? _translate('ordersItemsOne')
+      : _translate('ordersItemsMany').replaceAll('{count}', formattedCount);
+
   String _countForm(
     int count,
     String formattedCount, {
@@ -2936,11 +3305,10 @@ class AppLocalizations {
   }
 
   /// "6 reviews" / "One review" — the subject of [youReviewsImpact].
-  String youReviewsWritten(int count, String formattedCount) =>
-      count == 1
-          ? _translate('youReviewsOneWritten')
-          : _translate('youReviewsManyWritten')
-              .replaceAll('{count}', formattedCount);
+  String youReviewsWritten(int count, String formattedCount) => count == 1
+      ? _translate('youReviewsOneWritten')
+      : _translate('youReviewsManyWritten')
+          .replaceAll('{count}', formattedCount);
 
   /// What those reviews did. The helpful clause is dropped rather than
   /// rendered as a zero: "0 shoppers found them helpful" reads as a verdict on
@@ -3014,6 +3382,34 @@ class AppLocalizations {
   String checkoutOrderPlacedBody(String orderNumber) =>
       _translate('checkoutOrderPlacedBody')
           .replaceAll('{number}', orderNumber);
+  // ── Screen 2c — Reviews ───────────────────────────────────────────────────
+
+  String get reviewHelpfulAction => _translate('reviewHelpfulAction');
+  String get reviewHelpfulLiftsRank => _translate('reviewHelpfulLiftsRank');
+  String get reviewsFreshnessBonusEarned =>
+      _translate('reviewsFreshnessBonusEarned');
+  String get reviewsBeTheFirst => _translate('reviewsBeTheFirst');
+  String get reviewsSortMostHelpful => _translate('reviewsSortMostHelpful');
+  String get reviewsSortLowestRated => _translate('reviewsSortLowestRated');
+  String get reviewsSortTooltip => _translate('reviewsSortTooltip');
+
+  /// The ranking's freshness window. [formattedCount] follows the locale's
+  /// digits — it is prose, not a rank numeral.
+  String reviewsInLastThirtyDays(String formattedCount) =>
+      _translate('reviewsInLastThirtyDays')
+          .replaceAll('{count}', formattedCount);
+
+  /// Spoken for a breakdown bar, whose visual form is terser than its claim.
+  String reviewsStarBreakdown(String stars, String formattedCount) =>
+      _translate('reviewsStarBreakdown')
+          .replaceAll('{stars}', stars)
+          .replaceAll('{count}', formattedCount);
+
+  /// Spoken for a mention chip, which otherwise reads as two loose numbers.
+  String reviewsMentionedIn(String phrase, String formattedCount) =>
+      _translate('reviewsMentionedIn')
+          .replaceAll('{phrase}', phrase)
+          .replaceAll('{count}', formattedCount);
 }
 
 class _AppLocalizationsDelegate

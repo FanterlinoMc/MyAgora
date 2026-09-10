@@ -15,7 +15,6 @@ class StoreReviewsWidget extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final reviewsAsync = ref.watch(storeReviewsProvider(storeId));
     final user = FirebaseAuth.instance.currentUser;
-    final isOwner = user?.uid == storeId;
     final l = AppLocalizations.of(context)!;
 
     return Column(
@@ -25,17 +24,19 @@ class StoreReviewsWidget extends ConsumerWidget {
         const SizedBox(height: 12),
         reviewsAsync.when(
           data: (reviews) {
-            if (reviews.isEmpty)
-              return Center(child: Text(l.noReviewsYet));
+            if (reviews.isEmpty) return Center(child: Text(l.noReviewsYet));
             return ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: reviews.length,
               separatorBuilder: (_, __) => const Divider(height: 1),
+              // `isStoreOwner` is gone: it gated an "Edit" button that called
+              // `ReviewActionNotifier.editReview`, whose body is an empty
+              // `try`. Editing now happens in the write sheet, which really
+              // updates the row.
               itemBuilder: (context, i) => ReviewItem(
                 storeId: storeId,
                 review: reviews[i],
-                isStoreOwner: isOwner,
               ),
             );
           },
