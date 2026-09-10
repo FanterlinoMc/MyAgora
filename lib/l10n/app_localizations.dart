@@ -943,6 +943,43 @@ class AppLocalizations {
           'No store matching this search carries a rank yet.',
       'searchQueryHeading': '“{query}”',
       'searchAllResultsHeading': 'All results',
+      // Screen 2e — cart & checkout.
+      //
+      // `userNotAuthenticated` and `orderPlacedSuccessfully` are not new. They
+      // shipped with an Arabic entry and a getter and no English one, so
+      // `_translate` has been returning '' to every English reader since — the
+      // exact bug the brief warns about, on the screen where money changes
+      // hands. Both are used by `ui/checkout/checkout.dart`.
+      'userNotAuthenticated': 'You are not signed in',
+      'orderPlacedSuccessfully': 'Order placed',
+      'checkoutItemsNone': 'No items',
+      'checkoutItemsOne': '1 item',
+      'checkoutItemsMany': '{count} items',
+      'checkoutLineDelivery': 'delivery',
+      'checkoutLinePickup': 'in-store pickup',
+      'checkoutLineQuantity': '× {count}',
+      'checkoutStepContact': 'Contact',
+      'checkoutStepPayment': 'Payment',
+      'checkoutAddressHint': 'Street, building, floor',
+      'checkoutFeeByDistance': 'Delivery fee, by distance',
+      'checkoutFeeStraightLine': '{km} km, straight line',
+      'checkoutFeeNeedsAddress':
+          'Add your address and delivery is priced by distance.',
+      'checkoutFeeNoStoreLocation':
+          'This store has no location on file, so delivery cannot be priced.',
+      'checkoutFeePending': 'Not priced yet',
+      'checkoutCashOnly': 'Cash on delivery — the only method live today',
+      'checkoutSubtotal': 'Subtotal',
+      'checkoutTotalNotFinal': 'Not final until delivery is priced.',
+      'checkoutCourierNote':
+          'You pay the courier in cash on arrival. The order the store receives records the items; delivery is settled at the door.',
+      'checkoutPlaceOrder': 'Place order',
+      'checkoutEmptyTitle': 'Nothing to check out',
+      'checkoutEmptyBody': 'Add something to your cart and it appears here.',
+      'checkoutLoadFailedBody':
+          'Your cart could not be loaded. Try again — nothing has been ordered.',
+      'checkoutOrderPlacedBody': 'Order {number} is with the store.',
+      'checkoutOrderPlacedBodyNoNumber': 'Your order is with the store.',
       // ── Screen 2f, Orders ─────────────────────────────────────────────
       'ordersTabActive': 'Active',
       'ordersTabCompleted': 'Completed',
@@ -1956,6 +1993,35 @@ class AppLocalizations {
       'youSignOutConfirmBody': 'تبقى مفضلاتك وطلباتك وسلتك على حسابك.',
       'youLoadFailedTitle': 'تعذر تحميل حسابك',
       'youLoadFailedBody': 'أعد المحاولة وسنجلبه مرة أخرى. لم يتغير أي شيء.',
+      // Screen 2e — cart & checkout.
+      'checkoutItemsNone': 'لا عناصر',
+      'checkoutItemsOne': 'عنصر واحد',
+      'checkoutItemsMany': '{count} عناصر',
+      'checkoutLineDelivery': 'توصيل',
+      'checkoutLinePickup': 'استلام من المتجر',
+      'checkoutLineQuantity': '× {count}',
+      'checkoutStepContact': 'بيانات التواصل',
+      'checkoutStepPayment': 'الدفع',
+      'checkoutAddressHint': 'الشارع، المبنى، الدور',
+      'checkoutFeeByDistance': 'رسوم التوصيل، حسب المسافة',
+      'checkoutFeeStraightLine': '{km} كم بخط مستقيم',
+      'checkoutFeeNeedsAddress':
+          'أضف عنوانك وتُحتسب رسوم التوصيل حسب المسافة.',
+      'checkoutFeeNoStoreLocation':
+          'لا يوجد موقع مسجَّل لهذا المتجر، لذا تعذّر حساب رسوم التوصيل.',
+      'checkoutFeePending': 'لم تُحتسب بعد',
+      'checkoutCashOnly': 'الدفع نقداً عند الاستلام — الطريقة الوحيدة المتاحة اليوم',
+      'checkoutSubtotal': 'المجموع الفرعي',
+      'checkoutTotalNotFinal': 'الإجمالي ليس نهائياً حتى تُحتسب رسوم التوصيل.',
+      'checkoutCourierNote':
+          'تدفع للمندوب نقداً عند الاستلام. الطلب الذي يصل المتجر يسجّل قيمة المنتجات، ورسوم التوصيل تُسوّى عند الباب.',
+      'checkoutPlaceOrder': 'تأكيد الطلب',
+      'checkoutEmptyTitle': 'لا يوجد ما تدفع مقابله',
+      'checkoutEmptyBody': 'أضف شيئاً إلى سلتك وسيظهر هنا.',
+      'checkoutLoadFailedBody':
+          'تعذّر تحميل سلتك. أعد المحاولة — لم يتم طلب أي شيء.',
+      'checkoutOrderPlacedBody': 'الطلب {number} وصل إلى المتجر.',
+      'checkoutOrderPlacedBodyNoNumber': 'وصل طلبك إلى المتجر.',
       // ── Screen 2f, Orders ─────────────────────────────────────────────
       'ordersTabActive': 'نشطة',
       'ordersTabCompleted': 'مكتملة',
@@ -3328,6 +3394,61 @@ class AppLocalizations {
         .replaceAll('{helpful}', formattedHelpful);
   }
 
+  // ── Screen 2e — cart & checkout ───────────────────────────────────────────
+  //
+  // Spelled out one getter per key, for the same reason the You counts above
+  // are: a key assembled by interpolation is invisible to the grep that checks
+  // every string appears three times — 'en' map, 'ar' map, getter — and
+  // `_translate` returns '' rather than null for a key that is missing from
+  // one of them.
+
+  String get checkoutLineDelivery => _translate('checkoutLineDelivery');
+  String get checkoutLinePickup => _translate('checkoutLinePickup');
+  String get checkoutStepContact => _translate('checkoutStepContact');
+  String get checkoutStepPayment => _translate('checkoutStepPayment');
+  String get checkoutAddressHint => _translate('checkoutAddressHint');
+  String get checkoutFeeByDistance => _translate('checkoutFeeByDistance');
+  String get checkoutFeeNeedsAddress => _translate('checkoutFeeNeedsAddress');
+  String get checkoutFeeNoStoreLocation =>
+      _translate('checkoutFeeNoStoreLocation');
+  String get checkoutFeePending => _translate('checkoutFeePending');
+  String get checkoutCashOnly => _translate('checkoutCashOnly');
+  String get checkoutSubtotal => _translate('checkoutSubtotal');
+  String get checkoutTotalNotFinal => _translate('checkoutTotalNotFinal');
+  String get checkoutCourierNote => _translate('checkoutCourierNote');
+  String get checkoutPlaceOrder => _translate('checkoutPlaceOrder');
+  String get checkoutEmptyTitle => _translate('checkoutEmptyTitle');
+  String get checkoutEmptyBody => _translate('checkoutEmptyBody');
+  String get checkoutLoadFailedBody => _translate('checkoutLoadFailedBody');
+  String get checkoutOrderPlacedBodyNoNumber =>
+      _translate('checkoutOrderPlacedBodyNoNumber');
+
+  /// "2 items" beside the Checkout title. Prose, so [formattedCount] carries
+  /// the locale's own digits — unlike the prices below it, which stay Western.
+  String checkoutItemCount(int count, String formattedCount) => _countForm(
+        count,
+        formattedCount,
+        none: _translate('checkoutItemsNone'),
+        one: _translate('checkoutItemsOne'),
+        many: _translate('checkoutItemsMany'),
+      );
+
+  /// "× 2" beside a unit price. The multiplier and its digit are Western in
+  /// both languages, because they belong to the price line.
+  String checkoutLineQuantity(String formattedCount) =>
+      _translate('checkoutLineQuantity').replaceAll('{count}', formattedCount);
+
+  /// "2.3 km, straight line" — the Haversine distance the fee came from, said
+  /// to be a straight line because it is one.
+  String checkoutFeeStraightLine(String formattedKm) =>
+      _translate('checkoutFeeStraightLine').replaceAll('{km}', formattedKm);
+
+  /// The confirmation. Carries the order number and nothing about money: the
+  /// `orders` row holds the item subtotal alone, and the delivery fee the
+  /// shopper also pays is settled with the courier.
+  String checkoutOrderPlacedBody(String orderNumber) =>
+      _translate('checkoutOrderPlacedBody')
+          .replaceAll('{number}', orderNumber);
   // ── Screen 2c — Reviews ───────────────────────────────────────────────────
 
   String get reviewHelpfulAction => _translate('reviewHelpfulAction');

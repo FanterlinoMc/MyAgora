@@ -1,289 +1,419 @@
-import 'package:myagoraz/Widgets/text_styles.dart';
-import 'package:myagoraz/providers/delivery_fee.dart';
+// Steps 1 and 2 of screen 2e — who the order is for, and where it goes.
+//
+// THE FEE IS SHOWN WHERE THE ADDRESS IS ENTERED. That is the spec's thesis for
+// this screen ("rather than discovered at the end"), and it only works if the
+// figure beside the field is real. It is drawn from `deliveryFeeProvider` —
+// the fee this app already charges, 5 EGP per straight-line kilometre — and
+// only once both ends of that line are genuinely known. Until then the row
+// says what is missing instead of showing a zero; see the (0,0) note at the
+// top of `checkout_data.dart`.
+//
+// What was here before: a second copy of the personal-details form, a "View on
+// Map" dialog, and a delivery card that printed `formattedDeliveryFee`
+// unconditionally — which is "0.00 EGP" whenever either end is unlocated. The
+// file was also dead code: nothing imported it.
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart';
 
-import '../../../helpers/change_notifiiers.dart';
+import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
-import '../../store/products/map_dialog.dart';
+import '../../../l10n/app_localizations.dart';
+import '../checkout_data.dart';
+import 'checkout_step.dart';
+import 'money_text.dart';
 
-class CheckoutShipping extends ConsumerWidget {
-  const CheckoutShipping({super.key});
+/// Gap between two fields inside a step, and around the fee rule.
+const double _fieldGap = AgoraTokens.s10;
+const double _feeRuleGap = 12;
+
+/// Spec 2e: "Address field 44 h r11".
+///
+/// A minimum rather than a fixed height: at a large text scale a 44 that is
+/// enforced clips the text it exists to hold.
+const double _fieldMinHeight = AgoraTokens.textInputMin;
+const double _fieldRadius = AgoraTokens.r11;
+const double _fieldPadHorizontal = 12;
+const double _fieldPadVertical = 12;
+
+/// Step 1 — who to hand the order to.
+///
+/// The name and phone are the account's own, read from and written back to
+/// `users`. They are not checkout-only fields: nothing in the orders schema
+/// carries a contact, so a phone number typed here and kept only in memory
+/// would be a control that collects and discards. Writing to the profile is
+/// what makes it reach the store, which can already resolve an order's user.
+class CheckoutContactStep extends ConsumerWidget {
+  const CheckoutContactStep({
+    super.key,
+    required this.number,
+    required this.nameController,
+    required this.phoneController,
+    required this.isEditing,
+    required this.onToggleEdit,
+    required this.errorText,
+  });
+
+  final int number;
+  final TextEditingController nameController;
+  final TextEditingController phoneController;
+
+  /// True while the two fields are shown. Forced true by the page whenever
+  /// either value is missing — there is nothing to summarise then.
+  final bool isEditing;
+
+  final VoidCallback onToggleEdit;
+
+  /// Why the step is not satisfied, in the app's existing wording.
+  final String? errorText;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final checkout = ref.watch(checkoutProvider);
-    final deliveryNotifier = ref.watch(deliveryFeeProvider);
-    final mapKey = GlobalKey();
+    final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+
+    final name = nameController.text.trim();
+    final phone = phoneController.text.trim();
+    final isComplete = name.isNotEmpty && phone.isNotEmpty;
+
+    return CheckoutStep(
+      number: number,
+      title: l10n.checkoutStepContact,
+      isComplete: isComplete,
+      action: isComplete && !isEditing
+          ? _StepTextAction(label: l10n.edit, onPressed: onToggleEdit)
+          : null,
+      child: isEditing || !isComplete
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                CheckoutTextField(
+                  controller: nameController,
+                  hintText: l10n.name,
+                  textInputAction: TextInputAction.next,
+                ),
+                const SizedBox(height: _fieldGap),
+                CheckoutTextField(
+                  controller: phoneController,
+                  hintText: l10n.phoneNumber,
+                  keyboardType: TextInputType.phone,
+                  // The digits of a phone number read left to right in both
+                  // languages, the way they are printed on a shopfront.
+                  textDirection: TextDirection.ltr,
+                ),
+                if (errorText != null) ...<Widget>[
+                  const SizedBox(height: 6),
+                  _StepNote(text: errorText!, color: colorScheme.error),
+                ],
+              ],
+            )
+          : Text(
+              // "Name · 010 0000 0000". Both halves are the account's, so
+              // neither is a placeholder.
+              '$name · $phone',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: ref
+                  .localizedStyle(AgoraTokens.body135)
+                  .copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+    );
+  }
+}
+
+/// Step 2 — where it goes, and what that costs.
+///
+/// Rendered only when something in the order actually needs delivering. An
+/// in-store-pickup order asked for an address would be asking for a fact it
+/// has no use for.
+class CheckoutAddressStep extends ConsumerWidget {
+  const CheckoutAddressStep({
+    super.key,
+    required this.number,
+    required this.controller,
+    required this.onChanged,
+    required this.onUseMyLocation,
+    required this.isLocating,
+    required this.errorText,
+  });
+
+  final int number;
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onUseMyLocation;
+  final bool isLocating;
+  final String? errorText;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+    final money = ref.watch(checkoutMoneyProvider);
+    final storeLocated = ref.watch(checkoutStoreLatLngProvider) != null;
+
+    return CheckoutStep(
+      number: number,
+      title: l10n.deliveryAddress,
+      isComplete: controller.text.trim().isNotEmpty,
+      action: _StepTextAction(
+        label: l10n.useCurrentLocation,
+        icon: Icons.my_location_rounded,
+        // Disabled while a fix is in flight rather than merely spinning: two
+        // overlapping location requests is what `_isUpdatingLocation` in
+        // `delivery_fee.dart` exists to refuse, and a control that looks live
+        // and is ignored is worse than one that looks busy.
+        onPressed: isLocating ? null : onUseMyLocation,
+        isBusy: isLocating,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          CheckoutTextField(
+            controller: controller,
+            hintText: l10n.checkoutAddressHint,
+            onChanged: onChanged,
+            maxLines: 2,
+          ),
+          if (errorText != null) ...<Widget>[
+            const SizedBox(height: 6),
+            _StepNote(text: errorText!, color: colorScheme.error),
+          ],
+          const SizedBox(height: _feeRuleGap),
+          Divider(
+            height: AgoraTokens.hairlineWidth,
+            thickness: AgoraTokens.hairlineWidth,
+            color: AgoraTokens.hairlineOn(context),
+          ),
+          const SizedBox(height: _feeRuleGap),
+          if (money.deliveryFee != null)
+            _FeePricedRow(
+              fee: money.deliveryFee!,
+              distanceKm: money.distanceKm,
+            )
+          else
+            _StepNote(
+              // Two different truths, and they call for two different
+              // actions: one the shopper can fix by typing, one they cannot
+              // fix at all.
+              text: storeLocated
+                  ? l10n.checkoutFeeNeedsAddress
+                  : l10n.checkoutFeeNoStoreLocation,
+              color: colorScheme.onSurfaceVariant,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Delivery fee, by distance — 35 EGP", with the distance it came from.
+class _FeePricedRow extends ConsumerWidget {
+  const _FeePricedRow({required this.fee, required this.distanceKm});
+
+  final double fee;
+  final double? distanceKm;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Personal Information Section
-        Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                  ref.l((localizations) =>
-                      localizations.personalInformation ??
-                      'Personal Information'),
-                  style: headingMedium),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: checkout.nameController,
-                decoration: InputDecoration(
-                  labelText: ref.l(
-                      (localizations) => localizations.fullName ?? 'Full Name'),
-                  prefixIcon: const Icon(Icons.person),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                validator: (value) {
-                  if (value?.isEmpty ?? true)
-                    return ref.l((localizations) =>
-                        localizations.pleaseEnterYourName ??
-                        'Please enter your name');
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: checkout.phoneController,
-                decoration: InputDecoration(
-                  labelText: ref.l((localizations) =>
-                      localizations.phoneNumber ?? 'Phone Number'),
-                  prefixIcon: const Icon(Icons.phone),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                keyboardType: TextInputType.phone,
-                validator: (value) {
-                  if (value?.isEmpty ?? true)
-                    return ref.l((localizations) =>
-                        localizations.pleaseEnterYourPhoneNumber ??
-                        'Please enter your phone number');
-                  return null;
-                },
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-
-        // Address Section with Map
-        Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                  ref.l((localizations) =>
-                      localizations.deliveryAddress ?? 'Delivery Address'),
-                  style: headingMedium),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: checkout.addressController,
-                decoration: InputDecoration(
-                  hintText: ref.l((localizations) =>
-                      localizations.enterYourCompleteAddress ??
-                      'Enter your complete address'),
-                  prefixIcon: const Icon(Icons.location_on),
-                  suffixIcon: deliveryNotifier.isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: Padding(
-                            padding: EdgeInsets.all(8.0),
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        )
-                      : IconButton(
-                          icon: const Icon(Icons.my_location),
-                          onPressed: () async {
-                            //addressController.clear();
-                            // Get current location
-                            final position =
-                                await Geolocator.getCurrentPosition();
-                            deliveryNotifier.setCustomerLocation(
-                              position.latitude,
-                              position.longitude,
-                            );
-
-                            deliveryNotifier.setCustomerLocation(
-                              position.latitude,
-                              position.longitude,
-                            );
-
-                            checkout.addressController.text !=
-                                deliveryNotifier.customerAddressAr;
-                          },
-                        ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            // The label gives way first; the figure never truncates.
+            Expanded(
+              child: Text(
+                l10n.checkoutFeeByDistance,
                 maxLines: 2,
-                onChanged: (address) {
-                  // You might want to add a debounce here to prevent excessive calls
-                  Future.delayed(const Duration(milliseconds: 900), () async {
-                    if (address == checkout.addressController.text) {
-                      if (address.isNotEmpty) {
-                        await deliveryNotifier
-                            .setCustomerAddressBySearch(address);
-                      }
-                    }
-                  });
-                },
-                // if (address.isNotEmpty ) {
-                // await deliveryNotifier
-                // .setCustomerAddressBySearch(address);
-                // }
-                // },
-                validator: (value) {
-                  if (value?.isEmpty ?? true)
-                    return ref.l((localizations) =>
-                        localizations.pleaseEnterYourAddress ??
-                        'Please enter your address');
-                  return null;
-                },
+                overflow: TextOverflow.ellipsis,
+                style: ref
+                    .localizedStyle(AgoraTokens.label125)
+                    .copyWith(color: colorScheme.onSurfaceVariant),
               ),
-              const SizedBox(height: 16),
-
-              // Map View Button
-              ElevatedButton(
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (BuildContext context) {
-                      return MapDialog(
-                        deliveryNotifier: deliveryNotifier,
-                        mapKey: mapKey,
-                        onAddressUpdated: (newLat, newLng, newAddress) {
-                          checkout.addressController.text = newAddress;
-                          deliveryNotifier.setCustomerLocation(newLat, newLng);
-                          deliveryNotifier
-                              .setCustomerAddressBySearch(newAddress);
-                        },
-                      );
-                    },
-                  );
-                },
-                child: Text(ref.l((localizations) =>
-                    localizations.viewOnMap ?? 'View on Map')),
-              ),
-
-              // Address Confirmation
-              if (deliveryNotifier.customerAddressAr != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 16.0),
-                  child: Card(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .secondary
-                        .withOpacity(0.1),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(Icons.check_circle,
-                                  color:
-                                      Theme.of(context).colorScheme.secondary),
-                              const SizedBox(width: 8),
-                              Text(
-                                ref.l((localizations) =>
-                                    localizations.confirmedAddress ??
-                                    'Confirmed Address'),
-                                style: headingMedium.copyWith(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .secondary),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            deliveryNotifier.customerAddressAr!,
-                            style: bodyLarge,
-                          ),
-                          const Divider(),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                  ref.l((localizations) =>
-                                      localizations.estimatedDistance ??
-                                      'Estimated Distance'),
-                                  style: bodyMedium),
-                              Text(
-                                '${deliveryNotifier.distanceKm.toStringAsFixed(1)} km',
-                                style: bodyLarge.copyWith(
-                                    fontWeight: FontWeight.bold),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                  ref.l((localizations) =>
-                                      localizations.deliveryFee ??
-                                      'Delivery Fee'),
-                                  style: bodyMedium),
-                              Text(
-                                deliveryNotifier.formattedDeliveryFee,
-                                style: bodyLarge.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-
-              if (deliveryNotifier.error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 16.0),
-                  child: Card(
-                    color: Theme.of(context).colorScheme.error.withOpacity(0.1),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Row(
-                        children: [
-                          Icon(Icons.error_outline,
-                              color: Theme.of(context).colorScheme.error),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              deliveryNotifier.error!,
-                              style: bodyMedium.copyWith(
-                                  color: Theme.of(context).colorScheme.error),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+            ),
+            const SizedBox(width: AgoraTokens.s10),
+            MoneyText(
+              amount: fee,
+              numeralStyle: AgoraTokens.title15,
+              currencyStyle: AgoraTokens.label115.copyWith(fontSize: 10),
+            ),
+          ],
         ),
+        if (distanceKm != null) ...<Widget>[
+          const SizedBox(height: 4),
+          Text(
+            // Straight line, and it says so: this is a Haversine distance, not
+            // a routed one, and a shopper comparing it to a map app should be
+            // told which they are looking at.
+            l10n.checkoutFeeStraightLine(localeDistance(context, distanceKm!)),
+            style: ref
+                .localizedStyle(AgoraTokens.footnote115)
+                .copyWith(color: colorScheme.onSurfaceVariant),
+          ),
+        ],
       ],
     );
   }
 }
 
-// Move MapDialog to a separate file if not already done
-// ...existing MapDialog code...
+/// Spec 2e: "Address field 44 h r11". Shared by both steps so the three fields
+/// on this screen are one control rendered three times.
+class CheckoutTextField extends ConsumerWidget {
+  const CheckoutTextField({
+    super.key,
+    required this.controller,
+    required this.hintText,
+    this.onChanged,
+    this.keyboardType,
+    this.textInputAction,
+    this.textDirection,
+    this.maxLines = 1,
+  });
+
+  final TextEditingController controller;
+  final String hintText;
+  final ValueChanged<String>? onChanged;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final TextDirection? textDirection;
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(_fieldRadius),
+      borderSide: BorderSide(color: AgoraTokens.hairlineOn(context)),
+    );
+
+    return TextField(
+      controller: controller,
+      onChanged: onChanged,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      textDirection: textDirection,
+      maxLines: maxLines,
+      style: ref
+          .localizedStyle(AgoraTokens.body135)
+          .copyWith(color: colorScheme.onSurface),
+      decoration: InputDecoration(
+        hintText: hintText,
+        hintStyle: ref
+            .localizedStyle(AgoraTokens.body135)
+            .copyWith(color: colorScheme.onSurfaceVariant),
+        isDense: true,
+        filled: true,
+        fillColor: colorScheme.surfaceContainerHighest.withOpacity(0.4),
+        constraints: const BoxConstraints(minHeight: _fieldMinHeight),
+        contentPadding: const EdgeInsetsDirectional.symmetric(
+          horizontal: _fieldPadHorizontal,
+          vertical: _fieldPadVertical,
+        ),
+        border: border,
+        enabledBorder: border,
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(_fieldRadius),
+          borderSide: BorderSide(
+            color: AgoraTokens.accentOn(context),
+            width: AgoraTokens.focusRingWidth,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The compact action that sits opposite a step's title.
+class _StepTextAction extends ConsumerWidget {
+  const _StepTextAction({
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.isBusy = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final bool isBusy;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tint = onPressed == null
+        ? Theme.of(context).colorScheme.onSurfaceVariant
+        : AgoraTokens.accentOn(context);
+
+    return Semantics(
+      button: true,
+      enabled: onPressed != null,
+      label: label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(AgoraTokens.r9),
+          child: ConstrainedBox(
+            // The spec's minimum target. This is a secondary action on a page
+            // whose primary action is the 50h Place order button.
+            constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 6,
+                vertical: 6,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (isBusy)
+                    SizedBox(
+                      width: AgoraTokens.icon15,
+                      height: AgoraTokens.icon15,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: tint,
+                      ),
+                    )
+                  else if (icon != null)
+                    Icon(icon, size: AgoraTokens.icon15, color: tint),
+                  if (isBusy || icon != null) const SizedBox(width: 6),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ref
+                        .localizedStyle(AgoraTokens.label12)
+                        .copyWith(color: tint),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A sentence under a field — why the step is not done, or what the fee is
+/// waiting for.
+class _StepNote extends ConsumerWidget {
+  const _StepNote({required this.text, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Text(
+      text,
+      style: ref.localizedStyle(AgoraTokens.footnote115).copyWith(color: color),
+    );
+  }
+}

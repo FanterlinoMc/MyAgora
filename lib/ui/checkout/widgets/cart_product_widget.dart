@@ -1,212 +1,69 @@
+// The checkout list — spec 2e, "Item card pad 12 r16 · 1px split rule".
+//
+// One card holding every line, not one card per product. That is what the
+// spec draws and it is also what the order is: `marketplace_checkout` refuses
+// a cart spanning two stores, so these items ship together or not at all, and
+// two separate cards would suggest two separate decisions.
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:myagoraz/helpers/snackbar_helper.dart';
-import 'package:myagoraz/helpers/streams_providers.dart';
-import 'package:myagoraz/ui/Notification/commerce_ui.dart';
 
-import '../../../Widgets/card.dart';
-import '../../../Widgets/spacing.dart';
-import '../../../Widgets/text_styles.dart';
+import '../../../Widgets/design_tokens.dart';
+import '../checkout_data.dart';
+import 'product_widget.dart';
 
+/// Spec 2e: "Item card pad 12".
+///
+/// 12 is below the spec's spacing rhythm (10 · 14 · 16 · 18 · 22 · 26) and is
+/// deliberately not added to `AgoraTokens`: it is one card's inset on one
+/// screen, and `AgoraTokens.mobileGridGap` is already 12 in an unrelated role.
+/// Screen 2g set this precedent with its own `_editChipPadHorizontal`.
+const double _itemCardPad = 12;
+
+/// Air on either side of a split rule, so two lines read as separated rather
+/// than as one line with a stripe through it.
+const double _splitRuleGap = _itemCardPad;
+
+/// Every product in this checkout, in one card.
 class CartProductWidget extends ConsumerWidget {
-  const CartProductWidget({super.key});
+  const CartProductWidget({super.key, required this.lines});
+
+  final List<CheckoutLine> lines;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final cartItems = ref.watch(cartCheckoutProvider);
+    final colorScheme = Theme.of(context).colorScheme;
 
-    if (cartItems.isEmpty) {
-      return const EmptyStateWidget(
-        icon: Icons.shopping_bag_outlined,
-        title: 'Checkout is empty',
-        message: 'Add something to your cart to continue with checkout.',
-      );
+    final children = <Widget>[];
+    for (var i = 0; i < lines.length; i++) {
+      if (i > 0) {
+        children.add(const SizedBox(height: _splitRuleGap));
+        children.add(
+          Divider(
+            height: AgoraTokens.hairlineWidth,
+            thickness: AgoraTokens.hairlineWidth,
+            // A themed page surface, so the theme's rule — the flat
+            // `AgoraTokens.hairline` is a light-blue overlay for the spec's
+            // navy signage and computes to roughly 1.05:1 on a light page.
+            color: AgoraTokens.hairlineOn(context),
+          ),
+        );
+        children.add(const SizedBox(height: _splitRuleGap));
+      }
+      children.add(CheckoutProductRow(line: lines[i]));
     }
 
-    return AnimatedSwitcher(
-      duration: AppDuration.slow,
-      child: ListView.separated(
-        key: ValueKey<int>(cartItems.length),
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: cartItems.length,
-        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.base),
-        itemBuilder: (context, index) {
-          final item = cartItems[index];
-          final price = double.tryParse(item['productPrice']?.toString() ??
-                  item['price']?.toString() ??
-                  '0') ??
-              0.0;
-          final quantity =
-              int.tryParse(item['quantity']?.toString() ?? '1') ?? 1;
-          final total = price * quantity;
-
-          return CloudCard(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.base),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final vertical = constraints.maxWidth < 460;
-
-                  final image = SizedBox(
-                    width: vertical ? double.infinity : 108,
-                    height: 140,
-                    child: AdaptiveRemoteImage(
-                      imageUrl: item['productPhotoUrl']?.toString() ??
-                          item['photoUrl']?.toString() ??
-                          '',
-                      placeholderIcon: Icons.shopping_bag_outlined,
-                      errorIcon: Icons.shopping_bag_outlined,
-                    ),
-                  );
-
-                  final details = Padding(
-                    padding: EdgeInsets.only(
-                      left: vertical ? 0 : AppSpacing.base,
-                      top: vertical ? AppSpacing.base : 0,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    CommerceFallbacks.productName(
-                                      item['productName']?.toString() ??
-                                          item['name']?.toString(),
-                                    ),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: headingSmall.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface,
-                                    ),
-                                  ),
-                                  const SizedBox(height: AppSpacing.tiny),
-                                  Text(
-                                    CommerceFallbacks.storeName(
-                                      item['storeName']?.toString(),
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: bodyMedium.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface
-                                          .withOpacity(0.66),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              onPressed: () {
-                                if (item['cartDocId'] != null) {
-                                  ref
-                                      .read(cartCheckoutProvider.notifier)
-                                      .removeCartItem(item['cartDocId']);
-                                  SnackBarHelper.info(
-                                    context,
-                                    'Updated successfully',
-                                  );
-                                }
-                              },
-                              icon: const Icon(Icons.delete_outline_rounded),
-                              tooltip: 'Remove from checkout',
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.small),
-                        Wrap(
-                          spacing: AppSpacing.small,
-                          runSpacing: AppSpacing.small,
-                          children: [
-                            _MetaChip(
-                              icon: Icons.layers_outlined,
-                              label: 'Qty $quantity',
-                            ),
-                            _MetaChip(
-                              icon: Icons.payments_outlined,
-                              label: '${price.toStringAsFixed(2)} EGP each',
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: AppSpacing.base),
-                        Text(
-                          '${total.toStringAsFixed(2)} EGP',
-                          style: headingMedium.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-
-                  return vertical
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [image, details],
-                        )
-                      : Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            image,
-                            Expanded(child: details),
-                          ],
-                        );
-                },
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _MetaChip extends StatelessWidget {
-  const _MetaChip({
-    required this.icon,
-    required this.label,
-  });
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.small,
-        vertical: AppSpacing.tiny,
-      ),
+      padding: const EdgeInsetsDirectional.all(_itemCardPad),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceVariant.withOpacity(0.35),
-        borderRadius: BorderRadius.circular(999),
+        color: colorScheme.surface,
+        borderRadius: BorderRadius.circular(AgoraTokens.r16),
+        border: Border.all(color: AgoraTokens.hairlineOn(context)),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: theme.colorScheme
-.onSurface),
-          const SizedBox(width: AppSpacing.micro),
-          Text(
-            label,
-            style: bodySmall.copyWith(
-              color: theme.colorScheme.onSurface.withOpacity(0.76),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
+        children: children,
       ),
     );
   }

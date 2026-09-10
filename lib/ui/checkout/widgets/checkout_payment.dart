@@ -1,185 +1,61 @@
+// Step 3 of screen 2e — payment.
+//
+// "Payment states plainly that cash on delivery is the only live method"
+// (spec 2e). There is no chooser here because there is nothing to choose:
+// both order paths in `order_repository.dart` send `paymentMethod: 'cash'`,
+// and `marketplace_checkout` defaults the column to 'cash'.
+//
+// What was here before was a full card form — holder name, card number, expiry
+// and CVC, each with a validator — writing into `CheckoutProvider`'s
+// controllers, which nothing ever read. Four fields that took a card number
+// and threw it away, on the screen where money changes hands. That is the
+// decorative-control class the brief bans, and it is deleted rather than
+// restyled.
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../helpers/change_notifiiers.dart';
+import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
+import '../../../l10n/app_localizations.dart';
+import 'checkout_step.dart';
 
+/// Step 3 — how it is paid for.
 class CheckoutPayment extends ConsumerWidget {
-  const CheckoutPayment({super.key});
+  const CheckoutPayment({super.key, required this.number});
+
+  final int number;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final checkout = ref.watch(checkoutProvider);
+    final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              child: Icon(Icons.payment,
-                  size: 40, color: Theme.of(context).colorScheme.primary),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              child: Icon(Icons.payment,
-                  size: 40, color: Theme.of(context).colorScheme.secondary),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-              child: Icon(Icons.payment,
-                  size: 40, color: Theme.of(context).colorScheme.tertiary),
-            ),
-          ],
-        ),
-        const SizedBox(height: 24),
-        TextFormField(
-          controller: checkout.nameController,
-          style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-          decoration: InputDecoration(
-            labelText: ref.l((localizations) =>
-                localizations.cardHolderName ?? 'Card Holder Name'),
-            labelStyle: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant),
-            border: OutlineInputBorder(
-              borderSide:
-                  BorderSide(color: Theme.of(context).colorScheme.outline),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderSide: BorderSide(
-                  color: Theme.of(context).colorScheme.primary, width: 2),
+    return CheckoutStep(
+      number: number,
+      title: l10n.checkoutStepPayment,
+      // Settled, not pending: there is one method and it is already the one
+      // this order will use.
+      isComplete: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(
+            Icons.payments_outlined,
+            size: AgoraTokens.icon19,
+            color: AgoraTokens.accentOn(context),
+          ),
+          const SizedBox(width: AgoraTokens.s10),
+          Expanded(
+            child: Text(
+              l10n.checkoutCashOnly,
+              style: ref
+                  .localizedStyle(AgoraTokens.body135)
+                  .copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ),
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return ref.l((localizations) =>
-                  localizations.pleaseEnterCardHolderName ??
-                  'Please enter card holder name');
-            }
-            return null;
-          },
-        ),
-        const SizedBox(height: 16),
-        TextFormField(
-          controller: checkout.cardNumberController,
-          style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-          decoration: InputDecoration(
-            labelText: ref.l(
-                (localizations) => localizations.cardNumber ?? 'Card Number'),
-            labelStyle: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant),
-            border: OutlineInputBorder(
-              borderSide:
-                  BorderSide(color: Theme.of(context).colorScheme.outline),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderSide: BorderSide(
-                  color: Theme.of(context).colorScheme.primary, width: 2),
-            ),
-          ),
-          keyboardType: TextInputType.number,
-          validator: (value) {
-            if (value == null || value.isEmpty) {
-              return ref.l((localizations) =>
-                  localizations.pleaseEnterCardNumber ??
-                  'Please enter card number');
-            }
-            return null;
-          },
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: TextFormField(
-                controller: checkout.expiryDateController,
-                style:
-                    TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                decoration: InputDecoration(
-                  labelText: ref.l((localizations) =>
-                      localizations.validUntil ?? 'Valid Until'),
-                  labelStyle: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  border: OutlineInputBorder(
-                    borderSide: BorderSide(
-                        color: Theme.of(context).colorScheme.outline),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderSide: BorderSide(
-                        color: Theme.of(context).colorScheme.primary, width: 2),
-                  ),
-                ),
-                keyboardType: TextInputType.datetime,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return ref.l((localizations) =>
-                        localizations.pleaseEnterExpiryDate ??
-                        'Please enter expiry date');
-                  }
-                  return null;
-                },
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: TextFormField(
-                controller: checkout.cvcController,
-                style:
-                    TextStyle(color: Theme.of(context).colorScheme.onSurface),
-                decoration: InputDecoration(
-                  labelText:
-                      ref.l((localizations) => localizations.cvc ?? 'CVC'),
-                  labelStyle: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant),
-                  border: OutlineInputBorder(
-                    borderSide: BorderSide(
-                        color: Theme.of(context).colorScheme.outline),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderSide: BorderSide(
-                        color: Theme.of(context).colorScheme.primary, width: 2),
-                  ),
-                ),
-                keyboardType: TextInputType.number,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return ref.l((localizations) =>
-                        localizations.pleaseEnterCvc ?? 'Please enter CVC');
-                  }
-                  return null;
-                },
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 24),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Text(
-                ref.l((localizations) =>
-                    localizations.saveCardDataForFuturePayments ??
-                    'Save card data for future payments'),
-                style:
-                    TextStyle(color: Theme.of(context).colorScheme.onSurface),
-              ),
-            ),
-            Switch(
-              value: checkout.saveCardData,
-              onChanged: (bool value) => checkout.setSaveCardData(value),
-              activeColor: Theme.of(context).colorScheme.primary,
-              activeTrackColor:
-                  Theme.of(context).colorScheme.primary.withOpacity(0.3),
-              inactiveThumbColor:
-                  Theme.of(context).colorScheme.onSurfaceVariant,
-              inactiveTrackColor: Theme.of(context).colorScheme.surfaceVariant,
-            ),
-          ],
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
