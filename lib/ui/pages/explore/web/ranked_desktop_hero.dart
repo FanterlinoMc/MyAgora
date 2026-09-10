@@ -108,26 +108,36 @@ class RankedDesktopHero extends ConsumerWidget {
                 );
               }
 
-              // `stretch` gives the frontage the row's full height whatever
-              // the band turns out to need; `IntrinsicHeight` is what lets the
-              // band decide that height, and the outer minimum keeps the card
-              // at the spec's 216 when the band is shorter than the picture.
-              return ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: AgoraTokens.heroFrontageWebMin,
-                ),
-                child: IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      SizedBox(
-                        width: AgoraTokens.heroFrontageWebWidth,
-                        child: _Frontage(store: store, l10n: l10n),
-                      ),
-                      Expanded(child: band),
-                    ],
+              // The band is the only unpositioned child, so it alone sizes the
+              // Stack, and the frontage is stretched to whatever height that
+              // turns out to be. This is the same arrangement 1a's hero uses,
+              // and it is deliberately not `IntrinsicHeight` + a stretched
+              // Row: intrinsics would have to re-measure a Column of wrapping
+              // text on every layout to answer a question the band can just
+              // be asked directly.
+              return Stack(
+                children: <Widget>[
+                  PositionedDirectional(
+                    start: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: AgoraTokens.heroFrontageWebWidth,
+                    child: _Frontage(store: store, l10n: l10n),
                   ),
-                ),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: AgoraTokens.heroFrontageWebWidth,
+                    ),
+                    child: ConstrainedBox(
+                      // Keeps the card at the spec's 216 when the band has
+                      // less to say than the picture is tall.
+                      constraints: const BoxConstraints(
+                        minHeight: AgoraTokens.heroFrontageWebMin,
+                      ),
+                      child: band,
+                    ),
+                  ),
+                ],
               );
             },
           ),

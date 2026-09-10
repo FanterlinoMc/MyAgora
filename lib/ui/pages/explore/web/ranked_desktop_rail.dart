@@ -80,38 +80,45 @@ class _MovingNowPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Expanded(
-                child: RankedStatTile(
-                  value: latinInt(climbing.length),
-                  label: l10n.rankedClimbing,
-                  glyph: Icons.arrow_upward_rounded,
-                  valueColor: climbing.isEmpty
-                      ? null
-                      : movementInk(context, climbing: true),
+          // `stretch` squares the three tiles off when one label wraps and the
+          // others do not. It needs a bounded height to stretch *to*, and this
+          // panel sits in a scroll view where the incoming maxHeight is
+          // infinite — `IntrinsicHeight` is what supplies the bound. Without
+          // it the Row asserts on an infinite height constraint.
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Expanded(
+                  child: RankedStatTile(
+                    value: latinInt(climbing.length),
+                    label: l10n.rankedClimbing,
+                    glyph: Icons.arrow_upward_rounded,
+                    valueColor: climbing.isEmpty
+                        ? null
+                        : movementInk(context, climbing: true),
+                  ),
                 ),
-              ),
-              const SizedBox(width: AgoraTokens.s10),
-              Expanded(
-                child: RankedStatTile(
-                  value: latinInt(sliding.length),
-                  label: l10n.rankedSliding,
-                  glyph: Icons.arrow_downward_rounded,
-                  valueColor: sliding.isEmpty
-                      ? null
-                      : movementInk(context, climbing: false),
+                const SizedBox(width: AgoraTokens.s10),
+                Expanded(
+                  child: RankedStatTile(
+                    value: latinInt(sliding.length),
+                    label: l10n.rankedSliding,
+                    glyph: Icons.arrow_downward_rounded,
+                    valueColor: sliding.isEmpty
+                        ? null
+                        : movementInk(context, climbing: false),
+                  ),
                 ),
-              ),
-              const SizedBox(width: AgoraTokens.s10),
-              Expanded(
-                child: RankedStatTile(
-                  value: latinInt(stores.length),
-                  label: l10n.rankedRankedTileLabel,
+                const SizedBox(width: AgoraTokens.s10),
+                Expanded(
+                  child: RankedStatTile(
+                    value: latinInt(stores.length),
+                    label: l10n.rankedRankedTileLabel,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           if (movers.isEmpty) ...<Widget>[
             const SizedBox(height: AgoraTokens.s14),
