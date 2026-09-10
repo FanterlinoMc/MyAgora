@@ -1,612 +1,497 @@
+// DIRECTION CONTRACT — the review list (spec 2c)
+//
+// THESIS: The list is the evidence under the card above it. It opens on Most
+//   helpful because that is what the spec draws, and because the default it
+//   replaced — highest-rated first — buried every negative review under the
+//   fives. Spec 4g is explicit about why that matters: "Mixed and negative
+//   reviews stay in place: the ranking is only trustworthy if the downside is
+//   visible."
+// OWN-WORLD: no navy signage here. A store's reviews are a page inside the
+//   app's chrome, so the surface is theme-driven and reads in both themes.
+// HONESTY: the top-3 ranking table that used to sit between the card and the
+//   list is gone. Spec 2c has no ranking table, and a board of three rival
+//   stores in the middle of one store's reviews answered a question nobody on
+//   this screen asked.
+// HONESTY: tapping a breakdown bar filters, and the filter says so and can be
+//   cleared. A filter that leaves no trace is how a reader concludes a store
+//   has four reviews.
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:myagoraz/Models/review.dart';
-import 'package:myagoraz/Models/store.dart';
-import 'package:myagoraz/helpers/streams_providers.dart';
-import 'package:myagoraz/providers/review_providers.dart';
-import 'package:myagoraz/providers/supabase_auth_providers.dart';
-import 'package:myagoraz/services/supabase/supabase_client.dart';
-import 'package:myagoraz/ui/Notification/realtime_ranking_list.dart';
-import 'package:myagoraz/ui/reviews/store_reviews_overview.dart';
 
+import '../../Models/review.dart';
+import '../../Widgets/design_tokens.dart';
+import '../../helpers/localization_helper.dart';
 import '../../l10n/app_localizations.dart';
+import '../../providers/review_providers.dart';
+import 'review_item.dart';
+import 'store_reviews_overview.dart';
 
-class ReviewsListPage extends ConsumerStatefulWidget {
+/// The sort orders this screen offers, in menu order.
+///
+/// "Best" (highest rating first) is deliberately absent — see the contract
+/// above. `lowest` earns its place for the opposite reason: it is the fastest
+/// way to read the downside, and the spec wants the downside readable.
+const List<String> kReviewSorts = <String>['helpful', 'newest', 'lowest'];
+
+/// The widest the sort control may grow. At 320 that still leaves 89 for the
+/// eyebrow beside it, and it is what stops a raised text scale from turning a
+/// two-word label into a RenderFlex overflow.
+const double _sortMenuMaxWidth = 150;
+
+class ReviewsListPage extends ConsumerWidget {
   final String storeId;
-  const ReviewsListPage({super.key, required this.storeId});
+
+  /// Shown at the top of the overview card. Null while the store lookup is
+  /// still open; the card leads with the score either way.
+  final String? storeName;
+
+  /// Room left at the bottom for the CTA dock floating over this list, so the
+  /// last review can be scrolled clear of it.
+  final double bottomPadding;
+
+  const ReviewsListPage({
+    super.key,
+    required this.storeId,
+    this.storeName,
+    this.bottomPadding = 0,
+  });
 
   @override
-  ConsumerState<ReviewsListPage> createState() => _ReviewsListPageState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final reviewsAsync = ref.watch(storeReviewsProvider(storeId));
 
-class _ReviewsListPageState extends ConsumerState<ReviewsListPage> {
-  @override
-  Widget build(BuildContext context) {
-    final reviewsAsync = ref.watch(storeReviewsProvider(widget.storeId));
-    final storeAsync = ref.watch(selectedStoreStream(widget.storeId));
-    final sort = ref.watch(reviewSortProvider(widget.storeId));
-    final filterStar = ref.watch(reviewStarFilterProvider(widget.storeId));
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final l = AppLocalizations.of(context)!;
-
-    return Scaffold(
-      backgroundColor: cs.surface,
-      body: reviewsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => Center(child: Text('${l.errorPrefix}$err')),
-        data: (reviewsRaw) {
-          // Apply client-side sorting and filtering for star
-          Iterable<Review> filtered = reviewsRaw;
-          if (filterStar != null) {
-            filtered = filtered.where((r) => r.rating == filterStar);
-          }
-
-          final reviewsL = filtered.toList();
-
-          // Sorting logic
-          if (sort == 'best') {
-            reviewsL.sort((a, b) => b.rating.compareTo(a.rating));
-          } else if (sort == 'helpful') {
-            reviewsL.sort((a, b) => b.helpfulCount.compareTo(a.helpfulCount));
-          } else if (sort == 'newest') {
-            reviewsL.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-          } else if (sort == 'lowest') {
-            reviewsL.sort((a, b) => a.rating.compareTo(b.rating));
-          }
-
-          return CustomScrollView(
-            physics: const BouncingScrollPhysics(),
-            slivers: [
-              // Use a premium App Bar or stick with the scroll-based overview
-              SliverToBoxAdapter(
-                child: StoreReviewsOverview(
-                  storeId: widget.storeId,
-                  onBarTap: _applyFilterByStar,
-                ),
-              ),
-
-              // Ranking Table Section
-              storeAsync.when(
-                data: (store) {
-                  if (store == null || store.categories.isEmpty) {
-                    return const SliverToBoxAdapter(child: SizedBox.shrink());
-                  }
-                  return SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: cs.surfaceContainerHighest.withOpacity(0.32),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: cs.outline.withOpacity(0.1),
-                          ),
-                        ),
-                        child: RealtimeRankingList(
-                          category: store.categories.split(',').first.trim(),
-                          limit: 3, // Show top 3 in the reviews page context
-                          showTop3Highlight: false,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-                loading: () =>
-                    const SliverToBoxAdapter(child: SizedBox.shrink()),
-                error: (_, __) =>
-                    const SliverToBoxAdapter(child: SizedBox.shrink()),
-              ),
-
-              SliverToBoxAdapter(child: _buildFilters()),
-
-              if (reviewsRaw.isEmpty)
-                const SliverToBoxAdapter(child: SizedBox.shrink())
-              else if (reviewsL.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: _buildEmptyState(),
-                )
-              else
-                SliverPadding(
-                  padding: const EdgeInsets.only(bottom: 24),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) => ReviewCard(
-                        review: reviewsL[index],
-                        storeId: widget.storeId,
-                      ),
-                      childCount: reviewsL.length,
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
+    return reviewsAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => _ListMessage(
+        message: '${l10n.errorPrefix}$error',
+        onRetry: () => ref.invalidate(storeReviewsProvider(storeId)),
+      ),
+      data: (reviews) => _Loaded(
+        storeId: storeId,
+        storeName: storeName,
+        reviews: reviews,
+        bottomPadding: bottomPadding,
       ),
     );
   }
+}
 
-  Widget _buildFilters() {
-    final sort = ref.watch(reviewSortProvider(widget.storeId));
-    final filterStar = ref.watch(reviewStarFilterProvider(widget.storeId));
-    final l = AppLocalizations.of(context)!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (filterStar != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: FilledButton.tonalIcon(
-              onPressed: () => ref
-                  .read(reviewStarFilterProvider(widget.storeId).notifier)
-                  .state = null,
-              icon: const Icon(Icons.filter_alt_off_rounded, size: 18),
-              label: Text(l.showingStarReviews(filterStar)),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 40),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-            ),
-          ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _SortChip(
-                  label: l.best,
-                  isSelected: sort == 'best',
-                  onSelected: () => ref
-                      .read(reviewSortProvider(widget.storeId).notifier)
-                      .state = 'best',
-                ),
-                const SizedBox(width: 8),
-                _SortChip(
-                  label: l.helpful,
-                  isSelected: sort == 'helpful',
-                  onSelected: () => ref
-                      .read(reviewSortProvider(widget.storeId).notifier)
-                      .state = 'helpful',
-                ),
-                const SizedBox(width: 8),
-                _SortChip(
-                  label: l.newest,
-                  isSelected: sort == 'newest',
-                  onSelected: () => ref
-                      .read(reviewSortProvider(widget.storeId).notifier)
-                      .state = 'newest',
-                ),
-                const SizedBox(width: 8),
-                _SortChip(
-                  label: l.lowest,
-                  isSelected: sort == 'lowest',
-                  onSelected: () => ref
-                      .read(reviewSortProvider(widget.storeId).notifier)
-                      .state = 'lowest',
-                ),
-              ],
-            ),
+class _Loaded extends ConsumerWidget {
+  final String storeId;
+  final String? storeName;
+  final List<Review> reviews;
+  final double bottomPadding;
+
+  const _Loaded({
+    required this.storeId,
+    required this.storeName,
+    required this.reviews,
+    required this.bottomPadding,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sort = ref.watch(reviewSortProvider(storeId));
+    final starFilter = ref.watch(reviewStarFilterProvider(storeId));
+
+    // Derived from the whole set, never from the filtered view: the card
+    // explains the store's score, and a score computed from the four 1-star
+    // reviews a reader happens to be looking at would be a different number
+    // wearing the same label.
+    final aggregates = computeReviewAggregates(reviews);
+    final visible = _sorted(_filtered(reviews, starFilter), sort);
+
+    return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: <Widget>[
+        SliverToBoxAdapter(
+          child: StoreReviewsOverview(
+            aggregates: aggregates,
+            storeName: storeName,
+            activeStar: starFilter,
+            onBarTap: aggregates.count == 0
+                ? null
+                : (star) => _toggleStarFilter(ref, star),
           ),
         ),
+        if (aggregates.count > 0)
+          SliverToBoxAdapter(
+            child: _SortBar(
+              storeId: storeId,
+              sort: sort,
+              starFilter: starFilter,
+            ),
+          ),
+        if (aggregates.count == 0)
+          const SliverToBoxAdapter(child: SizedBox.shrink())
+        else if (visible.isEmpty)
+          SliverToBoxAdapter(
+            child: _EmptyFilterState(storeId: storeId, star: starFilter),
+          )
+        else
+          SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) {
+                final isFirst = index == 0;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (!isFirst)
+                      Divider(
+                        height: AgoraTokens.hairlineWidth,
+                        thickness: AgoraTokens.hairlineWidth,
+                        indent: AgoraTokens.mobilePageInset,
+                        endIndent: AgoraTokens.mobilePageInset,
+                        color: AgoraTokens.hairlineOn(context),
+                      ),
+                    ReviewItem(
+                      // Keyed by review, not by position. `ReviewItem` holds
+                      // state — whether the body is expanded, and any reaction
+                      // still in flight — and re-sorting reuses elements by
+                      // index, so without this a pending "helpful" would
+                      // repaint itself onto whichever review slid into that
+                      // slot.
+                      key: ValueKey<String>(visible[index].id),
+                      review: visible[index],
+                      storeId: storeId,
+                      // The rank sentence explains the control once, on the
+                      // first row, exactly as 4g draws it.
+                      showsHelpfulHint: isFirst,
+                    ),
+                  ],
+                );
+              },
+              childCount: visible.length,
+            ),
+          ),
+        SliverToBoxAdapter(child: SizedBox(height: bottomPadding)),
       ],
     );
   }
 
-  void _applyFilterByStar(int star) {
-    final notifier =
-        ref.read(reviewStarFilterProvider(widget.storeId).notifier);
+  void _toggleStarFilter(WidgetRef ref, int star) {
+    final notifier = ref.read(reviewStarFilterProvider(storeId).notifier);
     notifier.state = notifier.state == star ? null : star;
   }
 
-  Widget _buildEmptyState() {
+  static List<Review> _filtered(List<Review> reviews, int? star) {
+    if (star == null) return reviews;
+    return reviews.where((r) => r.rating == star).toList();
+  }
+
+  static List<Review> _sorted(List<Review> reviews, String sort) {
+    final sorted = List<Review>.of(reviews);
+    switch (sort) {
+      case 'newest':
+        sorted.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        break;
+      case 'lowest':
+        // Ties break on recency, so the lowest-rated view is not also frozen
+        // in whatever order the rows arrived.
+        sorted.sort((a, b) {
+          final byRating = a.rating.compareTo(b.rating);
+          return byRating != 0 ? byRating : b.createdAt.compareTo(a.createdAt);
+        });
+        break;
+      case 'helpful':
+      default:
+        sorted.sort((a, b) {
+          final byHelpful = b.helpfulCount.compareTo(a.helpfulCount);
+          return byHelpful != 0
+              ? byHelpful
+              : b.createdAt.compareTo(a.createdAt);
+        });
+        break;
+    }
+    return sorted;
+  }
+}
+
+/// "MOST HELPFUL · Newest ▾" — what the list is showing, and the control that
+/// changes it.
+///
+/// The left side is an eyebrow stating the current view; the right side is the
+/// one control that changes it. The spec draws two words here and they are not
+/// two competing sorts: one is the state, one is the way to change it.
+class _SortBar extends ConsumerWidget {
+  final String storeId;
+  final String sort;
+  final int? starFilter;
+
+  const _SortBar({
+    required this.storeId,
+    required this.sort,
+    required this.starFilter,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final filterStar = ref.watch(reviewStarFilterProvider(widget.storeId));
-    final l = AppLocalizations.of(context)!;
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 88,
-            height: 88,
-            decoration: BoxDecoration(
-              color: cs.primary.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Icon(
-              Icons.rate_review_outlined,
-              size: 40,
-              color: cs.primary,
-            ),
+    final l10n = AppLocalizations.of(context)!;
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        0,
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s10,
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: starFilter == null
+                ? Text(
+                    _sortLabel(l10n, sort).toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ref.localizedStyle(AgoraTokens.eyebrow10).copyWith(
+                          color: theme.colorScheme.onSurface.withOpacity(0.55),
+                        ),
+                  )
+                : _FilterPill(
+                    label: l10n.showingStarReviews(starFilter!),
+                    onClear: () => ref
+                        .read(reviewStarFilterProvider(storeId).notifier)
+                        .state = null,
+                  ),
           ),
-          const SizedBox(height: 16),
-          Text(
-            l.noReviewsFound,
-            style: theme.textTheme.titleLarge?.copyWith(
-                  color: cs.onSurface,
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
-          const SizedBox(height: 8),
-          if (filterStar != null)
-            TextButton.icon(
-              onPressed: () => ref
-                  .read(reviewStarFilterProvider(widget.storeId).notifier)
-                  .state = null,
-              icon: const Icon(Icons.close, size: 16),
-              label: Text(l.clearStarFilter(filterStar)),
-            ),
+          const SizedBox(width: AgoraTokens.s10),
+          _SortMenu(storeId: storeId, sort: sort),
         ],
       ),
     );
   }
 }
 
-class _SortChip extends StatelessWidget {
-  final String label;
-  final bool isSelected;
-  final VoidCallback onSelected;
+String _sortLabel(AppLocalizations l10n, String sort) {
+  switch (sort) {
+    case 'newest':
+      return l10n.newest;
+    case 'lowest':
+      return l10n.reviewsSortLowestRated;
+    case 'helpful':
+    default:
+      return l10n.reviewsSortMostHelpful;
+  }
+}
 
-  const _SortChip({
-    required this.label,
-    required this.isSelected,
-    required this.onSelected,
-  });
+/// The sort control. The chevron is a disclosure glyph on a vertical axis, so
+/// it does not mirror; the menu itself opens from the trailing edge in both
+/// directions because it is anchored to a directional widget.
+class _SortMenu extends ConsumerWidget {
+  final String storeId;
+  final String sort;
+
+  const _SortMenu({required this.storeId, required this.sort});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    return ActionChip(
-      onPressed: onSelected,
-      label: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (isSelected) ...[
-            const Icon(Icons.check, size: 14),
-            const SizedBox(width: 4),
-          ],
-          Text(label),
-        ],
-      ),
-      labelStyle: TextStyle(
-        color: isSelected
-            ? cs.onPrimaryContainer
-            : cs.onSurface.withOpacity(0.7),
-        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        fontSize: 13,
-      ),
-      backgroundColor: isSelected
-          ? cs.primaryContainer
-          : cs.surfaceVariant.withOpacity(0.2),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    final l10n = AppLocalizations.of(context)!;
+
+    return PopupMenuButton<String>(
+      initialValue: sort,
+      tooltip: l10n.reviewsSortTooltip,
+      position: PopupMenuPosition.under,
+      onSelected: (value) =>
+          ref.read(reviewSortProvider(storeId).notifier).state = value,
+      itemBuilder: (context) => <PopupMenuEntry<String>>[
+        for (final option in kReviewSorts)
+          PopupMenuItem<String>(
+            value: option,
+            child: Text(
+              _sortLabel(l10n, option),
+              style: ref.localizedStyle(AgoraTokens.label13),
+            ),
+          ),
+      ],
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(25),
-        side: BorderSide(
-          color: isSelected
-              ? cs.primary.withOpacity(0.28)
-              : cs.outline.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(AgoraTokens.r12),
+      ),
+      child: Container(
+        constraints: const BoxConstraints(
+          minHeight: AgoraTokens.minTarget,
+          // Capped, because this sits *beside* an `Expanded` and RenderFlex
+          // lays inflexible children out against an unbounded main axis: an
+          // uncapped label at a raised text scale would push past the row's
+          // width and overflow rather than ellipsize.
+          maxWidth: _sortMenuMaxWidth,
+        ),
+        padding: const EdgeInsetsDirectional.symmetric(
+          horizontal: AgoraTokens.s10,
+          vertical: 6,
+        ),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AgoraTokens.r9),
+          border: Border.all(
+            color: AgoraTokens.hairlineOn(context),
+            width: AgoraTokens.hairlineWidth,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Flexible(
+              child: Text(
+                _sortLabel(l10n, sort),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ref.localizedStyle(AgoraTokens.label12).copyWith(
+                      color: theme.colorScheme.onSurface,
+                    ),
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              Icons.expand_more_rounded,
+              size: AgoraTokens.icon15,
+              color: theme.colorScheme.onSurface.withOpacity(0.6),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class ReviewCard extends ConsumerStatefulWidget {
-  final Review review;
-  final String storeId;
-  const ReviewCard({super.key, required this.review, required this.storeId});
-
-  @override
-  ConsumerState<ReviewCard> createState() => _ReviewCardState();
-}
-
-class _ReviewCardState extends ConsumerState<ReviewCard> {
-  String? _optimisticType; // 'helpful', 'love', 'funny', 'none', null
-
-  @override
-  Widget build(BuildContext context) {
-    final reactionsAsync =
-        ref.watch(reviewReactionsProvider((widget.storeId, widget.review.id)));
-    final l = AppLocalizations.of(context)!;
-
-    return reactionsAsync.maybeWhen(
-      orElse: () => const SizedBox.shrink(),
-      data: (backendReactions) {
-        final Map<String, int> counts = {'helpful': 0, 'love': 0, 'funny': 0};
-        String? backendMyType;
-        final userId = ref.read(currentUserIdProvider);
-
-        for (final r in backendReactions) {
-          counts[r.type] = (counts[r.type] ?? 0) + 1;
-          if (userId != null && r.userId == userId) backendMyType = r.type;
-        }
-
-        // --- SMOOTH OPTIMISTIC LOGIC ---
-        // If we have a pending type that matches backend, we are in sync! Clear it.
-        if (_optimisticType != null &&
-            _optimisticType == (backendMyType ?? 'none')) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _optimisticType != null) {
-              setState(() => _optimisticType = null);
-            }
-          });
-        }
-
-        final effectiveMyType = _optimisticType == 'none'
-            ? null
-            : (_optimisticType ?? backendMyType);
-        final effectiveCounts = Map<String, int>.from(counts);
-
-        // Map pending state to visual adjustments if out of sync
-        if (_optimisticType != null &&
-            _optimisticType != (backendMyType ?? 'none')) {
-          if (backendMyType != null) {
-            effectiveCounts[backendMyType] =
-                (effectiveCounts[backendMyType] ?? 1) - 1;
-          }
-          if (_optimisticType != 'none') {
-            effectiveCounts[_optimisticType!] =
-                (effectiveCounts[_optimisticType!] ?? 0) + 1;
-          }
-        }
-        // -------------------------------
-
-        return Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: Theme.of(context).colorScheme.outline.withOpacity(0.05),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.02),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    _buildAvatar(widget.review.photoUrl),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            widget.review.displayName?.isNotEmpty == true
-                                ? widget.review.displayName!
-                                : l.user,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 14),
-                          ),
-                          const SizedBox(height: 2),
-                          Row(
-                            children: [
-                              ...List.generate(5, (i) {
-                                return Icon(
-                                  i < widget.review.rating
-                                      ? Icons.star_rounded
-                                      : Icons.star_outline_rounded,
-                                  color: i < widget.review.rating
-                                      ? Theme.of(context).colorScheme.primary
-                                      : Theme.of(context)
-                                          .colorScheme
-                                          .outline
-                                          .withOpacity(0.4),
-                                  size: 16,
-                                );
-                              }),
-                              const SizedBox(width: 8),
-                              Text(
-                                '${widget.review.createdAt.day}/${widget.review.createdAt.month}/${widget.review.createdAt.year}',
-                                style: TextStyle(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurface
-                                      .withOpacity(0.55),
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  widget.review.text,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        height: 1.5,
-                        color: Theme.of(context)
-                            .colorScheme
-                            .onSurface
-                            .withOpacity(0.8),
-                      ),
-                ),
-                const SizedBox(height: 16),
-                Divider(
-                  height: 1,
-                  thickness: 0.5,
-                  color:
-                      Theme.of(context).colorScheme.outline.withOpacity(0.16),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    _ReactionButton(
-                      icon: Icons.lightbulb_outline,
-                      activeIcon: Icons.lightbulb,
-                      label: l.helpful,
-                      count: effectiveCounts['helpful'] ?? 0,
-                      isActive: effectiveMyType == 'helpful',
-                      onTap: () => _toggleReaction('helpful', backendMyType),
-                    ),
-                    const SizedBox(width: 24),
-                    _ReactionButton(
-                      icon: Icons.favorite_border_rounded,
-                      activeIcon: Icons.favorite_rounded,
-                      label: l.loveReaction,
-                      count: effectiveCounts['love'] ?? 0,
-                      isActive: effectiveMyType == 'love',
-                      onTap: () => _toggleReaction('love', backendMyType),
-                    ),
-                    const SizedBox(width: 24),
-                    _ReactionButton(
-                      icon: Icons.sentiment_satisfied_alt_outlined,
-                      activeIcon: Icons.sentiment_satisfied_alt_rounded,
-                      label: l.funnyReaction,
-                      count: effectiveCounts['funny'] ?? 0,
-                      isActive: effectiveMyType == 'funny',
-                      onTap: () => _toggleReaction('funny', backendMyType),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildAvatar(String? url) {
-    final hasUrl = url != null &&
-        url.isNotEmpty &&
-        (url.startsWith('http') || url.startsWith('https'));
-
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        shape: BoxShape.circle,
-        image: hasUrl
-            ? DecorationImage(
-                image: NetworkImage(url),
-                fit: BoxFit.cover,
-              )
-            : null,
-      ),
-      child: !hasUrl
-          ? Icon(
-              Icons.person,
-              size: 24,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            )
-          : null,
-    );
-  }
-
-  Future<void> _toggleReaction(String type, String? backendMyType) async {
-    final userId = ref.read(currentUserIdProvider);
-    if (userId == null) return;
-
-    final currentDesired = _optimisticType ?? backendMyType;
-    final String nextDesired = currentDesired == type ? 'none' : type;
-
-    setState(() {
-      _optimisticType = nextDesired;
-    });
-
-    try {
-      final repo = ref.read(reviewRepositoryProvider);
-      if (backendMyType != null) {
-        await repo.removeReaction(widget.storeId, widget.review.id, userId);
-      }
-      if (nextDesired != 'none') {
-        await repo.addReaction(
-            widget.storeId, widget.review.id, userId, nextDesired);
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _optimisticType = null;
-        });
-      }
-    }
-  }
-}
-
-class _ReactionButton extends StatelessWidget {
-  final IconData icon;
-  final IconData activeIcon;
+/// What the list is filtered to, and the way out of it.
+class _FilterPill extends ConsumerWidget {
   final String label;
-  final int count;
-  final bool isActive;
-  final VoidCallback onTap;
+  final VoidCallback onClear;
 
-  const _ReactionButton({
-    required this.icon,
-    required this.activeIcon,
-    required this.label,
-    required this.count,
-    required this.isActive,
-    required this.onTap,
-  });
+  const _FilterPill({required this.label, required this.onClear});
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final activeColor = theme.colorScheme.primary;
-    final inactiveColor = theme.colorScheme.onSurface.withOpacity(0.66);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final accent = AgoraTokens.accentOn(context);
 
-    return Tooltip(
-      message: label,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          onTap();
-        },
-        borderRadius: BorderRadius.circular(20),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-          decoration: BoxDecoration(
-            color: isActive
-                ? activeColor
-                : theme.colorScheme.surfaceContainerHighest.withOpacity(0.45),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                isActive ? activeIcon : icon,
-                size: 18,
-                color: isActive ? Colors.white : inactiveColor,
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: Material(
+        color: accent.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(AgoraTokens.r9),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onClear,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: AgoraTokens.s10,
+                vertical: 6,
               ),
-              if (count > 0) ...[
-                const SizedBox(width: 8),
-                Text(
-                  count.toString(),
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isActive ? Colors.white : inactiveColor,
-                    fontWeight:
-                        isActive ? FontWeight.bold : FontWeight.normal,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ref
+                          .localizedStyle(AgoraTokens.label12)
+                          .copyWith(color: accent),
+                    ),
                   ),
-                ),
-              ],
-            ],
+                  const SizedBox(width: 6),
+                  Icon(Icons.close_rounded,
+                      size: AgoraTokens.icon13, color: accent),
+                ],
+              ),
+            ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A star filter that matches nothing. The store has reviews — just not these.
+class _EmptyFilterState extends ConsumerWidget {
+  final String storeId;
+  final int? star;
+
+  const _EmptyFilterState({required this.storeId, required this.star});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s26,
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s26,
+      ),
+      child: Column(
+        children: <Widget>[
+          Text(
+            l10n.noReviewsFound,
+            textAlign: TextAlign.center,
+            style: ref.localizedStyle(AgoraTokens.title15).copyWith(
+                  color: theme.colorScheme.onSurface.withOpacity(0.7),
+                ),
+          ),
+          if (star != null) ...<Widget>[
+            const SizedBox(height: AgoraTokens.s10),
+            TextButton(
+              onPressed: () => ref
+                  .read(reviewStarFilterProvider(storeId).notifier)
+                  .state = null,
+              child: Text(
+                l10n.clearStarFilter(star!),
+                style: ref.localizedStyle(AgoraTokens.label13).copyWith(
+                      color: AgoraTokens.accentOn(context),
+                    ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The list could not be loaded. One state, with a way to try again.
+class _ListMessage extends ConsumerWidget {
+  final String message;
+  final VoidCallback onRetry;
+
+  const _ListMessage({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsetsDirectional.all(AgoraTokens.s26),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: ref.localizedStyle(AgoraTokens.body135).copyWith(
+                    color: theme.colorScheme.onSurface.withOpacity(0.7),
+                  ),
+            ),
+            const SizedBox(height: AgoraTokens.s14),
+            TextButton(
+              onPressed: onRetry,
+              child: Text(
+                l10n.retry,
+                style: ref.localizedStyle(AgoraTokens.label13).copyWith(
+                      color: AgoraTokens.accentOn(context),
+                    ),
+              ),
+            ),
+          ],
         ),
       ),
     );

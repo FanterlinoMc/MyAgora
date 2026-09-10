@@ -37,8 +37,15 @@ final reviewReactionsProvider =
       .watchReviewReactions(storeId, reviewId);
 });
 
+/// The order screen 2c opens on.
+///
+/// Was 'best' — highest rating first — which buried every negative review
+/// under the fives. Spec 4g is explicit that this is the wrong default here:
+/// "Mixed and negative reviews stay in place: the ranking is only trustworthy
+/// if the downside is visible." 2c draws "MOST HELPFUL" as the opening state.
+/// Valid values are in `kReviewSorts` (`lib/ui/reviews/reviews_list.dart`).
 final reviewSortProvider = StateProvider.family<String, String>((ref, storeId) {
-  return 'best';
+  return 'helpful';
 });
 
 final reviewStarFilterProvider =
