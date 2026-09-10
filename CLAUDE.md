@@ -40,9 +40,16 @@ pure-Dart logic by copying it to a temp dir and `dart run`-ing it standalone.
 **`hivecontrol workspace message-child <branch> <message>` truncates the
 message at the first newline.** A multi-paragraph instruction arrives as one
 sentence and the agent silently works from the fragment. Send agent
-instructions as a **single line**. Note also that PowerShell mangles native-exe
-arguments containing double quotes — for `git commit`/`merge` messages write
-the text to a file with `[System.IO.File]::WriteAllText` and pass `-F <file>`.
+instructions as a **single line**.
+
+**PowerShell re-tokenises native-exe arguments that contain double quotes.** One
+long `-p '…"foo"…'` prompt arrives as a dozen separate arguments and the command
+fails with `too many arguments … Expected 1 argument but got 12` — the count
+tracks how many quoted phrases were in the text, which is the tell. For
+`git commit`/`merge` write the message to a file with
+`[System.IO.File]::WriteAllText` and pass `-F <file>`. `hivecontrol` has no
+equivalent flag, so strip them instead: `$p = ($p -replace '"', '')` before the
+call. Single quotes and apostrophes pass through fine; only `"` breaks.
 
 **No `psql`, Supabase CLI or Docker.** SQL can be *parsed* (`libpg-query` via
 npm) but never executed. Migrations are applied by the user in the Supabase
