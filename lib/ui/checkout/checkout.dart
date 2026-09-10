@@ -1,23 +1,66 @@
+// DIRECTION CONTRACT — Cart & checkout (spec 2e)
+//
+// THESIS: one scroll of numbered steps with the totals pinned under them. The
+//   delivery fee is shown beside the address field that determines it rather
+//   than discovered at the end, and payment says plainly that cash on delivery
+//   is the only live method instead of offering a chooser with one option.
+// OWN-WORLD: this is a page inside the app's chrome, so it is theme-driven
+//   throughout — `colorScheme` roles, `hairlineOn(context)`, `accentOn`. The
+//   fixed navy and dark canvases belong to signage (1a) and onboarding (2i).
+// HONESTY: this is the screen where money changes hands, so no figure on it is
+//   a fallback. The delivery fee appears only when both ends of the distance
+//   are genuinely known — see the (0,0) note in `checkout_data.dart` — and the
+//   totals bar says the total is not final rather than presenting a short one.
+//   The repository's own `isCheckoutBlocked` disables Place order instead of
+//   letting it fail server-side. The card form that used to sit under
+//   "payment" collected a card number and threw it away; it is gone.
+//
+// WHAT THIS SCREEN CANNOT FIX, AND SAYS SO: `orders` has no delivery-fee
+//   column and `marketplace_checkout` writes `total_price = SUM(price × qty)`.
+//   The shopper pays goods + carriage in cash; the store's order row holds the
+//   goods. The footnote on the totals bar discloses that rather than hiding
+//   it, and the confirmation prints the order number and item count — never a
+//   money figure the `orders` row does not hold.
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:myagoraz/Widgets/text_styles.dart';
-import 'package:myagoraz/helpers/streams_providers.dart';
-import 'package:myagoraz/providers/delivery_fee.dart';
-import 'package:myagoraz/providers/direct_checkout_provider.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../Widgets/adaptive_appbar.dart';
-import '../../Widgets/button.dart';
-import '../../Widgets/card.dart';
+import '../../Widgets/design_tokens.dart';
 import '../../helpers/app_logger.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/snackbar_helper.dart';
+import '../../helpers/streams_providers.dart';
+import '../../l10n/app_localizations.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/delivery_fee.dart';
+import '../../providers/direct_checkout_provider.dart';
+import '../../providers/order_cart_provider.dart';
 import '../../providers/repository_providers.dart';
-import '../../services/supabase/supabase_client.dart';
+import '../../providers/supabase_auth_providers.dart';
+import '../Notification/commerce_ui.dart';
+import 'checkout_data.dart';
 import 'widgets/cart_product_widget.dart';
-import 'widgets/product_widget.dart';
+import 'widgets/checkout_payment.dart';
+import 'widgets/checkout_shipping.dart';
+import 'widgets/show_order_summary.dart';
 
+/// Spec 2e: "Step rows … gap 10".
+const double _stepGap = AgoraTokens.s10;
+
+/// Gap between the item card and the first step.
+const double _listToSteps = AgoraTokens.s16;
+
+/// How long to wait after the last keystroke before geocoding an address.
+///
+/// Inherited from the screen this replaces. Geocoding is a network call per
+/// invocation, and a shopper types an Egyptian street address faster than it
+/// can answer.
+const Duration _addressDebounce = Duration(milliseconds: 800);
+
+/// Screen 2e — cart and checkout, in one scroll.
 class CheckOut extends ConsumerStatefulWidget {
   const CheckOut({super.key});
 
@@ -26,942 +69,540 @@ class CheckOut extends ConsumerStatefulWidget {
 }
 
 class _CheckOutState extends ConsumerState<CheckOut> {
-  final _formKey = GlobalKey<FormState>();
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
+  final TextEditingController _addressController = TextEditingController();
 
-  // Add expansion states
-  final List<bool> _isExpanded = [true, false, false, false];
-
-  // Controllers
-  final TextEditingController nameController = TextEditingController();
-  final TextEditingController phoneController = TextEditingController();
-  final TextEditingController addressController = TextEditingController();
-  // final TextEditingController cardNumberController = TextEditingController();
-  // final TextEditingController expiryDateController = TextEditingController();
-  // final TextEditingController cvcController = TextEditingController();
-  final bool _saveCardData = false;
-  bool _isPlacingOrder = false;
-  final bool _isAddingToCart = false;
-  bool _showNameError = false;
   Timer? _debounce;
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _initializeStoreLocation();
-    });
-  }
+  /// True once the account's name and phone have been copied in. The profile
+  /// arrives asynchronously and must not overwrite something already typed.
+  bool _contactSeeded = false;
+
+  /// Whether step 1 shows its fields rather than its summary.
+  bool _isEditingContact = false;
+
+  bool _isPlacingOrder = false;
+  bool _isLocating = false;
+
+  String? _contactError;
+  String? _addressError;
 
   @override
   void dispose() {
     _debounce?.cancel();
-    nameController.dispose();
-    phoneController.dispose();
-    addressController.dispose();
-    // cardNumberController.dispose();
-    // expiryDateController.dispose();
-    // cvcController.dispose();
+    _nameController.dispose();
+    _phoneController.dispose();
+    _addressController.dispose();
     super.dispose();
   }
 
-  void _handlePanelSnap(int index) {
+  // ── Wiring ────────────────────────────────────────────────────────────────
+
+  /// Copies the account's name and phone into step 1, once.
+  ///
+  /// The contact on an order is the account's contact — nothing in the orders
+  /// schema carries one — so these fields start from `users` and are written
+  /// back to it when the order is placed.
+  /// Deferred to after the frame. Both listeners below are registered with
+  /// `fireImmediately`, which runs them synchronously inside `build` — and
+  /// assigning to a `TextEditingController` or calling `setState` there is a
+  /// markNeedsBuild during build. The state this sets is not needed until the
+  /// next frame anyway.
+  void _seedContact(Map<String, dynamic>? user) {
+    if (_contactSeeded || user == null) return;
+    _contactSeeded = true;
+
+    final name = (user['name'] ?? '').toString().trim();
+    final phone = (user['phone'] ?? '').toString().trim();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_nameController.text.isEmpty) _nameController.text = name;
+      if (_phoneController.text.isEmpty) _phoneController.text = phone;
+
+      // Nothing to summarise until both are there, so the step opens as
+      // fields rather than as an empty "  ·  ".
+      setState(() {
+        _isEditingContact = _nameController.text.trim().isEmpty ||
+            _phoneController.text.trim().isEmpty;
+      });
+    });
+  }
+
+  /// Hands the store's coordinates to the fee calculator, or withholds them.
+  ///
+  /// `setStoreLocation` is deliberately not called with the (0,0) the schema
+  /// defaults to: that would price a delivery against the Gulf of Guinea. When
+  /// the store has no location the fee stays unknown and the address step says
+  /// so.
+  void _syncStoreLocation(List<double>? latLng) {
+    if (latLng == null) return;
+    // Post-frame for the same reason as [_seedContact]: `setStoreLocation`
+    // notifies a `ChangeNotifierProvider` this widget is watching, and the
+    // listener that calls this fires inside `build`.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final notifier = ref.read(deliveryFeeProvider.notifier);
+      if (notifier.storeLat == latLng[0] && notifier.storeLng == latLng[1]) {
+        return;
+      }
+      notifier.setStoreLocation(latLng[0], latLng[1]);
+    });
+  }
+
+  void _onAddressChanged(String value) {
+    final delivery = ref.read(deliveryFeeProvider);
+
+    // Typing invalidates whatever was previously located: a fee must not
+    // outlive the address it was computed for. `clearLocation` drops the
+    // customer end only — the store's coordinates stay.
+    if (delivery.customerAddressAr != null &&
+        value.trim() != delivery.customerAddressAr) {
+      delivery.clearLocation();
+    }
+
+    if (_addressError != null) setState(() => _addressError = null);
+
+    _debounce?.cancel();
+    if (value.trim().length <= 3) return;
+    _debounce = Timer(_addressDebounce, () async {
+      await delivery.setCustomerAddressBySearch(value.trim());
+    });
+  }
+
+  Future<void> _useMyLocation() async {
+    if (_isLocating) return;
+    setState(() => _isLocating = true);
+
+    final delivery = ref.read(deliveryFeeProvider);
+    final located = await delivery.getCurrentLocation();
+    if (!mounted) return;
+
     setState(() {
-      if (_isExpanded[index]) {
-        // If current panel is expanded, collapse it
-        _isExpanded[index] = false;
-      } else {
-        // Collapse all panels first
-        for (int i = 0; i < _isExpanded.length; i++) {
-          _isExpanded[i] = false;
+      _isLocating = false;
+      if (located) {
+        // The reverse-geocoded line is a starting point the shopper can
+        // correct; it is not the address the order is sent with unless they
+        // leave it alone. See `_placeOrder`.
+        final resolved = delivery.customerAddressAr;
+        if (resolved != null && resolved.isNotEmpty) {
+          _addressController.text = resolved;
         }
-        // Then expand the selected one
-        _isExpanded[index] = true;
+        _addressError = null;
+      } else {
+        _addressError =
+            delivery.error ?? ref.l((l) => l.failedToGetLocation);
       }
     });
   }
 
-  String? _validateFields(WidgetRef ref) {
-    final checkoutItems = _currentCheckoutItems(ref);
-    final isInStoreOnly = checkoutItems.isNotEmpty &&
-        checkoutItems.every((item) => _orderTypeFromItem(item) == 'in_store');
+  // ── Placing the order ─────────────────────────────────────────────────────
 
-    if (nameController.text.isEmpty) {
-      return ref.l((localizations) => localizations.pleaseEnterYourName);
-    }
-    if (phoneController.text.isEmpty) {
-      return ref.l((localizations) => localizations.pleaseEnterYourPhoneNumber);
-    }
-
-    if (isInStoreOnly) {
-      return null;
-    }
-
-    final deliveryAddress = ref.read(deliveryFeeProvider).customerAddressAr ??
-        addressController.text;
-    if (deliveryAddress.isEmpty) {
-      return ref
-          .l((localizations) => localizations.pleaseEnterYourDeliveryAddress);
-    }
-
-    return null;
-  }
-
-  Future<String?> _validateUserAuthentication(WidgetRef ref) async {
-    final clientManager = SupabaseClientManager();
-    final userId = clientManager.userId ?? '';
-    if (userId.isEmpty) {
-      return ref.l((localizations) => localizations.userNotAuthenticated);
-    }
-    return null;
-  }
-
-  void _showErrorSnackBar(String message) {
-    if (!mounted) return;
-    SnackBarHelper.error(context, message);
-  }
-
-  void _showSuccessDialog(
-      String orderNumber, int itemCount, double totalAmount, WidgetRef ref) {
-    if (!mounted) return;
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AnimatedPadding(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-        padding: MediaQuery.of(context).viewInsets,
-        child: AlertDialog(
-          title: Text(
-              ref.l((localizations) => localizations.orderPlacedSuccessfully)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.check_circle_outline,
-                  size: 48, color: Theme.of(context).colorScheme.secondary),
-              const SizedBox(height: 16),
-              Text(ref
-                  .l((localizations) =>
-                      localizations.orderPlacedSuccessfullyWithNumber)
-                  .replaceAll('{orderNumber}', orderNumber)),
-              const SizedBox(height: 8),
-              Text(
-                  '$itemCount ${itemCount == 1 ? ref.l((localizations) => localizations.item) : ref.l((localizations) => localizations.items)}'),
-              const SizedBox(height: 8),
-              Text(ref
-                  .l((localizations) => localizations.totalAmountEGP)
-                  .replaceAll('{amount}', totalAmount.toStringAsFixed(2))),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () =>
-                  Navigator.popUntil(context, (route) => route.isFirst),
-              child: Text(ref.l((localizations) => localizations.ok)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _handleOrderConfirmation(WidgetRef ref) async {
+  Future<void> _placeOrder() async {
     if (_isPlacingOrder) return;
 
-    // Validate fields
-    final validationError = _validateFields(ref);
-    if (validationError != null) {
-      _showErrorSnackBar(
-        validationError,
-      );
+    final l10n = AppLocalizations.of(context)!;
+    final lines =
+        ref.read(checkoutLinesProvider).valueOrNull ?? const <CheckoutLine>[];
+    if (lines.isEmpty) return;
+
+    final money = ref.read(checkoutMoneyProvider);
+    final name = _nameController.text.trim();
+    final phone = _phoneController.text.trim();
+    final address = _addressController.text.trim();
+
+    if (name.isEmpty || phone.isEmpty) {
+      setState(() {
+        _isEditingContact = true;
+        _contactError = name.isEmpty
+            ? l10n.pleaseEnterYourName
+            : l10n.pleaseEnterYourPhoneNumber;
+      });
+      SnackBarHelper.error(context, _contactError!);
       return;
     }
 
-    final authError = await _validateUserAuthentication(ref);
-    if (authError != null) {
-      _showErrorSnackBar(
-        authError,
-      );
+    if (money.needsDelivery && address.isEmpty) {
+      setState(() => _addressError = l10n.pleaseEnterYourDeliveryAddress);
+      SnackBarHelper.error(context, _addressError!);
       return;
     }
 
-    setState(() => _isPlacingOrder = true);
-
-    try {
-      final cartItems = ref.read(cartCheckoutProvider);
-      final directCheckoutItem = ref.read(directCheckoutProvider);
-
-      if (cartItems.isNotEmpty) {
-        await _processMultiProductOrder(ref, cartItems);
-      } else if (directCheckoutItem != null) {
-        await _processSingleProductOrder(ref, directCheckoutItem);
-      } else {
-        throw Exception(
-          ref.l((localizations) => localizations.noCheckoutDataFound),
-        );
-      }
-    } catch (e) {
-      AppLogger.debug('Order confirmation error: $e');
-      final errorMessage = e.toString().replaceAll('Exception: ', '');
-      _showErrorSnackBar(
-        errorMessage,
-      );
-    } finally {
-      if (context.mounted) {
-        setState(() => _isPlacingOrder = false);
-      }
-    }
-  }
-
-  Future<void> _processSingleProductOrder(
-      WidgetRef ref, Map<String, dynamic> productData) async {
-    final authError = await _validateUserAuthentication(ref);
-    if (authError != null) {
-      _showErrorSnackBar(
-        authError,
-      );
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null || userId.isEmpty) {
+      SnackBarHelper.error(context, l10n.userNotAuthenticated);
       return;
     }
 
-    final orderRepo = ref.read(orderRepositoryProvider);
-    final deliveryFee = ref.read(deliveryFeeProvider);
-    final priceValue = productData['productPrice'] ?? productData['price'];
-    final productPrice = priceValue is num
-        ? priceValue.toDouble()
-        : double.tryParse(priceValue?.toString() ?? '0') ?? 0.0;
-    final totalAmount = productPrice + deliveryFee.deliveryFee;
-    final userId = SupabaseClientManager().userId ?? '';
-    final orderType = _orderTypeFromItem(productData);
-
-    final result = await orderRepo.checkoutSingleProduct(
-      userId: userId,
-      productId:
-          (productData['productId'] ?? productData['id'] ?? '').toString(),
-      orderType: orderType,
-      quantity: 1,
-      deliveryAddress: orderType == 'delivery'
-          ? (deliveryFee.customerAddressAr ?? addressController.text)
-          : null,
-      paymentMethod: 'cash',
-    );
-
-    if (!result.success || result.data == null) {
-      _showErrorSnackBar(
-        result.error?.message ??
-            ref.l((localizations) => localizations.failedToPlaceOrder),
-      );
-      return;
-    }
-
-    ref.read(directCheckoutProvider.notifier).clear();
-    await _sendOrderNotification(
-      ref,
-      orderData: result.data!,
-      customerName: nameController.text,
-      totalAmount: totalAmount,
-      itemCount: 1,
-    );
-    _showSuccessDialog(
-      result.data!['order_number']?.toString() ?? '',
-      1,
-      totalAmount,
-      ref,
-    );
-  }
-
-  Future<void> _processMultiProductOrder(
-      WidgetRef ref, List<Map<String, dynamic>> validProducts) async {
-    final deliveryFee = ref.read(deliveryFeeProvider);
-    final productSubtotal = _calculateTotalAmount(validProducts);
-    final deliveryFeeAmount = deliveryFee.deliveryFee;
-    final totalAmount = productSubtotal + deliveryFeeAmount;
-
-    try {
-      final userId = SupabaseClientManager().userId ?? '';
-      final orderRepo = ref.read(orderRepositoryProvider);
-      final containsInStore = validProducts.any(
-        (product) => _orderTypeFromItem(product) == 'in_store',
-      );
-      final result = await orderRepo.checkoutCart(
-        userId: userId,
-        orderType: containsInStore ? 'in_store' : 'delivery',
-        deliveryAddress: containsInStore
-            ? null
-            : (deliveryFee.customerAddressAr ?? addressController.text),
-        paymentMethod: 'cash',
-      );
-
-      if (result.success && result.data != null) {
-        final totalItemCount = validProducts.fold<int>(
-          0,
-          (sum, item) =>
-              sum + (int.tryParse(item['quantity']?.toString() ?? '1') ?? 1),
-        );
-        await ref.read(cartCheckoutProvider.notifier).clearCartItems();
-        ref.read(directCheckoutProvider.notifier).clear();
-        await _sendOrderNotification(
-          ref,
-          orderData: result.data!,
-          customerName: nameController.text,
-          totalAmount: totalAmount,
-          itemCount: totalItemCount,
-        );
-        _showSuccessDialog(
-          result.data!['order_number']?.toString() ?? '',
-          totalItemCount,
-          totalAmount,
-          ref,
-        );
-      } else {
-        _showErrorSnackBar(
-          result.error?.message ??
-              ref.l((localizations) => localizations.failedToPlaceOrder),
-        );
-      }
-    } catch (e) {
-      AppLogger.debug('Error placing multi-order: $e');
-      _showErrorSnackBar(
-        ref.l((localizations) => localizations.errorPlacingOrder),
-      );
-    }
-  }
-
-  double _calculateTotalAmount(List<Map<String, dynamic>> products) {
-    // Calculate only product prices, not including delivery fee
-    return products.fold(0.0, (sum, item) {
-      final priceValue = item['productPrice'] ?? item['price'];
-      final price = double.tryParse(priceValue?.toString() ?? '0') ?? 0.0;
-      final quantity = int.tryParse(item['quantity']?.toString() ?? '1') ?? 1;
-      return sum + (price * quantity);
+    setState(() {
+      _isPlacingOrder = true;
+      _contactError = null;
+      _addressError = null;
     });
-  }
 
-  List<Map<String, dynamic>> _currentCheckoutItems(WidgetRef ref) {
-    final cartItems = ref.read(cartCheckoutProvider);
-    if (cartItems.isNotEmpty) {
-      return cartItems;
+    try {
+      // The contact belongs to the account, so it is saved there. A failure to
+      // save it must not block the order — the order is the thing the shopper
+      // asked for.
+      try {
+        await ref
+            .read(userRepositoryProvider)
+            .updateUser(userId: userId, name: name, phone: phone);
+      } catch (error) {
+        AppLogger.warning('Checkout could not save the contact: $error');
+      }
+
+      // Delivery wins over pickup on a mixed cart. `order_type` is one value
+      // for the whole order, and an order holding something that must be
+      // carried is a delivery — the previous rule ("any in-store item makes
+      // the whole order in-store") silently converted a delivery product to a
+      // pickup and dropped the address the shopper had just been made to type.
+      final orderType = money.needsDelivery ? 'delivery' : 'in_store';
+      final deliveryAddress = money.needsDelivery ? address : null;
+
+      final isDirect = ref.read(cartCheckoutProvider).isEmpty &&
+          ref.read(directCheckoutProvider) != null;
+      final orderRepository = ref.read(orderRepositoryProvider);
+
+      final result = isDirect
+          ? await orderRepository.checkoutSingleProduct(
+              userId: userId,
+              productId: lines.first.productId,
+              orderType: orderType,
+              quantity: lines.first.quantity,
+              deliveryAddress: deliveryAddress,
+              paymentMethod: 'cash',
+            )
+          : await orderRepository.checkoutCart(
+              userId: userId,
+              orderType: orderType,
+              deliveryAddress: deliveryAddress,
+              paymentMethod: 'cash',
+            );
+
+      // Everything below touches `ref` or `context`, both of which throw once
+      // this State is gone. The order itself has already been committed
+      // server-side, so there is nothing to unwind here.
+      if (!mounted) return;
+
+      if (!result.success || result.data == null) {
+        SnackBarHelper.error(
+          context,
+          result.error?.message ?? l10n.failedToPlaceOrder,
+        );
+        return;
+      }
+
+      final order = result.data!;
+
+      // `marketplace_checkout` deletes the cart rows itself, so this clears
+      // the in-memory staging copy and re-reads the ones other surfaces
+      // cache. Without the invalidations the You tab's cart tile keeps
+      // claiming the items that were just ordered.
+      ref.read(cartCheckoutProvider.notifier).clearLocalState();
+      ref.read(directCheckoutProvider.notifier).clear();
+      ref.invalidate(cartItemsProvider(userId));
+      ref.invalidate(cartTotalProvider(userId));
+      ref.invalidate(cartItemCountProvider(userId));
+      ref.invalidate(userOrdersProvider(userId));
+
+      await _notifyStore(order: order, customerName: name, lines: lines);
+      if (!mounted) return;
+      _showPlacedDialog(order);
+    } catch (error) {
+      AppLogger.error('Checkout failed: $error');
+      if (!mounted) return;
+      SnackBarHelper.error(context, l10n.errorPlacingOrder);
+    } finally {
+      if (mounted) setState(() => _isPlacingOrder = false);
     }
-
-    final directItem = ref.read(directCheckoutProvider);
-    return directItem == null ? const [] : [directItem];
   }
 
-  String _orderTypeFromItem(Map<String, dynamic> item) {
-    final raw = (item['productType'] ?? item['product_type'] ?? '')
-        .toString()
-        .toUpperCase();
-    return raw == 'IN_STORE' ? 'in_store' : 'delivery';
-  }
-
-  void _initializeStoreLocation() {
-    if (!mounted) {
-      return;
-    }
-
-    final container = ProviderScope.containerOf(context);
-    final cartItems = container.read(cartCheckoutProvider);
-    final directItem = container.read(directCheckoutProvider);
-    final firstItem =
-        cartItems.isNotEmpty ? cartItems.first : (directItem ?? const {});
-    if (firstItem.isEmpty) {
-      return;
-    }
-
-    final lat = (firstItem['latitude'] as num?)?.toDouble() ?? 0.0;
-    final lng = (firstItem['longitude'] as num?)?.toDouble() ?? 0.0;
-    container.read(deliveryFeeProvider.notifier).setStoreLocation(lat, lng);
-  }
-
-  Future<void> _sendOrderNotification(
-    WidgetRef ref, {
-    required Map<String, dynamic> orderData,
+  /// Tells the store an order arrived. A failed notification does not undo a
+  /// placed order, so it is logged and swallowed.
+  Future<void> _notifyStore({
+    required Map<String, dynamic> order,
     required String customerName,
-    required double totalAmount,
-    required int itemCount,
+    required List<CheckoutLine> lines,
   }) async {
     try {
       await ref.read(notificationRepositoryProvider).sendNewOrderNotification(
-            storeId: orderData['store_id']?.toString() ??
-                orderData['storeId']?.toString() ??
-                '',
+            storeId: order['store_id']?.toString() ?? lines.first.storeId,
             customerName: customerName,
-            orderNumber: orderData['order_number']?.toString() ??
-                orderData['orderNumber']?.toString() ??
-                '',
-            totalAmount: totalAmount,
-            orderId: orderData['id']?.toString(),
-            itemCount: itemCount,
+            orderNumber: order['order_number']?.toString() ?? '',
+            // The figure the `orders` row actually holds, read back from the
+            // server's own response rather than recomputed here.
+            totalAmount:
+                (order['total_price'] as num?)?.toDouble() ?? 0.0,
+            orderId: order['id']?.toString(),
+            itemCount: lines.fold<int>(0, (sum, line) => sum + line.quantity),
           );
-    } catch (e) {
-      AppLogger.warning('Checkout succeeded but notification failed: $e');
+    } catch (error) {
+      AppLogger.warning('Order placed but the store was not notified: $error');
     }
   }
 
-  Widget _buildLocationIcon(DeliveryFeeNotifier deliveryNotifier) {
-    if (deliveryNotifier.error != null) {
-      return Icon(Icons.error, color: Theme.of(context).colorScheme.error);
-    } else if (deliveryNotifier.customerAddressAr != null) {
-      return Icon(Icons.check_circle,
-          color: Theme.of(context).colorScheme.secondary);
-    } else {
-      return Icon(Icons.my_location,
-          color: Theme.of(context).colorScheme.primary);
-    }
-  }
+  void _showPlacedDialog(Map<String, dynamic> order) {
+    final l10n = AppLocalizations.of(context)!;
+    final orderNumber = order['order_number']?.toString() ?? '';
 
-  Future<void> _handleLocationRequest(
-      DeliveryFeeNotifier deliveryNotifier, WidgetRef ref) async {
-    try {
-      _showLocationLoadingSnackBar(ref);
-
-      final success = await deliveryNotifier.getCurrentLocation();
-
-      if (success && deliveryNotifier.customerAddressAr != null) {
-        addressController.text = deliveryNotifier.customerAddressAr!;
-        _showLocationSuccessSnackBar(deliveryNotifier.customerAddressAr!, ref);
-      } else {
-        _showLocationErrorSnackBar(deliveryNotifier.error, ref);
-      }
-    } catch (e) {
-      _showLocationErrorSnackBar(
-          'Error getting location: ${e.toString()}', ref);
-    }
-  }
-
-  void _showLocationLoadingSnackBar(WidgetRef ref) {
-    SnackBarHelper.info(
-      context,
-      ref.l((localizations) => localizations.gettingCurrentLocation),
-      duration: const Duration(seconds: 2),
-    );
-  }
-
-  void _showLocationSuccessSnackBar(String address, WidgetRef ref) {
-    if (!mounted) return;
-
-    SnackBarHelper.success(
-      context,
-      ref
-          .l((localizations) => localizations.locationFound)
-          .replaceAll('{address}', address),
-    );
-  }
-
-  void _showLocationErrorSnackBar(String? error, WidgetRef ref) {
-    if (!mounted) return;
-
-    final errorMessage =
-        error ?? ref.l((localizations) => localizations.failedToGetLocation);
-
-    SnackBarHelper.error(context, errorMessage);
-  }
-
-  Widget _buildDeliveryInfoCard(
-      DeliveryFeeNotifier deliveryNotifier, WidgetRef ref) {
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-            color: Theme.of(context).colorScheme.primary.withOpacity(0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.local_shipping,
-                  size: 16, color: Theme.of(context).colorScheme.onSurface),
-              const SizedBox(width: 4),
-              Text(
-                ref.l((localizations) => localizations.deliveryInformation),
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          _buildDeliveryInfoRow(
-              ref.l((localizations) => localizations.distanceLabel),
-              '${deliveryNotifier.distanceKm.toStringAsFixed(1)} km'),
-          _buildDeliveryInfoRow(
-            ref.l((localizations) => localizations.deliveryFeeLabel),
-            deliveryNotifier.formattedDeliveryFee,
-            isHighlighted: true,
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AgoraTokens.r16),
+        ),
+        title: Text(
+          l10n.orderPlacedSuccessfully,
+          style: ref.localizedStyle(AgoraTokens.title17),
+        ),
+        content: Text(
+          // The order number, and nothing about money. What the shopper hands
+          // over is on the totals bar they just read; what the `orders` row
+          // holds is the subtotal alone, and printing either here would be
+          // presenting one of them as the whole truth.
+          orderNumber.isEmpty
+              ? l10n.checkoutOrderPlacedBodyNoNumber
+              : l10n.checkoutOrderPlacedBody(orderNumber),
+          style: ref.localizedStyle(AgoraTokens.body135),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () {
+              Navigator.of(dialogContext).pop();
+              Navigator.of(context).popUntil((route) => route.isFirst);
+            },
+            child: Text(l10n.ok),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildDeliveryInfoRow(String label, String value,
-      {bool isHighlighted = false}) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-              fontSize: 12,
-              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
-        ),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: isHighlighted ? FontWeight.w600 : FontWeight.w500,
-            color: isHighlighted
-                ? Theme.of(context).colorScheme.onSurface
-                : Theme.of(context).colorScheme.onSurface,
-          ),
-        ),
-      ],
-    );
-  }
-
-  _ChecklistItem _buildNameChecklistItem(WidgetRef ref) {
-    return _ChecklistItem(
-      label: ref.l((localizations) => localizations.enterYourName),
-      isComplete: nameController.text.isNotEmpty,
-      errorText: _showNameError
-          ? ref.l((localizations) => localizations.nameIsRequired)
-          : null,
-      input: TextFormField(
-        controller: nameController,
-        decoration: InputDecoration(
-          labelText: ref.l((localizations) => localizations.name),
-          errorText: _showNameError
-              ? ref.l((localizations) => localizations.pleaseEnterYourName)
-              : null,
-        ),
-        onChanged: (val) {
-          setState(() => _showNameError = val.isEmpty);
-        },
-      ),
-    );
-  }
-
-  _ChecklistItem _buildPhoneChecklistItem(WidgetRef ref) {
-    return _ChecklistItem(
-      label: ref.l((localizations) => localizations.enterYourPhoneNumber),
-      isComplete: phoneController.text.isNotEmpty,
-      input: TextFormField(
-        controller: phoneController,
-        decoration: InputDecoration(
-            labelText: ref.l((localizations) => localizations.phoneNumber)),
-      ),
-    );
-  }
+  // ── Composition ───────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(
+      appUserStreamProvider,
+      (previous, next) {
+        // `DocumentSnapshot.data()` casts its payload unconditionally, so it
+        // is only safe to call once `exists` says there is one — the same
+        // guard screen 2g states over the same provider.
+        final doc = next.valueOrNull;
+        _seedContact(doc != null && doc.exists ? doc.data() : null);
+      },
+      fireImmediately: true,
+    );
+
+    ref.listen<List<double>?>(
+      checkoutStoreLatLngProvider,
+      (previous, next) => _syncStoreLocation(next),
+      fireImmediately: true,
+    );
+
+    final theme = Theme.of(context);
+    final linesAsync = ref.watch(checkoutLinesProvider);
+    final blockedReason = ref.watch(checkoutBlockedReasonProvider);
+    final lines = linesAsync.valueOrNull ?? const <CheckoutLine>[];
+
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      appBar: AdaptiveAppBar(
-        automaticallyImplyLeading: false,
-        title: Text(ref.l((localizations) => localizations.checkOutTitle)),
-        elevation: 0,
+      backgroundColor: theme.colorScheme.surface,
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          // The frame the spec was drawn at. `SizedBox` still honours the
+          // incoming constraints, so this is min(424, viewport) — a clamp on
+          // desktop, a no-op on a 320 phone.
+          child: SizedBox(
+            width: AgoraTokens.mobileFrame.width,
+            child: Column(
+              children: <Widget>[
+                _CheckoutHeader(itemCount: ref.watch(checkoutMoneyProvider).itemCount),
+                Expanded(child: _body(linesAsync)),
+              ],
+            ),
+          ),
+        ),
       ),
-      resizeToAvoidBottomInset: true,
-      body: Consumer(
-        builder: (context, ref, child) {
-          final deliveryNotifier = ref.watch(deliveryFeeProvider);
-          final screenWidth = MediaQuery.of(context).size.width;
-          final isMobile = screenWidth < 600;
-          final outerPadding = EdgeInsets.symmetric(
-            horizontal: isMobile ? 8 : 20,
-            vertical: isMobile ? 8 : 16,
-          );
-          final cardPadding = EdgeInsets.symmetric(
-            horizontal: isMobile ? 10 : 20,
-            vertical: isMobile ? 12 : 20,
-          );
-          final buttonPadding = EdgeInsets.symmetric(
-            horizontal: isMobile ? 12 : 50,
-          );
-
-          return Center(
-            child: Padding(
-              padding: outerPadding,
+      bottomNavigationBar: lines.isEmpty
+          ? null
+          : Center(
               child: SizedBox(
-                width: isMobile ? double.infinity : 700,
-                child: CloudCard(
-                  child: SingleChildScrollView(
-                    padding: cardPadding,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Product Step
-                        Text(ref.l((localizations) => localizations.products),
-                            style: headingMedium),
-                        const SizedBox(height: 8),
-                        Consumer(
-                          builder: (context, ref, child) {
-                            final cartItems = ref.watch(cartCheckoutProvider);
-                            if (cartItems.isNotEmpty) {
-                              return const CartProductWidget();
-                            } else {
-                              return const ProductWidget();
-                            }
-                          },
-                        ),
+                width: AgoraTokens.mobileFrame.width,
+                child: ShowOrderSummary(
+                  isPlacing: _isPlacingOrder,
+                  blockedReason: blockedReason,
+                  // Disabled outright when the repository says these items
+                  // cannot be ordered — `marketplace_checkout` would reject it
+                  // anyway, and a button that only fails at the server is a
+                  // button that lied.
+                  onPlaceOrder: blockedReason == null ? _placeOrder : null,
+                ),
+              ),
+            ),
+    );
+  }
 
-                        Text(ref.l((localizations) => localizations.confirm),
-                            style: headingMedium),
-                        const SizedBox(height: 8),
-                        _buildConfirmStep(deliveryNotifier, ref),
-                        const SizedBox(height: 16),
-                        Padding(
-                          padding: buttonPadding,
-                          child: CloudButton(
-                            width: 150,
-                            isPrimary: true,
-                            name: ref.l(
-                                (localizations) => localizations.confirmOrder),
-                            onPressed: () => _handleOrderConfirmation(ref),
-                          ),
-                        ),
-                      ],
-                    ),
+  Widget _body(AsyncValue<List<CheckoutLine>> linesAsync) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return linesAsync.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, stack) => EmptyStateWidget(
+        icon: Icons.error_outline_rounded,
+        title: l10n.somethingWentWrong,
+        message: l10n.checkoutLoadFailedBody,
+        actionLabel: l10n.retry,
+        onAction: () {
+          final userId = ref.read(currentUserIdProvider);
+          if (userId != null && userId.isNotEmpty) {
+            ref.invalidate(cartItemsProvider(userId));
+          }
+        },
+      ),
+      data: (lines) {
+        if (lines.isEmpty) {
+          return EmptyStateWidget(
+            icon: Icons.shopping_bag_outlined,
+            title: l10n.checkoutEmptyTitle,
+            message: ref.read(currentUserIdProvider)?.isNotEmpty == true
+                ? l10n.checkoutEmptyBody
+                : l10n.userNotAuthenticated,
+          );
+        }
+
+        final money = ref.watch(checkoutMoneyProvider);
+        // Steps are numbered by what is actually on screen: an order with
+        // nothing to deliver has no address step, and payment is then 2.
+        final paymentNumber = money.needsDelivery ? 3 : 2;
+
+        return ListView(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AgoraTokens.mobilePageInset,
+            AgoraTokens.s10,
+            AgoraTokens.mobilePageInset,
+            AgoraTokens.s26,
+          ),
+          children: <Widget>[
+            CartProductWidget(lines: lines),
+            const SizedBox(height: _listToSteps),
+            CheckoutContactStep(
+              number: 1,
+              nameController: _nameController,
+              phoneController: _phoneController,
+              isEditing: _isEditingContact,
+              onToggleEdit: () => setState(() => _isEditingContact = true),
+              errorText: _contactError,
+            ),
+            if (money.needsDelivery) ...<Widget>[
+              const SizedBox(height: _stepGap),
+              CheckoutAddressStep(
+                number: 2,
+                controller: _addressController,
+                onChanged: _onAddressChanged,
+                onUseMyLocation: _useMyLocation,
+                isLocating: _isLocating,
+                errorText: _addressError,
+              ),
+            ],
+            const SizedBox(height: _stepGap),
+            CheckoutPayment(number: paymentNumber),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// "← Checkout ⋯ 2 items".
+class _CheckoutHeader extends ConsumerWidget {
+  const _CheckoutHeader({required this.itemCount});
+
+  final int itemCount;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s10,
+        AgoraTokens.mobilePageInset,
+        0,
+      ),
+      child: Row(
+        children: <Widget>[
+          Tooltip(
+            message: l10n.back,
+            child: Material(
+              color: colorScheme.surfaceContainerHighest.withOpacity(0.5),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AgoraTokens.r12),
+                side: BorderSide(color: AgoraTokens.hairlineOn(context)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () {
+                  // Reached by `Navigator.push` from the cart and by
+                  // `context.push` from 1d's Buy now, so the Navigator is the
+                  // thing to ask. Nothing to pop means someone typed the URL.
+                  final navigator = Navigator.of(context);
+                  if (navigator.canPop()) {
+                    navigator.pop();
+                  } else {
+                    context.go('/');
+                  }
+                },
+                child: SizedBox(
+                  width: AgoraTokens.iconButton34,
+                  height: AgoraTokens.iconButton34,
+                  child: Icon(
+                    // A back arrow carries reading direction and mirrors in
+                    // Arabic — unlike the vertical rank arrows, which do not.
+                    // `Icons.arrow_back` declares that itself
+                    // (`matchTextDirection`); the rounded variant does not.
+                    Icons.arrow_back,
+                    size: AgoraTokens.icon19,
+                    color: colorScheme.onSurface,
                   ),
                 ),
               ),
             ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildConfirmStep(
-      DeliveryFeeNotifier deliveryNotifier, WidgetRef ref) {
-    final cartItems = ref.watch(cartCheckoutProvider);
-    final directCheckoutItem = ref.watch(directCheckoutProvider);
-
-    // Calculate product subtotal
-    double subtotal = 0.0;
-    if (cartItems.isNotEmpty) {
-      // Calculate total from cart items
-      for (var item in cartItems) {
-        final priceValue = item['productPrice'] ?? item['price'];
-        final price = double.tryParse(priceValue?.toString() ?? '0') ?? 0.0;
-        final quantity = int.tryParse(item['quantity']?.toString() ?? '1') ?? 1;
-        subtotal += price * quantity;
-      }
-    } else {
-      final priceValue =
-          directCheckoutItem?['productPrice'] ?? directCheckoutItem?['price'];
-      if (priceValue is num) {
-        subtotal = priceValue.toDouble();
-      } else {
-        subtotal = double.tryParse(priceValue?.toString() ?? '0') ?? 0.0;
-      }
-    }
-
-    // Only add delivery fee if address is provided
-    double deliveryFee = 0.0;
-    if (deliveryNotifier.customerAddressAr != null ||
-        deliveryNotifier.customerAddressInput != null) {
-      deliveryFee = deliveryNotifier.deliveryFee;
-    }
-
-    final totalAmount = subtotal + deliveryFee;
-
-    // Order summary
-    String orderSummary;
-    if (cartItems.isNotEmpty) {
-      final itemCount = cartItems.fold<int>(
-        0,
-        (sum, item) =>
-            sum + (int.tryParse(item['quantity']?.toString() ?? '1') ?? 1),
-      );
-      orderSummary = ref
-          .l((localizations) => localizations.itemsOrder)
-          .replaceAll('{count}', '1')
-          .replaceAll('{itemCount}', '$itemCount');
-    } else {
-      orderSummary = ref.l((localizations) => localizations.singleItemOrder);
-    }
-
-    // Checklist items
-    final List<_ChecklistItem> checklist = [
-      _buildNameChecklistItem(ref),
-      _buildPhoneChecklistItem(ref),
-      _ChecklistItem(
-        label: ref.l((localizations) => localizations.enterYourDeliveryAddress),
-        isComplete:
-            (deliveryNotifier.customerAddressAr ?? addressController.text)
-                .isNotEmpty,
-        input: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextFormField(
-              controller: addressController,
-              decoration: InputDecoration(
-                hintText: ref.l(
-                    (localizations) => localizations.enterYourCompleteAddress),
-                prefixIcon: const Icon(Icons.location_on),
-                suffixIcon: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (deliveryNotifier.isLoading)
-                      const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: Padding(
-                          padding: EdgeInsets.all(8.0),
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      )
-                    else ...[
-                      // Clear button
-                      if (deliveryNotifier.customerAddressAr != null ||
-                          addressController.text.isNotEmpty)
-                        IconButton(
-                          icon: const Icon(Icons.clear, color: Colors.grey),
-                          onPressed: () {
-                            addressController.clear();
-                            deliveryNotifier.clearLocation();
-                          },
-                          tooltip: ref
-                              .l((localizations) => localizations.clearAddress),
-                        ),
-                      // Location button
-                      IconButton(
-                        icon: _buildLocationIcon(deliveryNotifier),
-                        onPressed: () =>
-                            _handleLocationRequest(deliveryNotifier, ref),
-                        tooltip: ref.l((localizations) =>
-                            localizations.useCurrentLocation),
-                      ),
-                    ],
-                  ],
-                ),
-                errorText: deliveryNotifier.error,
-              ),
-              maxLines: 2,
-              validator: (value) {
-                if (value?.isEmpty ?? true)
-                  return ref.l(
-                      (localizations) => localizations.pleaseEnterYourAddress);
-                if (deliveryNotifier.error != null)
-                  return deliveryNotifier.error;
-                return null;
-              },
-              onChanged: (address) {
-                // Clear any previous errors when user starts typing
-                if (deliveryNotifier.error != null) {
-                  deliveryNotifier.clearLocation();
-                }
-
-                // If user manually types an address, clear the auto-detected location
-                if (address.isNotEmpty &&
-                    address != deliveryNotifier.customerAddressAr) {
-                  deliveryNotifier.clearLocation();
-                }
-
-                // Debounce address search
-                if (_debounce?.isActive ?? false) _debounce!.cancel();
-                _debounce = Timer(const Duration(milliseconds: 800), () async {
-                  if (address.isNotEmpty && address.length > 3) {
-                    await deliveryNotifier.setCustomerAddressBySearch(address);
-                  }
-                });
-              },
-            ),
-            // Show delivery fee information
-            if (deliveryNotifier.customerAddressAr != null ||
-                deliveryNotifier.distanceKm > 0)
-              _buildDeliveryInfoCard(deliveryNotifier, ref),
-          ],
-        ),
-      ),
-      _ChecklistItem(
-        label: orderSummary,
-        isComplete: true,
-        input: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            children: [
-              Icon(Icons.shopping_bag,
-                  color: Theme.of(context).colorScheme.secondary),
-              const SizedBox(width: 8),
-              Text(orderSummary,
-                  style: const TextStyle(fontWeight: FontWeight.w500)),
-            ],
           ),
-        ),
-      ),
-      _ChecklistItem(
-        label: ref
-            .l((localizations) => localizations.totalAmountEGP)
-            .replaceAll('{amount}', totalAmount.toStringAsFixed(2)),
-        isComplete: true,
-        input: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            children: [
-              Icon(Icons.payment,
-                  color: Theme.of(context).colorScheme.secondary),
-              const SizedBox(width: 8),
-              Text(
-                  ref
-                      .l((localizations) => localizations.totalAmountEGP)
-                      .replaceAll('{amount}', totalAmount.toStringAsFixed(2)),
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: 16)),
-            ],
-          ),
-        ),
-      ),
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-            ref.l(
-                (localizations) => localizations.pleaseCompleteFollowingSteps),
-            style: headingMedium.copyWith(
-                color: Theme.of(context).colorScheme.onSurface)),
-        const SizedBox(height: 8),
-        ...checklist.map((item) => _ChecklistTile(item: item)),
-        const SizedBox(height: 16),
-        Text(ref.l((localizations) => localizations.orderSummary),
-            style: headingMedium.copyWith(
-                color: Theme.of(context).colorScheme.onSurface)),
-        const Divider(),
-
-        // Product subtotal
-        _buildSummaryRow(
-          context,
-          cartItems.isNotEmpty
-              ? 'Subtotal (${cartItems.length} items)'
-              : ref.l((localizations) => localizations.productPrice),
-          '${subtotal.toStringAsFixed(2)} ${ref.l((localizations) => localizations.egp)}',
-        ),
-
-        // Delivery fee (only show if address is provided)
-        if (deliveryNotifier.customerAddressAr != null ||
-            deliveryNotifier.customerAddressInput != null) ...[
-          _buildSummaryRow(
-            context,
-            ref.l((localizations) => localizations.deliveryFee),
-            deliveryNotifier.formattedDeliveryFee
-                .replaceAll('EGP', ref.l((localizations) => localizations.egp)),
-          ),
-          _buildSummaryRow(
-            context,
-            ref.l((localizations) => localizations.distance),
-            '${deliveryNotifier.distanceKm.toStringAsFixed(1)} km',
-          ),
-        ] else ...[
-          _buildSummaryRow(
-            context,
-            ref.l((localizations) => localizations.deliveryFee),
-            'Add address to calculate',
-          ),
-        ],
-
-        const Divider(),
-        _buildSummaryRow(
-          context,
-          ref.l((localizations) => localizations.totalAmount),
-          '${totalAmount.toStringAsFixed(2)} ${ref.l((localizations) => localizations.egp)}',
-          isTotal: true,
-        ),
-      ],
-    );
-  }
-}
-
-class _ChecklistItem {
-  final String label;
-  final bool isComplete;
-  final String? errorText;
-  final Widget input;
-  _ChecklistItem({
-    required this.label,
-    required this.isComplete,
-    this.errorText,
-    required this.input,
-  });
-}
-
-class _ChecklistTile extends StatelessWidget {
-  final _ChecklistItem item;
-  const _ChecklistTile({required this.item});
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(
-              item.isComplete
-                  ? Icons.check_circle
-                  : Icons.radio_button_unchecked,
-              color: item.isComplete
-                  ? Theme.of(context).colorScheme.secondary
-                  : Theme.of(context).colorScheme.onSurface.withOpacity(0.5),
-              size: 20,
-            ),
-            const SizedBox(width: 8),
-            Text(item.label,
-                style: TextStyle(
-                  color: item.isComplete
-                      ? Theme.of(context).colorScheme.secondary
-                      : Theme.of(context).colorScheme.onSurface,
-                  fontWeight: FontWeight.w500,
-                )),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.only(left: 28.0, top: 4, bottom: 8),
-          child: item.input,
-        ),
-        if (item.errorText != null)
-          Padding(
-            padding: const EdgeInsets.only(left: 28.0, bottom: 8),
+          const SizedBox(width: AgoraTokens.s10),
+          Expanded(
             child: Text(
-              item.errorText!,
-              style: TextStyle(
-                  color: Theme.of(context).colorScheme.error, fontSize: 12),
+              l10n.checkOutTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ref
+                  .localizedStyle(AgoraTokens.displayMobile22)
+                  .copyWith(color: colorScheme.onSurface),
             ),
           ),
-      ],
+          if (itemCount > 0) ...<Widget>[
+            const SizedBox(width: AgoraTokens.s10),
+            Text(
+              // Prose, so the locale's own digits — unlike the prices below,
+              // which stay Western.
+              l10n.checkoutItemCount(
+                itemCount,
+                localeCount(context, itemCount),
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ref
+                  .localizedStyle(AgoraTokens.label125)
+                  .copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+          ],
+        ],
+      ),
     );
   }
-}
-
-Widget _buildSummaryRow(BuildContext context, String label, String value,
-    {bool isTotal = false}) {
-  return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label,
-            style: isTotal
-                ? headingMedium.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface)
-                : bodyMedium.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface)),
-        Text(
-          value,
-          style: isTotal
-              ? headingMedium.copyWith(
-                  color: Theme.of(context).colorScheme.primary)
-              : bodyLarge.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface),
-        ),
-      ],
-    ),
-  );
 }
