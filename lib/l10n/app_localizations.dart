@@ -737,6 +737,42 @@ class AppLocalizations {
       'rankedSearchTooltip': 'Search stores',
       'rankedFiltersTooltip': 'Sort and filters',
       'rankedKmAway': '{km} km',
+      // Screen 3a — Ranked, desktop.
+      'rankedSilverTier': 'Silver tier',
+      'rankedReviewsTileLabel': 'reviews',
+      'rankedActivityBonus': 'activity bonus',
+      'rankedHelpfulBonus': 'helpful bonus',
+      'rankedOpenStore': 'Open store',
+      'rankedReviewsAction': 'Reviews',
+      'rankedSeeAll': 'See all {count}',
+      'rankedShowTop': 'Show top {count}',
+      'rankedSortLabel': 'Sort: {value}',
+      'rankedSortPopularity': 'Popularity',
+      'rankedSortRating': 'Rating',
+      'rankedSortNewest': 'Newest',
+      'rankedSortNearest': 'Nearest',
+      'rankedServiceAll': 'All services',
+      'rankedServiceDelivery': 'Delivery',
+      'rankedServiceInStore': 'In-store',
+      'rankedMovingNow': 'Moving now',
+      // Deliberately not "last hour": `rankDelta` is measured against the
+      // previous emission of this stream, so the only window it can honestly
+      // name is the last update.
+      'rankedMovingNowWindow': 'on the last update',
+      'rankedClimbing': 'climbing',
+      'rankedSliding': 'sliding',
+      'rankedRankedTileLabel': 'ranked',
+      'rankedNothingMovedBody':
+          'No store changed position on the last update. A held board is the ordinary state, not a stalled one.',
+      'rankedRankHash': '#{rank}',
+      'rankedEarnsTitle': 'How a store earns its place',
+      'rankedEarnsRating':
+          "Rating counts more as reviews accumulate — full weight lands around nine reviews, so one glowing review can't buy the top spot.",
+      'rankedEarnsActivity':
+          'Recent activity adds up to +0.20. Old reviews never expire — a quiet store just forgoes the bonus.',
+      'rankedEarnsHelpful':
+          'Reviews other shoppers mark helpful add up to +0.30.',
+      'rankedThisMonth': 'This month',
       // Screen 1e — Near me, map-first.
       'nearMeSearchHint': 'Search stores near you',
       'nearMeSheetEyebrow': 'Stores by rank',
@@ -1719,6 +1755,39 @@ class AppLocalizations {
       'rankedSearchTooltip': 'البحث عن المتاجر',
       'rankedFiltersTooltip': 'الترتيب والتصفية',
       'rankedKmAway': '{km} كم',
+      // Screen 3a — Ranked, desktop.
+      'rankedSilverTier': 'الفئة الفضية',
+      'rankedReviewsTileLabel': 'تقييم',
+      'rankedActivityBonus': 'مكافأة النشاط',
+      'rankedHelpfulBonus': 'مكافأة الإفادة',
+      'rankedOpenStore': 'افتح المتجر',
+      'rankedReviewsAction': 'التقييمات',
+      'rankedSeeAll': 'عرض الكل {count}',
+      'rankedShowTop': 'عرض أفضل {count}',
+      'rankedSortLabel': 'الترتيب: {value}',
+      'rankedSortPopularity': 'الأكثر رواجًا',
+      'rankedSortRating': 'التقييم',
+      'rankedSortNewest': 'الأحدث',
+      'rankedSortNearest': 'الأقرب',
+      'rankedServiceAll': 'كل الخدمات',
+      'rankedServiceDelivery': 'التوصيل',
+      'rankedServiceInStore': 'في المتجر',
+      'rankedMovingNow': 'يتحرك الآن',
+      'rankedMovingNowWindow': 'في آخر تحديث',
+      'rankedClimbing': 'يصعد',
+      'rankedSliding': 'يهبط',
+      'rankedRankedTileLabel': 'مُرتَّب',
+      'rankedNothingMovedBody':
+          'لم يغيّر أي متجر مركزه في آخر تحديث. ثبات اللوحة هو الحالة المعتادة، لا حالة تعطل.',
+      'rankedRankHash': '#{rank}',
+      'rankedEarnsTitle': 'كيف يكسب المتجر مركزه',
+      'rankedEarnsRating':
+          'يزداد وزن التقييم كلما تراكمت المراجعات — ويكتمل وزنه عند تسع مراجعات تقريبًا، فلا تشتري مراجعة واحدة متحمسة مركز الصدارة.',
+      'rankedEarnsActivity':
+          'يضيف النشاط الحديث ما يصل إلى ‎+0.20‎. المراجعات القديمة لا تنتهي صلاحيتها أبدًا — المتجر الهادئ يتنازل عن المكافأة فقط.',
+      'rankedEarnsHelpful':
+          'المراجعات التي يصفها المتسوقون بأنها مفيدة تضيف ما يصل إلى ‎+0.30‎.',
+      'rankedThisMonth': 'هذا الشهر',
       // Screen 1e — Near me, map-first.
       'nearMeSearchHint': 'ابحث عن متاجر قريبة منك',
       'nearMeSheetEyebrow': 'المتاجر حسب الترتيب',
@@ -2814,6 +2883,44 @@ class AppLocalizations {
   String get rankedBoardUnavailable => _translate('rankedBoardUnavailable');
   String get rankedSearchTooltip => _translate('rankedSearchTooltip');
   String get rankedFiltersTooltip => _translate('rankedFiltersTooltip');
+
+  // Screen 3a — Ranked, desktop.
+  String get rankedSilverTier => _translate('rankedSilverTier');
+  String get rankedReviewsTileLabel => _translate('rankedReviewsTileLabel');
+  String get rankedActivityBonus => _translate('rankedActivityBonus');
+  String get rankedHelpfulBonus => _translate('rankedHelpfulBonus');
+  String get rankedOpenStore => _translate('rankedOpenStore');
+  String get rankedReviewsAction => _translate('rankedReviewsAction');
+  String get rankedSortPopularity => _translate('rankedSortPopularity');
+  String get rankedSortRating => _translate('rankedSortRating');
+  String get rankedSortNewest => _translate('rankedSortNewest');
+  String get rankedSortNearest => _translate('rankedSortNearest');
+  String get rankedServiceAll => _translate('rankedServiceAll');
+  String get rankedServiceDelivery => _translate('rankedServiceDelivery');
+  String get rankedServiceInStore => _translate('rankedServiceInStore');
+  String get rankedMovingNow => _translate('rankedMovingNow');
+  String get rankedMovingNowWindow => _translate('rankedMovingNowWindow');
+  String get rankedClimbing => _translate('rankedClimbing');
+  String get rankedSliding => _translate('rankedSliding');
+  String get rankedRankedTileLabel => _translate('rankedRankedTileLabel');
+  String get rankedNothingMovedBody => _translate('rankedNothingMovedBody');
+  String get rankedEarnsTitle => _translate('rankedEarnsTitle');
+  String get rankedEarnsRating => _translate('rankedEarnsRating');
+  String get rankedEarnsActivity => _translate('rankedEarnsActivity');
+  String get rankedEarnsHelpful => _translate('rankedEarnsHelpful');
+  String get rankedThisMonth => _translate('rankedThisMonth');
+
+  String rankedSeeAll(String count) =>
+      _translate('rankedSeeAll').replaceAll('{count}', count);
+
+  String rankedShowTop(String count) =>
+      _translate('rankedShowTop').replaceAll('{count}', count);
+
+  String rankedSortLabel(String value) =>
+      _translate('rankedSortLabel').replaceAll('{value}', value);
+
+  String rankedRankHash(String rank) =>
+      _translate('rankedRankHash').replaceAll('{rank}', rank);
 
   // Screen 2i — onboarding, role selection.
   String get roleWhichSideTitle => _translate('roleWhichSideTitle');

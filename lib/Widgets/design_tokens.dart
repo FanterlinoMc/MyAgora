@@ -39,6 +39,13 @@ class AgoraTokens {
   static const double webSideColumnMin = 326;
   static const double webSideColumnMax = 436;
 
+  /// Added for screen 3a: that board's split is "flex + 376 fixed, gap 28".
+  /// 376 sits inside the [webSideColumnMin]–[webSideColumnMax] band rather
+  /// than at either end, so it is named rather than derived — the decision
+  /// column carries three stacked panels and the width is what makes a
+  /// three-tile stat row fit across it without wrapping.
+  static const double webSideColumn376 = 376;
+
   /// The spec's mobile grid gap is a range, "2 columns, gap 12–13" (page 2).
   /// [mobileGridGap] is the tight end, used by screen 2b's store grid;
   /// [mobileGridGapMax] is the open end, which screen 1c's search results ask
@@ -48,6 +55,11 @@ class AgoraTokens {
 
   static const double webGridGap = 18;
   static const double webColumnGap = 26;
+
+  /// The open end of the spec's "Column gap 26–28" (page 2). Screen 3a asks
+  /// for it by name; both ends are exposed rather than a midpoint being
+  /// invented, the same way [mobileGridGap] and [mobileGridGapMax] are.
+  static const double webColumnGapMax = 28;
 
   static const int mobileGridColumns = 2;
   static const int webGridColumns = 4;
@@ -268,6 +280,13 @@ class AgoraTokens {
   static const double heroFrontageWebMin = 216;
   static const double heroFrontageWebMax = 508;
 
+  /// Added for screen 3a: on desktop the #1 storefront turns on its side and
+  /// the frontage becomes "300 × 216" — a fixed *width* beside the signage
+  /// band rather than a fixed height above it. The height is
+  /// [heroFrontageWebMin]; this is the other axis, which only the horizontal
+  /// composition has.
+  static const double heroFrontageWebWidth = 300;
+
   /// Added for screen 2b: the store profile's cover is "216 h". Kept distinct
   /// from [heroFrontageMobile] even though both are storefront photography —
   /// a cover identifies one store at the top of its own page, a frontage is a
@@ -407,6 +426,11 @@ class AgoraTokens {
   /// the [listRowPadMin]–[listRowPadMax] band rather than at either end — a
   /// row carrying a 52px thumbnail needs more air than the 44px ladder row at
   /// 11, and the sheet has less height to spend than a page at 14.
+  ///
+  /// Screen 3a's desktop ladder is also "13 pad" and reuses this rather than
+  /// declaring a second 13: its 48px thumbnail is the same case the name
+  /// describes — a row whose leading box is larger than the 44 that [listRowPadMin]
+  /// was measured against. A screen wanting a *third* 13 should reuse this too.
   static const double listRowPadSheet = 13;
 
   /// Logo and thumbnail tiles (spec page 3), radius from the r11–r20 scale.
@@ -423,8 +447,26 @@ class AgoraTokens {
   /// against a 14/16 header pad that a 58 would push out of rhythm.
   static const double logoTile56 = 56;
 
+  /// Added for screen 3a: the desktop ladder's thumbnail is "48 r12". Same
+  /// number as [avatar48] and deliberately not that one — an avatar is a
+  /// circular portrait of a person, this is a rounded tile carrying a shop's
+  /// frontage, and the two move independently.
+  static const double logoTile48 = 48;
+
   static const double logoTile58 = 58;
   static const double logoTile76 = 76;
+
+  /// Added for screen 3a: "name col 220" in the desktop ladder. It is a cap,
+  /// not a fixed width — the column shrinks below it on a narrow board and
+  /// simply stops growing past it on a wide one, which is what keeps the
+  /// score and the delta in the same place down the whole ladder.
+  static const double webLadderNameColumn = 220;
+
+  /// Added for screen 3a: "stat tiles pad 11 r12". Named rather than borrowed
+  /// from [reviewRatingStripPadV], which is the same number in a different
+  /// role — that one is a strip carrying a control, this is a tile carrying a
+  /// numeral and its label.
+  static const double statTilePad = 11;
 
   // ── Type ──────────────────────────────────────────────────────────────────
   // Families are resolved by the app theme; these carry size/weight/height
@@ -455,6 +497,13 @@ class AgoraTokens {
   /// Numerals, weight 900. Used for rank plates and scores.
   static const TextStyle numeral96 =
       TextStyle(fontSize: 96, fontWeight: FontWeight.w900, height: 0.9);
+
+  /// Added for screen 3a: the desktop hero's rank plate is "86/900". The
+  /// mobile plate is [numeral96] against a 172-tall frontage; on desktop the
+  /// frontage is 216 tall but only 300 wide, so the plate steps down to stay
+  /// a number painted on a building rather than one covering it.
+  static const TextStyle numeral86 =
+      TextStyle(fontSize: 86, fontWeight: FontWeight.w900, height: 0.9);
   static const TextStyle numeral52 =
       TextStyle(fontSize: 52, fontWeight: FontWeight.w900, height: 0.95);
   static const TextStyle numeral44 =
