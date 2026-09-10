@@ -944,6 +944,19 @@ class AppLocalizations {
       'dashboardUnavailableTitle': 'Could not load your store',
       'dashboardUnavailableBody':
           'Retry and we will fetch it again. Nothing has been changed.',
+
+      // Screen 2c — Reviews (score anatomy, mentions, helpful).
+      'reviewHelpfulAction': 'Helpful',
+      'reviewHelpfulLiftsRank':
+          "Helpful votes lift this store's rank, up to +0.30",
+      'reviewsInLastThirtyDays': '{count} in the last 30 days',
+      'reviewsFreshnessBonusEarned': 'freshness bonus earned',
+      'reviewsBeTheFirst': 'Be the first to share your experience',
+      'reviewsSortMostHelpful': 'Most helpful',
+      'reviewsSortLowestRated': 'Lowest rated',
+      'reviewsSortTooltip': 'Sort reviews',
+      'reviewsStarBreakdown': '{stars} stars, {count} reviews',
+      'reviewsMentionedIn': 'Mentioned in {count} reviews: {phrase}',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بك في MyAgoraz',
@@ -1207,8 +1220,7 @@ class AppLocalizations {
       'shopThisPost': 'تسوّق من هذا المنشور',
       'followingFeedEmpty':
           'تابع متجرًا لتظهر منشوراته هنا. المتابعة ليست كالحفظ في المفضلة.',
-      'followingFeedSignedOut':
-          'سجّل الدخول لمتابعة المتاجر وملء هذا التبويب.',
+      'followingFeedSignedOut': 'سجّل الدخول لمتابعة المتاجر وملء هذا التبويب.',
       'captionMore': 'المزيد',
       'captionLess': 'أقل',
       // 'preview' was missing from the Arabic map, so it rendered empty.
@@ -1789,8 +1801,7 @@ class AppLocalizations {
       'searchAddToCartFailed': 'تعذرت إضافة هذا المنتج إلى السلة الآن.',
       'searchAddToCartPending': 'جارٍ التحقق من جلستك…',
       'storeProfileMissingTitle': 'هذا المتجر غير متاح',
-      'storeProfileMissingBody':
-          'قد يكون الرابط قديماً، أو تمت إزالة المتجر.',
+      'storeProfileMissingBody': 'قد يكون الرابط قديماً، أو تمت إزالة المتجر.',
       // شاشة 1d — تفاصيل المنتج (الصورة، السعر، ترتيب المتجر، شريط الإجراءات).
       'productReviewsTile': 'المراجعات',
       'productFromYou': 'من موقعك',
@@ -1895,6 +1906,23 @@ class AppLocalizations {
       'dashboardUnavailableTitle': 'تعذر تحميل متجرك',
       'dashboardUnavailableBody':
           'أعد المحاولة وسنجلبه مرة أخرى. لم يتغير أي شيء.',
+
+      // شاشة 2c — التقييمات (تشريح الدرجة، ما يذكره الناس، «مفيد»).
+      'reviewHelpfulAction': 'مفيد',
+      // The signed number is wrapped in LEFT-TO-RIGHT MARKs (U+200E). Without
+      // them the '+' is a bidi-neutral character at the end of an RTL run and
+      // renders on the wrong side of the digits — "0.30+" instead of "+0.30",
+      // which reads as a different claim.
+      'reviewHelpfulLiftsRank':
+          'أصوات «مفيد» ترفع ترتيب هذا المتجر، حتى ‎+0.30‎',
+      'reviewsInLastThirtyDays': '{count} خلال آخر 30 يوماً',
+      'reviewsFreshnessBonusEarned': 'مكافأة الحداثة مستحقة',
+      'reviewsBeTheFirst': 'كن أول من يشارك تجربته',
+      'reviewsSortMostHelpful': 'الأكثر فائدة',
+      'reviewsSortLowestRated': 'الأقل تقييماً',
+      'reviewsSortTooltip': 'ترتيب التقييمات',
+      'reviewsStarBreakdown': '{stars} نجوم، {count} تقييم',
+      'reviewsMentionedIn': 'ورد في {count} تقييم: {phrase}',
     }
   };
 
@@ -2880,6 +2908,7 @@ class AppLocalizations {
   String searchClearFilter(String filter) =>
       _translate('searchClearFilter').replaceAll('{filter}', filter);
   String get searchPromotedEyebrow => _translate('searchPromotedEyebrow');
+
   /// The rank numeral is *not* part of this string. It is a plate — Western
   /// digits at weight 900 in both languages — and embedding "#1" inside an
   /// Arabic sentence hands its placement to the bidi algorithm. The caller
@@ -2899,8 +2928,7 @@ class AppLocalizations {
         .replaceAll('{count}', formattedCount);
   }
 
-  String get searchStoreMatchedByName =>
-      _translate('searchStoreMatchedByName');
+  String get searchStoreMatchedByName => _translate('searchStoreMatchedByName');
   String get searchStoreUnranked => _translate('searchStoreUnranked');
   String get searchNoProductsTitle => _translate('searchNoProductsTitle');
   String get searchNoProductsBody => _translate('searchNoProductsBody');
@@ -2908,8 +2936,7 @@ class AppLocalizations {
   String get searchNoStoresBody => _translate('searchNoStoresBody');
   String get searchNothingTitle => _translate('searchNothingTitle');
   String get searchNothingBody => _translate('searchNothingBody');
-  String get searchResultsUnavailable =>
-      _translate('searchResultsUnavailable');
+  String get searchResultsUnavailable => _translate('searchResultsUnavailable');
   String get searchAddToCartFailed => _translate('searchAddToCartFailed');
   String get searchAddToCartPending => _translate('searchAddToCartPending');
 
@@ -3105,11 +3132,10 @@ class AppLocalizations {
   }
 
   /// "6 reviews" / "One review" — the subject of [youReviewsImpact].
-  String youReviewsWritten(int count, String formattedCount) =>
-      count == 1
-          ? _translate('youReviewsOneWritten')
-          : _translate('youReviewsManyWritten')
-              .replaceAll('{count}', formattedCount);
+  String youReviewsWritten(int count, String formattedCount) => count == 1
+      ? _translate('youReviewsOneWritten')
+      : _translate('youReviewsManyWritten')
+          .replaceAll('{count}', formattedCount);
 
   /// What those reviews did. The helpful clause is dropped rather than
   /// rendered as a zero: "0 shoppers found them helpful" reads as a verdict on
@@ -3127,6 +3153,35 @@ class AppLocalizations {
         .replaceAll('{reviews}', writtenPhrase)
         .replaceAll('{helpful}', formattedHelpful);
   }
+
+  // ── Screen 2c — Reviews ───────────────────────────────────────────────────
+
+  String get reviewHelpfulAction => _translate('reviewHelpfulAction');
+  String get reviewHelpfulLiftsRank => _translate('reviewHelpfulLiftsRank');
+  String get reviewsFreshnessBonusEarned =>
+      _translate('reviewsFreshnessBonusEarned');
+  String get reviewsBeTheFirst => _translate('reviewsBeTheFirst');
+  String get reviewsSortMostHelpful => _translate('reviewsSortMostHelpful');
+  String get reviewsSortLowestRated => _translate('reviewsSortLowestRated');
+  String get reviewsSortTooltip => _translate('reviewsSortTooltip');
+
+  /// The ranking's freshness window. [formattedCount] follows the locale's
+  /// digits — it is prose, not a rank numeral.
+  String reviewsInLastThirtyDays(String formattedCount) =>
+      _translate('reviewsInLastThirtyDays')
+          .replaceAll('{count}', formattedCount);
+
+  /// Spoken for a breakdown bar, whose visual form is terser than its claim.
+  String reviewsStarBreakdown(String stars, String formattedCount) =>
+      _translate('reviewsStarBreakdown')
+          .replaceAll('{stars}', stars)
+          .replaceAll('{count}', formattedCount);
+
+  /// Spoken for a mention chip, which otherwise reads as two loose numbers.
+  String reviewsMentionedIn(String phrase, String formattedCount) =>
+      _translate('reviewsMentionedIn')
+          .replaceAll('{phrase}', phrase)
+          .replaceAll('{count}', formattedCount);
 }
 
 class _AppLocalizationsDelegate
