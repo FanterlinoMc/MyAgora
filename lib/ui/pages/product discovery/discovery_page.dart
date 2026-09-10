@@ -55,7 +55,7 @@ import 'search_providers.dart';
 
 /// How wide a store row is allowed to get on desktop.
 ///
-/// The Stores half is a list of single lines, not a grid: at the full 1086 of
+/// The Stores half is a list of single lines, not a grid: at the full 1022 of
 /// the results column the rating would sit a hand's width from the name it
 /// scores. The products grid keeps the whole column; this list keeps a
 /// measure.
@@ -488,7 +488,7 @@ typedef _ResultsBuilder = List<Widget> Function({
 /// It is a `LayoutBuilder` because the column count is a function of the width
 /// left over after the rail, and that width is not knowable from
 /// `MediaQuery`: the rail is a fixed 264 out of a spine that is itself capped,
-/// so at 1440 this column is 1086 and at the 900 breakpoint it is 546.
+/// so at 1440 this column is 1022 and at the 900 breakpoint it is 546.
 class _DesktopResults extends ConsumerWidget {
   final SearchSegment segment;
   final List<Map<String, dynamic>>? products;

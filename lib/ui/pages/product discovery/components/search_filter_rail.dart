@@ -309,34 +309,58 @@ class _CategorySection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         _Eyebrow(label: l10n.searchFilterCategory),
-        facets.when(
-          loading: () => const _RailPlaceholder(),
-          error: (_, __) => _RailNote(text: l10n.searchResultsUnavailable),
-          data: (facets) {
-            if (facets.categories.isEmpty) {
-              return _RailNote(text: l10n.searchNothingTitle);
-            }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                for (final facet in facets.categories)
-                  _CheckRow(
-                    label: facet.category,
-                    // A floor, not a total, when the facet query hit the
-                    // ceiling — the same "+" the segment counts wear.
-                    count: searchCountLabel(
-                      facet.count,
-                      atLimit: facets.truncated,
-                    ),
-                    checked: selected == facet.category,
-                    onTap: () =>
-                        ref.read(discoveryCategoryProvider.notifier).state =
-                            selected == facet.category ? 'All' : facet.category,
-                  ),
-              ],
-            );
-          },
-        ),
+        _categories(ref, l10n, facets, selected),
+      ],
+    );
+  }
+
+  Widget _categories(
+    WidgetRef ref,
+    AppLocalizations l10n,
+    AsyncValue<SearchCategoryFacets> facets,
+    String selected,
+  ) {
+    // `valueOrNull`, not `when`: a debounced keystroke sends this provider
+    // back to loading, and swapping the whole category list for a spinner on
+    // every re-query would make the rail flash while the shopper is still
+    // typing. It holds its last answer until the next one lands — the same
+    // rule `searchStoreResultsProvider` follows for the results themselves.
+    final data = facets.valueOrNull;
+    if (data == null) {
+      return facets.hasError
+          ? _RailNote(text: l10n.searchResultsUnavailable)
+          : const _RailPlaceholder();
+    }
+
+    // The chosen category always keeps a row, even once nothing in it survives
+    // the other filters. Narrowing the price until a category is empty must
+    // not take away the control that would undo it.
+    final rows = <SearchCategoryFacet>[
+      ...data.categories,
+      if (selected != 'All' &&
+          !data.categories.any((facet) => facet.category == selected))
+        SearchCategoryFacet(category: selected, count: 0),
+    ];
+
+    if (rows.isEmpty) return _RailNote(text: l10n.searchNothingTitle);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        for (final facet in rows)
+          _CheckRow(
+            label: facet.category,
+            // A floor, not a total, when the facet query hit the ceiling —
+            // the same "+" the segment counts wear. Never on a zero, where
+            // "0+" would be a count pretending to be a caveat.
+            count: searchCountLabel(
+              facet.count,
+              atLimit: data.truncated && facet.count > 0,
+            ),
+            checked: selected == facet.category,
+            onTap: () => ref.read(discoveryCategoryProvider.notifier).state =
+                selected == facet.category ? 'All' : facet.category,
+          ),
       ],
     );
   }

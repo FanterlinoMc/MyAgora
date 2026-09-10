@@ -28,10 +28,20 @@ import 'product_card.dart';
 /// gap 18" at the 1440 canvas.
 ///
 /// Four is a ceiling, not a constant. The rail is a fixed 264, so every pixel
-/// the viewport loses comes out of the grid: at 1440 the grid is 1085 and a
-/// column is 258, but at the 900 breakpoint it is 545, and four columns there
-/// would be 123 wide — a photograph narrower than the price under it. The
-/// count steps down instead, and the card keeps a width it can be read at.
+/// the viewport loses comes out of the grid.
+///
+/// Measured down the actual tree — spine 1376, less 2×32 page inset, less the
+/// 264 rail and the 26 column gap:
+///
+/// | viewport | grid width | columns | card |
+/// |---|---|---|---|
+/// | 1440 | 1022 | 4 | 242 |
+/// | 1200 |  846 | 3 | 270 |
+/// |  900 |  546 | 2 | 264 |
+///
+/// Four columns at 900 would be 123 wide — a photograph narrower than the
+/// price under it. The count steps down instead, and the card keeps a width it
+/// can be read at.
 int searchGridColumns(double gridWidth) {
   const double minCard = 210;
   final fit = ((gridWidth + AgoraTokens.webGridGap) /

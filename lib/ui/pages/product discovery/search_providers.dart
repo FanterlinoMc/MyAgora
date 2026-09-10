@@ -383,28 +383,36 @@ class SearchCategoryFacets {
   });
 }
 
-/// The current search with the category filter lifted, bucketed by category.
+/// A page of the facet query, and whether it hit the ceiling.
+class _FacetRows {
+  final List<Map<String, dynamic>> items;
+  final bool truncated;
+
+  const _FacetRows({required this.items, required this.truncated});
+}
+
+/// The current search with the category filter lifted — the fetch only.
 ///
 /// A facet count answers "how many results if I pick this", so it has to be
-/// computed over the search *minus* the term it offers. Every other filter is
-/// applied — including price, city and standing — because a count that ignored
-/// them would name results the grid will not show.
+/// computed over the search *minus* the term it offers.
 ///
 /// It goes through [enrichDiscoveryProducts], the same post-processing the
 /// grid's own query gets. The city pass in particular runs in Dart rather than
 /// SQL, and a facet that skipped it would count products from cities the grid
 /// excludes.
 ///
-/// Deliberately does not watch [discoverySortProvider]: ordering cannot change
-/// a count, and watching it would refetch on every sort change.
-final searchCategoryFacetsProvider =
-    FutureProvider.autoDispose<SearchCategoryFacets>((ref) async {
+/// What this watches is load-bearing, because a `FutureProvider` re-runs — and
+/// re-queries the network — on any of it. Sort is out because ordering cannot
+/// change a count. Category is out because lifting it is the whole point.
+/// Standing is out because it is a predicate over rows already fetched, and is
+/// applied by [searchCategoryFacetsProvider] instead: watching it here would
+/// put the rail's category list behind a spinner every time a standing box was
+/// ticked, to fetch the identical rows back.
+final _searchFacetRowsProvider =
+    FutureProvider.autoDispose<_FacetRows>((ref) async {
   final query = ref.watch(discoverySearchQueryProvider);
   final priceRange = ref.watch(discoveryPriceRangeProvider);
   final location = ref.watch(discoveryLocationProvider);
-  final standing = ref.watch(searchStandingProvider);
-  final ranks = ref.watch(storeRankIndexProvider).value ??
-      const <String, StoreRankChipData>{};
 
   final stores = await ref.watch(getStores.future);
   final storesById = <String, StoreModel>{
@@ -423,35 +431,49 @@ final searchCategoryFacetsProvider =
             limit: kDiscoveryProductLimit,
           );
 
-  final truncated = products.length >= kDiscoveryProductLimit;
+  return _FacetRows(
+    items: enrichDiscoveryProducts(
+      products: products,
+      storesById: storesById,
+      location: location,
+    ),
+    truncated: products.length >= kDiscoveryProductLimit,
+  );
+});
 
-  final counts = <String, int>{};
-  for (final data in enrichDiscoveryProducts(
-    products: products,
-    storesById: storesById,
-    location: location,
-  )) {
-    if (!standingAdmits(ranks[_storeIdOf(data)]?.rank, standing)) continue;
-    final category = data['category']?.toString().trim() ?? '';
-    if (category.isEmpty) continue;
-    counts[category] = (counts[category] ?? 0) + 1;
-  }
+/// Those rows bucketed by category, with standing applied.
+///
+/// Derived rather than fetched, so ticking a standing box re-counts rows the
+/// screen already has instead of going back to the database for them.
+final searchCategoryFacetsProvider =
+    Provider.autoDispose<AsyncValue<SearchCategoryFacets>>((ref) {
+  final rows = ref.watch(_searchFacetRowsProvider);
+  final standing = ref.watch(searchStandingProvider);
+  final ranks = ref.watch(storeRankIndexProvider).value ??
+      const <String, StoreRankChipData>{};
 
-  // The selected category always has a row, even at zero. Narrowing the price
-  // until nothing is left in the chosen category must not take away the
-  // control that would undo it.
-  final selected = ref.watch(discoveryCategoryProvider);
-  if (selected != 'All') counts.putIfAbsent(selected, () => 0);
+  return rows.whenData((rows) {
+    final counts = <String, int>{};
+    for (final data in rows.items) {
+      if (!standingAdmits(ranks[_storeIdOf(data)]?.rank, standing)) continue;
+      final category = data['category']?.toString().trim() ?? '';
+      if (category.isEmpty) continue;
+      counts[category] = (counts[category] ?? 0) + 1;
+    }
 
-  final categories = counts.entries
-      .map((e) => SearchCategoryFacet(category: e.key, count: e.value))
-      .toList()
-    ..sort((a, b) {
-      final byCount = b.count.compareTo(a.count);
-      return byCount != 0 ? byCount : a.category.compareTo(b.category);
-    });
+    final categories = counts.entries
+        .map((e) => SearchCategoryFacet(category: e.key, count: e.value))
+        .toList()
+      ..sort((a, b) {
+        final byCount = b.count.compareTo(a.count);
+        return byCount != 0 ? byCount : a.category.compareTo(b.category);
+      });
 
-  return SearchCategoryFacets(categories: categories, truncated: truncated);
+    return SearchCategoryFacets(
+      categories: categories,
+      truncated: rows.truncated,
+    );
+  });
 });
 
 /// The best-ranked store among the matches — the strip's whole reason to
