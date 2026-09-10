@@ -25,6 +25,12 @@ import '../checkout_data.dart';
 const double _stepPadVertical = 13;
 const double _stepPadHorizontal = AgoraTokens.s14;
 
+/// How far the digit inside the 22 badge may grow with the text setting.
+///
+/// The badge cannot grow — the step-row measurements are drawn around it — so
+/// the glyph stops at 1.3, the usual ceiling for type inside a fixed plate.
+const double _badgeMaxScaleFactor = 1.3;
+
 /// Gap between the step header and whatever the step contains.
 const double _headerToBody = AgoraTokens.s10;
 
@@ -152,12 +158,24 @@ class _StepBadge extends StatelessWidget {
                   // white on #4FB8F0 measures 2.22:1.
                   color: AgoraTokens.onAccent,
                 )
-              : Text(
-                  latinInt(number),
-                  // A step number, like a rank plate: Western digits in both
-                  // languages, and in Roboto rather than Alexandria.
-                  style: AgoraTokens.numerals(AgoraTokens.label115)
-                      .copyWith(color: colorScheme.onSurfaceVariant),
+              // The circle is a fixed 22 because the step-row rhythm — 13/14
+              // pad, r14, gap 10 — is measured around it, so a badge that grew
+              // with the text setting would push every step out of the spec.
+              // The glyph inside is what gives: a ceiling on its scaling, and
+              // a `FittedBox` behind that for the case scaling cannot cause
+              // and cannot fix. 11.5 at 1.3 is 15 in a 22 circle; unclamped at
+              // 3× it is 34 and bursts it.
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    latinInt(number),
+                    textScaler: MediaQuery.textScalerOf(context)
+                        .clamp(maxScaleFactor: _badgeMaxScaleFactor),
+                    // A step number, like a rank plate: Western digits in both
+                    // languages, and in Roboto rather than Alexandria.
+                    style: AgoraTokens.numerals(AgoraTokens.label115)
+                        .copyWith(color: colorScheme.onSurfaceVariant),
+                  ),
                 ),
         ),
       ),

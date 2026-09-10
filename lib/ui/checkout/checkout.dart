@@ -11,6 +11,11 @@
 //   a fallback. The delivery fee appears only when both ends of the distance
 //   are genuinely known — see the (0,0) note in `checkout_data.dart` — and the
 //   totals bar says the total is not final rather than presenting a short one.
+//   Those coordinate checks test for NON-ZERO, not merely for non-null, and
+//   that is not redundant: `stores.latitude/longitude` and the product columns
+//   behind them are `DEFAULT 0.0`, so an unlocated store arrives here as a
+//   real-looking pair of numbers off the coast of west Africa and prices a
+//   Cairo delivery at four figures. Do not "simplify" them to null checks.
 //   The repository's own `isCheckoutBlocked` disables Place order instead of
 //   letting it fail server-side. The card form that used to sit under
 //   "payment" collected a card number and threw it away; it is gone.
@@ -21,6 +26,11 @@
 //   goods. The footnote on the totals bar discloses that rather than hiding
 //   it, and the confirmation prints the order number and item count — never a
 //   money figure the `orders` row does not hold.
+//
+// SCOPE: this is the mobile composition, clamped to the 424 frame the spec was
+//   drawn at. Checkout on the web canvas is screen 4c and is a different
+//   design — a two-column split, not one scroll — so it belongs in its own
+//   file rather than behind a breakpoint here.
 
 import 'dart:async';
 
@@ -39,7 +49,6 @@ import '../../providers/delivery_fee.dart';
 import '../../providers/direct_checkout_provider.dart';
 import '../../providers/order_cart_provider.dart';
 import '../../providers/repository_providers.dart';
-import '../../providers/supabase_auth_providers.dart';
 import '../Notification/commerce_ui.dart';
 import 'checkout_data.dart';
 import 'widgets/cart_product_widget.dart';
@@ -104,11 +113,10 @@ class _CheckOutState extends ConsumerState<CheckOut> {
   /// The contact on an order is the account's contact — nothing in the orders
   /// schema carries one — so these fields start from `users` and are written
   /// back to it when the order is placed.
-  /// Deferred to after the frame. Both listeners below are registered with
-  /// `fireImmediately`, which runs them synchronously inside `build` — and
-  /// assigning to a `TextEditingController` or calling `setState` there is a
-  /// markNeedsBuild during build. The state this sets is not needed until the
-  /// next frame anyway.
+  /// Deferred to after the frame. This is called from `build`, off a watched
+  /// provider — and assigning to a `TextEditingController` or calling
+  /// `setState` there is a markNeedsBuild during build. The state this sets is
+  /// not needed until the next frame anyway.
   void _seedContact(Map<String, dynamic>? user) {
     if (_contactSeeded || user == null) return;
     _contactSeeded = true;
@@ -139,8 +147,8 @@ class _CheckOutState extends ConsumerState<CheckOut> {
   void _syncStoreLocation(List<double>? latLng) {
     if (latLng == null) return;
     // Post-frame for the same reason as [_seedContact]: `setStoreLocation`
-    // notifies a `ChangeNotifierProvider` this widget is watching, and the
-    // listener that calls this fires inside `build`.
+    // notifies a `ChangeNotifierProvider` this widget is watching, and this is
+    // called from inside `build`.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final notifier = ref.read(deliveryFeeProvider.notifier);
@@ -191,8 +199,7 @@ class _CheckOutState extends ConsumerState<CheckOut> {
         }
         _addressError = null;
       } else {
-        _addressError =
-            delivery.error ?? ref.l((l) => l.failedToGetLocation);
+        _addressError = delivery.error ?? ref.l((l) => l.failedToGetLocation);
       }
     });
   }
@@ -333,8 +340,7 @@ class _CheckOutState extends ConsumerState<CheckOut> {
             orderNumber: order['order_number']?.toString() ?? '',
             // The figure the `orders` row actually holds, read back from the
             // server's own response rather than recomputed here.
-            totalAmount:
-                (order['total_price'] as num?)?.toDouble() ?? 0.0,
+            totalAmount: (order['total_price'] as num?)?.toDouble() ?? 0.0,
             orderId: order['id']?.toString(),
             itemCount: lines.fold<int>(0, (sum, line) => sum + line.quantity),
           );
@@ -385,23 +391,23 @@ class _CheckOutState extends ConsumerState<CheckOut> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(
-      appUserStreamProvider,
-      (previous, next) {
-        // `DocumentSnapshot.data()` casts its payload unconditionally, so it
-        // is only safe to call once `exists` says there is one — the same
-        // guard screen 2g states over the same provider.
-        final doc = next.valueOrNull;
-        _seedContact(doc != null && doc.exists ? doc.data() : null);
-      },
-      fireImmediately: true,
-    );
+    // Watched, not listened to. `WidgetRef.listen` has no `fireImmediately` —
+    // that parameter belongs to `Ref.listen`, which is a provider's own — and
+    // both of these have to act on the value that is already there, not only
+    // on the next one to arrive: the profile has usually resolved before this
+    // screen is reached, and a listener alone would then never fire at all.
+    // Both handlers are written to be called on every build: `_seedContact`
+    // stops on `_contactSeeded`, `_syncStoreLocation` stops when the notifier
+    // already holds the coordinates, and both defer their state change to
+    // after the frame, since assigning to a controller or calling `setState`
+    // during build is a markNeedsBuild during build.
+    final userDoc = ref.watch(appUserStreamProvider).valueOrNull;
+    // `DocumentSnapshot.data()` casts its payload unconditionally, so it is
+    // only safe to call once `exists` says there is one — the same guard
+    // screen 2g states over the same provider.
+    _seedContact(userDoc != null && userDoc.exists ? userDoc.data() : null);
 
-    ref.listen<List<double>?>(
-      checkoutStoreLatLngProvider,
-      (previous, next) => _syncStoreLocation(next),
-      fireImmediately: true,
-    );
+    _syncStoreLocation(ref.watch(checkoutStoreLatLngProvider));
 
     final theme = Theme.of(context);
     final linesAsync = ref.watch(checkoutLinesProvider);
@@ -420,7 +426,8 @@ class _CheckOutState extends ConsumerState<CheckOut> {
             width: AgoraTokens.mobileFrame.width,
             child: Column(
               children: <Widget>[
-                _CheckoutHeader(itemCount: ref.watch(checkoutMoneyProvider).itemCount),
+                _CheckoutHeader(
+                    itemCount: ref.watch(checkoutMoneyProvider).itemCount),
                 Expanded(child: _body(linesAsync)),
               ],
             ),

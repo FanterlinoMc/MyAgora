@@ -142,7 +142,8 @@ class CheckoutLine {
           (raw['productId'] ?? raw['product_id'] ?? raw['id'] ?? '').toString(),
       cartDocId: (raw['cartDocId'] ?? raw['id'] ?? '').toString(),
       name: (raw['productName'] ?? raw['name'] ?? '').toString().trim(),
-      storeName: (raw['storeName'] ?? raw['store_name'] ?? '').toString().trim(),
+      storeName:
+          (raw['storeName'] ?? raw['store_name'] ?? '').toString().trim(),
       storeId: (raw['storeId'] ?? raw['store_id'] ?? '').toString(),
       photoUrl:
           (raw['productPhotoUrl'] ?? raw['photoUrl'] ?? '').toString().trim(),
@@ -291,7 +292,8 @@ final checkoutMoneyProvider = Provider.autoDispose<CheckoutMoney>((ref) {
 
   final delivery = ref.watch(deliveryFeeProvider);
   final storeLocated = delivery.storeLat != 0 && delivery.storeLng != 0;
-  final customerLocated = delivery.customerLat != 0 && delivery.customerLng != 0;
+  final customerLocated =
+      delivery.customerLat != 0 && delivery.customerLng != 0;
   final priceable = needsDelivery && storeLocated && customerLocated;
 
   return CheckoutMoney(

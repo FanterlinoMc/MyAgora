@@ -13,6 +13,13 @@ import '../../../helpers/localization_helper.dart';
 import '../../../l10n/app_localizations.dart';
 import '../checkout_data.dart';
 
+/// How far a money figure is allowed to grow with the reader's text setting.
+///
+/// 1.3 is the usual ceiling for a fixed-width element, and these numerals
+/// start at 17–22 at weight 900 — large and heavy before any scaling. Above
+/// this the figure stops growing rather than pushing its label out of the row.
+const double _maxScaleFactor = 1.3;
+
 /// "1,140 EGP" — Western digits at weight 900, currency word localised.
 ///
 /// The spec keeps prices and rank numerals in Western digits in both languages
@@ -48,6 +55,20 @@ class MoneyText extends ConsumerWidget {
     final numerals = AgoraTokens.numerals(numeralStyle);
 
     return Text.rich(
+      textScaler: MediaQuery.textScalerOf(context).clamp(
+        // A ceiling, not a freeze. A price still grows with the reader's text
+        // setting — it is the one thing on this screen they most need to read
+        // — but it stops before it eats the row it shares with its label. The
+        // figure is a non-flex child of that row (see `_MoneyRow`), so it is
+        // laid out against unbounded width and would otherwise take the space
+        // the label needs and turn the remainder negative.
+        //
+        // This bounds growth from the TEXT SCALE only. Growth from the VALUE
+        // — a six-figure total, a longer currency word — is bounded by the
+        // caller's `ConstrainedBox` + `FittedBox`, because no scaler ceiling
+        // can see how many digits a number has.
+        maxScaleFactor: _maxScaleFactor,
+      ),
       TextSpan(
         children: <InlineSpan>[
           TextSpan(text: latinPrice(amount), style: numerals),
