@@ -24,10 +24,16 @@ class PostActionsRow extends ConsumerWidget {
   final ShoppingFeedModel post;
   final VoidCallback onLike;
 
+  /// Screen 4d gives the desktop card's CTA more room: "8×14 r10" against the
+  /// mobile card's 7×12 r9. The glyphs beside it keep their 24 and 22 — the
+  /// spec repeats those two numbers on both pages.
+  final bool wideCta;
+
   const PostActionsRow({
     super.key,
     required this.post,
     required this.onLike,
+    this.wideCta = false,
   });
 
   @override
@@ -71,7 +77,7 @@ class PostActionsRow extends ConsumerWidget {
         Expanded(
           child: Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: _ShopThisPostButton(post: post),
+            child: _ShopThisPostButton(post: post, wide: wideCta),
           ),
         ),
       ],
@@ -89,7 +95,10 @@ class PostActionsRow extends ConsumerWidget {
 class _ShopThisPostButton extends ConsumerWidget {
   final ShoppingFeedModel post;
 
-  const _ShopThisPostButton({required this.post});
+  /// The desktop card's 8×14 r10 rather than the mobile card's 7×12 r9.
+  final bool wide;
+
+  const _ShopThisPostButton({required this.post, this.wide = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -101,20 +110,21 @@ class _ShopThisPostButton extends ConsumerWidget {
     }
 
     final label = ref.l((l) => l.shopThisPost);
+    final radius = wide ? AgoraTokens.r10 : AgoraTokens.r9;
 
     return Semantics(
       button: true,
       label: label,
       child: Material(
         color: AgoraTokens.accent,
-        borderRadius: BorderRadius.circular(AgoraTokens.r9),
+        borderRadius: BorderRadius.circular(radius),
         child: InkWell(
           onTap: () => context.push('/p/$target'),
-          borderRadius: BorderRadius.circular(AgoraTokens.r9),
+          borderRadius: BorderRadius.circular(radius),
           child: Padding(
-            padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: 12,
-              vertical: 7,
+            padding: EdgeInsetsDirectional.symmetric(
+              horizontal: wide ? 14 : 12,
+              vertical: wide ? 8 : 7,
             ),
             child: Text(
               label,

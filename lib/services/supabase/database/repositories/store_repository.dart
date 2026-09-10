@@ -50,6 +50,65 @@ class StoreRepository {
     }
   }
 
+  /// Stores for a set of ids, in one round trip.
+  ///
+  /// Added for screen 4d: the desktop feed's left rail lists the stores the
+  /// user follows, and `store_follows` carries ids only. Calling
+  /// [getStoreById] per id would be one request per followed store.
+  ///
+  /// Non-UUID ids are dropped rather than sent: `stores.id` is UUID-typed and
+  /// a single malformed value fails the whole `in` filter with 22P02, which
+  /// would empty the rail because of one bad row.
+  Future<List<StoreModel>> getStoresByIds(List<String> storeIds) async {
+    final ids = storeIds
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty && _isValidUuid(id))
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return [];
+
+    try {
+      AppLogger.debug('Fetching ${ids.length} stores by id');
+
+      final results = await _dbService.client
+          .from(_storesTable)
+          .select()
+          .inFilter('id', ids);
+
+      return List<Map<String, dynamic>>.from(results)
+          .map(StoreModel.fromMap)
+          .toList();
+    } catch (e) {
+      AppLogger.error('Failed to fetch stores by id: $e');
+      rethrow;
+    }
+  }
+
+  /// The most recently created active stores — screen 4d's "new stores worth a
+  /// look".
+  ///
+  /// "New" is `created_at`, which is the only recency the schema records for a
+  /// store. It is deliberately not filtered by review count: a store with no
+  /// reviews yet is exactly the kind this panel exists to surface, and the row
+  /// prints whatever `review_count` says rather than implying a threshold.
+  Future<List<StoreModel>> getNewStores({int limit = 8}) async {
+    try {
+      AppLogger.debug('Fetching newest stores');
+
+      final results = await _dbService.select(
+        table: _storesTable,
+        filters: {'is_active': true},
+        ordering: [OrderOption(column: 'created_at', ascending: false)],
+        limit: limit,
+      );
+
+      return results.map(StoreModel.fromMap).toList();
+    } catch (e) {
+      AppLogger.error('Failed to fetch new stores: $e');
+      rethrow;
+    }
+  }
+
   /// Get stores by owner
   Future<List<StoreModel>> getOwnerStores(String ownerId) async {
     if (ownerId.isEmpty) return [];

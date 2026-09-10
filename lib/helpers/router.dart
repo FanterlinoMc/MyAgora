@@ -39,6 +39,7 @@ import '../ui/pages/chat_list.dart';
 import '../ui/pages/chat_screen.dart';
 import '../ui/pages/more.dart';
 import '../ui/pages/near_me_page.dart';
+import '../ui/pages/explore/discover_page.dart';
 import '../ui/pages/notification_test_page.dart';
 import '../ui/pages/notifications_page.dart';
 import '../features/roles/role_selection_screen.dart';
@@ -783,6 +784,21 @@ final routerProvider = Provider<GoRouter>((ref) {
           return CustomTransitionPage(
             key: state.pageKey,
             child: const NearMePage(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      // The live ranking board, screen 1a. Added for 4d, whose right rail links
+      // to it: the board was reachable only as a tab inside either shell, and a
+      // screen cannot switch a tab it does not own. `DiscoverPage` carries its
+      // own Scaffold and reads nothing from the shell, so it stands alone here.
+      GoRoute(
+        path: '/Ranked',
+        name: 'Ranked',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const DiscoverPage(),
             transitionsBuilder: _buildOptimizedTransition,
           );
         },

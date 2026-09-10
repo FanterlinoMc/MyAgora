@@ -69,6 +69,35 @@ class AgoraTokens {
   /// desktop screens (3a–4h) take over.
   static const double webBreakpoint = 900;
 
+  /// Added for screen 4d: "Left rail 210 w · feed column 620 w · right 326 w".
+  /// The right column is [webSideColumnMin] and is not restated here.
+  ///
+  /// The rail carries navigation and the follow list; the feed column is sized
+  /// so a caption reads as a sentence rather than as a column of five words,
+  /// which is the whole reason the desktop feed is not simply the mobile one
+  /// stretched.
+  static const double webFeedRailWidth = 210;
+  static const double webFeedColumnWidth = 620;
+
+  /// 210 + 26 + 620 + 26 + 326. Eight px wider than [webSpineMin], so the
+  /// three-column feed is laid out at its own measured width rather than
+  /// squeezed into the generic spine — clamping it to 1200 would overflow the
+  /// row by exactly those 8 px.
+  static const double webFeedThreeColumnWidth = webFeedRailWidth +
+      webColumnGap +
+      webFeedColumnWidth +
+      webColumnGap +
+      webSideColumnMin;
+
+  /// The viewport at which each feed composition takes over, content width
+  /// plus the 32 inset on both sides.
+  static const double webFeedThreeColumnMin =
+      webFeedThreeColumnWidth + (webContentInset * 2);
+  static const double webFeedTwoColumnMin = webFeedRailWidth +
+      webColumnGap +
+      webFeedColumnWidth +
+      (webContentInset * 2);
+
   // ── Colour ────────────────────────────────────────────────────────────────
 
   static const Color navy = Color(0xFF0D2136);
