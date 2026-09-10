@@ -341,7 +341,8 @@ class _FollowedStoreRow extends ConsumerWidget {
     final profileId = store.ownerId.trim();
 
     return InkWell(
-      onTap: profileId.isEmpty ? null : () => openStorefront(context, profileId),
+      onTap:
+          profileId.isEmpty ? null : () => openStorefront(context, profileId),
       borderRadius: BorderRadius.circular(AgoraTokens.r11),
       child: Padding(
         padding: const EdgeInsetsDirectional.symmetric(vertical: 6),
@@ -570,7 +571,14 @@ class _RankTransition extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 5),
-        Icon(Icons.arrow_forward_rounded, size: AgoraTokens.icon13, color: movement),
+        Icon(
+          // Mirrors itself in Arabic — `matchTextDirection` is set on the
+          // Material arrows — and the row reverses with it, so the old rank
+          // stays where reading starts.
+          Icons.arrow_forward_rounded,
+          size: AgoraTokens.icon13,
+          color: movement,
+        ),
         const SizedBox(width: 5),
         _rankText(
           current,
@@ -647,7 +655,8 @@ class _NewStoreRow extends ConsumerWidget {
     final meta = category.isEmpty ? reviews : '$category · $reviews';
 
     return InkWell(
-      onTap: profileId.isEmpty ? null : () => openStorefront(context, profileId),
+      onTap:
+          profileId.isEmpty ? null : () => openStorefront(context, profileId),
       borderRadius: BorderRadius.circular(AgoraTokens.r11),
       child: Padding(
         padding: const EdgeInsetsDirectional.symmetric(vertical: 7),
