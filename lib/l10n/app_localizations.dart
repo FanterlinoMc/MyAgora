@@ -380,6 +380,15 @@ class AppLocalizations {
           'Follow a store and its posts land here. Nothing else changes — following is not the same as saving.',
       'followingFeedSignedOut':
           'Sign in to follow stores and give this tab something to show.',
+      // ── Feed rails, spec screen 4d (desktop) ────────────────────────────
+      // The left rail's second section: the stores this user follows, by name.
+      'storesYouFollow': 'Stores you follow',
+      'newStoresWorthALook': 'New stores worth a look',
+      // Counted from `stores.review_count`, which the reviews trigger keeps
+      // current — "so far" because a new store's count is expected to be small,
+      // not because the number is provisional.
+      'newStoreReviewsSoFar': '{count} reviews so far',
+      'openTheBoard': 'Open the board',
       // Inline caption affordances. Lowercase and distinct from `more`, which
       // is a navigation label rendered as "More".
       'captionMore': 'more',
@@ -1221,6 +1230,11 @@ class AppLocalizations {
       'followingFeedEmpty':
           'تابع متجرًا لتظهر منشوراته هنا. المتابعة ليست كالحفظ في المفضلة.',
       'followingFeedSignedOut': 'سجّل الدخول لمتابعة المتاجر وملء هذا التبويب.',
+      // ── Feed rails, spec screen 4d (desktop) ────────────────────────────
+      'storesYouFollow': 'متاجر تتابعها',
+      'newStoresWorthALook': 'متاجر جديدة تستحق النظر',
+      'newStoreReviewsSoFar': '{count} تقييم حتى الآن',
+      'openTheBoard': 'افتح لوحة الترتيب',
       'captionMore': 'المزيد',
       'captionLess': 'أقل',
       // 'preview' was missing from the Arabic map, so it rendered empty.
@@ -2199,6 +2213,18 @@ class AppLocalizations {
   String get shopThisPost => _translate('shopThisPost');
   String get followingFeedEmpty => _translate('followingFeedEmpty');
   String get followingFeedSignedOut => _translate('followingFeedSignedOut');
+
+  // Screen 4d, the desktop feed's rails.
+  String get storesYouFollow => _translate('storesYouFollow');
+  String get newStoresWorthALook => _translate('newStoresWorthALook');
+
+  /// [formattedCount] is already a Western-digit string: review counts do not
+  /// take the locale's digits, the same rule the rank plates follow.
+  String newStoreReviewsSoFar(String formattedCount) =>
+      _translate('newStoreReviewsSoFar')
+          .replaceAll('{count}', formattedCount);
+  String get openTheBoard => _translate('openTheBoard');
+
   String get captionMore => _translate('captionMore');
   String get captionLess => _translate('captionLess');
 

@@ -47,6 +47,14 @@ class VideoPlaybackState {
       {required this.index, required this.position, required this.isPlaying});
 }
 
+/// The two compositions a post is drawn in.
+///
+/// [stream] is spec 2a, the mobile feed: full-bleed media, no surface of its
+/// own, posts separated by a rule. [card] is spec 4d, the desktop feed: the
+/// same post inside a 620-wide r20 card, where the surface *is* the separator
+/// and the rule would be a second one.
+enum FeedPostVariant { stream, card }
+
 /// A single post in the scrolling feed, to spec screen 2a.
 ///
 /// The post is no longer a card. The spec's "media full-bleed at 392h" and
@@ -55,10 +63,20 @@ class VideoPlaybackState {
 /// rule rather than by a gap between two surfaces. `CloudCard`, the hover
 /// scale, and the debug network/cache chips that used to sit inside it are all
 /// gone.
+///
+/// Screen 4d re-cards it for the desktop feed column ([FeedPostVariant.card]),
+/// which is the one composition where a card is right: three columns need a
+/// surface to tell the feed apart from the rails. The card chrome itself —
+/// radius, hairline, the clip that rounds the media's top corners — belongs to
+/// the caller, so this widget still only knows about its own contents.
 class EnhancedFeedPost extends ConsumerStatefulWidget {
   final ShoppingFeedModel post;
   final List<ShoppingFeedModel> allPosts;
   final int currentIndex;
+
+  /// Which composition to draw. Changes the avatar (38 → 40), the media height
+  /// (392/420 → a fixed 420) and the CTA's padding; nothing else.
+  final FeedPostVariant variant;
 
   /// The rule that separates this post from the next one. The last post in a
   /// list passes false — a trailing rule under the final post divides it from
@@ -70,7 +88,8 @@ class EnhancedFeedPost extends ConsumerStatefulWidget {
       required this.post,
       required this.allPosts,
       required this.currentIndex,
-      this.showDivider = true});
+      this.showDivider = true,
+      this.variant = FeedPostVariant.stream});
 
   @override
   ConsumerState<EnhancedFeedPost> createState() => _EnhancedFeedPostState();
@@ -195,6 +214,12 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
     }
   }
 
+  bool get _isCard => widget.variant == FeedPostVariant.card;
+
+  /// Header avatar: 38 in the stream (spec 2a), 40 in the card (spec 4d).
+  double get _avatarSize =>
+      _isCard ? AgoraTokens.avatar40 : AgoraTokens.avatar38;
+
   void _navigateToImageFullScreen() {
     if (context.mounted) {
       Navigator.push(
@@ -216,9 +241,15 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
 
     // Spec 2a: media is full-bleed, so the media block gets no horizontal
     // padding at all and only the header and body are inset by the page's 18.
-    final mediaHeight = AgoraTokens.isWeb(context)
+    //
+    // The card variant is always the web 420: it is only ever built inside
+    // screen 4d's 620 column, so the viewport question `isWeb` asks has already
+    // been answered by the composition that chose it.
+    final mediaHeight = _isCard
         ? AgoraTokens.postMediaWeb
-        : AgoraTokens.postMediaMobile;
+        : (AgoraTokens.isWeb(context)
+            ? AgoraTokens.postMediaWeb
+            : AgoraTokens.postMediaMobile);
 
     return RepaintBoundary(
       child: Column(
@@ -340,14 +371,14 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
 
     return ClipOval(
       child: SizedBox(
-        width: AgoraTokens.avatar38,
-        height: AgoraTokens.avatar38,
+        width: _avatarSize,
+        height: _avatarSize,
         child: widget.post.storeProfile.isEmpty
             ? fallback
             : CachedNetworkImage(
                 imageUrl: widget.post.storeProfile,
-                width: AgoraTokens.avatar38,
-                height: AgoraTokens.avatar38,
+                width: _avatarSize,
+                height: _avatarSize,
                 fit: BoxFit.cover,
                 placeholder: (context, url) => fallback,
                 errorWidget: (context, url, error) => fallback,
@@ -619,7 +650,11 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
             _ExpandableCaption(text: caption),
             const SizedBox(height: AgoraTokens.s10),
           ],
-          PostActionsRow(post: widget.post, onLike: _toggleLike),
+          PostActionsRow(
+            post: widget.post,
+            onLike: _toggleLike,
+            wideCta: _isCard,
+          ),
         ],
       ),
     );

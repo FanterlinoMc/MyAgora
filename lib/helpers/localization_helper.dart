@@ -87,4 +87,16 @@ extension LocalizationExtension on WidgetRef {
   /// composition.
   TextStyle localizedStyle(TextStyle base) =>
       isArabic ? AgoraTokens.arabic(base) : base;
+
+  /// An eyebrow's word, cased for the active script.
+  ///
+  /// `toUpperCase()` is a no-op on Arabic, and the merged screens already drop
+  /// it there (1a's tier chip, 1c's promoted eyebrow, 2f's order card). This is
+  /// that same call, in the place every localised string already passes
+  /// through, so screen 4d does not add a fourth private copy of it.
+  ///
+  /// The other half of 2f's fix — clearing the eyebrow's caps tracking, which
+  /// pulls Arabic's cursive joins apart — now lives inside
+  /// [AgoraTokens.arabic] and so comes free with [localizedStyle].
+  String eyebrow(String label) => isArabic ? label : label.toUpperCase();
 }
