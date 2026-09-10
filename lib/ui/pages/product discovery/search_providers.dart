@@ -57,7 +57,17 @@ final searchOrderProvider =
 /// Both terms are read off [storeRankIndexProvider], which derives rank from
 /// `top_ranks` with the same grouping the feed chip uses. [goldTier] is rank 1
 /// — the definition `storefront.dart` already ships for the Ranked board's
-/// gold chip — so it selects at most one store per category, not a band.
+/// gold chip.
+///
+/// **The scope is the store's own, not the board's.** `storeRankIndexProvider`
+/// prefers a store's *category* rank over its global one, because "#3 FASHION"
+/// is the more useful claim on a feed card. Carried into a filter, that means
+/// [topTen] admits a store ranked third in Coffee alongside one ranked third
+/// overall, and [goldTier] admits the leader of every category rather than one
+/// store. Both are "the standing this store is carrying", which is the claim
+/// the rest of the app already makes about these numbers — but it is a
+/// per-category reading of a label that sounds absolute, and a scoped version
+/// would be a change to the shared index, not to this screen.
 ///
 /// A store with no ranking row fails both terms. That is not a judgement about
 /// the store: an unranked store is simply not making the claim these boxes

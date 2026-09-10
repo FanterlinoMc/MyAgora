@@ -350,13 +350,15 @@ class _CategorySection extends ConsumerWidget {
         for (final facet in rows)
           _CheckRow(
             label: facet.category,
-            // A floor, not a total, when the facet query hit the ceiling —
-            // the same "+" the segment counts wear. Never on a zero, where
-            // "0+" would be a count pretending to be a caveat.
-            count: searchCountLabel(
-              facet.count,
-              atLimit: data.truncated && facet.count > 0,
-            ),
+            // No count at all once the facet query hit the ceiling.
+            //
+            // The "+" the segment counts wear does not work here. Those count
+            // the rows they are about to show; this one buckets a 200-row page
+            // drawn from *every* category, so a truncated page might find 40
+            // Fashion rows while the grid — which queries Fashion directly and
+            // gets its own 200 — shows 200. "40+" is true and reads as "about
+            // forty", which is worse than the silence of not knowing.
+            count: data.truncated ? null : searchCountLabel(facet.count),
             checked: selected == facet.category,
             onTap: () => ref.read(discoveryCategoryProvider.notifier).state =
                 selected == facet.category ? 'All' : facet.category,
