@@ -34,6 +34,7 @@ class SearchFilterBar extends ConsumerWidget {
     final category = ref.watch(discoveryCategoryProvider);
     final location = ref.watch(discoveryLocationProvider);
     final price = ref.watch(discoveryPriceRangeProvider);
+    final standing = ref.watch(searchStandingProvider);
 
     final priceSet = price != kSearchPriceFullRange;
     final priceLabel = priceSet
@@ -78,9 +79,32 @@ class SearchFilterBar extends ConsumerWidget {
             onClear: () =>
                 ref.read(discoveryLocationProvider.notifier).state = 'All',
           ),
+          // Store standing has no chip of its own: it is set from screen 3b's
+          // desktop rail, which does not exist at this width. It appears here
+          // only once it *is* set, because a filter a shopper can turn on at
+          // 1440 and not turn off at 424 is a trap — the window can be
+          // narrowed, and the results would stay quietly filtered by a control
+          // that is no longer on screen.
+          for (final term in standing) ...<Widget>[
+            const SizedBox(width: 7),
+            _FilterChip(
+              label: standingLabel(l10n, term),
+              isSet: true,
+              // Nothing to open: the panel this chip row summons has no
+              // standing section, so tapping the label would promise a control
+              // that is not in there.
+              onTap: () => _clearStanding(ref, term),
+              onClear: () => _clearStanding(ref, term),
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  static void _clearStanding(WidgetRef ref, SearchStanding term) {
+    ref.read(searchStandingProvider.notifier).state =
+        <SearchStanding>{...ref.read(searchStandingProvider)}..remove(term);
   }
 
   /// Tall enough for the chip at the user's text scale, never shorter than
@@ -329,10 +353,21 @@ class SearchSummaryRow extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: AgoraTokens.s10),
-          _OrderButton(order: order),
+          SearchOrderButton(order: order),
         ],
       ),
     );
+  }
+}
+
+/// The name of a standing term, in one place — the rail and the mobile chip
+/// row both read it.
+String standingLabel(AppLocalizations l10n, SearchStanding term) {
+  switch (term) {
+    case SearchStanding.topTen:
+      return l10n.searchStandingTopTen;
+    case SearchStanding.goldTier:
+      return l10n.rankedGoldTier;
   }
 }
 
@@ -349,12 +384,15 @@ String searchOrderLabel(AppLocalizations l10n, SearchOrder order) {
   }
 }
 
-class _OrderButton extends ConsumerWidget {
+/// The "Best ranked ▾" control. Public because screen 3b's desktop header
+/// composes its own summary row and must not grow a second sort menu with a
+/// second idea of what the tokens mean.
+class SearchOrderButton extends ConsumerWidget {
   /// Null when the ordering was set from the filter panel to something this
   /// control cannot name — the label falls back to the neutral "Sort by".
   final SearchOrder? order;
 
-  const _OrderButton({required this.order});
+  const SearchOrderButton({super.key, required this.order});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

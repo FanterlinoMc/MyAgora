@@ -885,6 +885,19 @@ class AppLocalizations {
       'searchAddToCartFailed':
           'Could not add this product to the cart right now.',
       'searchAddToCartPending': 'Checking your session…',
+      // Screen 3b — the desktop filter rail.
+      'searchFiltersTitle': 'Filters',
+      'searchFiltersClearAll': 'Clear all',
+      'searchFilterPriceEgp': 'Price, EGP',
+      'searchFilterService': 'Service',
+      'searchServiceDeliveryOnly': 'Search covers delivery products only.',
+      'searchLocationAll': 'All locations',
+      'searchFilterStanding': 'Store standing',
+      'searchStandingTopTen': 'Top 10 only',
+      'searchStandingUnavailable':
+          'No store matching this search carries a rank yet.',
+      'searchQueryHeading': '“{query}”',
+      'searchAllResultsHeading': 'All results',
       // ── Screen 2f, Orders ─────────────────────────────────────────────
       'ordersTabActive': 'Active',
       'ordersTabCompleted': 'Completed',
@@ -1800,6 +1813,18 @@ class AppLocalizations {
       'searchResultsUnavailable': 'تعذر تحميل النتائج الآن.',
       'searchAddToCartFailed': 'تعذرت إضافة هذا المنتج إلى السلة الآن.',
       'searchAddToCartPending': 'جارٍ التحقق من جلستك…',
+      // Screen 3b — the desktop filter rail.
+      'searchFiltersTitle': 'المرشحات',
+      'searchFiltersClearAll': 'مسح الكل',
+      'searchFilterPriceEgp': 'السعر، ج.م',
+      'searchFilterService': 'الخدمة',
+      'searchServiceDeliveryOnly': 'يشمل البحث منتجات التوصيل فقط.',
+      'searchLocationAll': 'كل المواقع',
+      'searchFilterStanding': 'ترتيب المتجر',
+      'searchStandingTopTen': 'أفضل 10 فقط',
+      'searchStandingUnavailable': 'لا يحمل أي متجر مطابق لهذا البحث ترتيبًا بعد.',
+      'searchQueryHeading': '«{query}»',
+      'searchAllResultsHeading': 'كل النتائج',
       'storeProfileMissingTitle': 'هذا المتجر غير متاح',
       'storeProfileMissingBody': 'قد يكون الرابط قديماً، أو تمت إزالة المتجر.',
       // شاشة 1d — تفاصيل المنتج (الصورة، السعر، ترتيب المتجر، شريط الإجراءات).
@@ -2939,6 +2964,22 @@ class AppLocalizations {
   String get searchResultsUnavailable => _translate('searchResultsUnavailable');
   String get searchAddToCartFailed => _translate('searchAddToCartFailed');
   String get searchAddToCartPending => _translate('searchAddToCartPending');
+
+  // Screen 3b — the desktop filter rail.
+  String get searchFiltersTitle => _translate('searchFiltersTitle');
+  String get searchFiltersClearAll => _translate('searchFiltersClearAll');
+  String get searchFilterPriceEgp => _translate('searchFilterPriceEgp');
+  String get searchFilterService => _translate('searchFilterService');
+  String get searchServiceDeliveryOnly =>
+      _translate('searchServiceDeliveryOnly');
+  String get searchLocationAll => _translate('searchLocationAll');
+  String get searchFilterStanding => _translate('searchFilterStanding');
+  String get searchStandingTopTen => _translate('searchStandingTopTen');
+  String get searchStandingUnavailable =>
+      _translate('searchStandingUnavailable');
+  String searchQueryHeading(String query) =>
+      _translate('searchQueryHeading').replaceAll('{query}', query);
+  String get searchAllResultsHeading => _translate('searchAllResultsHeading');
 
   String storeRankedInLive(String category) =>
       _translate('storeRankedInLive').replaceAll('{category}', category);

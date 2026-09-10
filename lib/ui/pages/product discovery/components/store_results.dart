@@ -213,6 +213,167 @@ class PromotedStoreStrip extends ConsumerWidget {
   }
 }
 
+/// The promoted store at desktop width — spec 3b: "the promoted store banner
+/// spans the grid", "Promoted banner pad 14/18 r15".
+///
+/// The same claim the mobile strip makes, in the shape the width allows: the
+/// rank, the tier and the matching-product count sit on one line instead of
+/// stacking, and the banner runs the full width of the four columns under it
+/// rather than the width of a card.
+///
+/// "GOLD" appears at rank 1 and nowhere else. That is the definition
+/// `storefront.dart` already ships for the Ranked board's gold chip, and this
+/// screen does not get to have a second one.
+class PromotedStoreBanner extends ConsumerWidget {
+  final SearchStoreResult result;
+
+  const PromotedStoreBanner({super.key, required this.result});
+
+  /// Spec 3b: "pad 14/18".
+  static const double _padV = 14;
+  static const double _padH = 18;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final isArabic = AgoraTokens.isArabic(context);
+
+    final matches = result.matchingProducts > 0
+        ? l10n.searchStoreMatches(
+            result.matchingProducts,
+            localeInt(context, result.matchingProducts),
+          )
+        : l10n.searchStoreMatchedByName;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          isArabic
+              ? l10n.searchPromotedEyebrow
+              : l10n.searchPromotedEyebrow.toUpperCase(),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: ref.localizedStyle(AgoraTokens.eyebrow10).copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+        ),
+        const SizedBox(height: AgoraTokens.s10),
+        MergeSemantics(
+          child: Material(
+            color: AgoraTokens.navy,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AgoraTokens.r15),
+              side: const BorderSide(color: AgoraTokens.hairlineStrong),
+            ),
+            child: InkWell(
+              onTap: () => openStorefront(context, result.store.ownerId),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: _padH,
+                  vertical: _padV,
+                ),
+                child: Row(
+                  children: <Widget>[
+                    _StoreLogo(
+                      photoUrl: result.store.photoUrl,
+                      category: result.store.categories,
+                    ),
+                    const SizedBox(width: AgoraTokens.s14),
+                    // The name takes a third and the rank line the rest, so a
+                    // long business name ellipsises rather than pushing the
+                    // count and the pill off the banner.
+                    Expanded(
+                      flex: 4,
+                      child: Text(
+                        result.store.businessName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ref
+                            .localizedStyle(AgoraTokens.title17)
+                            .copyWith(color: AgoraTokens.ink),
+                      ),
+                    ),
+                    const SizedBox(width: AgoraTokens.s16),
+                    Expanded(
+                      flex: 5,
+                      child: Row(
+                        children: <Widget>[
+                          Flexible(
+                            child: _RankLine(
+                              result: result,
+                              plateColor: AgoraTokens.accent,
+                            ),
+                          ),
+                          if (result.rank == 1) ...<Widget>[
+                            const SizedBox(width: AgoraTokens.s10),
+                            // Flexible, not fixed: "Gold tier" is four
+                            // characters wider in Arabic ("الفئة الذهبية"),
+                            // and at the 900 breakpoint this whole cell is
+                            // about 143px. A chip that could not shrink would
+                            // overflow the banner in Arabic and nowhere else
+                            // — the defect class `flutter analyze` cannot see.
+                            Flexible(child: _GoldChip(label: l10n.rankedGoldTier)),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AgoraTokens.s16),
+                    // Expanded, not Flexible: a loose child shorter than its
+                    // share would leave the slack at the end of the row and
+                    // pull the pill off the banner's trailing edge.
+                    Expanded(
+                      flex: 4,
+                      child: Text(
+                        matches,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: ref
+                            .localizedStyle(AgoraTokens.label125)
+                            .copyWith(color: AgoraTokens.inkMuted),
+                      ),
+                    ),
+                    const SizedBox(width: AgoraTokens.s16),
+                    _OpenPill(label: l10n.searchOpenStore),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The tier mark on the banner. A light fill, so its content is navy.
+class _GoldChip extends StatelessWidget {
+  final String label;
+
+  const _GoldChip({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: AgoraTokens.tierGold,
+        borderRadius: BorderRadius.circular(AgoraTokens.pill),
+      ),
+      child: Text(
+        AgoraTokens.isArabic(context) ? label : label.toUpperCase(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AgoraTokens.localized(context, AgoraTokens.eyebrow95)
+            .copyWith(color: AgoraTokens.navy),
+      ),
+    );
+  }
+}
+
 /// The strip's affordance. It is not a second tap target with its own
 /// behaviour — the whole strip opens the store — so it is drawn, not wired,
 /// and is excluded from the semantics tree the strip already announces.
