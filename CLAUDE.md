@@ -33,6 +33,20 @@ where the *first* run fails on pub-get noise and the second succeeds). Baseline:
 **0 errors, 0 warnings, 69 infos**. Judge a change by *diff* against the
 baseline, not by the number — it varies between worktrees.
 
+**⚠️ `flutter analyze` here emits some issues _twice_, at random.** One run
+printed `123 issues found` for a tree that a later run scored at 69. Count
+**unique** issue lines (`sort -u` on the `info -`/`warning -`/`error -` lines),
+never the printed total, or a clean tree will look like a 54-issue regression.
+
+**`dart format --output=none lib` is the cheapest first move on any inherited
+or unfamiliar worktree.** It finds parse errors in ~15 seconds, where analyze
+takes 20 minutes to reach the same conclusion. This is not hypothetical: ~1,500
+lines of rewritten checkout reached integration having never parsed at all —
+`ShowOrderSummary.build` opened six nested widgets and closed four — so nothing
+in it had ever been type-checked and every comment it carried was unverified.
+`--output=none` writes nothing, so it is safe on a dirty tree. Note `dart` is
+**not on `PATH`**; it is at `C:\src\flutter\bin\dart.bat`.
+
 **`flutter test` cannot load any test in this checkout.** Flutter's generated
 test listener does not escape the apostrophe in `Fanterlin's Projects`. Verify
 pure-Dart logic by copying it to a temp dir and `dart run`-ing it standalone.
@@ -91,6 +105,34 @@ which drop 2px and clear `letterSpacing` (positive tracking breaks Arabic
 cursive joins). Prices and rank numerals stay Western digits via
 `AgoraTokens.numerals`.
 
+### Resolving a conflict in `app_localizations.dart`
+
+Every screen appends its block to the same three places, so two branches almost
+always conflict here, and this is the file the project has already destroyed
+once. The recipe:
+
+1. **Check both sides for collisions first.** List the key names and getter
+   names each side added and intersect them. In practice there is no overlap —
+   the conflict is two *adjacent* additions at one insertion point, not two
+   edits to the same line — so the resolution is "keep both blocks, in order".
+2. **Delete only the conflict-marker lines**, addressed by line number
+   (`sed -i '<n>d;<n>d;<n>d'`, or a targeted Edit that removes the marker and
+   nothing else). **Never** read the whole file into a variable and write it
+   back: that read-modify-write is exactly where the ANSI re-encoding happens.
+3. **Prove it afterwards with arithmetic.** The merged file's Arabic character
+   count must equal *base + what ours added + what theirs added*. Not "about
+   right" — exactly. Worked example from the 3b/2e merge: base 15,130, ours
+   +185, theirs +517, merged file 15,832.
+4. Then re-check no key is duplicated within either map, and that en/ar parity
+   did not get worse.
+
+Parity is bad and was bad before this work: **28 keys sit in `'en'` with no
+`'ar'`, and 89 sit in `'ar'` with no `'en'`.** Each one renders as an empty
+string to readers of the other language. Two of them (`userNotAuthenticated`,
+`orderPlacedSuccessfully`) were on the checkout screen and were fixed by 2e.
+The rest are still there and are worth a dedicated pass — they are shipped
+bugs, not cosmetic.
+
 ---
 
 ## The ranking — what is actually true
@@ -145,24 +187,40 @@ Android; web has a key), and `.claude/settings.json` for agent auto-accept.
 
 ---
 
-## Redesign progress — 13 of 26 screens
+## Redesign progress — 17 of 26 screens
 
 **Merged and deployed:** 1a Ranked · 1c Search · 1d Product detail · 1e Near me ·
 2a Feed · 2b Store profile · 2c Reviews · 2d Write a review · 2f Orders ·
 2g You · 2h Business dashboard · 2i Role selection.
 
-**Merged, not yet deployed:** 3a Ranked (desktop).
+**Merged, NOT deployed** — the live site predates all four: 3a Ranked (desktop) ·
+3b Search (desktop) · 4d Feed (desktop) · 2e Cart & checkout (mobile).
 
 **Remaining:**
 
-- **2e Cart & checkout (mobile)** — the last unfinished mobile screen. An
-  earlier version of this file wrongly listed only 1b and the web screens as
-  outstanding; 2e was in progress and got dropped from the count. Do not
-  repeat that.
+- **The web screens** 3c, 4a, 4b, 4c, 4e, 4f, 4g, 4h.
 - **1b** — an alternative Ranked treatment. 1a already ships that surface, so
   this is a product decision about whether it is wanted at all, not a build
   task. Nobody has made that call.
-- **The web screens 3b–4h** (ten remaining after 3a).
+
+### Two open decisions nobody has actually made
+
+1. **The 900px breakpoint now changes the _mobile_ shell too.** Screen 4d put
+   its desktop feed composition behind `AgoraTokens.isWeb` (900), which the
+   mobile shell also crosses in tablet landscape. It is internally consistent,
+   but it was a side effect rather than a decision. Until the user rules on it,
+   **follow 900 everywhere** — a uniform wrong breakpoint is cheap to change,
+   six different ones are not.
+2. **`orders` has no delivery-fee column.** `marketplace_checkout` writes
+   `total_price = SUM(price × quantity)`, so the row the store and screen 2f
+   read holds the goods alone while the shopper pays goods plus carriage. 2e
+   discloses this on the totals bar rather than hiding it — the honest half of
+   the user's Option A — but the underlying mismatch is real.
+
+Also dead and safe to delete once someone confirms: `lib/providers/checkout_provider.dart`
+is fully orphaned (card-number/expiry/CVC controllers for a form 2e removed),
+and `checkoutProvider` in `helpers/change_notifiiers.dart:20` is declared and
+never read anywhere in `lib/`.
 
 Web screens are *not* new screens. The mobile redesign already renders on web
 today: those agents deliberately clamped their layouts to
