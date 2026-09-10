@@ -35,12 +35,21 @@ import 'components/ranked_formatting.dart';
 import 'components/ranked_masthead.dart';
 import 'components/stores_grid.dart';
 import 'discover_providers.dart';
+import 'web/ranked_desktop_page.dart';
 
 class DiscoverPage extends ConsumerWidget {
   const DiscoverPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Screen 3a is the same board at desktop width: the content column is
+    // kept and the width goes to a decision rail. It is a different
+    // composition rather than a wider one, so it is a different widget —
+    // everything below this line is 1a and is reached unchanged below 900.
+    if (AgoraTokens.isWeb(context)) {
+      return const RankedDesktopPage();
+    }
+
     final category = ref.watch(selectedDiscoverCategoryProvider);
     final categoryTheme = ref.watch(categoryThemeProvider(category));
     final storesAsync = ref.watch(browsingStoresProvider(category));

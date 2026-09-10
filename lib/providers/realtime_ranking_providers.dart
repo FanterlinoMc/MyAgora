@@ -37,6 +37,22 @@ class RankedStoreWithMovement {
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
+  /// Helpful marks across this store's reviews, and reviews written in the
+  /// last 30 days. Both are already computed by `_LiveRankingMetrics` to feed
+  /// `calculateRankingScore`; they are carried on the model so a screen can
+  /// show *what the score is made of* rather than only the total.
+  ///
+  /// Added for screen 3a, whose hero prints the two bonus terms as tiles.
+  /// They default to 0 rather than being required: a store whose metrics have
+  /// not been refreshed yet has earned nothing measurable, and 0 is the
+  /// truthful reading of that — not a placeholder.
+  ///
+  /// [helpfulCount] is structurally 0 in production today: `reviews.likes_count`
+  /// is `DEFAULT 0` and nothing writes it until
+  /// `20260910_wire_review_helpful.sql` is applied.
+  final int helpfulCount;
+  final int reviewsLast30Days;
+
   RankedStoreWithMovement({
     required this.id,
     required this.profileId,
@@ -59,6 +75,8 @@ class RankedStoreWithMovement {
     required this.rankDirection,
     this.createdAt,
     this.updatedAt,
+    this.helpfulCount = 0,
+    this.reviewsLast30Days = 0,
   });
 
   Map<String, dynamic> toMap() => {
@@ -83,6 +101,8 @@ class RankedStoreWithMovement {
         'rankDirection': rankDirection,
         'createdAt': createdAt?.toIso8601String(),
         'updatedAt': updatedAt?.toIso8601String(),
+        'helpfulCount': helpfulCount,
+        'reviewsLast30Days': reviewsLast30Days,
       };
 }
 
@@ -311,6 +331,16 @@ final rankingStreamProvider =
               (data['updated_at'] != null
                   ? DateTime.tryParse(data['updated_at'].toString())
                   : null),
+          // Live metrics where this store has been refreshed, otherwise the
+          // values `refreshMetricsForStores` stashed back onto the top_ranks
+          // row. Both paths are real; only the fallthrough to 0 means "not
+          // measured yet".
+          helpfulCount: liveMetrics?.helpfulCount ??
+              (data['helpful_count'] as num?)?.toInt() ??
+              0,
+          reviewsLast30Days: liveMetrics?.reviewsLast30Days ??
+              (data['reviews_last_30_days'] as num?)?.toInt() ??
+              0,
         ));
       }
 
@@ -349,6 +379,12 @@ final rankingStreamProvider =
           rankDirection: direction,
           createdAt: s.createdAt,
           updatedAt: s.updatedAt,
+          // This loop rebuilds every store field-by-field to stamp the rank
+          // on it. A field left out here silently resets to its default on
+          // every emission — which for these two would read as an honest
+          // "nothing earned" and never look like a bug. Carry them through.
+          helpfulCount: s.helpfulCount,
+          reviewsLast30Days: s.reviewsLast30Days,
         );
       }
 
