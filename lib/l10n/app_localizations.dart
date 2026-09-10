@@ -1775,7 +1775,12 @@ class AppLocalizations {
 
       // شاشة 2c — التقييمات (تشريح الدرجة، ما يذكره الناس، «مفيد»).
       'reviewHelpfulAction': 'مفيد',
-      'reviewHelpfulLiftsRank': 'أصوات «مفيد» ترفع ترتيب هذا المتجر، حتى 0.30+',
+      // The signed number is wrapped in LEFT-TO-RIGHT MARKs (U+200E). Without
+      // them the '+' is a bidi-neutral character at the end of an RTL run and
+      // renders on the wrong side of the digits — "0.30+" instead of "+0.30",
+      // which reads as a different claim.
+      'reviewHelpfulLiftsRank':
+          'أصوات «مفيد» ترفع ترتيب هذا المتجر، حتى ‎+0.30‎',
       'reviewsInLastThirtyDays': '{count} خلال آخر 30 يوماً',
       'reviewsFreshnessBonusEarned': 'مكافأة الحداثة مستحقة',
       'reviewsBeTheFirst': 'كن أول من يشارك تجربته',
