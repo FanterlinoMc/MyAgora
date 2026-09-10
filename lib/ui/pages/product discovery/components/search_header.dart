@@ -19,11 +19,18 @@ class SearchQueryField extends ConsumerWidget {
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
 
+  /// Spec page 3 gives the field two sizes: "42 h r12 mobile" and, on the web
+  /// frames, "38 r11". Screen 3b's desktop header asks for the second.
+  final double minHeight;
+  final double radius;
+
   const SearchQueryField({
     super.key,
     required this.controller,
     required this.onChanged,
     required this.onClear,
+    this.minHeight = AgoraTokens.searchFieldMobile,
+    this.radius = AgoraTokens.r12,
   });
 
   @override
@@ -32,15 +39,14 @@ class SearchQueryField extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
 
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AgoraTokens.r12),
+      borderRadius: BorderRadius.circular(radius),
       borderSide: BorderSide(color: AgoraTokens.hairlineOn(context)),
     );
 
     return ConstrainedBox(
       // A minimum, not a fixed height: at a large text scale the 42 box would
       // clip the line the user is typing.
-      constraints:
-          const BoxConstraints(minHeight: AgoraTokens.searchFieldMobile),
+      constraints: BoxConstraints(minHeight: minHeight),
       child: TextField(
         controller: controller,
         onChanged: onChanged,
@@ -64,9 +70,9 @@ class SearchQueryField extends ConsumerWidget {
             size: AgoraTokens.icon19,
             color: colorScheme.onSurfaceVariant,
           ),
-          prefixIconConstraints: const BoxConstraints(
+          prefixIconConstraints: BoxConstraints(
             minWidth: AgoraTokens.minTarget,
-            minHeight: AgoraTokens.searchFieldMobile,
+            minHeight: minHeight,
           ),
           suffixIcon: controller.text.isEmpty
               ? null
@@ -85,7 +91,7 @@ class SearchQueryField extends ConsumerWidget {
           border: border,
           enabledBorder: border,
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(AgoraTokens.r12),
+            borderRadius: BorderRadius.circular(radius),
             borderSide: BorderSide(
               color: AgoraTokens.accentOn(context),
               width: AgoraTokens.focusRingWidth,
@@ -143,11 +149,20 @@ class SearchSegments extends ConsumerWidget {
   final int? storeCount;
   final bool productsAtLimit;
 
+  /// The page inset the tray sits inside. Screen 3b's desktop header supplies
+  /// its own, because at that width the tray is one item in a header row
+  /// rather than a band across the page.
+  final EdgeInsetsGeometry padding;
+
   const SearchSegments({
     super.key,
     required this.productCount,
     required this.storeCount,
     required this.productsAtLimit,
+    this.padding = const EdgeInsetsDirectional.symmetric(
+      horizontal: AgoraTokens.mobilePageInset,
+      vertical: searchSegmentsGap,
+    ),
   });
 
   @override
@@ -157,10 +172,7 @@ class SearchSegments extends ConsumerWidget {
     final selected = ref.watch(searchSegmentProvider);
 
     return Padding(
-      padding: const EdgeInsetsDirectional.symmetric(
-        horizontal: AgoraTokens.mobilePageInset,
-        vertical: searchSegmentsGap,
-      ),
+      padding: padding,
       child: Container(
         height: searchSegmentsTrayHeight(context),
         padding: const EdgeInsets.all(AgoraTokens.segmentedTrayPad),

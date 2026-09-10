@@ -46,6 +46,13 @@ class AgoraTokens {
   /// three-tile stat row fit across it without wrapping.
   static const double webSideColumn376 = 376;
 
+  /// Added for screen 3b: "Filter rail 264 w with 1px divider". Deliberately
+  /// narrower than [webSideColumnMin] — that band is for a *panel* of content
+  /// beside the spine (3a's decision column), and this is a column of
+  /// controls. A rail at 326 would take a quarter of the 1440 canvas away
+  /// from the grid it exists to narrow.
+  static const double filterRailWidth = 264;
+
   /// The spec's mobile grid gap is a range, "2 columns, gap 12–13" (page 2).
   /// [mobileGridGap] is the tight end, used by screen 2b's store grid;
   /// [mobileGridGapMax] is the open end, which screen 1c's search results ask
@@ -344,6 +351,12 @@ class AgoraTokens {
   /// larger photograph.
   static const double productMedia132 = 132;
 
+  /// Added for screen 3b: the desktop search grid is "media 186 h" — the top
+  /// of the spec's own product-media scale (122 · 132 · 168 · 186, page 2).
+  /// A 4-up desktop column is about 258 wide against 197 on mobile, so the
+  /// photograph grows with the column rather than floating in it.
+  static const double productMedia186 = 186;
+
   // ── Controls ──────────────────────────────────────────────────────────────
 
   /// Minimum interactive target. Note this is below Material's 48dp; the spec
@@ -391,6 +404,16 @@ class AgoraTokens {
   /// tray rather than replacing it.
   static const double segmentedButtonHeight = 34;
   static const double segmentedTrayPad = 3;
+
+  /// Added for screen 3b: the filter rail's own controls — "Range track 4 h ·
+  /// handles 14 · checkbox 17 r5 · radio 17". The track height is [bar4] by
+  /// another name and is not re-declared; the handle and the box are.
+  ///
+  /// Both boxes are well under [minTarget]. They are the *painted* size — the
+  /// row around them supplies the target, the same arrangement
+  /// [iconButton30] documents for the add-to-cart control.
+  static const double rangeHandle14 = 14;
+  static const double checkbox17 = 17;
 
   /// Added for screen 2b: "tab underline 3px". A section switcher marks its
   /// selection with a rule this thick under the label, not with a filled pill

@@ -881,6 +881,49 @@ class DiscoveryProducts {
       DiscoveryProducts(items: <Map<String, dynamic>>[], truncated: false);
 }
 
+/// Turns repository rows into the maps the discovery surfaces render, and
+/// applies the one filter the repository cannot.
+///
+/// Extracted so screen 3b's category facet counts can be computed over exactly
+/// the same post-processing the grid gets. The facet query differs from the
+/// grid's in one parameter (`category: 'All'`); if it differed in the *city*
+/// pass as well, the rail would print "Fashion 98" beside a grid showing 40,
+/// which is the class of contradiction this screen family exists to remove.
+///
+/// The location filter runs here rather than in SQL because product rows do
+/// not reliably carry `city` — the store record is the source of truth, and
+/// it is only joined once the row has been enriched.
+List<Map<String, dynamic>> enrichDiscoveryProducts({
+  required List<ProductModel> products,
+  required Map<String, StoreModel> storesById,
+  required String location,
+}) {
+  return products
+      .where((product) => product.productType.toUpperCase() == 'DELIVERY')
+      .map((product) {
+    final store = storesById[product.storeId];
+    final data = product.toMap();
+    if (store != null) {
+      data['city'] = store.city;
+      data['storeCity'] = store.city;
+      data['storeCategory'] = store.categories;
+      data['storeName'] =
+          product.storeName ?? data['storeName'] ?? store.businessName;
+      // Screen 1c's card reads "Store name · 4.6". The rating is the
+      // store's own `stores.rating`, carried across here rather than
+      // re-fetched per card; 0 means unrated and the card drops it.
+      data['storeRating'] = store.rating;
+    }
+    return data;
+  }).where((data) {
+    if (location == 'All') return true;
+    final city = ((data['city'] ?? data['storeCity'])?.toString() ?? '')
+        .trim()
+        .toLowerCase();
+    return city == location.trim().toLowerCase();
+  }).toList();
+}
+
 final discoveryProductsStreamProvider =
     FutureProvider.autoDispose<DiscoveryProducts>((ref) async {
   final query = ref.watch(discoverySearchQueryProvider);
@@ -924,30 +967,11 @@ final discoveryProductsStreamProvider =
     // survives the filters below.
     final truncated = products.length >= kDiscoveryProductLimit;
 
-    final items = products
-        .where((product) => product.productType.toUpperCase() == 'DELIVERY')
-        .map((product) {
-      final store = storesById[product.storeId];
-      final data = product.toMap();
-      if (store != null) {
-        data['city'] = store.city;
-        data['storeCity'] = store.city;
-        data['storeCategory'] = store.categories;
-        data['storeName'] =
-            product.storeName ?? data['storeName'] ?? store.businessName;
-        // Screen 1c's card reads "Store name · 4.6". The rating is the
-        // store's own `stores.rating`, carried across here rather than
-        // re-fetched per card; 0 means unrated and the card drops it.
-        data['storeRating'] = store.rating;
-      }
-      return data;
-    }).where((data) {
-      if (location == 'All') return true;
-      final city = ((data['city'] ?? data['storeCity'])?.toString() ?? '')
-          .trim()
-          .toLowerCase();
-      return city == location.trim().toLowerCase();
-    }).toList();
+    final items = enrichDiscoveryProducts(
+      products: products,
+      storesById: storesById,
+      location: location,
+    );
 
     return DiscoveryProducts(items: items, truncated: truncated);
   } catch (e) {

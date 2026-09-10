@@ -38,11 +38,21 @@ class DiscoveryProductCard extends ConsumerWidget {
   final void Function(BuildContext, Map<String, dynamic>, WidgetRef)
       onAddToCart;
 
+  /// Height of the photograph. Screen 1c's mobile grid is 132; screen 3b's
+  /// desktop grid is 186, against a column half again as wide.
+  ///
+  /// Whatever is passed here must also be passed to [tileExtent], which is
+  /// what the grid reserves — a disagreement of one pixel between the two is
+  /// a RenderFlex overflow no analyzer can see. [SearchProductGrid] derives
+  /// both from a single value for exactly that reason.
+  final double mediaHeight;
+
   const DiscoveryProductCard({
     super.key,
     required this.data,
     required this.onTap,
     required this.onAddToCart,
+    this.mediaHeight = AgoraTokens.productMedia132,
   });
 
   /// Prices render in Western digits regardless of UI language.
@@ -83,7 +93,11 @@ class DiscoveryProductCard extends ConsumerWidget {
   /// per-card extent is not a thing a `SliverGrid` can express. The price
   /// block is also measured against the add button beside it, which is taller
   /// than the price line at small text scales and shorter at large ones.
-  static double tileExtent(BuildContext context, WidgetRef ref) {
+  static double tileExtent(
+    BuildContext context,
+    WidgetRef ref, {
+    double mediaHeight = AgoraTokens.productMedia132,
+  }) {
     final scaler = MediaQuery.textScalerOf(context);
 
     // Roboto's own line box is about 1.17× its size; 1.35 leaves the
@@ -93,7 +107,7 @@ class DiscoveryProductCard extends ConsumerWidget {
 
     final priceBlock = lineOf(_strikeStyle) + lineOf(_priceStyle);
 
-    return AgoraTokens.productMedia132 +
+    return mediaHeight +
         _mediaToName +
         lineOf(ref.localizedStyle(AgoraTokens.title14)) +
         _nameToMeta +
@@ -213,7 +227,7 @@ class DiscoveryProductCard extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             SizedBox(
-              height: AgoraTokens.productMedia132,
+              height: mediaHeight,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(AgoraTokens.r16),
                 child: Stack(

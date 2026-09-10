@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../Models/store.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../providers/feed_providers.dart';
+import '../../../providers/repository_providers.dart';
 
 /// Which half of the results is on screen.
 enum SearchSegment { products, stores }
@@ -50,6 +51,77 @@ final searchSegmentProvider =
 final searchOrderProvider =
     StateProvider.autoDispose<SearchOrder?>((ref) => SearchOrder.bestRanked);
 
+/// Store standing as a filter — spec 3b's addition to the desktop rail:
+/// "Store standing joins price and category as a filter".
+///
+/// Both terms are read off [storeRankIndexProvider], which derives rank from
+/// `top_ranks` with the same grouping the feed chip uses. [goldTier] is rank 1
+/// — the definition `storefront.dart` already ships for the Ranked board's
+/// gold chip.
+///
+/// **The scope is the store's own, not the board's.** `storeRankIndexProvider`
+/// prefers a store's *category* rank over its global one, because "#3 FASHION"
+/// is the more useful claim on a feed card. Carried into a filter, that means
+/// [topTen] admits a store ranked third in Coffee alongside one ranked third
+/// overall, and [goldTier] admits the leader of every category rather than one
+/// store. Both are "the standing this store is carrying", which is the claim
+/// the rest of the app already makes about these numbers — but it is a
+/// per-category reading of a label that sounds absolute, and a scoped version
+/// would be a change to the shared index, not to this screen.
+///
+/// A store with no ranking row fails both terms. That is not a judgement about
+/// the store: an unranked store is simply not making the claim these boxes
+/// filter on, and the rail says so rather than dropping it silently.
+enum SearchStanding { topTen, goldTier }
+
+/// Which standing terms are ticked. Empty is the unset state and the whole
+/// filter is then inert — which is why every mobile surface, where the rail
+/// does not exist, behaves exactly as it did before 3b.
+///
+/// Not `autoDispose`, and deliberately global rather than desktop-only: a
+/// filter the user can set at 1440 and not clear at 424 is a trap, so the
+/// mobile chip row surfaces this one *when it is set*.
+final searchStandingProvider =
+    StateProvider<Set<SearchStanding>>((ref) => const <SearchStanding>{});
+
+/// True when [rank] satisfies every ticked term.
+///
+/// Conjunctive, not disjunctive: ticking both boxes asks for stores that are
+/// in the top ten *and* gold, which resolves to gold. Two boxes that widened
+/// the result set as you ticked more of them would be the surprising reading.
+bool standingAdmits(int? rank, Set<SearchStanding> standing) {
+  if (standing.isEmpty) return true;
+  if (rank == null) return false;
+  if (standing.contains(SearchStanding.topTen) && rank > 10) return false;
+  if (standing.contains(SearchStanding.goldTier) && rank != 1) return false;
+  return true;
+}
+
+/// The products half after the standing filter, and before ordering.
+///
+/// Both halves of the screen read this one list, so the grid, the store rows'
+/// "N matching products" and the two counts in the header can never be
+/// computed over different sets.
+final searchStandingFilteredProductsProvider =
+    Provider.autoDispose<AsyncValue<List<Map<String, dynamic>>>>((ref) {
+  final page = ref.watch(discoveryProductsStreamProvider);
+  final standing = ref.watch(searchStandingProvider);
+  // Watched unconditionally, outside `whenData`. Reading it only on the
+  // standing-is-set branch would make this provider's dependencies come and
+  // go with the filter — and while the products were still loading it would
+  // not be watched at all, so a rank arriving later would not rebuild the
+  // list it belongs to.
+  final ranks = ref.watch(storeRankIndexProvider).value ??
+      const <String, StoreRankChipData>{};
+
+  return page.whenData((page) {
+    if (standing.isEmpty) return page.items;
+    return page.items
+        .where((data) => standingAdmits(ranks[_storeIdOf(data)]?.rank, standing))
+        .toList();
+  });
+});
+
 /// A store in the results, with the rank it is carrying — or no rank at all.
 ///
 /// `rank` is null for a store with no `top_ranks` row. That is the ordinary
@@ -81,7 +153,8 @@ const int _unranked = 1 << 30;
 String _storeIdOf(Map<String, dynamic> data) =>
     data['storeId']?.toString() ?? data['store_id']?.toString() ?? '';
 
-/// The stores half of the results.
+/// The union that defines "a store in these results", over whatever product
+/// list it is handed.
 ///
 /// A store is in the results when it matches the words typed — by business
 /// name, description, category or city — **or** when it is the source of one
@@ -95,33 +168,19 @@ String _storeIdOf(Map<String, dynamic> data) =>
 /// that silently stops at 50 is the ambiguity this screen was drawn to fix.
 /// Matching is done here, in Dart, over every store; like the product filter
 /// it does not scale past a few hundred rows.
-final searchStoreResultsProvider =
-    Provider.autoDispose<AsyncValue<List<SearchStoreResult>>>((ref) {
-  final storesAsync = ref.watch(getStores);
-  final productsAsync = ref.watch(discoveryProductsStreamProvider);
-  final ranks = ref.watch(storeRankIndexProvider).value ??
-      const <String, StoreRankChipData>{};
-
-  final query = _fold(ref.watch(discoverySearchQueryProvider));
-  final category = ref.watch(discoveryCategoryProvider);
-  final location = ref.watch(discoveryLocationProvider);
-
-  if (storesAsync.hasError) {
-    return AsyncValue<List<SearchStoreResult>>.error(
-      storesAsync.error!,
-      storesAsync.stackTrace ?? StackTrace.current,
-    );
-  }
-
-  // `valueOrNull` rather than `isLoading`: on a re-query both providers keep
-  // their previous value, and the results should hold steady rather than
-  // blanking between keystrokes.
-  final stores = storesAsync.valueOrNull;
-  final products = productsAsync.valueOrNull?.items;
-  if (stores == null || products == null) {
-    return const AsyncValue<List<SearchStoreResult>>.loading();
-  }
-
+///
+/// Pulled out of [searchStoreResultsProvider] so screen 3b's rail can ask a
+/// second question of the same definition — "is any matching store ranked at
+/// all?" — without a second, divergent notion of which stores matched.
+List<SearchStoreResult> _storeMatches({
+  required List<StoreModel> stores,
+  required List<Map<String, dynamic>> products,
+  required Map<String, StoreRankChipData> ranks,
+  required String query,
+  required String category,
+  required String location,
+  required Set<SearchStanding> standing,
+}) {
   final productCounts = <String, int>{};
   for (final product in products) {
     final id = _storeIdOf(product);
@@ -132,6 +191,14 @@ final searchStoreResultsProvider =
   final results = <SearchStoreResult>[];
   for (final store in stores) {
     if (store.id.isEmpty) continue;
+
+    // Standing gates the store record itself, not only its products.
+    //
+    // Filtering the product list alone would leave the "matched by its own
+    // words" path below wide open, and "Top 10 only" would return a Stores
+    // half full of unranked stores while the grid beside it showed ten. This
+    // is a claim about the store, so it is applied to the store.
+    if (!standingAdmits(ranks[store.id]?.rank, standing)) continue;
 
     // Selling one of the listed products is unconditional entry. The gates
     // below only decide whether a store that matched on its *own* words
@@ -187,7 +254,73 @@ final searchStoreResultsProvider =
     return a.store.businessName.compareTo(b.store.businessName);
   });
 
-  return AsyncValue<List<SearchStoreResult>>.data(results);
+  return results;
+}
+
+/// The stores half of the results.
+final searchStoreResultsProvider =
+    Provider.autoDispose<AsyncValue<List<SearchStoreResult>>>((ref) {
+  final storesAsync = ref.watch(getStores);
+  final productsAsync = ref.watch(searchStandingFilteredProductsProvider);
+  final ranks = ref.watch(storeRankIndexProvider).value ??
+      const <String, StoreRankChipData>{};
+
+  if (storesAsync.hasError) {
+    return AsyncValue<List<SearchStoreResult>>.error(
+      storesAsync.error!,
+      storesAsync.stackTrace ?? StackTrace.current,
+    );
+  }
+
+  // `valueOrNull` rather than `isLoading`: on a re-query both providers keep
+  // their previous value, and the results should hold steady rather than
+  // blanking between keystrokes.
+  final stores = storesAsync.valueOrNull;
+  final products = productsAsync.valueOrNull;
+  if (stores == null || products == null) {
+    return const AsyncValue<List<SearchStoreResult>>.loading();
+  }
+
+  return AsyncValue<List<SearchStoreResult>>.data(_storeMatches(
+    stores: stores,
+    products: products,
+    ranks: ranks,
+    query: _fold(ref.watch(discoverySearchQueryProvider)),
+    category: ref.watch(discoveryCategoryProvider),
+    location: ref.watch(discoveryLocationProvider),
+    standing: ref.watch(searchStandingProvider),
+  ));
+});
+
+/// Whether the standing filter has anything to bite on — screen 3b.
+///
+/// `top_ranks` is not written in production (`AppConfig.enableTopRanksWriter`
+/// is dev-only and `main.dart` skips it on web), so this is routinely false
+/// against a live database. Two checkboxes that silently empty the grid
+/// because no store carries a rank would be exactly the decorative control
+/// the brief forbids; the rail renders a sentence instead.
+///
+/// Asked of the matches *before* the standing filter, so ticking a box can
+/// never be what makes the section disappear.
+final searchStandingApplicableProvider = Provider.autoDispose<bool>((ref) {
+  final stores = ref.watch(getStores).valueOrNull;
+  final products = ref.watch(discoveryProductsStreamProvider).valueOrNull;
+  final ranks = ref.watch(storeRankIndexProvider).value;
+  if (stores == null || products == null || ranks == null || ranks.isEmpty) {
+    return false;
+  }
+
+  final matches = _storeMatches(
+    stores: stores,
+    products: products.items,
+    ranks: ranks,
+    query: _fold(ref.watch(discoverySearchQueryProvider)),
+    category: ref.watch(discoveryCategoryProvider),
+    location: ref.watch(discoveryLocationProvider),
+    standing: const <SearchStanding>{},
+  );
+
+  return matches.any((match) => match.rank != null);
 });
 
 /// The products half, in the order the sort control asks for.
@@ -197,8 +330,7 @@ final searchStoreResultsProvider =
 /// implementation of the same ordering.
 final searchProductResultsProvider =
     Provider.autoDispose<AsyncValue<List<Map<String, dynamic>>>>((ref) {
-  final page = ref.watch(discoveryProductsStreamProvider);
-  final productsAsync = page.whenData((page) => page.items);
+  final productsAsync = ref.watch(searchStandingFilteredProductsProvider);
   final order = ref.watch(searchOrderProvider);
 
   if (order != SearchOrder.bestRanked) return productsAsync;
@@ -231,6 +363,127 @@ final searchProductResultsProvider =
 final searchProductsTruncatedProvider = Provider.autoDispose<bool>((ref) {
   return ref.watch(discoveryProductsStreamProvider).valueOrNull?.truncated ??
       false;
+});
+
+/// One row of the rail's category list: the value as the database spells it,
+/// and how many of the current results carry it.
+class SearchCategoryFacet {
+  /// The raw `products.category` value. Not title-cased: `getDiscoveryProducts`
+  /// matches with `.eq('category', …)`, so the string shown, the string written
+  /// to [discoveryCategoryProvider] and the string counted must be one string.
+  final String category;
+  final int count;
+
+  const SearchCategoryFacet({required this.category, required this.count});
+}
+
+/// The rail's category counts — spec 3b: "Fashion 98 · Shopping 21 · Tech 9".
+///
+/// [truncated] means the facet query hit [kDiscoveryProductLimit] and every
+/// count is a floor rather than a total. The rail then renders "98+", the same
+/// convention the segment counts already use, rather than a number that
+/// stopped counting and does not say so.
+class SearchCategoryFacets {
+  final List<SearchCategoryFacet> categories;
+  final bool truncated;
+
+  const SearchCategoryFacets({
+    required this.categories,
+    required this.truncated,
+  });
+}
+
+/// A page of the facet query, and whether it hit the ceiling.
+class _FacetRows {
+  final List<Map<String, dynamic>> items;
+  final bool truncated;
+
+  const _FacetRows({required this.items, required this.truncated});
+}
+
+/// The current search with the category filter lifted — the fetch only.
+///
+/// A facet count answers "how many results if I pick this", so it has to be
+/// computed over the search *minus* the term it offers.
+///
+/// It goes through [enrichDiscoveryProducts], the same post-processing the
+/// grid's own query gets. The city pass in particular runs in Dart rather than
+/// SQL, and a facet that skipped it would count products from cities the grid
+/// excludes.
+///
+/// What this watches is load-bearing, because a `FutureProvider` re-runs — and
+/// re-queries the network — on any of it. Sort is out because ordering cannot
+/// change a count. Category is out because lifting it is the whole point.
+/// Standing is out because it is a predicate over rows already fetched, and is
+/// applied by [searchCategoryFacetsProvider] instead: watching it here would
+/// put the rail's category list behind a spinner every time a standing box was
+/// ticked, to fetch the identical rows back.
+final _searchFacetRowsProvider =
+    FutureProvider.autoDispose<_FacetRows>((ref) async {
+  final query = ref.watch(discoverySearchQueryProvider);
+  final priceRange = ref.watch(discoveryPriceRangeProvider);
+  final location = ref.watch(discoveryLocationProvider);
+
+  final stores = await ref.watch(getStores.future);
+  final storesById = <String, StoreModel>{
+    for (final store in stores)
+      if (store.id.isNotEmpty) store.id: store,
+  };
+
+  final products =
+      await ref.watch(productRepositoryProvider).getDiscoveryProducts(
+            query: query,
+            category: 'All',
+            // Applied below, over the enriched row — see the doc above.
+            location: 'All',
+            minPrice: priceRange.start,
+            maxPrice: priceRange.end,
+            limit: kDiscoveryProductLimit,
+          );
+
+  return _FacetRows(
+    items: enrichDiscoveryProducts(
+      products: products,
+      storesById: storesById,
+      location: location,
+    ),
+    truncated: products.length >= kDiscoveryProductLimit,
+  );
+});
+
+/// Those rows bucketed by category, with standing applied.
+///
+/// Derived rather than fetched, so ticking a standing box re-counts rows the
+/// screen already has instead of going back to the database for them.
+final searchCategoryFacetsProvider =
+    Provider.autoDispose<AsyncValue<SearchCategoryFacets>>((ref) {
+  final rows = ref.watch(_searchFacetRowsProvider);
+  final standing = ref.watch(searchStandingProvider);
+  final ranks = ref.watch(storeRankIndexProvider).value ??
+      const <String, StoreRankChipData>{};
+
+  return rows.whenData((rows) {
+    final counts = <String, int>{};
+    for (final data in rows.items) {
+      if (!standingAdmits(ranks[_storeIdOf(data)]?.rank, standing)) continue;
+      final category = data['category']?.toString().trim() ?? '';
+      if (category.isEmpty) continue;
+      counts[category] = (counts[category] ?? 0) + 1;
+    }
+
+    final categories = counts.entries
+        .map((e) => SearchCategoryFacet(category: e.key, count: e.value))
+        .toList()
+      ..sort((a, b) {
+        final byCount = b.count.compareTo(a.count);
+        return byCount != 0 ? byCount : a.category.compareTo(b.category);
+      });
+
+    return SearchCategoryFacets(
+      categories: categories,
+      truncated: rows.truncated,
+    );
+  });
 });
 
 /// The best-ranked store among the matches — the strip's whole reason to

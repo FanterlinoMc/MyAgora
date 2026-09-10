@@ -24,35 +24,84 @@ import 'product_card.dart';
 /// three, and a second implementation of the same filters is a second chance
 /// for the grid and the count above it to disagree — which is exactly what
 /// this screen exists to stop.
+/// How many columns [gridWidth] of grid can carry — spec 3b: "Grid 4-col
+/// gap 18" at the 1440 canvas.
+///
+/// Four is a ceiling, not a constant. The rail is a fixed 264, so every pixel
+/// the viewport loses comes out of the grid.
+///
+/// Measured down the actual tree — spine 1376, less 2×32 page inset, less the
+/// 264 rail and the 26 column gap:
+///
+/// | viewport | grid width | columns | card |
+/// |---|---|---|---|
+/// | 1440 | 1022 | 4 | 242 |
+/// | 1200 |  846 | 3 | 270 |
+/// |  900 |  546 | 2 | 264 |
+///
+/// Four columns at 900 would be 123 wide — a photograph narrower than the
+/// price under it. The count steps down instead, and the card keeps a width it
+/// can be read at.
+int searchGridColumns(double gridWidth) {
+  const double minCard = 210;
+  final fit = ((gridWidth + AgoraTokens.webGridGap) /
+          (minCard + AgoraTokens.webGridGap))
+      .floor();
+  return fit.clamp(1, AgoraTokens.webGridColumns);
+}
+
 class SearchProductGrid extends ConsumerWidget {
   final List<Map<String, dynamic>> products;
 
-  const SearchProductGrid({super.key, required this.products});
+  /// Mobile is the spec's 2-up (screen 1c); the desktop composition passes the
+  /// count [searchGridColumns] derives from its own measured width.
+  final int columns;
+  final double gap;
+
+  /// Passed to both the card and the extent the grid reserves for it, so the
+  /// two cannot drift — see [DiscoveryProductCard.mediaHeight].
+  final double mediaHeight;
+  final EdgeInsetsGeometry padding;
+
+  const SearchProductGrid({
+    super.key,
+    required this.products,
+    this.columns = AgoraTokens.mobileGridColumns,
+    this.gap = AgoraTokens.mobileGridGapMax,
+    this.mediaHeight = AgoraTokens.productMedia132,
+    this.padding = const EdgeInsetsDirectional.fromSTEB(
+      AgoraTokens.mobilePageInset,
+      0,
+      AgoraTokens.mobilePageInset,
+      AgoraTokens.s26,
+    ),
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return SliverPadding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AgoraTokens.mobilePageInset,
-        0,
-        AgoraTokens.mobilePageInset,
-        AgoraTokens.s26,
-      ),
+      padding: padding,
       sliver: SliverGrid(
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: AgoraTokens.mobileGridColumns,
-          crossAxisSpacing: AgoraTokens.mobileGridGapMax,
-          mainAxisSpacing: AgoraTokens.mobileGridGapMax,
-          // A height, not an aspect ratio: the media is a fixed 132 and only
-          // the lines under it move, so tying the tile to the column width
-          // would resize the photograph every time the frame changed.
-          mainAxisExtent: DiscoveryProductCard.tileExtent(context, ref),
+          crossAxisCount: columns,
+          crossAxisSpacing: gap,
+          mainAxisSpacing: gap,
+          // A height, not an aspect ratio: the media is a fixed 132 (186 on
+          // desktop) and only the lines under it move, so tying the tile to
+          // the column width would resize the photograph every time the frame
+          // changed.
+          mainAxisExtent: DiscoveryProductCard.tileExtent(
+            context,
+            ref,
+            mediaHeight: mediaHeight,
+          ),
         ),
         delegate: SliverChildBuilderDelegate(
           (context, index) {
             final data = products[index];
             return DiscoveryProductCard(
               data: data,
+              mediaHeight: mediaHeight,
               onAddToCart: handleAddToCart,
               onTap: () {
                 final router = ref.read(cacheState);
