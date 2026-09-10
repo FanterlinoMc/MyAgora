@@ -37,6 +37,13 @@ baseline, not by the number — it varies between worktrees.
 test listener does not escape the apostrophe in `Fanterlin's Projects`. Verify
 pure-Dart logic by copying it to a temp dir and `dart run`-ing it standalone.
 
+**`hivecontrol workspace message-child <branch> <message>` truncates the
+message at the first newline.** A multi-paragraph instruction arrives as one
+sentence and the agent silently works from the fragment. Send agent
+instructions as a **single line**. Note also that PowerShell mangles native-exe
+arguments containing double quotes — for `git commit`/`merge` messages write
+the text to a file with `[System.IO.File]::WriteAllText` and pass `-F <file>`.
+
 **No `psql`, Supabase CLI or Docker.** SQL can be *parsed* (`libpg-query` via
 npm) but never executed. Migrations are applied by the user in the Supabase
 dashboard SQL editor.
@@ -62,8 +69,15 @@ string needs **three** edits:
 3. a getter.
 
 Miss the Arabic entry and `_translate` returns `''` — a silent blank, never an
-error. Several shipped keys had exactly this bug. Verify each key appears
-**exactly three times**.
+error. Several shipped keys had exactly this bug.
+
+**Counting occurrences to verify this: a correct key appears _four_ times, not
+three.** The getter is `String get foo => _translate('foo');`, which mentions
+the name twice on one line — so it is en map + ar map + getter name + getter
+string. A grep that expects three will flag every correctly-formed key in the
+file. (Keys that are also *used* inside this file count higher still.) The
+cheap check is a diff of the Arabic character count before and after: it must
+go **up**, never down.
 
 Arabic type goes through `AgoraTokens.arabic()` / `WidgetRef.localizedStyle`,
 which drop 2px and clear `letterSpacing` (positive tracking breaks Arabic
@@ -130,8 +144,25 @@ Android; web has a key), and `.claude/settings.json` for agent auto-accept.
 2a Feed · 2b Store profile · 2c Reviews · 2d Write a review · 2f Orders ·
 2g You · 2h Business dashboard · 2i Role selection.
 
-**Remaining:** 1b (an alternative Ranked treatment — 1a already ships that
-surface, so decide whether it is wanted at all) and the 11 web screens 3a–4h.
+**Merged, not yet deployed:** 3a Ranked (desktop).
+
+**Remaining:**
+
+- **2e Cart & checkout (mobile)** — the last unfinished mobile screen. An
+  earlier version of this file wrongly listed only 1b and the web screens as
+  outstanding; 2e was in progress and got dropped from the count. Do not
+  repeat that.
+- **1b** — an alternative Ranked treatment. 1a already ships that surface, so
+  this is a product decision about whether it is wanted at all, not a build
+  task. Nobody has made that call.
+- **The web screens 3b–4h** (ten remaining after 3a).
+
+Web screens are *not* new screens. The mobile redesign already renders on web
+today: those agents deliberately clamped their layouts to
+`AgoraTokens.mobileFrame.width` (424) and left a note saying 3a–4h is where the
+desktop composition belongs. A web-screen agent adds a desktop branch above
+`AgoraTokens.webBreakpoint` (900) to the *same* files and leaves the mobile
+composition below it untouched. 3a is the worked example.
 
 Design tokens live in `lib/Widgets/design_tokens.dart` (`AgoraTokens`) and are
 the single source of truth. The app shell is `lib/Widgets/navigation_bar.dart`
