@@ -28,6 +28,16 @@ Start-Process flutter.bat -ArgumentList 'build','web','--release' `
 
 Watch for `build/web/main.dart.js` changing mtime; that file is written last.
 
+**⚠️ Under memory pressure the release build dies _silently_.** Twice on
+2026-09-11, with agents running and ~0.2 GB free, the dart2js compiler died
+mid-compile and wrote no error. The flutter_tools parent process lived on at
+0 CPU for five hours with the log frozen at `Compiling lib\main.dart for the
+Web...`. With the agent sessions closed and ~1.5 GB free, the same build
+finished in **10 minutes**. So: close idle agent sessions before building, and
+watch for a stall (no dart CPU growth for several minutes) instead of trusting
+a long timeout. The deploy is `firebase deploy --only hosting --project myagoraz`.
+To verify it, check that live `main.dart.js` matches the local file's byte count.
+
 **`flutter analyze lib/` takes 5–25 minutes** here (longer in a fresh worktree,
 where the *first* run fails on pub-get noise and the second succeeds). Baseline:
 **0 errors, 0 warnings, 69 infos**. Judge a change by *diff* against the
@@ -187,18 +197,21 @@ Android; web has a key), and `.claude/settings.json` for agent auto-accept.
 
 ---
 
-## Redesign progress — 17 of 26 screens
+## Redesign progress — 20 of 26 screens
 
-**Merged and deployed:** 1a Ranked · 1c Search · 1d Product detail · 1e Near me ·
-2a Feed · 2b Store profile · 2c Reviews · 2d Write a review · 2f Orders ·
-2g You · 2h Business dashboard · 2i Role selection.
-
-**Merged, NOT deployed** — the live site predates all four: 3a Ranked (desktop) ·
-3b Search (desktop) · 4d Feed (desktop) · 2e Cart & checkout (mobile).
+**Merged and deployed** (last deploy 2026-09-11 from `39be7e0e`):
+mobile 1a Ranked · 1c Search · 1d Product detail · 1e Near me · 2a Feed ·
+2b Store profile · 2c Reviews · 2d Write a review · 2e Cart & checkout ·
+2f Orders · 2g You · 2h Business dashboard · 2i Role selection; desktop
+3a Ranked · 3b Search · 3c Business dashboard · 4d Feed · 4g Store reviews ·
+4h Role selection.
 
 **Remaining:**
 
-- **The web screens** 3c, 4a, 4b, 4c, 4e, 4f, 4g, 4h.
+- **The web screens** 4a Product detail, 4b Store profile, 4c Checkout,
+  4e Near me, 4f Account/orders. 4b should reuse `lib/ui/reviews/review_aggregates.dart`
+  and `AgoraTokens.webReadingColumnMax`, both built by 4g for it. 4c must
+  keep 2e's fee semantics and its goods-only disclosure.
 - **1b** — an alternative Ranked treatment. 1a already ships that surface, so
   this is a product decision about whether it is wanted at all, not a build
   task. Nobody has made that call.
