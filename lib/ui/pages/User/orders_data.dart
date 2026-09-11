@@ -143,7 +143,12 @@ class ShopperOrder {
           _doubleOf(row['total_price'], fallback: _doubleOf(row['price'])),
       itemCount: totalQuantity > 0 ? totalQuantity : items.length,
       address: _stringOf(row['delivery_address']),
-      isPickup: _stringOf(row['order_type']).toLowerCase() == 'pickup',
+      // Both writers (`ui/checkout/checkout.dart` and `helpers/change_notifiiers.dart`)
+      // store an in-store order as 'in_store'; nothing writes 'pickup'. Matching
+      // only 'pickup' drew the three-stage delivery track on every pickup order.
+      // 'pickup' is kept so any older row still reads correctly.
+      isPickup: const <String>{'in_store', 'pickup'}
+          .contains(_stringOf(row['order_type']).toLowerCase()),
       paymentMethod: _stringOf(row['payment_method']).toLowerCase(),
       placedAt: DateTime.tryParse(_stringOf(row['created_at'])),
       items: items,
