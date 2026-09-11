@@ -12,6 +12,11 @@
 // row the store and screen 2f will read holds the subtotal alone. That
 // discrepancy is disclosed in the footnote rather than smoothed over; it is
 // the shopper who is about to count out the notes.
+//
+// 4c, the desktop checkout, draws its summary with [CheckoutTotals],
+// [CheckoutMoneyRow] and [CheckoutPlaceOrderButton] from this file at its own
+// sizes (total 26/900, Place order 52 h), so the disclosure and the
+// no-truncation rule exist once for both compositions.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -60,9 +65,7 @@ class ShowOrderSummary extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
-    final money = ref.watch(checkoutMoneyProvider);
 
     return Container(
       decoration: BoxDecoration(
@@ -94,79 +97,10 @@ class ShowOrderSummary extends ConsumerWidget {
                 _barPadHorizontal,
                 _barPadBottom,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  _MoneyRow(
-                    label: l10n.checkoutSubtotal,
-                    amount: money.subtotal,
-                  ),
-                  if (money.needsDelivery) ...<Widget>[
-                    const SizedBox(height: _rowGap),
-                    _MoneyRow(
-                      label: l10n.deliveryFee,
-                      amount: money.deliveryFee,
-                      // Not zero, and not a dash with no explanation: the row says
-                      // what it is waiting for.
-                      pendingText: l10n.checkoutFeePending,
-                    ),
-                  ],
-                  const SizedBox(height: _rowGap),
-                  _MoneyRow(
-                    label: l10n.total,
-                    amount: money.total,
-                    isTotal: true,
-                  ),
-                  if (!money.isComplete) ...<Widget>[
-                    const SizedBox(height: 4),
-                    Text(
-                      l10n.checkoutTotalNotFinal,
-                      style: ref
-                          .localizedStyle(AgoraTokens.footnote115)
-                          .copyWith(color: colorScheme.onSurfaceVariant),
-                    ),
-                  ],
-                  if (blockedReason != null) ...<Widget>[
-                    const SizedBox(height: _rowsToAction),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Icon(
-                          Icons.error_outline_rounded,
-                          size: AgoraTokens.icon15,
-                          color: colorScheme.error,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            blockedReason!,
-                            style: ref
-                                .localizedStyle(AgoraTokens.label115)
-                                .copyWith(color: colorScheme.error),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                  const SizedBox(height: _rowsToAction),
-                  _PlaceOrderButton(
-                    onPressed: onPlaceOrder,
-                    isPlacing: isPlacing,
-                  ),
-                  if (money.needsDelivery) ...<Widget>[
-                    const SizedBox(height: _actionToFootnote),
-                    Text(
-                      // The disclosure. See the file header: the store's order row
-                      // records the items, and the carriage is settled at the door.
-                      l10n.checkoutCourierNote,
-                      textAlign: TextAlign.center,
-                      style: ref
-                          .localizedStyle(AgoraTokens.footnote115)
-                          .copyWith(color: colorScheme.onSurfaceVariant),
-                    ),
-                  ],
-                ],
+              child: CheckoutTotals(
+                onPlaceOrder: onPlaceOrder,
+                isPlacing: isPlacing,
+                blockedReason: blockedReason,
               ),
             ),
           ),
@@ -176,13 +110,147 @@ class ShowOrderSummary extends ConsumerWidget {
   }
 }
 
+/// The figures, the blocked reason, Place order and the goods-only disclosure,
+/// without the bar around them.
+///
+/// Split out of [ShowOrderSummary] so the desktop summary (spec 4c) renders
+/// these exact rows in its own column instead of restating them. Everything
+/// money-related on either composition is in here, once. Each optional
+/// parameter defaults to what 2e's bar draws.
+class CheckoutTotals extends ConsumerWidget {
+  const CheckoutTotals({
+    super.key,
+    required this.onPlaceOrder,
+    required this.isPlacing,
+    required this.blockedReason,
+    this.subtotalLabel,
+    this.rowGap = _rowGap,
+    this.totalNumeralStyle = AgoraTokens.numeral22,
+    this.buttonHeight = AgoraTokens.dockedActionHeight,
+    this.footer,
+  });
+
+  final VoidCallback? onPlaceOrder;
+  final bool isPlacing;
+  final String? blockedReason;
+
+  /// Replaces "Subtotal" — 4c's "Subtotal, 2 items".
+  final String? subtotalLabel;
+
+  /// Leading between the money rows. 2e: 6; 4c: "Summary rows 13px rhythm".
+  final double rowGap;
+
+  final TextStyle totalNumeralStyle;
+  final double buttonHeight;
+
+  /// A last line under the disclosure, when the composition has room for one.
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+    final money = ref.watch(checkoutMoneyProvider);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        CheckoutMoneyRow(
+          label: subtotalLabel ?? l10n.checkoutSubtotal,
+          amount: money.subtotal,
+        ),
+        if (money.needsDelivery) ...<Widget>[
+          SizedBox(height: rowGap),
+          CheckoutMoneyRow(
+            label: l10n.deliveryFee,
+            amount: money.deliveryFee,
+            // Not zero, and not a dash with no explanation: the row says
+            // what it is waiting for.
+            pendingText: l10n.checkoutFeePending,
+          ),
+        ],
+        SizedBox(height: rowGap),
+        CheckoutMoneyRow(
+          label: l10n.total,
+          amount: money.total,
+          isTotal: true,
+          totalNumeralStyle: totalNumeralStyle,
+        ),
+        if (!money.isComplete) ...<Widget>[
+          const SizedBox(height: 4),
+          Text(
+            l10n.checkoutTotalNotFinal,
+            style: ref
+                .localizedStyle(AgoraTokens.footnote115)
+                .copyWith(color: colorScheme.onSurfaceVariant),
+          ),
+        ],
+        if (blockedReason != null) ...<Widget>[
+          const SizedBox(height: _rowsToAction),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Icon(
+                Icons.error_outline_rounded,
+                size: AgoraTokens.icon15,
+                color: colorScheme.error,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  blockedReason!,
+                  style: ref
+                      .localizedStyle(AgoraTokens.label115)
+                      .copyWith(color: colorScheme.error),
+                ),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: _rowsToAction),
+        CheckoutPlaceOrderButton(
+          onPressed: onPlaceOrder,
+          isPlacing: isPlacing,
+          height: buttonHeight,
+        ),
+        if (money.needsDelivery) ...<Widget>[
+          const SizedBox(height: _actionToFootnote),
+          Text(
+            // The disclosure. See the file header: the store's order row
+            // records the items, and the carriage is settled at the door.
+            l10n.checkoutCourierNote,
+            textAlign: TextAlign.center,
+            style: ref
+                .localizedStyle(AgoraTokens.footnote115)
+                .copyWith(color: colorScheme.onSurfaceVariant),
+          ),
+        ],
+        if (footer != null) ...<Widget>[
+          const SizedBox(height: _actionToFootnote),
+          footer!,
+        ],
+      ],
+    );
+  }
+}
+
 /// One line of the totals: a label that gives way, and a figure that does not.
-class _MoneyRow extends ConsumerWidget {
-  const _MoneyRow({
+///
+/// Public because the desktop summary (spec 4c) draws its money with this same
+/// row rather than a second one — the no-truncation rule below is the thing
+/// that must not exist in two versions. Every optional parameter defaults to
+/// what 2e's bar has always drawn.
+class CheckoutMoneyRow extends ConsumerWidget {
+  const CheckoutMoneyRow({
+    super.key,
     required this.label,
     required this.amount,
     this.pendingText,
     this.isTotal = false,
+    this.isLine = false,
+    this.detail,
+    this.totalNumeralStyle = AgoraTokens.numeral22,
   });
 
   final String label;
@@ -193,9 +261,36 @@ class _MoneyRow extends ConsumerWidget {
   final String? pendingText;
   final bool isTotal;
 
+  /// A product line in a summary rather than a total: the label is the
+  /// product's name, so it is drawn at full strength instead of muted.
+  final bool isLine;
+
+  /// A second line under the label — a summary line's store and quantity.
+  final Widget? detail;
+
+  /// The total's numeral. Spec 2e: "total 22/900"; spec 4c: "total 26/900".
+  final TextStyle totalNumeralStyle;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
+
+    final labelText = Text(
+      label,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: ref
+          .localizedStyle(
+            isTotal
+                ? AgoraTokens.title15
+                : (isLine ? AgoraTokens.title14 : AgoraTokens.label125),
+          )
+          .copyWith(
+            color: isTotal || isLine
+                ? colorScheme.onSurface
+                : colorScheme.onSurfaceVariant,
+          ),
+    );
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -215,19 +310,17 @@ class _MoneyRow extends ConsumerWidget {
           textBaseline: TextBaseline.alphabetic,
           children: <Widget>[
             Expanded(
-              child: Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: ref
-                    .localizedStyle(
-                        isTotal ? AgoraTokens.title15 : AgoraTokens.label125)
-                    .copyWith(
-                      color: isTotal
-                          ? colorScheme.onSurface
-                          : colorScheme.onSurfaceVariant,
+              child: detail == null
+                  ? labelText
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        labelText,
+                        const SizedBox(height: 2),
+                        detail!,
+                      ],
                     ),
-              ),
             ),
             const SizedBox(width: AgoraTokens.s10),
             if (amount == null && pendingText != null)
@@ -254,13 +347,13 @@ class _MoneyRow extends ConsumerWidget {
                   alignment: AlignmentDirectional.centerEnd,
                   child: MoneyText(
                     amount: amount ?? 0,
-                    // Spec 2e: "total 22/900".
+                    // Spec 2e: "total 22/900" — or the caller's total.
                     numeralStyle:
-                        isTotal ? AgoraTokens.numeral22 : AgoraTokens.title15,
+                        isTotal ? totalNumeralStyle : AgoraTokens.title15,
                     currencyStyle: isTotal
                         ? AgoraTokens.label125
                         : AgoraTokens.label115.copyWith(fontSize: 10),
-                    color: isTotal
+                    color: isTotal || isLine
                         ? colorScheme.onSurface
                         : colorScheme.onSurfaceVariant,
                   ),
@@ -273,12 +366,22 @@ class _MoneyRow extends ConsumerWidget {
   }
 }
 
-/// Spec 2e: "Place order 50 h r13".
-class _PlaceOrderButton extends ConsumerWidget {
-  const _PlaceOrderButton({required this.onPressed, required this.isPlacing});
+/// Spec 2e: "Place order 50 h r13"; spec 4c: "Place order 52 h r13".
+///
+/// Public for the same reason as [CheckoutMoneyRow]: the desktop summary
+/// commits the order with this button, not a lookalike. [height] defaults to
+/// 2e's 50.
+class CheckoutPlaceOrderButton extends ConsumerWidget {
+  const CheckoutPlaceOrderButton({
+    super.key,
+    required this.onPressed,
+    required this.isPlacing,
+    this.height = AgoraTokens.dockedActionHeight,
+  });
 
   final VoidCallback? onPressed;
   final bool isPlacing;
+  final double height;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -291,7 +394,7 @@ class _PlaceOrderButton extends ConsumerWidget {
       enabled: enabled,
       label: l10n.checkoutPlaceOrder,
       child: SizedBox(
-        height: AgoraTokens.dockedActionHeight,
+        height: height,
         child: Material(
           // A filled accent surface in both themes; the content on it is navy,
           // never white — white on #4FB8F0 measures 2.22:1.

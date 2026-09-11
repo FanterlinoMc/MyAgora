@@ -21,6 +21,7 @@ import '../../../helpers/localization_helper.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/delivery_fee.dart';
 import '../checkout_data.dart';
+import 'checkout_metrics.dart';
 import 'checkout_step.dart';
 import 'money_text.dart';
 
@@ -28,11 +29,12 @@ import 'money_text.dart';
 const double _fieldGap = AgoraTokens.s10;
 const double _feeRuleGap = 12;
 
-/// Spec 2e: "Address field 44 h r11".
+/// Spec 2e: "Address field 44 h r11"; spec 4c: "Fields 46 h r11".
 ///
-/// A minimum rather than a fixed height: at a large text scale a 44 that is
-/// enforced clips the text it exists to hold.
-const double _fieldMinHeight = AgoraTokens.textInputMin;
+/// The height is a minimum rather than a fixed height — at a large text scale
+/// a 44 that is enforced clips the text it exists to hold — and it comes from
+/// [CheckoutMetrics.of]: 44 on the mobile composition, 46 on the desktop one.
+/// The radius is the same 11 in both.
 const double _fieldRadius = AgoraTokens.r11;
 const double _fieldPadHorizontal = 12;
 const double _fieldPadVertical = 12;
@@ -153,8 +155,7 @@ class CheckoutAddressStep extends ConsumerWidget {
     final money = ref.watch(checkoutMoneyProvider);
     final storeLocated = ref.watch(checkoutStoreLatLngProvider) != null;
     final delivery = ref.watch(deliveryFeeProvider);
-    final fromDevice =
-        delivery.locationSource == CustomerLocationSource.device;
+    final fromDevice = delivery.locationSource == CustomerLocationSource.device;
 
     return CheckoutStep(
       number: number,
@@ -374,7 +375,9 @@ class CheckoutTextField extends ConsumerWidget {
         isDense: true,
         filled: true,
         fillColor: colorScheme.surfaceContainerHighest.withOpacity(0.4),
-        constraints: const BoxConstraints(minHeight: _fieldMinHeight),
+        constraints: BoxConstraints(
+          minHeight: CheckoutMetrics.of(context).fieldMinHeight,
+        ),
         contentPadding: const EdgeInsetsDirectional.symmetric(
           horizontal: _fieldPadHorizontal,
           vertical: _fieldPadVertical,

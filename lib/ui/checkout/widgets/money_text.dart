@@ -59,7 +59,7 @@ class MoneyText extends ConsumerWidget {
         // A ceiling, not a freeze. A price still grows with the reader's text
         // setting — it is the one thing on this screen they most need to read
         // — but it stops before it eats the row it shares with its label. The
-        // figure is a non-flex child of that row (see `_MoneyRow`), so it is
+        // figure is a non-flex child of that row (see `CheckoutMoneyRow`), so it is
         // laid out against unbounded width and would otherwise take the space
         // the label needs and turn the remainder negative.
         //

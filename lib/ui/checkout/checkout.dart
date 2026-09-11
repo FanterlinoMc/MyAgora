@@ -27,10 +27,18 @@
 //   it, and the confirmation prints the order number and item count — never a
 //   money figure the `orders` row does not hold.
 //
-// SCOPE: this is the mobile composition, clamped to the 424 frame the spec was
-//   drawn at. Checkout on the web canvas is screen 4c and is a different
-//   design — a two-column split, not one scroll — so it belongs in its own
-//   file rather than behind a breakpoint here.
+// SCOPE: below `AgoraTokens.webBreakpoint` this is the mobile composition,
+//   clamped to the 424 frame the spec was drawn at, and it is unchanged by 4c.
+//   From 900 up the page hands its body to `CheckoutDesktop`
+//   (web/checkout_desktop.dart) — screen 4c, a two-column split rather than
+//   one scroll. The composition lives in its own file; the STATE does not.
+//   There is one checkout: this State owns the controllers, validation,
+//   location handling, the address debounce and `_placeOrder`, and both
+//   compositions are fed the same steps and the same callbacks. A second copy
+//   of the money path is the one thing this split must never produce.
+//   Every provider is watched in `build`, above the `LayoutBuilder` — its
+//   builder runs during layout, and a `ref.watch` there would subscribe to the
+//   autoDispose providers after this frame's dependencies were settled.
 
 import 'dart:async';
 
@@ -51,6 +59,7 @@ import '../../providers/order_cart_provider.dart';
 import '../../providers/repository_providers.dart';
 import '../Notification/commerce_ui.dart';
 import 'checkout_data.dart';
+import 'web/checkout_desktop.dart';
 import 'widgets/cart_product_widget.dart';
 import 'widgets/checkout_payment.dart';
 import 'widgets/checkout_shipping.dart';
@@ -58,6 +67,9 @@ import 'widgets/show_order_summary.dart';
 
 /// Spec 2e: "Step rows … gap 10".
 const double _stepGap = AgoraTokens.s10;
+
+/// Spec 4c: "Step cards pad 18 r18 gap 14".
+const double _stepGapDesktop = AgoraTokens.s14;
 
 /// Gap between the item card and the first step.
 const double _listToSteps = AgoraTokens.s16;
@@ -446,8 +458,53 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     final theme = Theme.of(context);
     final linesAsync = ref.watch(checkoutLinesProvider);
     final blockedReason = ref.watch(checkoutBlockedReasonProvider);
+    final money = ref.watch(checkoutMoneyProvider);
     final lines = linesAsync.valueOrNull ?? const <CheckoutLine>[];
 
+    // Disabled outright when the repository says these items cannot be
+    // ordered — `marketplace_checkout` would reject it anyway, and a button
+    // that only fails at the server is a button that lied. One expression,
+    // read by both compositions.
+    final VoidCallback? onPlaceOrder =
+        blockedReason == null ? _placeOrder : null;
+
+    // Chosen from the width this page was actually given. `/CheckOut` is a
+    // full-width route outside the tab shell, so this is the window; 900 moves
+    // tablet landscape to the desktop composition too, which is the project's
+    // breakpoint and is followed rather than second-guessed here.
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        if (constraints.maxWidth >= AgoraTokens.webBreakpoint) {
+          return _desktopScaffold(
+            theme: theme,
+            linesAsync: linesAsync,
+            lines: lines,
+            money: money,
+            blockedReason: blockedReason,
+            onPlaceOrder: onPlaceOrder,
+          );
+        }
+        return _mobileScaffold(
+          theme: theme,
+          linesAsync: linesAsync,
+          lines: lines,
+          money: money,
+          blockedReason: blockedReason,
+          onPlaceOrder: onPlaceOrder,
+        );
+      },
+    );
+  }
+
+  /// Spec 2e, unchanged.
+  Widget _mobileScaffold({
+    required ThemeData theme,
+    required AsyncValue<List<CheckoutLine>> linesAsync,
+    required List<CheckoutLine> lines,
+    required CheckoutMoney money,
+    required String? blockedReason,
+    required VoidCallback? onPlaceOrder,
+  }) {
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       body: SafeArea(
@@ -460,9 +517,8 @@ class _CheckOutState extends ConsumerState<CheckOut> {
             width: AgoraTokens.mobileFrame.width,
             child: Column(
               children: <Widget>[
-                _CheckoutHeader(
-                    itemCount: ref.watch(checkoutMoneyProvider).itemCount),
-                Expanded(child: _body(linesAsync)),
+                _CheckoutHeader(itemCount: money.itemCount),
+                Expanded(child: _body(linesAsync, money)),
               ],
             ),
           ),
@@ -476,21 +532,81 @@ class _CheckOutState extends ConsumerState<CheckOut> {
                 child: ShowOrderSummary(
                   isPlacing: _isPlacingOrder,
                   blockedReason: blockedReason,
-                  // Disabled outright when the repository says these items
-                  // cannot be ordered — `marketplace_checkout` would reject it
-                  // anyway, and a button that only fails at the server is a
-                  // button that lied.
-                  onPlaceOrder: blockedReason == null ? _placeOrder : null,
+                  onPlaceOrder: onPlaceOrder,
                 ),
               ),
             ),
     );
   }
 
-  Widget _body(AsyncValue<List<CheckoutLine>> linesAsync) {
+  /// Spec 4c. The same steps, the same callbacks, the same totals — laid out
+  /// as a form column beside a pinned summary.
+  Widget _desktopScaffold({
+    required ThemeData theme,
+    required AsyncValue<List<CheckoutLine>> linesAsync,
+    required List<CheckoutLine> lines,
+    required CheckoutMoney money,
+    required String? blockedReason,
+    required VoidCallback? onPlaceOrder,
+  }) {
+    return Scaffold(
+      backgroundColor: theme.colorScheme.surface,
+      body: SafeArea(
+        // Loading, failed and empty are the same states, in the same words,
+        // as on mobile — and like mobile's bar, the summary and its Place
+        // order button are simply not built for them. Only a cart with lines
+        // in it gets a button.
+        child: _unavailable(linesAsync) ??
+            CheckoutDesktop(
+              lines: lines,
+              steps: _steps(money, gap: _stepGapDesktop),
+              isPlacing: _isPlacingOrder,
+              blockedReason: blockedReason,
+              onPlaceOrder: onPlaceOrder,
+              onBack: () => _leaveCheckout(context),
+            ),
+      ),
+    );
+  }
+
+  /// The numbered steps, in order, for either composition.
+  ///
+  /// Steps are numbered by what is actually on screen: an order with nothing
+  /// to deliver has no address step, and payment is then 2.
+  List<Widget> _steps(CheckoutMoney money, {required double gap}) {
+    final paymentNumber = money.needsDelivery ? 3 : 2;
+
+    return <Widget>[
+      CheckoutContactStep(
+        number: 1,
+        nameController: _nameController,
+        phoneController: _phoneController,
+        isEditing: _isEditingContact,
+        onToggleEdit: () => setState(() => _isEditingContact = true),
+        errorText: _contactError,
+      ),
+      if (money.needsDelivery) ...<Widget>[
+        SizedBox(height: gap),
+        CheckoutAddressStep(
+          number: 2,
+          controller: _addressController,
+          onChanged: _onAddressChanged,
+          onUseMyLocation: _useMyLocation,
+          isLocating: _isLocating,
+          errorText: _addressError,
+        ),
+      ],
+      SizedBox(height: gap),
+      CheckoutPayment(number: paymentNumber),
+    ];
+  }
+
+  /// What to show instead of a checkout: loading, a failed load, or an empty
+  /// cart. Null when there are lines to check out.
+  Widget? _unavailable(AsyncValue<List<CheckoutLine>> linesAsync) {
     final l10n = AppLocalizations.of(context)!;
 
-    return linesAsync.when(
+    return linesAsync.when<Widget?>(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, stack) => EmptyStateWidget(
         icon: Icons.error_outline_rounded,
@@ -514,47 +630,45 @@ class _CheckOutState extends ConsumerState<CheckOut> {
                 : l10n.userNotAuthenticated,
           );
         }
-
-        final money = ref.watch(checkoutMoneyProvider);
-        // Steps are numbered by what is actually on screen: an order with
-        // nothing to deliver has no address step, and payment is then 2.
-        final paymentNumber = money.needsDelivery ? 3 : 2;
-
-        return ListView(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            AgoraTokens.mobilePageInset,
-            AgoraTokens.s10,
-            AgoraTokens.mobilePageInset,
-            AgoraTokens.s26,
-          ),
-          children: <Widget>[
-            CartProductWidget(lines: lines),
-            const SizedBox(height: _listToSteps),
-            CheckoutContactStep(
-              number: 1,
-              nameController: _nameController,
-              phoneController: _phoneController,
-              isEditing: _isEditingContact,
-              onToggleEdit: () => setState(() => _isEditingContact = true),
-              errorText: _contactError,
-            ),
-            if (money.needsDelivery) ...<Widget>[
-              const SizedBox(height: _stepGap),
-              CheckoutAddressStep(
-                number: 2,
-                controller: _addressController,
-                onChanged: _onAddressChanged,
-                onUseMyLocation: _useMyLocation,
-                isLocating: _isLocating,
-                errorText: _addressError,
-              ),
-            ],
-            const SizedBox(height: _stepGap),
-            CheckoutPayment(number: paymentNumber),
-          ],
-        );
+        return null;
       },
     );
+  }
+
+  /// Spec 2e's body: the item card, then the steps, in one scroll.
+  Widget _body(AsyncValue<List<CheckoutLine>> linesAsync, CheckoutMoney money) {
+    final unavailable = _unavailable(linesAsync);
+    if (unavailable != null) return unavailable;
+
+    final lines = linesAsync.valueOrNull ?? const <CheckoutLine>[];
+
+    return ListView(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s10,
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s26,
+      ),
+      children: <Widget>[
+        CartProductWidget(lines: lines),
+        const SizedBox(height: _listToSteps),
+        ..._steps(money, gap: _stepGap),
+      ],
+    );
+  }
+}
+
+/// Back out of checkout, from either composition.
+///
+/// Reached by `Navigator.push` from the cart and by `context.push` from 1d's
+/// Buy now, so the Navigator is the thing to ask. Nothing to pop means
+/// someone typed the URL.
+void _leaveCheckout(BuildContext context) {
+  final navigator = Navigator.of(context);
+  if (navigator.canPop()) {
+    navigator.pop();
+  } else {
+    context.go('/');
   }
 }
 
@@ -588,17 +702,7 @@ class _CheckoutHeader extends ConsumerWidget {
               ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
-                onTap: () {
-                  // Reached by `Navigator.push` from the cart and by
-                  // `context.push` from 1d's Buy now, so the Navigator is the
-                  // thing to ask. Nothing to pop means someone typed the URL.
-                  final navigator = Navigator.of(context);
-                  if (navigator.canPop()) {
-                    navigator.pop();
-                  } else {
-                    context.go('/');
-                  }
-                },
+                onTap: () => _leaveCheckout(context),
                 child: SizedBox(
                   width: AgoraTokens.iconButton34,
                   height: AgoraTokens.iconButton34,

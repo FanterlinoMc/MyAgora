@@ -14,16 +14,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
 import '../checkout_data.dart';
+import 'checkout_metrics.dart';
 
-/// Spec 2e: "Step rows pad 13/14".
-///
-/// 13 vertical sits inside the spec's own list-row band (11–14, page 3) and 14
-/// horizontal is [AgoraTokens.s14]. The 13 is a file-level const rather than a
-/// token for the reason `cart_product_widget.dart` gives about its 12: it is
-/// one screen's row inset. `AgoraTokens.listRowPadSheet` is also 13, but it is
-/// named for a bottom sheet's rows and reading it here would be misleading.
-const double _stepPadVertical = 13;
-const double _stepPadHorizontal = AgoraTokens.s14;
+// Spec 2e: "Step rows pad 13/14" — now `CheckoutMetrics.mobile`, beside 4c's
+// desktop "pad 18 r18 · badge 24". The pad, radius and badge come from
+// [CheckoutMetrics.of], which is 2e's values unless the desktop composition
+// installed its scope.
+//
+// 13 vertical sits inside the spec's own list-row band (11–14, page 3) and 14
+// horizontal is [AgoraTokens.s14]. The 13 is not a token for the reason
+// `cart_product_widget.dart` gives about its 12: it is one screen's row inset.
+// `AgoraTokens.listRowPadSheet` is also 13, but it is named for a bottom
+// sheet's rows and reading it here would be misleading.
 
 /// How far the digit inside the 22 badge may grow with the text setting.
 ///
@@ -64,11 +66,16 @@ class CheckoutStep extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
+    final metrics = CheckoutMetrics.of(context);
 
     final heading = Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        _StepBadge(number: number, isComplete: isComplete),
+        _StepBadge(
+          number: number,
+          isComplete: isComplete,
+          size: metrics.badgeSize,
+        ),
         const SizedBox(width: _headerGap),
         Flexible(
           child: Text(
@@ -84,13 +91,13 @@ class CheckoutStep extends ConsumerWidget {
     );
 
     return Container(
-      padding: const EdgeInsetsDirectional.symmetric(
-        vertical: _stepPadVertical,
-        horizontal: _stepPadHorizontal,
+      padding: EdgeInsetsDirectional.symmetric(
+        vertical: metrics.stepPadVertical,
+        horizontal: metrics.stepPadHorizontal,
       ),
       decoration: BoxDecoration(
         color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(AgoraTokens.r14),
+        borderRadius: BorderRadius.circular(metrics.stepRadius),
         border: Border.all(color: AgoraTokens.hairlineOn(context)),
       ),
       child: Column(
@@ -123,24 +130,30 @@ class CheckoutStep extends ConsumerWidget {
   }
 }
 
-/// Spec 2e: "badge 22 circle".
+/// Spec 2e: "badge 22 circle"; spec 4c: "badge 24 circle".
 ///
-/// Reuses [AgoraTokens.checkBadge22], added for 2i's role-card selection tick.
-/// Same size, and near enough the same job — a small round mark that says a
-/// choice has been made — that a second token carrying 22 would be noise.
+/// 2e reuses [AgoraTokens.checkBadge22], added for 2i's role-card selection
+/// tick. Same size, and near enough the same job — a small round mark that
+/// says a choice has been made — that a second token carrying 22 would be
+/// noise. 4c's [AgoraTokens.checkBadge24] is its desktop step.
 class _StepBadge extends StatelessWidget {
-  const _StepBadge({required this.number, required this.isComplete});
+  const _StepBadge({
+    required this.number,
+    required this.isComplete,
+    required this.size,
+  });
 
   final int number;
   final bool isComplete;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
     return SizedBox(
-      width: AgoraTokens.checkBadge22,
-      height: AgoraTokens.checkBadge22,
+      width: size,
+      height: size,
       child: DecoratedBox(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
