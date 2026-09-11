@@ -42,7 +42,7 @@ class StoreActionPills extends ConsumerWidget {
       _ActionPill(
         icon: Icons.chat_bubble_outline_rounded,
         label: l10n.storeChatAction,
-        onTap: () => _openChat(context, ref),
+        onTap: () => openStoreChat(context, ref, store),
       ),
       _ActionPill(
         icon: Icons.star_border_rounded,
@@ -76,58 +76,6 @@ class StoreActionPills extends ConsumerWidget {
     );
   }
 
-  /// Opens the store's conversation, creating it if this is the first message.
-  ///
-  /// Signed out, this routes to sign-in — the same outcome the follow control
-  /// takes, and a real one. Silently doing nothing would make the pill
-  /// decorative for every signed-out visitor, which is most of the traffic a
-  /// shared profile link brings.
-  Future<void> _openChat(BuildContext context, WidgetRef ref) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final l10n = AppLocalizations.of(context)!;
-    final user = ref.read(authStateStraem).valueOrNull;
-
-    if (user == null) {
-      context.push('/SignInPage');
-      return;
-    }
-
-    final messages = ref.read(sendMessageNotifer);
-
-    try {
-      final room = await messages.saveRoom(
-        senderId: store.id,
-        roomId: store.id,
-        photoUrl: store.photoUrl,
-        userName: messages.name,
-        storeName: store.businessName,
-      );
-
-      if (!context.mounted) return;
-
-      context.pushNamed(
-        'chatPage',
-        extra: ChatPageArgs(
-          title: store.businessName,
-          roomId: room['roomId']?.toString() ?? '',
-          storeId: store.id,
-          photoUrl: store.photoUrl,
-          userId: room['userId']?.toString() ?? '',
-          showFavoriteAction: true,
-        ).toMap(),
-      );
-    } catch (error) {
-      AppLogger.error('Could not open chat for store ${store.id}: $error');
-      if (!context.mounted) return;
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(l10n.storeChatUnavailable),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
   /// Centres `/NearMe` on this store. Only reachable when the coordinates are
   /// real — see [storeHasLocation].
   void _openMap(BuildContext context, WidgetRef ref) {
@@ -139,6 +87,66 @@ class StoreActionPills extends ConsumerWidget {
       ..routeSates();
 
     context.push('/NearMe');
+  }
+}
+
+/// Opens [store]'s conversation, creating it if this is the first message.
+///
+/// Top-level rather than a method on [StoreActionPills] so screen 4b's desktop
+/// card opens the same real conversation instead of a second copy of the
+/// wiring. Behaviour is unchanged from 2b's pill.
+///
+/// Signed out, this routes to sign-in — the same outcome the follow control
+/// takes, and a real one. Silently doing nothing would make the control
+/// decorative for every signed-out visitor, which is most of the traffic a
+/// shared profile link brings.
+Future<void> openStoreChat(
+  BuildContext context,
+  WidgetRef ref,
+  StoreModel store,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final l10n = AppLocalizations.of(context)!;
+  final user = ref.read(authStateStraem).valueOrNull;
+
+  if (user == null) {
+    context.push('/SignInPage');
+    return;
+  }
+
+  final messages = ref.read(sendMessageNotifer);
+
+  try {
+    final room = await messages.saveRoom(
+      senderId: store.id,
+      roomId: store.id,
+      photoUrl: store.photoUrl,
+      userName: messages.name,
+      storeName: store.businessName,
+    );
+
+    if (!context.mounted) return;
+
+    context.pushNamed(
+      'chatPage',
+      extra: ChatPageArgs(
+        title: store.businessName,
+        roomId: room['roomId']?.toString() ?? '',
+        storeId: store.id,
+        photoUrl: store.photoUrl,
+        userId: room['userId']?.toString() ?? '',
+        showFavoriteAction: true,
+      ).toMap(),
+    );
+  } catch (error) {
+    AppLogger.error('Could not open chat for store ${store.id}: $error');
+    if (!context.mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l10n.storeChatUnavailable),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 }
 

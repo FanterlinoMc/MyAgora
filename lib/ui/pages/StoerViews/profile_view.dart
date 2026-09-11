@@ -29,6 +29,7 @@ import 'components/store_profile_header.dart';
 import 'components/store_profile_sections.dart';
 import 'components/store_stat_tiles.dart';
 import 'profile_feed_view.dart';
+import 'web/store_profile_desktop.dart';
 
 class ProfileView extends ConsumerWidget {
   const ProfileView({super.key});
@@ -38,27 +39,42 @@ class ProfileView extends ConsumerWidget {
     final theme = Theme.of(context);
     final storeAsync = ref.watch(resolvedProfileStoreProvider);
 
+    Widget resolved(Widget Function(StoreModel store) builder) {
+      return storeAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (_, __) => _ProfileMessage(
+          onRetry: () => ref.invalidate(resolvedProfileStoreProvider),
+        ),
+        data: (store) => store == null
+            ? _ProfileMessage(
+                onRetry: () => ref.invalidate(resolvedProfileStoreProvider),
+              )
+            : builder(store),
+      );
+    }
+
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
-      body: Center(
-        // The frame the spec was drawn at. A SizedBox still honours the
-        // incoming constraints, so this is min(424, viewport) — a clamp on
-        // desktop, a no-op on a 320 phone. The desktop composition of this
-        // screen is 4b, and it is a different design.
-        child: SizedBox(
-          width: AgoraTokens.mobileFrame.width,
-          child: storeAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, __) => _ProfileMessage(
-              onRetry: () => ref.invalidate(resolvedProfileStoreProvider),
+      // Constraints, not MediaQuery: the page is measured by the room it is
+      // given. At and above the 900 breakpoint it is screen 4b — a card
+      // beside the catalogue, a different composition rather than a wider
+      // one. Below it, everything is 2b and is reached unchanged.
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= AgoraTokens.webBreakpoint) {
+            return resolved((store) => StoreProfileDesktop(store: store));
+          }
+
+          return Center(
+            // The frame the spec was drawn at. A SizedBox still honours the
+            // incoming constraints, so this is min(424, viewport) — a no-op
+            // on a 320 phone.
+            child: SizedBox(
+              width: AgoraTokens.mobileFrame.width,
+              child: resolved((store) => _StoreProfile(store: store)),
             ),
-            data: (store) => store == null
-                ? _ProfileMessage(
-                    onRetry: () => ref.invalidate(resolvedProfileStoreProvider),
-                  )
-                : _StoreProfile(store: store),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
