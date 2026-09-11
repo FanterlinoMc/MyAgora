@@ -23,137 +23,101 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../Models/review.dart';
 import '../../Widgets/design_tokens.dart';
 import '../../helpers/localization_helper.dart';
 import '../../l10n/app_localizations.dart';
 import '../pages/explore/components/ranked_formatting.dart';
-import 'sentiment_service.dart';
+import 'review_aggregates.dart';
 
-/// Spec 2c: "Overview card pad 18 r18 · breakdown bars 10 h r5 gap 9 ·
-/// sentiment chips 5×10 r8".
-const double _cardPad = AgoraTokens.s18;
-const double _barGap = 9;
+export 'review_aggregates.dart';
+
+/// Spec 2c: "sentiment chips 5×10 r8" — the same chips on both surfaces.
 const double _chipPadVertical = 5;
 const double _chipPadHorizontal = 10;
 
-/// The spec's "average 44/900 (−2.5px)". Tracking is applied unconditionally
-/// because the average is a numeral and stays Latin in both languages — the
-/// Arabic caveat that applies to `ranked_masthead`'s title does not reach it.
-const double _averageTracking = -2.5;
+/// The dimensions that differ between the 424 card (2c) and the 396 column
+/// (4g). One struct rather than a `wide` flag threaded through the tree, so
+/// each surface's numbers read together and the mobile ones stay exactly what
+/// 2c shipped.
+class ReviewsOverviewMetrics {
+  /// Around the card. The desktop column is already placed by its page.
+  final EdgeInsetsGeometry outerPadding;
+  final double cardPad;
+  final double cardRadius;
+  final TextStyle average;
 
-/// How many mention chips the card will show. 4g wraps to a fourth; the mobile
-/// frame draws three and has the width for a fourth at 424.
-const int _maxMentions = 4;
+  /// Tracking is applied unconditionally because the average is a numeral and
+  /// stays Latin in both languages — the Arabic caveat that applies to
+  /// `ranked_masthead`'s title does not reach it.
+  final double averageTracking;
+  final double starSize;
+  final double barHeight;
+  final double barRadius;
+  final double barGap;
 
-/// The window the ranking's freshness term measures.
-const int _freshnessWindowDays = 30;
+  /// 4g heads the chips "What people mention" and says what they are and how
+  /// much they weigh; 2c's frame has room for neither.
+  final bool explainsMentions;
 
-/// Everything the card states, derived once so the page is not analysing
-/// review text again on every rebuild.
-class ReviewAggregates {
-  final double average;
-  final int count;
-
-  /// star (1–5) → how many reviews gave it.
-  final Map<int, int> breakdown;
-
-  /// Reviews written inside the freshness window.
-  final int last30Days;
-
-  /// Words people keep using, most-mentioned first, with the number of
-  /// *reviews* that used each.
-  final List<ReviewMention> mentions;
-
-  const ReviewAggregates({
+  const ReviewsOverviewMetrics._({
+    required this.outerPadding,
+    required this.cardPad,
+    required this.cardRadius,
     required this.average,
-    required this.count,
-    required this.breakdown,
-    required this.last30Days,
-    required this.mentions,
+    required this.averageTracking,
+    required this.starSize,
+    required this.barHeight,
+    required this.barRadius,
+    required this.barGap,
+    required this.explainsMentions,
   });
 
-  /// True when the ranking's freshness term is contributing anything at all.
-  bool get earnsFreshnessBonus => count > 0 && last30Days > 0;
-}
+  /// Spec 2c: "Overview card pad 18 r18 · average 44/900 (−2.5px) · stars 19 ·
+  /// breakdown bars 10 h r5 gap 9".
+  static const ReviewsOverviewMetrics mobile = ReviewsOverviewMetrics._(
+    outerPadding: EdgeInsetsDirectional.fromSTEB(
+      AgoraTokens.mobilePageInset,
+      AgoraTokens.s10,
+      AgoraTokens.mobilePageInset,
+      AgoraTokens.s16,
+    ),
+    cardPad: AgoraTokens.s18,
+    cardRadius: AgoraTokens.r18,
+    average: AgoraTokens.numeral44,
+    averageTracking: -2.5,
+    starSize: AgoraTokens.icon19,
+    barHeight: AgoraTokens.bar10,
+    barRadius: AgoraTokens.r5,
+    barGap: 9,
+    explainsMentions: false,
+  );
 
-/// One word people keep using, and how many reviews used it.
-class ReviewMention {
-  final String phrase;
-  final int reviews;
-
-  const ReviewMention({required this.phrase, required this.reviews});
-}
-
-/// Derives [ReviewAggregates] from the store's reviews.
-///
-/// Pure, and computed by the list page rather than by the card: the card then
-/// renders what it is handed instead of watching the provider and running the
-/// sentiment pass a second time over the same bodies. The pass is a tokenize
-/// per review — cheap at review-list sizes, but not something to do twice.
-ReviewAggregates computeReviewAggregates(List<Review> reviews) {
-  final breakdown = <int, int>{1: 0, 2: 0, 3: 0, 4: 0, 5: 0};
-  if (reviews.isEmpty) {
-    return ReviewAggregates(
-      average: 0,
-      count: 0,
-      breakdown: breakdown,
-      last30Days: 0,
-      mentions: const <ReviewMention>[],
-    );
-  }
-
-  final cutoff =
-      DateTime.now().subtract(const Duration(days: _freshnessWindowDays));
-  var sum = 0;
-  var last30 = 0;
-  final mentionCounts = <String, int>{};
-
-  for (final review in reviews) {
-    sum += review.rating;
-    if (breakdown.containsKey(review.rating)) {
-      breakdown[review.rating] = breakdown[review.rating]! + 1;
-    }
-    if (review.createdAt.isAfter(cutoff)) last30++;
-
-    // Stored sentiment where the row has it, the same analysis where it does
-    // not. Older rows predate the write that persists it, and that is normal.
-    final phrases = review.sentiment?.keyPhrases ??
-        (review.text.trim().isEmpty
-            ? const <String>[]
-            : SentimentService.analyzeSync(review.text).keyPhrases);
-
-    // Counted per review, not per occurrence: saying "fast" twice is still one
-    // person who found it fast.
-    for (final phrase in phrases.toSet()) {
-      final normalised = phrase.trim();
-      if (normalised.isEmpty) continue;
-      mentionCounts[normalised] = (mentionCounts[normalised] ?? 0) + 1;
-    }
-  }
-
-  final mentions = mentionCounts.entries
-      .map((e) => ReviewMention(phrase: e.key, reviews: e.value))
-      .toList()
-    ..sort((a, b) {
-      final byCount = b.reviews.compareTo(a.reviews);
-      // Ties resolve alphabetically so the row does not reshuffle itself
-      // between rebuilds on equal counts.
-      return byCount != 0 ? byCount : a.phrase.compareTo(b.phrase);
-    });
-
-  return ReviewAggregates(
-    average: sum / reviews.length,
-    count: reviews.length,
-    breakdown: breakdown,
-    last30Days: last30,
-    mentions: mentions.take(_maxMentions).toList(growable: false),
+  /// Spec 4g: "card pad 22 r20 · Average 52/900 (−3px) · stars 22px ·
+  /// Breakdown bars 11 h r6 gap 10".
+  static const ReviewsOverviewMetrics desktop = ReviewsOverviewMetrics._(
+    outerPadding: EdgeInsetsDirectional.zero,
+    cardPad: AgoraTokens.s22,
+    cardRadius: AgoraTokens.r20,
+    average: AgoraTokens.numeral52,
+    averageTracking: -3,
+    starSize: AgoraTokens.icon22,
+    barHeight: AgoraTokens.bar11,
+    barRadius: AgoraTokens.r6,
+    barGap: AgoraTokens.s10,
+    explainsMentions: true,
   );
 }
 
-/// The card at the top of screen 2c: what the score is made of.
+/// The score anatomy: what the score is made of. The card at the top of 2c,
+/// and the fixed column of 4g.
 class StoreReviewsOverview extends ConsumerWidget {
   final ReviewAggregates aggregates;
+
+  final ReviewsOverviewMetrics metrics;
+
+  /// Placed between the breakdown and the mentions — where 4g docks "Write a
+  /// review". Null on 2c, whose CTA floats over the list instead.
+  final Widget? action;
 
   /// Whose reviews these are. Omitted while the store lookup is still open —
   /// the card leads with the score either way.
@@ -168,6 +132,8 @@ class StoreReviewsOverview extends ConsumerWidget {
   const StoreReviewsOverview({
     super.key,
     required this.aggregates,
+    this.metrics = ReviewsOverviewMetrics.mobile,
+    this.action,
     this.storeName,
     this.activeStar,
     this.onBarTap,
@@ -178,24 +144,31 @@ class StoreReviewsOverview extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AgoraTokens.mobilePageInset,
-        AgoraTokens.s10,
-        AgoraTokens.mobilePageInset,
-        AgoraTokens.s16,
-      ),
+      padding: metrics.outerPadding,
       child: Container(
-        padding: const EdgeInsetsDirectional.all(_cardPad),
+        padding: EdgeInsetsDirectional.all(metrics.cardPad),
         decoration: BoxDecoration(
           color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.35),
-          borderRadius: BorderRadius.circular(AgoraTokens.r18),
+          borderRadius: BorderRadius.circular(metrics.cardRadius),
           border: Border.all(
             color: AgoraTokens.hairlineOn(context),
             width: AgoraTokens.hairlineWidth,
           ),
         ),
-        child: aggregates.count == 0
+        child: aggregates.count == 0 && action == null
             ? const _EmptyOverview()
+            : aggregates.count == 0
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const _EmptyOverview(),
+                  if (action != null) ...<Widget>[
+                    const SizedBox(height: AgoraTokens.s18),
+                    action!,
+                  ],
+                ],
+              )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -211,13 +184,18 @@ class StoreReviewsOverview extends ConsumerWidget {
                     ),
                     const SizedBox(height: AgoraTokens.s10),
                   ],
-                  _Headline(aggregates: aggregates),
+                  _Headline(aggregates: aggregates, metrics: metrics),
                   const SizedBox(height: AgoraTokens.s16),
                   _Breakdown(
                     aggregates: aggregates,
+                    metrics: metrics,
                     activeStar: activeStar,
                     onBarTap: onBarTap,
                   ),
+                  if (action != null) ...<Widget>[
+                    const SizedBox(height: AgoraTokens.s18),
+                    action!,
+                  ],
                   if (aggregates.mentions.isNotEmpty) ...<Widget>[
                     const SizedBox(height: AgoraTokens.s16),
                     Divider(
@@ -226,7 +204,35 @@ class StoreReviewsOverview extends ConsumerWidget {
                       color: AgoraTokens.hairlineOn(context),
                     ),
                     const SizedBox(height: AgoraTokens.s14),
-                    _Mentions(mentions: aggregates.mentions),
+                    if (metrics.explainsMentions) ...<Widget>[
+                      Text(
+                        AppLocalizations.of(context)!.reviewsWhatPeopleMention,
+                        style: ref.localizedStyle(AgoraTokens.title14).copyWith(
+                              color: theme.colorScheme.onSurface,
+                            ),
+                      ),
+                      const SizedBox(height: AgoraTokens.s10),
+                    ],
+                    _Mentions(
+                      mentions: aggregates.mentions,
+                      gap: metrics.barGap,
+                    ),
+                    if (metrics.explainsMentions) ...<Widget>[
+                      const SizedBox(height: AgoraTokens.s10),
+                      // The sentiment term's real weight, stated where the
+                      // words that feed it are shown — so four chips are not
+                      // read as four pillars of the score.
+                      Text(
+                        AppLocalizations.of(context)!.reviewsMentionsNote,
+                        style: ref
+                            .localizedStyle(AgoraTokens.label115)
+                            .copyWith(
+                              color:
+                                  theme.colorScheme.onSurface.withOpacity(0.6),
+                              fontWeight: FontWeight.w400,
+                            ),
+                      ),
+                    ],
                   ],
                 ],
               ),
@@ -238,8 +244,9 @@ class StoreReviewsOverview extends ConsumerWidget {
 /// The average, its stars, and the two lines that say what stands behind it.
 class _Headline extends ConsumerWidget {
   final ReviewAggregates aggregates;
+  final ReviewsOverviewMetrics metrics;
 
-  const _Headline({required this.aggregates});
+  const _Headline({required this.aggregates, required this.metrics});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -255,13 +262,13 @@ class _Headline extends ConsumerWidget {
           // One decimal, Western digits, in both languages.
           latinScore(aggregates.average),
           maxLines: 1,
-          style: AgoraTokens.numerals(AgoraTokens.numeral44).copyWith(
+          style: AgoraTokens.numerals(metrics.average).copyWith(
             color: theme.colorScheme.onSurface,
-            letterSpacing: _averageTracking,
+            letterSpacing: metrics.averageTracking,
           ),
         ),
         const SizedBox(height: 6),
-        _AverageStars(average: aggregates.average),
+        _AverageStars(average: aggregates.average, size: metrics.starSize),
         const SizedBox(height: AgoraTokens.s10),
         Text(
           l10n.rankedReviewCount(
@@ -289,12 +296,14 @@ class _Headline extends ConsumerWidget {
   }
 }
 
-/// Five 19px stars against the average, half-filled where the average lands
-/// mid-star — rounding 4.1 up to five whole stars would overstate it.
+/// Five stars against the average (19px on 2c, 22px on 4g), half-filled where
+/// the average lands mid-star — rounding 4.1 up to five whole stars would
+/// overstate it.
 class _AverageStars extends StatelessWidget {
   final double average;
+  final double size;
 
-  const _AverageStars({required this.average});
+  const _AverageStars({required this.average, required this.size});
 
   @override
   Widget build(BuildContext context) {
@@ -312,7 +321,7 @@ class _AverageStars extends StatelessWidget {
                 : (average >= i + 0.5
                     ? Icons.star_half_rounded
                     : Icons.star_outline_rounded),
-            size: AgoraTokens.icon19,
+            size: size,
             color: average >= i + 0.5 ? filled : empty,
           ),
       ],
@@ -325,6 +334,10 @@ class _AverageStars extends StatelessWidget {
 /// The arrow is horizontal prose, so unlike the rank-movement arrows it does
 /// mirror: it points at the consequence, and in Arabic the consequence is to
 /// the left.
+///
+/// The icon does that by itself: `arrow_forward_rounded` is declared with
+/// `matchTextDirection: true`. Picking `arrow_back_rounded` for RTL — as this
+/// did — mirrors it a second time, and the arrow pointed away from the text.
 class _FreshnessNote extends ConsumerWidget {
   const _FreshnessNote();
 
@@ -332,13 +345,12 @@ class _FreshnessNote extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final accent = AgoraTokens.accentOn(context);
-    final isRtl = Directionality.of(context) == TextDirection.rtl;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Icon(
-          isRtl ? Icons.arrow_back_rounded : Icons.arrow_forward_rounded,
+          Icons.arrow_forward_rounded,
           size: AgoraTokens.icon13,
           color: accent,
         ),
@@ -359,11 +371,13 @@ class _FreshnessNote extends ConsumerWidget {
 /// Five rows of "star · bar · count", each one a filter.
 class _Breakdown extends ConsumerWidget {
   final ReviewAggregates aggregates;
+  final ReviewsOverviewMetrics metrics;
   final int? activeStar;
   final void Function(int star)? onBarTap;
 
   const _Breakdown({
     required this.aggregates,
+    required this.metrics,
     required this.activeStar,
     required this.onBarTap,
   });
@@ -377,7 +391,7 @@ class _Breakdown extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         for (var star = 5; star >= 1; star--) ...<Widget>[
-          if (star < 5) const SizedBox(height: _barGap),
+          if (star < 5) SizedBox(height: metrics.barGap),
           Semantics(
             button: onBarTap != null,
             selected: activeStar == star,
@@ -387,7 +401,7 @@ class _Breakdown extends ConsumerWidget {
             ),
             child: InkWell(
               onTap: onBarTap == null ? null : () => onBarTap!(star),
-              borderRadius: BorderRadius.circular(AgoraTokens.r5),
+              borderRadius: BorderRadius.circular(metrics.barRadius),
               child: Row(
                 children: <Widget>[
                   SizedBox(
@@ -411,6 +425,8 @@ class _Breakdown extends ConsumerWidget {
                           : (aggregates.breakdown[star] ?? 0) /
                               aggregates.count,
                       emphasised: activeStar == null || activeStar == star,
+                      height: metrics.barHeight,
+                      radius: metrics.barRadius,
                     ),
                   ),
                   const SizedBox(width: _rowInset),
@@ -438,22 +454,29 @@ class _Breakdown extends ConsumerWidget {
 
 const double _rowInset = AgoraTokens.s10;
 
-/// "breakdown bars 10 h r5" — radius half the height, so it reads as a
-/// lozenge rather than a rectangle.
+/// "breakdown bars 10 h r5" (2c), "11 h r6" (4g) — radius about half the
+/// height, so it reads as a lozenge rather than a rectangle.
 class _Bar extends StatelessWidget {
   final double fraction;
   final bool emphasised;
+  final double height;
+  final double radius;
 
-  const _Bar({required this.fraction, required this.emphasised});
+  const _Bar({
+    required this.fraction,
+    required this.emphasised,
+    required this.height,
+    required this.radius,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(AgoraTokens.r5),
+      borderRadius: BorderRadius.circular(radius),
       child: Container(
-        height: AgoraTokens.bar10,
+        height: height,
         color: theme.colorScheme.onSurface.withOpacity(0.08),
         child: Align(
           alignment: AlignmentDirectional.centerStart,
@@ -463,7 +486,7 @@ class _Bar extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AgoraTokens.accentOn(context)
                     .withOpacity(emphasised ? 0.9 : 0.35),
-                borderRadius: BorderRadius.circular(AgoraTokens.r5),
+                borderRadius: BorderRadius.circular(radius),
               ),
             ),
           ),
@@ -479,8 +502,9 @@ class _Bar extends StatelessWidget {
 /// desktop frame wraps to a fourth.
 class _Mentions extends ConsumerWidget {
   final List<ReviewMention> mentions;
+  final double gap;
 
-  const _Mentions({required this.mentions});
+  const _Mentions({required this.mentions, required this.gap});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -488,13 +512,13 @@ class _Mentions extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
 
     return Wrap(
-      spacing: _barGap,
-      runSpacing: _barGap,
+      spacing: gap,
+      runSpacing: gap,
       children: <Widget>[
         for (final mention in mentions)
           Semantics(
             label: l10n.reviewsMentionedIn(
-              mention.phrase,
+              mention.label,
               localeInt(context, mention.reviews),
             ),
             child: ExcludeSemantics(
@@ -511,7 +535,7 @@ class _Mentions extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
                     Text(
-                      mention.phrase,
+                      mention.label,
                       style: ref
                           .localizedStyle(AgoraTokens.label115)
                           .copyWith(color: theme.colorScheme.onSurface),
