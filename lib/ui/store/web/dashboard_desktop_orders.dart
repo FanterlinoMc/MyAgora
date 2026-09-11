@@ -241,63 +241,68 @@ class _OrderRow extends ConsumerWidget {
         ? '$type · ${order.address}'
         : type;
 
-    return InkWell(
-      onTap: order.id.isEmpty
-          ? null
-          : () => context.push('/OrderDetail', extra: order.id),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.symmetric(vertical: _rowPad),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text.rich(
-                    TextSpan(
-                      children: <InlineSpan>[
-                        if (reference != null) ...<InlineSpan>[
-                          // A left-to-right mark keeps "#3F9A21" reading as
-                          // one token when the line around it is Arabic.
-                          TextSpan(
-                            text: '‎#$reference',
-                            style: AgoraTokens.numerals(AgoraTokens.title14)
-                                .copyWith(color: theme.colorScheme.onSurface),
-                          ),
-                          const TextSpan(text: ' · '),
+    // A transparent Material of its own, so the ripple paints above the
+    // panel's fill rather than on the Scaffold underneath it.
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: order.id.isEmpty
+            ? null
+            : () => context.push('/OrderDetail', extra: order.id),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.symmetric(vertical: _rowPad),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text.rich(
+                      TextSpan(
+                        children: <InlineSpan>[
+                          if (reference != null) ...<InlineSpan>[
+                            // A left-to-right mark keeps "#3F9A21" reading as
+                            // one token when the line around it is Arabic.
+                            TextSpan(
+                              text: '‎#$reference',
+                              style: AgoraTokens.numerals(AgoraTokens.title14)
+                                  .copyWith(color: theme.colorScheme.onSurface),
+                            ),
+                            const TextSpan(text: ' · '),
+                          ],
+                          TextSpan(text: items),
                         ],
-                        TextSpan(text: items),
-                      ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ref
+                          .localizedStyle(AgoraTokens.title14)
+                          .copyWith(color: theme.colorScheme.onSurface),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: ref
-                        .localizedStyle(AgoraTokens.title14)
-                        .copyWith(color: theme.colorScheme.onSurface),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    where,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: ref
-                        .localizedStyle(AgoraTokens.label115)
-                        .copyWith(color: muted),
-                  ),
-                ],
+                    const SizedBox(height: 3),
+                    Text(
+                      where,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ref
+                          .localizedStyle(AgoraTokens.label115)
+                          .copyWith(color: muted),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: AgoraTokens.s10),
-            _Amount(total: order.totalPrice),
-            const SizedBox(width: AgoraTokens.s10),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: _trailingMaxWidth),
-              child: row.awaitsAcceptance
-                  ? _AcceptButton(storeId: storeId, orderId: order.id)
-                  : _StatusPill(label: orderStatusLabel(l10n, order.status)),
-            ),
-          ],
+              const SizedBox(width: AgoraTokens.s10),
+              _Amount(total: order.totalPrice),
+              const SizedBox(width: AgoraTokens.s10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: _trailingMaxWidth),
+                child: row.awaitsAcceptance
+                    ? _AcceptButton(storeId: storeId, orderId: order.id)
+                    : _StatusPill(label: orderStatusLabel(l10n, order.status)),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -333,8 +338,7 @@ class _Amount extends ConsumerWidget {
                 Text(
                   orderPriceNumerals(total),
                   maxLines: 1,
-                  style: AgoraTokens.numerals(AgoraTokens.numeral17)
-                      .copyWith(
+                  style: AgoraTokens.numerals(AgoraTokens.numeral17).copyWith(
                     fontSize: AgoraTokens.title15.fontSize,
                     color: theme.colorScheme.onSurface,
                   ),
@@ -449,31 +453,36 @@ class _AcceptButtonState extends ConsumerState<_AcceptButton> {
       enabled: !_busy,
       label: l10n.dashboardAccept,
       excludeSemantics: true,
-      child: InkWell(
-        onTap: _busy ? null : _accept,
-        borderRadius: BorderRadius.circular(AgoraTokens.r9),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
-          child: Center(
-            widthFactor: 1,
-            child: Container(
-              padding: const EdgeInsetsDirectional.symmetric(
-                vertical: _acceptPadVertical,
-                horizontal: _acceptPadHorizontal,
-              ),
-              decoration: BoxDecoration(
-                color: _busy
-                    ? AgoraTokens.accent.withOpacity(0.5)
-                    : AgoraTokens.accent,
-                borderRadius: BorderRadius.circular(AgoraTokens.r9),
-              ),
-              child: Text(
-                l10n.dashboardAccept,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: ref
-                    .localizedStyle(AgoraTokens.label12)
-                    .copyWith(color: AgoraTokens.onAccent),
+      // `Ink` rather than a decorated Container, on a transparent Material of
+      // its own, so the ripple paints over the pill instead of beneath it.
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: _busy ? null : _accept,
+          borderRadius: BorderRadius.circular(AgoraTokens.r9),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+            child: Center(
+              widthFactor: 1,
+              child: Ink(
+                padding: const EdgeInsetsDirectional.symmetric(
+                  vertical: _acceptPadVertical,
+                  horizontal: _acceptPadHorizontal,
+                ),
+                decoration: BoxDecoration(
+                  color: _busy
+                      ? AgoraTokens.accent.withOpacity(0.5)
+                      : AgoraTokens.accent,
+                  borderRadius: BorderRadius.circular(AgoraTokens.r9),
+                ),
+                child: Text(
+                  l10n.dashboardAccept,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.label12)
+                      .copyWith(color: AgoraTokens.onAccent),
+                ),
               ),
             ),
           ),
@@ -518,29 +527,32 @@ class DashboardDesktopNewestReview extends ConsumerWidget {
             .localizedStyle(AgoraTokens.label115)
             .copyWith(color: theme.colorScheme.onSurfaceVariant),
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AgoraTokens.r8),
-        onTap: () => context.pushNamed(
-          'storeReviews',
-          pathParameters: <String, String>{'storeId': storeId},
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            _Stars(review: newest),
-            if (text.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 8),
-              Text(
-                '“$text”',
-                maxLines: 4,
-                overflow: TextOverflow.ellipsis,
-                style: ref
-                    .localizedStyle(AgoraTokens.body135)
-                    .copyWith(color: theme.colorScheme.onSurface),
-              ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AgoraTokens.r8),
+          onTap: () => context.pushNamed(
+            'storeReviews',
+            pathParameters: <String, String>{'storeId': storeId},
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              _Stars(review: newest),
+              if (text.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 8),
+                Text(
+                  '“$text”',
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.body135)
+                      .copyWith(color: theme.colorScheme.onSurface),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

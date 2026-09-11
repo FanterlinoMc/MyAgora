@@ -114,9 +114,9 @@ class _Content extends ConsumerWidget {
         ? 0
         : ref
                 .watch(storeMonthlyMovementProvider((
-              storeId: storeId,
-              category: standing.category ?? 'All',
-            )))
+                  storeId: storeId,
+                  category: standing.category ?? 'All',
+                )))
                 .valueOrNull ??
             0;
 

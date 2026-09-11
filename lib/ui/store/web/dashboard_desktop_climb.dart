@@ -227,9 +227,10 @@ class _TermRow extends ConsumerWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.end,
-                        style: ref.localizedStyle(AgoraTokens.label125).copyWith(
-                              color: AgoraTokens.accentOn(context),
-                            ),
+                        style:
+                            ref.localizedStyle(AgoraTokens.label125).copyWith(
+                                  color: AgoraTokens.accentOn(context),
+                                ),
                       )
                     : MediaQuery.withNoTextScaling(
                         child: FittedBox(
