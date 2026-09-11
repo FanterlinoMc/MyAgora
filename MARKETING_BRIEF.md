@@ -425,12 +425,14 @@ them is explicitly out of bounds.
   weighting (§3).
 - ⚠️ **"Reputation decays" / "old reviews expire."** Freshness is a capped bonus, not
   a penalty. Say "rewards active stores" instead.
-- ⚠️ **Following stores.** Still not a feature — `toggleStore` in
-  `lib/Data/firestore_service.dart` is a no-op stub with no UI callers, and the feed
-  (`getFeedPosts`) is global rather than per-user. Favouriting stores *is* real, but
-  it does not filter the feed. Don't build merchant messaging on follower reach.
-  *(The misleading "Follow stores to see their latest posts" copy on the Shopping tab
-  was corrected on 2026-09-07 and is now localized in both languages.)*
+- ⚠️ **Following stores.** Built on 2026-09-08 — a `store_follows` table with RLS,
+  `storeFollowsProvider`, a Follow button on the feed, and a Following tab that
+  filters the feed to followed stores. **But it does nothing in production until
+  `20260908_add_store_follows.sql` is applied**; until then the Following tab sits in
+  an empty state. Once applied, "follow the stores you like" is a fair claim. Still
+  don't build merchant messaging on follower *reach* — with three stores and no
+  users, there is no reach to cite. *(The old `toggleStore` stub in
+  `lib/Data/firestore_service.dart` is dead code, not the feature.)*
 - ⚠️ **"Monthly movers."** Built on 2026-09-07 (schema, RPCs, provider and an
   Explore section), but it **cannot produce data yet** and must not be promoted
   until it does. Two gates: a baseline snapshot has to exist from a *previous*
@@ -456,14 +458,20 @@ them is explicitly out of bounds.
   the writer would compete for the same table), but it means the "live ranking" claim
   is not currently true in production. **Do not run a campaign on live rankings until
   a server-side job owns ranking writes.** See §9.
-- ⚠️ **Ranking explainability.** `calculateExplainability` returns a full "why is this
-  store ranked here" breakdown — but nothing calls it. It is *not* user-visible.
-  Don't promise shoppers they can see why a store ranks where it does. (Worth
-  flagging to product: it's ~20 lines from being a standout trust feature.)
-- ⚠️ **The Explore ranking's placement.** The ranking surface is reachable through the
-  **More** tab, not as a primary destination. If the campaign makes the leaderboard
-  the hero, a shopper who downloads the app has to dig for it. *This is a product
-  gap the campaign should either wait on or route around with a deep link.*
+- ✅ **Ranking explainability — now user-visible** (the redesign, 2026-09-08 to
+  09-10). Store owners see their live score broken into its terms, with the headroom
+  left in each, on the business dashboard (screen 2h). Shoppers see how a store earns
+  its place on the desktop board (3a), and the reviews page explains the score
+  (2c). "See exactly why a store ranks where it does" is now a fair claim, with
+  one caveat: the helpful-review term reads **+0.00** everywhere until
+  `20260910_wire_review_helpful.sql` is applied, because it genuinely is zero. Don't
+  show a screenshot where that term looks earned.
+- ✅ **The ranking's placement — now a primary destination.** Previously buried under
+  the **More** tab. The redesign made it the first tab on mobile (**Ranked**) and the
+  **Agora Discover** tab on web, with a public `/Ranked` link that a signed-out
+  reader can open. A campaign can now make the leaderboard the hero without routing
+  around the app. *(Still subject to the 🚨 freshness caveat above: the board is
+  prominent, but its scores are not written in production.)*
 
 **What honest early-stage positioning looks like here:** lead with the *mechanism*,
 not the scale. "One review doesn't make a reputation — ratings are weighted by how
