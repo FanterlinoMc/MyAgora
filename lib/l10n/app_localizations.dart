@@ -1057,6 +1057,26 @@ class AppLocalizations {
       'dashboardUnavailableTitle': 'Could not load your store',
       'dashboardUnavailableBody':
           'Retry and we will fetch it again. Nothing has been changed.',
+      // Screen 3c — Business dashboard, desktop.
+      'dashboardOverview': 'Overview',
+      'dashboardRankLive': 'rank updates as reviews land',
+      'dashboardOrdersTodayEyebrow': 'Orders today',
+      'dashboardOpenInQueue': '{count} open in the queue',
+      'dashboardQueueClear': 'Nothing open',
+      'dashboardOfStoresIn': 'of {count} stores in {category}',
+      'dashboardOfStoresOverall': 'of {count} stores overall',
+      'dashboardLiveBreakdown': 'live score breakdown',
+      'dashboardRatingWeightMaxed': 'Rating weight — maxed at {count} reviews',
+      'dashboardFullStrength': 'full strength',
+      'dashboardOpenOrdersTitle': 'Open orders',
+      'dashboardNoOpenOrders':
+          'Nothing waiting. New orders appear here the moment they are placed.',
+      'dashboardOrdersUnavailable': 'Orders could not be loaded right now.',
+      'dashboardAccept': 'Accept',
+      'dashboardAcceptFailed':
+          'Could not accept the order. Nothing was changed.',
+      'dashboardGoodsOnly': 'goods only',
+      'dashboardNewestReview': 'Newest review',
 
       // Screen 2c — Reviews (score anatomy, mentions, helpful).
       'reviewHelpfulAction': 'Helpful',
@@ -2117,6 +2137,26 @@ class AppLocalizations {
       'dashboardUnavailableTitle': 'تعذر تحميل متجرك',
       'dashboardUnavailableBody':
           'أعد المحاولة وسنجلبه مرة أخرى. لم يتغير أي شيء.',
+      // الشاشة 3c — لوحة تحكم المتجر على سطح المكتب.
+      'dashboardOverview': 'نظرة عامة',
+      'dashboardRankLive': 'يتحدّث الترتيب مع وصول المراجعات',
+      'dashboardOrdersTodayEyebrow': 'طلبات اليوم',
+      'dashboardOpenInQueue': '{count} مفتوحة في القائمة',
+      'dashboardQueueClear': 'لا شيء مفتوح',
+      'dashboardOfStoresIn': 'من أصل {count} متجر في {category}',
+      'dashboardOfStoresOverall': 'من أصل {count} متجر إجمالاً',
+      'dashboardLiveBreakdown': 'تفصيل مباشر للدرجة',
+      'dashboardRatingWeightMaxed':
+          'وزن التقييم — بلغ حده الأقصى عند {count} مراجعة',
+      'dashboardFullStrength': 'بكامل وزنه',
+      'dashboardOpenOrdersTitle': 'الطلبات المفتوحة',
+      'dashboardNoOpenOrders':
+          'لا شيء بانتظارك. تظهر الطلبات الجديدة هنا لحظة تقديمها.',
+      'dashboardOrdersUnavailable': 'تعذر تحميل الطلبات الآن.',
+      'dashboardAccept': 'قبول',
+      'dashboardAcceptFailed': 'تعذر قبول الطلب. لم يتغير أي شيء.',
+      'dashboardGoodsOnly': 'قيمة المنتجات فقط',
+      'dashboardNewestReview': 'أحدث مراجعة',
 
       // شاشة 2c — التقييمات (تشريح الدرجة، ما يذكره الناس، «مفيد»).
       'reviewHelpfulAction': 'مفيد',
@@ -3336,6 +3376,43 @@ class AppLocalizations {
 
   String dashboardOpenOrders(String count) =>
       _translate('dashboardOpenOrders').replaceAll('{count}', count);
+
+  // ── Screen 3c — Business dashboard, desktop ───────────────────────────────
+
+  String get dashboardOverview => _translate('dashboardOverview');
+  String get dashboardRankLive => _translate('dashboardRankLive');
+  String get dashboardOrdersTodayEyebrow =>
+      _translate('dashboardOrdersTodayEyebrow');
+  String get dashboardQueueClear => _translate('dashboardQueueClear');
+  String get dashboardLiveBreakdown => _translate('dashboardLiveBreakdown');
+  String get dashboardFullStrength => _translate('dashboardFullStrength');
+  String get dashboardOpenOrdersTitle => _translate('dashboardOpenOrdersTitle');
+  String get dashboardNoOpenOrders => _translate('dashboardNoOpenOrders');
+  String get dashboardOrdersUnavailable =>
+      _translate('dashboardOrdersUnavailable');
+  String get dashboardAccept => _translate('dashboardAccept');
+  String get dashboardAcceptFailed => _translate('dashboardAcceptFailed');
+  String get dashboardGoodsOnly => _translate('dashboardGoodsOnly');
+  String get dashboardNewestReview => _translate('dashboardNewestReview');
+
+  /// Orders not yet settled, across every day — the queue beside the tile.
+  /// [count] follows the locale's digits; it is prose.
+  String dashboardOpenInQueue(String count) =>
+      _translate('dashboardOpenInQueue').replaceAll('{count}', count);
+
+  /// The board the rank was read from, and how many stores are on it. The
+  /// caller picks the variant from the board the rank *came* from, never from
+  /// the store's own category — a global rank over a category count would be
+  /// two different claims glued together.
+  String dashboardOfStoresIn(String count, String category) =>
+      _translate('dashboardOfStoresIn')
+          .replaceAll('{count}', count)
+          .replaceAll('{category}', category);
+  String dashboardOfStoresOverall(String count) =>
+      _translate('dashboardOfStoresOverall').replaceAll('{count}', count);
+
+  String dashboardRatingWeightMaxed(String count) =>
+      _translate('dashboardRatingWeightMaxed').replaceAll('{count}', count);
 
   /// The four tile subtitles. Each carries an explicit zero, one and many
   /// form: this file has no plural machinery, and "1 items" is the kind of

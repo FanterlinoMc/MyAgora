@@ -49,6 +49,7 @@ import 'components/dashboard_climb.dart';
 import 'components/dashboard_data.dart';
 import 'components/dashboard_header.dart';
 import 'components/dashboard_kpis.dart';
+import 'web/dashboard_desktop_page.dart';
 
 /// Screen 2h — what a store owner sees.
 class Dashboard extends ConsumerWidget {
@@ -61,6 +62,28 @@ class Dashboard extends ConsumerWidget {
   final dynamic storeInfo;
 
   const Dashboard({super.key, this.storeInfo});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Screen 3c takes over at the web breakpoint, chosen from the width this
+    // route was actually given rather than from `MediaQuery`. Below it the
+    // mobile composition is exactly what it was — moved into its own widget,
+    // not changed, so its providers are watched in a build method and never
+    // from inside a layout callback.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= AgoraTokens.webBreakpoint) {
+          return const DashboardDesktopPage();
+        }
+        return const _MobileDashboard();
+      },
+    );
+  }
+}
+
+/// Screen 2h's composition, below the web breakpoint.
+class _MobileDashboard extends ConsumerWidget {
+  const _MobileDashboard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

@@ -1,0 +1,608 @@
+// The orders queue and the newest review — spec 3c, "Orders panel 436 w ·
+// row 14 pad · Accept 7×12 r9".
+//
+// HONESTY:
+//   · Accept is real and it is rare. It writes `status = 'confirmed'` through
+//     `OrderRepository.updateOrderStatus`, which the `orders_user_access` RLS
+//     policy (FOR ALL, store owner) permits. But both checkout RPCs insert a
+//     row as `pending` and move it to `confirmed` inside the same transaction,
+//     so a marketplace order is already accepted by the time the owner sees
+//     it. The button is drawn only on a row still `pending` — which is exactly
+//     when there is something to accept — and every other open row shows its
+//     real status instead. A queue of three Accept buttons, as drawn, would be
+//     three buttons for orders the platform had already accepted.
+//   · The amount is `orders.total_price`, which checkout writes as the goods
+//     alone — there is no delivery-fee column. It is labelled "goods only",
+//     never as what the shopper paid.
+//   · "Delivery to Maadi" is the order type and `delivery_address` verbatim;
+//     nothing parses a district out of free text. `order_type` is read as
+//     delivery-or-not, because checkout writes `'in_store'` and 2f's parser
+//     tests for `'pickup'`, which nothing writes.
+//   · The newest review is the review with the latest `createdAt`, not the
+//     first row of an unsorted stream.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../Models/review.dart';
+import '../../../Widgets/design_tokens.dart';
+import '../../../helpers/localization_helper.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../../providers/repository_providers.dart';
+import '../../../providers/review_providers.dart';
+import '../../pages/StoerViews/components/store_profile_data.dart';
+import '../../pages/User/orders_data.dart';
+import '../../pages/User/orders_sections.dart' show orderStatusLabel;
+import '../components/dashboard_data.dart';
+import 'dashboard_desktop_data.dart';
+
+/// Spec 3c: "row 14 pad" — vertical, on top of the hairline between rows.
+const double _rowPad = AgoraTokens.listRowPadMax;
+
+/// Spec 3c: "Accept 7×12 r9".
+const double _acceptPadVertical = 7;
+const double _acceptPadHorizontal = 12;
+
+/// How many open orders the panel lists before "View all" takes over. Enough
+/// for a morning's queue beside the breakdown without the panel outgrowing it.
+const int _queueLimit = 5;
+
+/// The trailing status or Accept control is capped so a long status word in
+/// Arabic, or a raised text scale, ellipsises instead of taking the row.
+const double _trailingMaxWidth = 120;
+
+/// The panel shell both cards here share: the 3a "pad 18 r18" panel, with a
+/// trailing action where 3a's has an eyebrow.
+class _Panel extends ConsumerWidget {
+  final String title;
+  final bool titleIsEyebrow;
+  final Widget? trailing;
+  final Widget child;
+
+  const _Panel({
+    required this.title,
+    required this.child,
+    this.trailing,
+    this.titleIsEyebrow = false,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsetsDirectional.all(AgoraTokens.s18),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withOpacity(
+          theme.brightness == Brightness.dark ? 0.35 : 0.5,
+        ),
+        borderRadius: BorderRadius.circular(AgoraTokens.r18),
+        border: Border.all(color: AgoraTokens.hairlineOn(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  titleIsEyebrow ? ref.eyebrow(title) : title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: titleIsEyebrow
+                      ? ref.localizedStyle(AgoraTokens.eyebrow10).copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          )
+                      : ref.localizedStyle(AgoraTokens.title17).copyWith(
+                            color: theme.colorScheme.onSurface,
+                          ),
+                ),
+              ),
+              if (trailing != null) ...<Widget>[
+                const SizedBox(width: AgoraTokens.s10),
+                Flexible(child: trailing!),
+              ],
+            ],
+          ),
+          SizedBox(height: titleIsEyebrow ? AgoraTokens.s10 : 6),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+/// A quiet text link in a panel header.
+class _HeaderLink extends ConsumerWidget {
+  final String label;
+  final VoidCallback? onTap;
+
+  const _HeaderLink({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: TextButton(
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+          minimumSize: const Size(0, AgoraTokens.minTarget),
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 8),
+          foregroundColor: AgoraTokens.accentOn(context),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: ref.localizedStyle(AgoraTokens.label125),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Open orders · View all", then up to five rows.
+class DashboardDesktopOrders extends ConsumerWidget {
+  final String storeId;
+  final AsyncValue<List<Map<String, dynamic>>> orders;
+
+  const DashboardDesktopOrders({
+    super.key,
+    required this.storeId,
+    required this.orders,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final rows = orders.valueOrNull;
+
+    Widget message(String text) => Padding(
+          padding: const EdgeInsetsDirectional.only(top: 8),
+          child: Text(
+            text,
+            style: ref
+                .localizedStyle(AgoraTokens.body135)
+                .copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        );
+
+    final Widget body;
+    if (rows == null) {
+      body = orders.hasError
+          ? message(l10n.dashboardOrdersUnavailable)
+          : const Padding(
+              padding: EdgeInsets.symmetric(vertical: AgoraTokens.s18),
+              child: Center(
+                child: SizedBox.square(
+                  dimension: AgoraTokens.icon19,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            );
+    } else {
+      final queue = dashboardQueue(rows);
+      body = queue.isEmpty
+          ? message(l10n.dashboardNoOpenOrders)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                for (var i = 0; i < queue.length && i < _queueLimit; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: AgoraTokens.hairlineWidth,
+                      thickness: AgoraTokens.hairlineWidth,
+                      color: AgoraTokens.hairlineOn(context),
+                    ),
+                  _OrderRow(storeId: storeId, row: queue[i]),
+                ],
+              ],
+            );
+    }
+
+    return _Panel(
+      title: l10n.dashboardOpenOrdersTitle,
+      trailing: _HeaderLink(
+        label: l10n.viewAll,
+        onTap: () => context.push('/OrderPage'),
+      ),
+      child: body,
+    );
+  }
+}
+
+/// "#3F9A21 · 2 items" over "Delivery · 12 Road 9, Maadi", the goods amount,
+/// and Accept or the order's real status.
+class _OrderRow extends ConsumerWidget {
+  final String storeId;
+  final DashboardQueueOrder row;
+
+  const _OrderRow({required this.storeId, required this.row});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final order = row.order;
+    final muted = theme.colorScheme.onSurfaceVariant;
+
+    final reference = order.shortReference;
+    final items = l10n.checkoutItemCount(
+      order.itemCount,
+      localeInt(context, order.itemCount),
+    );
+    final type = row.isDelivery ? l10n.delivery : l10n.pickup;
+    final where = row.isDelivery && order.address.isNotEmpty
+        ? '$type · ${order.address}'
+        : type;
+
+    // A transparent Material of its own, so the ripple paints above the
+    // panel's fill rather than on the Scaffold underneath it.
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: order.id.isEmpty
+            ? null
+            : () => context.push('/OrderDetail', extra: order.id),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.symmetric(vertical: _rowPad),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text.rich(
+                      TextSpan(
+                        children: <InlineSpan>[
+                          if (reference != null) ...<InlineSpan>[
+                            // A left-to-right mark keeps "#3F9A21" reading as
+                            // one token when the line around it is Arabic.
+                            TextSpan(
+                              text: '‎#$reference',
+                              style: AgoraTokens.numerals(AgoraTokens.title14)
+                                  .copyWith(color: theme.colorScheme.onSurface),
+                            ),
+                            const TextSpan(text: ' · '),
+                          ],
+                          TextSpan(text: items),
+                        ],
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ref
+                          .localizedStyle(AgoraTokens.title14)
+                          .copyWith(color: theme.colorScheme.onSurface),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      where,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ref
+                          .localizedStyle(AgoraTokens.label115)
+                          .copyWith(color: muted),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AgoraTokens.s10),
+              _Amount(total: order.totalPrice),
+              const SizedBox(width: AgoraTokens.s10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: _trailingMaxWidth),
+                child: row.awaitsAcceptance
+                    ? _AcceptButton(storeId: storeId, orderId: order.id)
+                    : _StatusPill(label: orderStatusLabel(l10n, order.status)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "1,175 EGP" over "goods only".
+///
+/// The pair is pinned LTR while its position follows the locale, as on 2f's
+/// price line: a number and its currency read digits-first in both languages.
+class _Amount extends ConsumerWidget {
+  final double total;
+
+  const _Amount({required this.total});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        MediaQuery.withNoTextScaling(
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: <Widget>[
+                Text(
+                  orderPriceNumerals(total),
+                  maxLines: 1,
+                  style: AgoraTokens.numerals(AgoraTokens.numeral17).copyWith(
+                    fontSize: AgoraTokens.title15.fontSize,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+                const SizedBox(width: 3),
+                Text(
+                  l10n.egp,
+                  maxLines: 1,
+                  style: ref
+                      .localizedStyle(AgoraTokens.label115)
+                      .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 2),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _trailingMaxWidth),
+          child: Text(
+            l10n.dashboardGoodsOnly,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ref
+                .localizedStyle(AgoraTokens.footnote115)
+                .copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// An open order's real status, where there is nothing to accept.
+class _StatusPill extends ConsumerWidget {
+  final String label;
+
+  const _StatusPill({required this.label});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    return Container(
+      padding: const EdgeInsetsDirectional.symmetric(
+        vertical: AgoraTokens.statusPillPadV,
+        horizontal: AgoraTokens.statusPillPadH,
+      ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(AgoraTokens.pill),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: ref
+            .localizedStyle(AgoraTokens.title115)
+            .copyWith(color: theme.colorScheme.onSurfaceVariant),
+      ),
+    );
+  }
+}
+
+/// Accept — "7×12 r9", accent-filled with navy content.
+///
+/// The painted pill is the spec's size; the hit area around it is
+/// [AgoraTokens.minTarget] tall, the arrangement `iconButton30` documents for
+/// 1c's add-to-cart control.
+class _AcceptButton extends ConsumerStatefulWidget {
+  final String storeId;
+  final String orderId;
+
+  const _AcceptButton({required this.storeId, required this.orderId});
+
+  @override
+  ConsumerState<_AcceptButton> createState() => _AcceptButtonState();
+}
+
+class _AcceptButtonState extends ConsumerState<_AcceptButton> {
+  bool _busy = false;
+
+  Future<void> _accept() async {
+    if (_busy || widget.orderId.isEmpty) return;
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+
+    setState(() => _busy = true);
+    try {
+      await ref.read(orderRepositoryProvider).updateOrderStatus(
+            orderId: widget.orderId,
+            newStatus: dashboardAcceptedStatus,
+          );
+      // The realtime stream will carry the new status; invalidating as well
+      // covers a session whose realtime channel has dropped.
+      ref.invalidate(dashboardOrdersProvider(widget.storeId));
+    } catch (_) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.dashboardAcceptFailed)),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return Semantics(
+      button: true,
+      enabled: !_busy,
+      label: l10n.dashboardAccept,
+      excludeSemantics: true,
+      // `Ink` rather than a decorated Container, on a transparent Material of
+      // its own, so the ripple paints over the pill instead of beneath it.
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: _busy ? null : _accept,
+          borderRadius: BorderRadius.circular(AgoraTokens.r9),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+            child: Center(
+              widthFactor: 1,
+              child: Ink(
+                padding: const EdgeInsetsDirectional.symmetric(
+                  vertical: _acceptPadVertical,
+                  horizontal: _acceptPadHorizontal,
+                ),
+                decoration: BoxDecoration(
+                  color: _busy
+                      ? AgoraTokens.accent.withOpacity(0.5)
+                      : AgoraTokens.accent,
+                  borderRadius: BorderRadius.circular(AgoraTokens.r9),
+                ),
+                child: Text(
+                  l10n.dashboardAccept,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.label12)
+                      .copyWith(color: AgoraTokens.onAccent),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// NEWEST REVIEW · 2h ago, the stars, and the words.
+///
+/// Read-only on purpose. 2c's `ReviewItem` carries the Helpful reaction, and
+/// an owner marking their own reviews helpful from their own dashboard would
+/// be the one vote the helpfulness term should never count.
+class DashboardDesktopNewestReview extends ConsumerWidget {
+  final String storeId;
+
+  const DashboardDesktopNewestReview({super.key, required this.storeId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (storeId.isEmpty) return const SizedBox.shrink();
+
+    final reviews = ref.watch(storeReviewsProvider(storeId)).valueOrNull;
+    final newest = reviews == null ? null : dashboardNewestReview(reviews);
+    // No reviews is already said, once, by the breakdown panel beside this.
+    if (newest == null) return const SizedBox.shrink();
+
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final text = newest.text.trim();
+
+    return _Panel(
+      title: l10n.dashboardNewestReview,
+      titleIsEyebrow: true,
+      trailing: Text(
+        _relativeTime(ref, newest.createdAt),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.end,
+        style: ref
+            .localizedStyle(AgoraTokens.label115)
+            .copyWith(color: theme.colorScheme.onSurfaceVariant),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AgoraTokens.r8),
+          onTap: () => context.pushNamed(
+            'storeReviews',
+            pathParameters: <String, String>{'storeId': storeId},
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              _Stars(review: newest),
+              if (text.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 8),
+                Text(
+                  '“$text”',
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.body135)
+                      .copyWith(color: theme.colorScheme.onSurface),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The feed's and 2c's relative-time vocabulary, not a third one.
+  String _relativeTime(WidgetRef ref, DateTime created) {
+    final elapsed = DateTime.now().difference(created);
+    if (elapsed.inMinutes < 1) return ref.l((l) => l.justNow);
+    if (elapsed.inHours < 1) {
+      return ref
+          .l((l) => l.minutesAgo)
+          .replaceAll('{minutes}', '${elapsed.inMinutes}');
+    }
+    if (elapsed.inDays < 1) {
+      return ref
+          .l((l) => l.hoursAgo)
+          .replaceAll('{hours}', '${elapsed.inHours}');
+    }
+    return ref.l((l) => l.daysAgo).replaceAll('{days}', '${elapsed.inDays}');
+  }
+}
+
+class _Stars extends StatelessWidget {
+  final Review review;
+
+  const _Stars({required this.review});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final filled = AgoraTokens.accentOn(context);
+    final empty = theme.colorScheme.onSurface.withOpacity(0.2);
+
+    return Semantics(
+      label: '${review.rating}/5',
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          for (var i = 0; i < 5; i++)
+            Icon(
+              i < review.rating
+                  ? Icons.star_rounded
+                  : Icons.star_outline_rounded,
+              size: AgoraTokens.icon15,
+              color: i < review.rating ? filled : empty,
+            ),
+        ],
+      ),
+    );
+  }
+}
