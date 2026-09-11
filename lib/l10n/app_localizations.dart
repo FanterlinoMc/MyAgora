@@ -1070,6 +1070,13 @@ class AppLocalizations {
       'reviewsSortTooltip': 'Sort reviews',
       'reviewsStarBreakdown': '{stars} stars, {count} reviews',
       'reviewsMentionedIn': 'Mentioned in {count} reviews: {phrase}',
+
+      // Screen 4g — Store reviews, desktop.
+      'reviewsWhatPeopleMention': 'What people mention',
+      'reviewsMentionsNote':
+          'Read from review wording in English and Arabic. It nudges the score by up to ±0.05 — a tiebreaker, not a pillar.',
+      'reviewsAllStars': 'All stars',
+      'reviewsStarFilterTooltip': 'Filter by stars',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بك في MyAgoraz',
@@ -2127,6 +2134,15 @@ class AppLocalizations {
       'reviewsSortTooltip': 'ترتيب التقييمات',
       'reviewsStarBreakdown': '{stars} نجوم، {count} تقييم',
       'reviewsMentionedIn': 'ورد في {count} تقييم: {phrase}',
+
+      // Screen 4g — Store reviews, desktop. The ±0.05 is wrapped in LRM marks
+      // for the same reason as +0.30 above: without them the sign renders on
+      // the wrong side of the digits.
+      'reviewsWhatPeopleMention': 'ما يذكره الناس',
+      'reviewsMentionsNote':
+          'مستخلصة من صياغة التقييمات بالعربية والإنجليزية. تحرّك النتيجة بما لا يتجاوز ‎±0.05‎ — عامل ترجيح، لا ركيزة.',
+      'reviewsAllStars': 'كل النجوم',
+      'reviewsStarFilterTooltip': 'تصفية حسب النجوم',
     }
   };
 
@@ -3517,6 +3533,14 @@ class AppLocalizations {
       _translate('reviewsMentionedIn')
           .replaceAll('{phrase}', phrase)
           .replaceAll('{count}', formattedCount);
+
+  // Screen 4g — Store reviews, desktop.
+  String get reviewsWhatPeopleMention =>
+      _translate('reviewsWhatPeopleMention');
+  String get reviewsMentionsNote => _translate('reviewsMentionsNote');
+  String get reviewsAllStars => _translate('reviewsAllStars');
+  String get reviewsStarFilterTooltip =>
+      _translate('reviewsStarFilterTooltip');
 }
 
 class _AppLocalizationsDelegate

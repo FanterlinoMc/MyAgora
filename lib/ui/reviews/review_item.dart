@@ -18,6 +18,9 @@
 //   rank sentence under the Helpful button became true in
 //   `20260910_wire_review_helpful.sql`; before that migration `likes_count`
 //   was a column nothing ever wrote and `helpfulnessBoost` was always zero.
+//   That migration is not applied yet, so callers gate the sentence on
+//   `ReviewAggregates.earnsHelpfulBonus` — it shows only where the term is
+//   demonstrably nonzero, and appears by itself once the migration lands.
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -54,11 +57,30 @@ class ReviewItem extends ConsumerStatefulWidget {
   /// into wallpaper, and readers stop seeing wallpaper.
   final bool showsHelpfulHint;
 
+  /// Around the row. 2c's list row by default; 4g's card passes its own
+  /// "pad 18/20".
+  final EdgeInsetsGeometry padding;
+
+  /// "Review avatar 34" on 2c, "avatar 38" on 4g.
+  final double avatarSize;
+
+  /// Whether the rank sentence sits beside the reaction buttons (4g, which has
+  /// the width) rather than on its own line under them (2c, which does not).
+  final bool helpfulHintInline;
+
   const ReviewItem({
     super.key,
     required this.review,
     required this.storeId,
     this.showsHelpfulHint = false,
+    this.padding = const EdgeInsetsDirectional.fromSTEB(
+      AgoraTokens.mobilePageInset,
+      AgoraTokens.listRowPadMax,
+      AgoraTokens.mobilePageInset,
+      AgoraTokens.listRowPadMax,
+    ),
+    this.avatarSize = AgoraTokens.avatar34,
+    this.helpfulHintInline = false,
   });
 
   @override
@@ -78,17 +100,12 @@ class _ReviewItemState extends ConsumerState<ReviewItem> {
     final review = widget.review;
 
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AgoraTokens.mobilePageInset,
-        AgoraTokens.listRowPadMax,
-        AgoraTokens.mobilePageInset,
-        AgoraTokens.listRowPadMax,
-      ),
+      padding: widget.padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          _ReviewHeader(review: review),
+          _ReviewHeader(review: review, avatarSize: widget.avatarSize),
           if ((review.title ?? '').trim().isNotEmpty) ...<Widget>[
             const SizedBox(height: AgoraTokens.s10),
             Text(
@@ -113,6 +130,7 @@ class _ReviewItemState extends ConsumerState<ReviewItem> {
             optimisticType: _optimisticType,
             onToggle: _toggleReaction,
             showsHelpfulHint: widget.showsHelpfulHint,
+            helpfulHintInline: widget.helpfulHintInline,
           ),
         ],
       ),
@@ -159,8 +177,9 @@ class _ReviewItemState extends ConsumerState<ReviewItem> {
 /// instead of colliding.
 class _ReviewHeader extends ConsumerWidget {
   final Review review;
+  final double avatarSize;
 
-  const _ReviewHeader({required this.review});
+  const _ReviewHeader({required this.review, required this.avatarSize});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -171,7 +190,7 @@ class _ReviewHeader extends ConsumerWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        _Avatar(name: name, photoUrl: review.photoUrl),
+        _Avatar(name: name, photoUrl: review.photoUrl, size: avatarSize),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -228,15 +247,21 @@ class _ReviewHeader extends ConsumerWidget {
   }
 }
 
-/// A 34px circle: their photo, or their initial when there is no photo.
+/// A circle (34 on 2c, 38 on 4g): their photo, or their initial when there is
+/// no photo.
 ///
 /// A monogram rather than a generic person glyph, for the reason screen 2b
 /// gives about store logos — an initial identifies, a placeholder does not.
 class _Avatar extends StatelessWidget {
   final String name;
   final String? photoUrl;
+  final double size;
 
-  const _Avatar({required this.name, required this.photoUrl});
+  const _Avatar({
+    required this.name,
+    required this.photoUrl,
+    required this.size,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -245,8 +270,8 @@ class _Avatar extends StatelessWidget {
     final hasPhoto = url.startsWith('http');
 
     return Container(
-      width: AgoraTokens.avatar34,
-      height: AgoraTokens.avatar34,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.6),
         shape: BoxShape.circle,
@@ -419,6 +444,7 @@ class _Reactions extends ConsumerWidget {
   final String? optimisticType;
   final Future<void> Function(String type, String? backendType) onToggle;
   final bool showsHelpfulHint;
+  final bool helpfulHintInline;
 
   const _Reactions({
     required this.storeId,
@@ -426,6 +452,7 @@ class _Reactions extends ConsumerWidget {
     required this.optimisticType,
     required this.onToggle,
     required this.showsHelpfulHint,
+    required this.helpfulHintInline,
   });
 
   @override
@@ -464,6 +491,14 @@ class _Reactions extends ConsumerWidget {
       }
     }
 
+    final hint = Text(
+      l10n.reviewHelpfulLiftsRank,
+      style: ref.localizedStyle(AgoraTokens.label11).copyWith(
+            color: theme.colorScheme.onSurface.withOpacity(0.6),
+            fontWeight: FontWeight.w400,
+          ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -471,6 +506,7 @@ class _Reactions extends ConsumerWidget {
         Wrap(
           spacing: _rowGap,
           runSpacing: _rowGap,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: <Widget>[
             _ReactionButton(
               icon: Icons.thumb_up_outlined,
@@ -503,19 +539,21 @@ class _Reactions extends ConsumerWidget {
               onTap:
                   userId == null ? null : () => onToggle('funny', backendType),
             ),
+            // Beside the buttons on 4g, as a Wrap child: a Text in a Wrap is
+            // bounded by the run's width, so on a narrow card it drops to its
+            // own run and wraps there instead of overflowing.
+            if (showsHelpfulHint && helpfulHintInline)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 4),
+                child: hint,
+              ),
           ],
         ),
-        if (showsHelpfulHint) ...<Widget>[
+        if (showsHelpfulHint && !helpfulHintInline) ...<Widget>[
           const SizedBox(height: 6),
           // Its own line, not beside the buttons: 4g can afford them side by
           // side at 1440, and 424 cannot.
-          Text(
-            l10n.reviewHelpfulLiftsRank,
-            style: ref.localizedStyle(AgoraTokens.label11).copyWith(
-                  color: theme.colorScheme.onSurface.withOpacity(0.6),
-                  fontWeight: FontWeight.w400,
-                ),
-          ),
+          hint,
         ],
       ],
     );

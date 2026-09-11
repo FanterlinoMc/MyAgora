@@ -166,6 +166,37 @@ class SentimentService {
     return 'neutral';
   }
 
+  /// Normalised token → the lexicon's own spelling of it, first entry wins.
+  ///
+  /// Matching folds hamza and ta-marbuta away, so a matched token is a
+  /// spelling nobody wrote: "وحشة" comes out as "وحشه", "متأخر" as "متاخر".
+  /// Printing that on a chip reads as a typo. Every token in a key phrase is a
+  /// lexicon hit by construction, so the lexicon always has the real spelling.
+  static final Map<String, String> _displayForms = () {
+    final forms = <String, String>{};
+    for (final raw in <String>[..._positiveRaw, ..._negativeRaw]) {
+      forms.putIfAbsent(_normalize(raw), () => raw);
+    }
+    return forms;
+  }();
+
+  static final _arabicLetter = RegExp(r'[؀-ۿ]');
+
+  /// A key phrase as a person should read it.
+  ///
+  /// [analyzeSync] marks a negated term as `not <token>` in both languages —
+  /// the prefix is a flag, not prose — so an Arabic review's "مش حلو" would
+  /// otherwise print as "not حلو". The negator follows the word's script, not
+  /// the UI language: the chip quotes what reviewers wrote.
+  static String displayPhrase(String phrase) {
+    final trimmed = phrase.trim();
+    final negated = trimmed.startsWith('not ');
+    final token = negated ? trimmed.substring(4).trim() : trimmed;
+    final word = _displayForms[token] ?? token;
+    if (!negated) return word;
+    return _arabicLetter.hasMatch(word) ? 'مش $word' : 'not $word';
+  }
+
   static List<String> _tokenize(String text) {
     final normalized = _normalize(text);
     return normalized

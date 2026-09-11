@@ -8,7 +8,9 @@
 // OWN-WORLD: the 424 frame the spec was drawn at is a clamp, not a fixed
 //   width: `SizedBox` still honours incoming constraints, so this is
 //   min(424, viewport) — a no-op on a 320 phone. The desktop composition is
-//   4g and is a different design.
+//   4g and is a different design: from 900 up this page hands its body to
+//   `StoreReviewsDesktop` (web/store_reviews_desktop.dart), and everything
+//   below 900 is the 2c composition, unchanged.
 // HONESTY: the CTA is hidden for the one person who genuinely cannot use it —
 //   the owner of *this* store. It used to be hidden from every `store_owner`,
 //   which is broader than the rule: an owner is still a shopper everywhere
@@ -29,6 +31,7 @@ import '../../providers/supabase_auth_providers.dart';
 import '../../providers/unified_favorites_provider.dart';
 import '../Notification/favorite_heart_button.dart';
 import 'reviews_list.dart';
+import 'web/store_reviews_desktop.dart';
 import 'write_review_sheet.dart';
 
 /// Spec 2c: "CTA 50 h r13 over a 40% bottom fade."
@@ -56,10 +59,54 @@ class StoreReviewsPage extends ConsumerWidget {
         ? AgoraTokens.dockedActionHeight + AgoraTokens.s14 * 2 + bottomInset
         : bottomInset;
 
+    // Composition is chosen from the width this page was actually given, not
+    // from the window: the route is a full-width page today, but a
+    // `LayoutBuilder` stays right if it is ever hosted in a narrower pane.
+    // 900 moves tablet landscape to the desktop composition too; that is the
+    // project's breakpoint and it is followed rather than second-guessed here.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isDesktop = constraints.maxWidth >= AgoraTokens.webBreakpoint;
+        return _scaffold(
+          context,
+          ref,
+          theme: theme,
+          l10n: l10n,
+          store: store,
+          isFavorited: isFavorited,
+          isPending: isPending,
+          // 4g: the body's "Store name › Reviews" header titles the page, so
+          // the bar keeps only its back and favourite controls.
+          title: isDesktop ? null : Text(l10n.reviews),
+          body: isDesktop
+              ? StoreReviewsDesktop(
+                  storeId: storeId,
+                  storeName: store?.businessName,
+                  canWrite: canWrite,
+                  onWrite: () => _openWriteSheet(context, ref),
+                )
+              : _mobileBody(context, ref, store, canWrite, dockHeight,
+                  bottomInset),
+        );
+      },
+    );
+  }
+
+  Widget _scaffold(
+    BuildContext context,
+    WidgetRef ref, {
+    required ThemeData theme,
+    required AppLocalizations l10n,
+    required StoreModel? store,
+    required bool isFavorited,
+    required bool isPending,
+    required Widget? title,
+    required Widget body,
+  }) {
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       appBar: AdaptiveAppBar(
-        title: Text(l10n.reviews),
+        title: title,
         centerTitle: true,
         automaticallyImplyLeading: true,
         actions: <Widget>[
@@ -86,7 +133,20 @@ class StoreReviewsPage extends ConsumerWidget {
           ),
         ],
       ),
-      body: Center(
+      body: body,
+    );
+  }
+
+  /// Spec 2c, unchanged: the 424 frame with the CTA docked over its list.
+  Widget _mobileBody(
+    BuildContext context,
+    WidgetRef ref,
+    StoreModel? store,
+    bool canWrite,
+    double dockHeight,
+    double bottomInset,
+  ) {
+    return Center(
         child: SizedBox(
           width: AgoraTokens.mobileFrame.width,
           child: Stack(
@@ -109,7 +169,6 @@ class StoreReviewsPage extends ConsumerWidget {
             ],
           ),
         ),
-      ),
     );
   }
 

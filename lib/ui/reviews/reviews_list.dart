@@ -64,7 +64,7 @@ class ReviewsListPage extends ConsumerWidget {
 
     return reviewsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => _ListMessage(
+      error: (error, _) => ReviewsListMessage(
         message: '${l10n.errorPrefix}$error',
         onRetry: () => ref.invalidate(storeReviewsProvider(storeId)),
       ),
@@ -101,7 +101,7 @@ class _Loaded extends ConsumerWidget {
     // reviews a reader happens to be looking at would be a different number
     // wearing the same label.
     final aggregates = computeReviewAggregates(reviews);
-    final visible = _sorted(_filtered(reviews, starFilter), sort);
+    final visible = sortReviews(filterReviewsByStar(reviews, starFilter), sort);
 
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -128,7 +128,7 @@ class _Loaded extends ConsumerWidget {
           const SliverToBoxAdapter(child: SizedBox.shrink())
         else if (visible.isEmpty)
           SliverToBoxAdapter(
-            child: _EmptyFilterState(storeId: storeId, star: starFilter),
+            child: ReviewsEmptyFilterState(storeId: storeId, star: starFilter),
           )
         else
           SliverList(
@@ -157,8 +157,12 @@ class _Loaded extends ConsumerWidget {
                       review: visible[index],
                       storeId: storeId,
                       // The rank sentence explains the control once, on the
-                      // first row, exactly as 4g draws it.
-                      showsHelpfulHint: isFirst,
+                      // first row, exactly as 4g draws it — and only when the
+                      // helpful term is actually live for this store. Before
+                      // `20260910_wire_review_helpful.sql` it is zero
+                      // everywhere, and "helpful votes lift this store's
+                      // rank" would be the claim MARKETING_BRIEF §3 forbids.
+                      showsHelpfulHint: isFirst && aggregates.earnsHelpfulBonus,
                     ),
                   ],
                 );
@@ -175,38 +179,44 @@ class _Loaded extends ConsumerWidget {
     final notifier = ref.read(reviewStarFilterProvider(storeId).notifier);
     notifier.state = notifier.state == star ? null : star;
   }
+}
 
-  static List<Review> _filtered(List<Review> reviews, int? star) {
-    if (star == null) return reviews;
-    return reviews.where((r) => r.rating == star).toList();
-  }
+/// The reviews giving exactly [star], or all of them when [star] is null.
+List<Review> filterReviewsByStar(List<Review> reviews, int? star) {
+  if (star == null) return reviews;
+  return reviews.where((r) => r.rating == star).toList();
+}
 
-  static List<Review> _sorted(List<Review> reviews, String sort) {
-    final sorted = List<Review>.of(reviews);
-    switch (sort) {
-      case 'newest':
-        sorted.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        break;
-      case 'lowest':
-        // Ties break on recency, so the lowest-rated view is not also frozen
-        // in whatever order the rows arrived.
-        sorted.sort((a, b) {
-          final byRating = a.rating.compareTo(b.rating);
-          return byRating != 0 ? byRating : b.createdAt.compareTo(a.createdAt);
-        });
-        break;
-      case 'helpful':
-      default:
-        sorted.sort((a, b) {
-          final byHelpful = b.helpfulCount.compareTo(a.helpfulCount);
-          return byHelpful != 0
-              ? byHelpful
-              : b.createdAt.compareTo(a.createdAt);
-        });
-        break;
-    }
-    return sorted;
+/// [reviews] in one of the [kReviewSorts] orders. Shared by 2c and 4g so the
+/// two compositions cannot disagree about what "Most helpful" means.
+///
+/// Note that `helpfulCount` reads `reviews.likes_count`, which is zero on
+/// every row until `20260910_wire_review_helpful.sql` is applied — so until
+/// then every 'helpful' comparison ties and this order falls through to its
+/// recency tiebreak.
+List<Review> sortReviews(List<Review> reviews, String sort) {
+  final sorted = List<Review>.of(reviews);
+  switch (sort) {
+    case 'newest':
+      sorted.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      break;
+    case 'lowest':
+      // Ties break on recency, so the lowest-rated view is not also frozen in
+      // whatever order the rows arrived.
+      sorted.sort((a, b) {
+        final byRating = a.rating.compareTo(b.rating);
+        return byRating != 0 ? byRating : b.createdAt.compareTo(a.createdAt);
+      });
+      break;
+    case 'helpful':
+    default:
+      sorted.sort((a, b) {
+        final byHelpful = b.helpfulCount.compareTo(a.helpfulCount);
+        return byHelpful != 0 ? byHelpful : b.createdAt.compareTo(a.createdAt);
+      });
+      break;
   }
+  return sorted;
 }
 
 /// "MOST HELPFUL · Newest ▾" — what the list is showing, and the control that
@@ -243,7 +253,7 @@ class _SortBar extends ConsumerWidget {
           Expanded(
             child: starFilter == null
                 ? Text(
-                    _sortLabel(l10n, sort).toUpperCase(),
+                    reviewSortLabel(l10n, sort).toUpperCase(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: ref.localizedStyle(AgoraTokens.eyebrow10).copyWith(
@@ -258,14 +268,14 @@ class _SortBar extends ConsumerWidget {
                   ),
           ),
           const SizedBox(width: AgoraTokens.s10),
-          _SortMenu(storeId: storeId, sort: sort),
+          ReviewSortMenu(storeId: storeId, sort: sort),
         ],
       ),
     );
   }
 }
 
-String _sortLabel(AppLocalizations l10n, String sort) {
+String reviewSortLabel(AppLocalizations l10n, String sort) {
   switch (sort) {
     case 'newest':
       return l10n.newest;
@@ -280,11 +290,11 @@ String _sortLabel(AppLocalizations l10n, String sort) {
 /// The sort control. The chevron is a disclosure glyph on a vertical axis, so
 /// it does not mirror; the menu itself opens from the trailing edge in both
 /// directions because it is anchored to a directional widget.
-class _SortMenu extends ConsumerWidget {
+class ReviewSortMenu extends ConsumerWidget {
   final String storeId;
   final String sort;
 
-  const _SortMenu({required this.storeId, required this.sort});
+  const ReviewSortMenu({super.key, required this.storeId, required this.sort});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -302,7 +312,7 @@ class _SortMenu extends ConsumerWidget {
           PopupMenuItem<String>(
             value: option,
             child: Text(
-              _sortLabel(l10n, option),
+              reviewSortLabel(l10n, option),
               style: ref.localizedStyle(AgoraTokens.label13),
             ),
           ),
@@ -335,7 +345,7 @@ class _SortMenu extends ConsumerWidget {
           children: <Widget>[
             Flexible(
               child: Text(
-                _sortLabel(l10n, sort),
+                reviewSortLabel(l10n, sort),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: ref.localizedStyle(AgoraTokens.label12).copyWith(
@@ -409,11 +419,15 @@ class _FilterPill extends ConsumerWidget {
 }
 
 /// A star filter that matches nothing. The store has reviews — just not these.
-class _EmptyFilterState extends ConsumerWidget {
+class ReviewsEmptyFilterState extends ConsumerWidget {
   final String storeId;
   final int? star;
 
-  const _EmptyFilterState({required this.storeId, required this.star});
+  const ReviewsEmptyFilterState({
+    super.key,
+    required this.storeId,
+    required this.star,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -457,11 +471,15 @@ class _EmptyFilterState extends ConsumerWidget {
 }
 
 /// The list could not be loaded. One state, with a way to try again.
-class _ListMessage extends ConsumerWidget {
+class ReviewsListMessage extends ConsumerWidget {
   final String message;
   final VoidCallback onRetry;
 
-  const _ListMessage({required this.message, required this.onRetry});
+  const ReviewsListMessage({
+    super.key,
+    required this.message,
+    required this.onRetry,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

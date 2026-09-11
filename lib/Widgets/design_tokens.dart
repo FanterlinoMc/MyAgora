@@ -46,6 +46,21 @@ class AgoraTokens {
   /// three-tile stat row fit across it without wrapping.
   static const double webSideColumn376 = 376;
 
+  /// Added for screen 4g: "Overview column 396 w". Like [webSideColumn376] it
+  /// sits inside the side-column band and is named rather than derived; it is
+  /// the width at which the breakdown bars keep a useful length beside their
+  /// star and count columns at the 52px average's scale.
+  static const double webSideColumn396 = 396;
+
+  /// Added for screen 4g: the widest a column of running prose may grow on
+  /// web. 4g asks for the review list "at real prose width" — wide enough that
+  /// two or three sentences read as a paragraph, not so wide the eye loses the
+  /// line. At 1440 the spine would hand the list 952; capped here, a card's
+  /// text measure is 680 (720 less 20 + 20 padding), about 95 characters of
+  /// 13.5px body. Screen-agnostic: any web column of user-written text (4b's
+  /// store profile reviews, a post caption) should cap at this.
+  static const double webReadingColumnMax = 720;
+
   /// Added for screen 3b: "Filter rail 264 w with 1px divider". Deliberately
   /// narrower than [webSideColumnMin] — that band is for a *panel* of content
   /// beside the spine (3a's decision column), and this is a column of
