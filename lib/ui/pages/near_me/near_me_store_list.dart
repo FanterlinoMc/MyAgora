@@ -167,6 +167,29 @@ class NearMeStoreRow extends StatelessWidget {
   }
 }
 
+/// "Coffee · 350 m · Sat–Thu 9:00–22:00".
+///
+/// The place stands in for the distance when there is no location signal,
+/// so the line always carries three useful facts rather than going short.
+/// The hours segment is the owner's own string, verbatim — see
+/// [NearMeStore.hoursLabel]. Shared with the desktop rail and floating card
+/// (spec 4e), so the two compositions cannot describe a store differently.
+String nearMeMetaLine(
+  BuildContext context,
+  AppLocalizations l10n,
+  NearMeStore store,
+) {
+  final distanceKm = store.distanceKm;
+  return <String>[
+    if (store.primaryCategory.isNotEmpty) store.primaryCategory,
+    if (distanceKm != null)
+      l10n.rankedKmAway(localeDistance(context, distanceKm))
+    else if (store.place.isNotEmpty)
+      store.place,
+    if (store.hoursLabel != null) store.hoursLabel!,
+  ].join(' · ');
+}
+
 class _Details extends StatelessWidget {
   final NearMeStore store;
   final bool isLeader;
@@ -178,28 +201,10 @@ class _Details extends StatelessWidget {
     required this.l10n,
   });
 
-  /// "Coffee · 350 m · Sat–Thu 9:00–22:00".
-  ///
-  /// The place stands in for the distance when there is no location signal,
-  /// so the line always carries three useful facts rather than going short.
-  /// The hours segment is the owner's own string, verbatim — see
-  /// [NearMeStore.hoursLabel].
-  String _meta(BuildContext context, AppLocalizations l10n) {
-    final distanceKm = store.distanceKm;
-    return <String>[
-      if (store.primaryCategory.isNotEmpty) store.primaryCategory,
-      if (distanceKm != null)
-        l10n.rankedKmAway(localeDistance(context, distanceKm))
-      else if (store.place.isNotEmpty)
-        store.place,
-      if (store.hoursLabel != null) store.hoursLabel!,
-    ].join(' · ');
-  }
-
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final meta = _meta(context, l10n);
+    final meta = nearMeMetaLine(context, l10n, store);
     final atFullStrength = ratingIsAtFullStrength(store.reviewCount);
 
     return Column(
@@ -221,7 +226,7 @@ class _Details extends StatelessWidget {
             // Unranked stores get no badge at all — not a blank one.
             if (store.rank != null) ...<Widget>[
               const SizedBox(width: 6),
-              _RankBadge(rank: store.rank!, isLeader: isLeader),
+              NearMeRankBadge(rank: store.rank!, isLeader: isLeader),
             ],
           ],
         ),
@@ -257,11 +262,16 @@ class _Details extends StatelessWidget {
 
 /// The row's echo of the map pin: filled for the leader, outlined for
 /// everyone else, at the same paddings and radii the pins are painted with.
-class _RankBadge extends StatelessWidget {
+/// Public so the desktop rail and floating card (spec 4e) wear the same plate.
+class NearMeRankBadge extends StatelessWidget {
   final int rank;
   final bool isLeader;
 
-  const _RankBadge({required this.rank, required this.isLeader});
+  const NearMeRankBadge({
+    super.key,
+    required this.rank,
+    required this.isLeader,
+  });
 
   @override
   Widget build(BuildContext context) {

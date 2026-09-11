@@ -44,6 +44,7 @@ import 'near_me/near_me_controller.dart';
 import 'near_me/near_me_data.dart';
 import 'near_me/near_me_rank_pin.dart';
 import 'near_me/near_me_store_list.dart';
+import 'near_me/web/near_me_desktop_layout.dart';
 
 class NearMePage extends ConsumerStatefulWidget {
   const NearMePage({super.key});
@@ -81,6 +82,12 @@ class _NearMePageState extends ConsumerState<NearMePage>
   /// it themselves.
   bool _cameraPlaced = false;
   bool _cameraScheduled = false;
+
+  /// Which composition the last frame used — 1e below
+  /// `AgoraTokens.webBreakpoint`, 4e at or above it — or null before the
+  /// first frame. The map widget changes parent when this flips, so the
+  /// platform view is rebuilt and the old controller must not be driven.
+  bool? _wasDesktop;
 
   @override
   void initState() {
@@ -282,51 +289,136 @@ class _NearMePageState extends ConsumerState<NearMePage>
 
     _placeCamera(mapped, user);
 
+    final Widget mapLayer = mapped.isEmpty
+        ? _MapAbsent(
+            message: storesAsync.isLoading && all.isEmpty
+                ? null
+                : l10n.nearMeNoMappedStores,
+          )
+        : _buildMap(mapped, leader, user);
+
+    void onTapStore(NearMeStore store) {
+      ref.read(nearMeProvider.notifier).selectStore(store.id);
+      _flyTo(store);
+    }
+
+    void onRetry() {
+      ref.invalidate(rankingStreamProvider(category));
+      ref.invalidate(browsingStoresProvider(category));
+    }
+
     return Scaffold(
       backgroundColor: colorScheme.surface,
-      body: Stack(
-        children: <Widget>[
-          Positioned.fill(
-            child: mapped.isEmpty
-                ? _MapAbsent(
-                    message: storesAsync.isLoading && all.isEmpty
-                        ? null
-                        : l10n.nearMeNoMappedStores,
-                  )
-                : _buildMap(mapped, leader, user),
-          ),
-          _FloatLayer(
-            searchController: _searchController,
-            onUseCurrentLocation: _useCurrentLocation,
-            isLocating: delivery.isLoading,
-          ),
-          // Filled rather than left to the Stack's loose constraints: the
-          // sheet sizes itself as a fraction of the height it is given, and a
-          // loose box would hand it the wrong one.
-          Positioned.fill(
-            child: _Sheet(
+      // Screen 4e is this page at desktop width: the same state, the same
+      // map, a different composition. Decided on the constraints this page is
+      // actually given rather than on the window, and at the shared 900
+      // breakpoint. Everything in the `Stack` below is 1e, reached unchanged
+      // below 900.
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final desktop = constraints.maxWidth >= AgoraTokens.webBreakpoint;
+          _noteComposition(desktop);
+
+          if (desktop) {
+            return NearMeDesktopLayout(
+              mapLayer: mapLayer,
+              hasMap: mapped.isNotEmpty,
+              searchController: _searchController,
               storesAsync: storesAsync,
               stores: visible,
               selectedStoreId: state.selectedStoreId,
               leaderStoreId: leader?.id,
               hasLocationSignal: hasLocationSignal,
-              hasLeader: leader != null,
-              initialSize: _sheetInitial,
-              minSize: _sheetMin,
-              maxSize: _sheetMax,
-              onTapStore: (store) {
-                ref.read(nearMeProvider.notifier).selectStore(store.id);
-                _flyTo(store);
-              },
+              isLocating: delivery.isLoading,
+              onTapStore: onTapStore,
+              onClearSelection: () =>
+                  ref.read(nearMeProvider.notifier).selectStore(null),
               onUseCurrentLocation: _useCurrentLocation,
-              onRetry: () {
-                ref.invalidate(rankingStreamProvider(category));
-                ref.invalidate(browsingStoresProvider(category));
-              },
-            ),
-          ),
-        ],
+              onRetry: onRetry,
+              onZoomIn: () => _withMap(
+                (map) => map.animateCamera(CameraUpdate.zoomIn()),
+              ),
+              onZoomOut: () => _withMap(
+                (map) => map.animateCamera(CameraUpdate.zoomOut()),
+              ),
+            );
+          }
+
+          return _buildMobile(
+            mapLayer: mapLayer,
+            storesAsync: storesAsync,
+            visible: visible,
+            state: state,
+            leader: leader,
+            hasLocationSignal: hasLocationSignal,
+            isLocating: delivery.isLoading,
+            onTapStore: onTapStore,
+            onRetry: onRetry,
+          );
+        },
       ),
+    );
+  }
+
+  /// Records which composition this frame uses, and on a flip releases the
+  /// map controller.
+  ///
+  /// The `GoogleMap` changes parent between the two compositions, so Flutter
+  /// builds it a new platform view and `onMapCreated` hands over a new
+  /// controller. Until then the old one must not be driven, and the camera
+  /// is allowed to place itself again so the new view frames the stores
+  /// rather than sitting wherever `initialCameraPosition` put it. Fields only,
+  /// no `setState`: this runs during layout, and `onMapCreated` rebuilds.
+  void _noteComposition(bool desktop) {
+    final was = _wasDesktop;
+    _wasDesktop = desktop;
+    if (was == null || was == desktop) return;
+    _mapController = null;
+    _mapDisposed = true;
+    _cameraPlaced = false;
+  }
+
+  /// Screen 1e, exactly as it shipped: the map is the page and the ranked
+  /// list is a sheet over it.
+  Widget _buildMobile({
+    required Widget mapLayer,
+    required AsyncValue<List<NearMeStore>> storesAsync,
+    required List<NearMeStore> visible,
+    required NearMeState state,
+    required NearMeStore? leader,
+    required bool hasLocationSignal,
+    required bool isLocating,
+    required ValueChanged<NearMeStore> onTapStore,
+    required VoidCallback onRetry,
+  }) {
+    return Stack(
+      children: <Widget>[
+        Positioned.fill(child: mapLayer),
+        _FloatLayer(
+          searchController: _searchController,
+          onUseCurrentLocation: _useCurrentLocation,
+          isLocating: isLocating,
+        ),
+        // Filled rather than left to the Stack's loose constraints: the
+        // sheet sizes itself as a fraction of the height it is given, and a
+        // loose box would hand it the wrong one.
+        Positioned.fill(
+          child: _Sheet(
+            storesAsync: storesAsync,
+            stores: visible,
+            selectedStoreId: state.selectedStoreId,
+            leaderStoreId: leader?.id,
+            hasLocationSignal: hasLocationSignal,
+            hasLeader: leader != null,
+            initialSize: _sheetInitial,
+            minSize: _sheetMin,
+            maxSize: _sheetMax,
+            onTapStore: onTapStore,
+            onUseCurrentLocation: _useCurrentLocation,
+            onRetry: onRetry,
+          ),
+        ),
+      ],
     );
   }
 
