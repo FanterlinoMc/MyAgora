@@ -208,24 +208,63 @@ once the API is on.
 
 ---
 
-## Redesign progress — 20 of 26 screens
+## Redesign progress — 25 of 26 screens built
 
-**Merged and deployed** (last deploy 2026-09-11 from `39be7e0e`):
+**Deployed** (last deploy 2026-09-11 from `39be7e0e`):
 mobile 1a Ranked · 1c Search · 1d Product detail · 1e Near me · 2a Feed ·
 2b Store profile · 2c Reviews · 2d Write a review · 2e Cart & checkout ·
 2f Orders · 2g You · 2h Business dashboard · 2i Role selection; desktop
 3a Ranked · 3b Search · 3c Business dashboard · 4d Feed · 4g Store reviews ·
 4h Role selection.
 
-**Remaining:**
+**Built and committed, NOT deployed:** the web-geocoding / checkout-label fix
+(`be4b7d75`) and desktop 4a Product detail · 4b Store profile · 4c Checkout ·
+4e Near me · 4f Account/orders (`ba82a59b`…`6bc8046f`). Full analyze at
+baseline (0/0/69) after all five. **The dart2js web build has not compiled
+`lib/services/geocoding/address_geocoder_web.dart` yet** — watch that step
+first on the next build.
 
-- **The web screens** 4a Product detail, 4b Store profile, 4c Checkout,
-  4e Near me, 4f Account/orders. 4b should reuse `lib/ui/reviews/review_aggregates.dart`
-  and `AgoraTokens.webReadingColumnMax`, both built by 4g for it. 4c must
-  keep 2e's fee semantics and its goods-only disclosure.
-- **1b** — an alternative Ranked treatment. 1a already ships that surface, so
-  this is a product decision about whether it is wanted at all, not a build
-  task. Nobody has made that call.
+**Remaining:** only **1b** — an alternative Ranked treatment. 1a already ships
+that surface, so this is a product decision about whether it is wanted at all,
+not a build task. Nobody has made that call.
+
+The 4a–4f batch was built by five **in-process subagents in one working tree**
+(no DevSwarm workspaces, no worktrees): Edit-only on the shared l10n and token
+files, no analyze/build/commit by the agents, the parent type-checking each
+screen as it reported and committing once at the end. It worked cleanly — one
+type error across five screens — and is the pattern to reuse.
+
+### Found by the 4a–4f batch, not fixed
+
+- **🔒 Every user's name and phone are world-readable.**
+  `20260314_init_schema.sql:475` creates `users_select_all ON public.users FOR
+  SELECT USING (true)` and nothing replaces it; checkout saves name and phone
+  to `users`. A privacy problem, not a UI one — needs a policy change the user
+  should approve.
+- **Order status never advances past "confirmed".** Checkout inserts pending and
+  confirms in the same transaction; no marketplace screen writes
+  `out_for_delivery` or `delivered` (only the coffee-shop POS). Every delivery
+  track on 2f and 4f sits at "Placed". Who owns delivery status is a product
+  decision (`deliveries.driver_id` exists).
+- **`/OrderDetail`** (store side, still opened by 3c's queue) is English-only
+  and adds a hard-coded `deliveryFee = 0.0`, printing goods as "Total Amount".
+- **2f's receipt sheet** prints `total_price` as "Total" with no goods-only
+  note (one line in `orders_sections.dart`).
+- **`_enrichOrders`** writes English placeholders ('Store unavailable',
+  'Product not available') into order rows, which 2f and 4f show as names.
+- **`order_repository.dart`** returns hard-coded English failure messages that
+  `_placeOrder` shows before its localised fallback.
+- **`l10n.error` has no English entry** — 1d's share-failure snackbar is blank
+  in English.
+- **Two location stores:** checkout reads `deliveryFeeProvider`; Near me, the
+  boards, store profile and product detail read `deliveryFeeNotifierProvider`
+  (`helpers/change_notifiiers.dart:211`). A location granted on one is not seen
+  by the other.
+- Category names are English-only (Arabic chips read "Coffee Shops 6").
+- No route opens the web shell's Ranked tab; the shell starts on Feed.
+- `stock_count` defaults to 0 and the product form never writes it, so "sold
+  out" and "never recorded" are indistinguishable — screens show low-stock
+  badges only, never out-of-stock.
 
 ### Two open decisions nobody has actually made
 
