@@ -32,6 +32,7 @@ import '../../../helpers/streams_providers.dart';
 import '../../../l10n/app_localizations.dart';
 import 'orders_data.dart';
 import 'orders_sections.dart';
+import 'web/account_desktop_page.dart';
 
 /// Spec 2f: the segmented switcher is the system control — "34 h buttons in a
 /// 3px tray, r8 in r11" (spec page 3).
@@ -50,8 +51,33 @@ class _UserOrdersState extends ConsumerState<UserOrders> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    // Above the web breakpoint this route is screen 4f: the account rail with
+    // Orders open beside it, and 2f's back button because nothing sits above
+    // it here (`web/account_desktop_page.dart`). Below it, 2f unchanged.
+    //
+    // The mobile tree is described here, in `build`, and only *chosen* inside
+    // the layout callback: every `ref.watch` / `ref.l` it makes must run while
+    // this element is building, not later during layout, when its
+    // subscriptions have already been settled. A widget description is cheap;
+    // nothing below is laid out unless it is returned.
     final ordersState = ref.watch(getUserOrders);
+    final mobile = _buildMobile(context, ordersState);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= AgoraTokens.webBreakpoint) {
+          return const AccountDesktopPage(showBack: true);
+        }
+        return mobile;
+      },
+    );
+  }
+
+  Widget _buildMobile(
+    BuildContext context,
+    AsyncValue<QuerySnapshot<Map<String, dynamic>>> ordersState,
+  ) {
+    final theme = Theme.of(context);
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,

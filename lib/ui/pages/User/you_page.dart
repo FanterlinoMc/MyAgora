@@ -39,6 +39,7 @@ import '../../../providers/auth_user_state.dart';
 import '../../../providers/language_provider.dart';
 import '../../../providers/onboarding_providers.dart';
 import '../../../providers/theme_provider.dart';
+import 'web/account_desktop_page.dart';
 import 'you_data.dart';
 import 'you_sections.dart';
 
@@ -89,8 +90,19 @@ class YouPage extends ConsumerWidget {
 
       case AppOnboardingStep.completedStoreOwner:
       case AppOnboardingStep.completedCustomer:
-        return _YouBody(
-          isStoreOwner: onboarding == AppOnboardingStep.completedStoreOwner,
+        // Above the web breakpoint the account becomes screen 4f's shell — a
+        // rail with Orders open beside it (`web/account_desktop_page.dart`).
+        // Constraints, not MediaQuery: this page is also a tab inside the web
+        // shell, and the width it is given is what decides.
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth >= AgoraTokens.webBreakpoint) {
+              return const AccountDesktopPage();
+            }
+            return _YouBody(
+              isStoreOwner: onboarding == AppOnboardingStep.completedStoreOwner,
+            );
+          },
         );
     }
   }
