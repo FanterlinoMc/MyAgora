@@ -221,6 +221,11 @@ bool isPublicAppPath(String path) {
   return path == '/' ||
       path == '/NaviBar' ||
       path == '/SearchScreen' ||
+      // The ranking board. Public for the same reason `/` and `/SearchScreen`
+      // are: it is the product's front page, browsable without an account, and
+      // 4d's "Open the board" link would otherwise bounce a signed-out reader
+      // to sign-in from a feed they were already reading.
+      path == '/Ranked' ||
       path == '/Privacy' ||
       path == '/DetaliPage' ||
       path == '/NotificationTest' ||

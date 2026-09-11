@@ -39,8 +39,13 @@ class FeedIconButton extends StatelessWidget {
             height: AgoraTokens.iconButton34,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AgoraTokens.r10),
+              // `hairlineOn`, not the bare `hairline` this carried while it
+              // lived in the mobile header: that constant is the navy-surface
+              // rule, and over a light themed page it computes to roughly
+              // 1.05:1 — the button loses its outline entirely and reads as a
+              // floating glyph. Both of its homes are themed page surfaces.
               border: Border.all(
-                color: AgoraTokens.hairline,
+                color: AgoraTokens.hairlineOn(context),
                 width: AgoraTokens.hairlineWidth,
               ),
             ),

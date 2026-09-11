@@ -231,8 +231,15 @@ class _RailNavItem extends ConsumerWidget {
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(AgoraTokens.r11),
+              // The themed rule, matching the panels beside it. The bare
+              // `hairlineStrong` is drawn for a navy surface and vanishes over
+              // a light page — survivable on the mobile tab chip, which also
+              // has a fill, but this rail should not be the one place in the
+              // composition whose rule disappears in light.
               border: Border.all(
-                color: selected ? AgoraTokens.hairlineStrong : Colors.transparent,
+                color: selected
+                    ? AgoraTokens.hairlineOn(context)
+                    : Colors.transparent,
                 width: AgoraTokens.hairlineWidth,
               ),
             ),
@@ -612,10 +619,19 @@ class _NewStoresPanel extends ConsumerWidget {
     // Filtered here rather than in the query, so following a store from this
     // panel does not re-run it.
     final followed = ref.watch(followedStoreIdsProvider);
+    final viewerId =
+        ref.watch(storeFollowsProvider.select((s) => s.userId ?? ''));
 
     final stores = storesAsync.maybeWhen(
       data: (all) => all
           .where((store) => !followed.contains(store.id))
+          // Never offer a store owner their own shop with a Follow chip on it.
+          // `stores.owner_id` is TEXT and may still hold a legacy Firebase UID
+          // where the follow row's `user_id` is a `users.id` UUID, so this can
+          // miss on an old store — it degrades to showing the row, which is
+          // what it did before, rather than hiding the wrong one.
+          .where((store) =>
+              viewerId.isEmpty || store.ownerId.trim() != viewerId)
           .take(4)
           .toList(growable: false),
       orElse: () => const <StoreModel>[],
