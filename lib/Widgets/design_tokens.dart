@@ -123,6 +123,14 @@ class AgoraTokens {
   /// uses the [ink] roles, whose contrast is measured against dark.
   static const Color onboardingCanvas = Color(0xFF020817);
 
+  /// Added for screen 4h: the desktop value panel is "520 w #04101F", one
+  /// step lighter than [onboardingCanvas] so the half of the window that
+  /// argues for the product reads as its own field beside the form. Fixed in
+  /// both themes for the same first-run reason. Measured on it: [ink] about
+  /// 16:1, [inkMuted] 7.3:1, and [accent] 8.6:1 — accent text is legible
+  /// here, unlike on a light page.
+  static const Color onboardingPanel = Color(0xFF04101F);
+
   /// Text/icon colour to place ON [accent].
   ///
   /// White on #4FB8F0 measures 2.22:1 — far below the 4.5:1 body-text bar
@@ -300,6 +308,12 @@ class AgoraTokens {
   /// Added for screen 2i: the 22px selection check badge on a role card.
   static const double checkBadge22 = 22;
 
+  /// Added for screen 4h: on desktop the role card's icon box is "50 r15".
+  /// Same number as [logoTile50] and deliberately not that one — a logo tile
+  /// carries a store's mark, this carries a role glyph, and the two move
+  /// independently. The desktop step of [iconBox44].
+  static const double iconBox50 = 50;
+
   static const double avatar32 = 32;
   static const double avatar34 = 34;
   static const double avatar38 = 38;
@@ -469,6 +483,11 @@ class AgoraTokens {
   /// rather than fluid — it is a step counter, not a loading bar, and a rail
   /// that spans the page reads as progress through a download.
   static const double onboardingRailWidth = 100;
+
+  /// Added for screen 4h: the same rail on desktop is "120×5". Still fixed,
+  /// for the reason above; it grows with the type around it, not with the
+  /// window.
+  static const double onboardingRailWidthWeb = 120;
 
   /// List row vertical padding, on top of a 1px rule (spec page 3).
   static const double listRowPadMin = 11;
