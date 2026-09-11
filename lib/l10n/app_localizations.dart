@@ -790,6 +790,12 @@ class AppLocalizations {
       'nearMeLeaderLegend': 'The filled pin leads the ranking',
       'nearMeNoDistances': 'Turn on location to see distances',
       'nearMeNoMappedStores': 'No store here has map coordinates yet',
+      // Screen 4e — Near me, desktop.
+      'nearMeSortBestRanked': 'Best ranked',
+      'nearMeOpenStore': 'Open store',
+      'nearMeDirections': 'Directions',
+      'nearMeZoomIn': 'Zoom in',
+      'nearMeZoomOut': 'Zoom out',
       // Screen 2i — onboarding, role selection.
       'roleWhichSideTitle': 'Which side of the market are you on?',
       'roleSwitchLaterBody':
@@ -850,11 +856,18 @@ class AppLocalizations {
       'storeProfileMissingTitle': 'This store is not available',
       'storeProfileMissingBody':
           'The link may be out of date, or the store may have been removed.',
+      // Screen 4b — Store profile, desktop.
+      'storeChatWithStore': 'Chat with the store',
+      'storeAllCategories': 'All categories',
+      'storeScoreTileLabel': 'score',
       // Screen 1d — Product detail (media, price, store standing, CTA dock).
       'productReviewsTile': 'Reviews',
       'productFromYou': 'From you',
       'productStoreCityTile': 'Store city',
       'productBuyNow': 'Buy now',
+      // Screen 4a — product detail, desktop.
+      'productMoreFromStore': 'More from this store',
+      'productAllProductsCount': 'All {count} products',
       'productInStock': 'In stock',
       'productInStorePickup': 'In-store pickup',
       'productNoDescription':
@@ -1013,6 +1026,20 @@ class AppLocalizations {
           'Your cart could not be loaded. Try again — nothing has been ordered.',
       'checkoutOrderPlacedBody': 'Order {number} is with the store.',
       'checkoutOrderPlacedBodyNoNumber': 'Your order is with the store.',
+      // ── Screen 4c, Checkout on desktop ────────────────────────────────
+      // `orderSummary` shipped with an Arabic entry and a getter and no
+      // English one, so it rendered '' to English readers; 4c uses it.
+      'orderSummary': 'Order summary',
+      'checkoutDesktopHeading': '{items} from {store}',
+      'checkoutSplitAllDelivery':
+          'All for delivery. The fee is priced by distance from the store to your address.',
+      'checkoutSplitAllPickup':
+          'All for in-store pickup, so no delivery fee applies.',
+      'checkoutSplitMixed':
+          '{delivery} for delivery and {pickup} for in-store pickup. They go to the store as one delivery order to your address, with one delivery fee.',
+      'checkoutSubtotalItems': 'Subtotal, {items}',
+      'checkoutPlacedNote':
+          'When the order goes through, you see its number here and the store sees the order in its dashboard.',
       // ── Screen 2f, Orders ─────────────────────────────────────────────
       'ordersTabActive': 'Active',
       'ordersTabCompleted': 'Completed',
@@ -1032,6 +1059,9 @@ class AppLocalizations {
       'ordersReferenceLabel': 'Order reference',
       'ordersPaymentLabel': 'Payment',
       'ordersNoTimelineForCancelled': 'This order was cancelled.',
+      // Screen 4f — Account, desktop. Under the rail's Business switch.
+      'accountBusinessCaption':
+          "Your store's rank, orders and reviews are on the other side.",
       // Screen 2h — Business dashboard. The score formula as a growth tool.
       'dashboardModeEyebrow': 'Business mode',
       'dashboardSwitchToShopping': 'Switch to shopping',
@@ -1920,6 +1950,12 @@ class AppLocalizations {
       'nearMeLeaderLegend': 'الدبوس الممتلئ يتصدر الترتيب',
       'nearMeNoDistances': 'فعّل الموقع لعرض المسافات',
       'nearMeNoMappedStores': 'لا يوجد متجر هنا له إحداثيات على الخريطة بعد',
+      // Screen 4e — Near me, desktop.
+      'nearMeSortBestRanked': 'الأعلى ترتيبًا',
+      'nearMeOpenStore': 'افتح المتجر',
+      'nearMeDirections': 'الاتجاهات',
+      'nearMeZoomIn': 'تكبير',
+      'nearMeZoomOut': 'تصغير',
       // Screen 2i — onboarding, role selection.
       'roleWhichSideTitle': 'في أي جانب من السوق أنت؟',
       'roleSwitchLaterBody':
@@ -2019,11 +2055,18 @@ class AppLocalizations {
       'searchAllResultsHeading': 'كل النتائج',
       'storeProfileMissingTitle': 'هذا المتجر غير متاح',
       'storeProfileMissingBody': 'قد يكون الرابط قديماً، أو تمت إزالة المتجر.',
+      // شاشة 4b — ملف المتجر، سطح المكتب.
+      'storeChatWithStore': 'تحدث مع المتجر',
+      'storeAllCategories': 'كل الفئات',
+      'storeScoreTileLabel': 'التقييم',
       // شاشة 1d — تفاصيل المنتج (الصورة، السعر، ترتيب المتجر، شريط الإجراءات).
       'productReviewsTile': 'المراجعات',
       'productFromYou': 'من موقعك',
       'productStoreCityTile': 'مدينة المتجر',
       'productBuyNow': 'اشترِ الآن',
+      // Screen 4a — product detail, desktop.
+      'productMoreFromStore': 'المزيد من هذا المتجر',
+      'productAllProductsCount': 'كل المنتجات ({count})',
       'productInStock': 'متوفر',
       'productInStorePickup': 'استلام من المتجر',
       'productNoDescription': 'لم يكتب المتجر وصفاً لهذا المنتج بعد.',
@@ -2108,6 +2151,17 @@ class AppLocalizations {
           'تعذّر تحميل سلتك. أعد المحاولة — لم يتم طلب أي شيء.',
       'checkoutOrderPlacedBody': 'الطلب {number} وصل إلى المتجر.',
       'checkoutOrderPlacedBodyNoNumber': 'وصل طلبك إلى المتجر.',
+      // ── Screen 4c, Checkout on desktop ────────────────────────────────
+      'checkoutDesktopHeading': '{items} من {store}',
+      'checkoutSplitAllDelivery':
+          'كلها للتوصيل. تُحتسب الرسوم حسب المسافة من المتجر إلى عنوانك.',
+      'checkoutSplitAllPickup':
+          'كلها للاستلام من المتجر، لذا لا توجد رسوم توصيل.',
+      'checkoutSplitMixed':
+          '{delivery} للتوصيل و{pickup} للاستلام من المتجر. تصل إلى المتجر كطلب توصيل واحد إلى عنوانك، برسوم توصيل واحدة.',
+      'checkoutSubtotalItems': 'المجموع الفرعي، {items}',
+      'checkoutPlacedNote':
+          'عند تأكيد الطلب يظهر لك رقمه هنا، ويظهر الطلب في لوحة تحكم المتجر.',
       // ── Screen 2f, Orders ─────────────────────────────────────────────
       'ordersTabActive': 'نشطة',
       'ordersTabCompleted': 'مكتملة',
@@ -2126,6 +2180,8 @@ class AppLocalizations {
       'ordersReferenceLabel': 'رقم الطلب',
       'ordersPaymentLabel': 'الدفع',
       'ordersNoTimelineForCancelled': 'تم إلغاء هذا الطلب.',
+      // الشاشة 4f — الحساب على سطح المكتب.
+      'accountBusinessCaption': 'ترتيب متجرك وطلباته ومراجعاته على الجانب الآخر.',
       // الشاشة 2h — لوحة تحكم المتجر.
       'dashboardModeEyebrow': 'وضع الأعمال',
       'dashboardSwitchToShopping': 'العودة إلى التسوق',
@@ -3208,6 +3264,13 @@ class AppLocalizations {
   String get nearMeNoDistances => _translate('nearMeNoDistances');
   String get nearMeNoMappedStores => _translate('nearMeNoMappedStores');
 
+  // Screen 4e — Near me, desktop.
+  String get nearMeSortBestRanked => _translate('nearMeSortBestRanked');
+  String get nearMeOpenStore => _translate('nearMeOpenStore');
+  String get nearMeDirections => _translate('nearMeDirections');
+  String get nearMeZoomIn => _translate('nearMeZoomIn');
+  String get nearMeZoomOut => _translate('nearMeZoomOut');
+
   String nearMeStoreCount(int count, String formattedCount) {
     if (count == 1) return _translate('nearMeStoreCountOne');
     return _translate('nearMeStoreCountOther')
@@ -3227,6 +3290,11 @@ class AppLocalizations {
   String get storeChatUnavailable => _translate('storeChatUnavailable');
   String get storeProfileMissingTitle => _translate('storeProfileMissingTitle');
   String get storeProfileMissingBody => _translate('storeProfileMissingBody');
+
+  // Screen 4b — Store profile, desktop.
+  String get storeChatWithStore => _translate('storeChatWithStore');
+  String get storeAllCategories => _translate('storeAllCategories');
+  String get storeScoreTileLabel => _translate('storeScoreTileLabel');
 
   // Screen 1c — Search (products and stores, never mixed).
   String get searchSplitHint => _translate('searchSplitHint');
@@ -3323,6 +3391,17 @@ class AppLocalizations {
   String get productFromYou => _translate('productFromYou');
   String get productStoreCityTile => _translate('productStoreCityTile');
   String get productBuyNow => _translate('productBuyNow');
+
+  // Screen 4a — product detail, desktop.
+  String get productMoreFromStore => _translate('productMoreFromStore');
+
+  /// "All 34 products". The Arabic puts the count in brackets after the noun,
+  /// which sidesteps the dual and the 3–10 plural rather than getting either
+  /// wrong. The link only renders with two or more products, so there is no
+  /// singular case.
+  String productAllProductsCount(String formattedCount) =>
+      _translate('productAllProductsCount')
+          .replaceAll('{count}', formattedCount);
   String get productInStock => _translate('productInStock');
   String get productInStorePickup => _translate('productInStorePickup');
   String get productNoDescription => _translate('productNoDescription');
@@ -3510,6 +3589,9 @@ class AppLocalizations {
   String get ordersNoTimelineForCancelled =>
       _translate('ordersNoTimelineForCancelled');
 
+  // ── Screen 4f, Account on desktop ──────────────────────────────────────
+  String get accountBusinessCaption => _translate('accountBusinessCaption');
+
   /// "2 items" under a store's name on an order card.
   ///
   /// No zero form: an order with no items is not an order, and the card drops
@@ -3634,6 +3716,31 @@ class AppLocalizations {
   String checkoutOrderPlacedBody(String orderNumber) =>
       _translate('checkoutOrderPlacedBody')
           .replaceAll('{number}', orderNumber);
+
+  // ── Screen 4c — Checkout on desktop ───────────────────────────────────────
+
+  /// "2 items from Store name". [items] is an already-formed
+  /// [checkoutItemCount]. One store, because `marketplace_checkout` refuses a
+  /// cart spanning two — the spec's "two stores" heading cannot occur.
+  String checkoutDesktopHeading(String items, String store) =>
+      _translate('checkoutDesktopHeading')
+          .replaceAll('{items}', items)
+          .replaceAll('{store}', store);
+
+  String get checkoutSplitAllDelivery => _translate('checkoutSplitAllDelivery');
+  String get checkoutSplitAllPickup => _translate('checkoutSplitAllPickup');
+
+  /// [delivery] and [pickup] are already-formed [checkoutItemCount]s.
+  String checkoutSplitMixed(String delivery, String pickup) =>
+      _translate('checkoutSplitMixed')
+          .replaceAll('{delivery}', delivery)
+          .replaceAll('{pickup}', pickup);
+
+  /// "Subtotal, 2 items". [items] is an already-formed [checkoutItemCount].
+  String checkoutSubtotalItems(String items) =>
+      _translate('checkoutSubtotalItems').replaceAll('{items}', items);
+
+  String get checkoutPlacedNote => _translate('checkoutPlacedNote');
   // ── Screen 2c — Reviews ───────────────────────────────────────────────────
 
   String get reviewHelpfulAction => _translate('reviewHelpfulAction');

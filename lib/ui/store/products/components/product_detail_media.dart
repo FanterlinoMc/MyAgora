@@ -26,7 +26,31 @@ import 'product_detail_data.dart';
 class ProductDetailMedia extends ConsumerWidget {
   final ProductModel product;
 
-  const ProductDetailMedia({super.key, required this.product});
+  /// Null is screen 1d: the full-bleed 330 plus the status-bar inset. Screen
+  /// 4a passes its own hero height, and the media then sits *on* the page
+  /// rather than under the status bar, so no inset is added to the height or
+  /// to the buttons — 900 also catches tablet landscape, where that inset is
+  /// not zero and would otherwise push the buttons down a framed hero.
+  final double? height;
+
+  /// Screen 1d draws a back button on the media; screen 4a carries back in
+  /// its breadcrumb row instead.
+  final bool showBack;
+
+  /// "overlay buttons 36 circle" on 1d, "38 circle" on 4a.
+  final double buttonSize;
+
+  /// How far the buttons and the discount badge sit from the media's edges.
+  final double overlayInset;
+
+  const ProductDetailMedia({
+    super.key,
+    required this.product,
+    this.height,
+    this.showBack = true,
+    this.buttonSize = AgoraTokens.overlayButton36,
+    this.overlayInset = AgoraTokens.mobilePageInset,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -36,10 +60,13 @@ class ProductDetailMedia extends ConsumerWidget {
     // The media runs under the status bar; the buttons on it are what has to
     // clear the notch, so the inset is added to the height rather than padding
     // the photograph away from the top of the page.
-    final topInset = MediaQuery.paddingOf(context).top;
+    final fullBleed = height == null;
+    final topInset = fullBleed ? MediaQuery.paddingOf(context).top : 0.0;
+    final buttonTop =
+        fullBleed ? topInset + AgoraTokens.s10 : overlayInset;
 
     return SizedBox(
-      height: AgoraTokens.productDetailMedia + topInset,
+      height: height ?? AgoraTokens.productDetailMedia + topInset,
       width: double.infinity,
       child: Stack(
         fit: StackFit.expand,
@@ -75,27 +102,28 @@ class ProductDetailMedia extends ConsumerWidget {
             ),
           ),
           if (soldOut) const ColoredBox(color: Color(0x590A0E12)),
+          if (showBack)
+            PositionedDirectional(
+              top: buttonTop,
+              start: overlayInset,
+              child: _MediaBackButton(size: buttonSize),
+            ),
           PositionedDirectional(
-            top: topInset + AgoraTokens.s10,
-            start: AgoraTokens.mobilePageInset,
-            child: const _MediaBackButton(),
-          ),
-          PositionedDirectional(
-            top: topInset + AgoraTokens.s10,
-            end: AgoraTokens.mobilePageInset,
+            top: buttonTop,
+            end: overlayInset,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                _ShareButton(product: product),
+                _ShareButton(product: product, size: buttonSize),
                 const SizedBox(width: AgoraTokens.s10),
-                _SaveButton(product: product),
+                _SaveButton(product: product, size: buttonSize),
               ],
             ),
           ),
           if (productHasDiscount(product) && !soldOut)
             PositionedDirectional(
               bottom: AgoraTokens.s14,
-              start: AgoraTokens.mobilePageInset,
+              start: overlayInset,
               child: _DiscountBadge(percent: productDiscountPercent(product)),
             ),
         ],
@@ -133,11 +161,14 @@ class _MaybeDesaturate extends StatelessWidget {
 /// there is nothing beneath it — it goes home rather than stranding the
 /// visitor. The page it replaced carried no back affordance at all.
 class _MediaBackButton extends ConsumerWidget {
-  const _MediaBackButton();
+  final double size;
+
+  const _MediaBackButton({required this.size});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return _OverlayButton(
+      size: size,
       label: ref.l((l) => l.back),
       // `Icons.arrow_back` is declared `matchTextDirection: true`, so it
       // mirrors itself in Arabic. A directional glyph is one of the few things
@@ -157,12 +188,14 @@ class _MediaBackButton extends ConsumerWidget {
 /// Copies a deep link to this product.
 class _ShareButton extends ConsumerWidget {
   final ProductModel product;
+  final double size;
 
-  const _ShareButton({required this.product});
+  const _ShareButton({required this.product, required this.size});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return _OverlayButton(
+      size: size,
       label: ref.l((l) => l.share),
       icon: Icons.ios_share_rounded,
       onTap: () => _share(context, ref),
@@ -208,8 +241,9 @@ class _ShareButton extends ConsumerWidget {
 /// provider the discovery grid's card writes through.
 class _SaveButton extends ConsumerWidget {
   final ProductModel product;
+  final double size;
 
-  const _SaveButton({required this.product});
+  const _SaveButton({required this.product, required this.size});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -230,8 +264,8 @@ class _SaveButton extends ConsumerWidget {
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
-          width: AgoraTokens.overlayButton36,
-          height: AgoraTokens.overlayButton36,
+          width: size,
+          height: size,
           child: FavoriteHeartButton(
             isFavorited: isFavorited,
             isBusy: isPending,
@@ -274,16 +308,18 @@ class _SaveButton extends ConsumerWidget {
   }
 }
 
-/// One 36 circle over the photograph.
+/// One circle over the photograph — 36 on 1d, 38 on 4a.
 class _OverlayButton extends StatelessWidget {
   final String label;
   final IconData icon;
   final VoidCallback onTap;
+  final double size;
 
   const _OverlayButton({
     required this.label,
     required this.icon,
     required this.onTap,
+    required this.size,
   });
 
   @override
@@ -300,8 +336,8 @@ class _OverlayButton extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: SizedBox(
-              width: AgoraTokens.overlayButton36,
-              height: AgoraTokens.overlayButton36,
+              width: size,
+              height: size,
               child: Icon(
                 icon,
                 size: AgoraTokens.icon19,

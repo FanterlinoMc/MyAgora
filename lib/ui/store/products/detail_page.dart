@@ -19,6 +19,10 @@
 //   location signal gets the store's city, not a fabricated distance. Sold out
 //   disables both actions for real. The spec's page dots and its "2–4 days"
 //   delivery estimate have nothing behind them in this schema and are absent.
+// DESKTOP: from 900 up the body is screen 4a, `web/product_detail_desktop.dart`.
+//   Both compositions call the same actions (`product_detail_actions.dart`)
+//   and state stock and fulfilment from the same widgets
+//   (`product_detail_facts.dart`), so they cannot disagree about a product.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,18 +34,18 @@ import '../../../Widgets/design_tokens.dart';
 import '../../../Widgets/shimmer_loading.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/localization_helper.dart';
-import '../../../helpers/router.dart';
 import '../../../helpers/seo_meta.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../providers/direct_checkout_provider.dart';
-import '../../../providers/repository_providers.dart';
 import '../../Notification/commerce_ui.dart';
 import '../../pages/StoerViews/components/store_profile_data.dart';
+import 'components/product_detail_actions.dart';
 import 'components/product_detail_data.dart';
 import 'components/product_detail_dock.dart';
+import 'components/product_detail_facts.dart';
 import 'components/product_detail_media.dart';
 import 'components/product_detail_standing.dart';
+import 'web/product_detail_desktop.dart';
 
 /// Above this the composition stops growing and centres — the spec draws one
 /// mobile frame, and a 1440-wide product page is not it.
@@ -66,20 +70,43 @@ class DetailPage extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: _maxContentWidth),
-          child: productDetail.when(
-            data: (products) {
-              if (products.isEmpty) return const _MissingState();
-              final product = products.first;
-              _setSeoMeta(product);
-              return _ProductDetailView(product: product);
-            },
-            loading: () => const _LoadingState(),
-            error: (_, __) => const _MissingState(),
-          ),
-        ),
+      // Composition is chosen from the width this page was actually given, not
+      // from the window. At and above 900 the page hands its body to screen
+      // 4a's desktop composition (web/product_detail_desktop.dart); below it,
+      // everything is the 1d composition, unchanged. 900 also moves tablet
+      // landscape to the desktop composition — that is the project's single
+      // breakpoint and it is followed rather than second-guessed here.
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= AgoraTokens.webBreakpoint) {
+            return productDetail.when(
+              data: (products) {
+                if (products.isEmpty) return const _CentredMissingState();
+                final product = products.first;
+                _setSeoMeta(product);
+                return ProductDetailDesktop(product: product);
+              },
+              loading: () => const ProductDetailDesktopSkeleton(),
+              error: (_, __) => const _CentredMissingState(),
+            );
+          }
+
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+              child: productDetail.when(
+                data: (products) {
+                  if (products.isEmpty) return const _MissingState();
+                  final product = products.first;
+                  _setSeoMeta(product);
+                  return _ProductDetailView(product: product);
+                },
+                loading: () => const _LoadingState(),
+                error: (_, __) => const _MissingState(),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -169,7 +196,7 @@ class _ProductDetailView extends ConsumerWidget {
                       const SizedBox(height: AgoraTokens.s14),
                       _PriceLine(product: product),
                       const SizedBox(height: 6),
-                      _StockLine(product: product),
+                      ProductStockLine(product: product),
                       const SizedBox(height: AgoraTokens.s18),
                       ProductStoreStanding(
                         product: product,
@@ -185,7 +212,7 @@ class _ProductDetailView extends ConsumerWidget {
                       const SizedBox(height: AgoraTokens.s22),
                       _Description(product: product),
                       const SizedBox(height: AgoraTokens.s16),
-                      _FulfilmentChip(product: product),
+                      ProductFulfilmentChip(product: product),
                     ],
                   ),
                 ),
@@ -204,83 +231,16 @@ class _ProductDetailView extends ConsumerWidget {
     );
   }
 
-  void _openStore(BuildContext context, WidgetRef ref) {
-    if (product.storeId.isEmpty) return;
+  // The three actions live in `components/product_detail_actions.dart`, where
+  // screen 4a's desktop buy column calls the same functions.
+  void _openStore(BuildContext context, WidgetRef ref) =>
+      openProductStore(context, ref, product);
 
-    ref.read(cacheState)
-      ..chanageRandomString(product.storeId)
-      ..routeSates();
-    context.push(profileLocation(product.storeId));
-  }
+  Future<void> _addToCart(BuildContext context, WidgetRef ref) =>
+      addProductToCart(context, ref, product);
 
-  /// The established cart flow, unchanged: check for a duplicate, add through
-  /// `addToCartSafe`, clear the direct-checkout and cart-checkout state the
-  /// cart page reads, then open the cart.
-  ///
-  /// Signed out this routes to sign-in, as screen 2b's action pills do. It
-  /// previously opened a bottom sheet whose title was a hardcoded English
-  /// string — untranslated chrome in front of a destination the shopper was
-  /// going to anyway.
-  Future<void> _addToCart(BuildContext context, WidgetRef ref) async {
-    final l10n = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
-    final user = ref.read(authStateStraem).valueOrNull;
-
-    if (user == null) {
-      context.push('/SignInPage');
-      return;
-    }
-
-    final cartRepo = ref.read(cartRepositoryProvider);
-
-    if (await cartRepo.isProductInCart(
-      userId: user.uid,
-      productId: product.id,
-    )) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(l10n.productAlreadyInCart),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-
-    final result = await cartRepo.addToCartSafe(
-      userId: user.uid,
-      productId: product.id,
-      quantity: 1,
-    );
-
-    if (!result.success) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(result.error?.message ?? l10n.error),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
-    }
-
-    ref.read(directCheckoutProvider.notifier).clear();
-    ref.read(cartCheckoutProvider.notifier).clearLocalState();
-
-    if (!context.mounted) return;
-    context.push('/CartPage');
-  }
-
-  /// Buy now is the direct-checkout path: this product alone, straight to
-  /// checkout, bypassing the cart.
-  void _buyNow(BuildContext context, WidgetRef ref) {
-    if (ref.read(authStateStraem).valueOrNull == null) {
-      context.push('/SignInPage');
-      return;
-    }
-
-    ref.read(cartCheckoutProvider.notifier).clearLocalState();
-    ref.read(directCheckoutProvider.notifier).setProduct(product);
-    context.push('/CheckOut');
-  }
+  void _buyNow(BuildContext context, WidgetRef ref) =>
+      buyProductNow(context, ref, product);
 }
 
 /// The name, and the category it belongs to.
@@ -403,43 +363,6 @@ class _PriceLine extends ConsumerWidget {
   }
 }
 
-/// "In stock", "Only 3 left", or "Out of stock" — spec 1d, "stock label 11/600".
-class _StockLine extends ConsumerWidget {
-  final ProductModel product;
-
-  const _StockLine({required this.product});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final soldOut = productIsSoldOut(product);
-    final lowStock = productIsLowStock(product);
-
-    final String label;
-    if (soldOut) {
-      label = ref.l((l) => l.outOfStock);
-    } else if (lowStock) {
-      label = ref.l((l) => l.onlyNLeft(productEffectiveStock(product)));
-    } else {
-      label = ref.l((l) => l.productInStock);
-    }
-
-    // Scarcity and absence are the two states worth colouring. "In stock" is
-    // the default and does not need to shout — and a green would fail contrast
-    // on the light theme's page anyway.
-    final colour = soldOut || lowStock
-        ? theme.colorScheme.error
-        : theme.colorScheme.onSurfaceVariant;
-
-    return Text(
-      label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: ref.localizedStyle(AgoraTokens.label11).copyWith(color: colour),
-    );
-  }
-}
-
 /// The seller's own copy, given room to breathe.
 class _Description extends ConsumerWidget {
   final ProductModel product;
@@ -460,60 +383,6 @@ class _Description extends ConsumerWidget {
       style: ref.localizedStyle(AgoraTokens.body135).copyWith(
             color: theme.colorScheme.onSurface.withOpacity(0.8),
           ),
-    );
-  }
-}
-
-/// What happens after the order — "Delivery" or "In-store pickup".
-///
-/// The spec writes "Delivery 2–4 days". Nothing in this schema records a
-/// delivery window, so the chip states the fulfilment method the row does
-/// record and stops there rather than inventing an interval a shopper would
-/// hold the seller to.
-class _FulfilmentChip extends ConsumerWidget {
-  final ProductModel product;
-
-  const _FulfilmentChip({required this.product});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context)!;
-    final inStore = product.productType.trim().toUpperCase() == 'IN_STORE';
-
-    return Container(
-      padding: const EdgeInsetsDirectional.symmetric(
-        horizontal: 12,
-        vertical: 7,
-      ),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AgoraTokens.r9),
-        border: Border.all(
-          color: AgoraTokens.hairlineOn(context),
-          width: AgoraTokens.hairlineWidth,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(
-            inStore ? Icons.storefront_outlined : Icons.local_shipping_outlined,
-            size: AgoraTokens.icon15,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 7),
-          Flexible(
-            child: Text(
-              productFulfilmentLabel(l10n, product),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: ref.localizedStyle(AgoraTokens.label125).copyWith(
-                    color: theme.colorScheme.onSurface,
-                  ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -585,6 +454,23 @@ class _SkeletonBar extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// [_MissingState] on desktop: the same message at the width the mobile page
+/// gives it, centred, rather than one line of copy stretched across 1440.
+class _CentredMissingState extends StatelessWidget {
+  const _CentredMissingState();
+
+  @override
+  Widget build(BuildContext context) {
+    // Not `const`: `ConstrainedBox` has no const constructor.
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+        child: const _MissingState(),
       ),
     );
   }

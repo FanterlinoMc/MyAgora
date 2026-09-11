@@ -52,6 +52,36 @@ class AgoraTokens {
   /// star and count columns at the 52px average's scale.
   static const double webSideColumn396 = 396;
 
+  /// Added for screen 4a: the product page's "Buy column 412 w". Like
+  /// [webSideColumn376] and [webSideColumn396] it sits inside the side-column
+  /// band and is named rather than derived; it is the width at which the
+  /// store's three stat tiles, a 34/900 price and a 150-wide secondary action
+  /// beside a flexible primary all fit one line each. Any web purchase column
+  /// (4c's summary is a different, 400-wide role) should not borrow it.
+  static const double webBuyColumn412 = 412;
+
+  /// Added for screen 4c: "summary pinned at 400px". Inside the side-column
+  /// band like [webSideColumn376] and [webSideColumn396], and named rather
+  /// than derived for the same reason: it is the width at which a totals row
+  /// carries a 26/900 total beside its label with room to spare, and a
+  /// summary line's name, store and figure share one row.
+  static const double webSideColumn400 = 400;
+
+  /// Added for screen 4c: "Forms at 700px". The widest a column of form
+  /// fields may grow on web. Deliberately not [webReadingColumnMax] (720):
+  /// that is a *prose* measure, sized for sentences, and this is a field
+  /// measure — past 700 a single-line input is mostly empty box. The two move
+  /// independently. Screen-agnostic: any web form beside a fixed column
+  /// should cap here.
+  static const double webFormColumnMax = 700;
+
+  /// Added for screen 4b: "Store card 352 w". Narrower than
+  /// [webSideColumnMin] on purpose — the band is for a panel of commentary
+  /// beside the spine, and this is a store's identity card beside its own
+  /// catalogue, which is the column the page exists to show. Named like
+  /// [webSideColumn376] / [webSideColumn396] rather than derived.
+  static const double webSideColumn352 = 352;
+
   /// Added for screen 4g: the widest a column of running prose may grow on
   /// web. 4g asks for the review list "at real prose width" — wide enough that
   /// two or three sentences read as a paragraph, not so wide the eye loses the
@@ -74,6 +104,13 @@ class AgoraTokens {
   /// because it also carries the store's own identity at the top. Named for
   /// its role so the other business screens on web can reuse the same rail.
   static const double webSideNavWidth = 236;
+
+  /// Added for screen 4f: the shopper's "Account rail 256 w". Not
+  /// [webSideNavWidth]: that rail carries short business labels under a
+  /// store's logo, and this one carries a 48px avatar profile card and the
+  /// 2g reviews callout — prose that needs the extra 20. Narrower than
+  /// [filterRailWidth] because it holds rows and a card, not controls.
+  static const double webAccountRailWidth = 256;
 
   /// The spec's mobile grid gap is a range, "2 columns, gap 12–13" (page 2).
   /// [mobileGridGap] is the tight end, used by screen 2b's store grid;
@@ -330,6 +367,11 @@ class AgoraTokens {
   /// Added for screen 2i: the 22px selection check badge on a role card.
   static const double checkBadge22 = 22;
 
+  /// Added for screen 4c: the desktop step badge is "24 circle". The desktop
+  /// step of [checkBadge22] — the same numbered/ticked mark, one notch up
+  /// beside an 18-padded step card.
+  static const double checkBadge24 = 24;
+
   /// Added for screen 4h: on desktop the role card's icon box is "50 r15".
   /// Same number as [logoTile50] and deliberately not that one — a logo tile
   /// carries a store's mark, this carries a role glyph, and the two move
@@ -376,11 +418,23 @@ class AgoraTokens {
   /// confused the two would be off by 208.
   static const double productDetailMedia = 330;
 
+  /// Added for screen 4a: the desktop product hero is "508 h r20". The same
+  /// number as [heroFrontageWebMax] and deliberately not that one — that is a
+  /// storefront frontage on the ranked board, this is a product photograph on
+  /// its own page, and the two move independently.
+  static const double productDetailMediaWeb = 508;
+
   /// Added for screen 1d: the circular buttons floating on that media are
   /// "overlay buttons 36 circle". Larger than [iconButton34], which sits on a
   /// page: a control over photography has no surface behind it to help a
   /// reader find it.
   static const double overlayButton36 = 36;
+
+  /// Added for screen 4a: on the desktop hero the same buttons are "38
+  /// circle" — a step up with the larger photograph. The same number as
+  /// [minTarget] and deliberately not that one: [minTarget] is a floor for any
+  /// control, this is the painted size of a control floating on photography.
+  static const double overlayButton38 = 38;
   /// Added for screen 1c: search results are "media 132 h" — the next step up
   /// the spec's own product-media scale (122 · 132 · 168 · 186, page 2). A
   /// search result is browsed colder than a store's own grid, so it gets the
@@ -392,6 +446,16 @@ class AgoraTokens {
   /// A 4-up desktop column is about 258 wide against 197 on mobile, so the
   /// photograph grows with the column rather than floating in it.
   static const double productMedia186 = 186;
+
+  /// Added for screen 4b: the desktop store catalogue is "media 168 h r16" —
+  /// the third step of the spec's product-media scale (122 · 132 · 168 · 186,
+  /// page 2). A store's own grid sits beside a 352 card, so its columns are
+  /// narrower than 3b's search grid and the photograph is one step smaller.
+  static const double productMedia168 = 168;
+
+  /// Added for screen 4b: the desktop store profile's cover is "228 h". The
+  /// web counterpart of [storeCoverMobile]; the two move independently.
+  static const double storeCoverWeb = 228;
 
   // ── Controls ──────────────────────────────────────────────────────────────
 
@@ -417,6 +481,25 @@ class AgoraTokens {
   /// and the two move independently.
   static const double searchFieldFloating = 46;
 
+  /// Added for screen 4e: "List rail 452 w · map fills remainder". The list
+  /// beside a full-bleed map on web. Wider than [webSideColumnMax] because it
+  /// is not commentary beside a spine — it *is* the page's list, carrying a
+  /// 56px thumbnail, a name with its rank plate, and a score column per row.
+  /// Screen-agnostic: any web list-plus-map composition should use it.
+  static const double webMapListRail = 452;
+
+  /// Added for screen 4e: "Floating card 330 w pad 16 r18" — the card that
+  /// floats over a map for the selected pin. A maximum; a map narrower than
+  /// 330 plus its two insets hands the card less.
+  static const double mapFloatingCardWidth = 330;
+
+  /// Added for screen 4e: "Map controls 40 r11, stacked gap 8". Zoom and
+  /// location buttons over a map. 40 is the same number as
+  /// [secondaryButtonMin] in a different role — that one is a labelled
+  /// button in a row, this is a square glyph control floating on tiles.
+  static const double mapControlSize = 40;
+  static const double mapControlGap = 8;
+
   static const double textInputMin = 44;
   static const double textInputMax = 46;
   static const double textareaHeight = 104;
@@ -434,6 +517,12 @@ class AgoraTokens {
   /// wide and the primary takes what is left. A dock's two actions are not
   /// equals, so they are not equal columns.
   static const double dockedSecondaryWidth = 118;
+
+  /// Added for screen 4a: the desktop sibling of [dockedSecondaryWidth] —
+  /// "Add to cart flex 52 h r13 · Checkout 150×52". The same unequal pair,
+  /// wider because the buy column is 412 rather than a 424 frame's dock, and
+  /// the height is [primaryButtonMax].
+  static const double webSecondaryActionWidth = 150;
   /// Segmented control (spec page 3): "34 h buttons in 3px tray, r8 in r11".
   /// The tray's radius is [r11] and each button's is [r8]; the 3px inset
   /// between them is what makes the selected button read as sitting *in* the
@@ -487,6 +576,12 @@ class AgoraTokens {
   /// thicker would read as a [bar4] score bar, which means something else.
   static const double timelineDot = 9;
   static const double timelineConnector = 2;
+
+  /// Added for screen 4f: the desktop order card's track is "dots 10". One
+  /// step up from [timelineDot] because the track there spans a 380 block
+  /// beside the items rather than a 424 phone card's full width, and a 9px
+  /// dot reads as a bullet at that spacing. Same [timelineConnector].
+  static const double timelineDotDesktop = 10;
   /// Added for screen 2d: the rating strip that summarises step 1 while you
   /// type on step 2 is "pad 11/13 r12". Named rather than borrowed from
   /// [listRowPadMin] / [listRowPadSheet] — those are list rows, and a strip
@@ -540,6 +635,12 @@ class AgoraTokens {
   /// against a 14/16 header pad that a 58 would push out of rhythm.
   static const double logoTile56 = 56;
 
+  /// Added for screen 4f: a desktop order card's per-item thumbnail is
+  /// "thumb 54 r13". Not [logoTile56]: on desktop the card lists every item
+  /// with its own photograph, so the tile is one line of a list rather than
+  /// the card's single image, and it moves independently of 2f's.
+  static const double logoTile54 = 54;
+
   /// Added for screen 3a: the desktop ladder's thumbnail is "48 r12". Same
   /// number as [avatar48] and deliberately not that one — an avatar is a
   /// circular portrait of a person, this is a rounded tile carrying a shop's
@@ -570,6 +671,12 @@ class AgoraTokens {
       TextStyle(fontSize: 40, fontWeight: FontWeight.w900, height: 1.05);
   static const TextStyle displayWeb34 =
       TextStyle(fontSize: 34, fontWeight: FontWeight.w900, height: 1.08);
+
+  /// Added for screen 4a: the desktop product title is "28/900". [title28] is
+  /// the same size at weight 700 — both exist in the spec and they are not
+  /// interchangeable.
+  static const TextStyle displayWeb28 =
+      TextStyle(fontSize: 28, fontWeight: FontWeight.w900, height: 1.12);
   static const TextStyle displayMobile30 =
       TextStyle(fontSize: 30, fontWeight: FontWeight.w900, height: 1.1);
   static const TextStyle displayMobile27 =
@@ -601,10 +708,22 @@ class AgoraTokens {
       TextStyle(fontSize: 52, fontWeight: FontWeight.w900, height: 0.95);
   static const TextStyle numeral44 =
       TextStyle(fontSize: 44, fontWeight: FontWeight.w900, height: 0.95);
+
+  /// Added for screen 4a: the desktop product price is "34/900". Same size as
+  /// [displayWeb34] and not interchangeable with it — that is a page title and
+  /// sets its leading for a line of prose; a price plate sits at height 1.
+  static const TextStyle numeral34 =
+      TextStyle(fontSize: 34, fontWeight: FontWeight.w900, height: 1);
   static const TextStyle numeral30 =
       TextStyle(fontSize: 30, fontWeight: FontWeight.w900, height: 1);
   static const TextStyle numeral24 =
       TextStyle(fontSize: 24, fontWeight: FontWeight.w900, height: 1);
+
+  /// Added for screen 4c: the desktop order total is "26/900" — one step
+  /// above the mobile total's [numeral22], in a 400 summary column rather
+  /// than a 424 bar.
+  static const TextStyle numeral26 =
+      TextStyle(fontSize: 26, fontWeight: FontWeight.w900, height: 1);
 
   /// Added for screen 2b: the store profile's stat tiles are "numerals 22/900".
   /// Same size as [displayMobile22] and not interchangeable with it — that one

@@ -39,11 +39,15 @@ class ProductStoreStanding extends ConsumerWidget {
   final StoreModel? store;
   final VoidCallback onTap;
 
+  /// Spec 1d pads the card 14; spec 4a pads it 16.
+  final double padding;
+
   const ProductStoreStanding({
     super.key,
     required this.product,
     required this.store,
     required this.onTap,
+    this.padding = _cardPad,
   });
 
   @override
@@ -59,7 +63,7 @@ class ProductStoreStanding extends ConsumerWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsetsDirectional.all(_cardPad),
+            padding: EdgeInsetsDirectional.all(padding),
             child: Row(
               children: <Widget>[
                 _StoreAvatar(product: product, store: store),
