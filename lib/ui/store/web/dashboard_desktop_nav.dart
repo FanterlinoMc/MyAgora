@@ -1,0 +1,411 @@
+// The side nav — spec 3c, "Side nav 236 w · rows pad 10/11 r10 · icon 19".
+//
+// OWN-WORLD: navy in both themes, the same sign over the door that screen 2h's
+//   header band is. On desktop the band turns on its side: the store's own
+//   identity at the top, the ways into running it underneath. Content uses
+//   the `ink` roles and the raw `accent`, whose contrast is measured on navy.
+// HONESTY: Every row goes somewhere that exists and works for this owner.
+//   The spec draws seven rows; two of them have nowhere real to go and are
+//   not drawn:
+//   · Products — `/ProductView` watches `allProductsStreamProvider`, the whole
+//     marketplace's catalogue, not this store's. A row labelled "Products"
+//     landing on everybody's products would be a lie with a route.
+//   · Posts — only `/AddPost` exists; there is no list of a store's own posts
+//     to manage. The header's "New post" button already reaches `/AddPost`.
+//   Tables is gated on the store's own category, exactly as 2h's action grid
+//   gates it. Analytics is not in the spec's nav but is kept: 2h's grid offers
+//   it, and dropping it here would make desktop the one place an owner could
+//   not reach their own numbers.
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../Models/store.dart';
+import '../../../Widgets/design_tokens.dart';
+import '../../../config/app_config.dart';
+import '../../../helpers/localization_helper.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../pages/StoerViews/components/store_profile_data.dart';
+import '../components/dashboard_data.dart';
+
+/// Spec 3c: "rows pad 10/11" — 10 vertical, 11 horizontal, the
+/// vertical/horizontal reading `store_stat_tiles.dart` gives "pad 11/12".
+const double _rowPadVertical = AgoraTokens.s10;
+const double _rowPadHorizontal = 11;
+
+/// Identity tile at the top of the rail. The spec does not measure it; 42 is
+/// the smallest logo tile on the scale, one step under 2h's 46 header tile,
+/// because here it sits beside two lines of text in a 236 column rather than
+/// anchoring a full-width band.
+const double _logoTile = AgoraTokens.logoTile42;
+
+class DashboardDesktopNav extends ConsumerWidget {
+  final StoreModel? store;
+
+  /// Orders still open, or null when the stream has not answered. Drives the
+  /// Orders row's count, which is dropped rather than shown as a zero nobody
+  /// counted.
+  final int? openOrders;
+
+  const DashboardDesktopNav({
+    super.key,
+    required this.store,
+    required this.openOrders,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final resolved = store;
+
+    final rows = <_NavRow>[
+      _NavRow(
+        icon: Icons.space_dashboard_outlined,
+        label: l10n.dashboardOverview,
+        selected: true,
+      ),
+      _NavRow(
+        icon: Icons.receipt_long_outlined,
+        label: l10n.orders,
+        badge: (openOrders ?? 0) > 0 ? openOrders : null,
+        onTap: () => context.push('/OrderPage'),
+      ),
+      // The store's own reviews — screen 2c, keyed on the store id. Only once
+      // the store has resolved; a row that opens an empty store id's reviews
+      // would render somebody's empty state.
+      _NavRow(
+        icon: Icons.reviews_outlined,
+        label: l10n.reviews,
+        onTap: resolved == null
+            ? null
+            : () => context.pushNamed(
+                  'storeReviews',
+                  pathParameters: <String, String>{'storeId': resolved.id},
+                ),
+      ),
+      // `/AnalyticsDashboard` reads its store id from `extra` and renders a
+      // sign-in frame when that is empty — the same gate 2h applies.
+      _NavRow(
+        icon: Icons.insights_outlined,
+        label: l10n.dashboardAnalytics,
+        onTap: resolved == null
+            ? null
+            : () => context.push('/AnalyticsDashboard', extra: resolved.id),
+      ),
+      if (resolved != null && dashboardHasInStoreService(resolved))
+        _NavRow(
+          icon: Icons.table_restaurant_outlined,
+          label: l10n.dashboardTables,
+          onTap: () => context.push('/ManageTables'),
+        ),
+      // The spec's "Settings". What it can honestly mean here is the store's
+      // own profile — `/Settings` is the app's settings, not the store's — so
+      // it takes 2h's label for the same destination.
+      _NavRow(
+        icon: Icons.storefront_outlined,
+        label: l10n.dashboardEditProfile,
+        onTap: () => context.push('/EditStoreProfilePage'),
+      ),
+    ];
+
+    return Container(
+      width: AgoraTokens.webSideNavWidth,
+      color: AgoraTokens.navy,
+      // A column that holds its bottom row at the foot of the viewport, and
+      // scrolls instead of overflowing when a raised text scale makes the
+      // rows taller than a short window.
+      child: CustomScrollView(
+        slivers: <Widget>[
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.all(AgoraTokens.s18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const _Wordmark(),
+                  const SizedBox(height: AgoraTokens.s22),
+                  _Identity(store: resolved),
+                  const SizedBox(height: AgoraTokens.s22),
+                  for (final row in rows) ...<Widget>[
+                    row,
+                    const SizedBox(height: 4),
+                  ],
+                  const Spacer(),
+                  const SizedBox(height: AgoraTokens.s18),
+                  _NavRow(
+                    icon: Icons.shopping_bag_outlined,
+                    label: l10n.dashboardSwitchToShopping,
+                    // Pops when there is something beneath; `/Dashboard` is
+                    // also directly routable, and on a cold open it goes home
+                    // instead. The same pair of outcomes 2h's header carries.
+                    onTap: () {
+                      if (Navigator.of(context).canPop()) {
+                        Navigator.of(context).pop();
+                      } else {
+                        context.go('/');
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "myagoraz" over "BUSINESS MODE".
+class _Wordmark extends ConsumerWidget {
+  const _Wordmark();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          AppConfig.appName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          // The wordmark is Latin in both languages, so it keeps its Latin
+          // size rather than taking the Arabic step down.
+          style: AgoraTokens.title20.copyWith(
+            color: AgoraTokens.ink,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          ref.eyebrow(l10n.dashboardModeEyebrow),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: ref
+              .localizedStyle(AgoraTokens.eyebrow10)
+              .copyWith(color: AgoraTokens.accent),
+        ),
+      ],
+    );
+  }
+}
+
+/// Logo · store name · "Fashion · Zamalek".
+class _Identity extends ConsumerWidget {
+  final StoreModel? store;
+
+  const _Identity({required this.store});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final resolved = store;
+    final name = resolved == null ? '' : resolved.businessName.trim();
+    final meta = resolved == null
+        ? ''
+        : <String>[
+            if (storePrimaryCategory(resolved).isNotEmpty)
+              storePrimaryCategory(resolved),
+            if (storePlace(resolved).isNotEmpty) storePlace(resolved),
+          ].join(' · ');
+
+    return Row(
+      children: <Widget>[
+        _LogoTile(store: resolved),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                name.isEmpty ? l10n.dashboardYourStore : name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: ref
+                    .localizedStyle(AgoraTokens.title14)
+                    .copyWith(color: AgoraTokens.ink),
+              ),
+              if (meta.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 2),
+                Text(
+                  meta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.label115)
+                      .copyWith(color: AgoraTokens.inkMuted),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The store's photograph, or its initial — never a stock storefront.
+class _LogoTile extends StatelessWidget {
+  final StoreModel? store;
+
+  const _LogoTile({required this.store});
+
+  @override
+  Widget build(BuildContext context) {
+    final resolved = store;
+    final url = resolved?.photoUrl.trim() ?? '';
+    final initial = resolved == null ? '' : dashboardMonogram(resolved);
+
+    final Widget fallback = Container(
+      color: AgoraTokens.accent.withOpacity(0.14),
+      alignment: Alignment.center,
+      child: initial.isEmpty
+          ? const Icon(
+              Icons.storefront_outlined,
+              size: AgoraTokens.icon19,
+              color: AgoraTokens.inkMuted,
+            )
+          : Text(
+              initial,
+              // A mark, not prose: it cannot burst a 42px tile at any scale.
+              textScaler: TextScaler.noScaling,
+              style: AgoraTokens.title17.copyWith(color: AgoraTokens.accent),
+            ),
+    );
+
+    return SizedBox(
+      width: _logoTile,
+      height: _logoTile,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AgoraTokens.r12),
+        child: url.isEmpty
+            ? fallback
+            : CachedNetworkImage(
+                imageUrl: url,
+                fit: BoxFit.cover,
+                placeholder: (_, __) => fallback,
+                errorWidget: (_, __, ___) => fallback,
+              ),
+      ),
+    );
+  }
+}
+
+/// One row: a 19px glyph, the label, and an optional count.
+///
+/// The selected row is tinted rather than filled: a filled accent row would
+/// need navy content, and navy text on the navy rail beside it would read as
+/// a hole. A 14% accent wash with the raw accent on top keeps the contrast
+/// measured on navy.
+class _NavRow extends ConsumerWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final int? badge;
+
+  /// Null on the selected row (it is where you are) and on a row whose
+  /// destination is still resolving.
+  final VoidCallback? onTap;
+
+  const _NavRow({
+    required this.icon,
+    required this.label,
+    this.selected = false,
+    this.badge,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final enabled = selected || onTap != null;
+    final ink = selected
+        ? AgoraTokens.accent
+        : (enabled ? AgoraTokens.ink : AgoraTokens.inkFaint);
+
+    return Semantics(
+      button: !selected,
+      selected: selected,
+      enabled: enabled,
+      label: badge == null
+          ? label
+          : '$label, ${l10n.dashboardOpenOrders(dashboardCount(badge!))}',
+      excludeSemantics: true,
+      child: Material(
+        color: selected
+            ? AgoraTokens.accent.withOpacity(0.14)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(AgoraTokens.r10),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: selected ? null : onTap,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+              vertical: _rowPadVertical,
+              horizontal: _rowPadHorizontal,
+            ),
+            child: Row(
+              children: <Widget>[
+                Icon(icon, size: AgoraTokens.icon19, color: ink),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ref.localizedStyle(AgoraTokens.label13).copyWith(
+                          color: ink,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w600,
+                        ),
+                  ),
+                ),
+                if (badge != null) ...<Widget>[
+                  const SizedBox(width: 8),
+                  _CountBadge(count: badge!),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Accent-filled with navy content — white on #4FB8F0 measures 2.22:1.
+class _CountBadge extends StatelessWidget {
+  final int count;
+
+  const _CountBadge({required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    return MediaQuery.withNoTextScaling(
+      child: Container(
+        padding: const EdgeInsetsDirectional.symmetric(
+          horizontal: 7,
+          vertical: 2,
+        ),
+        decoration: BoxDecoration(
+          color: AgoraTokens.accent,
+          borderRadius: BorderRadius.circular(AgoraTokens.pill),
+        ),
+        child: Text(
+          dashboardCount(count),
+          textDirection: TextDirection.ltr,
+          maxLines: 1,
+          style: AgoraTokens.numerals(AgoraTokens.label12)
+              .copyWith(color: AgoraTokens.onAccent),
+        ),
+      ),
+    );
+  }
+}

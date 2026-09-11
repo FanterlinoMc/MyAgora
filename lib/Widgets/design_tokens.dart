@@ -53,6 +53,13 @@ class AgoraTokens {
   /// from the grid it exists to narrow.
   static const double filterRailWidth = 264;
 
+  /// Added for screen 3c: the business dashboard's "Side nav 236 w". Narrower
+  /// than [filterRailWidth] because it carries short labels beside a 19px
+  /// glyph rather than controls, and wider than 4d's [webFeedRailWidth]
+  /// because it also carries the store's own identity at the top. Named for
+  /// its role so the other business screens on web can reuse the same rail.
+  static const double webSideNavWidth = 236;
+
   /// The spec's mobile grid gap is a range, "2 columns, gap 12–13" (page 2).
   /// [mobileGridGap] is the tight end, used by screen 2b's store grid;
   /// [mobileGridGapMax] is the open end, which screen 1c's search results ask
