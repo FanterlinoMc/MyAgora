@@ -208,21 +208,17 @@ once the API is on.
 
 ---
 
-## Redesign progress — 25 of 26 screens built
+## Redesign progress — 25 of 26 screens, all deployed
 
-**Deployed** (last deploy 2026-09-11 from `39be7e0e`):
-mobile 1a Ranked · 1c Search · 1d Product detail · 1e Near me · 2a Feed ·
-2b Store profile · 2c Reviews · 2d Write a review · 2e Cart & checkout ·
-2f Orders · 2g You · 2h Business dashboard · 2i Role selection; desktop
-3a Ranked · 3b Search · 3c Business dashboard · 4d Feed · 4g Store reviews ·
-4h Role selection.
-
-**Built and committed, NOT deployed:** the web-geocoding / checkout-label fix
-(`be4b7d75`) and desktop 4a Product detail · 4b Store profile · 4c Checkout ·
-4e Near me · 4f Account/orders (`ba82a59b`…`6bc8046f`). Full analyze at
-baseline (0/0/69) after all five. **The dart2js web build has not compiled
-`lib/services/geocoding/address_geocoder_web.dart` yet** — watch that step
-first on the next build.
+**Deployed** (last deploy 2026-09-11 from `90c14fc2`; live `main.dart.js`
+matches the local build byte for byte): mobile 1a Ranked · 1c Search ·
+1d Product detail · 1e Near me · 2a Feed · 2b Store profile · 2c Reviews ·
+2d Write a review · 2e Cart & checkout · 2f Orders · 2g You · 2h Business
+dashboard · 2i Role selection; desktop 3a Ranked · 3b Search · 3c Business
+dashboard · 4a Product detail · 4b Store profile · 4c Checkout · 4d Feed ·
+4e Near me · 4f Account/orders · 4g Store reviews · 4h Role selection. Also
+live: the web-geocoding / checkout-label fix (`be4b7d75`); dart2js compiled
+the JS-interop geocoder without complaint.
 
 **Remaining:** only **1b** — an alternative Ranked treatment. 1a already ships
 that surface, so this is a product decision about whether it is wanted at all,
