@@ -195,6 +195,17 @@ ranking term all sit in honest empty states.
 Also outstanding: Android `MAPS_API_KEY` (unset — map tiles will not draw on
 Android; web has a key), and `.claude/settings.json` for agent auto-accept.
 
+**Enable the Geocoding API for the web Maps key** (Google Cloud console →
+APIs & Services → enable "Geocoding API", and allow it in the key's API
+restrictions). Tested on the live site 2026-09-11: every geocoder request
+answers `REQUEST_DENIED: The webpage is not allowed to use the geocoder`.
+Until it is enabled, a *typed* address can never be located on web, so checkout
+can price delivery there only through "Use my location" (browser geolocation,
+no geocoder), and it tells the shopper so. `package:geocoding` has no web
+implementation at all, which is why the web half is the Maps JS geocoder —
+see `lib/services/geocoding/address_geocoder.dart`. No code change is needed
+once the API is on.
+
 ---
 
 ## Redesign progress — 20 of 26 screens

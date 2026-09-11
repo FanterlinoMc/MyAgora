@@ -981,6 +981,21 @@ class AppLocalizations {
       'checkoutAddressHint': 'Street, building, floor',
       'checkoutFeeByDistance': 'Delivery fee, by distance',
       'checkoutFeeStraightLine': '{km} km, straight line',
+      'checkoutFeeFromCurrentLocation':
+          '{km} km from your current location, straight line',
+      'checkoutFeeLocating': 'Finding the address…',
+      'checkoutAddressNotFound':
+          'We couldn\'t find that address. Add the area and city, or use your location.',
+      'checkoutAddressLookupUnavailable':
+          'Typed addresses can\'t be located here yet. Use your location to price delivery.',
+      'checkoutAddressLookupFailed':
+          'Couldn\'t look up that address just now. Try again, or use your location.',
+      'checkoutLocationFoundTypeStreet':
+          'Location found. Type your street and building so the courier can find you.',
+      'checkoutLocationDenied':
+          'Location access was refused. Allow it in your browser or device settings, or type your address.',
+      'checkoutLocationServicesOff':
+          'Location services are off. Turn them on, or type your address.',
       'checkoutFeeNeedsAddress':
           'Add your address and delivery is priced by distance.',
       'checkoutFeeNoStoreLocation':
@@ -2062,6 +2077,20 @@ class AppLocalizations {
       'checkoutAddressHint': 'الشارع، المبنى، الدور',
       'checkoutFeeByDistance': 'رسوم التوصيل، حسب المسافة',
       'checkoutFeeStraightLine': '{km} كم بخط مستقيم',
+      'checkoutFeeFromCurrentLocation': '{km} كم من موقعك الحالي، بخط مستقيم',
+      'checkoutFeeLocating': 'جارٍ تحديد العنوان…',
+      'checkoutAddressNotFound':
+          'لم نعثر على هذا العنوان. أضف المنطقة والمدينة، أو استخدم موقعك.',
+      'checkoutAddressLookupUnavailable':
+          'لا يمكن تحديد العناوين المكتوبة هنا بعد. استخدم موقعك لحساب رسوم التوصيل.',
+      'checkoutAddressLookupFailed':
+          'تعذّر البحث عن هذا العنوان الآن. حاول مرة أخرى، أو استخدم موقعك.',
+      'checkoutLocationFoundTypeStreet':
+          'تم تحديد موقعك. اكتب الشارع والمبنى ليصل إليك المندوب.',
+      'checkoutLocationDenied':
+          'تم رفض الوصول إلى الموقع. اسمح به من إعدادات المتصفح أو الجهاز، أو اكتب عنوانك.',
+      'checkoutLocationServicesOff':
+          'خدمات الموقع متوقفة. شغّلها، أو اكتب عنوانك.',
       'checkoutFeeNeedsAddress':
           'أضف عنوانك وتُحتسب رسوم التوصيل حسب المسافة.',
       'checkoutFeeNoStoreLocation':
@@ -3575,6 +3604,29 @@ class AppLocalizations {
   /// to be a straight line because it is one.
   String checkoutFeeStraightLine(String formattedKm) =>
       _translate('checkoutFeeStraightLine').replaceAll('{km}', formattedKm);
+
+  /// The same distance, when it was measured from the device's own location
+  /// rather than from a typed address. Said so because after "Use my
+  /// location" the shopper may type a different street, and the fee should
+  /// not pass for a price to that street.
+  String checkoutFeeFromCurrentLocation(String formattedKm) =>
+      _translate('checkoutFeeFromCurrentLocation')
+          .replaceAll('{km}', formattedKm);
+
+  // Why delivery cannot be priced yet. Each names a different cause because
+  // each calls for a different action — see `DeliveryLocationIssue` in
+  // `lib/providers/delivery_fee.dart`.
+  String get checkoutFeeLocating => _translate('checkoutFeeLocating');
+  String get checkoutAddressNotFound => _translate('checkoutAddressNotFound');
+  String get checkoutAddressLookupUnavailable =>
+      _translate('checkoutAddressLookupUnavailable');
+  String get checkoutAddressLookupFailed =>
+      _translate('checkoutAddressLookupFailed');
+  String get checkoutLocationFoundTypeStreet =>
+      _translate('checkoutLocationFoundTypeStreet');
+  String get checkoutLocationDenied => _translate('checkoutLocationDenied');
+  String get checkoutLocationServicesOff =>
+      _translate('checkoutLocationServicesOff');
 
   /// The confirmation. Carries the order number and nothing about money: the
   /// `orders` row holds the item subtotal alone, and the delivery fee the

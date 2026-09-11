@@ -19,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../providers/delivery_fee.dart';
 import '../checkout_data.dart';
 import 'checkout_step.dart';
 import 'money_text.dart';
@@ -90,13 +91,13 @@ class CheckoutContactStep extends ConsumerWidget {
               children: <Widget>[
                 CheckoutTextField(
                   controller: nameController,
-                  hintText: l10n.name,
+                  label: l10n.name,
                   textInputAction: TextInputAction.next,
                 ),
                 const SizedBox(height: _fieldGap),
                 CheckoutTextField(
                   controller: phoneController,
-                  hintText: l10n.phoneNumber,
+                  label: l10n.phoneNumber,
                   keyboardType: TextInputType.phone,
                   // The digits of a phone number read left to right in both
                   // languages, the way they are printed on a shopfront.
@@ -151,6 +152,9 @@ class CheckoutAddressStep extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final money = ref.watch(checkoutMoneyProvider);
     final storeLocated = ref.watch(checkoutStoreLatLngProvider) != null;
+    final delivery = ref.watch(deliveryFeeProvider);
+    final fromDevice =
+        delivery.locationSource == CustomerLocationSource.device;
 
     return CheckoutStep(
       number: number,
@@ -172,13 +176,22 @@ class CheckoutAddressStep extends ConsumerWidget {
         children: <Widget>[
           CheckoutTextField(
             controller: controller,
-            hintText: l10n.checkoutAddressHint,
+            label: l10n.checkoutAddressHint,
             onChanged: onChanged,
             maxLines: 2,
           ),
           if (errorText != null) ...<Widget>[
             const SizedBox(height: 6),
             _StepNote(text: errorText!, color: colorScheme.error),
+          ] else if (fromDevice && controller.text.trim().isEmpty) ...<Widget>[
+            // Located, but no readable address came back for the spot — on
+            // the web build that is every time, until the Geocoding API is
+            // enabled. The fee is real; the courier still needs a street.
+            const SizedBox(height: 6),
+            _StepNote(
+              text: l10n.checkoutLocationFoundTypeStreet,
+              color: colorScheme.onSurfaceVariant,
+            ),
           ],
           const SizedBox(height: _feeRuleGap),
           Divider(
@@ -191,29 +204,58 @@ class CheckoutAddressStep extends ConsumerWidget {
             _FeePricedRow(
               fee: money.deliveryFee!,
               distanceKm: money.distanceKm,
+              fromDevice: fromDevice,
             )
           else
             _StepNote(
-              // Two different truths, and they call for two different
-              // actions: one the shopper can fix by typing, one they cannot
-              // fix at all.
-              text: storeLocated
-                  ? l10n.checkoutFeeNeedsAddress
-                  : l10n.checkoutFeeNoStoreLocation,
+              text: _unpricedReason(l10n, delivery, storeLocated: storeLocated),
               color: colorScheme.onSurfaceVariant,
             ),
         ],
       ),
     );
   }
+
+  /// Why there is no fee yet, most fundamental cause first.
+  ///
+  /// Each is a different truth calling for a different action. An unlocated
+  /// store comes first because nothing the shopper does can fix it. A failed
+  /// lookup has to be said as such: before, the row went on saying "add your
+  /// address" to a shopper who had just added it, because the only failure it
+  /// could express was an empty field.
+  static String _unpricedReason(
+    AppLocalizations l10n,
+    DeliveryFeeNotifier delivery, {
+    required bool storeLocated,
+  }) {
+    if (!storeLocated) return l10n.checkoutFeeNoStoreLocation;
+    if (delivery.isLoading) return l10n.checkoutFeeLocating;
+    return switch (delivery.issue) {
+      DeliveryLocationIssue.addressNotFound => l10n.checkoutAddressNotFound,
+      DeliveryLocationIssue.lookupUnavailable =>
+        l10n.checkoutAddressLookupUnavailable,
+      DeliveryLocationIssue.lookupFailed => l10n.checkoutAddressLookupFailed,
+      // Location failures are shown under the field, where the button that
+      // caused them is; repeating them here would say it twice.
+      _ => l10n.checkoutFeeNeedsAddress,
+    };
+  }
 }
 
 /// "Delivery fee, by distance — 35 EGP", with the distance it came from.
 class _FeePricedRow extends ConsumerWidget {
-  const _FeePricedRow({required this.fee, required this.distanceKm});
+  const _FeePricedRow({
+    required this.fee,
+    required this.distanceKm,
+    required this.fromDevice,
+  });
 
   final double fee;
   final double? distanceKm;
+
+  /// True when the distance was measured from the device's location rather
+  /// than a typed address, which the footnote then says.
+  final bool fromDevice;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -251,7 +293,13 @@ class _FeePricedRow extends ConsumerWidget {
             // Straight line, and it says so: this is a Haversine distance, not
             // a routed one, and a shopper comparing it to a map app should be
             // told which they are looking at.
-            l10n.checkoutFeeStraightLine(localeDistance(context, distanceKm!)),
+            fromDevice
+                ? l10n.checkoutFeeFromCurrentLocation(
+                    localeDistance(context, distanceKm!),
+                  )
+                : l10n.checkoutFeeStraightLine(
+                    localeDistance(context, distanceKm!),
+                  ),
             style: ref
                 .localizedStyle(AgoraTokens.footnote115)
                 .copyWith(color: colorScheme.onSurfaceVariant),
@@ -264,11 +312,17 @@ class _FeePricedRow extends ConsumerWidget {
 
 /// Spec 2e: "Address field 44 h r11". Shared by both steps so the three fields
 /// on this screen are one control rendered three times.
+///
+/// The name is a floating label, not a placeholder. It used to be a
+/// placeholder (`hintText`), which vanishes the moment the field holds text —
+/// and name and phone arrive pre-filled from the profile, so the shopper saw
+/// two bare values with nothing saying which was which. The screen this
+/// replaced used labels; this restores them.
 class CheckoutTextField extends ConsumerWidget {
   const CheckoutTextField({
     super.key,
     required this.controller,
-    required this.hintText,
+    required this.label,
     this.onChanged,
     this.keyboardType,
     this.textInputAction,
@@ -277,7 +331,7 @@ class CheckoutTextField extends ConsumerWidget {
   });
 
   final TextEditingController controller;
-  final String hintText;
+  final String label;
   final ValueChanged<String>? onChanged;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
@@ -304,10 +358,19 @@ class CheckoutTextField extends ConsumerWidget {
           .localizedStyle(AgoraTokens.body135)
           .copyWith(color: colorScheme.onSurface),
       decoration: InputDecoration(
-        hintText: hintText,
-        hintStyle: ref
+        labelText: label,
+        labelStyle: ref
             .localizedStyle(AgoraTokens.body135)
             .copyWith(color: colorScheme.onSurfaceVariant),
+        // Lifted onto the border once the field holds text or focus. The
+        // accent only while focused, the same signal the focus ring gives.
+        floatingLabelStyle: WidgetStateTextStyle.resolveWith(
+          (states) => ref.localizedStyle(AgoraTokens.label12).copyWith(
+                color: states.contains(WidgetState.focused)
+                    ? AgoraTokens.accentOn(context)
+                    : colorScheme.onSurfaceVariant,
+              ),
+        ),
         isDense: true,
         filled: true,
         fillColor: colorScheme.surfaceContainerHighest.withOpacity(0.4),

@@ -3,10 +3,46 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geocoding/geocoding.dart' as geocoding;
 import 'package:location/location.dart';
 
 import '../helpers/app_logger.dart';
+import '../services/geocoding/address_geocoder.dart';
+
+/// Where the customer's end of the delivery distance came from.
+///
+/// The checkout treats the two differently once the shopper edits the address
+/// text. A device fix is where they actually are, and typing "building 5,
+/// floor 3" after it is annotating that spot — it must not throw the fix away.
+/// A searched address is only as good as the text it came from, so editing
+/// that text invalidates it.
+enum CustomerLocationSource { none, device, search }
+
+/// Why the customer's location is unknown, as a code the screen words in the
+/// reader's language.
+///
+/// This used to be a hard-coded Arabic string on the notifier, so English
+/// readers were told what went wrong in Arabic.
+enum DeliveryLocationIssue {
+  /// A lookup ran and found nothing for the typed text.
+  addressNotFound,
+
+  /// There is no address lookup to ask on this platform or key. On the web
+  /// build this is the state until the Geocoding API is enabled; see
+  /// `lib/services/geocoding/address_geocoder.dart`.
+  lookupUnavailable,
+
+  /// The lookup was asked and failed — network or quota.
+  lookupFailed,
+
+  /// The shopper, or the browser, refused the location permission.
+  locationDenied,
+
+  /// Location services are switched off on the device.
+  locationServicesOff,
+
+  /// A location was asked for and did not arrive.
+  locationFailed,
+}
 
 class DeliveryFeeNotifier extends ChangeNotifier {
   double? _storeLat;
@@ -15,22 +51,34 @@ class DeliveryFeeNotifier extends ChangeNotifier {
   double? _customerLng;
   String? _customerAddressAr;
   String? _customerAddressInput;
+  CustomerLocationSource _source = CustomerLocationSource.none;
 
-  // Add new properties for delivery fee status
-  String? _error;
+  DeliveryLocationIssue? _issue;
   bool _isLoading = false;
   bool _isUpdatingLocation = false;
   StreamSubscription<LocationData>? _locationSubscription;
+
+  /// Incremented by every search. A result is applied only if no newer
+  /// search has started since — the address field searches on each pause in
+  /// typing, and an answer for "Zamal" must not land after one for
+  /// "Zamalek, Cairo".
+  int _searchSeq = 0;
 
   double get storeLat => _storeLat ?? 0;
   double get storeLng => _storeLng ?? 0;
   double get customerLat => _customerLat ?? 0;
   double get customerLng => _customerLng ?? 0;
+
+  /// A readable address for the customer's location, when one is known.
+  ///
+  /// Named for its history (the geocoder was asked for Arabic); it now holds
+  /// the address in the reader's language. Null when there is none — never a
+  /// placeholder, which checkout would otherwise write into the address field.
   String? get customerAddressAr => _customerAddressAr;
   String? get customerAddressInput => _customerAddressInput;
+  CustomerLocationSource get locationSource => _source;
 
-  // Add getters
-  String? get error => _error;
+  DeliveryLocationIssue? get issue => _issue;
   bool get isLoading => _isLoading;
 
   @override
@@ -45,164 +93,164 @@ class DeliveryFeeNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Sets customer address from search input and calculates delivery fee
-  Future<void> setCustomerAddressBySearch(String address) async {
-    _error = null;
+  /// Locates a typed address and, if found, uses it as the customer's end.
+  ///
+  /// On failure the customer's coordinates are cleared rather than kept: they
+  /// belonged to different text, and a fee priced from them would be a fee
+  /// for somewhere the shopper did not ask to be delivered.
+  Future<void> setCustomerAddressBySearch(
+    String address, {
+    required String languageCode,
+  }) async {
+    final seq = ++_searchSeq;
+    _issue = null;
     _isLoading = true;
     _customerAddressInput = address;
     notifyListeners();
 
-    try {
-      // Get coordinates from address
-      List<geocoding.Location> locations = await geocoding.locationFromAddress(
-        address,
-        // Set locale to Egypt/Arabic
-      );
+    final result = await geocodeAddress(address, languageCode: languageCode);
+    if (seq != _searchSeq) return; // A newer search owns the state now.
 
-      if (locations.isNotEmpty) {
-        _customerLat = locations.first.latitude;
-        _customerLng = locations.first.longitude;
-
-        // Get formatted Arabic address
-        _customerAddressAr =
-            await getArabicAddress(_customerLat!, _customerLng!);
-
-        // Calculate distance and fee
-        final distance = distanceKm;
-        final fee = deliveryFee;
-
-        _error = null;
-      } else {
-        _error = 'لم يتم العثور على العنوان'; // Address not found
-      }
-    } catch (e) {
-      _error = 'حدث خطأ في العثور على العنوان'; // Error finding address
+    final point = result.value;
+    if (point != null) {
+      _customerLat = point.latitude;
+      _customerLng = point.longitude;
+      _source = CustomerLocationSource.search;
+      // The shopper's own words are the address. The geocoder's rewording of
+      // them is not written back over what they typed.
+      _customerAddressAr = address;
+      _issue = null;
+    } else {
+      _customerLat = null;
+      _customerLng = null;
       _customerAddressAr = null;
-    } finally {
-      _isLoading = false;
-      notifyListeners();
+      _source = CustomerLocationSource.none;
+      _issue = switch (result.failure) {
+        GeocodeFailure.notFound => DeliveryLocationIssue.addressNotFound,
+        GeocodeFailure.unavailable => DeliveryLocationIssue.lookupUnavailable,
+        _ => DeliveryLocationIssue.lookupFailed,
+      };
     }
+    _isLoading = false;
+    notifyListeners();
   }
 
-  /// Get user's current location and calculate delivery fee
-  Future<bool> getCurrentLocation() async {
+  /// Gets the device's location and uses it as the customer's end.
+  ///
+  /// Returns true when coordinates arrived, which is what prices delivery.
+  /// A readable address for them is a separate, optional lookup: when it
+  /// fails the fix still stands, [customerAddressAr] stays null, and the
+  /// checkout asks the shopper to type the street rather than inventing one.
+  Future<bool> getCurrentLocation({required String languageCode}) async {
     if (_isUpdatingLocation) return false;
     _isUpdatingLocation = true;
-    _error = null;
+    // A search still in flight would otherwise land after this fix and
+    // overwrite it.
+    _searchSeq++;
+    _issue = null;
     _isLoading = true;
     notifyListeners();
 
     try {
-      Location location = Location();
+      final location = Location();
 
-      // Special handling for web platform
-      if (kIsWeb) {
-        try {
-          // Get initial location with a timeout
-          final locationData = await location.getLocation().timeout(
-                const Duration(seconds: 10),
-                onTimeout: () =>
-                    throw TimeoutException('Location request timed out'),
-              );
-          if (locationData.latitude != null && locationData.longitude != null) {
-            _updateLocation(locationData.latitude!, locationData.longitude!);
-            _isLoading = false;
-            notifyListeners();
-            return true;
-          }
-          _error = 'فشل في الحصول على الموقع';
-          _isLoading = false;
-          notifyListeners();
-          return false;
-        } catch (e) {
-          AppLogger.debug('Web location error: $e');
-          _error = 'فشل في الحصول على الموقع';
-          _isLoading = false;
-          notifyListeners();
-          return false;
-        }
-      }
-
-      // Mobile platform handling
-      bool serviceEnabled = await location.serviceEnabled();
-      if (!serviceEnabled) {
-        serviceEnabled = await location.requestService();
+      if (!kIsWeb) {
+        var serviceEnabled = await location.serviceEnabled();
         if (!serviceEnabled) {
-          AppLogger.debug('Location services are disabled');
-          _error = 'خدمات الموقع معطلة';
-          _isLoading = false;
-          notifyListeners();
-          return false;
+          serviceEnabled = await location.requestService();
+          if (!serviceEnabled) {
+            return _locationFailed(DeliveryLocationIssue.locationServicesOff);
+          }
+        }
+
+        var permission = await location.hasPermission();
+        if (permission == PermissionStatus.denied) {
+          permission = await location.requestPermission();
+        }
+        if (permission != PermissionStatus.granted &&
+            permission != PermissionStatus.grantedLimited) {
+          return _locationFailed(DeliveryLocationIssue.locationDenied);
         }
       }
 
-      PermissionStatus permission = await location.hasPermission();
-      if (permission == PermissionStatus.denied) {
-        permission = await location.requestPermission();
-        if (permission != PermissionStatus.granted) {
-          AppLogger.debug('Location permissions are denied');
-          _error = 'تم رفض إذن الموقع';
-          _isLoading = false;
-          notifyListeners();
-          return false;
-        }
-      }
-
-      // Get initial location with timeout
-      final locationData = await location.getLocation().timeout(
+      // On the web, `getLocation` is what raises the browser's permission
+      // prompt, and a refusal arrives as an error from it.
+      final data = await location.getLocation().timeout(
             const Duration(seconds: 10),
             onTimeout: () =>
                 throw TimeoutException('Location request timed out'),
           );
-
-      if (locationData.latitude != null && locationData.longitude != null) {
-        _updateLocation(locationData.latitude!, locationData.longitude!);
-
-        // Get Arabic address for current location
-        _customerAddressAr = await getArabicAddress(
-            locationData.latitude!, locationData.longitude!);
+      final lat = data.latitude;
+      final lng = data.longitude;
+      if (lat == null || lng == null) {
+        return _locationFailed(DeliveryLocationIssue.locationFailed);
       }
 
-      // Setup location change subscription with error handling
-      _locationSubscription?.cancel();
-      _locationSubscription = location.onLocationChanged
-          .handleError((error) {
-            AppLogger.debug('Location subscription error: $error');
-            _locationSubscription?.cancel();
-          })
-          .timeout(
-            const Duration(seconds: 5),
-            onTimeout: (sink) => sink.addError('Location update timed out'),
-          )
-          .listen(
-            (LocationData event) {
-              if (event.latitude != null && event.longitude != null) {
-                _updateLocation(event.latitude!, event.longitude!);
-              }
-            },
-            onError: (error) {
-              AppLogger.debug('Location listen error: $error');
-            },
-          );
+      _customerLat = lat;
+      _customerLng = lng;
+      _source = CustomerLocationSource.device;
+      notifyListeners();
+
+      final address = await reverseGeocode(
+        GeoPoint(lat, lng),
+        languageCode: languageCode,
+      );
+      _customerAddressAr = address.value;
+      _customerAddressInput = address.value;
+
+      if (!kIsWeb) _followDevice(location);
 
       _isLoading = false;
       notifyListeners();
       return true;
-    } catch (e) {
-      AppLogger.debug('Location error: $e');
-      _error = 'حدث خطأ في الحصول على الموقع';
-      _isLoading = false;
-      notifyListeners();
-      return false;
+    } catch (error) {
+      AppLogger.debug('Location error: $error');
+      final text = error.toString().toLowerCase();
+      return _locationFailed(
+        text.contains('denied') || text.contains('permission')
+            ? DeliveryLocationIssue.locationDenied
+            : DeliveryLocationIssue.locationFailed,
+      );
     } finally {
       _isUpdatingLocation = false;
     }
   }
 
-  void _updateLocation(double lat, double lng) {
-    _customerLat = lat;
-    _customerLng = lng;
+  bool _locationFailed(DeliveryLocationIssue issue) {
+    _issue = issue;
+    _isLoading = false;
     notifyListeners();
+    return false;
+  }
+
+  /// Keeps the fix current while the device settles, then stops.
+  void _followDevice(Location location) {
+    _locationSubscription?.cancel();
+    _locationSubscription = location.onLocationChanged
+        .handleError((error) {
+          AppLogger.debug('Location subscription error: $error');
+          _locationSubscription?.cancel();
+        })
+        .timeout(
+          const Duration(seconds: 5),
+          onTimeout: (sink) => sink.addError('Location update timed out'),
+        )
+        .listen(
+          (event) {
+            final lat = event.latitude;
+            final lng = event.longitude;
+            // Only while the device is still the source: once the shopper has
+            // located a typed address, the device must not drag it back.
+            if (lat != null &&
+                lng != null &&
+                _source == CustomerLocationSource.device) {
+              _customerLat = lat;
+              _customerLng = lng;
+              notifyListeners();
+            }
+          },
+          onError: (error) => AppLogger.debug('Location listen error: $error'),
+        );
   }
 
   // Get distance in kilometers
@@ -226,30 +274,35 @@ class DeliveryFeeNotifier extends ChangeNotifier {
   void setCustomerLocation(double latitude, double longitude) {
     _customerLat = latitude;
     _customerLng = longitude;
-    notifyListeners(); // Important: Notify listeners that the state has changed
+    _source = CustomerLocationSource.device;
+    notifyListeners();
   }
 
-  // Clear location data
+  /// Forgets the customer's end — coordinates, address and any issue about
+  /// them. The store's end stays.
+  ///
+  /// [DeliveryLocationIssue.lookupUnavailable] is kept: it is a fact about the
+  /// platform, not about the text, and the address field calls this on every
+  /// edit — clearing it would flicker the step's note between "add your
+  /// address" and "lookup unavailable" at each keystroke.
   void clearLocation() {
+    _searchSeq++;
     _customerLat = null;
     _customerLng = null;
     _customerAddressAr = null;
     _customerAddressInput = null;
-    _error = null;
+    _source = CustomerLocationSource.none;
+    if (_issue != DeliveryLocationIssue.lookupUnavailable) _issue = null;
+    _isLoading = false;
     _locationSubscription?.cancel();
     notifyListeners();
   }
 
-  /// Set manual address without geocoding
+  /// Records typed text without looking it up. Coordinates, if any, stay.
   void setManualAddress(String address) {
     _customerAddressInput = address;
     _customerAddressAr = address;
-    _error = null;
-    // Keep existing coordinates if available, otherwise set to null
-    if (_customerLat == null || _customerLng == null) {
-      _customerLat = null;
-      _customerLng = null;
-    }
+    _issue = null;
     notifyListeners();
   }
 }
@@ -273,39 +326,7 @@ double calculateDeliveryFee(double distanceKm) {
   return baseFee + (distanceKm * perKmFee);
 }
 
-Future<String> getArabicAddress(double lat, double lng) async {
-  try {
-    List<geocoding.Placemark> placemarks =
-        await geocoding.placemarkFromCoordinates(
-      lat,
-      lng,
-    );
-
-    if (placemarks.isEmpty) {
-      return 'العنوان غير متوفر';
-    }
-
-    final egyptPlacemark = placemarks.firstWhere(
-      (p) =>
-          (p.country?.contains('مصر') ?? false) || (p.isoCountryCode == 'EG'),
-      orElse: () => placemarks.first,
-    );
-
-    return [
-      egyptPlacemark.street,
-      egyptPlacemark.subLocality,
-      egyptPlacemark.locality,
-      egyptPlacemark.administrativeArea,
-      egyptPlacemark.country
-    ].where((e) => e != null && e.toString().isNotEmpty).join(', ');
-  } catch (e) {
-    return 'العنوان غير متوفر';
-  }
-}
-
 // Add a Riverpod provider
 final deliveryFeeProvider = ChangeNotifierProvider<DeliveryFeeNotifier>((ref) {
   return DeliveryFeeNotifier();
 });
-
-

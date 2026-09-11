@@ -159,47 +159,81 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     });
   }
 
+  /// The language the geocoder is asked to answer in.
+  String get _languageCode => Localizations.localeOf(context).languageCode;
+
   void _onAddressChanged(String value) {
     final delivery = ref.read(deliveryFeeProvider);
+    final text = value.trim();
 
-    // Typing invalidates whatever was previously located: a fee must not
-    // outlive the address it was computed for. `clearLocation` drops the
-    // customer end only — the store's coordinates stay.
-    if (delivery.customerAddressAr != null &&
-        value.trim() != delivery.customerAddressAr) {
+    // Rebuild on every edit, not only when an error clears. The address step
+    // reads the field's text for its completion tick and for the "type your
+    // street" prompt, and after "Use my location" nothing else would rebuild
+    // it — the prompt stayed up while the shopper typed the street it asked
+    // for.
+    setState(() => _addressError = null);
+    _debounce?.cancel();
+
+    // Emptying the field is starting over, whatever the location came from.
+    if (text.isEmpty) {
       delivery.clearLocation();
+      return;
     }
 
-    if (_addressError != null) setState(() => _addressError = null);
+    // After "Use my location", typing is annotating where the shopper is —
+    // the street and building a courier needs, which the device cannot know.
+    // That fix is the most accurate position this screen will get, so edits
+    // keep it. Clearing it here used to swap a GPS position for a lookup of
+    // "building 5, floor 3", which on the web build always failed and took
+    // the fee with it. The fee's footnote says it was measured from the
+    // current location, so it cannot pass for a price to a different street.
+    if (delivery.locationSource == CustomerLocationSource.device) return;
 
-    _debounce?.cancel();
-    if (value.trim().length <= 3) return;
-    _debounce = Timer(_addressDebounce, () async {
-      await delivery.setCustomerAddressBySearch(value.trim());
+    // A typed address that has changed no longer matches the point it was
+    // located at: a fee must not outlive the address it was computed for.
+    // `clearLocation` drops the customer end only — the store's stays.
+    if (text != delivery.customerAddressInput) delivery.clearLocation();
+
+    if (text.length <= 3) return;
+    _debounce = Timer(_addressDebounce, () {
+      if (!mounted) return;
+      delivery.setCustomerAddressBySearch(text, languageCode: _languageCode);
     });
   }
 
   Future<void> _useMyLocation() async {
     if (_isLocating) return;
+    _debounce?.cancel();
     setState(() => _isLocating = true);
 
+    final l10n = AppLocalizations.of(context)!;
     final delivery = ref.read(deliveryFeeProvider);
-    final located = await delivery.getCurrentLocation();
+    final located =
+        await delivery.getCurrentLocation(languageCode: _languageCode);
     if (!mounted) return;
 
     setState(() {
       _isLocating = false;
       if (located) {
-        // The reverse-geocoded line is a starting point the shopper can
-        // correct; it is not the address the order is sent with unless they
-        // leave it alone. See `_placeOrder`.
+        // A readable address for the spot, when one came back — a starting
+        // point the shopper can correct. Written only into an empty field:
+        // what the shopper already typed is theirs. When nothing came back
+        // the field stays empty and the step asks for the street; before,
+        // the failure text "العنوان غير متوفر" was written in as the address.
         final resolved = delivery.customerAddressAr;
-        if (resolved != null && resolved.isNotEmpty) {
+        if (resolved != null &&
+            resolved.isNotEmpty &&
+            _addressController.text.trim().isEmpty) {
           _addressController.text = resolved;
         }
         _addressError = null;
       } else {
-        _addressError = delivery.error ?? ref.l((l) => l.failedToGetLocation);
+        _addressError = switch (delivery.issue) {
+          DeliveryLocationIssue.locationDenied => l10n.checkoutLocationDenied,
+          DeliveryLocationIssue.locationServicesOff =>
+            l10n.checkoutLocationServicesOff,
+          _ => l10n.failedToGetLocation,
+        };
       }
     });
   }

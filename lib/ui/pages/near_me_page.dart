@@ -150,7 +150,9 @@ class _NearMePageState extends ConsumerState<NearMePage>
   /// private location nobody else can see.
   Future<void> _useCurrentLocation() async {
     final delivery = ref.read(deliveryFeeNotifierProvider);
-    final located = await delivery.getCurrentLocation();
+    final located = await delivery.getCurrentLocation(
+      languageCode: Localizations.localeOf(context).languageCode,
+    );
     if (!mounted || !located) return;
 
     _cameraPlaced = true;
