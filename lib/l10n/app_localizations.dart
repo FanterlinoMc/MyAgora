@@ -799,7 +799,7 @@ class AppLocalizations {
           'Get discovered through the ranking, post to the feed, and run orders end to end.',
       'roleShopTitle': "I'm here to shop",
       'roleShopBody':
-          'See the live ranking of local stores, follow the ones you like, order delivery or pick up in store.',
+          'See the ranking of local stores, follow the ones you like, order delivery or pick up in store.',
       'roleContinueLabel': 'Continue',
       'roleChooseOneHint': 'Choose one to continue.',
       'roleContinueAsShopper': 'Continue as shopper',
@@ -816,6 +816,24 @@ class AppLocalizations {
       'roleWelcomeBackTitle': 'Welcome back',
       'roleWelcomeBackBody': 'You already chose. Taking you there now.',
       'roleSaveFailedTitle': 'Could not save your choice',
+      // Screen 4h — onboarding, role selection, desktop. The value panel is a
+      // public claim: MARKETING_BRIEF.md §8 governs it. No "live" (nothing
+      // writes ranking scores in production) and no helpful-reviews clause
+      // (that term is 0 until 20260910_wire_review_helpful.sql is applied).
+      'roleValueHeadline':
+          'The local brands worth knowing — ranked by real customers.',
+      'roleValueBody':
+          "Not by ad spend. A store's place on the board comes from its ratings, weighted by how many people left them, and from how recently people reviewed it.",
+      // Sits under a numeral computed from the confidence term in
+      // lib/ui/reviews/realtime_ranking_service.dart (9 today). Change the
+      // formula and re-read this sentence.
+      'roleValueReviewsLabel':
+          'reviews before a rating counts at full strength',
+      'roleValueRtlLabel': 'full right-to-left support',
+      'roleStoreGetsRank': 'Your rank and how to climb',
+      'roleStoreGetsOrders': 'Orders and products',
+      'roleShopGetsBoard': 'The board, by category',
+      'roleShopGetsNearby': 'Stores near you',
       // Screen 2b — Store profile (cover, stat tiles, action pills, sections).
       'storeRankEyebrow': 'RANK',
       'storeScoreEyebrow': 'SCORE',
@@ -1869,7 +1887,7 @@ class AppLocalizations {
           'اظهر للمتسوقين عبر الترتيب، وانشر في الموجز، وأدر طلباتك من أولها إلى آخرها.',
       'roleShopTitle': 'أنا هنا للتسوق',
       'roleShopBody':
-          'تابع الترتيب المباشر للمتاجر القريبة، وتابع ما يعجبك منها، واطلب توصيلاً أو استلم من المتجر.',
+          'تابع ترتيب المتاجر القريبة، وتابع ما يعجبك منها، واطلب توصيلاً أو استلم من المتجر.',
       'roleContinueLabel': 'متابعة',
       'roleChooseOneHint': 'اختر واحداً للمتابعة.',
       'roleContinueAsShopper': 'المتابعة كمتسوق',
@@ -1884,6 +1902,18 @@ class AppLocalizations {
       'roleWelcomeBackTitle': 'أهلاً بعودتك',
       'roleWelcomeBackBody': 'لقد اخترت من قبل. نأخذك إلى هناك الآن.',
       'roleSaveFailedTitle': 'تعذر حفظ اختيارك',
+      // Screen 4h — onboarding, role selection, desktop. See the English map.
+      'roleValueHeadline':
+          'العلامات المحلية التي تستحق أن تعرفها — يرتّبها عملاء حقيقيون.',
+      'roleValueBody':
+          'ليس بالإنفاق على الإعلانات. مكان المتجر في الترتيب يأتي من تقييماته، مرجّحةً بعدد من تركوها، ومن حداثة المراجعات عليه.',
+      // Plural agrees with 3–10; revisit if the confidence term changes.
+      'roleValueReviewsLabel': 'مراجعات قبل أن يُحتسب التقييم بكامل وزنه',
+      'roleValueRtlLabel': 'دعم كامل للكتابة من اليمين إلى اليسار',
+      'roleStoreGetsRank': 'ترتيبك وكيف ترتقي فيه',
+      'roleStoreGetsOrders': 'الطلبات والمنتجات',
+      'roleShopGetsBoard': 'الترتيب حسب الفئة',
+      'roleShopGetsNearby': 'متاجر بالقرب منك',
       // شاشة 2b — ملف المتجر (الغلاف، بطاقات الأرقام، أزرار الإجراءات، الأقسام).
       'storeRankEyebrow': 'الترتيب',
       'storeScoreEyebrow': 'التقييم',
@@ -3059,6 +3089,16 @@ class AppLocalizations {
   String get roleWelcomeBackTitle => _translate('roleWelcomeBackTitle');
   String get roleWelcomeBackBody => _translate('roleWelcomeBackBody');
   String get roleSaveFailedTitle => _translate('roleSaveFailedTitle');
+
+  // Screen 4h — onboarding, role selection, desktop.
+  String get roleValueHeadline => _translate('roleValueHeadline');
+  String get roleValueBody => _translate('roleValueBody');
+  String get roleValueReviewsLabel => _translate('roleValueReviewsLabel');
+  String get roleValueRtlLabel => _translate('roleValueRtlLabel');
+  String get roleStoreGetsRank => _translate('roleStoreGetsRank');
+  String get roleStoreGetsOrders => _translate('roleStoreGetsOrders');
+  String get roleShopGetsBoard => _translate('roleShopGetsBoard');
+  String get roleShopGetsNearby => _translate('roleShopGetsNearby');
 
   String rankedInCity(String city) =>
       _translate('rankedInCity').replaceAll('{city}', city);
