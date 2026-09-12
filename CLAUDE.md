@@ -267,8 +267,10 @@ once the API is on.
 
 ## Redesign progress — 25 of 26 screens, all deployed
 
-**Deployed** (last deploy 2026-09-12 from `0bc149af`; live `main.dart.js`
-is 6,647,338 bytes and matches the local build exactly): mobile 1a Ranked · 1c Search ·
+**Deployed** (last deploy 2026-09-13 from `b3fd7c53`, carrying the founder
+rulings batch; live `main.dart.js` is 6,633,958 bytes and its SHA-256 matches
+the local build. That build compiled in 1,524 s with only 0.41 GB free and
+did not die): mobile 1a Ranked · 1c Search ·
 1d Product detail · 1e Near me · 2a Feed · 2b Store profile · 2c Reviews ·
 2d Write a review · 2e Cart & checkout · 2f Orders · 2g You · 2h Business
 dashboard · 2i Role selection; desktop 3a Ranked · 3b Search · 3c Business
