@@ -174,16 +174,26 @@ class ProductModel {
       'is_available': isAvailable,
     };
 
-    // `original_price` and `stock_count` are deliberately omitted when unset.
-    //
-    // The product form (`lib/Widgets/Froms/product.dart`) builds ProductModel
-    // field-by-field and does not populate either, so they take their `0`
-    // defaults. Writing those unconditionally would zero out a discount or a
-    // stock level on every save — including values set by seed data or an
+    // `original_price` is deliberately omitted when unset. No form populates
+    // it, so it takes its `0` default here; writing that unconditionally would
+    // zero out a discount on every save, including one set by seed data or an
     // admin tool. Same "only send fields that carry a value" rule the optional
     // fields below already follow.
     if (originalPrice > 0) map['original_price'] = originalPrice;
-    if (stockCount > 0) map['stock_count'] = stockCount;
+
+    // `stock_count` is NOT guarded, and that is the change that lets a store
+    // say "sold out".
+    //
+    // The guard used to read `if (stockCount > 0)`, for the same reason as
+    // above: the product form never populated the field. Both forms now do —
+    // `product.dart` writes it on create and `edit_product_fileds.dart` loads
+    // it through `productEffectiveStock` and writes it back — so the premise is
+    // gone, and the guard had become the bug. `updateProduct` sends this map as
+    // a partial update, so a guarded 0 would leave a stale non-zero
+    // `stock_count` behind while `quantity` went to 0, and
+    // `productEffectiveStock` (max of the two) would keep reporting the stale
+    // figure to the shopper. The only writers of this map are those two forms.
+    map['stock_count'] = stockCount;
     // Only include optional fields if they have a value
     if (photoUrl != null && photoUrl!.isNotEmpty) map['photo_url'] = photoUrl;
     if (storeName != null && storeName!.isNotEmpty) map['store_name'] = storeName;
