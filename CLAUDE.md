@@ -322,6 +322,27 @@ is not shipped. Every screen *inside* the shell branched correctly on width, so
 this was invisible in screen-by-screen review. It is now
 `AgoraTokens.isWeb(context)`, the same 900 breakpoint the screens use.
 
+**Both shells must be an `IndexedStack` with a visited set, never a
+`PageView`.** The phone shell was a `PageView` driven by `animateToPage` until
+2026-09-13, and the founder found the phone "super slow when navigating". A tab
+tap swept through every tab in between, building the video feed and the map
+just to pass them. Leaving a tab also disposed it, and with it the `autoDispose`
+`rankingStreamProvider`. Every return to Ranked re-opened the stream and
+re-fetched up to 24 stores' details and reviews (`realtime_ranking_providers.dart`
+`refreshMetricsForStores`). Hidden feed videos still pause: posts are
+`ListView` items with their own repaint boundaries, so an unpainted tab detaches
+their layers and `visibility_detector` reports them hidden.
+
+That client-side fan-out is itself now redundant, because the server writes the
+same scores every 15 minutes, minus the ±0.05 sentiment term. It still runs
+whenever the ranking stream emits. Cutting it is the next speed fix, if Ranked
+itself is slow.
+
+When timing Supabase from PowerShell, ignore multi-second outliers:
+`Invoke-WebRequest` opens a fresh connection per call. Read
+`x-envoy-upstream-service-time` for server time. From Egypt a round trip is
+~250–400 ms.
+
 The 4a–4f batch was built by five **in-process subagents in one working tree**
 (no DevSwarm workspaces, no worktrees): Edit-only on the shared l10n and token
 files, no analyze/build/commit by the agents, the parent type-checking each
