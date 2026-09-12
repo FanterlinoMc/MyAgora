@@ -611,33 +611,62 @@ final getStorePostsFamily = FutureProvider.autoDispose
 
   final eventBus = ref.watch(eventBusProvider);
 
-  try {
-    final sub = eventBus.stream.listen((event) {
-      if (event is ProductCreatedEvent ||
-          event is ProductDeletedEvent ||
-          (event is StoreUpdatedEvent &&
-              (event.storeId == key.storeId ||
-                  event.storeId == key.ownerId)) ||
-          (event is PostCreatedEvent &&
-              (event.storeId == key.storeId ||
-                  event.storeId == key.ownerId)) ||
-          event is PostUpdatedEvent ||
-          (event is GenericTableChangeEvent &&
-              (event.tableName == 'posts' ||
-                  event.tableName == 'products' ||
-                  event.tableName == 'stores'))) {
-        ref.invalidateSelf();
-      }
-    });
-    ref.onDispose(() => sub.cancel());
+  // Subscribed OUTSIDE the try: an `onDispose` registered inside a block that
+  // may now rethrow is a listener that outlives the provider on the failure
+  // path.
+  final sub = eventBus.stream.listen((event) {
+    if (_postsEventConcerns(event, key)) ref.invalidateSelf();
+  });
+  ref.onDispose(() => sub.cancel());
 
-    final feedRepo = ref.watch(shoppingFeedRepositoryProvider);
+  final feedRepo = ref.watch(shoppingFeedRepositoryProvider);
+
+  try {
     return await feedRepo.getFeedPosts(storeId: key.storeId);
   } catch (e) {
+    // Logged and RETHROWN, not swallowed into an empty list. Returning `[]`
+    // here put the provider in the data state, so `postsAsync.when`'s error
+    // branch was unreachable and a store whose posts failed to load read as a
+    // store with nothing to say — with no retry, because the retry lives in
+    // the branch that never ran. Both feed slivers handle the error state.
     AppLogger.error('Error in getStorePostsFamily(${key.storeId}): $e');
-    return const <ShoppingFeedModel>[];
+    rethrow;
   }
 });
+
+/// Whether [event] can have changed *this* store's posts.
+///
+/// `getFeedPosts` selects the `posts` table and nothing else — no join to
+/// `stores`, no join to `products` — so a product change or a store rename
+/// cannot alter a row this provider returns. The old predicate invalidated on
+/// both, and on every `GenericTableChangeEvent` for three tables regardless of
+/// which store the changed row belonged to: any shop in the marketplace
+/// posting anything re-fetched every open storefront's feed.
+///
+/// Two events stay deliberately broad. `PostUpdatedEvent` carries only a
+/// `postId`, so there is no store to compare and a miss would mean an owner
+/// editing their own caption never sees it change; and a `posts` row whose
+/// record arrives without a `store_id` is re-fetched rather than assumed
+/// irrelevant. Both fail toward one extra query, never toward stale content.
+bool _postsEventConcerns(
+  AppEvent event,
+  ({String storeId, String ownerId}) key,
+) {
+  if (event is PostCreatedEvent) {
+    return event.storeId == null ||
+        event.storeId == key.storeId ||
+        event.storeId == key.ownerId;
+  }
+  if (event is PostUpdatedEvent) return true;
+  if (event is GenericTableChangeEvent && event.tableName == 'posts') {
+    final storeId = event.record['store_id']?.toString();
+    return storeId == null ||
+        storeId.isEmpty ||
+        storeId == key.storeId ||
+        storeId == key.ownerId;
+  }
+  return false;
+}
 
 final getUserPost =
     FutureProvider.autoDispose<List<ShoppingFeedModel>>((ref) async {

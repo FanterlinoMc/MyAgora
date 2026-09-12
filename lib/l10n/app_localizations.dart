@@ -203,6 +203,8 @@ class AppLocalizations {
       'findStores': 'Find Stores',
       'noFeedPostsMessage':
           'Stay tuned! New products and updates will appear here soon.',
+      'couldNotLoadPostsMessage': "We couldn't load this store's posts. "
+          'Check your connection and try again.',
       'markAllAsRead': 'Mark All as Read',
       'unreadNotification': '1 unread notification',
       'unreadNotifications': '{count} unread notifications',
@@ -1932,6 +1934,8 @@ class AppLocalizations {
       'startConversationMessage': 'ابدأ محادثة مع متجر لتسأل عن منتجاته!',
       'findStores': 'ابحث عن متاجر',
       'noFeedPostsMessage': 'ترقب! منتجات وتحديثات جديدة ستظهر هنا قريباً.',
+      'couldNotLoadPostsMessage':
+          'تعذر تحميل منشورات هذا المتجر. تحقق من اتصالك وحاول مرة أخرى.',
       'addressNotFound': 'لم يتم العثور على العنوان',
       'noName': 'بدون اسم',
       'addPost': 'إضافة منشور',
@@ -4435,6 +4439,8 @@ class AppLocalizations {
   String get startConversationMessage => _translate('startConversationMessage');
   String get findStores => _translate('findStores');
   String get noFeedPostsMessage => _translate('noFeedPostsMessage');
+  String get couldNotLoadPostsMessage =>
+      _translate('couldNotLoadPostsMessage');
   String get customerOrderHistoryHint => _translate('customerOrderHistoryHint');
   String get storeNoOrdersHint => _translate('storeNoOrdersHint');
   String get noStoresCategoryHint => _translate('noStoresCategoryHint');

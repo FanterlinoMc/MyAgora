@@ -620,6 +620,25 @@ class EmptyStates {
     );
   }
 
+  /// A feed that failed to LOAD, which is not a feed that is empty.
+  ///
+  /// [noFeedPosts] says "no posts yet" and offers somewhere else to go —
+  /// the right answer for a store that has not posted. A request that never
+  /// arrived is a different fact and needs a different sentence, or the
+  /// reader concludes the store is quiet when the network was down.
+  static Widget feedLoadFailed(BuildContext context, {VoidCallback? onRetry}) {
+    final localizations = AppLocalizations.of(context)!;
+
+    return genericEmpty(
+      context,
+      title: localizations.somethingWentWrong,
+      message: localizations.couldNotLoadPostsMessage,
+      icon: Icons.cloud_off_rounded,
+      actionLabel: onRetry == null ? null : localizations.tryAgain,
+      onAction: onRetry,
+    );
+  }
+
   /// No stores available
   static Widget noStores(BuildContext context) {
     final theme = Theme.of(context);

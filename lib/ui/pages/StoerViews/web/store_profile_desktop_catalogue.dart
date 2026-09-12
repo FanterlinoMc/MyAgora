@@ -736,9 +736,11 @@ class StoreDesktopFeedSliver extends ConsumerWidget {
         hasScrollBody: false,
         child: Center(child: CircularProgressIndicator()),
       ),
+      // Not `noFeedPosts`: the provider surfaces its failures now, so this
+      // branch means the request failed, not that the store is quiet.
       error: (_, __) => SliverFillRemaining(
         hasScrollBody: false,
-        child: EmptyStates.noFeedPosts(
+        child: EmptyStates.feedLoadFailed(
           context,
           onRetry: () => ref.invalidate(getStorePostsFamily(postsKey)),
         ),
