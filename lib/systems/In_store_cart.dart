@@ -49,15 +49,16 @@
 //      `marketplace_checkout` has no tax term. A VAT claim is a tax assertion
 //      this app cannot source, so it is gone. The figure is labelled as what it
 //      provably is — the total the order row will record, items only.
-//   2. IT SAYS WHEN IT IS REPLACING AN ORDER, NOT ADDING TO ONE. When a table
-//      already has an order and the shopper comes back through "add more
-//      items", `createOrder` is called with that id and upserts
-//      `orders.items` / `orders.total_price` from THE CURRENT CART ALONE; it
-//      also deletes and re-inserts every `order_items` row and overwrites the
-//      `table_orders` mirror. Round one's lines do not survive round two. That
-//      is a data-path defect and is reported, not patched here — but the button
-//      and the notice above it now say "replace", because a button that says
-//      "add" over code that replaces is how a table gets undercharged.
+//   2. A SECOND ROUND ADDS TO THE BILL. It did not always: `createOrder`
+//      rewrote `orders.items` / `orders.total_price` from THE CURRENT CART
+//      ALONE and re-inserted every `order_items` row, while the cart is
+//      emptied after each send — so round one's lines did not survive round
+//      two and the table was undercharged. This screen said "replace" for as
+//      long as that was true. `CoffeeShopService.createOrder` now reads the
+//      order's existing lines and merges them with the cart by product and
+//      customisations, so the button says "add to order" and means it.
+//      It also refuses an attached order belonging to another table, or one
+//      already closed — see the guard in that method.
 //   3. NO PROMO BLOCK. The "PROMO CODE" field and its APPLY / SEE PROMOS
 //      buttons answered every tap with "Promo support will be added soon".
 //      There is no discount anywhere in this schema. Removed rather than
@@ -114,6 +115,16 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
       }
       if (widget.orderId != null && widget.orderId!.trim().isNotEmpty) {
         ref.read(currentOrderProvider.notifier).state = widget.orderId;
+      } else {
+        // Opened for this table with no order in the URL, so this cart starts
+        // a new one. `currentOrderProvider` is session-wide and nothing else
+        // clears it, so without this the till carried the LAST table's order
+        // id into this screen: the notice offered to add to another table's
+        // bill, and `createOrder` was handed that id. The write is guarded too
+        // (`CoffeeShopService.createOrder` refuses an order that belongs to a
+        // different table), but a screen that states the wrong order number is
+        // its own defect.
+        ref.read(currentOrderProvider.notifier).state = null;
       }
     });
   }
@@ -300,7 +311,7 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
         // negative height. The counter-tablet summary panel scrolls, so it
         // keeps the notice beside the button it is warning about.
         if (!isWide && attachedOrderId != null) ...<Widget>[
-          _ReplacementNotice(orderNumber: _shortOrderId(attachedOrderId)),
+          _AttachedOrderNotice(orderNumber: _shortOrderId(attachedOrderId)),
           const SizedBox(height: AgoraTokens.s16),
         ],
         _LocationCard(store: store, tableId: widget.tableId),
@@ -890,7 +901,7 @@ class _SummaryBlock extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         if (replacing && !docked) ...<Widget>[
-          _ReplacementNotice(orderNumber: shortId),
+          _AttachedOrderNotice(orderNumber: shortId),
           const SizedBox(height: AgoraTokens.s16),
         ],
         Row(
@@ -965,7 +976,7 @@ class _SummaryBlock extends ConsumerWidget {
                   )
                 : Text(
                     replacing
-                        ? l10n.posCartReplaceOrder(shortId)
+                        ? l10n.posCartAddToOrder(shortId)
                         : l10n.posCartSendToKitchen,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1008,8 +1019,8 @@ class _SummaryBlock extends ConsumerWidget {
 /// See point 2 of the file header. This is a warning about a defect in
 /// `CoffeeShopService.createOrder`, worded so that a barista is not surprised
 /// by it; it is not a claim that the defect has been fixed.
-class _ReplacementNotice extends ConsumerWidget {
-  const _ReplacementNotice({required this.orderNumber});
+class _AttachedOrderNotice extends ConsumerWidget {
+  const _AttachedOrderNotice({required this.orderNumber});
 
   final String orderNumber;
 
@@ -1029,14 +1040,16 @@ class _ReplacementNotice extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Icon(
-            Icons.warning_amber_rounded,
+            // Information, not a warning: a second round now adds to the bill
+            // rather than overwriting it, so there is nothing to warn about.
+            Icons.receipt_long_outlined,
             size: AgoraTokens.icon20,
-            color: colorScheme.error,
+            color: colorScheme.onSurfaceVariant,
           ),
           const SizedBox(width: AgoraTokens.s10),
           Expanded(
             child: Text(
-              l10n.posCartReplaceWarning(orderNumber),
+              l10n.posCartAddToOrderNote(orderNumber),
               style: ref
                   .localizedStyle(AgoraTokens.label125)
                   .copyWith(color: colorScheme.onSurface),

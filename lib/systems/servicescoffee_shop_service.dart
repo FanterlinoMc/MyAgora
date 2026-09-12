@@ -377,11 +377,43 @@ class CoffeeShopService {
       email: _client.auth.currentUser?.email,
     );
 
-    final orderId = !_blank(existingOrderId) ? existingOrderId! : _uuid.v4();
-    final existing = await _orders.getOrderById(orderId);
+    // An attached order is only usable if it is THIS table's and still open.
+    //
+    // `currentOrderProvider` is a session-wide `StateProvider<String?>` that
+    // nothing clears, so a till that sent table 3 and then opened table 7's
+    // cart arrived here with table 3's id — and this method would have
+    // rewritten table 3's row with table 7's items and flipped its
+    // `metadata.table_id`. The guard belongs here rather than in the screen
+    // because every caller writes money through this one method.
+    //
+    // A closed order is refused for the same reason: reusing a completed id
+    // would reopen a settled bill as 'pending' and overwrite what it recorded.
+    var orderId = !_blank(existingOrderId) ? existingOrderId! : _uuid.v4();
+    var existing = await _orders.getOrderById(orderId);
+    if (existing != null) {
+      final belongsToThisTable = _tableIdFromOrderRow(existing) == tableId;
+      final stillOpen = _activeStatus(existing['status']?.toString());
+      if (!belongsToThisTable || !stillOpen) {
+        orderId = _uuid.v4();
+        existing = null;
+      }
+    }
+
+    // A second round ADDS to the bill; it does not replace it.
+    //
+    // This used to write `items` and `total_price` from the current cart
+    // alone, and `_replaceOrderItems` deletes and re-inserts every row — while
+    // the cart is emptied after each send. So "add more items" charged the
+    // table for the new round only and silently dropped the first. The prior
+    // lines are read back off the order and merged by product + customisation,
+    // so the same drink ordered twice becomes one line of two.
+    final priorLines = _cartItemsFromOrderRow(existing, tableId);
+    final lines =
+        priorLines.isEmpty ? items : _mergeOrderLines(priorLines, items);
+
     final metadata = _metadata(existing);
-    final payloadItems = items.map(_orderItemPayload).toList();
-    final total = items.fold<double>(0.0, (sum, item) => sum + item.total);
+    final payloadItems = lines.map(_orderItemPayload).toList();
+    final total = lines.fold<double>(0.0, (sum, item) => sum + item.total);
     final status = _activeStatus(existing?['status']?.toString())
         ? _normalizeStatus(existing?['status']?.toString())
         : 'pending';
@@ -405,7 +437,7 @@ class CoffeeShopService {
       'metadata': {
         ...metadata,
         'table_id': tableId,
-        'item_count': items.length,
+        'item_count': lines.length,
         if (!_blank(customerName))
           'customer_name': customerName!.trim()
         else if (!_blank(metadata['customer_name']?.toString()))
@@ -445,7 +477,7 @@ class CoffeeShopService {
       orderId: orderId,
       storeId: storeId,
       userId: userId,
-      items: items,
+      items: lines,
     );
     await _upsertTableOrder(orderId, storeId, tableId, payloadItems, total, 'open');
     await _updateTable(tableId, status: 'occupied', activeOrderId: orderId);
@@ -1037,6 +1069,94 @@ class CoffeeShopService {
       customizations: _stringMap(_metadata(row)['customizations']),
       createdAt: _date(row['created_at'] ?? row['createdAt']),
     );
+  }
+
+  /// The lines already on an order, rebuilt from the row it was written as.
+  ///
+  /// Read from `orders.items`, which `_orderItemPayload` wrote — the same
+  /// shape, so this is its inverse. `order_items` is the other copy, but it is
+  /// behind RLS that the till is allowed to fail on (see
+  /// `_syncProtectedOrderArtifacts`), so the row's own column is the source
+  /// that is always readable by whoever just read the order.
+  ///
+  /// Returns empty for a new order, which makes a first round merge with
+  /// nothing and behave exactly as it did before.
+  List<CartItem> _cartItemsFromOrderRow(
+    Map<String, dynamic>? row,
+    String tableId,
+  ) {
+    final raw = row?['items'];
+    if (raw is! List) return const <CartItem>[];
+
+    final lines = <CartItem>[];
+    for (final entry in raw) {
+      if (entry is! Map) continue;
+      final payload = Map<String, dynamic>.from(entry);
+      final quantity = (payload['quantity'] as num?)?.toInt() ?? 1;
+      final unitPrice = (payload['unit_price'] as num?)?.toDouble() ?? 0.0;
+      final subtotal = (payload['subtotal'] as num?)?.toDouble();
+      final rawCustomizations = payload['metadata'] is Map
+          ? (payload['metadata'] as Map)['customizations']
+          : null;
+
+      lines.add(
+        CartItem(
+          // Not a `cart_items` row — these lines are already on the order, and
+          // nothing downstream of here reads this id.
+          cartItemId: '',
+          menuItemId: payload['product_id']?.toString() ?? '',
+          storeId: payload['store_id']?.toString() ?? '',
+          tableId: payload['table_id']?.toString() ?? tableId,
+          name: payload['product_name']?.toString() ?? '',
+          basePrice: unitPrice,
+          quantity: quantity,
+          // The recorded subtotal wins over unit × quantity: it is what the
+          // bill already said, and recomputing it would silently reprice a
+          // line whose product has changed price since.
+          total: subtotal ?? unitPrice * quantity,
+          imageUrl: payload['photo_url']?.toString(),
+          customizations: rawCustomizations is Map
+              ? rawCustomizations.map(
+                  (key, value) => MapEntry(key.toString(), value.toString()),
+                )
+              : null,
+          createdAt: DateTime.now(),
+        ),
+      );
+    }
+    return lines;
+  }
+
+  /// Two rounds of the same table's order, as one bill.
+  ///
+  /// Lines match on product AND customisations, so a large oat latte and a
+  /// small one stay separate while two identical drinks become one line of
+  /// two. The merged subtotal is recomputed from the line's own unit price,
+  /// which is the price that line was recorded at.
+  List<CartItem> _mergeOrderLines(List<CartItem> prior, List<CartItem> added) {
+    final merged = <String, CartItem>{};
+    for (final line in <CartItem>[...prior, ...added]) {
+      final key = _orderLineKey(line);
+      final running = merged[key];
+      if (running == null) {
+        merged[key] = line;
+        continue;
+      }
+      final quantity = running.quantity + line.quantity;
+      merged[key] = running.copyWith(
+        quantity: quantity,
+        total: running.basePrice * quantity,
+      );
+    }
+    return merged.values.toList(growable: false);
+  }
+
+  String _orderLineKey(CartItem item) {
+    final customizations = item.customizations ?? const <String, String>{};
+    final names = customizations.keys.toList()..sort();
+    final signature =
+        names.map((name) => '$name=${customizations[name]}').join(',');
+    return '${item.menuItemId}|$signature';
   }
 
   Map<String, dynamic> _orderItemPayload(CartItem item) => {

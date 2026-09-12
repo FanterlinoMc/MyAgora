@@ -231,15 +231,33 @@ class EditTableNotifier extends Notifier<CoffeeShopTable?> {
 final wallDisplayModeProvider = StateProvider<bool>((ref) => false);
 
 // ==================== ALL ACTIVE ORDERS (FOR WALL DISPLAY) ====================
-final allActiveOrdersProvider = StreamProvider.autoDispose<List<Order>>((ref) {
+/// The wall display's feed.
+///
+/// `currentStoreProvider` is written in exactly two places — a deep link and
+/// the in-store menu behind a table QR — and NEITHER is on the owner's path to
+/// this board: the TV toggle lives on `/ManageTables`, which resolves its
+/// tables from `owner_id = auth.uid()` and never touches that provider. So for
+/// an owner the board was a permanent empty state.
+///
+/// It now falls back to the signed-in owner's own store, resolved the same way
+/// the floor grid resolves its tables. The provider is still preferred, because
+/// on the customer paths it is the store the guest actually scanned into, which
+/// need not be a store this account owns.
+final allActiveOrdersProvider =
+    StreamProvider.autoDispose<List<Order>>((ref) async* {
   final coffeeShopService = ref.watch(coffeeShopServiceProvider);
-  final storeId = ref.watch(currentStoreProvider)?.id;
+  var storeId = ref.watch(currentStoreProvider)?.id ?? '';
 
-  if (storeId == null || storeId.isEmpty) {
-    return Stream.value(<Order>[]);
+  if (storeId.isEmpty) {
+    storeId = await coffeeShopService.getCurrentUsersPrimaryStoreId() ?? '';
   }
 
-  return coffeeShopService.getActiveOrdersStream(storeId).map((orders) {
+  if (storeId.isEmpty) {
+    yield const <Order>[];
+    return;
+  }
+
+  yield* coffeeShopService.getActiveOrdersStream(storeId).map((orders) {
     // Filter to only active orders (not completed or cancelled)
     return orders
         .where((o) =>

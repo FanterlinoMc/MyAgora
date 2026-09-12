@@ -5698,21 +5698,23 @@ class AppLocalizations {
   }
 
   /// The submit button when this cart is attached to an order that exists.
-  String posCartReplaceOrder(String orderNumber) {
+  ///
+  /// Was "Replace order", which was the truth until `createOrder` learned to
+  /// merge a second round into the bill instead of overwriting it.
+  String posCartAddToOrder(String orderNumber) {
     if (deviceLanguage == 'ar') {
-      return 'استبدال الطلب #$orderNumber';
+      return 'أضف إلى الطلب #$orderNumber';
     }
-    return 'Replace order #$orderNumber';
+    return 'Add to order #$orderNumber';
   }
 
   /// What sending will actually do to an order that already has lines on it.
-  /// See the header of `In_store_cart.dart`.
-  String posCartReplaceWarning(String orderNumber) {
+  String posCartAddToOrderNote(String orderNumber) {
     if (deviceLanguage == 'ar') {
-      return 'الإرسال سيستبدل الأصناف الموجودة في الطلب #$orderNumber ولن يضيف إليها.';
+      return 'ستُضاف هذه الأصناف إلى الطلب #$orderNumber، والأصناف السابقة تبقى عليه.';
     }
-    return 'Sending this replaces the items already on order #$orderNumber — '
-        'it does not add to them.';
+    return 'These items are added to order #$orderNumber. What is already on '
+        'it stays.';
   }
 
   /// "Placed Wed, Sep 12 · 4:05 PM".
