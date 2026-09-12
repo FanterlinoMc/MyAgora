@@ -519,6 +519,9 @@ class AppLocalizations {
       'navFeed': 'Feed',
       'navNearMe': 'Near me',
       'navYou': 'You',
+      // The web shell's account destination when the reader owns a store. The
+      // destination is the same page; only the word changes.
+      'navBusiness': 'Business',
       // Was Arabic-only, so it rendered as an empty string in English.
       'loading': 'Loading...',
       'outOfStock': 'Out of stock',
@@ -1288,6 +1291,20 @@ class AppLocalizations {
       'checkoutSubtotalItems': 'Subtotal, {items}',
       'checkoutPlacedNote':
           'When the order goes through, you see its number here and the store sees the order in its dashboard.',
+      // ── The cart (`ui/pages/User/delivery_cart.dart`) ──────────────────
+      // The cart is the step before 2e and borrows its vocabulary: the
+      // figure it prints is `checkoutSubtotal` / `checkoutSubtotalItems`,
+      // its empty and failed states are `checkoutEmptyBody` and
+      // `checkoutLoadFailedBody`, and its action is `checkout`. Only these
+      // five are new, and each says something 2e has no occasion to say.
+      'cartGoodsOnlyNote':
+          'Goods only. Delivery is priced at checkout, from your address.',
+      'cartBlockedGeneric':
+          'Something in your cart can\'t be ordered right now.',
+      'cartQuantityFailed':
+          'The quantity could not be updated. Your cart is unchanged.',
+      'cartIncreaseQuantity': 'Add one',
+      'cartDecreaseQuantity': 'Remove one',
       // ── Screen 2f, Orders ─────────────────────────────────────────────
       'ordersTabActive': 'Active',
       'ordersTabCompleted': 'Completed',
@@ -1425,6 +1442,174 @@ class AppLocalizations {
       'orderGoodsOnlyNote':
           'No delivery fee is recorded on this order, so this is the goods alone.',
       'dashboardInclDelivery': 'incl. delivery',
+
+      // ── The merchant content forms ───────────────────────────────────────
+      // No spec screen covers add-product, edit-product, compose-post or the
+      // catalogue groups; they extend the system. Wording states what each
+      // control actually decides — stock is the number every screen reads,
+      // and fulfilment is what tells checkout whether an order travels.
+      'productFormTitle': 'List a product',
+      'productFormSubtitle':
+          'What shoppers see on the board, in search, and on your store page.',
+      'productSectionBasics': 'The product',
+      'productSectionBasicsNote':
+          'The name and the description are both searched, so write them the way a shopper would ask for the thing.',
+      'productSectionPricing': 'Price and stock',
+      'productSectionPricingNote':
+          'Both reach the shopper directly: the price is what checkout charges, and the stock is what the product page and the cart allow.',
+      'productSectionCategory': 'Where it belongs',
+      'productSectionCategoryNote':
+          'Your own catalogue groups. They are the tabs in your product manager and the sections on your store page.',
+      'productSectionMedia': 'The photo',
+      'productSectionMediaNote':
+          'One image. It is the product everywhere it appears: the grid, the search result, the cart line.',
+      'productSectionOffer': 'Offer',
+      'productSectionOfferNote':
+          'An optional badge drawn on the product card.',
+      'productStockLabel': 'Units in stock',
+      'productStockNote':
+          'Saved to the stock level every screen reads. Under 5 the product page says how few are left; at 0 it reads as sold out.',
+      'productNameHint': 'e.g. Linen shirt',
+      'productOfferToggle': 'Special offer',
+      'productOfferToggleNote': 'Draws a badge on the product card.',
+      'productOfferTextLabel': 'Offer text',
+      'productOfferTextHint': 'e.g. 20% OFF',
+      'productCategoryLabel': 'Product group',
+      'productCategoryMissing':
+          'Choose which of your groups this product belongs to.',
+      'productCategoryNone':
+          'You have not named any product groups yet. Name them first and this product can be filed under one.',
+      'productCategoryAction': 'Name your groups',
+      'productFulfilmentLabel': 'Fulfilment',
+      'productFulfilmentDelivery': 'Delivered to the shopper',
+      'productFulfilmentInStore': 'Collected in the store',
+      'productFulfilmentFromStore':
+          'Set by your store category, {category}. It decides whether this product travels to an address or is collected in person.',
+      'productMediaOptionalNote':
+          'Optional, but a product with no photo shows as an empty tile in every grid.',
+      'productSavingUpload': 'Uploading the photo',
+      'productSavingRecord': 'Saving the product',
+      'productManagerTitle': 'Your products',
+      'productManagerSubtitle': 'Everything your store has listed.',
+      'productManagerSearch': 'Search your products',
+      'productManagerAll': 'All',
+      'productManagerEmptyNote':
+          'Nothing in this group matches. Try another group, or clear the search.',
+      'productEditorSubtitle':
+          'Changes reach shoppers as soon as they are saved.',
+      'productEditorLivePreview': 'How it will look',
+      'productEditorMediaOnFile':
+          'A photo is already on file. Choose a new one to replace it.',
+      'productChangesSaved': 'Your changes are saved',
+      'productSaveFailed': 'Could not save your changes',
+      'productDeleted': 'Product deleted',
+      'productDeleteFailed': 'Could not delete this product',
+      'productMediaUploadFailed':
+          'Could not upload the photo. Nothing else was changed.',
+      'productNameRequired':
+          'A product needs a name of at least 4 characters',
+      'productPriceRequired': 'Enter a price above 0',
+      'productStockRequired': 'Enter how many units are in stock',
+      'productStockSoldOut': 'Sold out',
+      'productStockUnits': '{count} in stock',
+      'postComposeSubtitle':
+          'Posts appear in the feed of everyone following your store.',
+      'postSectionMedia': 'Photo or video',
+      'postSectionMediaNote':
+          'Required: the feed draws a post around its media.',
+      'postSectionWords': 'What to say',
+      'postSectionWordsNote': 'The caption under the media.',
+      'postMediaReadyPhoto': 'Photo ready to post',
+      'postMediaReadyVideo': 'Video ready to post',
+      'postMediaAdd': 'Add a photo or video',
+      'postMediaChange': 'Change the file',
+      'postPreviewNote':
+          'Not published yet. This is how the caption will read.',
+      'postUploading': 'Uploading your media',
+      'postPublishing': 'Publishing',
+      'productTypesTitle': 'Your product groups',
+      'productTypesSubtitle': 'How your own catalogue is divided.',
+      'productTypesSection': 'Groups',
+      'productTypesSectionNote':
+          'At least one. They become the tabs in your product manager, and every product is filed under one of them.',
+      'productTypesSlotFirst': 'First group',
+      'productTypesSlotSecond': 'Second group',
+      'productTypesSlotThird': 'Third group',
+      'productTypesSlotFourth': 'Fourth group',
+      'productTypesHintFirst': 'e.g. Shirts',
+      'productTypesHintSecond': 'e.g. Accessories',
+      'productTypesHintThird': 'e.g. Shoes',
+      'productTypesHintFourth': 'e.g. Sale',
+      'productTypesSaveAction': 'Save groups',
+      'productTypesSaved': 'Your product groups are saved',
+      'productTypesSaveFailed': 'Could not save your product groups',
+      'productTypesAtLeastOne': 'Enter at least one group',
+      'productTypesTooShort': 'A group name needs at least 4 characters',
+      'productTypesNextStep': 'Next: list your first product.',
+      'productTypesModelDelivery': 'Delivery store',
+      'productTypesModelInStore': 'In-store',
+      'productTypesModelNote':
+          'Your store category decides this, not these groups. It is what tells checkout whether an order travels to an address.',
+      // ── Messaging and notifications ──────────────────────────────────────
+      // No spec screen covers these; they extend the system. Order-status
+      // words are deliberately NOT restated here — a status notification
+      // resolves its word through `orderStatusLabel` in `orders_sections.dart`,
+      // so the notification and the order card cannot say two different
+      // things about one order.
+      'notificationsToday': 'Today',
+      'notificationsYesterday': 'Yesterday',
+      'notificationsUnreadOne': '1 unread',
+      'notificationsUnreadOther': '{count} unread',
+      'notificationsAllReadNote': 'Nothing new to read.',
+      'notificationsEmptyBody':
+          'Orders, messages and store updates arrive here.',
+      'notificationsLoadFailed': 'Notifications could not be loaded.',
+      'notificationsFilteredEmptyTitle': 'Nothing matches these filters',
+      'notificationsFilteredEmptyBody':
+          'Turn a category back on to see the rest.',
+      // The four sentences below are re-rendered from a notification's stored
+      // `data`, because `notification_repository.dart` writes its titles and
+      // bodies in English whatever the reader's language.
+      'notificationNewOrderTitle': 'New order {order}',
+      'notificationNewOrderBody':
+          '{customer} placed an order worth {amount} EGP.',
+      'notificationNewMessageFrom': 'New message from {name}',
+      'notificationNewMessageTitle': 'New message',
+      'notificationNewMessageBody': 'You have a new message.',
+      'notificationOrderStatusTitle': 'Order {order} update',
+      'notificationOrderStatusBody': 'Your order is now {status}.',
+      'notificationTestBody': 'A test notification, sent from this device.',
+      'chatMessagesTitle': 'Messages',
+      'chatNoMessagesYet': 'No messages yet',
+      'chatPickConversation': 'Select a conversation',
+      'chatPickConversationBody':
+          'Choose a conversation from the list to read it here.',
+      'chatRoomUnavailable':
+          'This conversation is no longer available. Open it again from your messages.',
+      'chatSendLabel': 'Send',
+      'chatMessageNotSent': 'The message could not be sent. Try again.',
+      'chatFavoriteStoreTooltip': 'Favourite this store',
+      'chatLoadFailed': 'Conversations could not be loaded.',
+      'chatThreadLoadFailed': 'This conversation could not be loaded.',
+
+      // The account satellites — favourites, settings, edit profile. No spec
+      // page covers these three screens; they extend 2g's language.
+      'favouritesUnavailable': 'Favourites unavailable',
+      'favouritesUnavailableBody':
+          'We could not load what you saved. Check your connection and try again.',
+      'favouritesProductsEmptyBody':
+          'Tap the heart on any product and it waits for you here.',
+      'favouritesBrowseProducts': 'Browse products',
+      'favouritesStoresEmptyTitle': 'No saved stores yet',
+      'favouritesStoresEmptyBody':
+          'Tap the heart on a store and it waits for you here, with its place on the board.',
+      'favouritesBrowseStores': 'Open the board',
+      'favouritesSaveStore': 'Save this store',
+      'favouritesRemoveStore': 'Remove from favourites',
+      'settingsLanguageResetDone': 'Language now follows your device',
+      'editProfileSaved': 'Profile saved',
+      'editProfileSaveFailed': 'Could not save your profile. Try again.',
+      'editProfilePhotoAction': 'Change photo',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بك في MyAgoraz',
@@ -1785,6 +1970,7 @@ class AppLocalizations {
       'navFeed': 'المنشورات',
       'navNearMe': 'بالقرب مني',
       'navYou': 'حسابي',
+      'navBusiness': 'أعمالي',
       'outOfStock': 'غير متوفر',
       'onlyNLeft': 'باقي {count} فقط',
       'percentOff': 'خصم {percent}%',
@@ -2613,6 +2799,13 @@ class AppLocalizations {
       'checkoutSubtotalItems': 'المجموع الفرعي، {items}',
       'checkoutPlacedNote':
           'عند تأكيد الطلب يظهر لك رقمه هنا، ويظهر الطلب في لوحة تحكم المتجر.',
+      // ── The cart (`ui/pages/User/delivery_cart.dart`) ──────────────────
+      'cartGoodsOnlyNote':
+          'قيمة المنتجات فقط. تُحسب رسوم التوصيل عند الدفع حسب عنوانك.',
+      'cartBlockedGeneric': 'يوجد في سلتك ما لا يمكن طلبه الآن.',
+      'cartQuantityFailed': 'تعذّر تحديث الكمية. لم تتغيّر سلتك.',
+      'cartIncreaseQuantity': 'إضافة واحدة',
+      'cartDecreaseQuantity': 'إزالة واحدة',
       // ── Screen 2f, Orders ─────────────────────────────────────────────
       'ordersTabActive': 'نشطة',
       'ordersTabCompleted': 'مكتملة',
@@ -2745,6 +2938,149 @@ class AppLocalizations {
       'orderGoodsOnlyNote':
           'لم تُسجَّل رسوم توصيل على هذا الطلب، لذا هذا ثمن البضاعة وحدها.',
       'dashboardInclDelivery': 'شامل التوصيل',
+
+      // ── نماذج محتوى المتجر ───────────────────────────────────────────────
+      'productFormTitle': 'أضف منتجاً',
+      'productFormSubtitle':
+          'هذا ما يراه المتسوقون على لوحة الترتيب وفي البحث وعلى صفحة متجرك.',
+      'productSectionBasics': 'المنتج',
+      'productSectionBasicsNote':
+          'الاسم والوصف كلاهما يدخل في البحث، فاكتبهما بالطريقة التي يسأل بها المتسوق عن المنتج.',
+      'productSectionPricing': 'السعر والمخزون',
+      'productSectionPricingNote':
+          'كلاهما يصل إلى المتسوق مباشرة: السعر هو ما يُحصّل عند الدفع، والمخزون هو ما تسمح به صفحة المنتج والسلة.',
+      'productSectionCategory': 'أين يُصنَّف',
+      'productSectionCategoryNote':
+          'مجموعات كتالوجك أنت. هي تبويبات مدير المنتجات وأقسام صفحة متجرك.',
+      'productSectionMedia': 'الصورة',
+      'productSectionMediaNote':
+          'صورة واحدة. هي المنتج في كل مكان يظهر فيه: الشبكة ونتيجة البحث وسطر السلة.',
+      'productSectionOffer': 'العرض',
+      'productSectionOfferNote': 'شارة اختيارية تُرسم على بطاقة المنتج.',
+      'productStockLabel': 'الوحدات المتوفرة',
+      'productStockNote':
+          'يُحفظ في مستوى المخزون الذي تقرأه كل الشاشات. تحت 5 تذكر صفحة المنتج كم بقي، وعند 0 يظهر المنتج كنافد.',
+      'productNameHint': 'مثال: قميص كتان',
+      'productOfferToggle': 'عرض خاص',
+      'productOfferToggleNote': 'يرسم شارة على بطاقة المنتج.',
+      'productOfferTextLabel': 'نص العرض',
+      'productOfferTextHint': 'مثال: خصم 20%',
+      'productCategoryLabel': 'مجموعة المنتج',
+      'productCategoryMissing': 'اختر المجموعة التي ينتمي إليها هذا المنتج.',
+      'productCategoryNone':
+          'لم تسمِّ أي مجموعات منتجات بعد. سمِّها أولاً ليمكن تصنيف هذا المنتج ضمن إحداها.',
+      'productCategoryAction': 'سمِّ مجموعاتك',
+      'productFulfilmentLabel': 'طريقة الاستلام',
+      'productFulfilmentDelivery': 'يُوصَّل إلى المتسوق',
+      'productFulfilmentInStore': 'يُستلم من المتجر',
+      'productFulfilmentFromStore':
+          'تحددها فئة متجرك، {category}. وهي التي تقرر إن كان هذا المنتج ينتقل إلى عنوان أم يُستلم شخصياً.',
+      'productMediaOptionalNote':
+          'اختيارية، لكن المنتج بلا صورة يظهر كمربع فارغ في كل شبكة.',
+      'productSavingUpload': 'جارٍ رفع الصورة',
+      'productSavingRecord': 'جارٍ حفظ المنتج',
+      'productManagerTitle': 'منتجاتك',
+      'productManagerSubtitle': 'كل ما أدرجه متجرك.',
+      'productManagerSearch': 'ابحث في منتجاتك',
+      'productManagerAll': 'الكل',
+      'productManagerEmptyNote':
+          'لا شيء في هذه المجموعة يطابق. جرّب مجموعة أخرى أو امسح البحث.',
+      'productEditorSubtitle': 'تصل التغييرات إلى المتسوقين فور حفظها.',
+      'productEditorLivePreview': 'كيف سيظهر',
+      'productEditorMediaOnFile':
+          'هناك صورة محفوظة بالفعل. اختر صورة جديدة لتحل محلها.',
+      'productChangesSaved': 'تم حفظ تغييراتك',
+      'productSaveFailed': 'تعذّر حفظ تغييراتك',
+      'productDeleted': 'تم حذف المنتج',
+      'productDeleteFailed': 'تعذّر حذف هذا المنتج',
+      'productMediaUploadFailed': 'تعذّر رفع الصورة. لم يتغير أي شيء آخر.',
+      'productNameRequired': 'اسم المنتج يجب ألا يقل عن 4 أحرف',
+      'productPriceRequired': 'أدخل سعراً أكبر من 0',
+      'productStockRequired': 'أدخل عدد الوحدات المتوفرة',
+      'productStockSoldOut': 'نفدت الكمية',
+      'productStockUnits': '{count} متوفرة',
+      'postComposeSubtitle':
+          'تظهر المنشورات في تدفق كل من يتابع متجرك.',
+      'postSectionMedia': 'صورة أو فيديو',
+      'postSectionMediaNote': 'مطلوبة: يبني التدفق المنشور حول وسائطه.',
+      'postSectionWords': 'ما تريد قوله',
+      'postSectionWordsNote': 'التعليق أسفل الوسائط.',
+      'postMediaReadyPhoto': 'الصورة جاهزة للنشر',
+      'postMediaReadyVideo': 'الفيديو جاهز للنشر',
+      'postMediaAdd': 'أضف صورة أو فيديو',
+      'postMediaChange': 'غيّر الملف',
+      'postPreviewNote': 'لم يُنشر بعد. هكذا سيُقرأ التعليق.',
+      'postUploading': 'جارٍ رفع الوسائط',
+      'postPublishing': 'جارٍ النشر',
+      'productTypesTitle': 'مجموعات منتجاتك',
+      'productTypesSubtitle': 'كيف ينقسم كتالوجك.',
+      'productTypesSection': 'المجموعات',
+      'productTypesSectionNote':
+          'واحدة على الأقل. تصبح تبويبات مدير المنتجات، ويُصنَّف كل منتج ضمن واحدة منها.',
+      'productTypesSlotFirst': 'المجموعة الأولى',
+      'productTypesSlotSecond': 'المجموعة الثانية',
+      'productTypesSlotThird': 'المجموعة الثالثة',
+      'productTypesSlotFourth': 'المجموعة الرابعة',
+      'productTypesHintFirst': 'مثال: قمصان',
+      'productTypesHintSecond': 'مثال: إكسسوارات',
+      'productTypesHintThird': 'مثال: أحذية',
+      'productTypesHintFourth': 'مثال: تخفيضات',
+      'productTypesSaveAction': 'حفظ المجموعات',
+      'productTypesSaved': 'تم حفظ مجموعات منتجاتك',
+      'productTypesSaveFailed': 'تعذّر حفظ مجموعات منتجاتك',
+      'productTypesAtLeastOne': 'أدخل مجموعة واحدة على الأقل',
+      'productTypesTooShort': 'اسم المجموعة يجب ألا يقل عن 4 أحرف',
+      'productTypesNextStep': 'التالي: أدرج منتجك الأول.',
+      'productTypesModelDelivery': 'متجر توصيل',
+      'productTypesModelInStore': 'داخل المتجر',
+      'productTypesModelNote':
+          'فئة متجرك هي التي تحدد ذلك، لا هذه المجموعات. وهي ما يخبر صفحة الدفع إن كان الطلب ينتقل إلى عنوان.',
+      // ── Messaging and notifications ──────────────────────────────────────
+      'notificationsToday': 'اليوم',
+      'notificationsYesterday': 'أمس',
+      'notificationsUnreadOne': 'إشعار واحد غير مقروء',
+      'notificationsUnreadOther': '{count} إشعارات غير مقروءة',
+      'notificationsAllReadNote': 'لا جديد لقراءته.',
+      'notificationsEmptyBody': 'تصل هنا الطلبات والرسائل وتحديثات المتاجر.',
+      'notificationsLoadFailed': 'تعذّر تحميل الإشعارات.',
+      'notificationsFilteredEmptyTitle': 'لا شيء يطابق هذه المرشحات',
+      'notificationsFilteredEmptyBody': 'أعد تفعيل فئة لعرض البقية.',
+      'notificationNewOrderTitle': 'طلب جديد {order}',
+      'notificationNewOrderBody': 'قدّم {customer} طلباً بقيمة {amount} ج.م.',
+      'notificationNewMessageFrom': 'رسالة جديدة من {name}',
+      'notificationNewMessageTitle': 'رسالة جديدة',
+      'notificationNewMessageBody': 'لديك رسالة جديدة.',
+      'notificationOrderStatusTitle': 'تحديث الطلب {order}',
+      'notificationOrderStatusBody': 'حالة طلبك الآن: {status}.',
+      'notificationTestBody': 'إشعار تجريبي أُرسل من هذا الجهاز.',
+      'chatMessagesTitle': 'الرسائل',
+      'chatNoMessagesYet': 'لا توجد رسائل بعد',
+      'chatPickConversation': 'اختر محادثة',
+      'chatPickConversationBody': 'اختر محادثة من القائمة لقراءتها هنا.',
+      'chatRoomUnavailable':
+          'لم تعد هذه المحادثة متاحة. افتحها مرة أخرى من رسائلك.',
+      'chatSendLabel': 'إرسال',
+      'chatMessageNotSent': 'تعذّر إرسال الرسالة. حاول مرة أخرى.',
+      'chatFavoriteStoreTooltip': 'أضف هذا المتجر إلى المفضلة',
+      'chatLoadFailed': 'تعذّر تحميل المحادثات.',
+      'chatThreadLoadFailed': 'تعذّر تحميل هذه المحادثة.',
+
+      // The account satellites — favourites, settings, edit profile.
+      'favouritesUnavailable': 'تعذّر عرض المفضلة',
+      'favouritesUnavailableBody':
+          'تعذّر تحميل ما حفظته. تحقق من اتصالك وحاول مرة أخرى.',
+      'favouritesProductsEmptyBody': 'اضغط على القلب في أي منتج وسينتظرك هنا.',
+      'favouritesBrowseProducts': 'تصفح المنتجات',
+      'favouritesStoresEmptyTitle': 'لا توجد متاجر محفوظة بعد',
+      'favouritesStoresEmptyBody':
+          'اضغط على القلب في أي متجر وسينتظرك هنا، مع ترتيبه على اللوحة.',
+      'favouritesBrowseStores': 'افتح اللوحة',
+      'favouritesSaveStore': 'احفظ هذا المتجر',
+      'favouritesRemoveStore': 'إزالة من المفضلة',
+      'settingsLanguageResetDone': 'أصبحت اللغة تتبع جهازك',
+      'editProfileSaved': 'تم حفظ الملف الشخصي',
+      'editProfileSaveFailed': 'تعذّر حفظ ملفك الشخصي. حاول مرة أخرى.',
+      'editProfilePhotoAction': 'تغيير الصورة',
     }
   };
 
@@ -3191,6 +3527,7 @@ class AppLocalizations {
   String get navFeed => _translate('navFeed');
   String get navNearMe => _translate('navNearMe');
   String get navYou => _translate('navYou');
+  String get navBusiness => _translate('navBusiness');
   String get outOfStock => _translate('outOfStock');
   String get addedToCart => _translate('addedToCart');
   String get addToWishlist => _translate('addToWishlist');
@@ -4392,6 +4729,32 @@ class AppLocalizations {
       _translate('checkoutSubtotalItems').replaceAll('{items}', items);
 
   String get checkoutPlacedNote => _translate('checkoutPlacedNote');
+
+  // ── The cart, the step before 2e ──────────────────────────────────────────
+  //
+  // Five getters, because the cart reuses 2e's words everywhere it can: the
+  // subtotal label, the empty state, the load failure and the action are all
+  // already written. These five are the sentences 2e never has to say.
+
+  /// Why the figure on the cart is a subtotal and not a total. The fee is
+  /// priced at checkout from the shopper's address (`checkoutMoneyProvider`),
+  /// so the cart cannot know it and does not guess.
+  String get cartGoodsOnlyNote => _translate('cartGoodsOnlyNote');
+
+  /// Shown only if `cart_repository` blocks a line without saying why. In
+  /// practice it always says why and this never renders; it replaces a
+  /// hard-coded English sentence that used to sit in the cart page.
+  String get cartBlockedGeneric => _translate('cartBlockedGeneric');
+
+  /// A failed quantity write. States that nothing changed, because nothing
+  /// did — the row is re-read from the stream either way.
+  String get cartQuantityFailed => _translate('cartQuantityFailed');
+
+  /// The stepper's two controls, for screen readers and tooltips. "Add one" /
+  /// "Remove one" rather than "+" / "−", which read as nothing aloud.
+  String get cartIncreaseQuantity => _translate('cartIncreaseQuantity');
+  String get cartDecreaseQuantity => _translate('cartDecreaseQuantity');
+
   // ── Screen 2c — Reviews ───────────────────────────────────────────────────
 
   String get reviewHelpfulAction => _translate('reviewHelpfulAction');
@@ -4447,6 +4810,175 @@ class AppLocalizations {
   String get orderGoodsSubtotal => _translate('orderGoodsSubtotal');
   String get orderGoodsOnlyNote => _translate('orderGoodsOnlyNote');
   String get dashboardInclDelivery => _translate('dashboardInclDelivery');
+
+  // ── Messaging and notifications ─────────────────────────────────────────
+
+  String get notificationsToday => _translate('notificationsToday');
+  String get notificationsYesterday => _translate('notificationsYesterday');
+
+  /// "3 unread" beside the Notifications title.
+  ///
+  /// Two spelled-out keys rather than one assembled by interpolation, for the
+  /// reason [ordersItemsCount] gives: a key built at runtime is invisible to
+  /// the grep that checks every string carries both languages. No zero form —
+  /// an inbox with nothing unread says [notificationsAllReadNote] instead.
+  String notificationsUnreadCount(int count, String formattedCount) =>
+      count == 1
+          ? _translate('notificationsUnreadOne')
+          : _translate('notificationsUnreadOther')
+              .replaceAll('{count}', formattedCount);
+
+  String get notificationsAllReadNote => _translate('notificationsAllReadNote');
+  String get notificationsEmptyBody => _translate('notificationsEmptyBody');
+  String get notificationsLoadFailed => _translate('notificationsLoadFailed');
+  String get notificationsFilteredEmptyTitle =>
+      _translate('notificationsFilteredEmptyTitle');
+  String get notificationsFilteredEmptyBody =>
+      _translate('notificationsFilteredEmptyBody');
+
+  String notificationNewOrderTitle(String order) =>
+      _translate('notificationNewOrderTitle').replaceAll('{order}', order);
+  String notificationNewOrderBody(String customer, String amount) =>
+      _translate('notificationNewOrderBody')
+          .replaceAll('{customer}', customer)
+          .replaceAll('{amount}', amount);
+  String notificationNewMessageFrom(String name) =>
+      _translate('notificationNewMessageFrom').replaceAll('{name}', name);
+  String get notificationNewMessageTitle =>
+      _translate('notificationNewMessageTitle');
+  String get notificationNewMessageBody =>
+      _translate('notificationNewMessageBody');
+  String notificationOrderStatusTitle(String order) =>
+      _translate('notificationOrderStatusTitle').replaceAll('{order}', order);
+  String notificationOrderStatusBody(String status) =>
+      _translate('notificationOrderStatusBody').replaceAll('{status}', status);
+  String get notificationTestBody => _translate('notificationTestBody');
+
+  String get chatMessagesTitle => _translate('chatMessagesTitle');
+  String get chatNoMessagesYet => _translate('chatNoMessagesYet');
+  String get chatPickConversation => _translate('chatPickConversation');
+  String get chatPickConversationBody =>
+      _translate('chatPickConversationBody');
+  String get chatRoomUnavailable => _translate('chatRoomUnavailable');
+  String get chatSendLabel => _translate('chatSendLabel');
+  String get chatMessageNotSent => _translate('chatMessageNotSent');
+  String get chatFavoriteStoreTooltip =>
+      _translate('chatFavoriteStoreTooltip');
+  String get chatLoadFailed => _translate('chatLoadFailed');
+  String get chatThreadLoadFailed => _translate('chatThreadLoadFailed');
+
+  // ── The merchant content forms ─────────────────────────────────────────────
+  String get productFormTitle => _translate('productFormTitle');
+  String get productFormSubtitle => _translate('productFormSubtitle');
+  String get productSectionBasics => _translate('productSectionBasics');
+  String get productSectionBasicsNote => _translate('productSectionBasicsNote');
+  String get productSectionPricing => _translate('productSectionPricing');
+  String get productSectionPricingNote =>
+      _translate('productSectionPricingNote');
+  String get productSectionCategory => _translate('productSectionCategory');
+  String get productSectionCategoryNote =>
+      _translate('productSectionCategoryNote');
+  String get productSectionMedia => _translate('productSectionMedia');
+  String get productSectionMediaNote => _translate('productSectionMediaNote');
+  String get productSectionOffer => _translate('productSectionOffer');
+  String get productSectionOfferNote => _translate('productSectionOfferNote');
+  String get productStockLabel => _translate('productStockLabel');
+  String get productStockNote => _translate('productStockNote');
+  String get productNameHint => _translate('productNameHint');
+  String get productOfferToggle => _translate('productOfferToggle');
+  String get productOfferToggleNote => _translate('productOfferToggleNote');
+  String get productOfferTextLabel => _translate('productOfferTextLabel');
+  String get productOfferTextHint => _translate('productOfferTextHint');
+  String get productCategoryLabel => _translate('productCategoryLabel');
+  String get productCategoryMissing => _translate('productCategoryMissing');
+  String get productCategoryNone => _translate('productCategoryNone');
+  String get productCategoryAction => _translate('productCategoryAction');
+  String get productFulfilmentLabel => _translate('productFulfilmentLabel');
+  String get productFulfilmentDelivery =>
+      _translate('productFulfilmentDelivery');
+  String get productFulfilmentInStore => _translate('productFulfilmentInStore');
+  String get productFulfilmentFromStore =>
+      _translate('productFulfilmentFromStore');
+  String get productMediaOptionalNote => _translate('productMediaOptionalNote');
+  String get productSavingUpload => _translate('productSavingUpload');
+  String get productSavingRecord => _translate('productSavingRecord');
+  String get productManagerTitle => _translate('productManagerTitle');
+  String get productManagerSubtitle => _translate('productManagerSubtitle');
+  String get productManagerSearch => _translate('productManagerSearch');
+  String get productManagerAll => _translate('productManagerAll');
+  String get productManagerEmptyNote => _translate('productManagerEmptyNote');
+  String get productEditorSubtitle => _translate('productEditorSubtitle');
+  String get productEditorLivePreview => _translate('productEditorLivePreview');
+  String get productEditorMediaOnFile => _translate('productEditorMediaOnFile');
+  String get productChangesSaved => _translate('productChangesSaved');
+  String get productSaveFailed => _translate('productSaveFailed');
+  String get productDeleted => _translate('productDeleted');
+  String get productDeleteFailed => _translate('productDeleteFailed');
+  String get productMediaUploadFailed => _translate('productMediaUploadFailed');
+  String get productNameRequired => _translate('productNameRequired');
+  String get productPriceRequired => _translate('productPriceRequired');
+  String get productStockRequired => _translate('productStockRequired');
+  String get productStockSoldOut => _translate('productStockSoldOut');
+  String get productStockUnits => _translate('productStockUnits');
+  String get postComposeSubtitle => _translate('postComposeSubtitle');
+  String get postSectionMedia => _translate('postSectionMedia');
+  String get postSectionMediaNote => _translate('postSectionMediaNote');
+  String get postSectionWords => _translate('postSectionWords');
+  String get postSectionWordsNote => _translate('postSectionWordsNote');
+  String get postMediaReadyPhoto => _translate('postMediaReadyPhoto');
+  String get postMediaReadyVideo => _translate('postMediaReadyVideo');
+  String get postMediaAdd => _translate('postMediaAdd');
+  String get postMediaChange => _translate('postMediaChange');
+  String get postPreviewNote => _translate('postPreviewNote');
+  String get postUploading => _translate('postUploading');
+  String get postPublishing => _translate('postPublishing');
+  String get productTypesTitle => _translate('productTypesTitle');
+  String get productTypesSubtitle => _translate('productTypesSubtitle');
+  String get productTypesSection => _translate('productTypesSection');
+  String get productTypesSectionNote => _translate('productTypesSectionNote');
+  String get productTypesSlotFirst => _translate('productTypesSlotFirst');
+  String get productTypesSlotSecond => _translate('productTypesSlotSecond');
+  String get productTypesSlotThird => _translate('productTypesSlotThird');
+  String get productTypesSlotFourth => _translate('productTypesSlotFourth');
+  String get productTypesHintFirst => _translate('productTypesHintFirst');
+  String get productTypesHintSecond => _translate('productTypesHintSecond');
+  String get productTypesHintThird => _translate('productTypesHintThird');
+  String get productTypesHintFourth => _translate('productTypesHintFourth');
+  String get productTypesSaveAction => _translate('productTypesSaveAction');
+  String get productTypesSaved => _translate('productTypesSaved');
+  String get productTypesSaveFailed => _translate('productTypesSaveFailed');
+  String get productTypesAtLeastOne => _translate('productTypesAtLeastOne');
+  String get productTypesTooShort => _translate('productTypesTooShort');
+  String get productTypesNextStep => _translate('productTypesNextStep');
+  String get productTypesModelDelivery =>
+      _translate('productTypesModelDelivery');
+  String get productTypesModelInStore => _translate('productTypesModelInStore');
+  String get productTypesModelNote => _translate('productTypesModelNote');
+
+  // ── The account satellites — favourites, settings, edit profile ──────────
+  //
+  // No spec page covers these three. Each key below is present in BOTH maps;
+  // a missing 'ar' entry makes `_translate` return '' — a silent blank, never
+  // an error — which is the bug this file has shipped before.
+
+  String get favouritesUnavailable => _translate('favouritesUnavailable');
+  String get favouritesUnavailableBody =>
+      _translate('favouritesUnavailableBody');
+  String get favouritesProductsEmptyBody =>
+      _translate('favouritesProductsEmptyBody');
+  String get favouritesBrowseProducts => _translate('favouritesBrowseProducts');
+  String get favouritesStoresEmptyTitle =>
+      _translate('favouritesStoresEmptyTitle');
+  String get favouritesStoresEmptyBody =>
+      _translate('favouritesStoresEmptyBody');
+  String get favouritesBrowseStores => _translate('favouritesBrowseStores');
+  String get favouritesSaveStore => _translate('favouritesSaveStore');
+  String get favouritesRemoveStore => _translate('favouritesRemoveStore');
+  String get settingsLanguageResetDone =>
+      _translate('settingsLanguageResetDone');
+  String get editProfileSaved => _translate('editProfileSaved');
+  String get editProfileSaveFailed => _translate('editProfileSaveFailed');
+  String get editProfilePhotoAction => _translate('editProfilePhotoAction');
 }
 
 class _AppLocalizationsDelegate

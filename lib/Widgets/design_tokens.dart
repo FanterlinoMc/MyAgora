@@ -112,6 +112,26 @@ class AgoraTokens {
   /// [filterRailWidth] because it holds rows and a card, not controls.
   static const double webAccountRailWidth = 256;
 
+  /// Added for the messaging screens (no spec screen covers them): the
+  /// conversation list beside an open conversation on web.
+  ///
+  /// Not [webAccountRailWidth] (256): that rail carries rows and a profile
+  /// card, and this one carries a 48px avatar beside a name, a clock value and
+  /// a line of the last message — running text, which needs the extra 84. Not
+  /// [webMapListRail] (452) either: that is a page's *own* list, with a 56px
+  /// thumbnail, a rank plate and a score column per row, and here the list is
+  /// the index and the conversation is the page.
+  ///
+  /// Inside it: 340 − 2 × [s16] = 308; less a 48 avatar and a 14 gap, 246 for
+  /// the text column, which holds a name against a clock value and an unread
+  /// badge on one line and the preview on the next. It leaves 559 for the
+  /// conversation at [webBreakpoint] and 1099 at the 1440 canvas, where the
+  /// thread itself caps at [webReadingColumnMax] — messages are user-written
+  /// text like 4g's reviews, and obey the same measure.
+  ///
+  /// Screen-agnostic: any web list-beside-a-thread composition should use it.
+  static const double webConversationRailWidth = 340;
+
   /// Added for the shared onboarding frame
   /// (`lib/features/onboarding/onboarding_scaffold.dart`): spec 4h's "Value
   /// panel 520 w". The half of a desktop window a phone does not have, which
@@ -518,6 +538,20 @@ class AgoraTokens {
   static const double searchFieldWeb = 38;
   static const double searchFieldWebMaxWidth = 440;
 
+  /// The narrowest a web search field may be drawn before it should collapse
+  /// to a glyph button. Added for the web shell's top bar
+  /// (`lib/Widgets/tab.dart`), where the field shares one 64px row with the
+  /// wordmark, three destinations and the trailing controls.
+  ///
+  /// The spec gives the field's maximum (440) and never its floor, but a field
+  /// stops being an invitation once its hint is ellipsed to two words: the
+  /// hint runs about 150 at 13/400, and with a 17px glyph and 10+10 padding
+  /// that lands at 200. Below this the control is drawn as an icon instead —
+  /// still the same destination, just no longer pretending to be a field.
+  /// Screen-agnostic: any web search field competing with other chrome for a
+  /// row should collapse here rather than inventing its own floor.
+  static const double searchFieldWebMin = 200;
+
   /// Added for screen 1e: the search bar floating over the map is "46 h r14".
   /// Taller than [searchFieldMobile] (42) because it sits on photography
   /// rather than on a page — a control with no surface behind it needs more
@@ -548,6 +582,21 @@ class AgoraTokens {
   static const double textInputMin = 44;
   static const double textInputMax = 46;
   static const double textareaHeight = 104;
+
+  /// Added for the merchant content forms: the narrowest column that will hold
+  /// two form fields side by side.
+  ///
+  /// Below it each half of a price-and-stock pair is about 110px of text
+  /// measure — 320 less a 2×18 page inset is 284, less a 16 gap is 134 each,
+  /// less 2×12 of field padding — and a floating "Units in stock" label in
+  /// Arabic at a raised text scale does not fit 110px on one line. At 336 each
+  /// half is 160 painted and 136 of measure, which it does.
+  ///
+  /// Screen-agnostic: any pair of fields that shares a row should stack below
+  /// it rather than inventing its own threshold. It is a *layout* floor and
+  /// deliberately not a breakpoint — it is compared against the column's own
+  /// width, not the window's.
+  static const double formFieldPairFloor = 336;
 
   static const double filterChipHeight = 29;
   static const double bottomNavIcon = 21;
@@ -805,6 +854,15 @@ class AgoraTokens {
       TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.3);
   static const TextStyle title14 =
       TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.3);
+
+  /// Added for the web top bar: the spec's control table gives it by name —
+  /// "Top bar (web) 64 h · nav 13.5/700 · underline 3" (page 3). [body135] is
+  /// the same size at weight 400 and the two are not interchangeable: that one
+  /// is a sentence, this is a destination. Screen-agnostic — any persistent
+  /// navigation row that wants a weight between [title14] and [label13] should
+  /// use it rather than declaring a second 13.5.
+  static const TextStyle title135 =
+      TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, height: 1.3);
 
   /// Body, weight 400, line height 1.5–1.7.
   static const TextStyle body145 =
