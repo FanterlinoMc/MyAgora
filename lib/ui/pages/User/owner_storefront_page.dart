@@ -36,6 +36,7 @@ import '../../../Models/store.dart';
 import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../providers/auth_provider.dart' show appStoreStreamProvider;
 import '../../../providers/onboarding_providers.dart';
 import '../../store/components/dashboard_data.dart' show dashboardStoreProvider;
 import '../StoerViews/profile_view.dart';
@@ -118,13 +119,15 @@ class _OwnerStorefront extends ConsumerWidget {
               // showing — a prominent control that does nothing. The way back
               // out of a tab is the tab bar.
               // Pull-to-refresh has to re-read the row this page was built
-              // from. `dashboardStoreProvider` is that row; the profile's own
-              // resolver is not, and invalidating it here would refresh
-              // nothing an owner can see.
+              // from, and the profile's own resolver is not where it came
+              // from. Nor is `dashboardStoreProvider` the thing to invalidate:
+              // it is a plain `Provider` over `appStoreStreamProvider`, so
+              // rebuilding it just re-reads the stream's cached last value.
+              // Invalidating the stream is what resubscribes and re-fetches.
               child: ProfileView(
                 store: store,
                 showBackButton: false,
-                onRefreshStore: () => ref.invalidate(dashboardStoreProvider),
+                onRefreshStore: () => ref.invalidate(appStoreStreamProvider),
               ),
             ),
           ),

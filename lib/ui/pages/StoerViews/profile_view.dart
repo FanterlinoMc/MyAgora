@@ -62,6 +62,10 @@ class ProfileView extends ConsumerWidget {
   /// the store did not come from it — so the gesture would silently leave the
   /// name, photograph and hours stale while the catalogue under them updated.
   /// The caller that owns the row supplies its own invalidation here.
+  ///
+  /// Consumed by the mobile composition only: screen 4b is a card beside a
+  /// catalogue, with no pull-to-refresh to hang this on. On web the store row
+  /// is live anyway — `appStoreStreamProvider` is a Supabase realtime stream.
   final VoidCallback? onRefreshStore;
 
   const ProfileView({
