@@ -171,10 +171,32 @@ class FirestoreService {
       }
     }
 
-    final fullMetadata = Map<String, dynamic>.from(metadata ?? {});
+    // `users.metadata` is REPLACED by the update below, not patched, so a save
+    // that carries two keys used to delete every other key in the column —
+    // the You tab's "Save changes" passes no metadata at all and was writing
+    // `{}` over the whole thing, taking `profile_completed` with it. Read what
+    // is there and merge the caller's keys on top. A failed read falls back to
+    // the old behaviour rather than failing the save.
+    final fullMetadata = <String, dynamic>{};
+    try {
+      final existing = await _userRepo.getUserById(userId);
+      final current = existing?['metadata'];
+      if (current is Map) {
+        current.forEach((key, value) {
+          fullMetadata[key.toString()] = value;
+        });
+      }
+    } catch (e) {
+      debugPrint('Could not read existing metadata for $userId: $e');
+    }
+    fullMetadata.addAll(metadata ?? const <String, dynamic>{});
     if (setProfileCompleted) {
       fullMetadata['profile_completed'] = true;
     }
+    // The same map goes to `customers.metadata` below. That is not a new
+    // conflation: this method is the only writer of that column in `lib/`, and
+    // it has always written the caller's map to both tables, so the two have
+    // never held different keys.
 
     // Determine if we should also write to customers table
     final role = await _roleRepo.getUserRole(userId);
