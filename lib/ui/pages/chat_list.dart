@@ -1,16 +1,58 @@
+// DIRECTION CONTRACT — Messages, the conversation list (`/ChatList`)
+//
+// NO SPEC SCREEN COVERS THIS — the specification is 26 screens and none of
+// them is a chat. The list therefore EXTENDS the system: it is screen 2f's
+// page built out of 2f's parts, with the `AgoraTokens` measurements it already
+// defines. `chat_sections.dart` carries the shared reasoning, the RTL rule and
+// the honesty notes; this file is the page.
+//
+// THESIS: a conversation list is an index, not a destination. Every row is one
+//   store, the last thing said, when it was said, and whether anything is
+//   waiting — and nothing else, because the only question this page answers is
+//   which conversation to open.
+//
+// WHY THE DESKTOP SPLIT IS SHAPED THIS WAY
+//   `/chatPage` is a first-class route: the router opens it directly from a
+//   message notification, from an order card's "Message the store", and from a
+//   store profile's chat pill, each with its own `ChatPageArgs`. A conversation
+//   must therefore be complete on its own — it can be the first thing a
+//   session ever renders. So the split is not a parent that owns two children:
+//   BOTH pages draw the same rail above 900 and each is self-sufficient. This
+//   page draws the rail beside an invitation to pick something; `ChatPage`
+//   draws the rail beside the thread it was opened with. A row tap does
+//   exactly what it did before — `pushNamed('chatPage')` with an identical
+//   arguments map — so a deep link and a tap land on one code path.
+//   WHAT THAT DOES *NOT* BUY: the rail is not a persistent element across the
+//   push. Each route builds its own, and `router.dart`'s
+//   `_buildOptimizedTransition` animates the whole incoming page — a scale and
+//   fade on web, a fade on mobile — so the rail animates with it rather than
+//   standing still. The composition either side of the push is identical; the
+//   continuity is in the layout, not in the pixels. Making it literally
+//   continuous would mean a shell route owning both, which is the thing the
+//   direct-open requirement above rules out.
+//
+// WIDTHS THIS WAS BUILT AGAINST
+//   ≥900: rail 340 + a 1px rule + the pane. 900 → pane 559; 1024 → 683;
+//        1272 → 931; 1440 → 1099. The rail's inside is 340 − 2 × 16 = 308, and
+//        a row spends 48 on the avatar and 14 on the gap, leaving 246: the name
+//        takes three fifths of it (141) against a clock's two (94), and the
+//        preview takes the whole 246 less a 22 badge and its 10 gap.
+//   ≤899: the frame the spec was drawn at, min(424, viewport). At 424 the page
+//        inset leaves 388 and a row's text column is 296; at 320 it is 284 and
+//        192. Every row is one fixed avatar and one `Expanded` column, so no
+//        width from 320 up can burst it.
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../Widgets/adaptive_appbar.dart';
-import '../../Widgets/empty_states.dart';
-import '../../Widgets/state_builders.dart';
-import '../../Widgets/text_styles.dart';
+import '../../Widgets/design_tokens.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/streams_providers.dart';
-import '../../providers/unified_favorites_provider.dart';
-import 'chat_screen.dart';
+import '../../l10n/app_localizations.dart';
+import 'chat_sections.dart';
 
+/// Screen: Messages — the list of conversations, `/ChatList`.
 class ChatList extends ConsumerStatefulWidget {
   final dynamic senderInfo;
   const ChatList({super.key, this.senderInfo});
@@ -40,6 +82,12 @@ class _ChatListState extends ConsumerState<ChatList> {
     }
   }
 
+  /// Preserved verbatim. `/ChatList` is also opened *with* a room — the
+  /// notification coordinator's fallback does it — and when it is, the
+  /// conversation opens itself on the next frame. On desktop that push lands
+  /// on `ChatPage`, which draws the same rail beside the thread, so the
+  /// composition on the far side of the push is the one that was already
+  /// there — with the route's own transition played over it.
   void _scheduleInitialChatOpen() {
     if (_openedInitialChat) {
       return;
@@ -63,10 +111,42 @@ class _ChatListState extends ConsumerState<ChatList> {
     });
   }
 
+  /// The one way a row opens a conversation, on every width.
+  ///
+  /// The same named route and the same arguments map the shipped list pushed —
+  /// `name`, `roomId`, `storeId`, `photoUrl`, `userId`, `showFavoriteAction` —
+  /// built once, in [ConversationEntry.toArgs].
+  void _openConversation(ChatPageArgs args) {
+    if (!mounted) {
+      return;
+    }
+    context.pushNamed('chatPage', extra: args.toMap());
+  }
+
+  bool get _canGoBack =>
+      Navigator.of(context).canPop() || _returnRouteName.isNotEmpty;
+
+  void _handleBack() {
+    if (Navigator.of(context).canPop()) {
+      context.pop();
+      return;
+    }
+    if (_returnRouteName.isNotEmpty) {
+      context.goNamed(_returnRouteName);
+      return;
+    }
+    context.go('/');
+  }
+
   @override
   Widget build(BuildContext context) {
-    final chatState = ref.watch(messageList);
-    final favoriteStoreIds = ref.watch(favoriteStoreIdsProvider);
+    final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+
+    // Both compositions are *described* here and only *chosen* inside the
+    // layout callback: every `ref.watch` they make must run while this element
+    // is building, not later during layout. Screen 2f's rule.
+    final Widget mobile = _buildMobile(context);
 
     return PopScope(
       canPop: Navigator.of(context).canPop(),
@@ -79,191 +159,280 @@ class _ChatListState extends ConsumerState<ChatList> {
           }
         }
       },
-      child: Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        body: AsyncValueBuilder<List<Map<String, dynamic>>>(
-          value: chatState,
-          isEmpty: (value) => value.isEmpty,
-          empty: () => EmptyStates.noConversations(context),
-          data: (list) {
-            final sortedList = [...list]..sort((left, right) {
-                final leftTimestamp = DateTime.tryParse(
-                      left['timestamp']?.toString() ?? '',
-                    ) ??
-                    DateTime.fromMillisecondsSinceEpoch(0);
-                final rightTimestamp = DateTime.tryParse(
-                      right['timestamp']?.toString() ?? '',
-                    ) ??
-                    DateTime.fromMillisecondsSinceEpoch(0);
-                return rightTimestamp.compareTo(leftTimestamp);
-              });
-
-            final value = toQuerySnapshotAdapter(sortedList);
-            return CustomScrollView(
-              slivers: [
-                AdaptiveSliverAppBar(
-                  title: Text(ref.l((localizations) =>
-                      localizations.chatList ?? 'Chat List')),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= AgoraTokens.webBreakpoint) {
+            return Scaffold(
+              backgroundColor: theme.colorScheme.surface,
+              body: SafeArea(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    ConversationRail(
+                      onOpen: _openConversation,
+                      onBack: _canGoBack ? _handleBack : null,
+                    ),
+                    VerticalDivider(
+                      width: AgoraTokens.hairlineWidth,
+                      thickness: AgoraTokens.hairlineWidth,
+                      color: AgoraTokens.hairlineOn(context),
+                    ),
+                    Expanded(
+                      child: MessagingNotice(
+                        icon: Icons.forum_outlined,
+                        title: l10n.chatPickConversation,
+                        body: l10n.chatPickConversationBody,
+                      ),
+                    ),
+                  ],
                 ),
-                SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (BuildContext context, int index) {
-                      final doc = value.docs[index];
-                      final data = doc.data();
-                      final photoUrl = data['photoUrl'] ?? '';
-                      final name = data['name'] ?? 'Store';
-                      final message = data['message'] ?? '';
-                      final storeId = data['storeId']?.toString() ?? '';
-                      final isFavorited = favoriteStoreIds.contains(storeId);
-                      final unreadCount = data['unreadCount'] as int? ?? 0;
-                      final timestamp = _formatTimestamp(data['timestamp']);
+              ),
+            );
+          }
+          return mobile;
+        },
+      ),
+    );
+  }
 
-                      return ListTile(
-                        onTap: () async {
-                          if (context.mounted) {
-                            context.pushNamed(
-                              'chatPage',
-                              extra: ChatPageArgs(
-                                title: name,
-                                roomId: data['roomId']?.toString() ?? '',
-                                storeId: storeId,
-                                photoUrl: photoUrl,
-                                userId: data['userId']?.toString() ?? '',
-                                showFavoriteAction:
-                                    data['isCustomerView'] == true,
-                              ).toMap(),
-                            );
-                          }
-                        },
-                        leading: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            CircleAvatar(
-                              radius: 20,
-                              backgroundImage: photoUrl.isNotEmpty
-                                  ? NetworkImage(photoUrl)
-                                  : null,
-                              child: photoUrl.isEmpty
-                                  ? const Icon(Icons.person)
-                                  : null,
-                            ),
-                            if (isFavorited)
-                              Positioned(
-                                right: -3,
-                                top: -2,
-                                child: Container(
-                                  padding: const EdgeInsets.all(2),
-                                  decoration: BoxDecoration(
-                                    color:
-                                        Theme.of(context).colorScheme.surface,
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Icon(
-                                    Icons.favorite_rounded,
-                                    size: 14,
-                                    color: Theme.of(context).colorScheme.error,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        title: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    name,
-                                    style: bodyLarge.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface,
-                                      fontWeight: unreadCount > 0 || isFavorited
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                                if (timestamp.isNotEmpty)
-                                  Text(
-                                    timestamp,
-                                    style: bodySmall.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface
-                                          .withOpacity(0.55),
-                                    ),
-                                  ),
-                                if (isFavorited)
-                                  Text(
-                                    'Favorite',
-                                    style: bodySmall.copyWith(
-                                      color:
-                                          Theme.of(context).colorScheme.error,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            Text(
-                              message,
-                              style: bodyMedium.copyWith(
-                                color: unreadCount > 0
-                                    ? Theme.of(context).colorScheme.onSurface
-                                    : Theme.of(context)
-                                        .colorScheme
-                                        .onSurface
-                                        .withOpacity(0.6),
-                                fontWeight: unreadCount > 0
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                        trailing: unreadCount > 0
-                            ? CircleAvatar(
-                                radius: 12,
-                                backgroundColor:
-                                    Theme.of(context).colorScheme.primary,
-                                child: Text(
-                                  unreadCount > 9 ? '9+' : '$unreadCount',
-                                  style: bodySmall.copyWith(
-                                    color:
-                                        Theme.of(context).colorScheme.onPrimary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              )
-                            : null,
-                      );
-                    },
-                    childCount: value.docs.length,
+  Widget _buildMobile(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+
+    return Scaffold(
+      backgroundColor: theme.colorScheme.surface,
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          // The frame the spec was drawn at. `SizedBox` still honours the
+          // incoming constraints, so this is min(424, viewport) — a clamp on a
+          // tablet, a no-op on a 320 phone.
+          child: SizedBox(
+            width: AgoraTokens.mobileFrame.width,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                _ListHeader(onBack: _canGoBack ? _handleBack : null),
+                Expanded(
+                  child: ConversationListView(
+                    onOpen: _openConversation,
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      AgoraTokens.s10,
+                      AgoraTokens.s14,
+                      AgoraTokens.s10,
+                      AgoraTokens.s26 + MediaQuery.paddingOf(context).bottom,
+                    ),
                   ),
                 ),
               ],
-            );
-          },
-          error: (error, stack) => ActionableErrorWidget(
-            error: error,
-            onRetry: () => ref.refresh(messageList),
+            ),
           ),
         ),
       ),
     );
   }
+}
 
-  String _formatTimestamp(dynamic rawTimestamp) {
-    if (rawTimestamp is String) {
-      final parsed = DateTime.tryParse(rawTimestamp);
-      if (parsed != null) {
-        final local = parsed.toLocal();
-        return '${local.hour}:${local.minute.toString().padLeft(2, '0')}';
-      }
-    }
+/// The title, the count of what is waiting, and the way back.
+class _ListHeader extends ConsumerWidget {
+  final VoidCallback? onBack;
 
-    return '';
+  const _ListHeader({required this.onBack});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final int unread = ref.watch(unreadMessagesCountProvider).valueOrNull ?? 0;
+    final VoidCallback? back = onBack;
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s10,
+        AgoraTokens.mobilePageInset,
+        0,
+      ),
+      child: Row(
+        children: <Widget>[
+          if (back != null) ...<Widget>[
+            MessagingIconButton(
+              icon: messagingBackIcon(context),
+              tooltip: l10n.back,
+              onTap: back,
+            ),
+            const SizedBox(width: AgoraTokens.s14),
+          ],
+          Expanded(
+            child: Text(
+              l10n.chatMessagesTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ref
+                  .localizedStyle(AgoraTokens.displayMobile22)
+                  .copyWith(color: theme.colorScheme.onSurface),
+            ),
+          ),
+          if (unread > 0) ...<Widget>[
+            const SizedBox(width: AgoraTokens.s10),
+            UnreadBadge(count: unread),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The conversation list itself — the phone page's body and the desktop rail's
+/// body are the same widget at two widths.
+class ConversationListView extends ConsumerWidget {
+  final ValueChanged<ChatPageArgs> onOpen;
+  final EdgeInsetsGeometry padding;
+
+  /// The room drawn as selected, on the desktop split. Empty on the phone,
+  /// where the conversation is a page rather than a pane.
+  final String selectedRoomId;
+
+  const ConversationListView({
+    super.key,
+    required this.onOpen,
+    required this.padding,
+    this.selectedRoomId = '',
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final AsyncValue<List<ConversationEntry>> entries =
+        ref.watch(conversationEntriesProvider);
+
+    return entries.when(
+      loading: () => const Center(
+        child: SizedBox(
+          width: AgoraTokens.icon24,
+          height: AgoraTokens.icon24,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      ),
+      // The provider's own failure text is English, whatever the reader's
+      // language, so the sentence here is this app's rather than its.
+      error: (error, stack) => MessagingNotice(
+        icon: Icons.wifi_off_rounded,
+        title: l10n.chatLoadFailed,
+        actionLabel: l10n.tryAgain,
+        onAction: () => ref.invalidate(messageList),
+      ),
+      data: (list) {
+        if (list.isEmpty) {
+          return MessagingNotice(
+            icon: Icons.forum_outlined,
+            title: l10n.noConversationsYet,
+            body: l10n.startConversationMessage,
+            actionLabel: l10n.findStores,
+            onAction: () => GoRouter.of(context).go('/'),
+          );
+        }
+
+        return RefreshIndicator(
+          onRefresh: () async => ref.invalidate(messageList),
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: padding,
+            itemCount: list.length,
+            itemBuilder: (context, index) {
+              final ConversationEntry entry = list[index];
+              // The title the reader sees. The stored name is left alone —
+              // only a value that is an English *placeholder* is replaced.
+              final String title = conversationNameLabel(l10n, entry.rawName);
+              return ConversationRow(
+                entry: entry,
+                isSelected:
+                    selectedRoomId.isNotEmpty && selectedRoomId == entry.roomId,
+                onTap: () => onOpen(entry.toArgs(title)),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The conversation index beside an open conversation, above 900.
+///
+/// Drawn by this page and by `ChatPage` alike — see the contract at the top of
+/// the file for why each of them draws its own rather than sharing a parent.
+class ConversationRail extends ConsumerWidget {
+  final ValueChanged<ChatPageArgs> onOpen;
+  final String selectedRoomId;
+  final VoidCallback? onBack;
+
+  const ConversationRail({
+    super.key,
+    required this.onOpen,
+    this.selectedRoomId = '',
+    this.onBack,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final int unread = ref.watch(unreadMessagesCountProvider).valueOrNull ?? 0;
+    final VoidCallback? back = onBack;
+
+    return SizedBox(
+      width: AgoraTokens.webConversationRailWidth,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              AgoraTokens.s16,
+              AgoraTokens.s18,
+              AgoraTokens.s16,
+              AgoraTokens.s14,
+            ),
+            child: Row(
+              children: <Widget>[
+                if (back != null) ...<Widget>[
+                  MessagingIconButton(
+                    icon: messagingBackIcon(context),
+                    tooltip: l10n.back,
+                    onTap: back,
+                  ),
+                  const SizedBox(width: AgoraTokens.s10),
+                ],
+                Expanded(
+                  child: Text(
+                    l10n.chatMessagesTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ref
+                        .localizedStyle(AgoraTokens.title20)
+                        .copyWith(color: theme.colorScheme.onSurface),
+                  ),
+                ),
+                if (unread > 0) ...<Widget>[
+                  const SizedBox(width: AgoraTokens.s10),
+                  UnreadBadge(count: unread),
+                ],
+              ],
+            ),
+          ),
+          Expanded(
+            child: ConversationListView(
+              onOpen: onOpen,
+              selectedRoomId: selectedRoomId,
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                AgoraTokens.s10,
+                0,
+                AgoraTokens.s10,
+                AgoraTokens.s26,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

@@ -1,264 +1,421 @@
+// DIRECTION CONTRACT — Notifications (`/NotificationsPage`)
+//
+// NO SPEC SCREEN COVERS THIS. The specification is 26 screens, 1a–1f, 2a–2i,
+// 3a–3c and 4a–4h, and none of them is a notification centre. This screen
+// therefore EXTENDS the system rather than following a drawing: the row is 2f's
+// order card reduced to one band, the filters are 3b's filter rail and its
+// "checkbox 17 r5", the header is 2f's, and every measurement comes from
+// `AgoraTokens`. It shares its furniture and its time formatting with the two
+// messaging screens through `chat_sections.dart`.
+//
+// THESIS: a notification is a thing that happened, and the only questions are
+//   what, when, and is it still waiting. So the row is the sentence and the
+//   age, grouped under the day it happened, and the unread ones are tinted
+//   rather than badged — an inbox where every row carries a marker has no
+//   markers.
+//
+// OWN-WORLD: themed throughout — this is the account's own inbox inside the
+//   app's chrome, not signage. The one accent surface, the tint on an unread
+//   row and the dot on its glyph, follows `accentOn(context)` so it is a real
+//   colour on a light page as well as a dark one.
+//
+// HONESTY — WHAT THIS APP ACTUALLY SENDS
+//   Four types reach a real sender, and those are the four this screen draws
+//   as first-class things:
+//     · newOrder           — `sendNewOrderNotification`, from checkout, to the
+//                            store owner.
+//     · orderStatusUpdate  — `sendOrderStatusUpdateNotification`, from the
+//                            store's fulfilment ladder, to the shopper.
+//     · newMessage         — `MessagesPro.sendMessage`, to the other side of a
+//                            conversation.
+//     · test               — `testNotification`, a developer affordance that
+//                            does write a real row.
+//   `general` is the parser's fallback for a type it does not recognise, so it
+//   is drawn but never claimed as a category. `dailySummary` has NO sender
+//   anywhere in `lib/` and `20260321_add_notification_rpc.sql` would refuse a
+//   cross-user one, so the filter row for it is gone: a control that filters a
+//   category nothing produces is furniture. Nothing is hidden by its removal —
+//   the provider's default for it is `true`.
+//   THE NOTIFICATION SETTINGS PAGE IS GONE for the same reason and it is the
+//   larger deletion: `NotificationSettingsNotifier` is an in-memory
+//   `StateNotifier` that persists nothing, resets on every launch, and is read
+//   by `NotificationPreferencesAdapter`, which has no readers at all. Six
+//   switches that gate nothing are a promise the app does not keep. The FILTERS
+//   stay, because `filteredNotificationsProvider` really does apply them.
+//
+// HONESTY — THE ENGLISH THIS SCREEN CANNOT BE SENT
+//   `notification_repository.dart` composes every title and body in English —
+//   'New order #1043', 'Your order is now preparing.' — and stores them on the
+//   row, so an Arabic reader was shown English. That cannot be fixed where it
+//   is written without a migration (the rows already in the table are English
+//   too), but it CAN be fixed where it is read: the same repository also stores
+//   the structured `data` those sentences were built from — `order_number`,
+//   `customer_name`, `total_amount`, `sender_name`, `status`. So [_titleOf] and
+//   [_bodyOf] re-compose the sentence in the reader's language from that data
+//   and fall back to the stored string only when the payload cannot support it.
+//   The status word comes from `orderStatusLabel`, the same vocabulary screens
+//   2f and 4f print, so a notification and the order card cannot disagree.
+//   WHAT REMAINS ENGLISH: a `general` notification carries no structured data
+//   at all, so its stored title and body are printed verbatim — there is
+//   nothing else true to print. Reported rather than papered over.
+//
+// HONESTY — WHERE A TAP GOES
+//   Tapping still calls `NotificationActions.openNotification`, unchanged. One
+//   thing about it is wrong and is NOT fixed here because it lives in
+//   `notification_provider.dart`: an `orderStatusUpdate` is addressed to the
+//   SHOPPER (the RPC enforces `orders.user_id = p_user_id`) and its stored
+//   `routeName` is `/OrderDetail`, which is the STORE's order page. A previous
+//   pass made that page read-only and bilingual for exactly this deep link, so
+//   it is survivable rather than broken — but the shopper's own order history
+//   is `/UserOrders`, and that is where the route should land.
+//
+// WIDTHS THIS WAS BUILT AGAINST
+//   ≥900: filter rail 264 + a 1px rule + the pane, with the list centred at
+//        min(pane − 64, 720) — a notification body is prose and takes 4g's
+//        reading measure. 900 → pane 635, list 571; 1024 → 759 / 695;
+//        1272 → 1007 / 720; 1440 → 1175 / 720. The rail's inside is 232, and a
+//        filter row spends 17 on its box and 12 on the gap, leaving 203 for a
+//        label that is allowed two lines.
+//   ≤899: min(424, viewport). A row's inside is 388 − 32 = 356 at the frame and
+//        252 at 320; less a 44 glyph box and its 14 gap, the text column is 298
+//        and 194. The title takes three fifths of that against the age's two —
+//        178 / 116 at the frame, 116 / 76 at 320 — which is the 3:2 split
+//        screen 2f uses on its own header, and for the same reason: an age
+//        sized by its content is a non-flexible child, so a long store name
+//        beside it would push the row past its width. Both ellipsise instead.
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../Models/notification_model.dart';
-import '../../Widgets/empty_states.dart';
-import '../../Widgets/state_builders.dart';
+import '../../Widgets/design_tokens.dart';
 import '../../helpers/localization_helper.dart';
-import '../../helpers/snackbar_helper.dart';
+import '../../l10n/app_localizations.dart';
 import '../../providers/notification_provider.dart';
-import '../Notification/notification_tile.dart';
-import '../Notification/commerce_ui.dart';
+import 'User/orders_data.dart' show orderLocaleInt, orderPriceNumerals;
+import 'User/orders_sections.dart' show orderStatusLabel;
+import 'chat_sections.dart';
 
+/// The filter categories this app can actually produce.
+///
+/// `dailySummary` is deliberately absent — see the contract above.
+enum _NotificationFilter { newOrders, newMessages, orderStatus, general, read }
+
+/// Screen: Notifications — reached from the feed's bell, `/NotificationsPage`.
 class NotificationsPage extends ConsumerWidget {
   const NotificationsPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final notificationsAsync = ref.watch(filteredNotificationsProvider);
-    final unreadCount = ref.watch(notificationUnreadCountProvider);
-    final notificationState = ref.watch(notificationCenterProvider);
+    final ThemeData theme = Theme.of(context);
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: Text(
-          ref.l((localizations) => localizations.notifications),
-        ),
-        actions: [
-          IconButton(
-            tooltip: ref.l((localizations) => localizations.markAllAsRead),
-            onPressed:
-                unreadCount > 0 ? () => _markAllAsRead(context, ref) : null,
-            icon: const Icon(Icons.mark_email_read_rounded),
-          ),
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              switch (value) {
-                case 'mark_all_read':
-                  _markAllAsRead(context, ref);
-                  break;
-                case 'filters':
-                  _showFilters(context);
-                  break;
-                case 'settings':
-                  _showNotificationSettings(context);
-                  break;
-              }
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'mark_all_read',
-                enabled: unreadCount > 0,
-                child: Row(
-                  children: [
-                    const Icon(Icons.mark_email_read_rounded),
-                    const SizedBox(width: 8),
-                    Text(
-                      ref.l((localizations) => localizations.markAllAsRead),
-                    ),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'filters',
-                child: Row(
-                  children: [
-                    const Icon(Icons.filter_list_rounded),
-                    const SizedBox(width: 8),
-                    Text(ref.l((localizations) => localizations.filters)),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'settings',
-                child: Row(
-                  children: [
-                    const Icon(Icons.settings_rounded),
-                    const SizedBox(width: 8),
-                    Text(
-                      ref.l(
-                        (localizations) => localizations.notificationSettings,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-      body: AsyncValueBuilder<List<NotificationModel>>(
-        value: notificationsAsync,
-        isEmpty: (notifications) => notifications.isEmpty,
-        loading: () => const Padding(
-          padding: EdgeInsets.all(16),
-          child: LoadingSkeleton.list(itemCount: 5),
-        ),
-        empty: () => RefreshIndicator(
-          onRefresh: () => ref.read(notificationActionsProvider).refresh(),
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-            children: [
-              _NotificationSummaryCard(
-                unreadCount: unreadCount,
-                totalCount: notificationState.notifications.length,
-                lastUpdatedAt: notificationState.lastUpdatedAt,
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                height: MediaQuery.of(context).size.height * 0.5,
-                child: EmptyStates.noNotifications(context),
-              ),
-            ],
-          ),
-        ),
-        data: (notifications) {
-          final groups = _groupNotifications(notifications);
-          return RefreshIndicator(
-            onRefresh: () => ref.read(notificationActionsProvider).refresh(),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final horizontalPadding =
-                    constraints.maxWidth > 720 ? 24.0 : 16.0;
-                return Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 860),
-                    child: ListView.builder(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: EdgeInsets.fromLTRB(
-                        horizontalPadding,
-                        20,
-                        horizontalPadding,
-                        28,
-                      ),
-                      itemCount: 1 + groups.length,
-                      itemBuilder: (context, index) {
-                        if (index == 0) {
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 18),
-                            child: _NotificationSummaryCard(
-                              unreadCount: unreadCount,
-                              totalCount: notifications.length,
-                              lastUpdatedAt: notificationState.lastUpdatedAt,
+    // Both compositions are described here and only chosen inside the layout
+    // callback: every `ref.watch` they make must run while this element is
+    // building, not later during layout. Screen 2f's rule.
+    const Widget header = _PageHeader(showFilterButton: true);
+    const Widget headerWithoutFilters = _PageHeader(showFilterButton: false);
+    const Widget list = _NotificationList();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= AgoraTokens.webBreakpoint) {
+          return Scaffold(
+            backgroundColor: theme.colorScheme.surface,
+            body: SafeArea(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const _FilterRail(),
+                  VerticalDivider(
+                    width: AgoraTokens.hairlineWidth,
+                    thickness: AgoraTokens.hairlineWidth,
+                    color: AgoraTokens.hairlineOn(context),
+                  ),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, paneConstraints) {
+                        final double raw = paneConstraints.maxWidth -
+                            AgoraTokens.webContentInset * 2;
+                        final double available =
+                            raw <= 0 ? paneConstraints.maxWidth : raw;
+                        // Written out rather than `clamp`, which returns `num`.
+                        final double content =
+                            available > AgoraTokens.webReadingColumnMax
+                                ? AgoraTokens.webReadingColumnMax
+                                : available;
+
+                        return Center(
+                          child: SizedBox(
+                            width: content,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                headerWithoutFilters,
+                                const Expanded(child: list),
+                              ],
                             ),
-                          );
-                        }
-
-                        final group = groups[index - 1];
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 20),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  left: 4,
-                                  bottom: 10,
-                                ),
-                                child: Text(
-                                  group.label,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleSmall
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                ),
-                              ),
-                              ...group.notifications.map(
-                                (notification) => NotificationTile(
-                                  notification: notification,
-                                  onTap: () => ref
-                                      .read(notificationActionsProvider)
-                                      .openNotification(context, notification),
-                                  onDismiss: () => ref
-                                      .read(notificationActionsProvider)
-                                      .deleteNotification(notification.id),
-                                ),
-                              ),
-                            ],
                           ),
                         );
                       },
                     ),
                   ),
-                );
-              },
+                ],
+              ),
             ),
           );
-        },
-        error: (error, stack) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: ActionableErrorWidget(
-              error: error,
-              onRetry: () => ref.read(notificationActionsProvider).refresh(),
+        }
+
+        return Scaffold(
+          backgroundColor: theme.colorScheme.surface,
+          body: SafeArea(
+            bottom: false,
+            child: Center(
+              // min(424, viewport) — the frame the spec was drawn at.
+              child: SizedBox(
+                width: AgoraTokens.mobileFrame.width,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: AgoraTokens.mobilePageInset,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      header,
+                      const Expanded(child: list),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
+        );
+      },
+    );
+  }
+}
+
+/// The title, what is waiting, and the two things that can be done to the
+/// whole inbox.
+class _PageHeader extends ConsumerWidget {
+  final bool showFilterButton;
+
+  const _PageHeader({required this.showFilterButton});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final int unread = ref.watch(notificationUnreadCountProvider);
+    final String language = ref.currentLanguage;
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        top: AgoraTokens.s10,
+        bottom: AgoraTokens.s14,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              MessagingIconButton(
+                icon: messagingBackIcon(context),
+                tooltip: l10n.back,
+                onTap: () => _goBack(context),
+              ),
+              const SizedBox(width: AgoraTokens.s14),
+              Expanded(
+                child: Text(
+                  l10n.notifications,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.displayMobile22)
+                      .copyWith(color: theme.colorScheme.onSurface),
+                ),
+              ),
+              const SizedBox(width: AgoraTokens.s10),
+              MessagingIconButton(
+                icon: Icons.done_all_rounded,
+                tooltip: l10n.markAllAsRead,
+                // Disabled rather than hidden: the control's absence would read
+                // as a missing feature, and its greyed state as "nothing to
+                // do", which is the truth.
+                onTap: unread > 0
+                    ? () =>
+                        ref.read(notificationActionsProvider).markAllAsRead()
+                    : null,
+              ),
+              if (showFilterButton) ...<Widget>[
+                const SizedBox(width: AgoraTokens.s10),
+                MessagingIconButton(
+                  icon: Icons.filter_list_rounded,
+                  tooltip: l10n.filters,
+                  onTap: () => _showFilters(context),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            unread > 0
+                ? l10n.notificationsUnreadCount(
+                    unread,
+                    orderLocaleInt(language, unread),
+                  )
+                : l10n.notificationsAllReadNote,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ref.localizedStyle(AgoraTokens.body125).copyWith(
+                  color: unread > 0
+                      ? AgoraTokens.accentOn(context)
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+          ),
+        ],
       ),
     );
   }
 
-  Future<void> _markAllAsRead(BuildContext context, WidgetRef ref) async {
-    try {
-      await ref.read(notificationActionsProvider).markAllAsRead();
-      if (!context.mounted) {
-        return;
-      }
-      SnackBarHelper.success(
-        context,
-        ref.l(
-          (localizations) => localizations.allNotificationsMarkedAsRead,
-        ),
-      );
-    } catch (error) {
-      if (!context.mounted) {
-        return;
-      }
-      SnackBarHelper.error(
-        context,
-        error.toString().replaceAll('Exception: ', ''),
-      );
+  /// `pop` only when there is something to pop back to: this route is
+  /// reachable by URL on web, and by a notification tap from a cold start,
+  /// where popping would leave a blank history entry. Screen 2f's rule.
+  void _goBack(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/');
     }
-  }
-
-  void _showNotificationSettings(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => const NotificationSettingsPage(),
-      ),
-    );
   }
 
   void _showFilters(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
     showModalBottomSheet<void>(
       context: context,
+      backgroundColor: theme.colorScheme.surface,
       isScrollControlled: true,
-      builder: (context) => const NotificationFiltersSheet(),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AgoraTokens.sheetTopRadius),
+        ),
+      ),
+      builder: (_) => const NotificationFiltersSheet(),
+    );
+  }
+}
+
+/// The list, grouped by the day each notification arrived.
+class _NotificationList extends ConsumerWidget {
+  const _NotificationList();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final AsyncValue<List<NotificationModel>> notificationsAsync =
+        ref.watch(filteredNotificationsProvider);
+    // Whether anything exists at all, as opposed to anything surviving the
+    // filters: a reader who has hidden every category must not be told they
+    // have never been notified.
+    final bool hasAnyAtAll =
+        ref.watch(notificationCenterProvider).notifications.isNotEmpty;
+
+    return notificationsAsync.when(
+      loading: () => const Center(
+        child: SizedBox(
+          width: AgoraTokens.icon24,
+          height: AgoraTokens.icon24,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      ),
+      // `userNotificationsProvider` puts an English sentence in the error, so
+      // the sentence shown is this app's rather than its.
+      error: (error, stack) => MessagingNotice(
+        icon: Icons.wifi_off_rounded,
+        title: l10n.notificationsLoadFailed,
+        actionLabel: l10n.tryAgain,
+        onAction: () => ref.read(notificationActionsProvider).refresh(),
+      ),
+      data: (notifications) {
+        if (notifications.isEmpty) {
+          return RefreshIndicator(
+            onRefresh: () => ref.read(notificationActionsProvider).refresh(),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: <Widget>[
+                SizedBox(
+                  height: MediaQuery.sizeOf(context).height * 0.5,
+                  child: MessagingNotice(
+                    icon: Icons.notifications_none_rounded,
+                    title: hasAnyAtAll
+                        ? l10n.notificationsFilteredEmptyTitle
+                        : l10n.allCaughtUp,
+                    body: hasAnyAtAll
+                        ? l10n.notificationsFilteredEmptyBody
+                        : l10n.notificationsEmptyBody,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final List<_NotificationGroup> groups = _groupByDay(notifications);
+
+        return RefreshIndicator(
+          onRefresh: () => ref.read(notificationActionsProvider).refresh(),
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsetsDirectional.only(
+              bottom: AgoraTokens.s26 + MediaQuery.paddingOf(context).bottom,
+            ),
+            itemCount: groups.length,
+            itemBuilder: (context, index) {
+              final _NotificationGroup group = groups[index];
+              return Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  bottom: AgoraTokens.s18,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    _DayLabel(day: group.day),
+                    for (final NotificationModel notification
+                        in group.notifications)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(bottom: 6),
+                        child: _NotificationRow(notification: notification),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 
-  List<_NotificationGroup> _groupNotifications(
+  /// Newest day first, and newest notification inside each day.
+  static List<_NotificationGroup> _groupByDay(
     List<NotificationModel> notifications,
   ) {
-    final groups = <DateTime, List<NotificationModel>>{};
-    for (final notification in notifications) {
-      final localDate = notification.createdAt.toLocal();
-      final dayKey = DateTime(localDate.year, localDate.month, localDate.day);
-      groups.putIfAbsent(dayKey, () => <NotificationModel>[]).add(notification);
+    final Map<DateTime, List<NotificationModel>> byDay =
+        <DateTime, List<NotificationModel>>{};
+    for (final NotificationModel notification in notifications) {
+      final DateTime local = notification.createdAt.toLocal();
+      final DateTime key = DateTime(local.year, local.month, local.day);
+      byDay.putIfAbsent(key, () => <NotificationModel>[]).add(notification);
     }
 
-    final keys = groups.keys.toList()
+    final List<DateTime> days = byDay.keys.toList()
       ..sort((left, right) => right.compareTo(left));
-    return keys
+    return days
         .map(
-          (key) => _NotificationGroup(
-            label: _formatDayLabel(key),
-            notifications: groups[key]!
+          (day) => _NotificationGroup(
+            day: day,
+            notifications: byDay[day]!
               ..sort(
                 (left, right) => right.createdAt.compareTo(left.createdAt),
               ),
@@ -266,363 +423,598 @@ class NotificationsPage extends ConsumerWidget {
         )
         .toList(growable: false);
   }
-
-  String _formatDayLabel(DateTime day) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
-    if (day == today) {
-      return 'Today';
-    }
-    if (day == yesterday) {
-      return 'Yesterday';
-    }
-    return '${day.day}/${day.month}/${day.year}';
-  }
 }
 
-class NotificationSettingsPage extends ConsumerWidget {
-  const NotificationSettingsPage({super.key});
+class _NotificationGroup {
+  final DateTime day;
+  final List<NotificationModel> notifications;
+
+  const _NotificationGroup({
+    required this.day,
+    required this.notifications,
+  });
+}
+
+/// "TODAY" — the system's eyebrow, with its caps tracking cleared in Arabic.
+class _DayLabel extends ConsumerWidget {
+  final DateTime day;
+
+  const _DayLabel({required this.day});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(notificationSettingsProvider);
+    final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final bool isArabic = AgoraTokens.isArabic(context);
+    final String label = messagingDayLabel(l10n, day);
+    // Positive tracking pulls Arabic's cursive joins apart, so the eyebrow's
+    // 1.2 is cleared with the script — the fix 2f documents.
+    final TextStyle base = ref.localizedStyle(AgoraTokens.eyebrow10);
 
-    return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        title: Text(
-          ref.l((localizations) => localizations.notificationSettings),
-        ),
-        actions: [
-          IconButton(
-            onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.close),
-          ),
-        ],
-      ),
-      body: settings == null
-          ? const Center(child: CircularProgressIndicator())
-          : _buildSettingsContent(context, settings, ref),
-    );
-  }
-
-  Widget _buildSettingsContent(
-    BuildContext context,
-    NotificationSettings settings,
-    WidgetRef ref,
-  ) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        _buildSectionHeader(
-          context,
-          ref.l((localizations) => localizations.notificationTypes),
-        ),
-        _buildSwitchTile(
-          context,
-          title: ref.l((localizations) => localizations.newOrders),
-          subtitle: ref.l((localizations) => localizations.newOrdersSubtitle),
-          value: settings.newOrderNotifications,
-          onChanged: (value) {
-            ref
-                .read(notificationSettingsProvider.notifier)
-                .toggleNotificationType('newOrder', value);
-          },
-        ),
-        _buildSwitchTile(
-          context,
-          title: ref.l((localizations) => localizations.newMessages),
-          subtitle: ref.l((localizations) => localizations.newMessagesSubtitle),
-          value: settings.newMessageNotifications,
-          onChanged: (value) {
-            ref
-                .read(notificationSettingsProvider.notifier)
-                .toggleNotificationType('newMessage', value);
-          },
-        ),
-        _buildSwitchTile(
-          context,
-          title: ref.l((localizations) => localizations.orderStatusUpdates),
-          subtitle: ref.l(
-            (localizations) => localizations.orderStatusUpdatesSubtitle,
-          ),
-          value: settings.orderStatusNotifications,
-          onChanged: (value) {
-            ref
-                .read(notificationSettingsProvider.notifier)
-                .toggleNotificationType('orderStatus', value);
-          },
-        ),
-        _buildSwitchTile(
-          context,
-          title: ref.l((localizations) => localizations.dailySummary),
-          subtitle: ref.l(
-            (localizations) => localizations.dailySummarySubtitle,
-          ),
-          value: settings.dailySummaryNotifications,
-          onChanged: (value) {
-            ref
-                .read(notificationSettingsProvider.notifier)
-                .toggleNotificationType('dailySummary', value);
-          },
-        ),
-        const SizedBox(height: 24),
-        _buildSectionHeader(
-          context,
-          ref.l((localizations) => localizations.notificationPreferences),
-        ),
-        _buildSwitchTile(
-          context,
-          title: ref.l((localizations) => localizations.sound),
-          subtitle: ref.l((localizations) => localizations.soundSubtitle),
-          value: settings.soundEnabled,
-          onChanged: (value) {
-            ref.read(notificationSettingsProvider.notifier).toggleSound(value);
-          },
-        ),
-        _buildSwitchTile(
-          context,
-          title: ref.l((localizations) => localizations.vibration),
-          subtitle: ref.l((localizations) => localizations.vibrationSubtitle),
-          value: settings.vibrationEnabled,
-          onChanged: (value) {
-            ref
-                .read(notificationSettingsProvider.notifier)
-                .toggleVibration(value);
-          },
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSectionHeader(BuildContext context, String title) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsetsDirectional.only(
+        start: AgoraTokens.s10,
+        bottom: AgoraTokens.s10,
+      ),
       child: Text(
-        title,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+        // A numeric date is not a word and is not shouted.
+        isArabic ? label : label.toUpperCase(),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textDirection: _isNumericDate(label) ? TextDirection.ltr : null,
+        style: (isArabic ? base.copyWith(letterSpacing: 0) : base)
+            .copyWith(color: theme.colorScheme.onSurfaceVariant),
       ),
     );
   }
 
-  Widget _buildSwitchTile(
-    BuildContext context, {
-    required String title,
-    required String subtitle,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return SwitchListTile(
-      title: Text(title),
-      subtitle: Text(
-        subtitle,
-        style: TextStyle(
-          color: Theme.of(context).brightness == Brightness.dark
-              ? Colors.grey[400]
-              : Colors.grey[600],
+  static bool _isNumericDate(String label) =>
+      RegExp(r'^\d{1,2}/\d{1,2}/\d{4}$').hasMatch(label);
+}
+
+/// One notification.
+///
+/// A `Row` of one fixed 44 glyph box and one `Expanded` column, so the text
+/// absorbs every width from 320 up and the row cannot overflow. Swiping it
+/// away still deletes it, which is the only destructive action on the screen
+/// and the one the shipped tile already had.
+class _NotificationRow extends ConsumerWidget {
+  final NotificationModel notification;
+
+  const _NotificationRow({required this.notification});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final bool isUnread = !notification.isRead;
+    final Color accent = AgoraTokens.accentOn(context);
+    final String title = _titleOf(l10n, notification);
+    final String body = _bodyOf(l10n, notification);
+    final String stamp = messagingAgoStamp(l10n, notification.createdAt);
+
+    return Dismissible(
+      key: Key(notification.id),
+      direction: DismissDirection.endToStart,
+      onDismissed: (_) => ref
+          .read(notificationActionsProvider)
+          .deleteNotification(notification.id),
+      background: Container(
+        alignment: AlignmentDirectional.centerEnd,
+        padding: const EdgeInsetsDirectional.only(end: AgoraTokens.s22),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.error,
+          borderRadius: BorderRadius.circular(AgoraTokens.r14),
+        ),
+        child: Icon(
+          Icons.delete_outline_rounded,
+          color: theme.colorScheme.onError,
+          size: AgoraTokens.icon19,
         ),
       ),
-      value: value,
-      onChanged: onChanged,
+      child: Semantics(
+        button: true,
+        label: title,
+        child: Material(
+          // The tint is the whole unread marker on the surface; the dot on the
+          // glyph box is the second half of it. No border: a `BoxDecoration`
+          // with one side and a radius is not uniform, and Flutter only
+          // tolerates that in release.
+          color: isUnread ? accent.withOpacity(0.07) : Colors.transparent,
+          borderRadius: BorderRadius.circular(AgoraTokens.r14),
+          child: InkWell(
+            onTap: () => ref
+                .read(notificationActionsProvider)
+                .openNotification(context, notification),
+            borderRadius: BorderRadius.circular(AgoraTokens.r14),
+            child: ExcludeSemantics(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: AgoraTokens.s16,
+                  vertical: AgoraTokens.s14,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    _TypeGlyph(
+                      type: notification.type,
+                      isUnread: isUnread,
+                    ),
+                    const SizedBox(width: AgoraTokens.s14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Expanded(
+                                flex: 3,
+                                child: Text(
+                                  title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: ref
+                                      .localizedStyle(
+                                        isUnread
+                                            ? AgoraTokens.title15
+                                            : AgoraTokens.label13,
+                                      )
+                                      .copyWith(
+                                        color: theme.colorScheme.onSurface,
+                                      ),
+                                ),
+                              ),
+                              if (stamp.isNotEmpty) ...<Widget>[
+                                const SizedBox(width: AgoraTokens.s10),
+                                Flexible(
+                                  flex: 2,
+                                  child: Align(
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    child: Text(
+                                      stamp,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: ref
+                                          .localizedStyle(AgoraTokens.label115)
+                                          .copyWith(
+                                            color: theme
+                                                .colorScheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          if (body.isNotEmpty) ...<Widget>[
+                            const SizedBox(height: 4),
+                            Text(
+                              body,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: ref
+                                  .localizedStyle(AgoraTokens.body125)
+                                  .copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
 
+/// What kind of thing happened, and whether it is still waiting.
+///
+/// One accent, not five invented hues: the system has exactly one, and the
+/// difference between an order and a message is carried by the glyph. A read
+/// notification's glyph is the muted role, so a full inbox does not read as a
+/// wall of accent.
+class _TypeGlyph extends StatelessWidget {
+  final NotificationType type;
+  final bool isUnread;
+
+  const _TypeGlyph({required this.type, required this.isUnread});
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final Color accent = AgoraTokens.accentOn(context);
+    final Color foreground =
+        isUnread ? accent : theme.colorScheme.onSurfaceVariant;
+
+    final Widget box = Container(
+      width: AgoraTokens.iconBox44,
+      height: AgoraTokens.iconBox44,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: isUnread
+            ? accent.withOpacity(0.12)
+            : theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(AgoraTokens.r13),
+      ),
+      child: Icon(_iconFor(type), size: AgoraTokens.icon19, color: foreground),
+    );
+
+    if (!isUnread) return box;
+
+    return SizedBox(
+      width: AgoraTokens.iconBox44,
+      height: AgoraTokens.iconBox44,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          box,
+          PositionedDirectional(
+            end: -2,
+            top: -2,
+            child: Container(
+              width: AgoraTokens.s10,
+              height: AgoraTokens.s10,
+              decoration: BoxDecoration(
+                color: AgoraTokens.accent,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: theme.colorScheme.surface,
+                  width: 2,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static IconData _iconFor(NotificationType type) {
+    switch (type) {
+      case NotificationType.newOrder:
+        return Icons.shopping_bag_outlined;
+      case NotificationType.newMessage:
+        return Icons.chat_bubble_outline_rounded;
+      case NotificationType.orderStatusUpdate:
+        return Icons.local_shipping_outlined;
+      case NotificationType.dailySummary:
+        return Icons.insights_outlined;
+      case NotificationType.general:
+      case NotificationType.test:
+        return Icons.notifications_none_rounded;
+    }
+  }
+}
+
+// ── The copy a notification should have been sent with ──────────────────────
+
+/// The title, re-composed in the reader's language where the row's `data`
+/// supports it.
+///
+/// The stored title is the fallback, never the first choice: it was written in
+/// English by `notification_repository.dart` regardless of who would read it.
+String _titleOf(AppLocalizations l10n, NotificationModel notification) {
+  final String stored = notification.title.trim();
+
+  switch (notification.type) {
+    case NotificationType.newOrder:
+      final String? order = _trimmed(notification.orderNumber);
+      return order == null ? stored : l10n.notificationNewOrderTitle(order);
+    case NotificationType.orderStatusUpdate:
+      // A distinct name: the cases of one switch share a scope in Dart, so a
+      // second `order` here would not compile.
+      final String? updated = _trimmed(notification.orderNumber);
+      return updated == null
+          ? stored
+          : l10n.notificationOrderStatusTitle(updated);
+    case NotificationType.newMessage:
+      final String? sender =
+          _trimmed(notification.senderName) ?? _trimmed(notification.storeName);
+      return sender == null
+          ? l10n.notificationNewMessageTitle
+          : l10n.notificationNewMessageFrom(sender);
+    case NotificationType.test:
+      return l10n.testNotification;
+    case NotificationType.dailySummary:
+    case NotificationType.general:
+      // No structured data exists for these, so the stored sentence is the
+      // only true thing to print — in whatever language it was written.
+      return stored;
+  }
+}
+
+/// The body, on the same terms as [_titleOf].
+String _bodyOf(AppLocalizations l10n, NotificationModel notification) {
+  final String stored = notification.body.trim();
+
+  switch (notification.type) {
+    case NotificationType.newOrder:
+      final String? customer = _trimmed(notification.customerName);
+      final double? amount = _amountOf(notification.metadata['total_amount']);
+      if (customer == null || amount == null) return stored;
+      return l10n.notificationNewOrderBody(
+        customer,
+        orderPriceNumerals(amount),
+      );
+    case NotificationType.orderStatusUpdate:
+      final String? status = _trimmed(notification.metadata['status']);
+      if (status == null) return stored;
+      // The same vocabulary 2f and 4f print. An unrecognised status comes back
+      // verbatim from `orderStatusLabel`, which is what that function is for.
+      return l10n.notificationOrderStatusBody(orderStatusLabel(l10n, status));
+    case NotificationType.newMessage:
+      return l10n.notificationNewMessageBody;
+    case NotificationType.test:
+      return l10n.notificationTestBody;
+    case NotificationType.dailySummary:
+    case NotificationType.general:
+      return stored;
+  }
+}
+
+String? _trimmed(dynamic value) {
+  final String text = value?.toString().trim() ?? '';
+  return text.isEmpty ? null : text;
+}
+
+/// `total_amount` comes back from a JSONB column, so it can be a number or the
+/// string a number was serialised to.
+double? _amountOf(dynamic value) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value.trim());
+  return null;
+}
+
+// ── Filters ─────────────────────────────────────────────────────────────────
+
+/// The filter rail, above 900 — 3b's "Filter rail 264 w with 1px divider",
+/// which is the system's own answer to a column of controls.
+class _FilterRail extends ConsumerWidget {
+  const _FilterRail();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+
+    return SizedBox(
+      width: AgoraTokens.filterRailWidth,
+      child: ListView(
+        padding: const EdgeInsetsDirectional.symmetric(
+          horizontal: AgoraTokens.s16,
+          vertical: AgoraTokens.s18,
+        ),
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  l10n.filters,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.title15)
+                      .copyWith(color: theme.colorScheme.onSurface),
+                ),
+              ),
+              const SizedBox(width: AgoraTokens.s10),
+              const _ResetButton(),
+            ],
+          ),
+          const SizedBox(height: AgoraTokens.s10),
+          ..._filterRows(),
+        ],
+      ),
+    );
+  }
+}
+
+/// The same controls on a phone, where there is no room for a rail.
 class NotificationFiltersSheet extends ConsumerWidget {
   const NotificationFiltersSheet({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final filters = ref.watch(notificationFiltersProvider);
+    final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
 
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(
-                  ref.l((localizations) => localizations.filterNotifications),
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-                const Spacer(),
-                TextButton(
-                  onPressed: () {
-                    ref
-                        .read(notificationFiltersProvider.notifier)
-                        .resetFilters();
-                  },
-                  child: Text(ref.l((localizations) => localizations.reset)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _buildFilterSwitch(
-              context,
-              ref,
-              ref.l((localizations) => localizations.newOrders),
-              filters.showNewOrders,
-              (value) => ref
-                  .read(notificationFiltersProvider.notifier)
-                  .toggleNewOrders(value),
-            ),
-            _buildFilterSwitch(
-              context,
-              ref,
-              ref.l((localizations) => localizations.newMessages),
-              filters.showNewMessages,
-              (value) => ref
-                  .read(notificationFiltersProvider.notifier)
-                  .toggleNewMessages(value),
-            ),
-            _buildFilterSwitch(
-              context,
-              ref,
-              ref.l((localizations) => localizations.orderStatusUpdates),
-              filters.showOrderStatusUpdates,
-              (value) => ref
-                  .read(notificationFiltersProvider.notifier)
-                  .toggleOrderStatusUpdates(value),
-            ),
-            _buildFilterSwitch(
-              context,
-              ref,
-              ref.l((localizations) => localizations.dailySummaries),
-              filters.showDailySummaries,
-              (value) => ref
-                  .read(notificationFiltersProvider.notifier)
-                  .toggleDailySummaries(value),
-            ),
-            _buildFilterSwitch(
-              context,
-              ref,
-              ref.l((localizations) => localizations.notifications),
-              filters.showGeneralNotifications,
-              (value) => ref
-                  .read(notificationFiltersProvider.notifier)
-                  .toggleGeneralNotifications(value),
-            ),
-            _buildFilterSwitch(
-              context,
-              ref,
-              ref.l((localizations) => localizations.readNotifications),
-              filters.showReadNotifications,
-              (value) => ref
-                  .read(notificationFiltersProvider.notifier)
-                  .toggleReadNotifications(value),
-            ),
-            const SizedBox(height: 8),
-          ],
+      top: false,
+      child: ConstrainedBox(
+        // Bounded before it is filled.
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: AgoraTokens.mobilePageInset,
+            vertical: AgoraTokens.s18,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      l10n.filterNotifications,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ref
+                          .localizedStyle(AgoraTokens.title17)
+                          .copyWith(color: theme.colorScheme.onSurface),
+                    ),
+                  ),
+                  const SizedBox(width: AgoraTokens.s10),
+                  const _ResetButton(),
+                ],
+              ),
+              const SizedBox(height: AgoraTokens.s10),
+              ..._filterRows(),
+            ],
+          ),
         ),
       ),
     );
   }
-
-  Widget _buildFilterSwitch(
-    BuildContext context,
-    WidgetRef ref,
-    String title,
-    bool value,
-    ValueChanged<bool> onChanged,
-  ) {
-    return SwitchListTile(
-      title: Text(title),
-      value: value,
-      onChanged: onChanged,
-    );
-  }
 }
 
-class _NotificationSummaryCard extends StatelessWidget {
-  final int unreadCount;
-  final int totalCount;
-  final DateTime? lastUpdatedAt;
+List<Widget> _filterRows() => const <Widget>[
+      _FilterRow(filter: _NotificationFilter.newOrders),
+      _FilterRow(filter: _NotificationFilter.newMessages),
+      _FilterRow(filter: _NotificationFilter.orderStatus),
+      _FilterRow(filter: _NotificationFilter.general),
+      _FilterRow(filter: _NotificationFilter.read),
+    ];
 
-  const _NotificationSummaryCard({
-    required this.unreadCount,
-    required this.totalCount,
-    required this.lastUpdatedAt,
-  });
+class _ResetButton extends ConsumerWidget {
+  const _ResetButton();
 
   @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final statusText = unreadCount == 0
-        ? 'All caught up'
-        : '$unreadCount unread notification${unreadCount == 1 ? '' : 's'}';
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
 
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        color: Color.alphaBlend(cs.primary.withOpacity(0.10), cs.surface),
-        border: Border.all(color: cs.outlineVariant.withOpacity(0.35)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: cs.primary.withOpacity(0.14),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(
-              unreadCount > 0
-                  ? Icons.notifications_active_rounded
-                  : Icons.notifications_none_rounded,
-              color: cs.primary,
-            ),
+    return Semantics(
+      button: true,
+      label: l10n.reset,
+      child: TextButton(
+        onPressed: () =>
+            ref.read(notificationFiltersProvider.notifier).resetFilters(),
+        child: ExcludeSemantics(
+          child: Text(
+            l10n.reset,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ref
+                .localizedStyle(AgoraTokens.label13)
+                .copyWith(color: AgoraTokens.accentOn(context)),
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  statusText,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  totalCount == 0
-                      ? 'New activity will appear here.'
-                      : 'Showing $totalCount notification${totalCount == 1 ? '' : 's'}${lastUpdatedAt != null ? ' • updated ${_formatTime(lastUpdatedAt!)}' : ''}',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: cs.onSurface.withOpacity(0.7),
-                      ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
-
-  String _formatTime(DateTime dateTime) {
-    final local = dateTime.toLocal();
-    return '${local.hour}:${local.minute.toString().padLeft(2, '0')}';
-  }
 }
 
-class _NotificationGroup {
-  final String label;
-  final List<NotificationModel> notifications;
+/// One filter — 3b's "checkbox 17 r5".
+///
+/// The painted box is 17, which is under [AgoraTokens.minTarget]; the row
+/// around it supplies the target, the arrangement `iconButton30` documents.
+class _FilterRow extends ConsumerWidget {
+  final _NotificationFilter filter;
 
-  const _NotificationGroup({
-    required this.label,
-    required this.notifications,
-  });
+  const _FilterRow({required this.filter});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final NotificationFilters filters = ref.watch(notificationFiltersProvider);
+    final NotificationFiltersNotifier notifier =
+        ref.read(notificationFiltersProvider.notifier);
+    final Color accent = AgoraTokens.accentOn(context);
+
+    final bool value;
+    final String label;
+    final void Function(bool) onChanged;
+    switch (filter) {
+      case _NotificationFilter.newOrders:
+        value = filters.showNewOrders;
+        label = l10n.newOrders;
+        onChanged = notifier.toggleNewOrders;
+        break;
+      case _NotificationFilter.newMessages:
+        value = filters.showNewMessages;
+        label = l10n.newMessages;
+        onChanged = notifier.toggleNewMessages;
+        break;
+      case _NotificationFilter.orderStatus:
+        value = filters.showOrderStatusUpdates;
+        label = l10n.orderStatusUpdates;
+        onChanged = notifier.toggleOrderStatusUpdates;
+        break;
+      case _NotificationFilter.general:
+        value = filters.showGeneralNotifications;
+        label = l10n.notifications;
+        onChanged = notifier.toggleGeneralNotifications;
+        break;
+      case _NotificationFilter.read:
+        value = filters.showReadNotifications;
+        label = l10n.readNotifications;
+        onChanged = notifier.toggleReadNotifications;
+        break;
+    }
+
+    return Semantics(
+      checked: value,
+      label: label,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AgoraTokens.r11),
+        child: InkWell(
+          onTap: () => onChanged(!value),
+          borderRadius: BorderRadius.circular(AgoraTokens.r11),
+          child: ExcludeSemantics(
+            child: Container(
+              constraints: const BoxConstraints(
+                minHeight: AgoraTokens.minTarget,
+              ),
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: AgoraTokens.s10,
+                vertical: AgoraTokens.s10,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Container(
+                    width: AgoraTokens.checkbox17,
+                    height: AgoraTokens.checkbox17,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: value ? accent : Colors.transparent,
+                      borderRadius: BorderRadius.circular(AgoraTokens.r5),
+                      border: value
+                          ? null
+                          : Border.all(
+                              color: AgoraTokens.hairlineOn(context),
+                              width: AgoraTokens.hairlineWidth,
+                            ),
+                    ),
+                    child: value
+                        ? Icon(
+                            Icons.check_rounded,
+                            size: AgoraTokens.icon13,
+                            color: theme.colorScheme.surface,
+                          )
+                        : null,
+                  ),
+                  const SizedBox(width: AgoraTokens.s14),
+                  // The only flexible child against one 17px box: the label
+                  // absorbs the rail's 203 and wraps rather than overflowing.
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: ref
+                          .localizedStyle(AgoraTokens.body135)
+                          .copyWith(color: theme.colorScheme.onSurface),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

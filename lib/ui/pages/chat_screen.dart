@@ -1,78 +1,88 @@
+// DIRECTION CONTRACT — The conversation (`/chatPage`)
+//
+// NO SPEC SCREEN COVERS THIS — the specification is 26 screens and none of
+// them is a chat. The conversation therefore EXTENDS the system rather than
+// following a drawing; `chat_sections.dart` carries the shared reasoning, the
+// RTL rule and the honesty notes, and this file is the page.
+//
+// THESIS: the thread is the page. Everything else — who you are talking to,
+//   the way back, the one action worth keeping (favourite this store) — is a
+//   single header line, because a conversation that has to compete with
+//   furniture is a conversation nobody reads.
+//
+// WHY THE DESKTOP SPLIT IS SHAPED THIS WAY
+//   This route is opened *directly*: by a new-message notification, by an
+//   order card's "Message the store", by a store profile's chat pill. It can
+//   be the first thing a session renders, with nothing beneath it in the
+//   stack. So above 900 it draws the conversation rail itself rather than
+//   depending on `/ChatList` to have drawn one — a deep link lands in a whole
+//   messaging surface instead of one column of bubbles in 1100px of empty
+//   page. Switching conversations from the rail uses `pushReplacementNamed`
+//   rather than `pushNamed`: the rail is already the way back to the index, so
+//   stacking a route per conversation read would only lengthen the road out.
+//
+// BEHAVIOUR PRESERVED VERBATIM — everything below is the shipped logic, moved
+// but not changed: the realtime `chatMessagesStreamProvider` subscription; the
+// read marking through `markConversationAsRead`, still guarded by
+// `_lastReadConversationId` so it fires once per room; the newest-first sort
+// with its id tie-break; the `_lastRenderedMessageIdentity` comparison that
+// scrolls to the bottom only when the newest message actually changes; the
+// reversed list; and the send path with its `roomId:hash:microseconds`
+// idempotency key, its failure leaving the text in the field.
+//
+// TWO DELIBERATE CHANGES, BOTH BILINGUAL BUGS
+//   · The composer pinned `TextDirection.ltr` on the field and its hint. That
+//     is a shipped bug, not a behaviour to preserve: it laid out Arabic input
+//     left-to-right, so an Arabic sentence typed into it read backwards as it
+//     was written. The field now follows the reader.
+//   · A failed send printed `l10n.error` — a key with no English entry, so the
+//     prefix was blank in English — followed by the repository's own English
+//     sentence. It is one localised sentence now.
+//
+// WIDTHS THIS WAS BUILT AGAINST
+//   ≥900: rail 340 + 1px rule + pane. The thread is centred in the pane at
+//        min(pane − 64, 720) — messages are user-written text and take 4g's
+//        prose measure. 900 → 495; 1024 → 619; 1272 and 1440 → 720. A bubble
+//        is 72% of that: 356 / 445 / 518.
+//   ≤899: the 424 frame less its 18 insets is 388, and a bubble 279; at 320 it
+//        is 284 and 204. A bubble is a `ConstrainedBox` around a `Column` of
+//        `Text`, so it wraps rather than overflowing at any text scale, and the
+//        28% it leaves on the other side is what makes the sender legible at a
+//        glance.
+//   The composer at 320: 284 less a 46 send button and a 10 gap leaves 228 for
+//        the field, which is a field and not a label — it cannot overflow.
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../Widgets/adaptive_appbar.dart';
-import '../../Widgets/state_builders.dart';
-import '../../Widgets/text_styles.dart';
-import '../../helpers/error_mapper.dart';
+import '../../Widgets/design_tokens.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/streams_providers.dart';
+import '../../l10n/app_localizations.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/messages_pro.dart';
 import '../../providers/repository_providers.dart';
 import '../../providers/unified_favorites_provider.dart';
 import '../Notification/favorite_heart_button.dart';
+import 'chat_list.dart';
+import 'chat_sections.dart';
 
-class ChatPageArgs {
-  final String title;
-  final String roomId;
-  final String storeId;
-  final String photoUrl;
-  final String userId;
-  final bool showFavoriteAction;
-  final String returnRouteName;
+/// `ChatPageArgs` lives in `chat_sections.dart` now, so the rail can build one
+/// without importing this page. It is re-exported here because seven call
+/// sites already import it through this file and the arguments map they build
+/// must not change spelling.
+export 'chat_sections.dart' show ChatPageArgs;
 
-  const ChatPageArgs({
-    required this.title,
-    required this.roomId,
-    required this.storeId,
-    required this.photoUrl,
-    required this.userId,
-    required this.showFavoriteAction,
-    this.returnRouteName = '',
-  });
+/// How much of the thread's width one bubble may take.
+///
+/// The 28% it leaves on the opposite side is not decoration: it is what makes
+/// the sender readable without reading the text, which is the whole reason
+/// bubbles are aligned at all.
+const double _bubbleWidthFraction = 0.72;
 
-  factory ChatPageArgs.fromExtra(Object? extra) {
-    if (extra is ChatPageArgs) {
-      return extra;
-    }
-
-    if (extra is Map) {
-      return ChatPageArgs(
-        title: extra['name']?.toString() ?? 'Chat',
-        roomId: extra['roomId']?.toString() ?? '',
-        storeId: extra['storeId']?.toString() ?? '',
-        photoUrl: extra['photoUrl']?.toString() ?? '',
-        userId: extra['userId']?.toString() ?? '',
-        showFavoriteAction: extra['showFavoriteAction'] == true,
-        returnRouteName: extra['returnRouteName']?.toString() ?? '',
-      );
-    }
-
-    return ChatPageArgs(
-      title: extra?.toString() ?? 'Chat',
-      roomId: '',
-      storeId: '',
-      photoUrl: '',
-      userId: '',
-      showFavoriteAction: false,
-      returnRouteName: '',
-    );
-  }
-
-  Map<String, dynamic> toMap() {
-    return {
-      'name': title,
-      'roomId': roomId,
-      'storeId': storeId,
-      'photoUrl': photoUrl,
-      'userId': userId,
-      'showFavoriteAction': showFavoriteAction,
-      'returnRouteName': returnRouteName,
-    };
-  }
-}
+/// Between two bubbles from the same side.
+const double _bubbleGap = 6;
 
 class ChatPage extends ConsumerStatefulWidget {
   final ChatPageArgs args;
@@ -99,7 +109,6 @@ class ChatPage extends ConsumerStatefulWidget {
 class _ChatPageState extends ConsumerState<ChatPage> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-  static const _messagePadding = EdgeInsets.all(8.0);
   bool _isLoading = false;
   String _lastReadConversationId = '';
   String _lastRenderedMessageIdentity = '';
@@ -149,36 +158,93 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   @override
   Widget build(BuildContext context) {
-    final isSmallScreen = MediaQuery.of(context).size.width < 600;
-    final roomId = widget.args.roomId.trim();
-    final messagePro = ref.watch(messagesProvider);
+    final ThemeData theme = Theme.of(context);
+    final String roomId = widget.args.roomId.trim();
+    final MessagesPro messagePro = ref.watch(messagesProvider);
 
     if (roomId.isNotEmpty) {
       _markConversationRead(roomId);
     }
 
-    return Scaffold(
-      body: PopScope(
-        canPop: Navigator.of(context).canPop(),
-        onPopInvoked: (didPop) {
-          if (!didPop && mounted) {
-            _handleBackNavigation();
+    return PopScope(
+      canPop: Navigator.of(context).canPop(),
+      onPopInvoked: (didPop) {
+        if (!didPop && mounted) {
+          _handleBackNavigation();
+        }
+      },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final bool isWide = constraints.maxWidth >= AgoraTokens.webBreakpoint;
+
+          if (isWide) {
+            return Scaffold(
+              backgroundColor: theme.colorScheme.surface,
+              body: SafeArea(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    ConversationRail(
+                      selectedRoomId: roomId,
+                      onOpen: _switchConversation,
+                      onBack: _handleBackNavigation,
+                    ),
+                    VerticalDivider(
+                      width: AgoraTokens.hairlineWidth,
+                      thickness: AgoraTokens.hairlineWidth,
+                      color: AgoraTokens.hairlineOn(context),
+                    ),
+                    Expanded(
+                      child: _ConversationPane(
+                        args: widget.args,
+                        roomId: roomId,
+                        messagePro: messagePro,
+                        isWide: true,
+                        showBack: false,
+                        state: this,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
           }
-        },
-        child: Scaffold(
-          backgroundColor: Theme.of(context).colorScheme.surface,
-          appBar: _buildAppBar(),
-          body: Center(
-            child: SizedBox(
-              width: isSmallScreen ? double.infinity : 640,
-              child: roomId.isEmpty
-                  ? _buildUnavailableState()
-                  : _buildChatBody(messagePro, roomId),
+
+          return Scaffold(
+            backgroundColor: theme.colorScheme.surface,
+            body: SafeArea(
+              bottom: false,
+              child: Center(
+                // min(424, viewport) — the frame the spec was drawn at.
+                child: SizedBox(
+                  width: AgoraTokens.mobileFrame.width,
+                  child: _ConversationPane(
+                    args: widget.args,
+                    roomId: roomId,
+                    messagePro: messagePro,
+                    isWide: false,
+                    showBack: true,
+                    state: this,
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
+  }
+
+  /// Reading another conversation from the rail, on the desktop split.
+  ///
+  /// `pushReplacement` rather than `push`: the rail is the way back to the
+  /// index, so a route per conversation read would stack up behind the reader
+  /// for no benefit. The arguments map is unchanged.
+  void _switchConversation(ChatPageArgs args) {
+    if (!mounted || args.roomId.trim() == widget.args.roomId.trim()) {
+      return;
+    }
+    context.pushReplacementNamed('chatPage', extra: args.toMap());
   }
 
   void _handleBackNavigation() {
@@ -195,308 +261,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     context.goNamed('ChatList');
   }
 
-  PreferredSizeWidget _buildAppBar() {
-    final storeId = widget.args.storeId;
-    final canFavorite = widget.args.showFavoriteAction && storeId.isNotEmpty;
-    final isFavorited =
-        canFavorite && ref.watch(isStoreFavoritedProvider(storeId));
-    final isPending =
-        canFavorite && ref.watch(isStoreFavoritePendingProvider(storeId));
-
-    return AdaptiveAppBar(
-      automaticallyImplyLeading: false,
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back),
-        onPressed: _handleBackNavigation,
-      ),
-      title: Text(widget.args.title),
-      actions: [
-        if (canFavorite)
-          FavoriteHeartButton(
-            isFavorited: isFavorited,
-            isBusy: isPending,
-            tooltip: 'Favorite this store',
-            onPressed: () async {
-              final result =
-                  await ref.read(unifiedFavoritesProvider.notifier).toggleStore(
-                        storeId: storeId,
-                        storeName: widget.args.title,
-                      );
-              if (mounted) {
-                showFavoriteFeedback(
-                  context,
-                  message: result.message,
-                  isError: !result.success,
-                );
-              }
-            },
-          ),
-      ],
-    );
-  }
-
-  Widget _buildUnavailableState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(
-          'This chat is no longer available. Please reopen it from your messages list.',
-          textAlign: TextAlign.center,
-          style: bodyLarge.copyWith(
-            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildChatBody(MessagesPro messagePro, String roomId) {
-    return Stack(
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 78),
-          child: _buildMessagesList(roomId),
-        ),
-        Column(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            _buildMessageInput(messagePro, roomId),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMessagesList(String roomId) {
-    final chatState = ref.watch(chatMessagesStreamProvider(roomId));
-    final currentUserId = ref.watch(currentUserIdProvider);
-
-    return AsyncValueBuilder<List<Map<String, dynamic>>>(
-      value: chatState,
-      loading: () => const Center(
-        child: Padding(
-          padding: EdgeInsets.all(32),
-          child: CircularProgressIndicator(),
-        ),
-      ),
-      data: (list) {
-        if (list.isEmpty) {
-          return Center(
-            child: Text(
-              ref.l(
-                (localizations) => localizations.noMessages ?? 'No messages',
-              ),
-              style: bodyLarge.copyWith(
-                color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-              ),
-            ),
-          );
-        }
-
-        final sortedMessages = [...list]..sort((left, right) {
-            final leftTime = _parseTimestamp(left['created_at']);
-            final rightTime = _parseTimestamp(right['created_at']);
-            final timestampComparison = rightTime.compareTo(leftTime);
-            if (timestampComparison != 0) {
-              return timestampComparison;
-            }
-
-            final leftId = left['id']?.toString() ?? '';
-            final rightId = right['id']?.toString() ?? '';
-            return rightId.compareTo(leftId);
-          });
-        final latestIdentity = sortedMessages.isEmpty
-            ? ''
-            : '${sortedMessages.first['id'] ?? ''}:${sortedMessages.first['updated_at'] ?? sortedMessages.first['created_at'] ?? ''}';
-        if (latestIdentity.isNotEmpty &&
-            latestIdentity != _lastRenderedMessageIdentity) {
-          _lastRenderedMessageIdentity = latestIdentity;
-          _scheduleScrollToBottom();
-        }
-
-        return ListView.builder(
-          controller: _scrollController,
-          reverse: true,
-          itemCount: sortedMessages.length,
-          itemBuilder: (context, index) {
-            final message = sortedMessages[index];
-            final isMe =
-                message['sender_id']?.toString() == (currentUserId ?? '');
-            return _buildMessageBubble(
-              message: message['content']?.toString() ?? '',
-              isMe: isMe,
-              timestamp: message['created_at'],
-            );
-          },
-        );
-      },
-      error: (error, stack) => ErrorRetryWidget(
-        message: ErrorMapper.mapFirebaseException(error),
-        onRetry: () => ref.refresh(chatMessagesStreamProvider(roomId)),
-      ),
-    );
-  }
-
-  Widget _buildMessageBubble({
-    required String message,
-    required bool isMe,
-    required dynamic timestamp,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
-      child: Column(
-        crossAxisAlignment:
-            isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-        children: [
-          Container(
-            constraints: BoxConstraints(
-              maxWidth: MediaQuery.of(context).size.width * 0.7,
-            ),
-            decoration: BoxDecoration(
-              color: isMe
-                  ? Theme.of(context).colorScheme.primary
-                  : Theme.of(context).colorScheme.primaryContainer,
-              borderRadius: _getBubbleRadius(isMe),
-            ),
-            padding: _messagePadding,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  message,
-                  style: bodyLarge.copyWith(
-                    color: isMe
-                        ? Theme.of(context).colorScheme.onPrimary
-                        : Theme.of(context).colorScheme.onPrimaryContainer,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _formatTimestamp(timestamp),
-                  style: bodySmall.copyWith(
-                    color: isMe
-                        ? Theme.of(context)
-                            .colorScheme
-                            .onPrimary
-                            .withOpacity(0.7)
-                        : Theme.of(context)
-                            .colorScheme
-                            .onPrimaryContainer
-                            .withOpacity(0.7),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _formatTimestamp(dynamic timestamp) {
-    if (timestamp == null) return '';
-
-    if (timestamp is String) {
-      final parsed = DateTime.tryParse(timestamp);
-      if (parsed != null) {
-        final local = parsed.toLocal();
-        return '${local.hour}:${local.minute.toString().padLeft(2, '0')}';
-      }
-    }
-
-    if (timestamp is DateTime) {
-      final local = timestamp.toLocal();
-      return '${local.hour}:${local.minute.toString().padLeft(2, '0')}';
-    }
-
-    return '';
-  }
-
-  DateTime _parseTimestamp(dynamic timestamp) {
-    if (timestamp is DateTime) {
-      return timestamp.toUtc();
-    }
-
-    if (timestamp is String) {
-      return DateTime.tryParse(timestamp)?.toUtc() ??
-          DateTime.fromMillisecondsSinceEpoch(0);
-    }
-
-    return DateTime.fromMillisecondsSinceEpoch(0);
-  }
-
-  BorderRadius _getBubbleRadius(bool isMe) {
-    return BorderRadius.only(
-      topLeft: const Radius.circular(16),
-      topRight: const Radius.circular(16),
-      bottomLeft: isMe ? const Radius.circular(16) : const Radius.circular(4),
-      bottomRight: isMe ? const Radius.circular(4) : const Radius.circular(16),
-    );
-  }
-
-  Widget _buildMessageInput(MessagesPro messagePro, String roomId) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        boxShadow: [
-          BoxShadow(
-            offset: const Offset(0, -2),
-            blurRadius: 4,
-            color: Theme.of(context).shadowColor.withOpacity(0.1),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextFormField(
-              controller: _messageController,
-              enabled: !_isLoading,
-              textDirection: TextDirection.ltr,
-              decoration: InputDecoration(
-                hintText: ref.l(
-                  (localizations) =>
-                      localizations.typeMessage ?? 'Type message',
-                ),
-                hintTextDirection: TextDirection.ltr,
-                filled: true,
-                fillColor: Theme.of(context).colorScheme.surfaceVariant,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          IconButton(
-            icon: _isLoading
-                ? const SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(
-                    Icons.send_rounded,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-            onPressed: _isLoading
-                ? null
-                : () => _handleSendMessage(
-                      messagePro: messagePro,
-                      roomId: roomId,
-                    ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _handleSendMessage({
     required MessagesPro messagePro,
     required String roomId,
@@ -504,6 +268,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final content = _messageController.text.trim();
     if (content.isEmpty || roomId.isEmpty) return;
 
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     setState(() => _isLoading = true);
 
     try {
@@ -521,15 +287,19 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         );
       }
 
+      // Only on success — a failed send leaves the text where the sender can
+      // try it again, which is the shipped behaviour.
       _messageController.clear();
       _scrollToBottom();
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
+    } catch (_) {
+      if (!mounted) return;
+      // The repository's own message is English whatever the reader's
+      // language, so it is not printed; this sentence says the same thing in
+      // both.
+      messenger.showSnackBar(
         SnackBar(
-          content: Text(
-            '${ref.l((localizations) => localizations.error ?? 'Error')}: ${e.toString().replaceAll('Exception: ', '')}',
-          ),
-          backgroundColor: Theme.of(context).colorScheme.error,
+          content: Text(l10n.chatMessageNotSent),
+          behavior: SnackBarBehavior.floating,
         ),
       );
     } finally {
@@ -537,5 +307,411 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         setState(() => _isLoading = false);
       }
     }
+  }
+}
+
+/// The header, the thread and the composer — one pane, at two widths.
+class _ConversationPane extends ConsumerWidget {
+  final ChatPageArgs args;
+  final String roomId;
+  final MessagesPro messagePro;
+  final bool isWide;
+  final bool showBack;
+  final _ChatPageState state;
+
+  const _ConversationPane({
+    required this.args,
+    required this.roomId,
+    required this.messagePro,
+    required this.isWide,
+    required this.showBack,
+    required this.state,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double inset =
+            isWide ? AgoraTokens.webContentInset : AgoraTokens.mobilePageInset;
+        final double raw = constraints.maxWidth - inset * 2;
+        // Written out rather than `clamp`, which returns `num`.
+        final double available = raw <= 0 ? constraints.maxWidth : raw;
+        final double content =
+            isWide && available > AgoraTokens.webReadingColumnMax
+                ? AgoraTokens.webReadingColumnMax
+                : available;
+
+        return Center(
+          child: SizedBox(
+            width: content,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                _ConversationHeader(
+                  args: args,
+                  showBack: showBack,
+                  onBack: state._handleBackNavigation,
+                ),
+                Expanded(
+                  child: roomId.isEmpty
+                      ? MessagingNotice(
+                          icon: Icons.chat_bubble_outline_rounded,
+                          title: l10n.chatRoomUnavailable,
+                        )
+                      : _MessageThread(
+                          roomId: roomId,
+                          state: state,
+                          bubbleMaxWidth: content * _bubbleWidthFraction,
+                        ),
+                ),
+                if (roomId.isNotEmpty)
+                  _Composer(
+                    roomId: roomId,
+                    messagePro: messagePro,
+                    state: state,
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Who this is with, the way back, and the one action worth the space.
+class _ConversationHeader extends ConsumerWidget {
+  final ChatPageArgs args;
+  final bool showBack;
+  final VoidCallback onBack;
+
+  const _ConversationHeader({
+    required this.args,
+    required this.showBack,
+    required this.onBack,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final String storeId = args.storeId;
+    final bool canFavorite = args.showFavoriteAction && storeId.isNotEmpty;
+    final bool isFavorited =
+        canFavorite && ref.watch(isStoreFavoritedProvider(storeId));
+    final bool isPending =
+        canFavorite && ref.watch(isStoreFavoritePendingProvider(storeId));
+    // The title arrives resolved from the list, the order card or the store
+    // profile. An English placeholder that reached it through an older route
+    // is still mapped here rather than printed.
+    final String title = conversationNameLabel(l10n, args.title);
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.symmetric(
+        vertical: AgoraTokens.s10,
+      ),
+      child: Row(
+        children: <Widget>[
+          if (showBack) ...<Widget>[
+            MessagingIconButton(
+              icon: messagingBackIcon(context),
+              tooltip: l10n.back,
+              onTap: onBack,
+            ),
+            const SizedBox(width: AgoraTokens.s14),
+          ],
+          ConversationAvatar(
+            photoUrl: args.photoUrl,
+            name: title,
+            size: AgoraTokens.avatar38,
+          ),
+          const SizedBox(width: AgoraTokens.s10),
+          // The only flexible child, against two fixed boxes: the name absorbs
+          // every width from 320 up and the row cannot overflow.
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ref
+                  .localizedStyle(AgoraTokens.title17)
+                  .copyWith(color: theme.colorScheme.onSurface),
+            ),
+          ),
+          if (canFavorite)
+            FavoriteHeartButton(
+              isFavorited: isFavorited,
+              isBusy: isPending,
+              tooltip: l10n.chatFavoriteStoreTooltip,
+              onPressed: () async {
+                final result = await ref
+                    .read(unifiedFavoritesProvider.notifier)
+                    .toggleStore(
+                      storeId: storeId,
+                      // The store's name as this reader sees it, for a
+                      // snackbar. `toggleStore` does not persist it — the
+                      // favourites row carries ids only.
+                      storeName: title,
+                    );
+                if (context.mounted) {
+                  showFavoriteFeedback(
+                    context,
+                    message: result.message,
+                    isError: !result.success,
+                  );
+                }
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The messages, newest at the bottom.
+class _MessageThread extends ConsumerWidget {
+  final String roomId;
+  final _ChatPageState state;
+  final double bubbleMaxWidth;
+
+  const _MessageThread({
+    required this.roomId,
+    required this.state,
+    required this.bubbleMaxWidth,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final AsyncValue<List<Map<String, dynamic>>> chatState =
+        ref.watch(chatMessagesStreamProvider(roomId));
+    final String? currentUserId = ref.watch(currentUserIdProvider);
+
+    return chatState.when(
+      loading: () => const Center(
+        child: SizedBox(
+          width: AgoraTokens.icon24,
+          height: AgoraTokens.icon24,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      ),
+      error: (error, stack) => MessagingNotice(
+        icon: Icons.wifi_off_rounded,
+        title: l10n.chatThreadLoadFailed,
+        actionLabel: l10n.tryAgain,
+        onAction: () => ref.invalidate(chatMessagesStreamProvider(roomId)),
+      ),
+      data: (list) {
+        if (list.isEmpty) {
+          return MessagingNotice(
+            icon: Icons.chat_bubble_outline_rounded,
+            title: l10n.noMessages,
+          );
+        }
+
+        // Newest first, with the id as a tie-break for two rows written in the
+        // same microsecond — the shipped comparison, unchanged.
+        final sortedMessages = [...list]..sort((left, right) {
+            final leftTime = _parseTimestamp(left['created_at']);
+            final rightTime = _parseTimestamp(right['created_at']);
+            final timestampComparison = rightTime.compareTo(leftTime);
+            if (timestampComparison != 0) {
+              return timestampComparison;
+            }
+
+            final leftId = left['id']?.toString() ?? '';
+            final rightId = right['id']?.toString() ?? '';
+            return rightId.compareTo(leftId);
+          });
+
+        final latestIdentity = sortedMessages.isEmpty
+            ? ''
+            : '${sortedMessages.first['id'] ?? ''}:${sortedMessages.first['updated_at'] ?? sortedMessages.first['created_at'] ?? ''}';
+        if (latestIdentity.isNotEmpty &&
+            latestIdentity != state._lastRenderedMessageIdentity) {
+          state._lastRenderedMessageIdentity = latestIdentity;
+          state._scheduleScrollToBottom();
+        }
+
+        return ListView.builder(
+          controller: state._scrollController,
+          reverse: true,
+          padding: const EdgeInsetsDirectional.only(
+            top: AgoraTokens.s14,
+            bottom: AgoraTokens.s14,
+          ),
+          itemCount: sortedMessages.length,
+          itemBuilder: (context, index) {
+            final message = sortedMessages[index];
+            final bool isMine =
+                message['sender_id']?.toString() == (currentUserId ?? '');
+            return Padding(
+              padding: const EdgeInsetsDirectional.only(bottom: _bubbleGap),
+              child: ChatBubble(
+                message: message['content']?.toString() ?? '',
+                attachmentUrl: _attachmentUrl(message['media_url']),
+                isMine: isMine,
+                timestamp: message['created_at'],
+                maxWidth: bubbleMaxWidth,
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  /// An attachment, only when the column already holds one that can be
+  /// fetched. No storage bucket is guessed for a value that is not a URL.
+  static String _attachmentUrl(dynamic raw) {
+    final String value = raw?.toString().trim() ?? '';
+    return value.startsWith('http://') || value.startsWith('https://')
+        ? value
+        : '';
+  }
+
+  static DateTime _parseTimestamp(dynamic timestamp) {
+    if (timestamp is DateTime) {
+      return timestamp.toUtc();
+    }
+
+    if (timestamp is String) {
+      return DateTime.tryParse(timestamp)?.toUtc() ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+    }
+
+    return DateTime.fromMillisecondsSinceEpoch(0);
+  }
+}
+
+/// The field and the one button beside it.
+///
+/// The field is the only flexible child against a fixed 46 square, so the row
+/// holds at 320. It no longer pins `TextDirection.ltr`: an Arabic sentence
+/// typed into a left-to-right field is laid out backwards as it is written,
+/// which was a bilingual bug rather than a behaviour worth preserving.
+class _Composer extends ConsumerWidget {
+  final String roomId;
+  final MessagesPro messagePro;
+  final _ChatPageState state;
+
+  const _Composer({
+    required this.roomId,
+    required this.messagePro,
+    required this.state,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ThemeData theme = Theme.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context)!;
+    final bool isBusy = state._isLoading;
+
+    void send() => state._handleSendMessage(
+          messagePro: messagePro,
+          roomId: roomId,
+        );
+
+    return Padding(
+      padding: EdgeInsetsDirectional.only(
+        top: AgoraTokens.s10,
+        bottom: AgoraTokens.s10 + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: <Widget>[
+          Expanded(
+            child: TextField(
+              controller: state._messageController,
+              enabled: !isBusy,
+              minLines: 1,
+              maxLines: 4,
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => send(),
+              style: ref
+                  .localizedStyle(AgoraTokens.body135)
+                  .copyWith(color: theme.colorScheme.onSurface),
+              decoration: InputDecoration(
+                hintText: l10n.typeMessage,
+                hintStyle: ref
+                    .localizedStyle(AgoraTokens.body135)
+                    .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                filled: true,
+                fillColor: theme.colorScheme.surfaceContainerHighest,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AgoraTokens.r14),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AgoraTokens.r14),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AgoraTokens.r14),
+                  borderSide: const BorderSide(
+                    color: AgoraTokens.accent,
+                    width: AgoraTokens.focusRingWidth,
+                  ),
+                ),
+                contentPadding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: AgoraTokens.s16,
+                  vertical: AgoraTokens.s10,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: AgoraTokens.s10),
+          Semantics(
+            button: true,
+            enabled: !isBusy,
+            label: l10n.chatSendLabel,
+            child: Tooltip(
+              message: l10n.chatSendLabel,
+              child: Material(
+                color: isBusy
+                    ? theme.colorScheme.surfaceContainerHighest
+                    : AgoraTokens.accent,
+                borderRadius: BorderRadius.circular(AgoraTokens.r14),
+                child: InkWell(
+                  onTap: isBusy ? null : send,
+                  borderRadius: BorderRadius.circular(AgoraTokens.r14),
+                  child: SizedBox(
+                    // The field's own height, so the composer reads as one bar
+                    // rather than a button parked beside a box.
+                    width: AgoraTokens.textInputMax,
+                    height: AgoraTokens.textInputMax,
+                    child: isBusy
+                        ? const Padding(
+                            padding: EdgeInsets.all(AgoraTokens.s14),
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        // A send glyph points the way the text runs, so it is
+                        // one of the icons that must mirror — like 2f's back
+                        // chevron and unlike 1a's vertical rank arrows.
+                        // `Icons.send_rounded` does NOT carry
+                        // `matchTextDirection`, so Flutter will not mirror it
+                        // on its own; the flip is done here.
+                        : Transform.scale(
+                            scaleX:
+                                Directionality.of(context) == TextDirection.rtl
+                                    ? -1
+                                    : 1,
+                            child: const Icon(
+                              Icons.send_rounded,
+                              size: AgoraTokens.icon19,
+                              color: AgoraTokens.onAccent,
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
