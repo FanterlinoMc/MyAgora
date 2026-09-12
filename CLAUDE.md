@@ -419,6 +419,31 @@ nothing reads. Reversible.
 `Widgets/productdropdown.dart`, `EmptyStates.emptyFavorites`,
 `providers/favorites_provider.dart`'s `FavoritesManager`.
 
+### The owner's account destination is their storefront (2026-09-12)
+
+`OwnerStorefrontPage` is the "You / Business" tab in both shells
+(`navigation_bar.dart:55`, `tab.dart:104`). An owner lands on their own
+storefront; a shopper gets `YouPage` unchanged. Two traps came out of that and
+are now fixed — both are the same shape, so expect more of it:
+
+- **A screen built as a pushed page does not become a tab for free.** 2b's
+  cover carries a back arrow whose fallback is `canPop() ? pop() : go('/')`.
+  At a shell `canPop()` is false, so the arrow navigated to the location
+  already showing: a prominent control that did nothing. `canPop()` cannot
+  tell a tab from a cold shared `/p/:id` link — both report false — so the
+  caller decides. `ProfileView.showBackButton` threads to both compositions
+  and `OwnerStorefrontPage` passes false.
+- **Invalidating a derived `Provider` refreshes nothing.**
+  `dashboardStoreProvider` is a plain `Provider` over `appStoreStreamProvider`;
+  invalidating it re-runs the mapping against the stream's cached last value.
+  Invalidate the *stream* provider. `ProfileView.onRefreshStore` exists because
+  the page's own `resolvedProfileStoreProvider` is not where a supplied store
+  came from either. (4b has no pull-to-refresh at all — the row is live there
+  regardless, `stores` streamed by `owner_id`.)
+
+Pushing `/Account` from the storefront uses `AccountRoutePage`, not `YouPage`
+bare: the tab carries no back affordance of its own, and the wrapper adds one.
+
 ### Found by the 4a–4f batch, not fixed
 
 - **🔒 Every user's name and phone are world-readable.**
