@@ -1,4 +1,102 @@
+// DIRECTION CONTRACT — the table editor. Routed at `/CreateTables`, with an
+// existing `CoffeeShopTable` handed through `state.extra` when the floor grid
+// opens it to edit one. It is the screen that puts a table on the floor and
+// prints the code a guest scans.
+//
+// THERE IS NO SPEC SCREEN FOR THIS. The specification is 29 pages and exactly
+//   26 screens (1a–1f, 2a–2i, 3a–3c, 4a–4h), every one of them a marketplace
+//   surface; there is no point-of-sale screen anywhere in it. So this extends
+//   the system rather than transcribing a frame.
+//
+// IT IS A MERCHANT FORM, SO IT IS BUILT FROM THE MERCHANT FORM PARTS.
+//   `merchant_form_parts.dart` already owns the frame, the section, the field,
+//   the field pair, the panel, the chip, the panel action and the primary
+//   button that the add-product, edit-product, compose and categories screens
+//   are drawn with. This screen reuses all of them rather than inventing a
+//   fifth field style: an owner who has listed a product should recognise this
+//   page as the same tool. Nothing in that shared file was edited.
+//
+// WHICH BACKEND THIS REALLY TALKS TO. **Supabase, not Firestore.**
+//   `TableService` (`servicestable_service.dart`) is a `SupabaseDBService` and
+//   a `Supabase.instance.client` over the `tables` table; `store_id` is
+//   resolved from `stores.owner_id = auth.uid`. The comments this file used to
+//   carry — "Firestore doc already exists", "use Firestore-generated ID" —
+//   were left over from `firestore_structure_v2.dart` and were simply wrong
+//   about where the writes go. They are corrected rather than restyled. The
+//   ids are `Uuid().v4()` generated client-side, not by any server.
+//
+// BEHAVIOUR PRESERVED VERBATIM. Every save path, in order:
+//   * EDIT → `updateTable` with the *existing* `qrCodeUrl` re-sent unchanged,
+//     then `setQRCode(qrLink ?? '', tableId)`, then `refresh(tablesProvider)`
+//     and `refresh(tableProvider(tableId))`. Failure clears loading.
+//   * CREATE → `createTable` first (the service writes status 'available' and
+//     `capacity ?? 4` regardless of what the form holds), then
+//     `generateTableLink` on the returned id, then a second `updateTable` that
+//     writes the chosen status and the generated link, then `setQRCode` and
+//     `refresh(tablesProvider)`.
+//   * Validation: exactly one rule, a non-blank table number, and the save is
+//     abandoned before any write when it fails. The old `Form`/`TextFormField`
+//     machinery is replaced by the `_submitted` + `errorText` pattern the
+//     other merchant forms use, because `MerchantTextField` is a `TextField`;
+//     the rule and the moment it fires are unchanged.
+//   * Delete: the same confirmation, the same `deleteTable`, the same
+//     `refresh(tablesProvider)` + `reset()` + `context.go('/ManageTables')`.
+//   * QR download: the same `RepaintBoundary` capture at pixelRatio 3, the
+//     same `table_<n>_qr_code_<ms>.png` name, the same web blob-anchor path
+//     and the same external-storage → documents fallback on mobile.
+//   * QR share: the same web text-share plus three-step clipboard fallback
+//     (Flutter `Clipboard` → `navigator.clipboard` → hidden textarea and
+//     `execCommand`), and the same `shareXFiles` image share on mobile.
+//
+// TWO REPAIRS, FLAGGED RATHER THAN SMUGGLED.
+//   1. "Go to Menu" passed `service.currentUserId` as the `storeId`. That is
+//      the *owner's auth uid*, not a store id — the menu would open against a
+//      store that does not exist. The store id is now taken from the table's
+//      own row when editing, and otherwise parsed out of the generated QR
+//      link, which carries `?storeId=` by construction. When neither is
+//      available the action is not drawn at all, rather than drawn pointing
+//      at nothing.
+//   2. The QR panel is shown only for a link that is a non-empty string. The
+//      update path can call `setQRCode('')` for a table that has no link yet,
+//      which previously rendered `QrImageView(data: '')`.
+//
+// KNOWN AND NOT FIXED HERE — these need a service change, not a screen one:
+//   * A field cannot be *cleared*. `EditTableFormNotifier.updateField` merges
+//     with `??`, and `TableService.updateTable` writes each column only
+//     `if (x != null)`, so blanking capacity, location or notes leaves the old
+//     value in the row. The optional fields therefore promise "Optional" and
+//     do not promise "leave blank to remove".
+//   * `createTable` ignores the chosen status and the chosen capacity default
+//     (`capacity ?? 4`); the follow-up `updateTable` is what actually applies
+//     the status. A create that fails between the two leaves a table that is
+//     always 'available' with no link.
+//
+// WIDTHS THIS WAS REASONED AGAINST. `MerchantFormFrame` owns the page inset
+//   and the column cap and branches on its **own `LayoutBuilder`
+//   constraints**; nothing below it reads `MediaQuery`.
+//   1440: 1440 − 2×32 = 1376 → column 700 ([AgoraTokens.webFormColumnMax]).
+//   1280×800 landscape: 1216 → 700.   1024×768 landscape: 960 → 700.
+//   900: 836 → 700.  A counter tablet in landscape is the first-class case and
+//        both tablet widths land on the desktop composition with room to
+//        spare; the 46-high field and the 17px section title come with it.
+//   899: mobile, inset 18 → 863 available, capped at the 424 mobile frame.
+//   424: 388 content.   320: 284 content.
+//   The number-and-capacity row is the only pair sharing a line: at 700 each
+//   half is 342 (318 of text measure), at 388 each is 186 (162), and at 284 it
+//   is below [AgoraTokens.formFieldPairFloor] (336) so [MerchantFieldPair]
+//   stacks it — which is what keeps a floating Arabic "عدد المقاعد" label on
+//   one line at a raised text scale.
+//   The QR panel's inner width is 664 / 352 / 248 at those three; the symbol is
+//   [AgoraTokens.qrSymbolSize] (200) and is additionally clamped to whatever
+//   the panel hands it, so it cannot overflow even at 320.
+//   The four status chips sit in a `Wrap`; the longest, "Out of Order", is
+//   about 102 painted, so 248 takes two per line and 664 takes all four.
+//   The header row is a 38 back box, a 38 delete box and two 10 gaps — 96
+//   fixed — leaving 188 for the title at 320, where "Edit table" at 22/900
+//   measures about 110 and about 143 at a 1.3 text scale.
+
 import 'dart:io' show File;
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -13,7 +111,12 @@ import 'package:share_plus/share_plus.dart';
 // Platform-specific imports
 import 'package:universal_html/html.dart' as html;
 
-import '../Widgets/adaptive_appbar.dart';
+import '../Widgets/Froms/merchant_form_parts.dart';
+import '../Widgets/design_tokens.dart';
+import '../helpers/localization_helper.dart';
+import '../helpers/snackbar_helper.dart';
+import '../l10n/app_localizations.dart';
+import '../providers/language_provider.dart';
 import 'providerstable_providers.dart';
 import 'table_models.dart';
 
@@ -30,13 +133,22 @@ class EditTableV2 extends ConsumerStatefulWidget {
 }
 
 class _EditTableV2State extends ConsumerState<EditTableV2> {
-  final _formKey = GlobalKey<FormState>();
   final _tableNumberController = TextEditingController();
   final _capacityController = TextEditingController();
   final _locationController = TextEditingController();
   final _notesController = TextEditingController();
 
+  final FocusNode _tableNumberFocus = FocusNode();
+  final FocusNode _capacityFocus = FocusNode();
+  final FocusNode _locationFocus = FocusNode();
+  final FocusNode _notesFocus = FocusNode();
+
   final GlobalKey _qrCodeKey = GlobalKey();
+
+  /// True once the owner has pressed Save. The one field error is shown only
+  /// after that, the way the other merchant forms do it — the original's
+  /// `Form.validate()` fired at exactly the same moment.
+  bool _submitted = false;
 
   @override
   void initState() {
@@ -69,8 +181,15 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
     _capacityController.dispose();
     _locationController.dispose();
     _notesController.dispose();
+    _tableNumberFocus.dispose();
+    _capacityFocus.dispose();
+    _locationFocus.dispose();
+    _notesFocus.dispose();
     super.dispose();
   }
+
+  AppLocalizations get _l10n =>
+      AppLocalizations(ref.read(currentLanguageProvider));
 
   // Update form state when controllers change
   void _updateFormState() {
@@ -88,7 +207,11 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
   }
 
   Future<void> _saveTable() async {
-    if (!_formKey.currentState!.validate()) return;
+    // The one validation rule the `Form` carried, at the same moment.
+    setState(() => _submitted = true);
+    if (_tableNumberController.text.trim().isEmpty) return;
+
+    final AppLocalizations l = _l10n;
 
     // Update form state before saving
     _updateFormState();
@@ -100,7 +223,8 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
       final isEditing = widget.existingTable != null;
 
       if (isEditing) {
-        // ✅ EDIT: Use existing table ID, Firestore doc already exists
+        // EDIT: the row already exists in Supabase `tables`; reuse its id and
+        // re-send its QR link unchanged so the printed code keeps working.
         final tableId = widget.existingTable!.id;
         final qrLink = widget.existingTable!.qrCodeUrl; // Keep existing QR
 
@@ -121,18 +245,20 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
                 .read(editTableFormProvider.notifier)
                 .setQRCode(qrLink ?? '', tableId);
 
-            _showSuccess('Table updated successfully!');
+            _showSuccess(l.tableUpdatedSuccess);
 
             // Refresh the tables list to keep it visible
             ref.refresh(tablesProvider);
             ref.refresh(tableProvider(tableId));
           } else {
-            _showError('Failed to update table');
+            _showError(l.tableUpdateFailed);
             ref.read(editTableFormProvider.notifier).setLoading(false);
           }
         }
       } else {
-        // ✅ CREATE: Create table FIRST, then use Firestore-generated ID
+        // CREATE: insert the row first, then build the link from the id it was
+        // given. The service writes status 'available' on insert whatever the
+        // form holds; the update below is what applies the chosen status.
         final newTableId = await service.createTable(
           tableNumber: formState.tableNumber,
           capacity: formState.capacity,
@@ -142,9 +268,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
         );
 
         final qrLink = await service.generateTableLink(tableId: newTableId);
-        // ✅ NOW generate QR link using the Firestore-generated ID
 
-        // ✅ UPDATE table with the generated QR code URL in Firestore
         await service.updateTable(
           tableId: newTableId,
           tableNumber: formState.tableNumber,
@@ -152,21 +276,21 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
           status: formState.status,
           location: formState.location,
           notes: formState.notes,
-          qrCodeUrl: qrLink, // ✅ Now set with generated URL
+          qrCodeUrl: qrLink,
         );
 
         // Update provider state with new table and QR code
         ref.read(editTableFormProvider.notifier).setQRCode(qrLink, newTableId);
 
         if (mounted) {
-          _showSuccess('Table created successfully!');
+          _showSuccess(l.tableCreatedSuccess);
 
           // Refresh the tables list to show new table
           ref.refresh(tablesProvider);
         }
       }
     } catch (e) {
-      _showError('Error: ${e.toString()}');
+      _showErrorDetail(l.tableEditorSaveFailed, e);
       if (mounted) {
         ref.read(editTableFormProvider.notifier).setLoading(false);
       }
@@ -174,26 +298,32 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
   }
 
   void _showSuccess(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.green,
-      ),
-    );
+    if (!mounted) return;
+    SnackBarHelper.success(context, message);
   }
 
   void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.red,
-      ),
-    );
+    if (!mounted) return;
+    SnackBarHelper.error(context, message);
+  }
+
+  /// A localised headline with the thrown reason kept under it.
+  ///
+  /// The original printed `'Error: $e'` and nothing else, which is unreadable
+  /// to an Arabic reader — but throwing the reason away would be worse: the
+  /// most likely failure here is `TableService.createTable`'s "No active store
+  /// found for user … Please create a store first", and an owner who is told
+  /// only "could not save" has no way to learn that. So the sentence is
+  /// localised and the reason is kept verbatim beneath it.
+  void _showErrorDetail(String headline, Object reason) {
+    if (!mounted) return;
+    SnackBarHelper.error(context, reason.toString(), title: headline);
   }
 
   Future<void> _downloadQRCode() async {
     final formState = ref.read(editTableFormProvider);
     if (formState.qrCodeUrl == null) return;
+    final AppLocalizations l = _l10n;
 
     try {
       ref.read(editTableFormProvider.notifier).setLoading(true);
@@ -219,7 +349,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
         html.Url.revokeObjectUrl(url);
 
         if (mounted) {
-          _showSuccess('QR code downloaded successfully');
+          _showSuccess(l.tableQrDownloaded);
         }
       } else {
         // Mobile: Save to device storage
@@ -232,7 +362,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
             await file.writeAsBytes(pngBytes);
 
             if (mounted) {
-              _showSuccess('QR code saved to Downloads/$fileName');
+              _showSuccess(l.tableQrSavedTo('Downloads/$fileName'));
             }
           } else {
             // Fallback: Save to application documents
@@ -244,9 +374,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
         }
       }
     } catch (e) {
-      if (mounted) {
-        _showError('Failed to download QR code: ${e.toString()}');
-      }
+      _showErrorDetail(l.tableQrDownloadFailed, e);
     } finally {
       if (mounted) {
         ref.read(editTableFormProvider.notifier).setLoading(false);
@@ -256,6 +384,7 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
 
   Future<void> _saveToDocuments(Uint8List pngBytes, String fileName) async {
     if (kIsWeb) return; // Skip on web
+    final AppLocalizations l = _l10n;
 
     try {
       final directory = await getApplicationDocumentsDirectory();
@@ -264,18 +393,17 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
       await file.writeAsBytes(pngBytes);
 
       if (mounted) {
-        _showSuccess('QR code saved to Documents/$fileName');
+        _showSuccess(l.tableQrSavedTo('Documents/$fileName'));
       }
     } catch (e) {
-      if (mounted) {
-        _showError('Failed to save QR code: ${e.toString()}');
-      }
+      _showErrorDetail(l.tableQrSaveFailed, e);
     }
   }
 
   Future<void> _shareQRCode() async {
     final formState = ref.read(editTableFormProvider);
     if (formState.qrCodeUrl == null) return;
+    final AppLocalizations l = _l10n;
 
     try {
       ref.read(editTableFormProvider.notifier).setLoading(true);
@@ -283,8 +411,8 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
       if (kIsWeb) {
         // Web platform: Share URL only (Web Share API)
         await Share.share(
-          'QR Code for Table ${formState.tableNumber}\n\nScan to view menu: ${formState.qrCodeUrl}',
-          subject: 'Table ${formState.tableNumber} QR Code',
+          l.tableQrShareBody(formState.tableNumber, formState.qrCodeUrl!),
+          subject: l.tableQrShareSubject(formState.tableNumber),
         );
 
         // Try several clipboard approaches with graceful fallback.
@@ -327,13 +455,9 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
 
         if (mounted) {
           if (copied) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Link copied to clipboard')),
-            );
+            _showSuccess(l.tableQrLinkCopied);
           } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Could not copy link to clipboard')),
-            );
+            _showError(l.tableQrLinkCopyFailed);
           }
         }
       } else {
@@ -354,19 +478,16 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
         );
         await Share.shareXFiles(
           [xFile],
-          text:
-              'QR Code for Table ${formState.tableNumber}\n\nScan to view menu: ${formState.qrCodeUrl}',
-          subject: 'Table ${formState.tableNumber} QR Code',
+          text: l.tableQrShareBody(formState.tableNumber, formState.qrCodeUrl!),
+          subject: l.tableQrShareSubject(formState.tableNumber),
         );
 
         if (mounted) {
-          _showSuccess('QR code shared successfully');
+          _showSuccess(l.tableQrShared);
         }
       }
     } catch (e) {
-      if (mounted) {
-        _showError('Failed to share QR code: ${e.toString()}');
-      }
+      _showErrorDetail(l.tableQrShareFailed, e);
     } finally {
       if (mounted) {
         ref.read(editTableFormProvider.notifier).setLoading(false);
@@ -374,394 +495,457 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
     }
   }
 
+  /// Where the floor grid is. The editor is reached by `push` from the grid's
+  /// "add" button and by `go` from a card's edit action — `go` leaves nothing
+  /// to pop, so the fallback is the same destination the delete path uses.
+  void _leave() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/ManageTables');
+    }
+  }
+
+  /// A real store id, or nothing.
+  ///
+  /// Taken from the table's own row when one was handed in, and otherwise
+  /// parsed out of the QR link the service generated — `generateTableLink`
+  /// builds it as `?storeId=…&tableId=…&qr=…`, so the id in it is the one the
+  /// row actually carries.
+  String? _storeIdForMenu(EditTableFormState formState) {
+    final existing = widget.existingTable?.storeId;
+    if (existing != null && existing.trim().isNotEmpty) return existing;
+
+    final link = formState.qrCodeUrl;
+    if (link != null && link.trim().isNotEmpty) {
+      final fromLink = Uri.tryParse(link)?.queryParameters['storeId'];
+      if (fromLink != null && fromLink.trim().isNotEmpty) return fromLink;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isEditing = widget.existingTable != null;
-    final formState = ref.watch(editTableFormProvider);
+    final AppLocalizations l =
+        AppLocalizations(ref.watch(currentLanguageProvider));
+    final bool isEditing = widget.existingTable != null;
+    final EditTableFormState formState = ref.watch(editTableFormProvider);
 
-    return Scaffold(
-      appBar: AdaptiveAppBar(
-        title: Text(isEditing ? 'Edit Table' : 'Create New Table'),
-        actions: [
-          if (isEditing)
-            IconButton(
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () => _showDeleteDialog(context),
-            ),
-        ],
+    // The link, or nothing. `setQRCode('')` is reachable on the update path for
+    // a table that has no link yet, and an empty string is not a QR code.
+    final String? stored = formState.qrCodeUrl;
+    final String? link =
+        formState.showQRCode && stored != null && stored.trim().isNotEmpty
+            ? stored
+            : null;
+
+    return MerchantFormFrame(
+      title: isEditing ? l.tableEditorEditTitle : l.tableEditorCreateTitle,
+      subtitle: l.tableEditorSubtitle,
+      onBack: _leave,
+      trailing: isEditing
+          ? MerchantIconButton(
+              icon: Icons.delete_outline_rounded,
+              tooltip: l.delete,
+              onPressed: () => _showDeleteDialog(l),
+            )
+          : null,
+      footer: MerchantPrimaryButton(
+        label: isEditing ? l.tableUpdateAction : l.tableCreateAction,
+        isBusy: formState.isLoading,
+        onPressed: _saveTable,
       ),
-      body: Form(
-        key: _formKey,
-        child: AnimatedPadding(
-          duration: const Duration(milliseconds: 200),
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            16 + MediaQuery.of(context).viewInsets.bottom,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          // The code stays at the top of the page, where it lands in view the
+          // moment a create succeeds. Moving it below the fields would put the
+          // one thing the owner came for behind a scroll.
+          if (link != null)
+            MerchantSection(
+              title: l.tableQrSection,
+              note: l.tableQrNote,
+              showRule: false,
+              children: <Widget>[_buildQrPanel(l, formState, link)],
+            ),
+          MerchantSection(
+            title: l.tableEditorIdentitySection,
+            note: l.tableEditorIdentityNote,
+            showRule: link != null,
+            children: <Widget>[
+              MerchantFieldPair(
+                first: MerchantTextField(
+                  controller: _tableNumberController,
+                  focusNode: _tableNumberFocus,
+                  label: l.tableNumberLabel,
+                  hint: l.tableNumberHint,
+                  helper: l.storeSetupRequired,
+                  textInputAction: TextInputAction.next,
+                  onSubmitted: (_) => _capacityFocus.requestFocus(),
+                  errorText: _submitted &&
+                          _tableNumberController.text.trim().isEmpty
+                      ? l.tableNumberRequired
+                      : null,
+                  onChanged: (_) {
+                    _updateFormState();
+                    if (_submitted) setState(() {});
+                  },
+                ),
+                second: MerchantTextField(
+                  controller: _capacityController,
+                  focusNode: _capacityFocus,
+                  label: l.capacity,
+                  hint: l.tableCapacityHint,
+                  helper: l.storeSetupOptional,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.next,
+                  // Deliberately NOT pinned to `TextDirection.ltr`. Digits are
+                  // strong-LTR under the bidi algorithm and already render
+                  // correctly inside an Arabic paragraph, and
+                  // `TextField.textDirection` also reaches the decoration —
+                  // pinning it would left-align this field's floating label
+                  // beside a right-aligned one on the table number, in the one
+                  // row where the two sit side by side.
+                  onSubmitted: (_) => _locationFocus.requestFocus(),
+                  onChanged: (_) => _updateFormState(),
+                ),
+              ),
+            ],
           ),
-          curve: Curves.easeOut,
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-            if (formState.showQRCode && formState.qrCodeUrl != null)
-              Card(
-                elevation: 2,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Table ${formState.tableNumber}',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.close),
-                            onPressed: () {
-                              ref
-                                  .read(editTableFormProvider.notifier)
-                                  .toggleQRCodeVisibility();
-                            },
-                            tooltip: 'Hide QR Code',
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      // QR Code Display with RepaintBoundary for capture
-                      RepaintBoundary(
-                        key: _qrCodeKey,
-                        child: Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: Colors.grey.shade300,
-                              width: 1,
-                            ),
-                          ),
-                          child: Column(
-                            children: [
-                              QrImageView(
-                                data: formState.qrCodeUrl!,
-                                version: QrVersions.auto,
-                                size: 200.0,
-                                backgroundColor: Colors.white,
-                                errorCorrectionLevel: QrErrorCorrectLevel.M,
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'Scan to view menu',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(
-                                      color: Colors.black,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                    ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      // QR Code URL
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'QR Code URL:',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                            ),
-                            const SizedBox(height: 4),
-                            SelectableText(
-                              formState.qrCodeUrl!,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(
-                                    color:
-                                        Theme.of(context).colorScheme.primary,
-                                    decoration: TextDecoration.underline,
-                                  ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      // Action Buttons
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed:
-                                  formState.isLoading ? null : _downloadQRCode,
-                              icon: const Icon(Icons.download),
-                              label: const Text('Download QR'),
-                              style: OutlinedButton.styleFrom(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed:
-                                  formState.isLoading ? null : _shareQRCode,
-                              icon: const Icon(Icons.share),
-                              label: const Text('Share'),
-                              style: OutlinedButton.styleFrom(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 12),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      // Button to go to menu page
-                      Builder(
-                        builder: (context) {
-                          final tableId = widget.existingTable?.id ??
-                              formState.generatedTableId;
-                          final service = ref.read(tableServiceProvider);
-                          final storeId = service.currentUserId;
-                          if (tableId != null && storeId != null) {
-                            return SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton.icon(
-                                onPressed: () {
-                                  context.pushNamed(
-                                    'cloudehub_menu',
-                                    extra: {
-                                      'tableId': tableId,
-                                      'storeId': storeId,
-                                    },
-                                  );
-                                },
-                                icon: const Icon(Icons.restaurant_menu),
-                                label: const Text('Go to Menu'),
-                                style: ElevatedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 24,
-                                    vertical: 12,
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
-                          return const SizedBox.shrink();
-                        },
-                      ),
-                    ],
-                  ),
-                ),
+          MerchantSection(
+            title: l.tableStatusLabel,
+            note: l.tableStatusNote,
+            children: <Widget>[_buildStatusChips(l, formState)],
+          ),
+          MerchantSection(
+            title: l.tableEditorPlacementSection,
+            note: l.tableEditorPlacementNote,
+            children: <Widget>[
+              MerchantTextField(
+                controller: _locationController,
+                focusNode: _locationFocus,
+                label: l.location,
+                hint: l.tableLocationHint,
+                helper: l.storeSetupOptional,
+                textInputAction: TextInputAction.next,
+                onSubmitted: (_) => _notesFocus.requestFocus(),
+                onChanged: (_) => _updateFormState(),
               ),
-            const SizedBox(height: 16),
-            // Table Number
-            TextFormField(
-              controller: _tableNumberController,
-              decoration: const InputDecoration(
-                labelText: 'Table Number *',
-                hintText: 'e.g., 1, 2, A1, B2',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.numbers),
+              MerchantTextField(
+                controller: _notesController,
+                focusNode: _notesFocus,
+                label: l.notes,
+                hint: l.tableNotesHint,
+                helper: l.storeSetupOptional,
+                maxLines: 3,
+                onChanged: (_) => _updateFormState(),
               ),
-              onChanged: (_) => _updateFormState(),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Please enter a table number';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Capacity
-            TextFormField(
-              controller: _capacityController,
-              decoration: const InputDecoration(
-                labelText: 'Capacity (optional)',
-                hintText: 'Number of seats',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.people),
-              ),
-              keyboardType: TextInputType.number,
-              onChanged: (_) => _updateFormState(),
-            ),
-            const SizedBox(height: 16),
-
-            // Status
-            DropdownButtonFormField<String>(
-              value: formState.status,
-              decoration: const InputDecoration(
-                labelText: 'Status',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.info),
-              ),
-              items: const [
-                DropdownMenuItem(
-                  value: 'available',
-                  child: Text('Available'),
-                ),
-                DropdownMenuItem(
-                  value: 'occupied',
-                  child: Text('Occupied'),
-                ),
-                DropdownMenuItem(
-                  value: 'reserved',
-                  child: Text('Reserved'),
-                ),
-                DropdownMenuItem(
-                  value: 'out_of_order',
-                  child: Text('Out of Order'),
-                ),
-              ],
-              onChanged: (value) {
-                if (value != null) {
-                  ref.read(editTableFormProvider.notifier).updateField(
-                        status: value,
-                      );
-                }
-              },
-            ),
-            const SizedBox(height: 16),
-
-            // Location
-            TextFormField(
-              controller: _locationController,
-              decoration: const InputDecoration(
-                labelText: 'Location (optional)',
-                hintText: 'e.g., Indoor, Outdoor, Window',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.location_on),
-              ),
-              onChanged: (_) => _updateFormState(),
-            ),
-            const SizedBox(height: 16),
-
-            // Notes
-            TextFormField(
-              controller: _notesController,
-              decoration: const InputDecoration(
-                labelText: 'Notes (optional)',
-                hintText: 'Additional information',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.notes),
-                alignLabelWithHint: true,
-              ),
-              maxLines: 3,
-              onChanged: (_) => _updateFormState(),
-            ),
-            const SizedBox(height: 32),
-
-            // Save Button
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: formState.isLoading ? null : _saveTable,
-                icon: formState.isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(isEditing ? Icons.save : Icons.add),
-                label: Text(
-                  formState.isLoading
-                      ? 'Saving...'
-                      : isEditing
-                          ? 'Update Table'
-                          : 'Create Table',
-                ),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  void _showDeleteDialog(BuildContext context) {
-    showDialog(
-        context: context,
-          builder: (context) => AnimatedPadding(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
-            padding: MediaQuery.of(context).viewInsets,
-            child: AlertDialog(
-                title: const Text('Delete Table'),
-                content: const Text(
-                    'Are you sure you want to delete this table? This action cannot be undone.'),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel'),
-                  ),
-                  ElevatedButton(
-                    onPressed: () async {
-                      final service = ref.read(tableServiceProvider);
-                      final success = await service.deleteTable(
-                        widget.existingTable!.id,
-                      );
+  /// The four states a table can be set to, as a single-select group.
+  ///
+  /// A `Wrap` and not a dropdown: on a counter tablet the owner is standing up
+  /// with one hand free, and four visible targets beat a menu that has to be
+  /// opened to learn what is in it. The values written are unchanged —
+  /// 'available', 'occupied', 'reserved', 'out_of_order'.
+  Widget _buildStatusChips(AppLocalizations l, EditTableFormState formState) {
+    final List<_TableStatusOption> options = <_TableStatusOption>[
+      _TableStatusOption('available', l.available, Icons.check_circle_outline),
+      _TableStatusOption('occupied', l.occupied, Icons.person_outline_rounded),
+      _TableStatusOption('reserved', l.reserved, Icons.event_available_rounded),
+      _TableStatusOption(
+          'out_of_order', l.outOfOrder, Icons.do_not_disturb_on_outlined),
+    ];
 
-                      if (mounted) {
-                        Navigator.of(context).pop();
-                        if (success) {
-                          // Refresh tables list and clear form
-                          ref.refresh(tablesProvider);
-                          ref.read(editTableFormProvider.notifier).reset();
+    return Wrap(
+      spacing: kMerchantControlGap,
+      runSpacing: kMerchantControlGap,
+      children: <Widget>[
+        for (final _TableStatusOption option in options)
+          MerchantChoiceChip(
+            label: option.label,
+            icon: option.icon,
+            isSelected: formState.status == option.value,
+            onTap: () => ref
+                .read(editTableFormProvider.notifier)
+                .updateField(status: option.value),
+          ),
+      ],
+    );
+  }
 
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Table deleted successfully'),
-                              backgroundColor: Colors.green,
-                            ),
-                          );
-                          context.go('/ManageTables');
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Failed to delete table'),
-                              backgroundColor: Colors.red,
-                            ),
-                          );
-                        }
-                      }
+  /// The printed code, its link, and what can be done with both.
+  Widget _buildQrPanel(
+    AppLocalizations l,
+    EditTableFormState formState,
+    String link,
+  ) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    final String? storeId = _storeIdForMenu(formState);
+    final String? tableId =
+        widget.existingTable?.id ?? formState.generatedTableId;
+
+    return MerchantPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          // `MerchantPanelHeader` carries a text marker but no trailing
+          // control, so the row is composed here from the same pieces. (If it
+          // ever gains a `trailing`, this should collapse back onto it.)
+          Row(
+            children: <Widget>[
+              Icon(
+                Icons.qr_code_2_rounded,
+                size: AgoraTokens.icon20,
+                color: AgoraTokens.accentOn(context),
+              ),
+              const SizedBox(width: kMerchantControlGap),
+              Expanded(
+                child: Text(
+                  l.tableWithNumber(formState.tableNumber),
+                  style: ref
+                      .localizedStyle(AgoraTokens.title15)
+                      .copyWith(color: colorScheme.onSurface),
+                ),
+              ),
+              const SizedBox(width: kMerchantControlGap),
+              MerchantIconButton(
+                icon: Icons.close_rounded,
+                tooltip: l.tableQrHideAction,
+                onPressed: () => ref
+                    .read(editTableFormProvider.notifier)
+                    .toggleQRCodeVisibility(),
+              ),
+            ],
+          ),
+          const SizedBox(height: AgoraTokens.s16),
+          _buildQrPlate(l, link),
+          const SizedBox(height: AgoraTokens.s16),
+          Text(
+            l.tableQrUrlLabel,
+            style: ref
+                .localizedStyle(AgoraTokens.label115)
+                .copyWith(color: colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 4),
+          // A URL is Latin punctuation and must not be reordered by an Arabic
+          // paragraph direction, so it is pinned left-to-right.
+          SelectableText(
+            link,
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.left,
+            style: AgoraTokens.numerals(AgoraTokens.body125)
+                .copyWith(color: AgoraTokens.accentOn(context)),
+          ),
+          const SizedBox(height: AgoraTokens.s16),
+          Wrap(
+            spacing: kMerchantControlGap,
+            runSpacing: kMerchantControlGap,
+            children: <Widget>[
+              MerchantPanelAction(
+                label: l.tableQrDownloadAction,
+                icon: Icons.download_rounded,
+                onPressed: formState.isLoading ? null : _downloadQRCode,
+              ),
+              MerchantPanelAction(
+                label: l.share,
+                icon: Icons.share_rounded,
+                onPressed: formState.isLoading ? null : _shareQRCode,
+              ),
+              // Drawn only when there is a real store id to open it against.
+              if (tableId != null && storeId != null)
+                MerchantPanelAction(
+                  label: l.tableGoToMenuAction,
+                  icon: Icons.restaurant_menu_rounded,
+                  isPrimary: true,
+                  onPressed: () => context.pushNamed(
+                    'cloudehub_menu',
+                    extra: <String, String>{
+                      'tableId': tableId,
+                      'storeId': storeId,
                     },
-                    style:
-                        ElevatedButton.styleFrom(backgroundColor: Colors.red),
-                    child: const Text('Delete'),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The symbol itself, on the white plate it is captured from.
+  ///
+  /// The plate stays white and its caption navy in **both** themes: this box is
+  /// photographed by `RepaintBoundary` and read by a camera, and an inverted QR
+  /// code fails to scan on a great many phones. It is the one surface on these
+  /// two screens that does not follow the theme, and that is a scanning
+  /// requirement rather than an oversight.
+  Widget _buildQrPlate(AppLocalizations l, String link) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        // The symbol is [AgoraTokens.qrSymbolSize] where the panel has room for
+        // it inside the plate's own 16 of padding, and whatever is left where
+        // it does not. The floor of 96 is the point below which a version-7
+        // symbol stops resolving at all; the panel is 248 wide at the narrowest
+        // viewport this app supports, so it is never reached in practice.
+        final double room = constraints.maxWidth.isFinite
+            ? constraints.maxWidth - AgoraTokens.s16 * 2
+            : AgoraTokens.qrSymbolSize;
+        final double symbol =
+            math.max(math.min(AgoraTokens.qrSymbolSize, room), 96.0);
+
+        return Center(
+          child: RepaintBoundary(
+            key: _qrCodeKey,
+            child: Container(
+              padding: const EdgeInsets.all(AgoraTokens.s16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(AgoraTokens.r12),
+                border: Border.all(
+                  color: AgoraTokens.navy.withOpacity(0.12),
+                  width: AgoraTokens.hairlineWidth,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  QrImageView(
+                    data: link,
+                    version: QrVersions.auto,
+                    size: symbol,
+                    backgroundColor: Colors.white,
+                    errorCorrectionLevel: QrErrorCorrectLevel.M,
+                  ),
+                  const SizedBox(height: AgoraTokens.s10),
+                  // Bound to the symbol's own width so the caption wraps under
+                  // it. Without this the `Column` is as wide as its widest
+                  // child, and an Arabic caption at a doubled text scale runs
+                  // about 260 against a 216 plate — a horizontal overflow that
+                  // no analyzer can see.
+                  SizedBox(
+                    width: symbol,
+                    child: Text(
+                      l.tableQrScanCaption,
+                      textAlign: TextAlign.center,
+                      style: ref
+                          .localizedStyle(AgoraTokens.title15)
+                          .copyWith(color: AgoraTokens.navy),
+                    ),
                   ),
                 ],
               ),
-            ));
+            ),
+          ),
+        );
+      },
+    );
   }
+
+  void _showDeleteDialog(AppLocalizations l) {
+    showDialog<void>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        final ColorScheme colorScheme = Theme.of(dialogContext).colorScheme;
+
+        return AlertDialog(
+          backgroundColor: colorScheme.surface,
+          surfaceTintColor: colorScheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AgoraTokens.r18),
+          ),
+          title: Text(
+            l.tableDeleteTitle,
+            style: ref
+                .localizedStyle(AgoraTokens.title17)
+                .copyWith(color: colorScheme.onSurface),
+          ),
+          content: Text(
+            l.tableDeleteBody,
+            style: ref
+                .localizedStyle(AgoraTokens.body135)
+                .copyWith(color: colorScheme.onSurfaceVariant),
+          ),
+          actionsPadding: const EdgeInsetsDirectional.fromSTEB(
+            AgoraTokens.s16,
+            0,
+            AgoraTokens.s16,
+            AgoraTokens.s16,
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(
+                l.cancel,
+                style: ref
+                    .localizedStyle(AgoraTokens.label125)
+                    .copyWith(color: colorScheme.onSurfaceVariant),
+              ),
+            ),
+            SizedBox(
+              height: AgoraTokens.secondaryButtonMax,
+              child: ElevatedButton(
+                onPressed: () => _deleteTable(dialogContext, l),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: colorScheme.error,
+                  foregroundColor: colorScheme.onError,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AgoraTokens.r11),
+                  ),
+                ),
+                child: Text(
+                  l.delete,
+                  style: ref.localizedStyle(AgoraTokens.title15),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _deleteTable(
+    BuildContext dialogContext,
+    AppLocalizations l,
+  ) async {
+    final service = ref.read(tableServiceProvider);
+    final success = await service.deleteTable(widget.existingTable!.id);
+
+    if (!mounted) return;
+    if (dialogContext.mounted) {
+      Navigator.of(dialogContext).pop();
+    }
+
+    if (success) {
+      // Refresh tables list and clear form
+      ref.refresh(tablesProvider);
+      ref.read(editTableFormProvider.notifier).reset();
+
+      _showSuccess(l.tableDeletedSuccess);
+      context.go('/ManageTables');
+    } else {
+      _showError(l.tableDeleteFailed);
+    }
+  }
+}
+
+/// One selectable table state and how it is named and drawn.
+@immutable
+class _TableStatusOption {
+  const _TableStatusOption(this.value, this.label, this.icon);
+
+  /// The string written to `tables.status`. Unchanged from the dropdown this
+  /// replaced.
+  final String value;
+  final String label;
+  final IconData icon;
 }
