@@ -306,6 +306,63 @@ files, no analyze/build/commit by the agents, the parent type-checking each
 screen as it reported and committing once at the end. It worked cleanly — one
 type error across five screens — and is the pattern to reuse.
 
+### The non-spec screens — done 2026-09-12, all deployed
+
+Everything the app has that the design never covered is now in the system:
+sign in · auth callback · shopper setup · store setup (the onboarding four,
+on `lib/features/onboarding/onboarding_scaffold.dart`) · the **web top bar** ·
+cart · notifications · chat list · conversation · favourites · settings · edit
+profile · add product · edit product · post composer · catalogue groups.
+
+**Still un-redesigned, and deliberately so: the coffee-shop POS suite** —
+`systems/table_management_grid.dart`, `pos/wall_display.dart`,
+`In_store_cart.dart`, `in_store_order_page.dart`, `edit_table_v2.dart`,
+`table_page_v2.dart`, `pos/pos_settings.dart`, `analytics_dashboard.dart`
+(~6,000 lines). A separate product area, gated to the Coffee Shops category,
+with no counterpart anywhere in the spec. Its own batch when the user wants it.
+
+**Bugs this batch found in shipped code** (all fixed; each would have survived
+a pure restyle):
+
+- **🛒 The cart refused every order.** `cart_repository._availableStock` was
+  `stock_count ?? quantity ?? 0`, and `products.stock_count` is
+  `INTEGER DEFAULT 0` — a NON-NULL zero, so `??` never read `quantity`. Every
+  line got `isCheckoutBlocked`, which is what disables Place order on 2e. Both
+  server functions use `GREATEST(COALESCE(stock_count,0),COALESCE(quantity,0))`
+  and had already admitted the item, so the client was refusing orders the
+  database would have taken. **If a stock rule is ever changed again, change it
+  in both places.**
+- **Stock is now written.** One field writes `quantity` *and* `stock_count`;
+  the `stock_count > 0` guard in `ProductModel.toInsertMap` is gone (safe:
+  `toInsertMap` feeds only `createProduct`/`updateProduct`, whose only live
+  callers are the two product forms; `ProductManager.saveProduct` has no
+  callers). "Sold out" and "never recorded" are finally different.
+- **Every non-All tab in the product manager was empty** — it compared
+  `product.productType` (DELIVERY/IN_STORE) against the store's free-text
+  catalogue groups.
+- **Arabic typed backwards in the chat composer** (`TextDirection.ltr` pinned
+  on the field), and bubbles clipped the wrong corner in Arabic (absolute
+  instead of directional radii).
+- **Editing a profile erased `users.metadata`** — `updateUserProfile` replaced
+  the column and the edit screen passes none, so `profile_completed` went with
+  it. It merges now.
+- **`MediaUploader` could not report a cleared photo**, so the post composer
+  submitted a removed file's cache path.
+- Favourites hearts could render hollow on saved stores (two subscriptions,
+  list arrives first) and a tap then wrote a duplicate add.
+- A returning owner could not save catalogue groups; the editor had no
+  validation and would publish a 0 price.
+
+**Product changes worth knowing:** the web app now lands on **Ranked** (no
+route reached that tab before), and the **notification settings page was
+removed** — six switches over a notifier that persists nothing and preferences
+nothing reads. Reversible.
+
+**Newly orphaned, safe to delete once confirmed:** `ui/pages/user_account_screen.dart`
+(`UserAccountScreen`, zero references), `Widgets/product_drop.dart`,
+`Widgets/productdropdown.dart`, `EmptyStates.emptyFavorites`,
+`providers/favorites_provider.dart`'s `FavoritesManager`.
+
 ### Found by the 4a–4f batch, not fixed
 
 - **🔒 Every user's name and phone are world-readable.**
