@@ -40,6 +40,28 @@ class AppConfig {
   // Show lightweight ranking debug labels in the UI (storeId, score, updatedAt)
   static bool get enableRankingDebugLabels => isDevelopment;
 
+  // Month-over-month rank movement ("Monthly movers", "Up 2 since last month",
+  // the movement arrows beside a store's rank on its profile, its dashboard
+  // and its products). OFF by founder decision M-15 (D-10c): the claim ledger
+  // allows in-session movement only, and no monthly movers until Phase 3.
+  // In-session movement — the Ranked board's deltas against the previous live
+  // update — is NOT behind this switch and stays visible.
+  //
+  // With this off, every gated surface renders nothing (no empty card, no
+  // leftover gap) and its providers are never watched, so no
+  // `get_monthly_movers` query runs. The code is kept intact behind the switch.
+  //
+  // Do not turn this on until ALL of these are true:
+  //   1. The production ranking writer is running (server-side
+  //      `refresh_top_ranks` on a schedule — `enableTopRanksWriter` is dev-only).
+  //   2. At least one full calendar month of ranking snapshots has been saved.
+  //      NOTE: `capture_monthly_ranking_snapshot()` is currently fired only by
+  //      `monthlyMoversProvider`, which this switch stops watching — so with
+  //      it off, nothing captures snapshots from the app. Capture must be
+  //      scheduled server-side first, or turning this on will show nothing.
+  //   3. Every category that shows movement has at least five ranked stores.
+  static bool get showMonthlyRankMovement => false;
+
   // Performance Settings
   static int get cacheMaxSize => isProduction ? 100 : 50; // MB
   static Duration get networkTimeout => const Duration(seconds: 30);

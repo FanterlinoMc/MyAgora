@@ -40,6 +40,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../Models/store.dart';
 import '../../Widgets/design_tokens.dart';
+import '../../config/app_config.dart';
 import '../../helpers/localization_helper.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/auth_provider.dart';
@@ -148,7 +149,9 @@ class _DashboardBody extends ConsumerWidget {
     // store's raw category — the reasoning `store_stat_tiles.dart` sets out. A
     // store that is only globally ranked has its snapshot rows under 'All',
     // and asking for 'Fashion' would leave the arrow silently dead.
-    final delta = standing == null
+    // Behind `AppConfig.showMonthlyRankMovement` (off, founder decision M-15):
+    // off means no watch and delta 0 — the rank tile's no-movement rendering.
+    final delta = !AppConfig.showMonthlyRankMovement || standing == null
         ? 0
         : ref
                 .watch(storeMonthlyMovementProvider((

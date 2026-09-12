@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../Models/store.dart';
 import '../../../../Widgets/design_tokens.dart';
+import '../../../../config/app_config.dart';
 import '../../../../helpers/change_notifiiers.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -45,7 +46,11 @@ class StoreStatTiles extends ConsumerWidget {
     // snapshot rows under category 'All'; asking `get_monthly_movers` for
     // 'Fashion' would return nothing and the arrow would be silently dead on
     // that path — while the rank beside it said "ranked overall".
-    final delta = resolved == null
+    //
+    // Behind `AppConfig.showMonthlyRankMovement` (off, founder decision M-15):
+    // with it off the provider is never watched and delta is 0, which is the
+    // tile's existing no-movement rendering — no badge, nothing spoken.
+    final delta = !AppConfig.showMonthlyRankMovement || resolved == null
         ? 0
         : ref
                 .watch(storeMonthlyMovementProvider((

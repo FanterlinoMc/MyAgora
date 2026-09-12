@@ -35,6 +35,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../Models/review.dart';
 import '../../../../Models/store.dart';
 import '../../../../Widgets/design_tokens.dart';
+import '../../../../config/app_config.dart';
 import '../../../../core/deep_links/application/providers/deep_link_service.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -342,7 +343,9 @@ class _StatRow extends ConsumerWidget {
         ))
         .valueOrNull;
     // Asked of the board the rank came from — see 2b's `StoreStatTiles`.
-    final delta = standing == null
+    // Behind `AppConfig.showMonthlyRankMovement` (off, founder decision M-15):
+    // off means no watch, delta 0, and so no movement tile at all.
+    final delta = !AppConfig.showMonthlyRankMovement || standing == null
         ? 0
         : ref
                 .watch(storeMonthlyMovementProvider((

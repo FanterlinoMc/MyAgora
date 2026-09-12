@@ -36,6 +36,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../Models/store.dart';
 import '../../../Widgets/design_tokens.dart';
+import '../../../config/app_config.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/auth_provider.dart';
@@ -110,7 +111,9 @@ class _Content extends ConsumerWidget {
 
     // Asked of the board the rank came from, not the store's raw category —
     // the reasoning `dash_bord.dart` and `store_stat_tiles.dart` set out.
-    final delta = standing == null
+    // Behind `AppConfig.showMonthlyRankMovement` (off, founder decision M-15):
+    // off means no watch, delta 0, and no arrow or "since last month" caption.
+    final delta = !AppConfig.showMonthlyRankMovement || standing == null
         ? 0
         : ref
                 .watch(storeMonthlyMovementProvider((

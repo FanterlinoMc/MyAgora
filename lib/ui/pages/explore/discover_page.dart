@@ -12,8 +12,9 @@
 //   of. Search is demoted to an icon because the ranking is the page.
 // FIRST VIEWPORT (424 × 764): masthead, category strip, the #1 storefront,
 //   then the ladder — rank, thumbnail, score bar, delta — so ten stores fit
-//   without ten cards. Browse (movers, category summary, grid) continues below
-//   the fold.
+//   without ten cards. Below the board, the "how ranking weighs reviews"
+//   explainer; then browse (category summary, grid) continues below the fold.
+//   Monthly movers sit behind `AppConfig.showMonthlyRankMovement` (off, M-15).
 // HONESTY: Sparse data is the normal case here, not an edge case. Three stores
 //   and some with no score is what this database holds, so "no movement" and
 //   "still building trust" are the *default* renderings, and the section count
@@ -24,7 +25,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../Widgets/design_tokens.dart';
+import '../../../config/app_config.dart';
 import '../../../helpers/change_notifiiers.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../../providers/realtime_ranking_providers.dart';
 import 'category_theme.dart';
 import 'components/category_header.dart';
@@ -122,15 +125,28 @@ class DiscoverPage extends ConsumerWidget {
                 child: RankedBoard(category: category),
               ),
             ),
+            // Spec 1b's explainer, adopted onto 1a by founder decision: why a
+            // five-star store can sit below others. The desktop board (3a)
+            // already says this in its rail; this is the phone's copy of it.
+            // It carries its own top gap, so it takes no space when it hides.
+            SliverToBoxAdapter(
+              child: _WhyRankExplainer(category: category),
+            ),
             // Month-over-month movement is a second reading of the same
             // leaderboard over a longer window than the board's live delta, so
             // it belongs next to it rather than below the browse grid.
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.only(top: AgoraTokens.s26),
-                child: MonthlyMoversSection(),
+            //
+            // Off by founder decision M-15 (D-10c) until Phase 3 — see
+            // `AppConfig.showMonthlyRankMovement`. Off drops the sliver and its
+            // gap and never watches `monthlyMoversProvider`. The board's own
+            // live deltas above are in-session movement and stay.
+            if (AppConfig.showMonthlyRankMovement)
+              const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.only(top: AgoraTokens.s26),
+                  child: MonthlyMoversSection(),
+                ),
               ),
-            ),
             // Browse continues below the board. The category summary is the
             // lead-in to the grid, which is where a summary of the grid
             // belongs — it is not part of the ranking.
@@ -302,6 +318,86 @@ class DiscoverPage extends ConsumerWidget {
           },
         );
       },
+    );
+  }
+}
+
+/// Spec 1b: "explainer card pad 13/14 r12" — 13 vertical, 14 horizontal, the
+/// same vertical/horizontal reading 2b's "pad 11/12" tiles take. A card's own
+/// padding is screen-local, not a system rhythm, so it stays here.
+const double _explainerPadVertical = 13;
+const double _explainerPadHorizontal = AgoraTokens.s14;
+
+/// Why a five-star store can rank below others — the rating weight saturates
+/// around nine reviews (`RealtimeRankingService`'s log10 confidence term).
+///
+/// The spec heads this "Why a 5★ store can sit at #12". That "#12" is a rank
+/// the board cannot source with three stores on it, so the heading is the one
+/// 3a's rail already uses for the same sentence, and the body is that rail's
+/// rating rule verbatim — the two boards say the same thing in the same words.
+///
+/// Renders nothing while the board has no ranked stores: the board shows its
+/// own empty state then, and an explainer about rank beneath "no stores ranked
+/// yet" would be two stacked messages about nothing. It watches the same
+/// `rankingStreamProvider` family member the board does, so it adds no query.
+class _WhyRankExplainer extends ConsumerWidget {
+  final String category;
+
+  const _WhyRankExplainer({required this.category});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hasRankedStores = ref.watch(rankingStreamProvider(category)).maybeWhen(
+          data: (stores) => stores.isNotEmpty,
+          orElse: () => false,
+        );
+    if (!hasRankedStores) return const SizedBox.shrink();
+
+    final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
+
+    // No fixed height and no `maxLines`: at a 320 frame the inner width is
+    // about 256, and Arabic at a raised text scale wraps the heading and body
+    // onto more lines — the card grows rather than clipping or overflowing.
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        AgoraTokens.s26,
+        AgoraTokens.mobilePageInset,
+        0,
+      ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsetsDirectional.symmetric(
+          horizontal: _explainerPadHorizontal,
+          vertical: _explainerPadVertical,
+        ),
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHighest.withOpacity(0.4),
+          borderRadius: BorderRadius.circular(AgoraTokens.r12),
+          border: Border.all(
+            color: AgoraTokens.hairlineOn(context),
+            width: AgoraTokens.hairlineWidth,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              l10n.rankedEarnsTitle,
+              style: AgoraTokens.localized(context, AgoraTokens.title14)
+                  .copyWith(color: colorScheme.onSurface),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.rankedEarnsRating,
+              style: AgoraTokens.localized(context, AgoraTokens.body13)
+                  .copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

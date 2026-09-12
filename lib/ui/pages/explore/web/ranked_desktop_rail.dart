@@ -3,6 +3,9 @@
 // "The board keeps the content column and the width goes to a decision
 // column: what is moving right now, how a store earns its place, and monthly
 // movers." Three panels, each answering a question the board itself raises.
+// The third — monthly movers — is behind `AppConfig.showMonthlyRankMovement`,
+// off by founder decision M-15 (D-10c) until Phase 3, so the rail ships with
+// two.
 //
 // HONESTY — the window. The spec labels the first panel "last hour". There is
 //   no hourly snapshot anywhere in this system: `rankDelta` is computed inside
@@ -17,6 +20,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../Widgets/design_tokens.dart';
+import '../../../../config/app_config.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/realtime_ranking_providers.dart';
 import '../components/ranked_formatting.dart';
@@ -44,11 +48,18 @@ class RankedDesktopRail extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
+        // In-session movement: measured against the previous live update,
+        // which the claim ledger permits. Not behind the monthly switch.
         _MovingNowPanel(stores: stores),
         const SizedBox(height: AgoraTokens.s18),
         const _EarnsItsPlacePanel(),
-        const SizedBox(height: AgoraTokens.s18),
-        _MonthlyMoversPanel(category: category),
+        // Month-over-month movers are off by founder decision M-15 (see
+        // `AppConfig.showMonthlyRankMovement`). Off drops the panel and the
+        // gap above it, and never watches `monthlyMoversProvider`.
+        if (AppConfig.showMonthlyRankMovement) ...<Widget>[
+          const SizedBox(height: AgoraTokens.s18),
+          _MonthlyMoversPanel(category: category),
+        ],
       ],
     );
   }

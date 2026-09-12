@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../Models/store.dart';
 import '../../../Widgets/design_tokens.dart';
 import '../../../Widgets/follow_store_button.dart';
+import '../../../config/app_config.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/feed_providers.dart';
@@ -377,19 +378,32 @@ class _FollowedStoreRow extends ConsumerWidget {
 // ── Right rail ──────────────────────────────────────────────────────────────
 
 /// Movement, then the stores that have not had a chance to move yet.
+///
+/// The movement panel is month-over-month and sits behind
+/// `AppConfig.showMonthlyRankMovement`, off by founder decision M-15 (D-10c).
+/// Off, the panel and its gap go and `monthlyMoversProvider` is never watched;
+/// the panel's "Open the board" link stays, on its own, because it does not
+/// depend on the movers query — and because `_NewStoresPanel` renders nothing
+/// while it loads or when it is empty, which would otherwise leave this column
+/// blank.
 class _FeedRightRail extends StatelessWidget {
   const _FeedRightRail();
 
   @override
   Widget build(BuildContext context) {
-    return const SingleChildScrollView(
+    return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          _MovementPanel(),
-          SizedBox(height: AgoraTokens.s18),
-          _NewStoresPanel(),
-          SizedBox(height: AgoraTokens.s26),
+          if (AppConfig.showMonthlyRankMovement) ...const <Widget>[
+            _MovementPanel(),
+            SizedBox(height: AgoraTokens.s18),
+          ] else ...const <Widget>[
+            _OpenBoardLink(),
+            SizedBox(height: AgoraTokens.s18),
+          ],
+          const _NewStoresPanel(),
+          const SizedBox(height: AgoraTokens.s26),
         ],
       ),
     );
@@ -449,37 +463,48 @@ class _MovementPanel extends ConsumerWidget {
           const SizedBox(height: AgoraTokens.s10),
           // Shown in every state, because it does not depend on the movers
           // query: the board exists whether or not this month has movement.
-          InkWell(
-            onTap: () => context.push('/Ranked'),
-            borderRadius: BorderRadius.circular(AgoraTokens.r9),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.symmetric(vertical: 6),
-              child: Row(
-                children: <Widget>[
-                  Flexible(
-                    child: Text(
-                      ref.l((l) => l.openTheBoard),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: ref
-                          .localizedStyle(AgoraTokens.label125)
-                          .copyWith(color: AgoraTokens.accentOn(context)),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Icon(
-                    // Mirrors itself in Arabic: `matchTextDirection` is set on
-                    // the Material arrow icons, so "onward" points the way the
-                    // page reads.
-                    Icons.arrow_forward_rounded,
-                    size: AgoraTokens.icon15,
-                    color: AgoraTokens.accentOn(context),
-                  ),
-                ],
+          const _OpenBoardLink(),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Open the board →". Inside the movement panel when monthly movement is
+/// shown; on its own at the top of the rail when it is not.
+class _OpenBoardLink extends ConsumerWidget {
+  const _OpenBoardLink();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return InkWell(
+      onTap: () => context.push('/Ranked'),
+      borderRadius: BorderRadius.circular(AgoraTokens.r9),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.symmetric(vertical: 6),
+        child: Row(
+          children: <Widget>[
+            Flexible(
+              child: Text(
+                ref.l((l) => l.openTheBoard),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ref
+                    .localizedStyle(AgoraTokens.label125)
+                    .copyWith(color: AgoraTokens.accentOn(context)),
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: 6),
+            Icon(
+              // Mirrors itself in Arabic: `matchTextDirection` is set on the
+              // Material arrow icons, so "onward" points the way the page
+              // reads.
+              Icons.arrow_forward_rounded,
+              size: AgoraTokens.icon15,
+              color: AgoraTokens.accentOn(context),
+            ),
+          ],
+        ),
       ),
     );
   }

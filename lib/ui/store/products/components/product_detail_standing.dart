@@ -22,6 +22,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../Models/product.dart';
 import '../../../../Models/store.dart';
 import '../../../../Widgets/design_tokens.dart';
+import '../../../../config/app_config.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../pages/StoerViews/components/store_profile_data.dart';
@@ -147,13 +148,18 @@ class _StandingLine extends ConsumerWidget {
     // It is month-over-month, from a captured snapshot, which is why the label
     // beside it does not say "today" as the spec's caption does: no daily
     // snapshot exists to back that word.
-    final delta = ref
-            .watch(storeMonthlyMovementProvider((
-              storeId: storeId,
-              category: resolved.category ?? 'All',
-            )))
-            .valueOrNull ??
-        0;
+    //
+    // Behind `AppConfig.showMonthlyRankMovement` (off, founder decision M-15):
+    // off means no watch and delta 0 — no badge, nothing spoken.
+    final delta = !AppConfig.showMonthlyRankMovement
+        ? 0
+        : ref
+                .watch(storeMonthlyMovementProvider((
+                  storeId: storeId,
+                  category: resolved.category ?? 'All',
+                )))
+                .valueOrNull ??
+            0;
 
     final board = resolved.category == null
         ? l10n.storeRankedOverallLive
