@@ -929,6 +929,24 @@ class AppLocalizations {
       'mostOrderedItems': 'Most Ordered Items',
       'ordersOverTime': 'Orders Over Time',
       'notAvailableShort': 'N/A',
+      // Analytics (the café/POS dashboard, `systems/analytics_dashboard.dart`).
+      'analyticsRevenueByDay': 'Revenue by day',
+      'analyticsSincePeriod': 'Since {date}',
+      'analyticsRecentOrdersOnly': 'The most recent {count} orders',
+      'analyticsLastDays': 'Last {count} days',
+      'analyticsSinceFirstOrder': 'Since your first order',
+      'analyticsBusiestDay': 'Busiest day: {date} — {amount}',
+      'analyticsPeakHourBasis': 'Busiest hour: {hour} — {count} orders then',
+      'analyticsCancelledExcluded': '{count} cancelled, not counted',
+      'analyticsOrderMix': '{inStore} at the counter, {delivery} for delivery',
+      'analyticsAllCancelledTitle': 'Every order so far was cancelled',
+      'analyticsAllCancelledBody':
+          'Cancelled orders are left out of takings, so there is nothing to chart yet.',
+      'analyticsNoItemBreakdown':
+          'No item breakdown was recorded for these orders.',
+      'analyticsNoRevenueInWindow': 'No takings in this window.',
+      'analyticsSoldCount': '{count} sold',
+      'analyticsUnnamedItem': 'Unnamed product',
       // Screen 1a — Ranked (hero storefront + ladder).
       'rankedUpdatingLive': 'Updating live',
       'rankedInCity': 'Ranked in {city}',
@@ -1610,6 +1628,201 @@ class AppLocalizations {
       'editProfileSaved': 'Profile saved',
       'editProfileSaveFailed': 'Could not save your profile. Try again.',
       'editProfilePhotoAction': 'Change photo',
+      'tableEditorCreateTitle': 'New table',
+      'tableEditorEditTitle': 'Edit table',
+      'tableEditorSubtitle':
+          'Its number, its seats, and the QR code your guests scan.',
+      'tableEditorIdentitySection': 'The table',
+      'tableEditorIdentityNote':
+          'The number printed on the QR code and shown on every order that comes from this table.',
+      'tableEditorPlacementSection': 'Where it sits',
+      'tableEditorPlacementNote':
+          'For your floor staff. Guests never see either of these.',
+      'tableStatusLabel': 'Status',
+      'tableStatusNote':
+          'What the floor sees before anyone sits down. An open order marks a table occupied on its own.',
+      'tableNumberHint': 'e.g. 1, 2, A1, B2',
+      'tableNumberRequired': 'Enter a table number',
+      'tableCapacityHint': 'Number of seats',
+      'tableLocationHint': 'e.g. Indoor, Terrace, Window',
+      'tableNotesHint': 'Anything the floor should know',
+      'tableCreateAction': 'Create table',
+      'tableUpdateAction': 'Save changes',
+      'tableCreatedSuccess': 'Table created',
+      'tableUpdatedSuccess': 'Table saved',
+      'tableUpdateFailed': 'Could not save the table',
+      'tableDeleteTitle': 'Delete this table?',
+      'tableDeleteBody':
+          'Its QR code stops working the moment it is deleted, including any copy already printed and on the table. This cannot be undone.',
+      'tableDeletedSuccess': 'Table deleted',
+      'tableDeleteFailed': 'Could not delete the table',
+      'tableQrSection': 'QR code',
+      'tableQrNote':
+          'Print this and put it on the table. Scanning it opens your menu for this table.',
+      'tableQrHideAction': 'Hide the QR code',
+      'tableQrScanCaption': 'Scan to view menu',
+      'tableQrUrlLabel': 'Link behind the code',
+      'tableQrDownloadAction': 'Download',
+      'tableQrDownloaded': 'QR code downloaded',
+      'tableQrDownloadFailed': 'Could not download the QR code',
+      'tableQrSaveFailed': 'Could not save the QR code',
+      'tableQrShared': 'QR code shared',
+      'tableQrShareFailed': 'Could not share the QR code',
+      'tableQrLinkCopied': 'Link copied',
+      'tableQrLinkCopyFailed': 'Could not copy the link',
+      'tableGoToMenuAction': 'Open the menu',
+      'tableQrSavedTo': 'QR code saved to {path}',
+      'tableQrShareSubject': 'QR code for table {number}',
+      'tableQrShareBody':
+          'QR code for table {number}\n\nScan to view menu: {url}',
+      'tableNoCapacityRecorded': 'No seat count recorded',
+      'tableEditorSaveFailed': 'Could not save the table. Try again.',
+      // ── The café floor (POS) ────────────────────────────────────────────
+      // The table grid a barista works from, and the kitchen board that goes
+      // on a wall. NO SPEC SCREEN COVERS EITHER — the specification is 26
+      // marketplace screens — so these extend the system rather than
+      // transcribe a frame. See the DIRECTION CONTRACT headers in
+      // lib/systems/table_management_grid.dart and lib/systems/pos/
+      // wall_display.dart. Both files shipped with zero l10n calls; every key
+      // below is present in BOTH maps, because a key in 'en' with no 'ar'
+      // makes `_translate` return '' — a silent blank, never an error.
+      'posFloorWallOn': 'Wall display',
+      'posFloorWallOff': 'Leave wall display',
+      'posFloorAddTable': 'Add a table',
+      'posFloorEmptyTitle': 'No tables yet',
+      'posFloorEmptyBody':
+          'Add a table and its QR code, and orders from that seat land here.',
+      'posFloorEmptyAction': 'Add the first table',
+      'posFloorLoadFailed': 'Could not load the floor',
+      'posFloorTableNumber': 'Table {number}',
+      'posFloorUnnumbered': 'Table without a number',
+      'posFloorDeleteTitle': 'Delete this table?',
+      'posFloorDeleteBody':
+          'Table {number} and its QR code go for good. This cannot be undone.',
+      'posFloorDeleted': 'Table {number} deleted',
+      'posFloorDeleteFailed': 'Could not delete the table',
+      'posFloorUrgentTitle': 'Waiting 30 minutes or more',
+      'posFloorWaiting': '{minutes} min waiting',
+      'posFloorPriorityUrgent': 'Urgent',
+      'posFloorPriorityHigh': 'High',
+      'posFloorPriorityMedium': 'Medium',
+      'posFloorActiveCount': '{count} active',
+      'posFloorClearTable': 'Clear the table',
+      'posFloorClearBody':
+          'Every active order on this table is marked completed and the table goes back to available. Continue?',
+      'posFloorCleared': 'Table cleared. Its orders are in the history.',
+      'posFloorClearFailed': 'Could not clear the table',
+      'posFloorNoActiveBody': 'Orders placed at this table appear here.',
+      'posFloorNoHistory': 'No orders yet',
+      'posFloorNoHistoryBody': 'Completed orders appear here.',
+      'posFloorHistoryFailed': 'Could not load the history',
+      'posFloorOrdersFailed': 'Could not load the orders',
+      'posFloorOrderNumber': 'Order {id}',
+      'posFloorAssignWaiter': 'Assign a waiter',
+      'posFloorWaiterName': 'Waiter name',
+      'posFloorAssign': 'Assign',
+      'posFloorSplit': 'Split',
+      'posFloorSplitCreated': 'Split order {id} created',
+      'posFloorOrderDetails': 'Order details',
+      'posFloorPlaced': 'Placed',
+      'posFloorStatusUpdated': 'Order marked {status}',
+      'posFloorOrderCompleted': 'Order completed and moved to the history',
+      'posFloorStatusFailed': 'Could not update the order',
+      'posFloorSeatsCount': '{count} seats',
+      'posWallTitle': 'Kitchen board',
+      'posWallNoStore': 'No store open on this device',
+      'posWallNoStoreBody':
+          'The board reads the store opened from the menu or from a table QR code. Nothing is drawn until one is.',
+      'posWallBack': 'Back to the floor',
+      'posWallCaughtUp': 'All caught up',
+      'posWallNoItems': 'Nothing on this order',
+      'posWallTableSummary': '{orders} orders · {items} items',
+      'posWallClearTitle': 'Clear these orders?',
+      'posWallClearBody': '{count} orders are marked completed.',
+      'posWallMarked': '{count} orders marked {status}',
+      'posWallUpdateFailed': 'Could not update the orders',
+      'posWallOrderStatus': 'Order status',
+      'posWallOpenCount': '{count} open',
+      'posStatusPreparing': 'Preparing',
+      'posStatusReady': 'Ready',
+      'posStatusCompleted': 'Completed',
+      'posMarkComplete': 'Complete',
+      'posClear': 'Clear',
+      'posHistory': 'History',
+      'posNoActiveOrders': 'No active orders',
+      'posViewOrders': 'View orders',
+      // ── POS · in-store ordering (menu / table order / order) ──────────────
+      'posMenuLinkInvalidTitle': 'This menu link is not complete',
+      'posMenuLinkInvalidBody':
+          'The store or the table is missing from the link. Scan the code on the table again.',
+      'posMenuGoHome': 'Go to home',
+      'posMenuCategoryAll': 'All',
+      'posMenuNoCategories': 'No categories yet',
+      'posMenuCategoriesUnavailable': 'Categories are unavailable',
+      'posMenuEmptyTitle': 'Nothing on this menu yet',
+      'posMenuEmptyBody': 'Items appear here once the store adds them.',
+      'posMenuLoadFailed': 'Could not load the menu',
+      'posMenuThisRoundTitle': 'This round',
+      'posMenuThisRoundBody':
+          'What you have added on this screen. The table order is on the next screen.',
+      'posMenuThisRoundEmpty': 'Tap an item to start.',
+      'posMenuReviewOrder': 'Review order',
+      'posOpenOrder': 'Open the order',
+      'posRoundTotal': 'Round total',
+      'posItemSignInRequired': 'Sign in to add items to this table.',
+      'posItemAddFailed': 'Could not add that item. Try again.',
+      'posCartTitle': 'Table order',
+      'posCartSignInTitle': 'Sign in to send this order',
+      'posCartSignInBody':
+          'An order has to be attached to an account before it can be sent to the kitchen.',
+      'posCartEmptyTitle': 'Nothing on this table yet',
+      'posCartEmptyBody':
+          'Add items from the menu to start this table\'s order.',
+      'posCartBrowseMenu': 'Browse the menu',
+      'posCartLoadFailed': 'Could not load this table\'s items',
+      'posCartDineInAt': 'Dine in at',
+      'posCartUpdateFailed': 'Could not update the quantity. Try again.',
+      'posCartRemoveFailed': 'Could not remove that item. Try again.',
+      'posCartOrderTotal': 'Order total',
+      'posCartTotalNote':
+          'Items only. This till records no tax, service or delivery line.',
+      'posCartSendToKitchen': 'Send to kitchen',
+      'posCartSendFailed': 'Could not send the order. Try again.',
+      'posCartSendFailedSync':
+          'We could not finish syncing this order. Please try again.',
+      'posCartDetailsTitle': 'Before you send',
+      'posCartCustomerName': 'Customer name',
+      'posCartCustomerNameHint': 'Optional',
+      'posCartNotesHint':
+          'Allergies, no sugar, anything the kitchen should know',
+      'posCartSend': 'Send',
+      'posEatIn': 'Eat in',
+      'posOrderNoIdBody':
+          'This link has no order on it. Open the table from the menu instead.',
+      'posOrderGoneBody': 'It may have been completed or cancelled.',
+      'posOrderDetailsHeading': 'Order details',
+      'posOrderItemsHeading': 'Items',
+      'posOrderNoLines': 'No item lines are recorded on this order.',
+      'posOrderCancelledBanner':
+          'This order was cancelled. Speak to the counter if you need help.',
+      'posOrderBranch': 'Branch',
+      'posOrderType': 'Order type',
+      'posOrderWaiter': 'Waiter',
+      'posOrderOpenInMaps': 'Open in Google Maps',
+      'posOrderMapsNoAddress': 'This store has no address on file.',
+      'posOrderMapsFailed': 'Could not open Google Maps.',
+      'posOrderItemsColumn': 'Items and quantity',
+      'posOrderRecordedTotal': 'Recorded order total',
+      'posOrderTotalMismatch':
+          'The lines above do not add up to the recorded total. The recorded total is the figure the till holds.',
+      'posOrderStageSent': 'Sent to the counter',
+      'posOrderStageReceived': 'Received',
+      'posOrderStagePreparing': 'In the kitchen',
+      'posOrderStageReady': 'Ready',
+      'posOrderStageCollected': 'Collected',
+      'posOrderOpenMenu': 'Open the menu',
+      'posStatusPending': 'Placed',
+      'posStatusReceived': 'Received',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بك في MyAgoraz',
@@ -1919,6 +2132,23 @@ class AppLocalizations {
       'mostOrderedItems': 'الأصناف الأكثر طلباً',
       'ordersOverTime': 'الطلبات بمرور الوقت',
       'notAvailableShort': 'غير متاح',
+      // Analytics (the café/POS dashboard, `systems/analytics_dashboard.dart`).
+      'analyticsRevenueByDay': 'الإيراد اليومي',
+      'analyticsSincePeriod': 'منذ {date}',
+      'analyticsRecentOrdersOnly': 'أحدث {count} طلب فقط',
+      'analyticsLastDays': 'آخر {count} يوم',
+      'analyticsSinceFirstOrder': 'منذ أول طلب لك',
+      'analyticsBusiestDay': 'أكثر يوم مبيعا: {date} — {amount}',
+      'analyticsPeakHourBasis': 'ساعة الذروة: {hour} — {count} طلب فيها',
+      'analyticsCancelledExcluded': '{count} ملغاة، غير محسوبة',
+      'analyticsOrderMix': '{inStore} داخل المتجر، {delivery} توصيل',
+      'analyticsAllCancelledTitle': 'كل الطلبات حتى الآن ألغيت',
+      'analyticsAllCancelledBody':
+          'الطلبات الملغاة غير محسوبة ضمن الإيرادات، فلا توجد بيانات لعرضها بعد.',
+      'analyticsNoItemBreakdown': 'لم تسجل تفاصيل الأصناف لهذه الطلبات.',
+      'analyticsNoRevenueInWindow': 'لا توجد إيرادات في هذه الفترة.',
+      'analyticsSoldCount': '{count} مباع',
+      'analyticsUnnamedItem': 'منتج بلا اسم',
       'from': 'من: {storeName}',
       'shoppingFeed': 'سوق أجورا',
       'shoppingFeedGuidance':
@@ -3081,6 +3311,189 @@ class AppLocalizations {
       'editProfileSaved': 'تم حفظ الملف الشخصي',
       'editProfileSaveFailed': 'تعذّر حفظ ملفك الشخصي. حاول مرة أخرى.',
       'editProfilePhotoAction': 'تغيير الصورة',
+      'tableEditorCreateTitle': 'طاولة جديدة',
+      'tableEditorEditTitle': 'تعديل الطاولة',
+      'tableEditorSubtitle': 'رقمها ومقاعدها ورمز QR الذي يمسحه ضيوفك.',
+      'tableEditorIdentitySection': 'الطاولة',
+      'tableEditorIdentityNote':
+          'الرقم المطبوع على رمز QR والظاهر على كل طلب يأتي من هذه الطاولة.',
+      'tableEditorPlacementSection': 'مكانها',
+      'tableEditorPlacementNote': 'لطاقم الصالة. لا يرى الضيوف أياً منهما.',
+      'tableStatusLabel': 'الحالة',
+      'tableStatusNote':
+          'ما يراه طاقم الصالة قبل أن يجلس أحد. الطلب المفتوح يجعل الطاولة مشغولة من تلقاء نفسه.',
+      'tableNumberHint': 'مثال: 1، 2، A1، B2',
+      'tableNumberRequired': 'أدخل رقم الطاولة',
+      'tableCapacityHint': 'عدد المقاعد',
+      'tableLocationHint': 'مثال: بالداخل، التراس، بجانب النافذة',
+      'tableNotesHint': 'أي شيء ينبغي أن يعرفه طاقم الصالة',
+      'tableCreateAction': 'إنشاء الطاولة',
+      'tableUpdateAction': 'حفظ التغييرات',
+      'tableCreatedSuccess': 'تم إنشاء الطاولة',
+      'tableUpdatedSuccess': 'تم حفظ الطاولة',
+      'tableUpdateFailed': 'تعذّر حفظ الطاولة',
+      'tableDeleteTitle': 'حذف هذه الطاولة؟',
+      'tableDeleteBody':
+          'يتوقف رمز QR الخاص بها عن العمل فور حذفها، بما في ذلك أي نسخة مطبوعة وموضوعة على الطاولة بالفعل. لا يمكن التراجع عن هذا.',
+      'tableDeletedSuccess': 'تم حذف الطاولة',
+      'tableDeleteFailed': 'تعذّر حذف الطاولة',
+      'tableQrSection': 'رمز QR',
+      'tableQrNote':
+          'اطبع هذا وضعه على الطاولة. مسحه يفتح قائمتك الخاصة بهذه الطاولة.',
+      'tableQrHideAction': 'إخفاء رمز QR',
+      'tableQrScanCaption': 'امسح لعرض القائمة',
+      'tableQrUrlLabel': 'الرابط خلف الرمز',
+      'tableQrDownloadAction': 'تنزيل',
+      'tableQrDownloaded': 'تم تنزيل رمز QR',
+      'tableQrDownloadFailed': 'تعذّر تنزيل رمز QR',
+      'tableQrSaveFailed': 'تعذّر حفظ رمز QR',
+      'tableQrShared': 'تمت مشاركة رمز QR',
+      'tableQrShareFailed': 'تعذّرت مشاركة رمز QR',
+      'tableQrLinkCopied': 'تم نسخ الرابط',
+      'tableQrLinkCopyFailed': 'تعذّر نسخ الرابط',
+      'tableGoToMenuAction': 'افتح القائمة',
+      'tableQrSavedTo': 'تم حفظ رمز QR في {path}',
+      'tableQrShareSubject': 'رمز QR للطاولة {number}',
+      'tableQrShareBody': 'رمز QR للطاولة {number}\n\nامسح لعرض القائمة: {url}',
+      'tableNoCapacityRecorded': 'لم يُسجَّل عدد المقاعد',
+      'tableEditorSaveFailed': 'تعذّر حفظ الطاولة. حاول مرة أخرى.',
+      // ── The café floor (POS) ────────────────────────────────────────────
+      // The Arabic half of the block added to the 'en' map above. Every key
+      // there has an entry here; the counts must stay equal.
+      'posFloorWallOn': 'شاشة الحائط',
+      'posFloorWallOff': 'مغادرة شاشة الحائط',
+      'posFloorAddTable': 'إضافة طاولة',
+      'posFloorEmptyTitle': 'لا توجد طاولات بعد',
+      'posFloorEmptyBody':
+          'أضف طاولة ورمز QR الخاص بها، وستصل الطلبات من ذلك المقعد إلى هنا.',
+      'posFloorEmptyAction': 'أضف أول طاولة',
+      'posFloorLoadFailed': 'تعذّر تحميل الصالة',
+      'posFloorTableNumber': 'طاولة {number}',
+      'posFloorUnnumbered': 'طاولة بلا رقم',
+      'posFloorDeleteTitle': 'حذف هذه الطاولة؟',
+      'posFloorDeleteBody':
+          'ستُحذف الطاولة {number} ورمز QR الخاص بها نهائياً، ولا يمكن التراجع عن ذلك.',
+      'posFloorDeleted': 'تم حذف الطاولة {number}',
+      'posFloorDeleteFailed': 'تعذّر حذف الطاولة',
+      'posFloorUrgentTitle': 'انتظار ٣٠ دقيقة أو أكثر',
+      'posFloorWaiting': 'بالانتظار {minutes} دقيقة',
+      'posFloorPriorityUrgent': 'عاجل',
+      'posFloorPriorityHigh': 'مرتفع',
+      'posFloorPriorityMedium': 'متوسط',
+      'posFloorActiveCount': '{count} نشط',
+      'posFloorClearTable': 'إخلاء الطاولة',
+      'posFloorClearBody':
+          'ستُعلَّم كل الطلبات النشطة على هذه الطاولة كمكتملة وتعود الطاولة إلى متاحة. هل تريد المتابعة؟',
+      'posFloorCleared': 'تم إخلاء الطاولة، وطلباتها في السجل.',
+      'posFloorClearFailed': 'تعذّر إخلاء الطاولة',
+      'posFloorNoActiveBody': 'الطلبات المقدَّمة من هذه الطاولة تظهر هنا.',
+      'posFloorNoHistory': 'لا توجد طلبات بعد',
+      'posFloorNoHistoryBody': 'الطلبات المكتملة تظهر هنا.',
+      'posFloorHistoryFailed': 'تعذّر تحميل السجل',
+      'posFloorOrdersFailed': 'تعذّر تحميل الطلبات',
+      'posFloorOrderNumber': 'طلب {id}',
+      'posFloorAssignWaiter': 'تعيين نادل',
+      'posFloorWaiterName': 'اسم النادل',
+      'posFloorAssign': 'تعيين',
+      'posFloorSplit': 'تقسيم',
+      'posFloorSplitCreated': 'تم إنشاء الطلب المقسَّم {id}',
+      'posFloorOrderDetails': 'تفاصيل الطلب',
+      'posFloorPlaced': 'وقت الطلب',
+      'posFloorStatusUpdated': 'تم تعليم الطلب {status}',
+      'posFloorOrderCompleted': 'اكتمل الطلب وانتقل إلى السجل',
+      'posFloorStatusFailed': 'تعذّر تحديث الطلب',
+      'posFloorSeatsCount': '{count} مقاعد',
+      'posWallTitle': 'شاشة المطبخ',
+      'posWallNoStore': 'لا يوجد متجر مفتوح على هذا الجهاز',
+      'posWallNoStoreBody':
+          'تقرأ الشاشة المتجر المفتوح من القائمة أو من رمز QR الخاص بطاولة، ولا يُعرض شيء قبل ذلك.',
+      'posWallBack': 'العودة إلى الصالة',
+      'posWallCaughtUp': 'لا شيء ينتظر',
+      'posWallNoItems': 'لا شيء في هذا الطلب',
+      'posWallTableSummary': '{orders} طلبات · {items} عناصر',
+      'posWallClearTitle': 'إخلاء هذه الطلبات؟',
+      'posWallClearBody': 'ستُعلَّم {count} طلبات كمكتملة.',
+      'posWallMarked': 'تم تعليم {count} طلبات {status}',
+      'posWallUpdateFailed': 'تعذّر تحديث الطلبات',
+      'posWallOrderStatus': 'حالة الطلب',
+      'posWallOpenCount': '{count} مفتوح',
+      'posStatusPreparing': 'قيد التحضير',
+      'posStatusReady': 'جاهز',
+      'posStatusCompleted': 'مكتمل',
+      'posMarkComplete': 'إنهاء',
+      'posClear': 'إخلاء',
+      'posHistory': 'السجل',
+      'posNoActiveOrders': 'لا توجد طلبات نشطة',
+      'posViewOrders': 'عرض الطلبات',
+      // ── POS · in-store ordering (menu / table order / order) ──────────────
+      'posMenuLinkInvalidTitle': 'رابط القائمة غير مكتمل',
+      'posMenuLinkInvalidBody':
+          'الرابط ينقصه المتجر أو الطاولة. امسح رمز الطاولة مرة أخرى.',
+      'posMenuGoHome': 'العودة إلى الرئيسية',
+      'posMenuCategoryAll': 'الكل',
+      'posMenuNoCategories': 'لا توجد أقسام بعد',
+      'posMenuCategoriesUnavailable': 'الأقسام غير متاحة',
+      'posMenuEmptyTitle': 'لا توجد أصناف في هذه القائمة بعد',
+      'posMenuEmptyBody': 'تظهر الأصناف هنا بمجرد أن يضيفها المتجر.',
+      'posMenuLoadFailed': 'تعذّر تحميل القائمة',
+      'posMenuThisRoundTitle': 'هذه الجولة',
+      'posMenuThisRoundBody':
+          'ما أضفته في هذه الشاشة. طلب الطاولة كاملاً في الشاشة التالية.',
+      'posMenuThisRoundEmpty': 'اضغط على صنف للبدء.',
+      'posMenuReviewOrder': 'مراجعة الطلب',
+      'posOpenOrder': 'فتح الطلب',
+      'posRoundTotal': 'إجمالي الجولة',
+      'posItemSignInRequired': 'سجّل الدخول لإضافة أصناف إلى هذه الطاولة.',
+      'posItemAddFailed': 'تعذّر إضافة هذا الصنف. حاول مرة أخرى.',
+      'posCartTitle': 'طلب الطاولة',
+      'posCartSignInTitle': 'سجّل الدخول لإرسال هذا الطلب',
+      'posCartSignInBody': 'يجب ربط الطلب بحساب قبل إرساله إلى المطبخ.',
+      'posCartEmptyTitle': 'لا يوجد شيء على هذه الطاولة بعد',
+      'posCartEmptyBody': 'أضف أصنافاً من القائمة لبدء طلب هذه الطاولة.',
+      'posCartBrowseMenu': 'تصفّح القائمة',
+      'posCartLoadFailed': 'تعذّر تحميل أصناف هذه الطاولة',
+      'posCartDineInAt': 'تناول الطعام في',
+      'posCartUpdateFailed': 'تعذّر تحديث الكمية. حاول مرة أخرى.',
+      'posCartRemoveFailed': 'تعذّر إزالة هذا الصنف. حاول مرة أخرى.',
+      'posCartOrderTotal': 'إجمالي الطلب',
+      'posCartTotalNote':
+          'الأصناف فقط. لا يسجّل هذا النظام ضريبة أو خدمة أو توصيلاً.',
+      'posCartSendToKitchen': 'إرسال إلى المطبخ',
+      'posCartSendFailed': 'تعذّر إرسال الطلب. حاول مرة أخرى.',
+      'posCartSendFailedSync':
+          'تعذّر إتمام مزامنة هذا الطلب. يُرجى المحاولة مرة أخرى.',
+      'posCartDetailsTitle': 'قبل الإرسال',
+      'posCartCustomerName': 'اسم العميل',
+      'posCartCustomerNameHint': 'اختياري',
+      'posCartNotesHint': 'الحساسية، بدون سكر، أو أي ملاحظة للمطبخ',
+      'posCartSend': 'إرسال',
+      'posEatIn': 'تناول في المكان',
+      'posOrderNoIdBody':
+          'لا يحتوي هذا الرابط على طلب. افتح الطاولة من القائمة بدلاً من ذلك.',
+      'posOrderGoneBody': 'ربما تم إتمامه أو إلغاؤه.',
+      'posOrderDetailsHeading': 'تفاصيل الطلب',
+      'posOrderItemsHeading': 'الأصناف',
+      'posOrderNoLines': 'لا توجد أصناف مسجّلة في هذا الطلب.',
+      'posOrderCancelledBanner':
+          'تم إلغاء هذا الطلب. تحدّث مع الكاشير إذا احتجت مساعدة.',
+      'posOrderBranch': 'الفرع',
+      'posOrderType': 'نوع الطلب',
+      'posOrderWaiter': 'النادل',
+      'posOrderOpenInMaps': 'افتح في خرائط جوجل',
+      'posOrderMapsNoAddress': 'لا يوجد عنوان مسجّل لهذا المتجر.',
+      'posOrderMapsFailed': 'تعذّر فتح خرائط جوجل.',
+      'posOrderItemsColumn': 'الأصناف والكمية',
+      'posOrderRecordedTotal': 'الإجمالي المسجّل للطلب',
+      'posOrderTotalMismatch':
+          'مجموع الأصناف أعلاه لا يساوي الإجمالي المسجّل. الإجمالي المسجّل هو الرقم المحفوظ في النظام.',
+      'posOrderStageSent': 'أُرسل إلى الكاشير',
+      'posOrderStageReceived': 'تم الاستلام',
+      'posOrderStagePreparing': 'في المطبخ',
+      'posOrderStageReady': 'جاهز',
+      'posOrderStageCollected': 'تم التسليم',
+      'posOrderOpenMenu': 'فتح القائمة',
+      'posStatusPending': 'تم الإرسال',
+      'posStatusReceived': 'تم الاستلام',
     }
   };
 
@@ -3780,6 +4193,51 @@ class AppLocalizations {
   String get mostOrderedItems => _translate('mostOrderedItems');
   String get ordersOverTime => _translate('ordersOverTime');
   String get notAvailableShort => _translate('notAvailableShort');
+
+  // Analytics — the café/POS dashboard, `systems/analytics_dashboard.dart`.
+  // Every count and amount arrives pre-formatted as a String: figures on that
+  // screen stay Western digits in both languages (`orderPriceNumerals`), and a
+  // raw `int` interpolated here would take the locale's digits instead.
+  String get analyticsRevenueByDay => _translate('analyticsRevenueByDay');
+  String get analyticsSinceFirstOrder => _translate('analyticsSinceFirstOrder');
+  String get analyticsAllCancelledTitle =>
+      _translate('analyticsAllCancelledTitle');
+  String get analyticsAllCancelledBody =>
+      _translate('analyticsAllCancelledBody');
+  String get analyticsNoItemBreakdown => _translate('analyticsNoItemBreakdown');
+  String get analyticsNoRevenueInWindow =>
+      _translate('analyticsNoRevenueInWindow');
+  String get analyticsUnnamedItem => _translate('analyticsUnnamedItem');
+
+  String analyticsSincePeriod(String date) =>
+      _translate('analyticsSincePeriod').replaceAll('{date}', date);
+
+  String analyticsRecentOrdersOnly(String count) =>
+      _translate('analyticsRecentOrdersOnly').replaceAll('{count}', count);
+
+  String analyticsLastDays(String count) =>
+      _translate('analyticsLastDays').replaceAll('{count}', count);
+
+  String analyticsBusiestDay(String date, String amount) =>
+      _translate('analyticsBusiestDay')
+          .replaceAll('{date}', date)
+          .replaceAll('{amount}', amount);
+
+  String analyticsPeakHourBasis(String hour, String count) =>
+      _translate('analyticsPeakHourBasis')
+          .replaceAll('{hour}', hour)
+          .replaceAll('{count}', count);
+
+  String analyticsCancelledExcluded(String count) =>
+      _translate('analyticsCancelledExcluded').replaceAll('{count}', count);
+
+  String analyticsOrderMix(String inStore, String delivery) =>
+      _translate('analyticsOrderMix')
+          .replaceAll('{inStore}', inStore)
+          .replaceAll('{delivery}', delivery);
+
+  String analyticsSoldCount(String count) =>
+      _translate('analyticsSoldCount').replaceAll('{count}', count);
   String get copyErrorDetails => _translate('copyErrorDetails');
   String get errorDetailsCopied => _translate('errorDetailsCopied');
   String get errorLoadingAuthentication =>
@@ -4979,6 +5437,291 @@ class AppLocalizations {
   String get editProfileSaved => _translate('editProfileSaved');
   String get editProfileSaveFailed => _translate('editProfileSaveFailed');
   String get editProfilePhotoAction => _translate('editProfilePhotoAction');
+
+  // ── POS table editor and table landing (lib/systems/edit_table_v2.dart,
+  //    lib/systems/table_page_v2.dart) ──────────────────────────────────────
+  String get tableEditorCreateTitle => _translate('tableEditorCreateTitle');
+  String get tableEditorEditTitle => _translate('tableEditorEditTitle');
+  String get tableEditorSubtitle => _translate('tableEditorSubtitle');
+  String get tableEditorIdentitySection =>
+      _translate('tableEditorIdentitySection');
+  String get tableEditorIdentityNote => _translate('tableEditorIdentityNote');
+  String get tableEditorPlacementSection =>
+      _translate('tableEditorPlacementSection');
+  String get tableEditorPlacementNote => _translate('tableEditorPlacementNote');
+  String get tableStatusLabel => _translate('tableStatusLabel');
+  String get tableStatusNote => _translate('tableStatusNote');
+  String get tableNumberHint => _translate('tableNumberHint');
+  String get tableNumberRequired => _translate('tableNumberRequired');
+  String get tableCapacityHint => _translate('tableCapacityHint');
+  String get tableLocationHint => _translate('tableLocationHint');
+  String get tableNotesHint => _translate('tableNotesHint');
+  String get tableCreateAction => _translate('tableCreateAction');
+  String get tableUpdateAction => _translate('tableUpdateAction');
+  String get tableCreatedSuccess => _translate('tableCreatedSuccess');
+  String get tableUpdatedSuccess => _translate('tableUpdatedSuccess');
+  String get tableUpdateFailed => _translate('tableUpdateFailed');
+  String get tableDeleteTitle => _translate('tableDeleteTitle');
+  String get tableDeleteBody => _translate('tableDeleteBody');
+  String get tableDeletedSuccess => _translate('tableDeletedSuccess');
+  String get tableDeleteFailed => _translate('tableDeleteFailed');
+  String get tableQrSection => _translate('tableQrSection');
+  String get tableQrNote => _translate('tableQrNote');
+  String get tableQrHideAction => _translate('tableQrHideAction');
+  String get tableQrScanCaption => _translate('tableQrScanCaption');
+  String get tableQrUrlLabel => _translate('tableQrUrlLabel');
+  String get tableQrDownloadAction => _translate('tableQrDownloadAction');
+  String get tableQrDownloaded => _translate('tableQrDownloaded');
+  String get tableQrDownloadFailed => _translate('tableQrDownloadFailed');
+  String get tableQrSaveFailed => _translate('tableQrSaveFailed');
+  String get tableQrShared => _translate('tableQrShared');
+  String get tableQrShareFailed => _translate('tableQrShareFailed');
+  String get tableQrLinkCopied => _translate('tableQrLinkCopied');
+  String get tableQrLinkCopyFailed => _translate('tableQrLinkCopyFailed');
+  String get tableGoToMenuAction => _translate('tableGoToMenuAction');
+  String get tableNoCapacityRecorded => _translate('tableNoCapacityRecorded');
+  String get tableEditorSaveFailed => _translate('tableEditorSaveFailed');
+
+  String tableQrSavedTo(String path) =>
+      _translate('tableQrSavedTo').replaceAll('{path}', path);
+
+  String tableQrShareSubject(String number) =>
+      _translate('tableQrShareSubject').replaceAll('{number}', number);
+
+  String tableQrShareBody(String number, String url) =>
+      _translate('tableQrShareBody')
+          .replaceAll('{number}', number)
+          .replaceAll('{url}', url);
+
+  // ── The café floor (POS) ──────────────────────────────────────────────────
+  // Getters for the block added to BOTH maps above. Keys carrying a {token}
+  // are methods rather than getters, following `tableQrShareBody` — the
+  // substitution convention this file already uses, not a second one.
+
+  String get posFloorWallOn => _translate('posFloorWallOn');
+  String get posFloorWallOff => _translate('posFloorWallOff');
+  String get posFloorAddTable => _translate('posFloorAddTable');
+  String get posFloorEmptyTitle => _translate('posFloorEmptyTitle');
+  String get posFloorEmptyBody => _translate('posFloorEmptyBody');
+  String get posFloorEmptyAction => _translate('posFloorEmptyAction');
+  String get posFloorLoadFailed => _translate('posFloorLoadFailed');
+
+  String posFloorTableNumber(String number) =>
+      _translate('posFloorTableNumber').replaceAll('{number}', number);
+
+  String get posFloorUnnumbered => _translate('posFloorUnnumbered');
+  String get posFloorDeleteTitle => _translate('posFloorDeleteTitle');
+
+  String posFloorDeleteBody(String number) =>
+      _translate('posFloorDeleteBody').replaceAll('{number}', number);
+
+  String posFloorDeleted(String number) =>
+      _translate('posFloorDeleted').replaceAll('{number}', number);
+
+  String get posFloorDeleteFailed => _translate('posFloorDeleteFailed');
+  String get posFloorUrgentTitle => _translate('posFloorUrgentTitle');
+
+  String posFloorWaiting(String minutes) =>
+      _translate('posFloorWaiting').replaceAll('{minutes}', minutes);
+
+  String get posFloorPriorityUrgent => _translate('posFloorPriorityUrgent');
+  String get posFloorPriorityHigh => _translate('posFloorPriorityHigh');
+  String get posFloorPriorityMedium => _translate('posFloorPriorityMedium');
+
+  String posFloorActiveCount(String count) =>
+      _translate('posFloorActiveCount').replaceAll('{count}', count);
+
+  String get posFloorClearTable => _translate('posFloorClearTable');
+  String get posFloorClearBody => _translate('posFloorClearBody');
+  String get posFloorCleared => _translate('posFloorCleared');
+  String get posFloorClearFailed => _translate('posFloorClearFailed');
+  String get posFloorNoActiveBody => _translate('posFloorNoActiveBody');
+  String get posFloorNoHistory => _translate('posFloorNoHistory');
+  String get posFloorNoHistoryBody => _translate('posFloorNoHistoryBody');
+  String get posFloorHistoryFailed => _translate('posFloorHistoryFailed');
+  String get posFloorOrdersFailed => _translate('posFloorOrdersFailed');
+
+  String posFloorOrderNumber(String id) =>
+      _translate('posFloorOrderNumber').replaceAll('{id}', id);
+
+  String get posFloorAssignWaiter => _translate('posFloorAssignWaiter');
+  String get posFloorWaiterName => _translate('posFloorWaiterName');
+  String get posFloorAssign => _translate('posFloorAssign');
+  String get posFloorSplit => _translate('posFloorSplit');
+
+  String posFloorSplitCreated(String id) =>
+      _translate('posFloorSplitCreated').replaceAll('{id}', id);
+
+  String get posFloorOrderDetails => _translate('posFloorOrderDetails');
+  String get posFloorPlaced => _translate('posFloorPlaced');
+
+  String posFloorStatusUpdated(String status) =>
+      _translate('posFloorStatusUpdated').replaceAll('{status}', status);
+
+  String get posFloorOrderCompleted => _translate('posFloorOrderCompleted');
+  String get posFloorStatusFailed => _translate('posFloorStatusFailed');
+
+  String posFloorSeatsCount(String count) =>
+      _translate('posFloorSeatsCount').replaceAll('{count}', count);
+
+  String get posWallTitle => _translate('posWallTitle');
+  String get posWallNoStore => _translate('posWallNoStore');
+  String get posWallNoStoreBody => _translate('posWallNoStoreBody');
+  String get posWallBack => _translate('posWallBack');
+  String get posWallCaughtUp => _translate('posWallCaughtUp');
+  String get posWallNoItems => _translate('posWallNoItems');
+
+  String posWallTableSummary(String orders, String items) =>
+      _translate('posWallTableSummary')
+          .replaceAll('{orders}', orders)
+          .replaceAll('{items}', items);
+
+  String get posWallClearTitle => _translate('posWallClearTitle');
+
+  String posWallClearBody(String count) =>
+      _translate('posWallClearBody').replaceAll('{count}', count);
+
+  String posWallMarked(String count, String status) =>
+      _translate('posWallMarked')
+          .replaceAll('{count}', count)
+          .replaceAll('{status}', status);
+
+  String get posWallUpdateFailed => _translate('posWallUpdateFailed');
+  String get posWallOrderStatus => _translate('posWallOrderStatus');
+
+  String posWallOpenCount(String count) =>
+      _translate('posWallOpenCount').replaceAll('{count}', count);
+
+  String get posStatusPreparing => _translate('posStatusPreparing');
+  String get posStatusReady => _translate('posStatusReady');
+  String get posStatusCompleted => _translate('posStatusCompleted');
+  String get posMarkComplete => _translate('posMarkComplete');
+  String get posClear => _translate('posClear');
+  String get posHistory => _translate('posHistory');
+  String get posNoActiveOrders => _translate('posNoActiveOrders');
+  String get posViewOrders => _translate('posViewOrders');
+
+  // ── POS · in-store ordering (menu / table order / order) ─────────────────
+
+  String get posMenuLinkInvalidTitle => _translate('posMenuLinkInvalidTitle');
+  String get posMenuLinkInvalidBody => _translate('posMenuLinkInvalidBody');
+  String get posMenuGoHome => _translate('posMenuGoHome');
+  String get posMenuCategoryAll => _translate('posMenuCategoryAll');
+  String get posMenuNoCategories => _translate('posMenuNoCategories');
+  String get posMenuCategoriesUnavailable =>
+      _translate('posMenuCategoriesUnavailable');
+  String get posMenuEmptyTitle => _translate('posMenuEmptyTitle');
+  String get posMenuEmptyBody => _translate('posMenuEmptyBody');
+  String get posMenuLoadFailed => _translate('posMenuLoadFailed');
+  String get posMenuThisRoundTitle => _translate('posMenuThisRoundTitle');
+  String get posMenuThisRoundBody => _translate('posMenuThisRoundBody');
+  String get posMenuThisRoundEmpty => _translate('posMenuThisRoundEmpty');
+  String get posMenuReviewOrder => _translate('posMenuReviewOrder');
+  String get posOpenOrder => _translate('posOpenOrder');
+  String get posRoundTotal => _translate('posRoundTotal');
+
+  String get posItemSignInRequired => _translate('posItemSignInRequired');
+  String get posItemAddFailed => _translate('posItemAddFailed');
+
+  String get posCartTitle => _translate('posCartTitle');
+  String get posCartSignInTitle => _translate('posCartSignInTitle');
+  String get posCartSignInBody => _translate('posCartSignInBody');
+  String get posCartEmptyTitle => _translate('posCartEmptyTitle');
+  String get posCartEmptyBody => _translate('posCartEmptyBody');
+  String get posCartBrowseMenu => _translate('posCartBrowseMenu');
+  String get posCartLoadFailed => _translate('posCartLoadFailed');
+  String get posCartDineInAt => _translate('posCartDineInAt');
+  String get posCartUpdateFailed => _translate('posCartUpdateFailed');
+  String get posCartRemoveFailed => _translate('posCartRemoveFailed');
+  String get posCartOrderTotal => _translate('posCartOrderTotal');
+  String get posCartTotalNote => _translate('posCartTotalNote');
+  String get posCartSendToKitchen => _translate('posCartSendToKitchen');
+  String get posCartSendFailed => _translate('posCartSendFailed');
+  String get posCartSendFailedSync => _translate('posCartSendFailedSync');
+  String get posCartDetailsTitle => _translate('posCartDetailsTitle');
+  String get posCartCustomerName => _translate('posCartCustomerName');
+  String get posCartCustomerNameHint => _translate('posCartCustomerNameHint');
+  String get posCartNotesHint => _translate('posCartNotesHint');
+  String get posCartSend => _translate('posCartSend');
+  String get posEatIn => _translate('posEatIn');
+
+  String get posOrderNoIdBody => _translate('posOrderNoIdBody');
+  String get posOrderGoneBody => _translate('posOrderGoneBody');
+  String get posOrderDetailsHeading => _translate('posOrderDetailsHeading');
+  String get posOrderItemsHeading => _translate('posOrderItemsHeading');
+  String get posOrderNoLines => _translate('posOrderNoLines');
+  String get posOrderCancelledBanner => _translate('posOrderCancelledBanner');
+  String get posOrderBranch => _translate('posOrderBranch');
+  String get posOrderType => _translate('posOrderType');
+  String get posOrderWaiter => _translate('posOrderWaiter');
+  String get posOrderOpenInMaps => _translate('posOrderOpenInMaps');
+  String get posOrderMapsNoAddress => _translate('posOrderMapsNoAddress');
+  String get posOrderMapsFailed => _translate('posOrderMapsFailed');
+  String get posOrderItemsColumn => _translate('posOrderItemsColumn');
+  String get posOrderRecordedTotal => _translate('posOrderRecordedTotal');
+  String get posOrderTotalMismatch => _translate('posOrderTotalMismatch');
+  String get posOrderStageSent => _translate('posOrderStageSent');
+  String get posOrderStageReceived => _translate('posOrderStageReceived');
+  String get posOrderStagePreparing => _translate('posOrderStagePreparing');
+  String get posOrderStageReady => _translate('posOrderStageReady');
+  String get posOrderStageCollected => _translate('posOrderStageCollected');
+  String get posOrderOpenMenu => _translate('posOrderOpenMenu');
+  String get posStatusPending => _translate('posStatusPending');
+  String get posStatusReceived => _translate('posStatusReceived');
+
+  /// "Flat White added" — the confirmation after a line is written.
+  String posItemAdded(String itemName) {
+    if (deviceLanguage == 'ar') {
+      return 'تمت إضافة $itemName';
+    }
+    return '$itemName added';
+  }
+
+  /// "120 EGP each" — the unit price beside a multiplied line.
+  ///
+  /// [formattedPrice] must come from `latinPrice`, so the figure inside the
+  /// sentence is written the same way as the figure on the line above it.
+  String posCartEachPrice(String formattedPrice) {
+    final currency = _translate('egp');
+    if (deviceLanguage == 'ar') {
+      return '$formattedPrice $currency للواحدة';
+    }
+    return '$formattedPrice $currency each';
+  }
+
+  /// "Order #1a2b3c4d sent to the kitchen."
+  String posCartOrderSent(String orderNumber) {
+    if (deviceLanguage == 'ar') {
+      return 'تم إرسال الطلب #$orderNumber إلى المطبخ.';
+    }
+    return 'Order #$orderNumber sent to the kitchen.';
+  }
+
+  /// The submit button when this cart is attached to an order that exists.
+  String posCartReplaceOrder(String orderNumber) {
+    if (deviceLanguage == 'ar') {
+      return 'استبدال الطلب #$orderNumber';
+    }
+    return 'Replace order #$orderNumber';
+  }
+
+  /// What sending will actually do to an order that already has lines on it.
+  /// See the header of `In_store_cart.dart`.
+  String posCartReplaceWarning(String orderNumber) {
+    if (deviceLanguage == 'ar') {
+      return 'الإرسال سيستبدل الأصناف الموجودة في الطلب #$orderNumber ولن يضيف إليها.';
+    }
+    return 'Sending this replaces the items already on order #$orderNumber — '
+        'it does not add to them.';
+  }
+
+  /// "Placed Wed, Sep 12 · 4:05 PM".
+  String posOrderPlacedAt(String stamp) {
+    if (deviceLanguage == 'ar') {
+      return 'تم الطلب $stamp';
+    }
+    return 'Placed $stamp';
+  }
 }
 
 class _AppLocalizationsDelegate

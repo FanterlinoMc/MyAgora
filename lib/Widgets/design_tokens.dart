@@ -316,6 +316,30 @@ class AgoraTokens {
   /// them would make a validation message read as a ranking signal.
   static const Color inkDanger = Color(0xFFFF7B72);
 
+  /// State roles: whether a thing is free to use, in use, or unusable.
+  ///
+  /// Added for the POS table screens, where a table is available, occupied,
+  /// reserved or out of order and the floor has to tell them apart across a
+  /// counter. Screen-agnostic: a store that is open or closed, a delivery slot
+  /// that is taken, a printer that is offline all read the same way.
+  ///
+  /// The values are those of [movementUp], [tierGold] and [movementDown], and
+  /// they are named separately for the reason [inkDanger] gives: those three
+  /// mean *a rank that climbed*, *the top of the podium* and *a rank that
+  /// fell*, and a table that is simply free should not borrow the board's
+  /// language for it. Same value, different role, so the two can move apart
+  /// later without one dragging the other.
+  ///
+  /// These are **fills, not type colours**: [stateReady] on a white page is
+  /// about 1.9:1 and is illegible as text. Draw them as a filled pill or dot
+  /// and put [onAccent] (navy) on them — navy measures about 9:1 on
+  /// [stateReady], 8.6:1 on [stateBusy] and 6.5:1 on [stateBlocked], in both
+  /// themes. A fourth state — *held for someone* — uses [accentOn] instead,
+  /// because a reservation is a promise rather than a condition.
+  static const Color stateReady = Color(0xFF56D364);
+  static const Color stateBusy = Color(0xFFE8B23A);
+  static const Color stateBlocked = Color(0xFFFF7B72);
+
   // ── Radius ────────────────────────────────────────────────────────────────
   // The spec's radius scale: 5 · 8 · 9 · 11 · 13 · 14 · 16 · 18 · 20, pill 999.
 
@@ -582,6 +606,22 @@ class AgoraTokens {
   static const double textInputMin = 44;
   static const double textInputMax = 46;
   static const double textareaHeight = 104;
+
+  /// The painted edge of a QR symbol that a phone camera has to resolve from
+  /// across a table.
+  ///
+  /// Added for the POS table editor, where it was a bare `200.0`. It is a
+  /// *maximum* as well as a target: a symbol drawn wider than its column
+  /// overflows, and one drawn much smaller stops scanning — a table link
+  /// carries a store id, a table id and a token, which puts it around version
+  /// 7 (45×45 modules), so 200 leaves each module about 4.4px before the quiet
+  /// zone. Clamp it to the available width rather than shrinking the number.
+  ///
+  /// Screen-agnostic: any screen that prints a scannable code should use it.
+  /// Note the plate behind a QR symbol stays white in **both** themes — the
+  /// code is read by a camera, not by a reader, and inverting it stops scans
+  /// on many devices. Caption it in [navy], not in `onSurface`.
+  static const double qrSymbolSize = 200;
 
   /// Added for the merchant content forms: the narrowest column that will hold
   /// two form fields side by side.
