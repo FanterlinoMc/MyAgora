@@ -190,10 +190,13 @@ String messagingNumericDate(DateTime local) =>
 /// How long ago, in the reader's language.
 ///
 /// Today is a clock value, this week is a count of days, and anything older is
-/// a numeric date — never a month name. `initializeDateFormatting` is never
-/// called in this app, so `DateFormat` can only be trusted at its default
-/// locale, which would print English months to an Arabic reader. A numeric
-/// date needs no locale data at all.
+/// a numeric date — never a month name, so it reads the same in both languages
+/// and needs no locale data at all.
+///
+/// (An earlier version of this comment said `DateFormat` could not be trusted
+/// because `initializeDateFormatting` is never called. That is wrong —
+/// `GlobalMaterialLocalizations.delegate` initialises date symbols for every
+/// locale it loads. The numeric choice stands on its own merits.)
 String messagingRelativeStamp(AppLocalizations l10n, dynamic raw) {
   final DateTime? parsed = parseMessagingTimestamp(raw);
   if (parsed == null) return '';
