@@ -25,6 +25,26 @@ class MediaUploader extends StatefulWidget {
   final List<String> allowedExtensions;
   final bool enableVideoUpload;
 
+  /// Called when the reader removes the selection with this widget's own
+  /// Remove button.
+  ///
+  /// Added for the business-setup step. Without it a host has no way to learn
+  /// that a file it was told about is gone: [onMediaSelected] takes
+  /// non-nullable arguments, so clearing cannot be reported through it. A form
+  /// that tracks "has media" from [onMediaSelected] alone therefore goes on
+  /// believing a removed file is still there and submits a cache path that has
+  /// been cleared. Null at every other call site, which keeps their behaviour
+  /// exactly as it was.
+  final VoidCallback? onCleared;
+
+  /// Labels for this control, so a host can localise it. Each falls back to
+  /// the English literal that shipped, so a call site that passes none renders
+  /// byte-identically to before.
+  final String? pickLabel;
+  final String? changeLabel;
+  final String? selectedLabel;
+  final String? removeTooltip;
+
   const MediaUploader({
     super.key,
     required this.storageFolder,
@@ -34,6 +54,11 @@ class MediaUploader extends StatefulWidget {
     this.allowedExtensions = const ['jpg', 'jpeg', 'png'],
     this.updateUpload,
     this.enableVideoUpload = false,
+    this.onCleared,
+    this.pickLabel,
+    this.changeLabel,
+    this.selectedLabel,
+    this.removeTooltip,
   });
 
   @override
@@ -398,6 +423,7 @@ class _MediaUploaderState extends State<MediaUploader> {
       _progress = 0;
       _errorMessage = null;
     });
+    widget.onCleared?.call();
   }
 
   /// Clean up old cached media to prevent quota exceeded errors
@@ -577,7 +603,7 @@ class _MediaUploaderState extends State<MediaUploader> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Media Selected',
+                        widget.selectedLabel ?? 'Media Selected',
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: Theme.of(context).colorScheme.onSurface,
@@ -604,7 +630,7 @@ class _MediaUploaderState extends State<MediaUploader> {
                     color: Theme.of(context).colorScheme.error,
                   ),
                   onPressed: _clearSelection,
-                  tooltip: 'Remove',
+                  tooltip: widget.removeTooltip ?? 'Remove',
                 ),
               ],
             ),
@@ -636,9 +662,20 @@ class _MediaUploaderState extends State<MediaUploader> {
                   : Icons.add_photo_alternate_outlined,
               size: 22,
             ),
-            label: Text(
-              _selectedMediaPath != null ? 'Change Media' : 'Add Product Media',
-              style: const TextStyle(fontWeight: FontWeight.w600),
+            // Flexible, because `OutlinedButton.icon` lays its glyph and label
+            // out in a plain Row: a label that runs longer than the button —
+            // a two-word Arabic phrase at a raised text scale inside a 240px
+            // column — overflowed it. Wrapping to a second line is the only
+            // behaviour change here, and only in the case that used to break.
+            label: Flexible(
+              child: Text(
+                _selectedMediaPath != null
+                    ? (widget.changeLabel ?? 'Change Media')
+                    : (widget.pickLabel ?? 'Add Product Media'),
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
             ),
           ),
         ),

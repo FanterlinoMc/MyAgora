@@ -4,9 +4,25 @@ import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 
 import '../core/constants/store_categories.dart';
 import '../helpers/change_notifiiers.dart';
+import '../helpers/localization_helper.dart';
+import '../l10n/app_localizations.dart';
+import '../providers/language_provider.dart';
 import '../systems/providers.dart';
+import '../ui/pages/explore/category_theme.dart';
 import 'text_styles.dart';
 
+/// The store-owner's category chooser, as the non-onboarding composition of
+/// `add_business_from.dart` draws it. (The onboarding composition uses its own
+/// grouped chooser; this is the dashboard's control and its layout is
+/// deliberately unchanged.)
+///
+/// What changed here is only what the reader sees. The value written to
+/// `selectedCategoryProvider` and `StoreManager.changeCategorise` is still the
+/// English token from `store_categories.dart` — every store query and the
+/// ranking board's category filter compare against those exact strings — while
+/// the item's *label* now goes through [localizedCategoryTitle], so an
+/// Arabic-speaking owner is not picking from a list of English names. In
+/// English the labels are byte-identical to what shipped.
 class DropDown extends ConsumerStatefulWidget {
   const DropDown({super.key});
 
@@ -44,6 +60,7 @@ class _DropDownState extends ConsumerState<DropDown> {
     final cs = theme.colorScheme;
     final store = ref.watch(storeNotifer);
     final selectedCategory = ref.watch(selectedCategoryProvider);
+    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
@@ -51,7 +68,7 @@ class _DropDownState extends ConsumerState<DropDown> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Business Category',
+            ref.l((l) => l.storeSetupCategoryLabel),
             style: labelMedium.copyWith(
               fontWeight: FontWeight.w700,
               color:
@@ -70,7 +87,7 @@ class _DropDownState extends ConsumerState<DropDown> {
             dropdownColor: cs.surfaceContainer,
             icon: Icon(Icons.arrow_drop_down_rounded, color: cs.primary),
             decoration: InputDecoration(
-              hintText: 'Select a Category',
+              hintText: ref.l((l) => l.storeSetupCategoryPick),
               hintStyle: bodyMedium.copyWith(
                   color: cs.onSurface.withOpacity(0.3)),
               prefixIcon: Icon(
@@ -109,8 +126,10 @@ class _DropDownState extends ConsumerState<DropDown> {
             borderRadius: BorderRadius.circular(16),
             items: _allCategories.map((String value) {
               return DropdownMenuItem<String>(
+                // The value stays the stored English token; only the label is
+                // translated.
                 value: value,
-                child: Text(value),
+                child: Text(localizedCategoryTitle(l10n, value)),
               );
             }).toList(),
             onChanged: (String? newValue) {
