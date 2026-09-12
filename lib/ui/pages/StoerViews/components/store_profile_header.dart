@@ -30,7 +30,21 @@ import 'store_profile_data.dart';
 class StoreProfileCover extends ConsumerWidget {
   final StoreModel store;
 
-  const StoreProfileCover({super.key, required this.store});
+  /// Whether to draw the back affordance over the cover.
+  ///
+  /// False when this storefront is a TAB rather than a pushed page — the
+  /// owner's Business destination. There, `canPop()` is false and the button's
+  /// fallback navigates to the location already showing, so it looked like a
+  /// prominent control that did nothing. A cold shared link reports `canPop()`
+  /// false too, which is why this is a parameter and not a `canPop` check: only
+  /// the caller knows which of the two it is.
+  final bool showBackButton;
+
+  const StoreProfileCover({
+    super.key,
+    required this.store,
+    this.showBackButton = true,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -66,11 +80,12 @@ class StoreProfileCover extends ConsumerWidget {
               ),
             ),
           ),
-          PositionedDirectional(
-            top: topInset + AgoraTokens.s10,
-            start: AgoraTokens.mobilePageInset,
-            child: const _CoverBackButton(),
-          ),
+          if (showBackButton)
+            PositionedDirectional(
+              top: topInset + AgoraTokens.s10,
+              start: AgoraTokens.mobilePageInset,
+              child: const _CoverBackButton(),
+            ),
         ],
       ),
     );

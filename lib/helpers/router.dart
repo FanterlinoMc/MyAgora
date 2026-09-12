@@ -1132,7 +1132,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) {
           return CustomTransitionPage(
             key: state.pageKey,
-            child: const YouPage(),
+            // `AccountRoutePage`, not `YouPage` bare: this is a PUSH, and the
+            // page itself is built to be a tab, so it carries no back
+            // affordance. The wrapper adds one; the tab keeps its own
+            // composition.
+            child: const AccountRoutePage(),
             transitionsBuilder: _buildOptimizedTransition,
           );
         },

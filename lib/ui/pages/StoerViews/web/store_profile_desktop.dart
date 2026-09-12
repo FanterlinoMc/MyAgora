@@ -65,7 +65,22 @@ const double _coverFade = 120;
 class StoreProfileDesktop extends StatelessWidget {
   final StoreModel store;
 
-  const StoreProfileDesktop({super.key, required this.store});
+  /// Whether to draw the back affordance over the cover.
+  ///
+  /// False when this storefront is a TAB rather than a pushed page — the
+  /// owner's Business destination. There `canPop()` is false and the button's
+  /// fallback goes to the location already showing, so it read as a prominent
+  /// control that did nothing. A cold shared link reports `canPop()` false
+  /// too, which is why this is a parameter rather than a `canPop` check: only
+  /// the caller knows which of the two it is. The mobile cover carries the
+  /// same flag for the same reason.
+  final bool showBackButton;
+
+  const StoreProfileDesktop({
+    super.key,
+    required this.store,
+    this.showBackButton = true,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +124,11 @@ class StoreProfileDesktop extends StatelessWidget {
                 const SizedBox(width: AgoraTokens.webColumnGapMax),
                 SizedBox(
                   width: catalogue,
-                  child: _Catalogue(store: store, width: catalogue),
+                  child: _Catalogue(
+                    store: store,
+                    width: catalogue,
+                    showBackButton: showBackButton,
+                  ),
                 ),
               ],
             ),
@@ -124,8 +143,13 @@ class StoreProfileDesktop extends StatelessWidget {
 class _Catalogue extends ConsumerWidget {
   final StoreModel store;
   final double width;
+  final bool showBackButton;
 
-  const _Catalogue({required this.store, required this.width});
+  const _Catalogue({
+    required this.store,
+    required this.width,
+    required this.showBackButton,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -157,7 +181,12 @@ class _Catalogue extends ConsumerWidget {
       slivers: <Widget>[
         SliverPadding(
           padding: const EdgeInsetsDirectional.only(top: AgoraTokens.s26),
-          sliver: SliverToBoxAdapter(child: _DesktopCover(store: store)),
+          sliver: SliverToBoxAdapter(
+            child: _DesktopCover(
+              store: store,
+              showBackButton: showBackButton,
+            ),
+          ),
         ),
         SliverToBoxAdapter(
           child: StoreDesktopSectionBar(
@@ -181,8 +210,9 @@ class _Catalogue extends ConsumerWidget {
 /// into the page so the section bar under it reads as the cover's floor.
 class _DesktopCover extends StatelessWidget {
   final StoreModel store;
+  final bool showBackButton;
 
-  const _DesktopCover({required this.store});
+  const _DesktopCover({required this.store, required this.showBackButton});
 
   @override
   Widget build(BuildContext context) {
@@ -232,11 +262,12 @@ class _DesktopCover extends StatelessWidget {
                 ),
               ),
             ),
-            const PositionedDirectional(
-              top: AgoraTokens.s14,
-              start: AgoraTokens.s14,
-              child: _BackButton(),
-            ),
+            if (showBackButton)
+              const PositionedDirectional(
+                top: AgoraTokens.s14,
+                start: AgoraTokens.s14,
+                child: _BackButton(),
+              ),
           ],
         ),
       ),

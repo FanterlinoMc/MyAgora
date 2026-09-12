@@ -30,6 +30,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../Widgets/Froms/sign_in_page.dart';
+import '../../../Widgets/adaptive_appbar.dart';
 import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/media_url_resolver.dart';
@@ -52,6 +53,35 @@ const double _editChipPadHorizontal = 11;
 ///
 /// Wire this to tab index 3 of `navigation_bar.dart`; it has a const
 /// constructor so it can sit in that file's `static const List<Widget>`.
+/// [YouPage] as a pushed route, with a way back out.
+///
+/// `/Account` exists because a store owner's account destination now opens
+/// their storefront (see `owner_storefront_page.dart`), and everything on this
+/// page — orders, favourites, cart, reviews, chats, settings, sign out — had to
+/// stay one tap away. But this page is built to BE a tab: it carries no app bar
+/// and no back affordance, because a tab needs neither. Pushed bare it was a
+/// dead end on web, where there is no back gesture — the same fault the
+/// favourites, settings and edit-profile screens were given back buttons for.
+///
+/// So the route gets this wrapper rather than the page itself changing: the tab
+/// keeps its own composition, and only the pushed copy wears a bar.
+class AccountRoutePage extends ConsumerWidget {
+  const AccountRoutePage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      appBar: AdaptiveAppBar(
+        centerTitle: false,
+        automaticallyImplyLeading: true,
+        title: Text(ref.l((l) => l.ownerAccount)),
+      ),
+      body: const YouPage(),
+    );
+  }
+}
+
 class YouPage extends ConsumerWidget {
   const YouPage({super.key});
 

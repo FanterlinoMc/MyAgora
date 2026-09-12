@@ -43,7 +43,33 @@ class ProfileView extends ConsumerWidget {
   /// otherwise be shown a rival's shop. See `OwnerStorefrontPage`.
   final StoreModel? store;
 
-  const ProfileView({super.key, this.store});
+  /// Whether the storefront draws its own back affordance.
+  ///
+  /// False when this page is a TAB rather than a pushed route — the owner's
+  /// Business destination, which lands here. There `canPop()` is false and the
+  /// button's fallback navigates to the location already showing, so it read
+  /// as a prominent control that did nothing. A cold shared `/p/` link reports
+  /// `canPop()` false too, which is why this is a parameter and not a
+  /// `canPop()` check inside the button: only the caller knows which of the
+  /// two cases it is.
+  final bool showBackButton;
+
+  /// What pull-to-refresh should re-fetch for the store row itself.
+  ///
+  /// Null on the resolved paths, where invalidating
+  /// `resolvedProfileStoreProvider` is exactly right. When [store] was handed
+  /// in, invalidating that resolver refreshes nothing the page is showing —
+  /// the store did not come from it — so the gesture would silently leave the
+  /// name, photograph and hours stale while the catalogue under them updated.
+  /// The caller that owns the row supplies its own invalidation here.
+  final VoidCallback? onRefreshStore;
+
+  const ProfileView({
+    super.key,
+    this.store,
+    this.showBackButton = true,
+    this.onRefreshStore,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -76,7 +102,12 @@ class ProfileView extends ConsumerWidget {
       body: LayoutBuilder(
         builder: (context, constraints) {
           if (constraints.maxWidth >= AgoraTokens.webBreakpoint) {
-            return resolved((store) => StoreProfileDesktop(store: store));
+            return resolved(
+              (store) => StoreProfileDesktop(
+                store: store,
+                showBackButton: showBackButton,
+              ),
+            );
           }
 
           return Center(
@@ -85,7 +116,13 @@ class ProfileView extends ConsumerWidget {
             // on a 320 phone.
             child: SizedBox(
               width: AgoraTokens.mobileFrame.width,
-              child: resolved((store) => _StoreProfile(store: store)),
+              child: resolved(
+                (store) => _StoreProfile(
+                  store: store,
+                  showBackButton: showBackButton,
+                  onRefreshStore: onRefreshStore,
+                ),
+              ),
             ),
           );
         },
@@ -96,8 +133,15 @@ class ProfileView extends ConsumerWidget {
 
 class _StoreProfile extends ConsumerWidget {
   final StoreModel store;
+  final bool showBackButton;
 
-  const _StoreProfile({required this.store});
+  final VoidCallback? onRefreshStore;
+
+  const _StoreProfile({
+    required this.store,
+    required this.showBackButton,
+    required this.onRefreshStore,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -115,7 +159,12 @@ class _StoreProfile extends ConsumerWidget {
 
     return RefreshIndicator(
       onRefresh: () async {
-        ref.invalidate(resolvedProfileStoreProvider);
+        final refreshStore = onRefreshStore;
+        if (refreshStore != null) {
+          refreshStore();
+        } else {
+          ref.invalidate(resolvedProfileStoreProvider);
+        }
         ref.invalidate(getStorePostsFamily(postsKey));
         ref.invalidate(
           getProductsFamily((storeId: store.id, productType: '')),
@@ -124,7 +173,12 @@ class _StoreProfile extends ConsumerWidget {
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: <Widget>[
-          SliverToBoxAdapter(child: StoreProfileCover(store: store)),
+          SliverToBoxAdapter(
+            child: StoreProfileCover(
+              store: store,
+              showBackButton: showBackButton,
+            ),
+          ),
           SliverToBoxAdapter(child: StoreIdentityRow(store: store)),
           const SliverToBoxAdapter(child: SizedBox(height: AgoraTokens.s16)),
           SliverToBoxAdapter(child: StoreStatTiles(store: store)),

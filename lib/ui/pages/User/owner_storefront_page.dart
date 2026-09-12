@@ -88,13 +88,13 @@ class OwnerStorefrontPage extends ConsumerWidget {
 /// own copy of the header, and the header has to stay on screen in both. This
 /// way there is one of it, it never scrolls away, and the storefront files are
 /// left to render the storefront.
-class _OwnerStorefront extends StatelessWidget {
+class _OwnerStorefront extends ConsumerWidget {
   final StoreModel store;
 
   const _OwnerStorefront({required this.store});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -104,16 +104,28 @@ class _OwnerStorefront extends StatelessWidget {
           // The header clears the status bar, because the cover no longer can.
           SafeArea(bottom: false, child: _OwnerHeader(store: store)),
           Expanded(
-            // 2b's cover is drawn to run *under* the status bar and positions
-            // its back affordance at `MediaQuery.paddingOf(context).top + 10`
-            // to clear it. Under this header the cover starts below the status
-            // bar already, so that inset would be counted twice and leave a
-            // notch-sized gap above the glyph. Removing the top padding for
-            // the subtree is the fix that needs no edit to the cover.
+            // The status bar is this header's to clear, not the cover's. The
+            // header above has already cleared it, so the subtree below must
+            // not count it a second time: 2b's cover positions anything it
+            // overlays at `MediaQuery.paddingOf(context).top + 10`, which
+            // under this header would leave a notch-sized gap.
             child: MediaQuery.removePadding(
               context: context,
               removeTop: true,
-              child: ProfileView(store: store),
+              // No back affordance here. This storefront is the owner's
+              // Business TAB, not a pushed page: `canPop()` is false, so the
+              // button's fallback would navigate to the location already
+              // showing — a prominent control that does nothing. The way back
+              // out of a tab is the tab bar.
+              // Pull-to-refresh has to re-read the row this page was built
+              // from. `dashboardStoreProvider` is that row; the profile's own
+              // resolver is not, and invalidating it here would refresh
+              // nothing an owner can see.
+              child: ProfileView(
+                store: store,
+                showBackButton: false,
+                onRefreshStore: () => ref.invalidate(dashboardStoreProvider),
+              ),
             ),
           ),
         ],
@@ -217,7 +229,12 @@ class _OwnerIdentity extends ConsumerWidget {
             vertical: AgoraTokens.statusPillPadV,
           ),
           decoration: BoxDecoration(
-            color: AgoraTokens.accentOn(context),
+            // A FILLED accent surface keeps `accent` in both themes, as the
+            // token's own doc says — `accentOn` is the accent shifted for
+            // *text* on a light page (#0166A0), and navy on that measures
+            // about 2.65:1, under the 4.5:1 this product commits to. Navy on
+            // `accent` is 7.33:1.
+            color: AgoraTokens.accent,
             borderRadius: BorderRadius.circular(AgoraTokens.pill),
           ),
           child: Text(
@@ -314,7 +331,9 @@ class _OwnerAction extends ConsumerWidget {
       label: label,
       excludeSemantics: true,
       child: Material(
-        color: filled ? AgoraTokens.accentOn(context) : Colors.transparent,
+        // Filled: `accent` in both themes with navy ink (7.33:1). See the
+        // badge above for why this is not `accentOn`.
+        color: filled ? AgoraTokens.accent : Colors.transparent,
         borderRadius: BorderRadius.circular(AgoraTokens.r11),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
