@@ -83,6 +83,55 @@ class StorefrontFrontage extends ConsumerWidget {
   }
 }
 
+/// A store's own photograph at avatar size, with [fallback] underneath it.
+///
+/// The business dashboard's logo tile has always drawn the photograph this way
+/// (`ui/store/components/dashboard_header.dart`). The storefront's logo tile
+/// did not — it drew the monogram unconditionally — so an owner saw their
+/// picture on their own dashboard and a bare initial on their public page.
+///
+/// All three states occupy the identical box: no picture, a picture still
+/// loading, and a picture that will not load all render [fallback], so a slow
+/// or dead URL never moves the row it sits in and a failure is never a broken
+/// image glyph. A store with no picture keeps exactly the monogram it had.
+class StoreLogoMark extends StatelessWidget {
+  final String? imageUrl;
+
+  /// Corner radius of the tile this fills. The caller's border paints over the
+  /// image edge, so this is the tile's outer radius, not the inner one.
+  final double radius;
+
+  /// Drawn when there is no picture, while one loads, and when one fails.
+  final Widget fallback;
+
+  const StoreLogoMark({
+    super.key,
+    required this.imageUrl,
+    required this.radius,
+    required this.fallback,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final url = (imageUrl ?? '').trim();
+    // CachedNetworkImage asserts on an empty url rather than reporting an
+    // error, so the empty case never reaches it.
+    if (url.isEmpty) return fallback;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: CachedNetworkImage(
+        imageUrl: url,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        placeholder: (_, __) => fallback,
+        errorWidget: (_, __, ___) => fallback,
+      ),
+    );
+  }
+}
+
 /// The #1 store, rendered as a storefront (spec 1a).
 class RankedHeroStorefront extends ConsumerWidget {
   final RankedStoreWithMovement store;

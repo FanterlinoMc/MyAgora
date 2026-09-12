@@ -829,39 +829,44 @@ class _StoreAvatar extends StatelessWidget {
     final theme = Theme.of(context);
     final photo = store.photoUrl.trim();
     final name = store.businessName.trim();
+    // `characters.first`, not `runes.first`: a name opening with an emoji or a
+    // combining mark is one grapheme cluster over several runes, and taking the
+    // first rune alone splits it into mojibake.
     final monogram =
-        name.isEmpty ? '' : String.fromCharCode(name.runes.first).toUpperCase();
+        name.isEmpty ? '' : name.characters.first.toUpperCase();
+
+    // One mark for every state that is not a loaded photograph. The error and
+    // loading states used to be a bare grey disc, so a store whose photo URL
+    // was dead lost its identity here while the same store kept its monogram
+    // everywhere else — and a blank disc reads as the feed being broken.
+    final Widget fallback = Container(
+      color: theme.colorScheme.onSurface.withOpacity(0.08),
+      alignment: Alignment.center,
+      child: Text(
+        monogram,
+        // A monogram is a mark, not prose: it keeps its size at any
+        // text scale, and it is the store's own initial rather than
+        // an invented glyph.
+        textScaler: TextScaler.noScaling,
+        style: AgoraTokens.title14.copyWith(
+          color: theme.colorScheme.onSurface.withOpacity(0.5),
+        ),
+      ),
+    );
 
     return ClipOval(
       child: SizedBox(
         width: size,
         height: size,
         child: photo.isEmpty
-            ? Container(
-                color: theme.colorScheme.onSurface.withOpacity(0.08),
-                alignment: Alignment.center,
-                child: Text(
-                  monogram,
-                  // A monogram is a mark, not prose: it keeps its size at any
-                  // text scale, and it is the store's own initial rather than
-                  // an invented glyph.
-                  textScaler: TextScaler.noScaling,
-                  style: AgoraTokens.title14.copyWith(
-                    color: theme.colorScheme.onSurface.withOpacity(0.5),
-                  ),
-                ),
-              )
+            ? fallback
             : CachedNetworkImage(
                 imageUrl: photo,
                 width: size,
                 height: size,
                 fit: BoxFit.cover,
-                placeholder: (context, url) => Container(
-                  color: theme.colorScheme.onSurface.withOpacity(0.08),
-                ),
-                errorWidget: (context, url, error) => Container(
-                  color: theme.colorScheme.onSurface.withOpacity(0.08),
-                ),
+                placeholder: (context, url) => fallback,
+                errorWidget: (context, url, error) => fallback,
               ),
       ),
     );

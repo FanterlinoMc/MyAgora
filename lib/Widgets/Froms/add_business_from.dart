@@ -454,6 +454,21 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     return 'stores/$storeId/store_image.$extension';
   }
 
+  /// Appends `v=<epoch seconds>` to a freshly uploaded photo URL so the new
+  /// picture is not served from a cache keyed on the old one. Applied once, at
+  /// upload time, to the value that goes into `stores.photo_url` — never on a
+  /// render path, where a fresh stamp per build would defeat the image cache
+  /// entirely and flash the tile on every rebuild.
+  ///
+  /// Uses the existing separator when the URL already carries a query, which
+  /// legacy Firebase download URLs (`?alt=media&token=…`) do.
+  String _withVersionStamp(String url) {
+    if (url.isEmpty) return url;
+    final stamp = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final separator = url.contains('?') ? '&' : '?';
+    return '$url${separator}v=$stamp';
+  }
+
   /// "30.04442, 31.23571". Western digits in both languages, like every other
   /// figure in the redesign.
   String _formatCoordinates(StoreManager store) {
@@ -629,11 +644,24 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
 
     if (url.isEmpty) throw Exception(_callbackL10n.identityUploadFailed);
 
-    _finalMediaUrl = url;
-    store.upoadPhoto(url);
+    // The object path is fixed (`stores/<id>/store_image.<ext>`) and uploaded
+    // with `upsert: true`, so replacing the picture overwrites the same object
+    // and `getPublicUrl` hands back a byte-identical URL. Supabase serves
+    // public objects with `max-age=3600` and `CachedNetworkImage` keys its disk
+    // cache on the URL string, which outlives that by far — so an owner who
+    // changed their photo kept seeing the old one. A version stamp taken once,
+    // here, makes the stored URL differ per upload and nowhere else: it is
+    // written into the column, so it is stable across reads, rebuilds and
+    // `toMap()` round trips, and the image cache is only ever invalidated by an
+    // actual new upload. Unknown query parameters are ignored by the storage
+    // endpoint.
+    final versioned = _withVersionStamp(url);
+
+    _finalMediaUrl = versioned;
+    store.upoadPhoto(versioned);
     await store.updateStorePhoto(
       storeId: storeId,
-      photoUrl: url,
+      photoUrl: versioned,
     );
 
     // Clear cache

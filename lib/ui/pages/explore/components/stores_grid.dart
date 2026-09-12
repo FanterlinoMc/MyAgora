@@ -5,10 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../helpers/change_notifiiers.dart';
+import '../../../../helpers/media_url_resolver.dart';
 import '../../../../providers/realtime_ranking_providers.dart';
 import '../../../../providers/unified_favorites_provider.dart';
 import '../../../../ui/Notification/commerce_ui.dart';
 import '../discover_providers.dart';
+import 'storefront.dart' show StorefrontFrontage;
 
 class DiscoverStoresGrid extends ConsumerWidget {
   const DiscoverStoresGrid({super.key});
@@ -201,11 +203,17 @@ List<_ProcessedStore> _prepareStores({
       address: _text(store['address']),
       workingHours: _text(store['working_hours'] ?? store['workingHours']),
       productType: _text(store['product_type'] ?? store['productType']),
-      imageUrl: _text(
+      // Resolved here, at the one point the raw row is read. `AdaptiveRemoteImage`
+      // used to call `resolveMediaUrl` itself, but with no bucket candidates,
+      // so a bucket-relative path fell through unresolved; these rows are read
+      // straight from `stores` rather than through `StoreModel.fromMap`, so
+      // this is the only place that resolution can happen for them.
+      imageUrl: resolveMediaUrl(
         store['photo_url'] ??
             store['photoUrl'] ??
             store['profilePhoto'] ??
             store['logo'],
+        bucketCandidates: storeImageBuckets,
       ),
       rating: _double(store['rating'] ?? store['averageRating']) ?? 0,
       reviewCount: _int(store['review_count'] ?? store['reviewCount']),
@@ -317,6 +325,7 @@ class _DiscoveryStoreCard extends ConsumerWidget {
               children: <Widget>[
                 _DiscoveryLogo(
                   imageUrl: store.imageUrl,
+                  category: store.category,
                   size: imageSize,
                   rank: store.ranking?.currentRank,
                 ),
@@ -404,13 +413,25 @@ class _DiscoveryStoreCard extends ConsumerWidget {
   }
 }
 
+/// The store's photograph, or the mark for its category.
+///
+/// `StorefrontFrontage` rather than `AdaptiveRemoteImage`: the latter draws a
+/// broken-image glyph over the literal English string "Image unavailable"
+/// (`commerce_ui.dart:95-108`, hardcoded in both its empty and its error
+/// branch), which on this 74–78 tile is both an error message shown to a
+/// shopper who can do nothing about it and, in Arabic, English text on an RTL
+/// screen — and an icon stacked over a line of text does not fit a 74 box.
+/// Every other store tile in this folder already uses the category mark; this
+/// one was the exception.
 class _DiscoveryLogo extends StatelessWidget {
   final String imageUrl;
+  final String category;
   final double size;
   final int? rank;
 
   const _DiscoveryLogo({
     required this.imageUrl,
+    required this.category,
     required this.size,
     this.rank,
   });
@@ -424,11 +445,9 @@ class _DiscoveryLogo extends StatelessWidget {
           height: size,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: AdaptiveRemoteImage(
+            child: StorefrontFrontage(
               imageUrl: imageUrl,
-              borderRadius: BorderRadius.circular(16),
-              placeholderIcon: Icons.storefront_outlined,
-              errorIcon: Icons.storefront_outlined,
+              category: category,
             ),
           ),
         ),

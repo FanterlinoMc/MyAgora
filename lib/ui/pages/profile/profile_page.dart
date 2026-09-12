@@ -310,11 +310,22 @@ class _ProfileContentState extends ConsumerState<_ProfileContent>
           alignment: Alignment.center,
           child: const CircularProgressIndicator(strokeWidth: 2),
         ),
+        // A photo that will not load lands on the same mark as a store that
+        // never had one. A broken-image glyph would tell the visitor the app
+        // is broken; the store mark just says there is no picture, which from
+        // the visitor's side is the same thing and the only thing that is
+        // true from here.
         errorWidget: (context, url, error) => Container(
-          color: Theme.of(context).colorScheme.surfaceVariant,
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceVariant,
+            borderRadius: BorderRadius.vertical(
+              bottom: Radius.circular(isSmallScreen ? 5 : 20),
+            ),
+          ),
           alignment: Alignment.center,
           child: Icon(
-            Icons.image_not_supported_outlined,
+            Icons.store_outlined,
+            size: 64,
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
