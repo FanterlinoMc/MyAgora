@@ -1,12 +1,53 @@
-// import 'package:cloud_firestore/cloud_firestore.dart'; // DEPRECATED
+// The store-facing order page — `/OrderDetail`.
+//
+// Opened from screen 3c's queue, from the store's own order list
+// (`ui/store/orders.dart`) and from the order-status notification. It is not
+// one of the 26 redesign screens; this pass gave it the three things it was
+// missing rather than redrawing it.
+//
+// WHAT CHANGED AND WHY:
+//   · It was English-only while every other screen was bilingual. Every string
+//     now comes from `AppLocalizations`, and the money and the reference stay
+//     in Western digits through `orderPriceNumerals`, as they do on 2f and 3c.
+//   · It printed the goods subtotal under the label "Total Amount" and added a
+//     hard-coded `deliveryFee = 0.0` above it. `orders` is gaining a real
+//     `delivery_fee` column; this page now reads it, shows the fee when one
+//     was recorded, and labels the figure "goods subtotal" — with a line
+//     saying so — when none was. A fee of zero is never invented, and a
+//     recorded zero (what a collection honestly costs) is not mistaken for an
+//     absent one. Same rule as `CheckoutMoney.deliveryFee` on screen 2e.
+//   · An order could never be fulfilled. The status ladder is here now, shared
+//     with 3c's queue through `components/order_fulfilment.dart`.
+//
+// HONESTY:
+//   · The ladder is drawn only for the account that owns the order's store.
+//     `orders_user_access` is `FOR ALL USING (auth.uid() = user_id OR <store
+//     owner>)`, so a *shopper* reaching this page — which the status
+//     notification deep-links them to — could otherwise mark their own order
+//     delivered. A non-owner sees the same page, read-only.
+//   · Item lines are read straight from `items_detail`. Quantity is printed
+//     only when the row carries one; the page used to print "Qty: 1" on every
+//     line regardless, which was a number nobody recorded. Where a name or a
+//     photograph is missing the line simply does without it rather than
+//     substituting an English "Product".
+//   · There is one subtotal, and it is `orders.total_price` — the figure the
+//     store is paid on. The page no longer also sums the item lines; two
+//     subtotals that disagree by a rounding are worse than one.
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../Models/delivery_model.dart';
 import '../../Widgets/adaptive_appbar.dart';
 import '../../Widgets/card.dart';
-import '../../Widgets/text_styles.dart';
+import '../../Widgets/design_tokens.dart';
+import '../../helpers/localization_helper.dart';
 import '../../helpers/streams_providers.dart';
+import '../../l10n/app_localizations.dart';
+import '../pages/StoerViews/components/store_profile_data.dart' show localeInt;
+import '../pages/User/orders_data.dart'
+    show ShopperOrder, orderPlacedLabel, orderPriceNumerals;
+import 'components/dashboard_data.dart' show dashboardStoreProvider;
+import 'components/order_fulfilment.dart';
 
 class OrderDetailPage extends ConsumerWidget {
   final String? orderId;
@@ -14,947 +55,665 @@ class OrderDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (orderId == null || orderId!.isEmpty) {
-      return Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        appBar: AdaptiveAppBar(
-          title: Text(
-            'Order Details',
-            style: appBarTitle,
-          ),
-        ),
-        body: _buildErrorState(context, 'Invalid order ID'),
-      );
-    }
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: theme.colorScheme.surface,
       appBar: AdaptiveAppBar(
+        // The page is always pushed — from 3c's queue, the store's order list,
+        // or the status notification — and had no way back.
+        automaticallyImplyLeading: true,
         title: Text(
-          'Order #$orderId',
-          style: appBarTitle,
+          l10n.ordersDetailsTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: ref
+              .localizedStyle(AgoraTokens.title17)
+              .copyWith(color: theme.colorScheme.onSurface),
         ),
       ),
-      body: _buildOrderDetails(context, ref),
+      body: (orderId == null || orderId!.isEmpty)
+          ? _MessageState(message: l10n.orderInformationIsMissing)
+          : _OrderDetailBody(orderId: orderId!),
     );
   }
+}
 
-  Widget _buildErrorState(BuildContext context, String message) {
+/// An error, an empty result or a loading spinner, all on the same frame.
+class _MessageState extends ConsumerWidget {
+  final String message;
+  final bool loading;
+
+  const _MessageState({required this.message, this.loading = false});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.error_outline,
-            size: 64,
-            color: Theme.of(context).colorScheme.error,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            message,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface,
-                ),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsetsDirectional.all(AgoraTokens.s26),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (loading)
+              const SizedBox.square(
+                dimension: AgoraTokens.icon24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else
+              Icon(
+                Icons.error_outline_rounded,
+                size: AgoraTokens.iconBox44,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            const SizedBox(height: AgoraTokens.s14),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: ref
+                  .localizedStyle(AgoraTokens.body135)
+                  .copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ],
+        ),
       ),
     );
   }
+}
 
-  Widget _buildOrderDetails(BuildContext context, WidgetRef ref) {
-    final orderDetailAsync = ref.watch(orderDetailProvider(orderId!));
+class _OrderDetailBody extends ConsumerWidget {
+  final String orderId;
 
-    return orderDetailAsync.when(
+  const _OrderDetailBody({required this.orderId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final orderAsync = ref.watch(orderDetailProvider(orderId));
+
+    // The ladder is the owner's, and only the owner's. `dashboardStoreProvider`
+    // streams the store owned by the signed-in account, so a shopper arriving
+    // from the status notification — which deep-links them to this page —
+    // resolves to null here and reads the page without any control on it.
+    // Watched in the build method itself rather than inside `when`'s callback,
+    // the rule `dash_bord.dart` sets out.
+    final ownStoreId = ref.watch(dashboardStoreProvider).valueOrNull?.id;
+
+    return orderAsync.when(
+      loading: () => _MessageState(message: l10n.loading, loading: true),
+      error: (_, __) => _MessageState(message: l10n.couldNotLoadThisOrder),
       data: (snapshot) {
         if (snapshot.isEmpty) {
-          return _buildErrorState(context, 'No orders found');
+          return _MessageState(message: l10n.thisOrderIsNoLongerAvailable);
         }
 
-        final orderData =
-            (snapshot.first as Map<String, dynamic>?) ?? <String, dynamic>{};
+        final row = Map<String, dynamic>.from(snapshot.first);
+        final target = StoreOrderTarget.fromRow(row);
 
-        // Parse the order data into DeliveryModel for type safety
-        DeliveryModel? deliveryModel;
-        try {
-          deliveryModel =
-              DeliveryModel.fromMap(_toLegacyDeliveryMap(orderData));
-        } catch (e) {
-          return _buildErrorState(context, 'Failed to parse order data: $e');
-        }
+        final canManage = target.storeId.isNotEmpty &&
+            ownStoreId != null &&
+            ownStoreId == target.storeId;
 
-        return SingleChildScrollView(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildOrderHeader(context, deliveryModel),
-              const SizedBox(height: 16),
-              _buildOrderStatus(context, deliveryModel),
-              const SizedBox(height: 16),
-              _buildOrderItems(context, deliveryModel),
-              const SizedBox(height: 16),
-              _buildDeliveryInfo(context, deliveryModel),
-              const SizedBox(height: 16),
-              _buildOrderSummary(context, deliveryModel),
-
-              // Debug section - remove in production
-              // if (true) ...[
-              // const SizedBox(height: 16),
-              // _buildDebugInfo(context, deliveryModel),
-              // ],
-            ],
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AgoraTokens.webReadingColumnMax,
+            ),
+            child: ListView(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                AgoraTokens.s16,
+                AgoraTokens.s16,
+                AgoraTokens.s16,
+                AgoraTokens.s26 + MediaQuery.paddingOf(context).bottom,
+              ),
+              children: <Widget>[
+                _HeaderCard(row: row, orderId: orderId),
+                const SizedBox(height: AgoraTokens.s14),
+                _Card(
+                  child: StoreOrderLadder(
+                    target: target,
+                    canManage: canManage,
+                  ),
+                ),
+                const SizedBox(height: AgoraTokens.s14),
+                _ItemsCard(row: row),
+                const SizedBox(height: AgoraTokens.s14),
+                _CustomerCard(row: row, type: target.type),
+                const SizedBox(height: AgoraTokens.s14),
+                _SummaryCard(row: row),
+              ],
+            ),
           ),
         );
       },
-      loading: () => Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircularProgressIndicator(
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Loading order details...',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-            ),
-          ],
-        ),
-      ),
-      error: (error, stackTrace) => _buildErrorState(
-        context,
-        'Error loading order: $error',
-      ),
     );
   }
+}
 
-  Map<String, dynamic> _toLegacyDeliveryMap(Map<String, dynamic> orderData) {
-    final items = (orderData['items_detail'] as List? ?? const [])
-        .whereType<Map>()
-        .map((rawItem) {
-      final item = Map<String, dynamic>.from(rawItem);
-      return {
-        'productId': item['product_id']?.toString() ?? '',
-        'productName': item['product_name']?.toString() ??
-            item['name']?.toString() ??
-            'Product',
-        'description': item['description']?.toString() ?? '',
-        'price': (item['subtotal'] as num?)?.toDouble() ??
-            (item['unit_price'] as num?)?.toDouble() ??
-            0.0,
-        'photoUrl': item['photo_url']?.toString() ?? '',
-        'productType': item['product_type']?.toString() ?? '',
-        'storeId': item['store_id']?.toString() ??
-            orderData['store_id']?.toString() ??
-            '',
-        'storeName': item['store_name']?.toString() ??
-            orderData['store_name']?.toString() ??
-            'Store',
-        'storephotoUrl': item['store_photo_url']?.toString() ??
-            orderData['store_photo_url']?.toString() ??
-            '',
-        'storeLat': 0.0,
-        'storeLng': 0.0,
-      };
-    }).toList();
+/// The page's one card shell.
+class _Card extends StatelessWidget {
+  final Widget child;
 
-    final firstItem =
-        items.isNotEmpty ? items.first : const <String, dynamic>{};
+  const _Card({required this.child});
 
-    return {
-      'name': orderData['product_name']?.toString() ??
-          firstItem['productName']?.toString() ??
-          'Product',
-      'city': orderData['city']?.toString() ?? '',
-      'store': orderData['store_name']?.toString() ??
-          firstItem['storeName']?.toString() ??
-          'Store',
-      'description': orderData['notes']?.toString() ??
-          firstItem['description']?.toString() ??
-          '',
-      'price': (orderData['total_price'] as num?)?.toDouble() ?? 0.0,
-      'photoUrl': orderData['photo_url']?.toString() ??
-          firstItem['photoUrl']?.toString() ??
-          '',
-      'storephotoUrl': orderData['store_photo_url']?.toString() ??
-          firstItem['storephotoUrl']?.toString() ??
-          '',
-      'productType': firstItem['productType']?.toString() ??
-          orderData['order_type']?.toString() ??
-          '',
-      'storeId': orderData['store_id']?.toString() ??
-          firstItem['storeId']?.toString() ??
-          '',
-      'productId': firstItem['productId']?.toString() ?? '',
-      'storeLat': 0.0,
-      'storeLng': 0.0,
-      'userName': orderData['customer_name']?.toString() ?? 'Customer',
-      'userPhone': orderData['customer_phone']?.toString() ?? '',
-      'useraddress': orderData['delivery_address']?.toString() ?? '',
-      'userLat': 0.0,
-      'userLgn': 0.0,
-      'pickUp':
-          (orderData['order_type']?.toString() ?? 'delivery') != 'delivery',
-      'dropOff':
-          (orderData['order_type']?.toString() ?? 'delivery') == 'delivery',
-      'orderStatus': orderData['status']?.toString() ?? 'pending',
-      'orderDate': orderData['created_at']?.toString() ??
-          DateTime.now().toIso8601String(),
-      'orderNumber': orderData['order_number']?.toString() ?? orderId ?? '',
-      'isOrderPlaced': true,
-      'items': items,
-    };
-  }
-
-  Widget _buildOrderHeader(BuildContext context, DeliveryModel deliveryModel) {
-    final orderNumber = deliveryModel.orderNumber;
-    final orderDate = deliveryModel.orderDate;
-    final formattedDate =
-        '${orderDate.day}/${orderDate.month}/${orderDate.year} at ${orderDate.hour}:${orderDate.minute.toString().padLeft(2, '0')}';
-
+  @override
+  Widget build(BuildContext context) {
     return CloudCard(
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.receipt_long,
-                  color: Theme.of(context).colorScheme.primary,
-                  size: 24,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Order Details',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _buildInfoRow(context, 'Order Number', orderNumber),
-            _buildInfoRow(context, 'Order Date', formattedDate),
-          ],
-        ),
+        padding: const EdgeInsetsDirectional.all(AgoraTokens.s16),
+        child: child,
       ),
     );
   }
+}
 
-  Widget _buildOrderStatus(BuildContext context, DeliveryModel deliveryModel) {
-    final status = deliveryModel.orderStatus;
-    final statusColor = _getStatusColor(context, status);
+/// An eyebrow over a value, stacked rather than in two columns.
+///
+/// Stacked on purpose: at 320 with Arabic at a raised text scale a 120-wide
+/// label column and its value cannot both fit on one line, and the page used
+/// to have exactly that. Stacking cannot overflow in any language at any
+/// scale.
+class _Field extends ConsumerWidget {
+  final String label;
+  final String value;
 
-    return CloudCard(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: statusColor.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: statusColor, width: 1),
-              ),
-              child: Text(
-                status.toUpperCase(),
-                style: TextStyle(
-                  color: statusColor,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Icon(
-              _getStatusIcon(status),
-              color: statusColor,
-              size: 20,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              _getStatusMessage(status),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-            ),
-          ],
-        ),
-      ),
+  /// True for a reference or a date — Western digits, pinned LTR, the way 2f
+  /// and 3c print the same fields.
+  final bool numeric;
+
+  const _Field({
+    required this.label,
+    required this.value,
+    this.numeric = false,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    final valueText = Text(
+      value,
+      style: numeric
+          ? AgoraTokens.numerals(AgoraTokens.body135)
+              .copyWith(color: theme.colorScheme.onSurface)
+          : ref
+              .localizedStyle(AgoraTokens.body135)
+              .copyWith(color: theme.colorScheme.onSurface),
     );
-  }
 
-  Widget _buildOrderItems(BuildContext context, DeliveryModel deliveryModel) {
-    final items = deliveryModel.items ?? [];
-
-    // Debug information
-
-    if (items.isEmpty) {
-      // Single product order - create a mock OrderItem from deliveryModel
-      final singleItem = OrderItem(
-        productId: deliveryModel.productId,
-        productName: deliveryModel.name,
-        description: deliveryModel.description,
-        price: deliveryModel.price,
-        photoUrl: deliveryModel.photoUrl,
-        productType: deliveryModel.productType,
-        storeId: deliveryModel.storeId,
-        storeName: deliveryModel.store,
-        storephotoUrl: deliveryModel.storephotoUrl,
-        storeLat: deliveryModel.storeLat,
-        storeLng: deliveryModel.storeLng,
-      );
-
-      return CloudCard(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.shopping_bag,
-                    color: Theme.of(context).colorScheme.primary,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Product Details',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              _buildProductItem(context, singleItem, 1),
-            ],
-          ),
-        ),
-      );
-    } else {
-      // Multiple items order - display all items
-      return CloudCard(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.shopping_bag,
-                    color: Theme.of(context).colorScheme.primary,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'All Products (${items.length} items)',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              // Display all items with enhanced information
-              ...items.asMap().entries.map((entry) {
-                final index = entry.key;
-                final item = entry.value;
-                return _buildProductItem(context, item, index + 1);
-              }),
-
-              const SizedBox(height: 12),
-              _buildItemsSummary(context, items),
-            ],
-          ),
-        ),
-      );
-    }
-  }
-
-  Widget _buildProductItem(
-      BuildContext context, OrderItem item, int itemNumber) {
-    final name = item.productName;
-    final price = item.price;
-    final photoUrl = item.photoUrl;
-    final storeName = item.storeName;
-    final productType = item.productType;
-    final description = item.description;
-
-    // Debug information for each item
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: Theme.of(context).colorScheme.outline.withOpacity(0.2),
-        ),
-      ),
-      child: Row(
-        children: [
-          // Item number badge
-          Container(
-            width: 24,
-            height: 24,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary,
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Text(
-                '$itemNumber',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onPrimary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          // Product image
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: Container(
-              width: 60,
-              height: 60,
-              color: Theme.of(context).colorScheme.outline.withOpacity(0.1),
-              child: photoUrl.isNotEmpty
-                  ? Image.network(
-                      photoUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Icon(
-                        Icons.image_not_supported,
-                        color: Theme.of(context).colorScheme.outline,
-                      ),
-                    )
-                  : Icon(
-                      Icons.shopping_bag,
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          // Product details
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.store,
-                      size: 14,
-                      color: Theme.of(context).colorScheme.secondary,
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        storeName,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.secondary,
-                            ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                if (productType.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.category,
-                        size: 12,
-                        color: Theme.of(context).colorScheme.secondary,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        productType,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.secondary,
-                              fontSize: 11,
-                            ),
-                      ),
-                    ],
-                  ),
-                ],
-                if (description.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    description,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.secondary,
-                          fontSize: 11,
-                        ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '${price.toStringAsFixed(2)} EGP',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primary
-                            .withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        'Qty: 1',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.w500,
-                            ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDeliveryInfo(BuildContext context, DeliveryModel deliveryModel) {
-    final userName = deliveryModel.userName;
-    final userPhone = deliveryModel.userPhone;
-    final userAddress = deliveryModel.useraddress;
-
-    return CloudCard(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.local_shipping,
-                  color: Theme.of(context).colorScheme.primary,
-                  size: 24,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Delivery Information',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _buildInfoRow(context, 'Customer Name', userName),
-            _buildInfoRow(context, 'Phone Number', userPhone),
-            _buildInfoRow(context, 'Delivery Address', userAddress),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildItemsSummary(BuildContext context, List<OrderItem> items) {
-    final subtotal = items.fold<double>(0.0, (sum, item) => sum + item.price);
-    final itemCount = items.length;
-
-    // Group items by store for better organization
-    final storeGroups = <String, List<OrderItem>>{};
-    for (final item in items) {
-      storeGroups.putIfAbsent(item.storeName, () => []).add(item);
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.primary.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: Theme.of(context).colorScheme.primary.withOpacity(0.2),
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: AgoraTokens.s10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Items Summary ($itemCount items)',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-              ),
-              Text(
-                '${subtotal.toStringAsFixed(2)} EGP',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-              ),
-            ],
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            ref.eyebrow(label),
+            style: ref
+                .localizedStyle(AgoraTokens.eyebrow10)
+                .copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 3),
+          if (numeric)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: valueText,
+              ),
+            )
+          else
+            valueText,
+        ],
+      ),
+    );
+  }
+}
 
-          // Show breakdown by store if multiple stores
-          if (storeGroups.length > 1) ...[
-            Text(
-              'From ${storeGroups.length} stores:',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.secondary,
-                    fontWeight: FontWeight.w500,
-                  ),
-            ),
-            const SizedBox(height: 4),
-            ...storeGroups.entries.map((entry) {
-              final storeName = entry.key;
-              final storeItems = entry.value;
-              final storeTotal =
-                  storeItems.fold<double>(0.0, (sum, item) => sum + item.price);
+/// The reference and when it was placed.
+class _HeaderCard extends ConsumerWidget {
+  final Map<String, dynamic> row;
+  final String orderId;
 
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '• $storeName (${storeItems.length} items)',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface,
-                          ),
-                    ),
-                    Text(
-                      '${storeTotal.toStringAsFixed(2)} EGP',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(context).colorScheme.primary,
-                            fontWeight: FontWeight.w500,
-                          ),
-                    ),
-                  ],
-                ),
-              );
-            }),
-          ] else ...[
-            // Single store
-            Text(
-              'All items from ${storeGroups.keys.first}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.secondary,
-                  ),
+  const _HeaderCard({required this.row, required this.orderId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+
+    // `order_number` verbatim when the row has one — it is the string the
+    // shopper would read back over the phone. Legacy rows carry `''`, and the
+    // row id is then the only handle that exists.
+    final reference = (row['order_number'] ?? '').toString().trim();
+    final placedAt = DateTime.tryParse((row['created_at'] ?? '').toString());
+    final placedLabel = orderPlacedLabel(placedAt);
+
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          _Field(
+            label: l10n.ordersReferenceLabel,
+            value: reference.isNotEmpty ? reference : orderId,
+            numeric: true,
+          ),
+          if (placedLabel != null)
+            _Field(
+              label: l10n.ordersStagePlaced,
+              value: placedLabel,
+              numeric: true,
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One line of `items_detail`, as this page reads it.
+class _DetailItem {
+  final String name;
+  final String description;
+  final String photoUrl;
+  final String productType;
+
+  /// Null when the row carries no quantity. The badge is then not drawn, in
+  /// place of the "Qty: 1" this page used to print on every line.
+  final int? quantity;
+
+  final double subtotal;
+
+  const _DetailItem({
+    required this.name,
+    required this.description,
+    required this.photoUrl,
+    required this.productType,
+    required this.quantity,
+    required this.subtotal,
+  });
+}
+
+String _text(dynamic value) => value?.toString().trim() ?? '';
+
+double _money(dynamic value) {
+  if (value is num) return value.toDouble();
+  return double.tryParse(_text(value)) ?? 0;
+}
+
+List<_DetailItem> _itemsOf(Map<String, dynamic> row) {
+  final raw = row['items_detail'] ?? row['items'];
+  final items = <_DetailItem>[];
+
+  if (raw is List) {
+    for (final entry in raw) {
+      if (entry is! Map) continue;
+      final item = Map<String, dynamic>.from(entry);
+      final quantityRaw = item['quantity'];
+      final quantity = quantityRaw is num
+          ? quantityRaw.toInt()
+          : int.tryParse(_text(quantityRaw));
+      items.add(_DetailItem(
+        name: _text(item['product_name']).isNotEmpty
+            ? _text(item['product_name'])
+            : _text(item['name']),
+        description: _text(item['description']),
+        photoUrl: _text(item['photo_url']),
+        productType: _text(item['product_type']),
+        quantity: quantity,
+        subtotal: item['subtotal'] != null
+            ? _money(item['subtotal'])
+            : _money(item['unit_price']) * (quantity ?? 1),
+      ));
+    }
+  }
+
+  if (items.isEmpty) {
+    // A single-product order, as `createOrder` writes one: the fields live on
+    // the order row itself rather than in `items_detail`.
+    final name = _text(row['product_name']);
+    if (name.isNotEmpty) {
+      items.add(_DetailItem(
+        name: name,
+        description: _text(row['notes']),
+        photoUrl: _text(row['photo_url']),
+        productType: _text(row['order_type']),
+        quantity: row['total_quantity'] is num
+            ? (row['total_quantity'] as num).toInt()
+            : null,
+        subtotal: ShopperOrder.fromRow(row).totalPrice,
+      ));
+    }
+  }
+
+  return items;
+}
+
+class _ItemsCard extends ConsumerWidget {
+  final Map<String, dynamic> row;
+
+  const _ItemsCard({required this.row});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final items = _itemsOf(row);
+
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            ref.eyebrow(
+              l10n.ordersItemsCount(
+                items.length,
+                localeInt(context, items.length),
+              ),
+            ),
+            style: ref
+                .localizedStyle(AgoraTokens.eyebrow10)
+                .copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: AgoraTokens.s10),
+          for (var i = 0; i < items.length; i++) ...<Widget>[
+            if (i > 0)
+              Divider(
+                height: AgoraTokens.s16,
+                thickness: AgoraTokens.hairlineWidth,
+                color: AgoraTokens.hairlineOn(context),
+              ),
+            _ItemRow(item: items[i]),
           ],
         ],
       ),
     );
   }
+}
 
-  Widget _buildOrderSummary(BuildContext context, DeliveryModel deliveryModel) {
-    final items = deliveryModel.items ?? [];
-    final subtotal = items.isEmpty
-        ? deliveryModel.price
-        : items.fold<double>(0.0, (sum, item) => sum + item.price);
+class _ItemRow extends ConsumerWidget {
+  final _DetailItem item;
 
-    // Calculate delivery fee (you can modify this logic based on your requirements)
-    final deliveryFee = 0.0; // For now, no delivery fee
-    final totalPrice = subtotal + deliveryFee;
+  const _ItemRow({required this.item});
 
-    return CloudCard(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.receipt,
-                  color: Theme.of(context).colorScheme.primary,
-                  size: 24,
-                ),
-                const SizedBox(width: 8),
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        ClipRRect(
+          borderRadius: BorderRadius.circular(AgoraTokens.r8),
+          child: Container(
+            width: AgoraTokens.logoTile50,
+            height: AgoraTokens.logoTile50,
+            color: theme.colorScheme.surfaceContainerHighest,
+            child: item.photoUrl.isEmpty
+                ? Icon(Icons.shopping_bag_outlined,
+                    size: AgoraTokens.icon20, color: muted)
+                : Image.network(
+                    item.photoUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Icon(
+                      Icons.image_not_supported_outlined,
+                      size: AgoraTokens.icon20,
+                      color: muted,
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(width: AgoraTokens.s10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (item.name.isNotEmpty)
                 Text(
-                  'Order Summary',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
+                  item.name,
+                  style: ref
+                      .localizedStyle(AgoraTokens.title14)
+                      .copyWith(color: theme.colorScheme.onSurface),
+                ),
+              if (item.productType.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 2),
+                Text(
+                  item.productType,
+                  style: ref
+                      .localizedStyle(AgoraTokens.label115)
+                      .copyWith(color: muted),
                 ),
               ],
-            ),
-            const SizedBox(height: 12),
-
-            // Subtotal
-            _buildSummaryRow(
-              context,
-              items.isEmpty
-                  ? 'Product Price'
-                  : 'Subtotal (${items.length} items)',
-              subtotal,
-            ),
-            const SizedBox(height: 8),
-
-            // Delivery Fee
-            if (deliveryFee > 0) ...[
-              _buildSummaryRow(context, 'Delivery Fee', deliveryFee,
-                  isSecondary: true),
-              const SizedBox(height: 8),
-            ],
-
-            // Divider
-            const Divider(),
-            const SizedBox(height: 8),
-
-            // Total Amount
-            _buildSummaryRow(
-              context,
-              'Total Amount',
-              totalPrice,
-              isTotal: true,
-            ),
-
-            // Additional info for multiple items
-            if (items.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
+              if (item.description.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 2),
+                Text(
+                  item.description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.body125)
+                      .copyWith(color: muted),
                 ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.info_outline,
-                      size: 16,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'This order contains ${items.length} different products',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.primary,
-                              fontWeight: FontWeight.w500,
-                            ),
-                      ),
-                    ),
-                  ],
+              ],
+              if (item.quantity != null) ...<Widget>[
+                const SizedBox(height: 2),
+                Text(
+                  l10n.qtyShort(item.quantity!),
+                  style: ref
+                      .localizedStyle(AgoraTokens.label115)
+                      .copyWith(color: muted),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildSummaryRow(BuildContext context, String label, double amount,
-      {bool isSecondary = false, bool isTotal = false}) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: isTotal ? FontWeight.bold : FontWeight.w500,
-                color: isSecondary
-                    ? Theme.of(context).colorScheme.secondary
-                    : Theme.of(context).colorScheme.onSurface,
-              ),
-        ),
-        Text(
-          '${amount.toStringAsFixed(2)} EGP',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: isTotal ? FontWeight.bold : FontWeight.w600,
-                color: isTotal
-                    ? Theme.of(context).colorScheme.primary
-                    : Theme.of(context).colorScheme.onSurface,
-              ),
-        ),
+        const SizedBox(width: AgoraTokens.s10),
+        _MoneyText(amount: item.subtotal),
       ],
     );
   }
+}
 
-  Widget _buildDebugInfo(BuildContext context, DeliveryModel deliveryModel) {
-    return CloudCard(
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.bug_report,
-                  color: Theme.of(context).colorScheme.error,
-                  size: 20,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'Debug Information',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            _buildInfoRow(context, 'Order Number', deliveryModel.orderNumber),
-            _buildInfoRow(context, 'Is Multi Product',
-                deliveryModel.isMultiProduct.toString()),
-            _buildInfoRow(
-                context, 'Items Count', '${deliveryModel.items?.length ?? 0}'),
-            _buildInfoRow(context, 'Total Price', '${deliveryModel.price}'),
-            _buildInfoRow(
-                context, 'Store IDs', deliveryModel.storeIds.join(', ')),
-            if (deliveryModel.items != null &&
-                deliveryModel.items!.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                'Items Details:',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-              ),
-              const SizedBox(height: 4),
-              ...deliveryModel.items!.asMap().entries.map((entry) {
-                final index = entry.key;
-                final item = entry.value;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Text(
-                    '${index + 1}. ${item.productName} - ${item.price} EGP (${item.storeName})',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                  ),
-                );
-              }),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
+/// "1,175 EGP" — Western digits, pinned LTR, in both languages.
+class _MoneyText extends ConsumerWidget {
+  final double amount;
+  final bool emphasis;
 
-  Widget _buildInfoRow(BuildContext context, String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+  const _MoneyText({required this.amount, this.emphasis = false});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    return Directionality(
+      textDirection: TextDirection.ltr,
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text(
-              '$label:',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w500,
-                    color: Theme.of(context).colorScheme.secondary,
-                  ),
-            ),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: <Widget>[
+          Text(
+            orderPriceNumerals(amount),
+            style: AgoraTokens.numerals(
+              emphasis ? AgoraTokens.title17 : AgoraTokens.title14,
+            ).copyWith(color: theme.colorScheme.onSurface),
           ),
-          Expanded(
-            child: Text(
-              value,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-            ),
+          const SizedBox(width: 3),
+          Text(
+            l10n.egp,
+            style: ref
+                .localizedStyle(AgoraTokens.label115)
+                .copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
         ],
       ),
     );
   }
+}
 
-  Color _getStatusColor(BuildContext context, String status) {
-    switch (status.toLowerCase()) {
-      case 'pending':
-        return Colors.orange;
-      case 'confirmed':
-        return Colors.blue;
-      case 'shipped':
-        return Colors.purple;
-      case 'delivered':
-        return Colors.green;
-      case 'cancelled':
-        return Colors.red;
-      default:
-        return Theme.of(context).colorScheme.secondary;
-    }
+/// Who the order is for, and where it goes.
+class _CustomerCard extends ConsumerWidget {
+  final Map<String, dynamic> row;
+  final OrderFulfilmentType type;
+
+  const _CustomerCard({required this.row, required this.type});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    final name = _text(row['customer_name']);
+    final phone = _text(row['customer_phone']);
+    final address = _text(row['delivery_address']);
+
+    final fields = <Widget>[
+      if (name.isNotEmpty) _Field(label: l10n.name, value: name),
+      if (phone.isNotEmpty)
+        _Field(label: l10n.phoneNumber, value: phone, numeric: true),
+      // A collection has no delivery address, and an empty row is not printed
+      // as a blank line.
+      if (address.isNotEmpty)
+        _Field(label: l10n.deliveryAddress, value: address),
+    ];
+    if (fields.isEmpty) return const SizedBox.shrink();
+
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            ref.eyebrow(
+              type == OrderFulfilmentType.pickup
+                  ? l10n.pickup
+                  : l10n.deliveryInformation,
+            ),
+            style: ref
+                .localizedStyle(AgoraTokens.eyebrow10)
+                .copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: AgoraTokens.s10),
+          ...fields,
+        ],
+      ),
+    );
   }
+}
 
-  IconData _getStatusIcon(String status) {
-    switch (status.toLowerCase()) {
-      case 'pending':
-        return Icons.schedule;
-      case 'confirmed':
-        return Icons.check_circle_outline;
-      case 'shipped':
-        return Icons.local_shipping;
-      case 'delivered':
-        return Icons.done_all;
-      case 'cancelled':
-        return Icons.cancel;
-      default:
-        return Icons.help_outline;
-    }
+/// The money, and what each figure actually is.
+///
+/// Two shapes, decided by whether the row records a `delivery_fee` at all:
+///   · recorded → goods, the fee, and the total the shopper paid;
+///   · not recorded → the goods subtotal alone, labelled as the goods and with
+///     a line saying carriage is not on this row. There is no "Total Amount"
+///     in that case, because this page cannot know one.
+///
+/// Both figures come from `ShopperOrder`, parsed once — the same object screen
+/// 2f shows the shopper. The store and the shopper cannot be looking at two
+/// different totals for one order, and the fee's "recorded" test (absent, null
+/// or the column's `DEFAULT 0` all mean *no fee*) is asked in one place.
+class _SummaryCard extends ConsumerWidget {
+  final Map<String, dynamic> row;
+
+  const _SummaryCard({required this.row});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    final shopperView = ShopperOrder.fromRow(row);
+    final goods = shopperView.totalPrice;
+    final fee = shopperView.deliveryFee;
+
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            ref.eyebrow(l10n.orderSummary),
+            style: ref
+                .localizedStyle(AgoraTokens.eyebrow10)
+                .copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: AgoraTokens.s10),
+          _MoneyRow(label: l10n.orderGoodsSubtotal, amount: goods),
+          if (fee != null) ...<Widget>[
+            const SizedBox(height: AgoraTokens.s10),
+            _MoneyRow(label: l10n.deliveryFee, amount: fee),
+            const SizedBox(height: AgoraTokens.s10),
+            Divider(
+              height: AgoraTokens.hairlineWidth,
+              thickness: AgoraTokens.hairlineWidth,
+              color: AgoraTokens.hairlineOn(context),
+            ),
+            const SizedBox(height: AgoraTokens.s10),
+            _MoneyRow(
+              label: l10n.totalAmount,
+              amount: shopperView.grandTotal,
+              emphasis: true,
+            ),
+          ] else ...<Widget>[
+            const SizedBox(height: AgoraTokens.s10),
+            Text(
+              l10n.orderGoodsOnlyNote,
+              style: ref
+                  .localizedStyle(AgoraTokens.footnote115)
+                  .copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ],
+        ],
+      ),
+    );
   }
+}
 
-  String _getStatusMessage(String status) {
-    switch (status.toLowerCase()) {
-      case 'pending':
-        return 'Your order is being processed';
-      case 'confirmed':
-        return 'Your order has been confirmed';
-      case 'shipped':
-        return 'Your order is on the way';
-      case 'delivered':
-        return 'Your order has been delivered';
-      case 'cancelled':
-        return 'Your order has been cancelled';
-      default:
-        return 'Order status unknown';
-    }
+class _MoneyRow extends ConsumerWidget {
+  final String label;
+  final double amount;
+  final bool emphasis;
+
+  const _MoneyRow({
+    required this.label,
+    required this.amount,
+    this.emphasis = false,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            label,
+            style: ref
+                .localizedStyle(
+                  emphasis ? AgoraTokens.title15 : AgoraTokens.body135,
+                )
+                .copyWith(
+                  color: emphasis
+                      ? theme.colorScheme.onSurface
+                      : theme.colorScheme.onSurfaceVariant,
+                ),
+          ),
+        ),
+        const SizedBox(width: AgoraTokens.s10),
+        _MoneyText(amount: amount, emphasis: emphasis),
+      ],
+    );
   }
 }

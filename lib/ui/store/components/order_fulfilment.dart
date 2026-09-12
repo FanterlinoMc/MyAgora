@@ -1,0 +1,630 @@
+// The fulfilment ladder a store owner can walk an order along.
+//
+// Shared by screen 3c's order queue and the store-facing `/OrderDetail` page so
+// the two surfaces cannot disagree about which step comes next, what the step
+// is called, or what the shopper is told when it is taken.
+//
+// HONESTY — what this file refuses to do:
+//   · It never invents a status. The vocabulary is exactly the one
+//     `orders.status` documents — pending · confirmed · preparing ·
+//     out_for_delivery · delivered · cancelled. The POS also writes `ready`
+//     and `completed`, and `orders.dart` falls back to `processing`; for any
+//     status outside the documented ladder this file offers **no** next step
+//     and the surface shows the stored status, read-only. Guessing the step
+//     after a word we did not write is exactly the mistake the house rule
+//     exists to stop.
+//   · It never offers `out_for_delivery` without positive evidence that the
+//     order is a delivery. `order_type` is read three ways rather than two:
+//     `'delivery'` is a delivery, `'in_store'`/`'pickup'` is a collection, and
+//     anything else — including the `''` a legacy row carries — is
+//     *unrecorded*. An unrecorded order gets the ladder both kinds share and
+//     the neutral "Delivered" wording; a pickup order is never offered a van.
+//   · It never shows a control that cannot write. Every surface gates the
+//     ladder on the signed-in account owning the order's store, because
+//     `orders_user_access` is `FOR ALL` over `user_id OR store owner` — a
+//     shopper reaching this page from the status notification could otherwise
+//     mark their own order delivered.
+//   · It owns no money. Both surfaces read the goods, the fee and the grand
+//     total off `ShopperOrder` — the same object screen 2f shows the shopper —
+//     so the store and the shopper cannot be looking at two different totals
+//     for one order, and "was a fee recorded?" is asked in exactly one place.
+//
+// The ladder is deliberately one step at a time. Each rung is a real event a
+// human observed; a menu that let an owner jump from "confirmed" to
+// "delivered" would be a menu for backfilling a story rather than reporting
+// one.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../Widgets/design_tokens.dart';
+import '../../../helpers/localization_helper.dart';
+import '../../../helpers/streams_providers.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../../providers/notification_provider.dart';
+import '../../../providers/repository_providers.dart';
+import '../../pages/User/orders_sections.dart' show orderStatusLabel;
+import 'dashboard_data.dart' show dashboardOrdersProvider;
+
+/// The statuses this file knows how to advance, spelled out rather than
+/// interpolated so a grep for any one of them finds its every use.
+const String orderStatusPending = 'pending';
+const String orderStatusConfirmed = 'confirmed';
+const String orderStatusPreparing = 'preparing';
+const String orderStatusOutForDelivery = 'out_for_delivery';
+const String orderStatusDelivered = 'delivered';
+const String orderStatusCancelled = 'cancelled';
+
+/// How the order reaches the shopper, as the row actually records it.
+///
+/// [unrecorded] is a real third case, not a tidy default: the checkout RPCs
+/// write `'delivery'` or `'in_store'`, but legacy rows carry `''` and the POS
+/// vocabulary is its own. Collapsing it into either of the other two would
+/// either offer a van to a collection or deny one to a delivery.
+enum OrderFulfilmentType { delivery, pickup, unrecorded }
+
+/// Reads [OrderFulfilmentType] off a raw `orders` row.
+OrderFulfilmentType orderFulfilmentTypeOf(Map<String, dynamic> row) {
+  final type = (row['order_type'] ?? '').toString().trim().toLowerCase();
+  if (type == 'delivery') return OrderFulfilmentType.delivery;
+  if (type == 'in_store' || type == 'pickup') return OrderFulfilmentType.pickup;
+  return OrderFulfilmentType.unrecorded;
+}
+
+/// The one step this order can take next, or `null` when there is none.
+///
+/// `shipped` is accepted as an alias for `out_for_delivery` for the same
+/// reason `orders_data.dart` accepts it — some rows carry it — but nothing
+/// here ever writes it.
+String? storeOrderNextStatus(String status, OrderFulfilmentType type) {
+  switch (status) {
+    case orderStatusPending:
+    case '':
+      return orderStatusConfirmed;
+    case orderStatusConfirmed:
+      return orderStatusPreparing;
+    case orderStatusPreparing:
+      return type == OrderFulfilmentType.delivery
+          ? orderStatusOutForDelivery
+          : orderStatusDelivered;
+    case orderStatusOutForDelivery:
+    case 'shipped':
+      return orderStatusDelivered;
+    default:
+      // delivered · completed · cancelled · refunded · returned, and every
+      // status this file did not write. No guess is offered.
+      return null;
+  }
+}
+
+/// True when the order can still be called off — anything before the goods
+/// have reached the shopper. A delivery that fails on the doorstep is a real
+/// event, so `out_for_delivery` is included.
+bool storeOrderCanCancel(String status) {
+  switch (status) {
+    case orderStatusPending:
+    case '':
+    case orderStatusConfirmed:
+    case orderStatusPreparing:
+    case orderStatusOutForDelivery:
+    case 'shipped':
+      return true;
+    default:
+      return false;
+  }
+}
+
+/// Every status the owner may write from [status], advance first, cancel last.
+List<String> storeOrderTransitions(String status, OrderFulfilmentType type) {
+  final next = storeOrderNextStatus(status, type);
+  return <String>[
+    if (next != null) next,
+    if (storeOrderCanCancel(status)) orderStatusCancelled,
+  ];
+}
+
+/// The status as the *store* reads it.
+///
+/// Delegates to screen 2f's `orderStatusLabel` — one vocabulary, one owner —
+/// and overrides it in the single place the shopper's wording is wrong for a
+/// collection: a pickup order that reached `delivered` was collected, not
+/// delivered. `ordersStagePickedUp` is the word 2f's own pickup track uses.
+String storeOrderStatusLabel(
+  AppLocalizations l10n,
+  String status,
+  OrderFulfilmentType type,
+) {
+  if (type == OrderFulfilmentType.pickup &&
+      (status == orderStatusDelivered || status == 'completed')) {
+    return l10n.ordersStagePickedUp;
+  }
+  return orderStatusLabel(l10n, status);
+}
+
+/// What the button that writes [status] says.
+String storeOrderActionLabel(
+  AppLocalizations l10n,
+  String status,
+  OrderFulfilmentType type,
+) {
+  switch (status) {
+    case orderStatusConfirmed:
+      return l10n.storeOrderMarkConfirmed;
+    case orderStatusPreparing:
+      return l10n.storeOrderMarkPreparing;
+    case orderStatusOutForDelivery:
+      return l10n.storeOrderMarkOutForDelivery;
+    case orderStatusDelivered:
+      return type == OrderFulfilmentType.pickup
+          ? l10n.storeOrderMarkCollected
+          : l10n.storeOrderMarkDelivered;
+    case orderStatusCancelled:
+      return l10n.storeOrderCancelAction;
+    default:
+      return storeOrderStatusLabel(l10n, status, type);
+  }
+}
+
+// ── Writing the change ──────────────────────────────────────────────────────
+
+/// Everything the ladder needs about one order, pulled off the raw row once.
+class StoreOrderTarget {
+  final String orderId;
+  final String storeId;
+
+  /// `orders.user_id` — the shopper to notify. `''` when the row has none, and
+  /// the notification is then skipped rather than sent to nobody.
+  final String customerId;
+
+  /// `order_number` verbatim, which is what the notification quotes back.
+  final String reference;
+
+  final String status;
+  final OrderFulfilmentType type;
+
+  const StoreOrderTarget({
+    required this.orderId,
+    required this.storeId,
+    required this.customerId,
+    required this.reference,
+    required this.status,
+    required this.type,
+  });
+
+  factory StoreOrderTarget.fromRow(Map<String, dynamic> row) {
+    String field(String key) => (row[key] ?? '').toString().trim();
+    return StoreOrderTarget(
+      orderId: field('id'),
+      storeId: field('store_id'),
+      customerId: field('user_id'),
+      reference: field('order_number'),
+      status: (row['status'] ?? row['orderStatus'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase(),
+      type: orderFulfilmentTypeOf(row),
+    );
+  }
+
+  List<String> get transitions => storeOrderTransitions(status, type);
+}
+
+/// Writes [status] onto the order, refreshes what reads it, and tells the
+/// shopper.
+///
+/// The write goes through `OrderRepository.setOrderStatus`, which prefers the
+/// `marketplace_set_order_status` RPC and falls back to a direct update when
+/// that function is not deployed — so this works whether or not the migration
+/// has been applied.
+///
+/// The notification is deliberately *after* the invalidations and inside its
+/// own guard: `marketplace_create_notification` permits a store owner to write
+/// an `orderstatusupdate` row for the order's own customer, but a failure
+/// there must not be reported as a failed status change or leave the queue
+/// showing the old word.
+///
+/// Returns true when the status was written.
+Future<bool> applyStoreOrderStatus({
+  required BuildContext context,
+  required WidgetRef ref,
+  required StoreOrderTarget target,
+  required String status,
+}) async {
+  if (target.orderId.isEmpty) return false;
+
+  final l10n = AppLocalizations.of(context)!;
+  final messenger = ScaffoldMessenger.of(context);
+
+  if (status == orderStatusCancelled) {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => const _CancelOrderDialog(),
+    );
+    if (confirmed != true) return false;
+  }
+
+  try {
+    final result = await ref.read(orderRepositoryProvider).setOrderStatus(
+          orderId: target.orderId,
+          status: status,
+        );
+    if (!result.success) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.storeOrderStatusFailed)),
+      );
+      return false;
+    }
+  } catch (_) {
+    messenger.showSnackBar(
+      SnackBar(content: Text(l10n.storeOrderStatusFailed)),
+    );
+    return false;
+  }
+
+  // The store queue is a realtime stream and the shopper's list is another, so
+  // both normally carry the new status by themselves; invalidating covers a
+  // session whose realtime channel has dropped. `orderDetailProvider` is a
+  // one-shot future and has no choice but to be told.
+  if (target.storeId.isNotEmpty) {
+    ref.invalidate(dashboardOrdersProvider(target.storeId));
+  }
+  ref.invalidate(orderDetailProvider(target.orderId));
+  ref.invalidate(getStoreOrders);
+
+  messenger.showSnackBar(
+    SnackBar(content: Text(l10n.storeOrderStatusUpdated)),
+  );
+
+  if (target.customerId.isNotEmpty) {
+    try {
+      await ref
+          .read(notificationActionsProvider)
+          .sendOrderStatusUpdateNotification(
+            customerId: target.customerId,
+            // Legacy rows carry no `order_number`; the id is then the only
+            // handle the notification can quote, and an empty one would read
+            // as "Order  update".
+            orderNumber:
+                target.reference.isNotEmpty ? target.reference : target.orderId,
+            status: status,
+            orderId: target.orderId,
+          );
+    } catch (_) {
+      // The status is already written and already on screen. A notification
+      // that did not land is not a reason to tell the owner their order did
+      // not move.
+    }
+  }
+
+  return true;
+}
+
+/// Cancelling is the one step with no way back, so it asks first.
+class _CancelOrderDialog extends ConsumerWidget {
+  const _CancelOrderDialog();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    return AlertDialog(
+      title: Text(
+        l10n.storeOrderCancelTitle,
+        style: ref
+            .localizedStyle(AgoraTokens.title17)
+            .copyWith(color: theme.colorScheme.onSurface),
+      ),
+      content: Text(
+        l10n.storeOrderCancelBody,
+        style: ref
+            .localizedStyle(AgoraTokens.body135)
+            .copyWith(color: theme.colorScheme.onSurfaceVariant),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(
+            l10n.storeOrderKeepOrder,
+            style: ref.localizedStyle(AgoraTokens.label125),
+          ),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+          child: Text(
+            l10n.storeOrderCancelAction,
+            style: ref.localizedStyle(AgoraTokens.label125),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── The two controls ────────────────────────────────────────────────────────
+
+/// Screen 3c's trailing control: the order's real status, and — when the
+/// signed-in owner can move it — a menu of the steps it can take.
+///
+/// Deliberately the *same* widget slot the read-only pill occupied, not a
+/// fourth child in the row. The 3c panel is 436 wide less 2×18 padding, and
+/// the text column already lives on what the amount and this control leave it;
+/// adding a control would overflow the row in Arabic at a raised text scale.
+class StoreOrderStatusPill extends ConsumerStatefulWidget {
+  final StoreOrderTarget target;
+
+  /// False when the signed-in account does not own this order's store. The
+  /// pill is then exactly what it was before the ladder existed.
+  final bool canManage;
+
+  const StoreOrderStatusPill({
+    super.key,
+    required this.target,
+    required this.canManage,
+  });
+
+  @override
+  ConsumerState<StoreOrderStatusPill> createState() =>
+      _StoreOrderStatusPillState();
+}
+
+class _StoreOrderStatusPillState extends ConsumerState<StoreOrderStatusPill> {
+  bool _busy = false;
+
+  Future<void> _apply(String status) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await applyStoreOrderStatus(
+        context: context,
+        ref: ref,
+        target: widget.target,
+        status: status,
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final target = widget.target;
+    final transitions =
+        widget.canManage ? target.transitions : const <String>[];
+
+    final pill = Container(
+      padding: const EdgeInsetsDirectional.symmetric(
+        vertical: AgoraTokens.statusPillPadV,
+        horizontal: AgoraTokens.statusPillPadH,
+      ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(AgoraTokens.pill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Flexible(
+            child: Text(
+              storeOrderStatusLabel(l10n, target.status, target.type),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ref
+                  .localizedStyle(AgoraTokens.title115)
+                  .copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ),
+          if (transitions.isNotEmpty) ...<Widget>[
+            const SizedBox(width: 2),
+            Icon(
+              Icons.expand_more_rounded,
+              size: AgoraTokens.icon13,
+              color: theme.colorScheme.onSurfaceVariant
+                  .withOpacity(_busy ? 0.4 : 1),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    if (transitions.isEmpty) return pill;
+
+    return PopupMenuButton<String>(
+      enabled: !_busy,
+      tooltip: l10n.storeOrderUpdateStatus,
+      padding: EdgeInsets.zero,
+      position: PopupMenuPosition.under,
+      onSelected: _apply,
+      itemBuilder: (menuContext) => <PopupMenuEntry<String>>[
+        for (final status in transitions)
+          PopupMenuItem<String>(
+            value: status,
+            child: Text(
+              storeOrderActionLabel(l10n, status, target.type),
+              style: ref.localizedStyle(AgoraTokens.body135).copyWith(
+                    color: status == orderStatusCancelled
+                        ? theme.colorScheme.error
+                        : theme.colorScheme.onSurface,
+                  ),
+            ),
+          ),
+      ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+        child: Center(widthFactor: 1, child: pill),
+      ),
+    );
+  }
+}
+
+/// The `/OrderDetail` composition: the order's real status, and under it the
+/// steps the owner can take, as buttons rather than a menu — this page has the
+/// width for them and they are the reason the page exists.
+///
+/// A `Wrap` rather than a `Row`: at 320 with Arabic at a raised text scale
+/// "Mark as out for delivery" and "Cancel order" do not sit side by side, and
+/// they drop onto separate lines instead of overflowing.
+class StoreOrderLadder extends ConsumerStatefulWidget {
+  final StoreOrderTarget target;
+  final bool canManage;
+
+  const StoreOrderLadder({
+    super.key,
+    required this.target,
+    required this.canManage,
+  });
+
+  @override
+  ConsumerState<StoreOrderLadder> createState() => _StoreOrderLadderState();
+}
+
+class _StoreOrderLadderState extends ConsumerState<StoreOrderLadder> {
+  bool _busy = false;
+
+  Future<void> _apply(String status) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await applyStoreOrderStatus(
+        context: context,
+        ref: ref,
+        target: widget.target,
+        status: status,
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final target = widget.target;
+    final transitions =
+        widget.canManage ? target.transitions : const <String>[];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                l10n.orderStatus,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: ref
+                    .localizedStyle(AgoraTokens.eyebrow10)
+                    .copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ),
+            const SizedBox(width: AgoraTokens.s10),
+            Flexible(
+              child: Container(
+                padding: const EdgeInsetsDirectional.symmetric(
+                  vertical: AgoraTokens.statusPillPadV,
+                  horizontal: AgoraTokens.statusPillPadH,
+                ),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(AgoraTokens.pill),
+                ),
+                child: Text(
+                  storeOrderStatusLabel(l10n, target.status, target.type),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: ref
+                      .localizedStyle(AgoraTokens.title115)
+                      .copyWith(color: theme.colorScheme.onSurface),
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (widget.canManage) ...<Widget>[
+          const SizedBox(height: AgoraTokens.s14),
+          if (transitions.isEmpty)
+            Text(
+              l10n.storeOrderNoNextStep,
+              style: ref
+                  .localizedStyle(AgoraTokens.footnote115)
+                  .copyWith(color: theme.colorScheme.onSurfaceVariant),
+            )
+          else
+            Wrap(
+              spacing: AgoraTokens.s10,
+              runSpacing: AgoraTokens.s10,
+              children: <Widget>[
+                for (final status in transitions)
+                  _LadderButton(
+                    label: storeOrderActionLabel(l10n, status, target.type),
+                    destructive: status == orderStatusCancelled,
+                    onPressed: _busy ? null : () => _apply(status),
+                  ),
+              ],
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// One rung. The advance is the accent-filled pill — navy content on accent,
+/// the rule every filled accent surface in this redesign follows — and cancel
+/// is an outline in the error role, so the destructive step never wears the
+/// brand.
+class _LadderButton extends ConsumerWidget {
+  final String label;
+  final bool destructive;
+  final VoidCallback? onPressed;
+
+  const _LadderButton({
+    required this.label,
+    required this.destructive,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final style = ref.localizedStyle(AgoraTokens.label125);
+
+    if (destructive) {
+      return OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: theme.colorScheme.error,
+          minimumSize: const Size(0, AgoraTokens.secondaryButtonMin),
+          side: BorderSide(color: theme.colorScheme.error.withOpacity(0.6)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AgoraTokens.r9),
+          ),
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
+        ),
+        child: Text(label,
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+      );
+    }
+
+    return FilledButton(
+      onPressed: onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: AgoraTokens.accent,
+        foregroundColor: AgoraTokens.onAccent,
+        minimumSize: const Size(0, AgoraTokens.secondaryButtonMin),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AgoraTokens.r9),
+        ),
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 16),
+      ),
+      child: Text(label,
+          maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+    );
+  }
+}

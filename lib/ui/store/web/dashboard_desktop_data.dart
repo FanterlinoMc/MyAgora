@@ -15,6 +15,7 @@ import '../../../providers/realtime_ranking_providers.dart';
 import '../../pages/StoerViews/components/store_profile_data.dart';
 import '../../pages/User/orders_data.dart';
 import '../components/dashboard_data.dart';
+import '../components/order_fulfilment.dart';
 
 /// How many stores sit on the board a rank was read from, or null while that
 /// board has not answered.
@@ -77,17 +78,41 @@ class DashboardQueueOrder {
   /// `'delivery'` or `'in_store'`, so the only reliable question is whether
   /// the order is a delivery; anything else is collected in store. The same
   /// test the store's own `orders.dart` makes.
+  ///
+  /// This is the *label's* question, and it treats an unrecorded `order_type`
+  /// as a delivery because that is what the row's `delivery_address` implies
+  /// and what this queue has always said. The fulfilment *ladder* asks a
+  /// stricter question — [StoreOrderTarget.type] — which has a third answer
+  /// for an unrecorded type, so no order is ever offered "out for delivery"
+  /// without positive evidence that it is one.
   final bool isDelivery;
 
-  const DashboardQueueOrder({required this.order, required this.isDelivery});
+  /// Everything the fulfilment ladder needs, read off the same row.
+  final StoreOrderTarget target;
+
+  const DashboardQueueOrder({
+    required this.order,
+    required this.isDelivery,
+    required this.target,
+  });
 
   factory DashboardQueueOrder.fromRow(Map<String, dynamic> row) {
     final type = (row['order_type'] ?? '').toString().trim().toLowerCase();
     return DashboardQueueOrder(
       order: ShopperOrder.fromRow(row),
       isDelivery: type.isEmpty || type == 'delivery',
+      target: StoreOrderTarget.fromRow(row),
     );
   }
+
+  /// The carriage this row records, or null when it records none — delegated
+  /// to `ShopperOrder` rather than re-derived, so the figure the store reads
+  /// and the figure the shopper reads come out of one parser.
+  double? get deliveryFee => order.deliveryFee;
+
+  /// What the shopper actually pays. Equal to the goods when no fee was
+  /// recorded, which is why the caption under the figure has to say which.
+  double get grandTotal => order.grandTotal;
 
   /// True when this order is waiting on the store to accept it.
   ///

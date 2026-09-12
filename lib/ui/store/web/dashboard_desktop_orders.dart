@@ -3,21 +3,32 @@
 //
 // HONESTY:
 //   · Accept is real and it is rare. It writes `status = 'confirmed'` through
-//     `OrderRepository.updateOrderStatus`, which the `orders_user_access` RLS
+//     `OrderRepository.setOrderStatus`, which the `orders_user_access` RLS
 //     policy (FOR ALL, store owner) permits. But both checkout RPCs insert a
 //     row as `pending` and move it to `confirmed` inside the same transaction,
 //     so a marketplace order is already accepted by the time the owner sees
 //     it. The button is drawn only on a row still `pending` — which is exactly
-//     when there is something to accept — and every other open row shows its
+//     when there is something to accept — and every other open row carries its
 //     real status instead. A queue of three Accept buttons, as drawn, would be
 //     three buttons for orders the platform had already accepted.
-//   · The amount is `orders.total_price`, which checkout writes as the goods
-//     alone — there is no delivery-fee column. It is labelled "goods only",
-//     never as what the shopper paid.
+//   · Every other open row's status pill is now the fulfilment ladder's
+//     trigger: preparing, out for delivery (deliveries only), delivered, and
+//     cancel. It is the *same* slot the read-only pill occupied — a fourth
+//     child in this row would overflow it in Arabic at a raised text scale —
+//     and the ladder itself lives in `components/order_fulfilment.dart`, which
+//     the `/OrderDetail` page shares, so the two cannot disagree.
+//   · The amount is the goods (`orders.total_price`, which checkout writes as
+//     `SUM(price × quantity)`) plus whatever `delivery_fee` the row actually
+//     records. When nothing was recorded the figure is the goods and the line
+//     under it says "goods only"; when a fee was, the figure is what the
+//     shopper paid and the line says so. A fee of zero is never invented.
 //   · "Delivery to Maadi" is the order type and `delivery_address` verbatim;
 //     nothing parses a district out of free text. `order_type` is read as
-//     delivery-or-not, because checkout writes `'in_store'` and 2f's parser
-//     tests for `'pickup'`, which nothing writes.
+//     delivery-or-not for that *label*, because checkout writes `'in_store'`
+//     and 2f's parser tests for `'pickup'`, which nothing writes. The ladder
+//     reads it more strictly — `orderFulfilmentTypeOf` has a third answer for
+//     an unrecorded type — so an order can be labelled Delivery here and still
+//     never be offered "out for delivery".
 //   · The newest review is the review with the latest `createdAt`, not the
 //     first row of an unsorted stream.
 
@@ -29,12 +40,10 @@ import '../../../Models/review.dart';
 import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../l10n/app_localizations.dart';
-import '../../../providers/repository_providers.dart';
 import '../../../providers/review_providers.dart';
 import '../../pages/StoerViews/components/store_profile_data.dart';
 import '../../pages/User/orders_data.dart';
-import '../../pages/User/orders_sections.dart' show orderStatusLabel;
-import '../components/dashboard_data.dart';
+import '../components/order_fulfilment.dart';
 import 'dashboard_desktop_data.dart';
 
 /// Spec 3c: "row 14 pad" — vertical, on top of the hairline between rows.
@@ -293,13 +302,20 @@ class _OrderRow extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: AgoraTokens.s10),
-              _Amount(total: order.totalPrice),
+              _Amount(total: row.grandTotal, fee: row.deliveryFee),
               const SizedBox(width: AgoraTokens.s10),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: _trailingMaxWidth),
+                // `storeId` is the signed-in owner's own store — the desktop
+                // page resolves it from `dashboardStoreProvider` and this
+                // queue only ever holds that store's rows — so an empty id is
+                // the one case where nothing here may be written.
                 child: row.awaitsAcceptance
-                    ? _AcceptButton(storeId: storeId, orderId: order.id)
-                    : _StatusPill(label: orderStatusLabel(l10n, order.status)),
+                    ? _AcceptButton(target: row.target)
+                    : StoreOrderStatusPill(
+                        target: row.target,
+                        canManage: storeId.isNotEmpty,
+                      ),
               ),
             ],
           ),
@@ -309,14 +325,25 @@ class _OrderRow extends ConsumerWidget {
   }
 }
 
-/// "1,175 EGP" over "goods only".
+/// "1,175 EGP" over what the figure is.
+///
+/// The caption is the honest half of this tile:
+///   · no fee recorded  → the figure is the goods alone, and it says
+///                        "goods only" exactly as it always has;
+///   · a fee recorded   → the figure is what the shopper paid, and it says
+///                        "incl. delivery".
+///
+/// "Recorded" is `ShopperOrder.deliveryFee`'s question, not a second one: the
+/// column is `NOT NULL DEFAULT 0`, so a zero is the default speaking and reads
+/// here as no fee at all — which is also the truth for a collection.
 ///
 /// The pair is pinned LTR while its position follows the locale, as on 2f's
 /// price line: a number and its currency read digits-first in both languages.
 class _Amount extends ConsumerWidget {
   final double total;
+  final double? fee;
 
-  const _Amount({required this.total});
+  const _Amount({required this.total, required this.fee});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -359,7 +386,7 @@ class _Amount extends ConsumerWidget {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: _trailingMaxWidth),
           child: Text(
-            l10n.dashboardGoodsOnly,
+            fee == null ? l10n.dashboardGoodsOnly : l10n.dashboardInclDelivery,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: ref
@@ -372,47 +399,15 @@ class _Amount extends ConsumerWidget {
   }
 }
 
-/// An open order's real status, where there is nothing to accept.
-class _StatusPill extends ConsumerWidget {
-  final String label;
-
-  const _StatusPill({required this.label});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-
-    return Container(
-      padding: const EdgeInsetsDirectional.symmetric(
-        vertical: AgoraTokens.statusPillPadV,
-        horizontal: AgoraTokens.statusPillPadH,
-      ),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(AgoraTokens.pill),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: ref
-            .localizedStyle(AgoraTokens.title115)
-            .copyWith(color: theme.colorScheme.onSurfaceVariant),
-      ),
-    );
-  }
-}
-
 /// Accept — "7×12 r9", accent-filled with navy content.
 ///
 /// The painted pill is the spec's size; the hit area around it is
 /// [AgoraTokens.minTarget] tall, the arrangement `iconButton30` documents for
 /// 1c's add-to-cart control.
 class _AcceptButton extends ConsumerStatefulWidget {
-  final String storeId;
-  final String orderId;
+  final StoreOrderTarget target;
 
-  const _AcceptButton({required this.storeId, required this.orderId});
+  const _AcceptButton({required this.target});
 
   @override
   ConsumerState<_AcceptButton> createState() => _AcceptButtonState();
@@ -421,23 +416,19 @@ class _AcceptButton extends ConsumerStatefulWidget {
 class _AcceptButtonState extends ConsumerState<_AcceptButton> {
   bool _busy = false;
 
+  /// Accept is the first rung of the same ladder every other row now offers,
+  /// written through the same path — one writer, one set of invalidations, one
+  /// notification to the shopper — rather than a second update of its own.
   Future<void> _accept() async {
-    if (_busy || widget.orderId.isEmpty) return;
-    final l10n = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
+    if (_busy || widget.target.orderId.isEmpty) return;
 
     setState(() => _busy = true);
     try {
-      await ref.read(orderRepositoryProvider).updateOrderStatus(
-            orderId: widget.orderId,
-            newStatus: dashboardAcceptedStatus,
-          );
-      // The realtime stream will carry the new status; invalidating as well
-      // covers a session whose realtime channel has dropped.
-      ref.invalidate(dashboardOrdersProvider(widget.storeId));
-    } catch (_) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.dashboardAcceptFailed)),
+      await applyStoreOrderStatus(
+        context: context,
+        ref: ref,
+        target: widget.target,
+        status: dashboardAcceptedStatus,
       );
     } finally {
       if (mounted) setState(() => _busy = false);
