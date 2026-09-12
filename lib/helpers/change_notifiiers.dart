@@ -5,7 +5,6 @@ import 'package:uuid/uuid.dart';
 
 // Note: Firebase imports removed - use Supabase services instead
 import '../providers/cache_provider.dart';
-import '../providers/checkout_provider.dart';
 import '../providers/deep_link.dart';
 import '../providers/delivery_fee.dart';
 import '../providers/order.dart';
@@ -16,8 +15,6 @@ import '../providers/messages_pro.dart';
 import '../services/marketplace/operation_result.dart';
 import '../services/supabase/supabase_client.dart';
 import '../services/supabase/database/repositories/user_repository.dart';
-
-final checkoutProvider = ChangeNotifierProvider((ref) => CheckoutProvider());
 
 final sendMessageNotifer = Provider((ref) => ref.read(messagesProvider));
 
@@ -205,7 +202,6 @@ final getDelivery = Provider((ref) => DeliveryManager(ref));
 
 final likeProvider = Provider((ref) => ref.watch(likeRepositoryProvider));
 
-// favoritesProvider moved to lib/providers/favorites_provider.dart
 
 /// The one [DeliveryFeeNotifier] in the app — an alias for
 /// `deliveryFeeProvider`, not a second provider.

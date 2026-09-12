@@ -291,67 +291,6 @@ class EmptyStates {
     );
   }
 
-  /// Empty favorites
-  static Widget emptyFavorites(BuildContext context) {
-    final theme = Theme.of(context);
-    final localizations = AppLocalizations.of(context)!;
-
-    return Center(
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(32.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 96,
-                height: 96,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.error.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.favorite_border_rounded,
-                  size: 56,
-                  color: theme.colorScheme.error.withOpacity(0.6),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                localizations.noFavoritesYet,
-                textAlign: TextAlign.center,
-                style: headingMedium.copyWith(
-                  color: theme.colorScheme.onSurface,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                localizations.saveItemsYouLove,
-                textAlign: TextAlign.center,
-                style: bodyMedium.copyWith(
-                  color: theme.colorScheme.onSurface.withOpacity(0.7),
-                ),
-              ),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () => context.go('/'),
-                  icon: const Icon(Icons.explore_outlined),
-                  label: Text(localizations.exploreProducts),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   /// No notifications
   static Widget noNotifications(BuildContext context) {
     final theme = Theme.of(context);
