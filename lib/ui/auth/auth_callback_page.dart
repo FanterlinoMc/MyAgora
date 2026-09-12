@@ -1,11 +1,42 @@
+// DIRECTION CONTRACT — completing sign-in (no spec screen; extends 2i/4h)
+//
+// THESIS: This is the moment between the sign-in screen and the role chooser,
+//   and it used to be the one place in onboarding that looked like a different
+//   product: a bare `Scaffold`, a default `CircularProgressIndicator` and
+//   `Theme.of(context).textTheme`. It now sits in the same frame as the two
+//   screens on either side of it (`features/onboarding/onboarding_scaffold.dart`
+//   — 2i mobile, 4h desktop), so signing in reads as one unbroken flow rather
+//   than a flash of the Material default between two designed pages.
+//
+// WHAT CHANGED AND WHAT DID NOT: only the presentation. The 12-second timeout,
+//   every one of the four error messages and the order they are chosen in, the
+//   `auth_callback_timeout` / `auth_callback_ready` log lines, the retry that
+//   invalidates the profile when there *is* a session and routes to
+//   `/SignInPage` when there is not, `_targetLocationFor`,
+//   `_callbackErrorMessage` reading both the query and the fragment, and
+//   `PopScope(canPop: false)` are unchanged. The router owns the redirect off
+//   this page and still does.
+//
+// NO STEP RAIL: 2i calls itself "Step 1 of 2" and is the screen *after* this
+//   one, so numbering this moment as a step would mean renumbering 2i. The
+//   progress here is a bar with no end, which is the honest shape: nobody
+//   knows how long Google and the profile read will take.
+//
+// WIDTHS: all of them belong to the frame — 4h's split at 1008 and above,
+//   4h's stacked band from 900 to 1007, 2i below 899. Nothing on this page has
+//   a fixed height, and the two lines of type wrap, so Arabic at a raised text
+//   scale runs longer instead of overflowing.
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../Widgets/design_tokens.dart';
+import '../../features/onboarding/onboarding_scaffold.dart';
 import '../../helpers/app_logger.dart';
-import '../../l10n/app_localizations.dart';
+import '../../helpers/localization_helper.dart';
 import '../../providers/auth_user_state.dart';
 import '../../providers/onboarding_providers.dart';
 import '../../providers/supabase_auth_providers.dart';
@@ -42,7 +73,6 @@ class _AuthCallbackPageState extends ConsumerState<AuthCallbackPage> {
 
   @override
   Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
     final onboarding = ref.watch(onboardingStateProvider);
     final authUserState = ref.watch(authUserStateProvider);
     final user = ref.watch(supabaseUserStreamProvider).value;
@@ -59,13 +89,22 @@ class _AuthCallbackPageState extends ConsumerState<AuthCallbackPage> {
         onboarding == AppOnboardingStep.error ||
         (_timedOut && user == null);
 
-    final errorMessage = callbackError != null
-        ? l.authErrorMessage(callbackError)
-        : (profileError != null
-            ? l.signedInButCouldNotLoadSavedAccountDataYet
-            : (onboarding == AppOnboardingStep.error
-                ? l.couldNotFinishLoadingYourAccountAfterGoogleSignIn
-                : l.googleSignInDidNotFinishInTimePleaseTryAgain));
+    // The same four messages in the same order of precedence as before. Read
+    // through `ref.l` rather than `AppLocalizations.of(context)` so the page
+    // follows the language the onboarding frame's EN/ع toggle writes.
+    final String errorMessage;
+    if (callbackError != null) {
+      final String reason = callbackError;
+      errorMessage = ref.l((l) => l.authErrorMessage(reason));
+    } else if (profileError != null) {
+      errorMessage = ref.l((l) => l.signedInButCouldNotLoadSavedAccountDataYet);
+    } else if (onboarding == AppOnboardingStep.error) {
+      errorMessage =
+          ref.l((l) => l.couldNotFinishLoadingYourAccountAfterGoogleSignIn);
+    } else {
+      errorMessage =
+          ref.l((l) => l.googleSignInDidNotFinishInTimePleaseTryAgain);
+    }
 
     if (!shouldShowError &&
         user != null &&
@@ -77,42 +116,46 @@ class _AuthCallbackPageState extends ConsumerState<AuthCallbackPage> {
       );
     }
 
+    // Refusing the pop is the whole point of this page: the router is mid-way
+    // through resolving where the session belongs, and a back gesture here
+    // lands on a half-resolved state.
     return PopScope(
       canPop: false,
-      child: Scaffold(
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: shouldShowError
-                  ? _AuthCallbackError(
-                      message: errorMessage,
-                      onRetry: () {
-                        if (user != null) {
-                          ref.invalidate(authUserProfileProvider(user.id));
-                          ref.invalidate(authUserStateProvider);
-                          setState(() {
-                            _timedOut = false;
-                            _loggedResolvedState = false;
-                          });
-                          return;
-                        }
-                        context.go('/SignInPage');
-                      },
-                    )
-                  : _AuthCallbackLoading(
-                      message: waitingForSession
-                          ? l.signingYouIn
-                          : waitingForOnboarding
-                              ? l.finishingYourAccountSetup
-                              : l.preparingYourAccount,
-                    ),
+      child: shouldShowError
+          ? OnboardingScaffold(
+              title: ref.l((l) => l.signInCouldNotBeCompleted),
+              footer: _RetryAction(onRetry: () => _retry(user?.id)),
+              child: _CallbackNotice(
+                icon: Icons.error_outline_rounded,
+                message: errorMessage,
+              ),
+            )
+          : OnboardingScaffold(
+              title: waitingForSession
+                  ? ref.l((l) => l.signingYouIn)
+                  : waitingForOnboarding
+                      ? ref.l((l) => l.finishingYourAccountSetup)
+                      : ref.l((l) => l.preparingYourAccount),
+              subtitle:
+                  ref.l((l) => l.pleaseWaitWhileWeConfirmYourGoogleSession),
+              child: const _CallbackProgress(),
             ),
-          ),
-        ),
-      ),
     );
+  }
+
+  /// Preserved verbatim: with a session, re-read the profile in place; without
+  /// one, start again at the sign-in screen.
+  void _retry(String? userId) {
+    if (userId != null) {
+      ref.invalidate(authUserProfileProvider(userId));
+      ref.invalidate(authUserStateProvider);
+      setState(() {
+        _timedOut = false;
+        _loggedResolvedState = false;
+      });
+      return;
+    }
+    context.go('/SignInPage');
   }
 
   String _targetLocationFor(AppOnboardingStep onboarding) {
@@ -153,74 +196,110 @@ class _AuthCallbackPageState extends ConsumerState<AuthCallbackPage> {
   }
 }
 
-class _AuthCallbackLoading extends StatelessWidget {
-  final String message;
-
-  const _AuthCallbackLoading({required this.message});
+/// A bar with no end.
+///
+/// Drawn at the step rail's height and radius (5px, r3) so the two read as one
+/// system, and deliberately *not* at its width: the rail is a 100/120 caption
+/// above a headline, and this bar is the screen's whole content, so it spans
+/// the form column — 380 on a 424 phone, 460 on the desktop split. It is
+/// indeterminate because nothing on this page can honestly say how far along
+/// Google and the profile read are.
+class _CallbackProgress extends StatelessWidget {
+  const _CallbackProgress();
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const CircularProgressIndicator(),
-        const SizedBox(height: 20),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleMedium,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AgoraTokens.r3),
+      child: const SizedBox(
+        height: AgoraTokens.bar5,
+        width: double.infinity,
+        child: LinearProgressIndicator(
+          backgroundColor: AgoraTokens.hairlineStrong,
+          valueColor: AlwaysStoppedAnimation<Color>(AgoraTokens.accent),
         ),
-        const SizedBox(height: 8),
-        Text(
-          AppLocalizations.of(context)!
-              .pleaseWaitWhileWeConfirmYourGoogleSession,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-      ],
+      ),
     );
   }
 }
 
-class _AuthCallbackError extends StatelessWidget {
+/// What went wrong, in the card idiom the rest of onboarding uses.
+///
+/// The message is sometimes Google's own `error_description`, so it is prose of
+/// unknown length: the icon is fixed and the text is [Expanded], which is what
+/// makes the row safe at 320 and at a raised text scale.
+class _CallbackNotice extends ConsumerWidget {
+  final IconData icon;
   final String message;
-  final VoidCallback onRetry;
 
-  const _AuthCallbackError({
-    required this.message,
-    required this.onRetry,
-  });
+  const _CallbackNotice({required this.icon, required this.message});
 
   @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          Icons.error_outline,
-          size: 52,
-          color: Theme.of(context).colorScheme.error,
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Container(
+      padding: const EdgeInsets.all(AgoraTokens.s18),
+      decoration: BoxDecoration(
+        color: AgoraTokens.surfaceDark,
+        borderRadius: BorderRadius.circular(AgoraTokens.r18),
+        border: Border.all(color: AgoraTokens.hairlineStrong),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          ExcludeSemantics(
+            child: Icon(
+              icon,
+              size: AgoraTokens.icon19,
+              // [AgoraTokens.inkDanger], not `movementDown` and not
+              // `colorScheme.error`: the first is a rank that fell, the second
+              // measures 3.4:1 on this canvas in light mode.
+              color: AgoraTokens.inkDanger,
+            ),
+          ),
+          const SizedBox(width: AgoraTokens.s14),
+          Expanded(
+            child: Text(
+              message,
+              style: ref
+                  .localizedStyle(AgoraTokens.body135)
+                  .copyWith(color: AgoraTokens.ink),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The one action this page offers when it cannot finish.
+class _RetryAction extends ConsumerWidget {
+  final VoidCallback onRetry;
+
+  const _RetryAction({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return SizedBox(
+      width: double.infinity,
+      height: AgoraTokens.primaryButtonMax,
+      child: ElevatedButton(
+        onPressed: onRetry,
+        style: ElevatedButton.styleFrom(
+          // Navy on accent, never white: white on #4FB8F0 is 2.22:1.
+          backgroundColor: AgoraTokens.accent,
+          foregroundColor: AgoraTokens.onAccent,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AgoraTokens.r14),
+          ),
         ),
-        const SizedBox(height: 16),
-        Text(
-          AppLocalizations.of(context)!.signInCouldNotBeCompleted,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleLarge,
+        child: Text(
+          ref.l((l) => l.tryAgain),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: ref.localizedStyle(AgoraTokens.title15),
         ),
-        const SizedBox(height: 12),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
-        const SizedBox(height: 20),
-        FilledButton(
-          onPressed: onRetry,
-          child: Text(AppLocalizations.of(context)!.tryAgain),
-        ),
-      ],
+      ),
     );
   }
 }

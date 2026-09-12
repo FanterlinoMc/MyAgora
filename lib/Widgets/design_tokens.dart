@@ -112,6 +112,40 @@ class AgoraTokens {
   /// [filterRailWidth] because it holds rows and a card, not controls.
   static const double webAccountRailWidth = 256;
 
+  /// Added for the shared onboarding frame
+  /// (`lib/features/onboarding/onboarding_scaffold.dart`): spec 4h's "Value
+  /// panel 520 w". The half of a desktop window a phone does not have, which
+  /// carries the product's case beside the form. Deliberately outside the
+  /// [webSideColumnMin]–[webSideColumnMax] band: that band is a panel of
+  /// commentary beside a page's *spine*, and this is one half of a two-field
+  /// composition with no spine at all. It is a token rather than a screen
+  /// constant because four onboarding screens share one frame.
+  static const double onboardingPanelWidth = 520;
+
+  /// The onboarding form column beside [onboardingPanelWidth] (spec 4h).
+  ///
+  /// [onboardingFormColumnMax] is the cap: at 1440 the form side is 920, and
+  /// without a cap it would hand a single card 792px, which reads as a banner
+  /// rather than a choice. [onboardingFormColumnMin] is the narrowest column
+  /// the side-by-side split will accept — below it a card's copy drops under
+  /// ~240 beside a 50 icon box and a 22 badge.
+  static const double onboardingFormColumnMax = 460;
+  static const double onboardingFormColumnMin = 360;
+
+  /// Spec 4h: "Form side pad 44/64" — vertical then horizontal, the way 2h
+  /// reads "pad 15/16".
+  static const double onboardingFormPadV = 44;
+  static const double onboardingFormPadH = 64;
+
+  /// Where the value panel and the form stop fitting side by side:
+  /// 520 + 2×64 + 360 = 1008. This is a layout threshold *inside* the
+  /// onboarding frame and not an app breakpoint — between [webBreakpoint] and
+  /// here the panel stacks as a band over the form and the page scrolls as
+  /// one.
+  static const double onboardingSplitFloor = onboardingPanelWidth +
+      onboardingFormPadH * 2 +
+      onboardingFormColumnMin;
+
   /// The spec's mobile grid gap is a range, "2 columns, gap 12–13" (page 2).
   /// [mobileGridGap] is the tight end, used by screen 2b's store grid;
   /// [mobileGridGapMax] is the open end, which screen 1c's search results ask
@@ -250,6 +284,17 @@ class AgoraTokens {
   static const Color ink = Color(0xFFE9EFF4);
   static const Color inkMuted = Color(0xFF92A2B0);
   static const Color inkFaint = Color(0xFF6E7E8C);
+
+  /// Added for the business-setup step: the danger role for content on a fixed
+  /// dark signage surface. `colorScheme.error` cannot serve here — onboarding
+  /// is drawn on [onboardingCanvas] in *both* themes, so in light mode the
+  /// theme's error red (#B3261E) would sit at about 3.4:1 on a near-black
+  /// page. Measured: 7.9:1 on [onboardingCanvas] and 7.1:1 on [surfaceDark].
+  ///
+  /// The same value as [movementDown] and deliberately not that one — that is
+  /// a rank that fell, this is a field the owner has to fix, and conflating
+  /// them would make a validation message read as a ranking signal.
+  static const Color inkDanger = Color(0xFFFF7B72);
 
   // ── Radius ────────────────────────────────────────────────────────────────
   // The spec's radius scale: 5 · 8 · 9 · 11 · 13 · 14 · 16 · 18 · 20, pill 999.
@@ -506,6 +551,18 @@ class AgoraTokens {
 
   static const double filterChipHeight = 29;
   static const double bottomNavIcon = 21;
+
+  /// Added for the onboarding profile step: a multi-select chip's padding,
+  /// "7/12 r999". At 1× a 12.5px label lands the painted height on
+  /// [filterChipHeight] (29), so the two read as the same family — but this one
+  /// carries a *minimum* of [minTarget] rather than that fixed 29, because it is
+  /// a form control the reader must hit and not a decorative filter, and because
+  /// a label that wraps at a raised text scale has to be allowed to grow the
+  /// chip. Named rather than borrowed from [statusPillPadV] / [statusPillPadH]
+  /// (6/11), which is a word printed on a card and moves independently.
+  /// Screen-agnostic: any chip a reader selects should use it.
+  static const double selectChipPadV = 7;
+  static const double selectChipPadH = 12;
 
   /// Added for screen 1d: "CTA dock: primary 50 h r13 · secondary 118×50".
   /// 50 sits inside the [primaryButtonMin]–[primaryButtonMax] band; both

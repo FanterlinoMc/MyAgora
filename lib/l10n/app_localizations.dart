@@ -26,6 +26,22 @@ class AppLocalizations {
       'signInFeatureCheckout': 'Checkout with less friction',
       'signInFooter':
           'One sign-in gives you your profile, orders, and personalized discovery across MyAgoraz.',
+      // Sign-in, rebuilt on the shared onboarding frame (no spec screen; it
+      // extends 2i/4h). Authentication is Google OAuth and nothing else, so
+      // nothing here offers or implies a second way in. Each line names a
+      // surface that ships: 2f's order ladder, 2c/2d's reviews, 2a's
+      // Following tab. No line claims a review moves the ranking — nothing
+      // writes ranking scores in production, which is the same reason 4h's
+      // `roleValueHeadline` does not say "live".
+      'signInWhyBody':
+          'Sign in with Google to place orders, write reviews, and follow the stores you care about.',
+      'signInCanOrder':
+          'Place an order and follow it from confirmed to delivered.',
+      'signInCanReview':
+          "Write a review that sits on the store's page under your name.",
+      'signInCanFollow': 'Follow a store and its posts arrive in your feed.',
+      'signInGoogleOnlyNote':
+          'Google is the only way in, so there is no password to create or remember.',
       'privacyPolicy': 'Privacy Policy',
       'openingGoogleSignIn': 'Opening Google sign-in...',
       'googleSignInOpenFailed':
@@ -596,6 +612,93 @@ class AppLocalizations {
       'correctHighlightedErrors':
           'Please correct the highlighted errors in the form.',
       'successStoreLaunched': 'Success! Store launched.',
+      // ---------------------------------------------------------------------
+      // The business-setup step of onboarding (lib/Widgets/Froms/
+      // add_business_from.dart, onboarding composition). The keys above this
+      // block are the same form's older strings and are still used by its
+      // non-onboarding composition; nothing here replaces them.
+      //
+      // Two of these sentences are load-bearing rather than decorative:
+      // `storeSetupPinMissing` states what a store without coordinates
+      // actually loses, and it is measured against two places in the code —
+      // `NearMeStore.hasPosition`, which counts (0,0) as absent, and
+      // `checkoutFeeNoStoreLocation`, which is what the checkout fee row says
+      // when the store has no position. `storeSetupCategoryNote` states that
+      // the category decides the selling model, which is
+      // `resolveProductType` in lib/core/utils/store_type_resolver.dart.
+      'storeSetupTitle': 'Set up your store',
+      'storeSetupSubtitle':
+          'This is what shoppers see on your store page, and what the ranked '
+              'board needs before it can list you.',
+      'storeSetupSubmit': 'Create my store',
+      'storeSetupFootnote': 'You can change any of this later from your '
+          'dashboard.',
+      'storeSetupSectionStore': 'Your store',
+      'storeSetupSectionStoreNote':
+          'The name, the category and the photo are what a shopper meets '
+              'first — on the board and at the top of your store page.',
+      'storeSetupSectionPlace': 'Where you are',
+      'storeSetupSectionPlaceNote':
+          'Your address is printed on your store page. The pin is what Near '
+              'me and delivery pricing actually read.',
+      'storeSetupSectionReach': 'How customers reach you',
+      'storeSetupSectionReachNote':
+          'Opening hours appear on your store page exactly as you type them.',
+      'storeSetupNameLabel': 'Store name',
+      'storeSetupPhoneHint': '010 0000 0000',
+      'storeSetupEmailHint': 'contact@store.com',
+      'storeSetupOptional': 'Optional',
+      'storeSetupRequired': 'Required',
+      'storeSetupCategoryLabel': 'Category',
+      'storeSetupCategoryPick': 'Choose a category',
+      'storeSetupCategoryNote':
+          'Pick one. It decides how you sell: a delivery category takes '
+              'orders to an address, an in-store category is visited.',
+      'storeSetupCategoryDelivered': 'Delivered to customers',
+      'storeSetupCategoryInStore': 'Visited in person',
+      'storeSetupCategoryMissing': 'Choose the category your store belongs '
+          'to.',
+      'storeSetupPinMissing':
+          'Your store has no pin yet. Without one, checkout cannot price '
+              'delivery to a customer and your store will not appear on Near '
+              'me.',
+      'storeSetupPinReady':
+          'Pinned. Delivery can be priced from here, and your store can '
+              'appear on Near me.',
+      'storeSetupPinDenied': 'Location permission was denied. Allow access, '
+          'then try again.',
+      'storeSetupPinBlocked': 'Location permission is blocked for this app. '
+          'Open settings to continue.',
+      'storeSetupPinServicesOff': 'Location services are turned off. Turn '
+          'them on, then try again.',
+      'storeSetupPinUpdate': 'Update pin',
+      'storeSetupPinRetryPermission': 'Retry permission',
+      'storeSetupPinEnable': 'Enable location',
+      'storeSetupPinOpenSettings': 'Open settings',
+      'storeSetupPinSettingsFailed':
+          'We could not open app settings. Please allow location permission '
+              'manually.',
+      'storeSetupPhotoNote':
+          'One photo of your storefront. It is the cover on your store page '
+              'and the frontage on the ranked board.',
+      'storeSetupPhotoAdd': 'Add photo',
+      'storeSetupPhotoChange': 'Change photo',
+      'storeSetupPhotoSelected': 'Photo selected',
+      'storeSetupPhotoRemove': 'Remove',
+      'storeSetupPhotoOnFile': 'Your store already has a photo. Add another '
+          'to replace it.',
+      'storeSetupPreparing': 'Preparing your store profile...',
+      'storeSetupSavingUpdates': 'Saving your store updates...',
+      'storeSetupAuthLost': 'Your sign-in expired. Sign in again, then '
+          'retry.',
+      'storeSetupConfirmFailed':
+          'Your store was saved, but we could not confirm your setup. Please '
+              'try again.',
+      'storeSetupSwitchFailed': 'We could not switch your account right now. '
+          'Please try again.',
+      'storeSetupUserMissing': 'We could not find your account. Please sign '
+          'in again.',
+      // ---------------------------------------------------------------------
       'digitalIdentity': 'Digital Identity',
       'setupStorefrontMinutes': 'Set up your global storefront in minutes.',
       'synchronizingUpdates': 'Synchronizing store updates...',
@@ -943,6 +1046,48 @@ class AppLocalizations {
       'roleStoreGetsOrders': 'Orders and products',
       'roleShopGetsBoard': 'The board, by category',
       'roleShopGetsNearby': 'Stores near you',
+      // The customer profile step — the screen 2i's shopper card promises
+      // ("your name, city, and favourite categories"), in
+      // lib/Widgets/Froms/user_profile_form.dart.
+      //
+      // The city and the categories are written to `users.metadata`, and
+      // nothing reads them yet: the ranking is computed from reviews, and the
+      // discovery city filter is session state that starts at 'All'. So their
+      // notes say what is kept and what is not filtered, rather than promising
+      // a personalisation that does not exist. The phone's note claims only
+      // what screen 2e already relies on — `orders` carries no contact, so the
+      // profile is how a store reaches a shopper about an order.
+      'customerSetupTitle': 'A little about you',
+      'customerSetupSubtitle':
+          'Your name is what a store sees on an order. Everything else is optional.',
+      'customerSetupPhotoChange': 'Change photo',
+      'customerSetupPhotoNote':
+          'Optional. You can add one later from your profile.',
+      'customerSetupPhotoFailed': 'We could not open your photos.',
+      'customerSetupNameRequired': 'Add your name to continue.',
+      'customerSetupPhoneNote':
+          'Kept on your profile so a store can reach you about an order.',
+      'customerSetupCityNote': 'Optional — kept on your profile.',
+      'customerSetupCategoriesTitle': 'What you shop for',
+      'customerSetupCategoriesNote':
+          'Pick as many as you like. They are kept on your profile; the ranking and search are not filtered by them yet.',
+      'customerSetupCta': 'Complete setup',
+      'customerSetupSaving': 'Saving your profile…',
+      'customerSetupUploading': 'Uploading your photo…',
+      'customerSetupSaved': "You're all set",
+      'customerSetupSaveFailedTitle': 'Could not save your profile',
+      'customerSetupUnconfirmed':
+          'Your profile was saved, but we could not confirm your account setup. Please try again.',
+      'customerSetupSwitchLink': 'Not a shopper? Set up a store instead',
+      'customerSetupSwitchTitle': 'Switch to a store account?',
+      'customerSetupSwitchBody':
+          'You will set your store up next instead of your shopper profile. You can switch back later.',
+      'customerSetupSwitchConfirm': 'Switch to a store',
+      'customerSetupSwitchFailed':
+          'We could not switch your account right now. Please try again.',
+      'customerSetupSwitched': 'Your account is set to a store.',
+      'customerSetupSettingsTitle': 'Profile settings',
+      'customerSetupSettingsSubtitle': 'Keep your details up to date.',
       // Screen 2b — Store profile (cover, stat tiles, action pills, sections).
       'storeRankEyebrow': 'RANK',
       'storeScoreEyebrow': 'SCORE',
@@ -1293,6 +1438,13 @@ class AppLocalizations {
       'signInFeatureCheckout': 'ادفع بسهولة أكبر',
       'signInFooter':
           'تسجيل دخول واحد يمنحك ملفك الشخصي وطلباتك وتجربة اكتشاف مخصصة داخل MyAgoraz.',
+      'signInWhyBody':
+          'سجّل الدخول باستخدام Google لتطلب من المتاجر، وتكتب مراجعات، وتتابع المتاجر التي تهمك.',
+      'signInCanOrder': 'اطلب ما تريد وتابع طلبك من التأكيد حتى التسليم.',
+      'signInCanReview': 'اكتب مراجعة تظهر على صفحة المتجر باسمك.',
+      'signInCanFollow': 'تابع متجراً لتصل منشوراته إلى موجزك.',
+      'signInGoogleOnlyNote':
+          'Google هي الطريقة الوحيدة لتسجيل الدخول، فلا توجد كلمة مرور تنشئها أو تتذكرها.',
       'openingGoogleSignIn': 'جارٍ فتح تسجيل الدخول عبر Google...',
       'googleSignInOpenFailed':
           'تعذر فتح تسجيل الدخول عبر Google. يرجى التحقق من الاتصال والمحاولة مرة أخرى.',
@@ -1936,6 +2088,81 @@ class AppLocalizations {
       'invalidEmailWebsite': 'عنوان بريد إلكتروني/موقع غير صالح',
       'correctHighlightedErrors': 'يرجى تصحيح الأخطاء الموضحة في النموذج.',
       'successStoreLaunched': 'نجاح! تم إطلاق المتجر.',
+      // ---------------------------------------------------------------------
+      // The business-setup step of onboarding — the Arabic side of the block
+      // in the 'en' map above. Same keys, same order, so the two can be read
+      // side by side; a key here with no English entry, or the reverse,
+      // renders as an empty string rather than as an error.
+      'storeSetupTitle': 'أعدّ متجرك',
+      'storeSetupSubtitle':
+          'هذا ما يراه المتسوقون في صفحة متجرك، وما تحتاجه لوحة الترتيب قبل أن '
+              'تضمّك إليها.',
+      'storeSetupSubmit': 'إنشاء متجري',
+      'storeSetupFootnote':
+          'يمكنك تغيير أي من هذه البيانات لاحقاً من لوحة التحكم.',
+      'storeSetupSectionStore': 'متجرك',
+      'storeSetupSectionStoreNote':
+          'الاسم والتصنيف والصورة هي أول ما يراه المتسوّق — على اللوحة وفي '
+              'أعلى صفحة متجرك.',
+      'storeSetupSectionPlace': 'مكان متجرك',
+      'storeSetupSectionPlaceNote':
+          'يظهر عنوانك في صفحة متجرك. أما الموقع المحدد فهو ما تقرأه خدمة '
+              '«بالقرب مني» وحساب أجرة التوصيل.',
+      'storeSetupSectionReach': 'كيف يتواصل معك العملاء',
+      'storeSetupSectionReachNote':
+          'تظهر ساعات العمل في صفحة متجرك كما تكتبها تماماً.',
+      'storeSetupNameLabel': 'اسم المتجر',
+      'storeSetupPhoneHint': '010 0000 0000',
+      'storeSetupEmailHint': 'contact@store.com',
+      'storeSetupOptional': 'اختياري',
+      'storeSetupRequired': 'مطلوب',
+      'storeSetupCategoryLabel': 'التصنيف',
+      'storeSetupCategoryPick': 'اختر تصنيفاً',
+      'storeSetupCategoryNote':
+          'اختر تصنيفاً واحداً. هو ما يحدد طريقة البيع: تصنيف التوصيل يستقبل '
+              'طلبات تُسلَّم إلى عنوان، وتصنيف الزيارة يُخدَم داخل المتجر.',
+      'storeSetupCategoryDelivered': 'يُسلَّم إلى العملاء',
+      'storeSetupCategoryInStore': 'يُزار داخل المتجر',
+      'storeSetupCategoryMissing': 'اختر التصنيف الذي ينتمي إليه متجرك.',
+      'storeSetupPinMissing':
+          'لا يوجد موقع محدد لمتجرك بعد. بدونه لا يستطيع الدفع حساب أجرة '
+              'التوصيل إلى العميل، ولن يظهر متجرك في «بالقرب مني».',
+      'storeSetupPinReady':
+          'تم تحديد الموقع. يمكن حساب أجرة التوصيل من هنا، ويمكن أن يظهر '
+              'متجرك في «بالقرب مني».',
+      'storeSetupPinDenied': 'تم رفض إذن الموقع. اسمح بالوصول ثم حاول مرة '
+          'أخرى.',
+      'storeSetupPinBlocked': 'إذن الموقع محجوب لهذا التطبيق. افتح الإعدادات '
+          'للمتابعة.',
+      'storeSetupPinServicesOff': 'خدمات الموقع متوقفة. شغّلها ثم حاول مرة '
+          'أخرى.',
+      'storeSetupPinUpdate': 'تحديث الموقع',
+      'storeSetupPinRetryPermission': 'إعادة طلب الإذن',
+      'storeSetupPinEnable': 'تشغيل الموقع',
+      'storeSetupPinOpenSettings': 'افتح الإعدادات',
+      'storeSetupPinSettingsFailed':
+          'لم نتمكن من فتح إعدادات التطبيق. يرجى السماح بإذن الموقع يدوياً.',
+      'storeSetupPhotoNote':
+          'صورة واحدة لواجهة متجرك. هي غلاف صفحة متجرك وواجهته على لوحة '
+              'الترتيب.',
+      'storeSetupPhotoAdd': 'إضافة صورة',
+      'storeSetupPhotoChange': 'تغيير الصورة',
+      'storeSetupPhotoSelected': 'تم اختيار الصورة',
+      'storeSetupPhotoRemove': 'إزالة',
+      'storeSetupPhotoOnFile':
+          'لمتجرك صورة محفوظة بالفعل. أضف صورة أخرى لتحلّ مكانها.',
+      'storeSetupPreparing': 'جاري تهيئة ملف متجرك...',
+      'storeSetupSavingUpdates': 'جاري حفظ تحديثات متجرك...',
+      'storeSetupAuthLost':
+          'انتهت صلاحية تسجيل دخولك. سجّل الدخول ثم حاول مرة أخرى.',
+      'storeSetupConfirmFailed':
+          'تم حفظ متجرك، لكننا لم نتمكن من تأكيد اكتمال الإعداد. يرجى المحاولة '
+              'مرة أخرى.',
+      'storeSetupSwitchFailed':
+          'لم نتمكن من تبديل حسابك الآن. يرجى المحاولة مرة أخرى.',
+      'storeSetupUserMissing':
+          'لم نتمكن من العثور على حسابك. يرجى تسجيل الدخول مرة أخرى.',
+      // ---------------------------------------------------------------------
       'digitalIdentity': 'الهوية الرقمية',
       'setupStorefrontMinutes': 'قم بإعداد واجهة متجرك العالمية في دقائق.',
       'synchronizingUpdates': 'جاري مزامنة تحديثات المتجر...',
@@ -2185,6 +2412,37 @@ class AppLocalizations {
       'roleStoreGetsOrders': 'الطلبات والمنتجات',
       'roleShopGetsBoard': 'الترتيب حسب الفئة',
       'roleShopGetsNearby': 'متاجر بالقرب منك',
+      // خطوة الملف الشخصي للمتسوق. انظر الخريطة الإنجليزية.
+      'customerSetupTitle': 'نبذة عنك',
+      'customerSetupSubtitle':
+          'اسمك هو ما يراه المتجر على طلبك. وما عدا ذلك اختياري.',
+      'customerSetupPhotoChange': 'تغيير الصورة',
+      'customerSetupPhotoNote':
+          'اختياري. يمكنك إضافتها لاحقاً من ملفك الشخصي.',
+      'customerSetupPhotoFailed': 'تعذر فتح صورك.',
+      'customerSetupNameRequired': 'أضف اسمك للمتابعة.',
+      'customerSetupPhoneNote':
+          'يُحفظ في ملفك ليتمكن المتجر من التواصل معك بشأن طلبك.',
+      'customerSetupCityNote': 'اختياري — يُحفظ في ملفك الشخصي.',
+      'customerSetupCategoriesTitle': 'ما الذي تتسوّقه؟',
+      'customerSetupCategoriesNote':
+          'اختر ما تشاء. تُحفظ في ملفك الشخصي، ولا يُرشَّح بها الترتيب ولا البحث بعد.',
+      'customerSetupCta': 'إكمال الإعداد',
+      'customerSetupSaving': 'نحفظ ملفك الشخصي…',
+      'customerSetupUploading': 'نرفع صورتك…',
+      'customerSetupSaved': 'كل شيء جاهز',
+      'customerSetupSaveFailedTitle': 'تعذر حفظ ملفك الشخصي',
+      'customerSetupUnconfirmed':
+          'تم حفظ ملفك، لكن لم نتمكن من تأكيد إعداد حسابك. حاول مرة أخرى.',
+      'customerSetupSwitchLink': 'لست متسوقاً؟ أنشئ متجراً بدلاً من ذلك',
+      'customerSetupSwitchTitle': 'التحويل إلى حساب متجر؟',
+      'customerSetupSwitchBody':
+          'ستُعدّ متجرك بعد ذلك بدلاً من ملف المتسوق. يمكنك الرجوع لاحقاً.',
+      'customerSetupSwitchConfirm': 'التحويل إلى متجر',
+      'customerSetupSwitchFailed': 'تعذر تحويل حسابك الآن. حاول مرة أخرى.',
+      'customerSetupSwitched': 'أصبح حسابك حساب متجر.',
+      'customerSetupSettingsTitle': 'إعدادات الملف الشخصي',
+      'customerSetupSettingsSubtitle': 'حدِّث بياناتك دائماً.',
       // شاشة 2b — ملف المتجر (الغلاف، بطاقات الأرقام، أزرار الإجراءات، الأقسام).
       'storeRankEyebrow': 'الترتيب',
       'storeScoreEyebrow': 'التقييم',
@@ -2511,6 +2769,63 @@ class AppLocalizations {
   String get invalidEmailWebsite => _translate('invalidEmailWebsite');
   String get correctHighlightedErrors => _translate('correctHighlightedErrors');
   String get successStoreLaunched => _translate('successStoreLaunched');
+
+  // The business-setup step of onboarding. See the block comments in the 'en'
+  // and 'ar' maps.
+  String get storeSetupTitle => _translate('storeSetupTitle');
+  String get storeSetupSubtitle => _translate('storeSetupSubtitle');
+  String get storeSetupSubmit => _translate('storeSetupSubmit');
+  String get storeSetupFootnote => _translate('storeSetupFootnote');
+  String get storeSetupSectionStore => _translate('storeSetupSectionStore');
+  String get storeSetupSectionStoreNote =>
+      _translate('storeSetupSectionStoreNote');
+  String get storeSetupSectionPlace => _translate('storeSetupSectionPlace');
+  String get storeSetupSectionPlaceNote =>
+      _translate('storeSetupSectionPlaceNote');
+  String get storeSetupSectionReach => _translate('storeSetupSectionReach');
+  String get storeSetupSectionReachNote =>
+      _translate('storeSetupSectionReachNote');
+  String get storeSetupNameLabel => _translate('storeSetupNameLabel');
+  String get storeSetupPhoneHint => _translate('storeSetupPhoneHint');
+  String get storeSetupEmailHint => _translate('storeSetupEmailHint');
+  String get storeSetupOptional => _translate('storeSetupOptional');
+  String get storeSetupRequired => _translate('storeSetupRequired');
+  String get storeSetupCategoryLabel => _translate('storeSetupCategoryLabel');
+  String get storeSetupCategoryPick => _translate('storeSetupCategoryPick');
+  String get storeSetupCategoryNote => _translate('storeSetupCategoryNote');
+  String get storeSetupCategoryDelivered =>
+      _translate('storeSetupCategoryDelivered');
+  String get storeSetupCategoryInStore =>
+      _translate('storeSetupCategoryInStore');
+  String get storeSetupCategoryMissing =>
+      _translate('storeSetupCategoryMissing');
+  String get storeSetupPinMissing => _translate('storeSetupPinMissing');
+  String get storeSetupPinReady => _translate('storeSetupPinReady');
+  String get storeSetupPinDenied => _translate('storeSetupPinDenied');
+  String get storeSetupPinBlocked => _translate('storeSetupPinBlocked');
+  String get storeSetupPinServicesOff =>
+      _translate('storeSetupPinServicesOff');
+  String get storeSetupPinUpdate => _translate('storeSetupPinUpdate');
+  String get storeSetupPinRetryPermission =>
+      _translate('storeSetupPinRetryPermission');
+  String get storeSetupPinEnable => _translate('storeSetupPinEnable');
+  String get storeSetupPinOpenSettings =>
+      _translate('storeSetupPinOpenSettings');
+  String get storeSetupPinSettingsFailed =>
+      _translate('storeSetupPinSettingsFailed');
+  String get storeSetupPhotoNote => _translate('storeSetupPhotoNote');
+  String get storeSetupPhotoAdd => _translate('storeSetupPhotoAdd');
+  String get storeSetupPhotoChange => _translate('storeSetupPhotoChange');
+  String get storeSetupPhotoSelected => _translate('storeSetupPhotoSelected');
+  String get storeSetupPhotoRemove => _translate('storeSetupPhotoRemove');
+  String get storeSetupPhotoOnFile => _translate('storeSetupPhotoOnFile');
+  String get storeSetupPreparing => _translate('storeSetupPreparing');
+  String get storeSetupSavingUpdates => _translate('storeSetupSavingUpdates');
+  String get storeSetupAuthLost => _translate('storeSetupAuthLost');
+  String get storeSetupConfirmFailed => _translate('storeSetupConfirmFailed');
+  String get storeSetupSwitchFailed => _translate('storeSetupSwitchFailed');
+  String get storeSetupUserMissing => _translate('storeSetupUserMissing');
+
   String get digitalIdentity => _translate('digitalIdentity');
   String get setupStorefrontMinutes => _translate('setupStorefrontMinutes');
   String get synchronizingUpdates => _translate('synchronizingUpdates');
@@ -2543,6 +2858,11 @@ class AppLocalizations {
   String get signInFeatureSave => _translate('signInFeatureSave');
   String get signInFeatureCheckout => _translate('signInFeatureCheckout');
   String get signInFooter => _translate('signInFooter');
+  String get signInWhyBody => _translate('signInWhyBody');
+  String get signInCanOrder => _translate('signInCanOrder');
+  String get signInCanReview => _translate('signInCanReview');
+  String get signInCanFollow => _translate('signInCanFollow');
+  String get signInGoogleOnlyNote => _translate('signInGoogleOnlyNote');
   String get openingGoogleSignIn => _translate('openingGoogleSignIn');
   String get googleSignInOpenFailed => _translate('googleSignInOpenFailed');
   String get errorPrefix => _translate('errorPrefix');
@@ -3522,6 +3842,41 @@ class AppLocalizations {
   String get roleStoreGetsOrders => _translate('roleStoreGetsOrders');
   String get roleShopGetsBoard => _translate('roleShopGetsBoard');
   String get roleShopGetsNearby => _translate('roleShopGetsNearby');
+
+  // The customer profile step (lib/Widgets/Froms/user_profile_form.dart).
+  String get customerSetupTitle => _translate('customerSetupTitle');
+  String get customerSetupSubtitle => _translate('customerSetupSubtitle');
+  String get customerSetupPhotoChange => _translate('customerSetupPhotoChange');
+  String get customerSetupPhotoNote => _translate('customerSetupPhotoNote');
+  String get customerSetupPhotoFailed => _translate('customerSetupPhotoFailed');
+  String get customerSetupNameRequired =>
+      _translate('customerSetupNameRequired');
+  String get customerSetupPhoneNote => _translate('customerSetupPhoneNote');
+  String get customerSetupCityNote => _translate('customerSetupCityNote');
+  String get customerSetupCategoriesTitle =>
+      _translate('customerSetupCategoriesTitle');
+  String get customerSetupCategoriesNote =>
+      _translate('customerSetupCategoriesNote');
+  String get customerSetupCta => _translate('customerSetupCta');
+  String get customerSetupSaving => _translate('customerSetupSaving');
+  String get customerSetupUploading => _translate('customerSetupUploading');
+  String get customerSetupSaved => _translate('customerSetupSaved');
+  String get customerSetupSaveFailedTitle =>
+      _translate('customerSetupSaveFailedTitle');
+  String get customerSetupUnconfirmed =>
+      _translate('customerSetupUnconfirmed');
+  String get customerSetupSwitchLink => _translate('customerSetupSwitchLink');
+  String get customerSetupSwitchTitle => _translate('customerSetupSwitchTitle');
+  String get customerSetupSwitchBody => _translate('customerSetupSwitchBody');
+  String get customerSetupSwitchConfirm =>
+      _translate('customerSetupSwitchConfirm');
+  String get customerSetupSwitchFailed =>
+      _translate('customerSetupSwitchFailed');
+  String get customerSetupSwitched => _translate('customerSetupSwitched');
+  String get customerSetupSettingsTitle =>
+      _translate('customerSetupSettingsTitle');
+  String get customerSetupSettingsSubtitle =>
+      _translate('customerSetupSettingsSubtitle');
 
   String rankedInCity(String city) =>
       _translate('rankedInCity').replaceAll('{city}', city);

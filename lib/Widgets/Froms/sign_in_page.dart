@@ -1,16 +1,92 @@
+// DIRECTION CONTRACT — sign in (no spec screen; extends 2i/4h)
+//
+// WHY THERE IS NO SPEC FOR THIS: `docs/design/SCREEN_SPECS.txt` has no sign-in
+//   page — no "sign in", "login", "password" or "auth" anywhere in its 29
+//   pages. So this screen does not copy a frame; it takes the language of the
+//   one onboarding screen the spec *does* draw (2i mobile / 4h desktop) and
+//   asks its own question in it. That is what
+//   `features/onboarding/onboarding_scaffold.dart` is: 2i/4h's composition,
+//   lifted out so the four screens of onboarding read as one flow instead of
+//   four visits to four products.
+//
+// THESIS: There is exactly one way into this product, and the screen should
+//   look like it. One primary action, three sentences saying what an account
+//   is actually for, and nothing else competing for the tap. The old page
+//   offered a 64px globe tile, three benefit chips, a footer paragraph and a
+//   privacy button all at roughly equal weight, on `Colors.white` with zero
+//   design tokens.
+//
+// ONE METHOD, DELIBERATELY: authentication is Google OAuth and nothing else
+//   (`AuthService.signInWithGoogle`, `OAuthProvider.google`). There is no
+//   e-mail field, no password field, no "forgot password", no magic link and
+//   no phone OTP — not hidden behind a disclosure, not present at all. The
+//   `signInGoogleOnlyNote` line says so in both languages, because a sign-in
+//   screen with one button and no explanation reads as broken.
+//
+// HONESTY: The three lines in the body each name a surface that ships — 2f's
+//   order ladder, 2c/2d's reviews, 2a's Following tab. None of them says a
+//   review moves the ranking: nothing writes ranking scores in production,
+//   which is the same reason 4h's `roleValueHeadline` does not say "live".
+//   Dropped from the old page: "Save what matters" (favourites are real but
+//   have no surface in the redesign's four tabs) and "personalized discovery"
+//   (`signInFooter`), which is a claim no shipped code makes. Caveat for the
+//   report, not for the reader: `signInCanFollow` is true of the code — the
+//   follow button and the Following tab both ship — but
+//   `supabase/migrations/20260908_add_store_follows.sql` is still unapplied,
+//   so until it is applied the Following tab sits in its honest empty state.
+//
+// NO STEP RAIL: 2i already calls itself "Step 1 of 2", and it is the screen
+//   *after* this one. Numbering sign-in as a step would mean renumbering 2i,
+//   which belongs to another file. So `stepLabel`/`stepProgress` are null here
+//   and the frame draws no rail — the same reason the callback page has none.
+//
+// WIDTHS
+//   Every width below [AgoraTokens.webBreakpoint] is the frame's 2i
+//   composition; 900 and above is 4h's split, 1008 being where the 520 panel
+//   and a 360 form column stop fitting side by side. The frame's own header
+//   carries the arithmetic for 1440 / 1272 / 1024 / 1008 / 899 / 424 / 320.
+//   EMBEDDED (see [SignInPage.redirectAfterSignIn]): the You tab and the web
+//   profile tab render this screen *inside* the app shell. There the frame is
+//   handed min(host, 424) so it draws 2i even in a 1440 window — a panel
+//   arguing for the product has no business inside the reader's own profile
+//   tab, and that call site renders a quiet centred column today.
+//   Nothing here is a fixed-height row except the 52h action, whose label is
+//   `Flexible` + ellipsis, so Arabic at a raised text scale wraps the prose
+//   and shortens the label instead of overflowing.
+
 import 'package:flutter/material.dart';
-import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/onboarding/onboarding_scaffold.dart';
 import '../../helpers/localization_helper.dart';
-import '../../l10n/app_localizations.dart';
 import '../../helpers/snackbar_helper.dart';
 import '../../providers/auth_provider.dart';
-import '../text_styles.dart';
+import '../design_tokens.dart';
+
+/// The Google brand tile inside the primary action. 26 inside a 52h button
+/// leaves 13 above and below, so it reads as a mark set in the button rather
+/// than a second button inside it.
+const double _googleMarkSize = 26;
 
 class SignInPage extends ConsumerStatefulWidget {
+  /// Kept from the previous page, and unchanged for callers.
+  ///
+  /// Nothing here calls it: post-sign-in navigation belongs to the router's
+  /// redirect (`helpers/router.dart`), which resolves the onboarding step and
+  /// sends the session on. It is preserved because two call sites pass it and
+  /// because a host that wants to react itself should not have to fork this
+  /// screen.
   final Future<void> Function()? onLoginSuccess;
+
+  /// False at the two call sites that render this screen *embedded* in a tab
+  /// of the app shell (`ui/pages/User/you_page.dart`,
+  /// `ui/WebUI/web_Profile.dart`) rather than as the `/SignInPage` route.
+  ///
+  /// It was dead. It now also selects the composition, because it already
+  /// marks exactly the right set: an embedded sign-in is a panel inside
+  /// somebody's profile tab and must stay the phone-width column it is today,
+  /// while the standalone route gets 4h's desktop split.
   final bool redirectAfterSignIn;
 
   const SignInPage({
@@ -23,245 +99,76 @@ class SignInPage extends ConsumerStatefulWidget {
   ConsumerState<SignInPage> createState() => _SignInPageState();
 }
 
-class _SignInPageState extends ConsumerState<SignInPage>
-    with TickerProviderStateMixin {
-  late AnimationController _fadeController;
-  late AnimationController _slideController;
-  late Animation<double> _fadeAnimation;
-  late Animation<Offset> _slideAnimation;
+class _SignInPageState extends ConsumerState<SignInPage> {
   bool _isLoading = false;
 
   @override
-  void initState() {
-    super.initState();
-    _fadeController = AnimationController(
-      duration: const Duration(milliseconds: 1500),
-      vsync: this,
-    );
-    _slideController = AnimationController(
-      duration: const Duration(milliseconds: 1200),
-      vsync: this,
-    );
-    _fadeAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _fadeController,
-      curve: Curves.easeInOut,
-    ));
-
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.15),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _slideController,
-      curve: Curves.easeOutCubic,
-    ));
-
-    _fadeController.forward();
-    _slideController.forward();
-  }
-
-  @override
-  void dispose() {
-    _fadeController.dispose();
-    _slideController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
-    final isSmallScreen = size.width < 600;
     final user = ref.watch(supabaseUserStreamProvider).value;
-    final disableBack = _isLoading || user != null;
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    String l(String Function(AppLocalizations) getter) => ref.l(getter);
+
+    // Preserved from the previous page: the system back gesture is refused
+    // while OAuth is in flight, and once there is a session, because the
+    // router's redirect is about to move this screen on.
+    final bool disableBack = _isLoading || user != null;
+
+    final Widget frame = OnboardingScaffold(
+      title: ref.l((l) => l.welcomeTitle),
+      subtitle: ref.l((l) => l.signInWhyBody),
+      // No rail: see the NO STEP RAIL note in the header.
+      footer: _SignInActions(
+        isLoading: _isLoading,
+        onSignIn: () => _handleSignIn(context, ref),
+      ),
+      child: const _WhatAnAccountIsFor(),
+    );
 
     return PopScope(
       canPop: !disableBack,
-      child: Scaffold(
-        resizeToAvoidBottomInset: false,
-        // Follows the app's light/dark setting instead of a hardcoded navy
-        // backdrop, so the first screen matches everything after it.
-        backgroundColor: cs.surface,
-        body: KeyboardVisibilityBuilder(
-          builder: (context, isKeyboardVisible) {
-            return AnimatedPadding(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom,
-              ),
-              child: SafeArea(
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isSmallScreen ? 24 : 32,
-                      vertical: 32,
-                    ),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 400),
-                      child: FadeTransition(
-                        opacity: _fadeAnimation,
-                        child: SlideTransition(
-                          position: _slideAnimation,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: <Widget>[
-                              Center(
-                                child: Container(
-                                  width: 64,
-                                  height: 64,
-                                  decoration: BoxDecoration(
-                                    color: accentColor,
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: const Icon(
-                                    Icons.travel_explore_rounded,
-                                    size: 32,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 28),
-                              Text(
-                                l((localizations) =>
-                                    localizations.welcomeTitle),
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.headlineSmall?.copyWith(
-                                  color: cs.onSurface,
-                                  fontSize: isSmallScreen ? 26 : 30,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.4,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                l((localizations) =>
-                                    localizations.welcomeSubtitle2),
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  color: cs.onSurfaceVariant,
-                                  height: 1.5,
-                                ),
-                              ),
-                              const SizedBox(height: 30),
-                              _FeatureRow(
-                                icon: Icons.explore_outlined,
-                                label: l((localizations) =>
-                                    localizations.signInFeatureDiscover),
-                              ),
-                              const SizedBox(height: 14),
-                              _FeatureRow(
-                                icon: Icons.favorite_border_rounded,
-                                label: l((localizations) =>
-                                    localizations.signInFeatureSave),
-                              ),
-                              const SizedBox(height: 14),
-                              _FeatureRow(
-                                icon: Icons.flash_on_outlined,
-                                label: l((localizations) =>
-                                    localizations.signInFeatureCheckout),
-                              ),
-                              const SizedBox(height: 32),
-                              SizedBox(
-                                height: 52,
-                                child: ElevatedButton(
-                                  onPressed: _isLoading
-                                      ? null
-                                      : () => _handleSignIn(context, ref),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: accentColor,
-                                    foregroundColor: Colors.white,
-                                    disabledBackgroundColor:
-                                        accentColor.withOpacity(0.45),
-                                    disabledForegroundColor:
-                                        Colors.white.withOpacity(0.8),
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                  ),
-                                  child: _isLoading
-                                      ? const SizedBox(
-                                          width: 22,
-                                          height: 22,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2.4,
-                                            valueColor:
-                                                AlwaysStoppedAnimation<Color>(
-                                              Colors.white,
-                                            ),
-                                          ),
-                                        )
-                                      : Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: <Widget>[
-                                            const _GoogleBadgeMark(),
-                                            const SizedBox(width: 12),
-                                            Flexible(
-                                              child: Text(
-                                                l((localizations) =>
-                                                    localizations
-                                                        .continueWithGoogle),
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  fontSize: 16,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                l((localizations) =>
-                                    localizations.signInFooter),
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: cs.onSurfaceVariant,
-                                  height: 1.5,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Center(
-                                child: TextButton.icon(
-                                  onPressed: () => context.go('/Privacy'),
-                                  icon: Icon(
-                                    Icons.privacy_tip_outlined,
-                                    size: 16,
-                                    color: cs.primary,
-                                  ),
-                                  label: Text(
-                                    l((localizations) =>
-                                        localizations.privacyPolicy),
-                                  ),
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: cs.primary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
+      child: widget.redirectAfterSignIn ? frame : _embed(frame),
     );
   }
 
+  /// Clamp the frame to a phone-width column when it is a tab's content. See
+  /// the EMBEDDED note in the header.
+  Widget _embed(Widget frame) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        // Unbounded width: there is nothing to centre the column *in*, and a
+        // `Spacer` is an `Expanded`, which cannot resolve a flex on an
+        // unbounded main axis. So that case gets the column alone, with no
+        // Row around it.
+        if (!constraints.maxWidth.isFinite) {
+          return ColoredBox(
+            color: AgoraTokens.onboardingCanvas,
+            child: SizedBox(
+              width: AgoraTokens.mobileFrame.width,
+              child: frame,
+            ),
+          );
+        }
+
+        final double width = constraints.maxWidth
+            .clamp(0.0, AgoraTokens.mobileFrame.width)
+            .toDouble();
+
+        return ColoredBox(
+          color: AgoraTokens.onboardingCanvas,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              const Spacer(),
+              SizedBox(width: width, child: frame),
+              const Spacer(),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// Preserved verbatim from the previous page: the loading guard, the
+  /// "opening Google" notice, the launch, the not-launched message, the
+  /// error message with its `errorPrefix`, and the reset in `finally`.
   Future<void> _handleSignIn(BuildContext context, WidgetRef ref) async {
     if (_isLoading) return;
 
@@ -305,76 +212,228 @@ class _SignInPageState extends ConsumerState<SignInPage>
   }
 }
 
-class _GoogleBadgeMark extends StatelessWidget {
-  const _GoogleBadgeMark();
+/// The three things an account is for, as a list you scan rather than three
+/// chips that read as controls.
+///
+/// One card with hairline rules between the rows, so the three sentences are
+/// one statement and not three competing panels. Each row is an icon against
+/// an [Expanded] sentence, so it absorbs every width from 320 up and wraps
+/// instead of overflowing.
+class _WhatAnAccountIsFor extends ConsumerWidget {
+  const _WhatAnAccountIsFor();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Container(
-      width: 40,
-      height: 40,
-      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.96),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withOpacity(0.36)),
+        color: AgoraTokens.surfaceDark,
+        borderRadius: BorderRadius.circular(AgoraTokens.r18),
+        border: Border.all(color: AgoraTokens.hairlineStrong),
       ),
-      child: ShaderMask(
-        blendMode: BlendMode.srcIn,
-        shaderCallback: (bounds) => const LinearGradient(
-          colors: [
-            Color(0xFF4285F4),
-            Color(0xFF34A853),
-            Color(0xFFFBBC05),
-            Color(0xFFEA4335),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ).createShader(bounds),
-        child: const Text(
-          'G',
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w900,
-            height: 1,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          _AccountReason(
+            icon: Icons.receipt_long_outlined,
+            label: ref.l((l) => l.signInCanOrder),
           ),
-        ),
+          const Divider(
+            height: AgoraTokens.hairlineWidth,
+            thickness: AgoraTokens.hairlineWidth,
+            color: AgoraTokens.hairlineStrong,
+          ),
+          _AccountReason(
+            icon: Icons.rate_review_outlined,
+            label: ref.l((l) => l.signInCanReview),
+          ),
+          const Divider(
+            height: AgoraTokens.hairlineWidth,
+            thickness: AgoraTokens.hairlineWidth,
+            color: AgoraTokens.hairlineStrong,
+          ),
+          _AccountReason(
+            icon: Icons.dynamic_feed_outlined,
+            label: ref.l((l) => l.signInCanFollow),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// One benefit, as a left-aligned row.
-///
-/// These were three bordered chips in a centre-aligned wrap, which broke to
-/// 2 + 1 and read as controls rather than as a list you scan.
-class _FeatureRow extends StatelessWidget {
+class _AccountReason extends ConsumerWidget {
   final IconData icon;
   final String label;
 
-  const _FeatureRow({
-    required this.icon,
-    required this.label,
-  });
+  const _AccountReason({required this.icon, required this.label});
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-
-    return Row(
-      children: <Widget>[
-        Icon(icon, size: 20, color: cs.primary),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Text(
-            label,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: cs.onSurface,
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Padding(
+      padding: const EdgeInsets.all(AgoraTokens.s18),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          // Decoration beside its own sentence; the sentence is the label, so
+          // a screen reader should not hear the glyph named as well.
+          ExcludeSemantics(
+            child: Icon(
+              icon,
+              size: AgoraTokens.icon19,
+              color: AgoraTokens.accent,
             ),
+          ),
+          const SizedBox(width: AgoraTokens.s14),
+          Expanded(
+            child: Text(
+              label,
+              style: ref
+                  .localizedStyle(AgoraTokens.body135)
+                  .copyWith(color: AgoraTokens.ink),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The pinned action area: one primary action, the sentence that explains why
+/// it is the only one, and the privacy link.
+class _SignInActions extends ConsumerWidget {
+  final bool isLoading;
+  final VoidCallback onSignIn;
+
+  const _SignInActions({required this.isLoading, required this.onSignIn});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        SizedBox(
+          width: double.infinity,
+          height: AgoraTokens.primaryButtonMax,
+          child: ElevatedButton(
+            onPressed: isLoading ? null : onSignIn,
+            style: ElevatedButton.styleFrom(
+              // Navy on accent, never white: white on #4FB8F0 is 2.22:1.
+              backgroundColor: AgoraTokens.accent,
+              foregroundColor: AgoraTokens.onAccent,
+              disabledBackgroundColor: AgoraTokens.hairlineStrong,
+              disabledForegroundColor: AgoraTokens.inkMuted,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: AgoraTokens.s16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AgoraTokens.r14),
+              ),
+            ),
+            child: isLoading
+                ? const SizedBox(
+                    width: AgoraTokens.icon19,
+                    height: AgoraTokens.icon19,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor:
+                          AlwaysStoppedAnimation<Color>(AgoraTokens.onAccent),
+                    ),
+                  )
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      const _GoogleMark(),
+                      const SizedBox(width: AgoraTokens.s10),
+                      // Flexible, not Expanded: the label sits beside the mark
+                      // at its own width and only gives ground — ellipsising —
+                      // when Arabic at a raised text scale runs past the
+                      // button.
+                      Flexible(
+                        child: Text(
+                          ref.l((l) => l.continueWithGoogle),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: ref.localizedStyle(AgoraTokens.title15),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+        const SizedBox(height: AgoraTokens.s10),
+        Text(
+          ref.l((l) => l.signInGoogleOnlyNote),
+          textAlign: TextAlign.center,
+          style: ref
+              .localizedStyle(AgoraTokens.footnote115)
+              .copyWith(color: AgoraTokens.inkMuted),
+        ),
+        const SizedBox(height: 6),
+        TextButton(
+          // Preserved verbatim: `go`, not `push`, and the same route.
+          onPressed: () => context.go('/Privacy'),
+          style: TextButton.styleFrom(
+            foregroundColor: AgoraTokens.accent,
+            minimumSize: const Size(0, AgoraTokens.secondaryButtonMin),
+            padding: const EdgeInsets.symmetric(horizontal: AgoraTokens.s10),
+          ),
+          child: Text(
+            ref.l((l) => l.privacyPolicy),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ref.localizedStyle(AgoraTokens.label125),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Google's mark, on the white tile its brand guidance asks for.
+///
+/// The white tile is the only white surface on this screen, and it is a brand
+/// asset rather than content — the button's *text* is [AgoraTokens.onAccent],
+/// as the contrast note above requires. The four-colour G is drawn as a
+/// gradient-masked glyph because the project ships no Google asset and
+/// inventing a flat blue one would misrepresent the mark.
+class _GoogleMark extends StatelessWidget {
+  const _GoogleMark();
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Container(
+        width: _googleMarkSize,
+        height: _googleMarkSize,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(AgoraTokens.r8),
+        ),
+        child: ShaderMask(
+          blendMode: BlendMode.srcIn,
+          shaderCallback: (Rect bounds) => const LinearGradient(
+            colors: <Color>[
+              Color(0xFF4285F4),
+              Color(0xFF34A853),
+              Color(0xFFFBBC05),
+              Color(0xFFEA4335),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ).createShader(bounds),
+          // Not localised and not scaled by the text scale: it is a logotype.
+          child: const Text(
+            'G',
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(
+              fontFamily: 'Roboto',
+              fontSize: 17,
+              fontWeight: FontWeight.w900,
+              height: 1,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
