@@ -405,10 +405,30 @@ class CartRepository {
     );
   }
 
+  /// How many units of [product] may be ordered — the LARGER of the two
+  /// columns that record stock, which is the rule the database itself uses.
+  ///
+  /// `marketplace_add_to_cart` and `marketplace_checkout` both compute
+  /// `GREATEST(COALESCE(stock_count, 0), COALESCE(quantity, 0))`. This used to
+  /// be `stockCount ?? quantity ?? 0`, which is not the same thing:
+  /// `products.stock_count` is `INTEGER DEFAULT 0` and `ProductModel`
+  /// deliberately omits it from its insert map unless it is positive
+  /// (`toInsertMap`), while the product form writes `quantity` from a field a
+  /// seller actually fills in. So for every product created through the app
+  /// the column is a NON-NULL zero, `??` stopped there, and the answer was 0.
+  ///
+  /// The effect was a false block, not a cosmetic one: `getCartItemsSnapshot`
+  /// turned `availableStock == 0` into `isCheckoutBlocked: true` plus "This
+  /// product is no longer available" on EVERY cart line, on stock the server
+  /// was perfectly willing to sell — and the item could only be in the cart at
+  /// all because `marketplace_add_to_cart` had already measured it with
+  /// `GREATEST` and let it in. The cart's checkout refused the order the
+  /// server would have accepted, which is the exact inverse of the rule the
+  /// blocked state exists to serve.
   int _availableStock(Map<String, dynamic> product) {
-    final stockCount = (product['stock_count'] as num?)?.toInt();
-    final quantity = (product['quantity'] as num?)?.toInt();
-    return stockCount ?? quantity ?? 0;
+    final stockCount = (product['stock_count'] as num?)?.toInt() ?? 0;
+    final quantity = (product['quantity'] as num?)?.toInt() ?? 0;
+    return stockCount > quantity ? stockCount : quantity;
   }
 
   bool _isTransientError(Object error) {
