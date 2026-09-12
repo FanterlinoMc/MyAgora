@@ -1,3 +1,70 @@
+// DIRECTION CONTRACT — screen "POS · Table order", routed `/cloudehub/cart`.
+//
+// THE DESIGN SPEC DOES NOT COVER THIS SCREEN. `docs/design/SCREEN_SPECS.txt`
+// is 29 pages and exactly 26 marketplace screens; there is no till in it. This
+// file EXTENDS the design system: every measurement is an existing
+// `AgoraTokens` value, every figure goes through the marketplace checkout's
+// `MoneyText` / `latinPrice`, and the composition is screen 2e's — one card
+// holding every line, a pinned totals bar, 2e's empty state — because 2e is
+// the nearest thing this product has to "a list of things you are about to pay
+// for".
+//
+// A POS RUNS ON A COUNTER TABLET IN LANDSCAPE. Below
+// `AgoraTokens.webBreakpoint` (900) the lines scroll over a docked bar. At and
+// above it the lines and the summary sit side by side, so the total never
+// scrolls out of sight while a barista edits a quantity. The branch is taken
+// from this screen's own `LayoutBuilder` constraints, not `MediaQuery`.
+//
+// ── WHAT THIS FILE DID NOT CHANGE ──────────────────────────────────────────
+//
+// This is a till. Every data path below is the one that was here:
+//
+//   * WHERE IT WRITES. Supabase, not Firestore. `CoffeeShopService` puts cart
+//     lines in `cart_items` (table id in `metadata.table_id`), the order in
+//     `orders` (`order_type: 'in_store'`, `metadata.table_id`), a mirror in
+//     `table_orders`, links in `user_orders` / `store_orders`, and flips
+//     `tables.status` to `occupied`. `lib/systems/models.dart` still imports
+//     `cloud_firestore`, but only for `Timestamp` in its map codecs — no write
+//     on this screen reaches Firestore.
+//   * `cartStreamProvider` — same provider, same key record, still declared at
+//     the foot of this file.
+//   * Hydration: when the server stream has lines and `cartProvider` is empty,
+//     the local notifier is still cleared and refilled in a post-frame
+//     callback; the list rendered is still `items.isNotEmpty ? items : cart`.
+//   * Totals: still `items.fold(sum + item.total)` over the SERVER lines, where
+//     `CoffeeShopService._cartItemFromRow` sets `total = price × quantity`.
+//   * `_updateQuantity` → `updateCartItemQuantity` then the local notifier;
+//     quantity 0 still falls through to removal. `_removeItem` →
+//     `removeItemFromCart`. `_clearCart` → `saveCart(items: [])` then clear.
+//   * `_placeOrder` — unchanged in order and in arguments: the details dialog,
+//     `createOrder(existingOrderId: currentOrderProvider)`, `saveCart([])`,
+//     clear, set `currentOrderProvider`, invalidate `tablesProvider`, then
+//     `context.go('/cloudehub/order', …)`.
+//
+// ── WHAT THIS SCREEN IS NOW ALLOWED TO SAY ABOUT MONEY ─────────────────────
+//
+//   1. ONE LABEL, ONE FIGURE. The bar used to print "Subtotal" AND "Total
+//      (Prices are VAT inclusive)" above a single number. Nothing in the schema
+//      records tax: `orders` has `total_price` and nothing else, and
+//      `marketplace_checkout` has no tax term. A VAT claim is a tax assertion
+//      this app cannot source, so it is gone. The figure is labelled as what it
+//      provably is — the total the order row will record, items only.
+//   2. IT SAYS WHEN IT IS REPLACING AN ORDER, NOT ADDING TO ONE. When a table
+//      already has an order and the shopper comes back through "add more
+//      items", `createOrder` is called with that id and upserts
+//      `orders.items` / `orders.total_price` from THE CURRENT CART ALONE; it
+//      also deletes and re-inserts every `order_items` row and overwrites the
+//      `table_orders` mirror. Round one's lines do not survive round two. That
+//      is a data-path defect and is reported, not patched here — but the button
+//      and the notice above it now say "replace", because a button that says
+//      "add" over code that replaces is how a table gets undercharged.
+//   3. NO PROMO BLOCK. The "PROMO CODE" field and its APPLY / SEE PROMOS
+//      buttons answered every tap with "Promo support will be added soon".
+//      There is no discount anywhere in this schema. Removed rather than
+//      restyled — the house rule is to render nothing that cannot be sourced.
+//   4. The location card no longer draws a downward chevron. It was decoration
+//      on a row that does not expand, i.e. an affordance for nothing.
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +72,12 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../Widgets/adaptive_appbar.dart';
+import '../Widgets/design_tokens.dart';
+import '../helpers/localization_helper.dart';
+import '../l10n/app_localizations.dart';
+import '../ui/Notification/commerce_ui.dart';
+import '../ui/checkout/checkout_data.dart' show latinInt, latinPrice;
+import '../ui/checkout/widgets/money_text.dart';
 import 'models.dart';
 import 'providers.dart';
 import 'providerstable_providers.dart' as table_providers;
@@ -45,676 +118,262 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
     });
   }
 
+  /// The order this cart will be written INTO, or null for a new one.
+  ///
+  /// Resolved the same way `_placeOrder` resolves it — `currentOrderProvider`
+  /// first, because the menu screen may have set it from a deep link after this
+  /// screen's own `widget.orderId` was read. If the notice and the write
+  /// disagreed about this, the notice would be the lie.
+  String? _resolveAttachedOrderId(String? fromProvider) {
+    if (fromProvider != null && fromProvider.trim().isNotEmpty) {
+      return fromProvider.trim();
+    }
+    final fromRoute = widget.orderId?.trim();
+    return (fromRoute == null || fromRoute.isEmpty) ? null : fromRoute;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final storeAsync = ref.watch(storeStreamProvider(widget.storeId));
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final userId = _userId;
 
-    if (_userId == null) {
+    if (userId == null) {
       return Scaffold(
-        backgroundColor: theme.colorScheme.surface,
+        backgroundColor: colorScheme.surface,
         appBar: AdaptiveAppBar(
-          leading: const SizedBox.shrink(),
-          title: const Text('Checkout'),
+          centerTitle: false,
+          automaticallyImplyLeading: true,
+          title: Text(l10n.posCartTitle),
         ),
-        body: const Center(
-          child: Text('Please log in to view your cart'),
+        body: Center(
+          child: _PosEmptyState(
+            icon: Icons.lock_outline_rounded,
+            title: l10n.posCartSignInTitle,
+            body: l10n.posCartSignInBody,
+            action: FilledButton(
+              onPressed: () => context.go('/SignInPage'),
+              child: Text(l10n.signIn),
+            ),
+          ),
         ),
       );
     }
 
+    // Every `ref.watch` this State makes happens HERE, in `build`. A
+    // `LayoutBuilder`'s builder runs during LAYOUT, and `ConsumerState.ref`
+    // reconciles its subscriptions inside `build`'s own `finally` — a watch
+    // that lands after build returned takes a fresh subscription every layout
+    // pass instead of reusing the last one. The breakpoint still comes from the
+    // constraints; only the reads moved.
+    final storeAsync = ref.watch(storeStreamProvider(widget.storeId));
     final cart = ref.watch(cartProvider);
     final cartStream = ref.watch(
       cartStreamProvider(
-        (storeId: widget.storeId, tableId: widget.tableId, userId: _userId!),
+        (storeId: widget.storeId, tableId: widget.tableId, userId: userId),
       ),
     );
+    final attachedOrderId =
+        _resolveAttachedOrderId(ref.watch(currentOrderProvider));
 
-    return Scaffold(
-      backgroundColor: theme.colorScheme.surface,
-      appBar: AdaptiveAppBar(
-        title: const Text('Checkout'),
-        actions: [
-          if (cart.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.delete_outline_rounded),
-              onPressed: () => _clearCart(context),
-              tooltip: 'Clear cart',
-            ),
-        ],
-      ),
-      body: cartStream.when(
-        data: (items) {
-          if (items.isEmpty && cart.isEmpty) {
-            return _buildEmptyCart(context, theme);
-          }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth >= AgoraTokens.webBreakpoint;
 
-          if (items.isNotEmpty && cart.isEmpty) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              ref.read(cartProvider.notifier).clear();
-              for (final item in items) {
-                ref.read(cartProvider.notifier).addItem(item);
+        return Scaffold(
+          backgroundColor: colorScheme.surface,
+          appBar: AdaptiveAppBar(
+            centerTitle: false,
+            automaticallyImplyLeading: true,
+            title: _CartTitle(tableId: widget.tableId),
+            actions: <Widget>[
+              if (cart.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 6),
+                  child: IconButton(
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    onPressed: () => _clearCart(context),
+                    tooltip: l10n.clearCart,
+                    iconSize: AgoraTokens.icon22,
+                  ),
+                ),
+            ],
+          ),
+          body: cartStream.when(
+            data: (items) {
+              if (items.isEmpty && cart.isEmpty) {
+                return Center(
+                  child: _PosEmptyState(
+                    icon: Icons.receipt_long_outlined,
+                    title: l10n.posCartEmptyTitle,
+                    body: l10n.posCartEmptyBody,
+                    // `context.go`, not `Navigator.pop`: this screen is a
+                    // routable URL and a barista who reached it directly has
+                    // nothing to pop back to.
+                    action: FilledButton.icon(
+                      onPressed: () => context.go(
+                        _menuUri(
+                          widget.storeId,
+                          widget.tableId,
+                          attachedOrderId,
+                        ),
+                      ),
+                      icon: const Icon(Icons.restaurant_menu),
+                      label: Text(l10n.posCartBrowseMenu),
+                    ),
+                  ),
+                );
               }
-            });
-          }
 
-          final displayItems = items.isNotEmpty ? items : cart;
-          final store = storeAsync.asData?.value;
+              if (items.isNotEmpty && cart.isEmpty) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  ref.read(cartProvider.notifier).clear();
+                  for (final item in items) {
+                    ref.read(cartProvider.notifier).addItem(item);
+                  }
+                });
+              }
 
-          return _buildCartContent(
-            context,
-            theme,
-            store,
-            displayItems,
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.error_outline,
-                  size: 64,
-                  color: theme.colorScheme.error,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Error loading cart: ${error.toString()}',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
+              final displayItems = items.isNotEmpty ? items : cart;
+              final store = storeAsync.asData?.value;
+
+              return _buildCartContent(
+                context,
+                store,
+                displayItems,
+                isWide: isWide,
+                attachedOrderId: attachedOrderId,
+              );
+            },
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, stack) => Center(
+              child: _PosEmptyState(
+                icon: Icons.error_outline,
+                title: l10n.posCartLoadFailed,
+                body: error.toString(),
+                isError: true,
+                action: FilledButton(
                   onPressed: () => ref.invalidate(
                     cartStreamProvider(
                       (
                         storeId: widget.storeId,
                         tableId: widget.tableId,
-                        userId: _userId!,
+                        userId: userId,
                       ),
                     ),
                   ),
-                  child: const Text('Retry'),
+                  child: Text(l10n.retry),
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyCart(BuildContext context, ThemeData theme) {
-    final cs = theme.colorScheme;
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 460),
-          padding: const EdgeInsets.all(28),
-          decoration: BoxDecoration(
-            color: cs.surface,
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: cs.outline.withOpacity(0.12)),
-            boxShadow: [
-              BoxShadow(
-                color: cs.shadow.withOpacity(0.08),
-                blurRadius: 24,
-                offset: const Offset(0, 12),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 88,
-                height: 88,
-                decoration: BoxDecoration(
-                  color: cs.primary.withOpacity(0.08),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.shopping_bag_outlined,
-                  size: 42,
-                  color: cs.primary,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Your dine-in cart is empty',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Add items from the menu to start your table order.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: cs.onSurface.withOpacity(0.66),
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                  ),
-                  icon: const Icon(Icons.restaurant_menu),
-                  label: const Text('Browse Menu'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+        );
+      },
     );
   }
 
   Widget _buildCartContent(
     BuildContext context,
-    ThemeData theme,
     CoffeeShop? store,
-    List<CartItem> items,
-  ) {
+    List<CartItem> items, {
+    required bool isWide,
+    required String? attachedOrderId,
+  }) {
+    // Unchanged arithmetic: the sum of the SERVER lines, each of which is
+    // `price × quantity`.
     final total = items.fold(0.0, (sum, item) => sum + item.total);
     final itemCount = items.fold(0, (sum, item) => sum + item.quantity);
-    final tableLabel = _tableLabel(widget.tableId);
+    final inset =
+        isWide ? AgoraTokens.webContentInset : AgoraTokens.mobilePageInset;
 
-    return Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-            children: [
-              _buildHeroCard(context, theme, store, tableLabel, itemCount),
-              const SizedBox(height: 16),
-              _buildLocationCard(context, theme, store, tableLabel),
-              const SizedBox(height: 18),
-              ...items.map(
-                (item) => Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: _buildCartItem(context, theme, item),
+    final lines = ListView(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        inset,
+        AgoraTokens.s16,
+        inset,
+        AgoraTokens.s26,
+      ),
+      children: <Widget>[
+        // On the phone composition the notice rides in the scrolling list, not
+        // in the docked bar: the bar does not scroll, and three lines of
+        // warning at a raised text scale would push the list's `Expanded` to a
+        // negative height. The counter-tablet summary panel scrolls, so it
+        // keeps the notice beside the button it is warning about.
+        if (!isWide && attachedOrderId != null) ...<Widget>[
+          _ReplacementNotice(orderNumber: _shortOrderId(attachedOrderId)),
+          const SizedBox(height: AgoraTokens.s16),
+        ],
+        _LocationCard(store: store, tableId: widget.tableId),
+        const SizedBox(height: AgoraTokens.s16),
+        _PosPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              for (var i = 0; i < items.length; i++) ...<Widget>[
+                if (i > 0) ...<Widget>[
+                  const SizedBox(height: AgoraTokens.s14),
+                  Divider(
+                    height: AgoraTokens.hairlineWidth,
+                    thickness: AgoraTokens.hairlineWidth,
+                    color: AgoraTokens.hairlineOn(context),
+                  ),
+                  const SizedBox(height: AgoraTokens.s14),
+                ],
+                _CartLine(
+                  item: items[i],
+                  onIncrement: () =>
+                      _updateQuantity(items[i], items[i].quantity + 1),
+                  onDecrement: () =>
+                      _updateQuantity(items[i], items[i].quantity - 1),
+                  onRemove: () => _removeItem(context, items[i]),
                 ),
-              ),
-              const SizedBox(height: 6),
-              _buildPromoCard(context, theme),
-              const SizedBox(height: 16),
-              _buildTableCard(context, theme, tableLabel),
+              ],
             ],
           ),
         ),
-        _buildCheckoutBar(context, theme, items, itemCount, total),
       ],
     );
-  }
 
-  Widget _buildHeroCard(
-    BuildContext context,
-    ThemeData theme,
-    CoffeeShop? store,
-    String tableLabel,
-    int itemCount,
-  ) {
-    final cs = theme.colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: cs.primary,
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: cs.primary.withOpacity(0.22),
-            blurRadius: 24,
-            offset: const Offset(0, 12),
+    if (!isWide) {
+      return Column(
+        children: <Widget>[
+          Expanded(child: lines),
+          _SummaryBlock(
+            total: total,
+            itemCount: itemCount,
+            attachedOrderId: attachedOrderId,
+            isPlacingOrder: _isPlacingOrder,
+            onSubmit: () => _placeOrder(context, items, total),
+            docked: true,
           ),
         ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: const Icon(
-                  Icons.table_restaurant_rounded,
-                  color: Colors.white,
-                ),
-              ),
-              const Spacer(),
-              if (widget.orderId != null && widget.orderId!.trim().isNotEmpty)
-                _HeroBadge(label: '#${widget.orderId!.substring(0, 8)}'),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Text(
-            'Dine-in checkout',
-            style: theme.textTheme.headlineSmall?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Expanded(child: lines),
+        Container(
+          width: AgoraTokens.webSideColumn400,
+          decoration: BoxDecoration(
+            border: BorderDirectional(
+              start: BorderSide(color: AgoraTokens.hairlineOn(context)),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            store?.name.trim().isNotEmpty == true
-                ? '${store!.name} • $tableLabel'
-                : tableLabel,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: Colors.white.withOpacity(0.88),
+          child: SingleChildScrollView(
+            child: _SummaryBlock(
+              total: total,
+              itemCount: itemCount,
+              attachedOrderId: attachedOrderId,
+              isPlacingOrder: _isPlacingOrder,
+              onSubmit: () => _placeOrder(context, items, total),
+              docked: false,
             ),
           ),
-          const SizedBox(height: 18),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              _HeroBadge(label: '$itemCount item${itemCount == 1 ? '' : 's'}'),
-              const _HeroBadge(label: 'Eat in'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLocationCard(
-    BuildContext context,
-    ThemeData theme,
-    CoffeeShop? store,
-    String tableLabel,
-  ) {
-    final cs = theme.colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: _panelDecoration(theme),
-      child: Row(
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: cs.primary.withOpacity(0.08),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Icon(Icons.place_outlined, color: cs.primary),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Dine in at',
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: cs.onSurface.withOpacity(0.6),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  store?.name.trim().isNotEmpty == true
-                      ? '${store!.name}, $tableLabel'
-                      : tableLabel,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (store?.address?.trim().isNotEmpty == true) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    store!.address!,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: cs.onSurface.withOpacity(0.66),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          Icon(
-            Icons.keyboard_arrow_down_rounded,
-            color: cs.onSurface.withOpacity(0.7),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCartItem(BuildContext context, ThemeData theme, CartItem item) {
-    final cs = theme.colorScheme;
-    final customizationText = item.customizations == null ||
-            item.customizations!.isEmpty
-        ? null
-        : item.customizations!.entries
-            .map((entry) => entry.value)
-            .where((value) => value.trim().isNotEmpty)
-            .join(' • ');
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: _panelDecoration(theme),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 42,
-            child: Column(
-              children: [
-                _QuantityButton(
-                  icon: Icons.add,
-                  onPressed: () => _updateQuantity(item, item.quantity + 1),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Text(
-                    '${item.quantity}',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                _QuantityButton(
-                  icon: Icons.remove,
-                  onPressed: () => _updateQuantity(item, item.quantity - 1),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 14),
-          _buildItemArtwork(theme, item),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.name,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          if (customizationText != null) ...[
-                            const SizedBox(height: 6),
-                            Text(
-                              customizationText,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: cs.onSurface.withOpacity(0.6),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => _removeItem(context, item),
-                      icon: const Icon(Icons.close_rounded),
-                      splashRadius: 20,
-                      color: cs.onSurface.withOpacity(0.45),
-                      tooltip: 'Remove item',
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  _formatCurrency(item.total),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                if (item.quantity > 1) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    '${_formatCurrency(item.basePrice)} each',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: cs.onSurface.withOpacity(0.58),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildItemArtwork(ThemeData theme, CartItem item) {
-    final cs = theme.colorScheme;
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: Container(
-        width: 92,
-        height: 92,
-        color: cs.surfaceVariant.withOpacity(0.5),
-        child: item.imageUrl != null && item.imageUrl!.trim().isNotEmpty
-            ? Image.network(
-                item.imageUrl!,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Icon(
-                  Icons.room_service_outlined,
-                  size: 42,
-                  color: cs.onSurfaceVariant,
-                ),
-              )
-            : Icon(
-                Icons.room_service_outlined,
-                size: 42,
-                color: cs.onSurfaceVariant,
-              ),
-      ),
-    );
-  }
-
-  Widget _buildPromoCard(BuildContext context, ThemeData theme) {
-    final cs = theme.colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: _panelDecoration(theme),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Container(
-                  height: 58,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  alignment: Alignment.centerLeft,
-                  decoration: BoxDecoration(
-                    color: cs.surfaceVariant.withOpacity(0.28),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Text(
-                    'PROMO CODE',
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: cs.onSurface.withOpacity(0.34),
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              SizedBox(
-                height: 58,
-                child: FilledButton(
-                  onPressed: () => _showSoonSnackBar(context),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: cs.surfaceVariant.withOpacity(0.7),
-                    foregroundColor: cs.onSurface.withOpacity(0.5),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                  ),
-                  child: const Text('APPLY'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          OutlinedButton(
-            onPressed: () => _showSoonSnackBar(context),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 54),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
-              side: BorderSide(color: cs.onSurface.withOpacity(0.28)),
-            ),
-            child: const Text('SEE PROMOS'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTableCard(
-    BuildContext context,
-    ThemeData theme,
-    String tableLabel,
-  ) {
-    final cs = theme.colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      decoration: _panelDecoration(theme),
-      child: Row(
-        children: [
-          Icon(Icons.table_restaurant_outlined, color: cs.onSurface),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              tableLabel,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCheckoutBar(
-    BuildContext context,
-    ThemeData theme,
-    List<CartItem> items,
-    int itemCount,
-    double total,
-  ) {
-    final cs = theme.colorScheme;
-
-    return SafeArea(
-      top: false,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        decoration: BoxDecoration(
-          color: cs.surface,
-          boxShadow: [
-            BoxShadow(
-              color: cs.shadow.withOpacity(0.08),
-              blurRadius: 18,
-              offset: const Offset(0, -6),
-            ),
-          ],
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Subtotal',
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Total (Prices are VAT inclusive)',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: cs.onSurface.withOpacity(0.58),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    _formatCurrency(total),
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: cs.onSurface,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: _isPlacingOrder
-                    ? null
-                    : () => _placeOrder(context, items, total),
-                style: FilledButton.styleFrom(
-                  backgroundColor: cs.primary,
-                  foregroundColor: cs.onPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 18),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                ),
-                child: _isPlacingOrder
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Text(
-                        'Checkout${itemCount > 0 ? ' • $itemCount items' : ''}',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: cs.onPrimary,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      ],
     );
   }
 
@@ -726,6 +385,7 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
 
     if (_userId == null) return;
 
+    final l10n = AppLocalizations.of(context)!;
     final service = ref.read(coffeeShopServiceProvider);
     try {
       await service.updateCartItemQuantity(
@@ -739,12 +399,12 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
       ref
           .read(cartProvider.notifier)
           .updateQuantity(item.cartItemId, newQuantity);
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Could not update quantity: $e'),
-          backgroundColor: Colors.red,
+          content: Text(l10n.posCartUpdateFailed),
+          backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
     }
@@ -753,6 +413,7 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
   Future<void> _removeItem(BuildContext context, CartItem item) async {
     if (_userId == null) return;
 
+    final l10n = AppLocalizations.of(context)!;
     final service = ref.read(coffeeShopServiceProvider);
     try {
       await service.removeItemFromCart(
@@ -763,35 +424,37 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
       );
 
       ref.read(cartProvider.notifier).removeItem(item.cartItemId);
-    } catch (e) {
+    } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Could not remove item: $e'),
-          backgroundColor: Colors.red,
+          content: Text(l10n.posCartRemoveFailed),
+          backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
     }
   }
 
   void _clearCart(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     showDialog(
       context: context,
       builder: (context) => AnimatedPadding(
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOut,
-        padding: MediaQuery.of(context).viewInsets,
+        padding: MediaQuery.viewInsetsOf(context),
         child: AlertDialog(
-          title: const Text('Clear Cart'),
-          content: const Text(
-            'Are you sure you want to clear all items from your cart?',
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AgoraTokens.r20),
           ),
-          actions: [
+          title: Text(l10n.clearCartQuestion),
+          content: Text(l10n.clearCartConfirmationMessage),
+          actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancel),
             ),
-            ElevatedButton(
+            FilledButton(
               onPressed: () async {
                 Navigator.of(context).pop();
                 if (_userId != null) {
@@ -805,8 +468,11 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
                 }
                 ref.read(cartProvider.notifier).clear();
               },
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-              child: const Text('Clear'),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              child: Text(l10n.clearCart),
             ),
           ],
         ),
@@ -815,30 +481,33 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
   }
 
   void _showSignInDialog(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Sign In Required'),
-        content: const Text(
-          'You need to sign in to place an order. Please sign in to continue.',
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AgoraTokens.r20),
         ),
-        actions: [
+        title: Text(l10n.posCartSignInTitle),
+        content: Text(l10n.posCartSignInBody),
+        actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
-          ElevatedButton(
+          FilledButton(
             onPressed: () {
               Navigator.of(context).pop();
               context.go('/SignInPage');
             },
-            child: const Text('Sign In'),
+            child: Text(l10n.signIn),
           ),
         ],
       ),
     );
   }
 
+  /// Unchanged write path — see the file header.
   Future<void> _placeOrder(
     BuildContext context,
     List<CartItem> items,
@@ -889,12 +558,10 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
       ref.invalidate(table_providers.tablesProvider);
 
       if (mounted) {
+        final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'Order placed successfully! Order ID: ${orderId.substring(0, 8)}',
-            ),
-            backgroundColor: Colors.green,
+            content: Text(l10n.posCartOrderSent(_shortOrderId(orderId))),
             duration: const Duration(seconds: 3),
           ),
         );
@@ -913,8 +580,8 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(_orderPlacementErrorMessage(e)),
-            backgroundColor: Colors.red,
+            content: Text(_orderPlacementErrorMessage(context, e)),
+            backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
       }
@@ -927,40 +594,465 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
     }
   }
 
-  String _orderPlacementErrorMessage(Object error) {
+  /// Same two branches as before, now localised rather than hard-coded English.
+  String _orderPlacementErrorMessage(BuildContext context, Object error) {
+    final l10n = AppLocalizations.of(context)!;
     final message = error.toString().toLowerCase();
     if (message.contains('row-level security') ||
         message.contains('order_items') ||
         message.contains('42501')) {
-      return 'We could not finish syncing this order right now. Please try again.';
+      return l10n.posCartSendFailedSync;
     }
-    return 'Error placing order. Please try again.';
-  }
-
-  void _showSoonSnackBar(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Promo support will be added soon.'),
-      ),
-    );
-  }
-
-  String _tableLabel(String rawTableId) {
-    final normalized = rawTableId.trim();
-    if (normalized.isEmpty) {
-      return 'Table';
-    }
-
-    final compact = normalized.split('_').last.replaceAll('-', ' ').trim();
-    if (compact.toLowerCase().startsWith('table')) {
-      return compact[0].toUpperCase() + compact.substring(1);
-    }
-
-    return 'Table $compact';
+    return l10n.posCartSendFailed;
   }
 }
 
-class _OrderCustomizationDialog extends StatefulWidget {
+/// "Table 4" over "Order #1a2b3c4d" when this cart is attached to one.
+class _CartTitle extends ConsumerWidget {
+  const _CartTitle({required this.tableId});
+
+  final String tableId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final orderId = ref.watch(currentOrderProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          l10n.posCartTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: ref
+              .localizedStyle(AgoraTokens.title17)
+              .copyWith(color: colorScheme.onSurface),
+        ),
+        Text(
+          orderId != null && orderId.trim().isNotEmpty
+              ? l10n.orderLabelWithNumber(_shortOrderId(orderId))
+              : l10n.tableWithNumber(_posTableNumber(tableId)),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: ref
+              .localizedStyle(AgoraTokens.label115)
+              .copyWith(color: colorScheme.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+}
+
+/// Where this order is being eaten. Store name, table, address when there is
+/// one — no chevron, because nothing opens.
+class _LocationCard extends ConsumerWidget {
+  const _LocationCard({required this.store, required this.tableId});
+
+  final CoffeeShop? store;
+  final String tableId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final storeName = store?.name.trim() ?? '';
+    final address = store?.address?.trim() ?? '';
+    final tableLabel = l10n.tableWithNumber(_posTableNumber(tableId));
+
+    return _PosPanel(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Container(
+            width: AgoraTokens.logoTile48,
+            height: AgoraTokens.logoTile48,
+            decoration: BoxDecoration(
+              color: AgoraTokens.accent.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(AgoraTokens.r14),
+            ),
+            child: Icon(
+              Icons.table_restaurant_rounded,
+              size: AgoraTokens.icon22,
+              color: AgoraTokens.accentOn(context),
+            ),
+          ),
+          const SizedBox(width: AgoraTokens.s14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  ref.eyebrow(l10n.posCartDineInAt),
+                  style: ref
+                      .localizedStyle(AgoraTokens.eyebrow11)
+                      .copyWith(color: colorScheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  storeName.isEmpty ? tableLabel : '$storeName · $tableLabel',
+                  style: ref
+                      .localizedStyle(AgoraTokens.title15)
+                      .copyWith(color: colorScheme.onSurface),
+                ),
+                if (address.isNotEmpty) ...<Widget>[
+                  const SizedBox(height: 4),
+                  Text(
+                    address,
+                    style: ref
+                        .localizedStyle(AgoraTokens.label115)
+                        .copyWith(color: colorScheme.onSurfaceVariant),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One line on the till.
+///
+/// Two rows, at every width. A single row carrying a thumbnail, a name, a
+/// price and a three-control stepper needs about 560px before the name column
+/// stops being a truncated stub, and the narrow case is the one that has to
+/// work: at 320 the inner width is 260, of which the stepper alone is 132.
+class _CartLine extends ConsumerWidget {
+  const _CartLine({
+    required this.item,
+    required this.onIncrement,
+    required this.onDecrement,
+    required this.onRemove,
+  });
+
+  final CartItem item;
+  final VoidCallback onIncrement;
+  final VoidCallback onDecrement;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final extras = _posCustomizationLine(item.customizations);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            SizedBox(
+              width: AgoraTokens.logoTile52,
+              height: AgoraTokens.logoTile52,
+              child: AdaptiveRemoteImage(
+                imageUrl: item.imageUrl ?? '',
+                borderRadius: BorderRadius.circular(AgoraTokens.r12),
+                placeholderIcon: Icons.restaurant_menu_outlined,
+                errorIcon: Icons.broken_image_outlined,
+              ),
+            ),
+            const SizedBox(width: AgoraTokens.s10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    item.name.trim(),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: ref
+                        .localizedStyle(AgoraTokens.title14)
+                        .copyWith(color: colorScheme.onSurface),
+                  ),
+                  if (extras != null) ...<Widget>[
+                    const SizedBox(height: 2),
+                    Text(
+                      extras,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: ref
+                          .localizedStyle(AgoraTokens.label115)
+                          .copyWith(color: colorScheme.onSurfaceVariant),
+                    ),
+                  ],
+                  if (item.quantity > 1) ...<Widget>[
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.posCartEachPrice(_posPlainPrice(item.basePrice)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ref
+                          .localizedStyle(AgoraTokens.label115)
+                          .copyWith(color: colorScheme.onSurfaceVariant),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            IconButton(
+              onPressed: onRemove,
+              icon: const Icon(Icons.close_rounded),
+              iconSize: AgoraTokens.icon20,
+              tooltip: l10n.remove,
+              color: colorScheme.onSurfaceVariant,
+              constraints: const BoxConstraints(
+                minWidth: AgoraTokens.iconBox44,
+                minHeight: AgoraTokens.iconBox44,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AgoraTokens.s10),
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: MoneyText(
+                    // The LINE total. The unit price sits above it, labelled
+                    // "each", whenever the quantity is more than one — so no
+                    // figure on this row is ambiguous about what it multiplies.
+                    amount: item.total,
+                    numeralStyle: AgoraTokens.numeral19,
+                    color: AgoraTokens.accentOn(context),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: AgoraTokens.s10),
+            _PosStepperButton(
+              icon: Icons.remove_rounded,
+              onPressed: onDecrement,
+            ),
+            SizedBox(
+              width: 44,
+              child: Text(
+                latinInt(item.quantity),
+                textAlign: TextAlign.center,
+                textDirection: TextDirection.ltr,
+                style: AgoraTokens.numerals(AgoraTokens.numeral19)
+                    .copyWith(color: colorScheme.onSurface),
+              ),
+            ),
+            _PosStepperButton(
+              icon: Icons.add_rounded,
+              onPressed: onIncrement,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The total, what it includes, and the one button that writes the order.
+class _SummaryBlock extends ConsumerWidget {
+  const _SummaryBlock({
+    required this.total,
+    required this.itemCount,
+    required this.attachedOrderId,
+    required this.isPlacingOrder,
+    required this.onSubmit,
+    required this.docked,
+  });
+
+  final double total;
+  final int itemCount;
+  final String? attachedOrderId;
+  final bool isPlacingOrder;
+  final VoidCallback onSubmit;
+
+  /// True on the phone composition, where this is pinned under a scrolling
+  /// list and needs the rule and the safe-area inset that come with that.
+  final bool docked;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final replacing = attachedOrderId != null;
+    final shortId = replacing ? _shortOrderId(attachedOrderId!) : '';
+
+    final body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (replacing && !docked) ...<Widget>[
+          _ReplacementNotice(orderNumber: shortId),
+          const SizedBox(height: AgoraTokens.s16),
+        ],
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    l10n.posCartOrderTotal,
+                    style: ref
+                        .localizedStyle(AgoraTokens.title15)
+                        .copyWith(color: colorScheme.onSurface),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    l10n.checkoutItemCount(itemCount, latinInt(itemCount)),
+                    style: ref
+                        .localizedStyle(AgoraTokens.label115)
+                        .copyWith(color: colorScheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AgoraTokens.s10),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 180),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerEnd,
+                child: MoneyText(
+                  amount: total,
+                  numeralStyle: AgoraTokens.numeral24,
+                  color: colorScheme.onSurface,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AgoraTokens.s10),
+        Text(
+          // One claim, and a sourceable one: `orders.total_price` is the sum
+          // of the lines and nothing else.
+          l10n.posCartTotalNote,
+          style: ref
+              .localizedStyle(AgoraTokens.label115)
+              .copyWith(color: colorScheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: AgoraTokens.s16),
+        SizedBox(
+          height: AgoraTokens.primaryButtonMax,
+          child: FilledButton(
+            onPressed: isPlacingOrder ? null : onSubmit,
+            style: FilledButton.styleFrom(
+              backgroundColor: AgoraTokens.accent,
+              foregroundColor: AgoraTokens.onAccent,
+              disabledBackgroundColor: AgoraTokens.accent.withOpacity(0.4),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AgoraTokens.r14),
+              ),
+            ),
+            child: isPlacingOrder
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AgoraTokens.onAccent,
+                    ),
+                  )
+                : Text(
+                    replacing
+                        ? l10n.posCartReplaceOrder(shortId)
+                        : l10n.posCartSendToKitchen,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: ref
+                        .localizedStyle(AgoraTokens.title135)
+                        .copyWith(color: AgoraTokens.onAccent),
+                  ),
+          ),
+        ),
+      ],
+    );
+
+    if (!docked) {
+      return Padding(
+        padding: const EdgeInsetsDirectional.all(AgoraTokens.webContentInset),
+        child: body,
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        border: BorderDirectional(
+          top: BorderSide(color: AgoraTokens.hairlineOn(context)),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.all(AgoraTokens.s16),
+          child: body,
+        ),
+      ),
+    );
+  }
+}
+
+/// Says what sending will actually do to an order that already exists.
+///
+/// See point 2 of the file header. This is a warning about a defect in
+/// `CoffeeShopService.createOrder`, worded so that a barista is not surprised
+/// by it; it is not a claim that the defect has been fixed.
+class _ReplacementNotice extends ConsumerWidget {
+  const _ReplacementNotice({required this.orderNumber});
+
+  final String orderNumber;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+
+    return Container(
+      padding: const EdgeInsetsDirectional.all(AgoraTokens.s14),
+      decoration: BoxDecoration(
+        color: colorScheme.errorContainer.withOpacity(0.45),
+        borderRadius: BorderRadius.circular(AgoraTokens.r14),
+        border: Border.all(color: colorScheme.error.withOpacity(0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(
+            Icons.warning_amber_rounded,
+            size: AgoraTokens.icon20,
+            color: colorScheme.error,
+          ),
+          const SizedBox(width: AgoraTokens.s10),
+          Expanded(
+            child: Text(
+              l10n.posCartReplaceWarning(orderNumber),
+              style: ref
+                  .localizedStyle(AgoraTokens.label125)
+                  .copyWith(color: colorScheme.onSurface),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Name and notes, collected before the order is written.
+///
+/// Unchanged contract: pops `{'customerName': …, 'notes': …}`, each null when
+/// its field is blank, and `null` outright when cancelled.
+class _OrderCustomizationDialog extends ConsumerStatefulWidget {
   final double total;
   final int itemCount;
 
@@ -970,14 +1062,14 @@ class _OrderCustomizationDialog extends StatefulWidget {
   });
 
   @override
-  State<_OrderCustomizationDialog> createState() =>
+  ConsumerState<_OrderCustomizationDialog> createState() =>
       _OrderCustomizationDialogState();
 }
 
-class _OrderCustomizationDialogState extends State<_OrderCustomizationDialog> {
+class _OrderCustomizationDialogState
+    extends ConsumerState<_OrderCustomizationDialog> {
   final _nameController = TextEditingController();
   final _notesController = TextEditingController();
-  final _formKey = GlobalKey<FormState>();
   late FocusNode _nameFocusNode;
   late FocusNode _notesFocusNode;
 
@@ -1010,100 +1102,229 @@ class _OrderCustomizationDialogState extends State<_OrderCustomizationDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AgoraTokens.r14),
+      borderSide: BorderSide(color: AgoraTokens.hairlineOn(context)),
+    );
 
     return AnimatedPadding(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOut,
-      padding: MediaQuery.of(context).viewInsets,
-      child: SingleChildScrollView(
-        child: AlertDialog(
-          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-          ),
-          titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-          contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
-          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          title: const Text('Order Details'),
-          content: SizedBox(
-            width: double.maxFinite,
-            child: Form(
-              key: _formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: cs.primary.withOpacity(0.07),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      '${widget.itemCount} item${widget.itemCount == 1 ? '' : 's'} • ${_formatCurrency(widget.total)}',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: cs.primary,
-                        fontWeight: FontWeight.w700,
+      padding: MediaQuery.viewInsetsOf(context),
+      child: AlertDialog(
+        scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AgoraTokens.r20),
+        ),
+        backgroundColor: colorScheme.surface,
+        titlePadding: const EdgeInsetsDirectional.fromSTEB(
+          AgoraTokens.s22,
+          AgoraTokens.s22,
+          AgoraTokens.s22,
+          AgoraTokens.s10,
+        ),
+        contentPadding: const EdgeInsetsDirectional.fromSTEB(
+          AgoraTokens.s22,
+          AgoraTokens.s10,
+          AgoraTokens.s22,
+          AgoraTokens.s10,
+        ),
+        actionsPadding: const EdgeInsetsDirectional.fromSTEB(
+          AgoraTokens.s16,
+          0,
+          AgoraTokens.s16,
+          AgoraTokens.s16,
+        ),
+        title: Text(
+          l10n.posCartDetailsTitle,
+          style: ref
+              .localizedStyle(AgoraTokens.title17)
+              .copyWith(color: colorScheme.onSurface),
+        ),
+        content: SizedBox(
+          width: AgoraTokens.onboardingFormColumnMax,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Container(
+                padding: const EdgeInsetsDirectional.all(AgoraTokens.s14),
+                decoration: BoxDecoration(
+                  color: AgoraTokens.accent.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(AgoraTokens.r14),
+                ),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        l10n.checkoutItemCount(
+                          widget.itemCount,
+                          latinInt(widget.itemCount),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ref
+                            .localizedStyle(AgoraTokens.title135)
+                            .copyWith(color: colorScheme.onSurface),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  TextFormField(
-                    controller: _nameController,
-                    focusNode: _nameFocusNode,
-                    decoration: InputDecoration(
-                      labelText: 'Customer Name',
-                      hintText: 'Enter your name',
-                      prefixIcon: const Icon(Icons.person_outline),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(18),
+                    const SizedBox(width: AgoraTokens.s10),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 160),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: MoneyText(
+                          amount: widget.total,
+                          numeralStyle: AgoraTokens.numeral19,
+                          color: AgoraTokens.accentOn(context),
+                        ),
                       ),
                     ),
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.next,
-                    autofocus: true,
-                    onFieldSubmitted: (_) =>
-                        FocusScope.of(context).requestFocus(_notesFocusNode),
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _notesController,
-                    focusNode: _notesFocusNode,
-                    decoration: InputDecoration(
-                      labelText: 'Special Notes',
-                      hintText: 'Any special instructions or requests...',
-                      prefixIcon: const Icon(Icons.note_outlined),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      alignLabelWithHint: true,
-                    ),
-                    maxLines: 3,
-                    textCapitalization: TextCapitalization.sentences,
-                    textInputAction: TextInputAction.done,
-                    onFieldSubmitted: (_) => _submit(),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: _submit,
-              style: FilledButton.styleFrom(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
+                  ],
                 ),
               ),
-              child: const Text('Place Order'),
+              const SizedBox(height: AgoraTokens.s18),
+              TextField(
+                controller: _nameController,
+                focusNode: _nameFocusNode,
+                decoration: InputDecoration(
+                  labelText: l10n.posCartCustomerName,
+                  hintText: l10n.posCartCustomerNameHint,
+                  prefixIcon: const Icon(Icons.person_outline),
+                  border: border,
+                  enabledBorder: border,
+                ),
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                autofocus: true,
+                onSubmitted: (_) =>
+                    FocusScope.of(context).requestFocus(_notesFocusNode),
+              ),
+              const SizedBox(height: AgoraTokens.s14),
+              TextField(
+                controller: _notesController,
+                focusNode: _notesFocusNode,
+                decoration: InputDecoration(
+                  labelText: l10n.notes,
+                  hintText: l10n.posCartNotesHint,
+                  prefixIcon: const Icon(Icons.note_outlined),
+                  border: border,
+                  enabledBorder: border,
+                  alignLabelWithHint: true,
+                ),
+                maxLines: 3,
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _submit(),
+              ),
+            ],
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: _submit,
+            style: FilledButton.styleFrom(
+              backgroundColor: AgoraTokens.accent,
+              foregroundColor: AgoraTokens.onAccent,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AgoraTokens.r14),
+              ),
             ),
+            child: Text(l10n.posCartSend),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Shared POS presentation ─────────────────────────────────────────────────
+// Deliberately file-local rather than a fourth shared widget file: three agents
+// are editing this tree at once and a new shared import is a merge conflict
+// waiting to happen. The menu and order screens carry their own copies at the
+// same measurements.
+
+/// A surface panel — `colorScheme.surface`, r16, one hairline.
+class _PosPanel extends StatelessWidget {
+  const _PosPanel({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsetsDirectional.all(AgoraTokens.s14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(AgoraTokens.r16),
+        border: Border.all(color: AgoraTokens.hairlineOn(context)),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// An empty / failed state, composed the way screen 2e's is.
+class _PosEmptyState extends ConsumerWidget {
+  const _PosEmptyState({
+    required this.icon,
+    required this.title,
+    required this.body,
+    this.action,
+    this.isError = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+  final Widget? action;
+  final bool isError;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 420),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.all(AgoraTokens.s26),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              icon,
+              size: 56,
+              color: isError ? colorScheme.error : colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: AgoraTokens.s16),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: ref
+                  .localizedStyle(AgoraTokens.title17)
+                  .copyWith(color: colorScheme.onSurface),
+            ),
+            const SizedBox(height: AgoraTokens.s10),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: ref
+                  .localizedStyle(AgoraTokens.body135)
+                  .copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+            if (action != null) ...<Widget>[
+              const SizedBox(height: AgoraTokens.s22),
+              action!,
+            ],
           ],
         ),
       ),
@@ -1111,80 +1332,98 @@ class _OrderCustomizationDialogState extends State<_OrderCustomizationDialog> {
   }
 }
 
-class _HeroBadge extends StatelessWidget {
-  const _HeroBadge({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.14),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withOpacity(0.12)),
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-            ),
-      ),
-    );
-  }
-}
-
-class _QuantityButton extends StatelessWidget {
-  const _QuantityButton({
+/// A quantity step. [AgoraTokens.iconBox44], not the app's usual 34: this is a
+/// till, tapped at speed.
+class _PosStepperButton extends StatelessWidget {
+  const _PosStepperButton({
     required this.icon,
     required this.onPressed,
   });
 
   final IconData icon;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final enabled = onPressed != null;
 
-    return InkWell(
-      onTap: onPressed,
-      borderRadius: BorderRadius.circular(999),
-      child: Ink(
-        width: 34,
-        height: 34,
-        decoration: BoxDecoration(
-          color: cs.primary,
-          shape: BoxShape.circle,
+    return Material(
+      color: enabled
+          ? colorScheme.surfaceVariant.withOpacity(0.45)
+          : colorScheme.surfaceVariant.withOpacity(0.18),
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onPressed,
+        customBorder: const CircleBorder(),
+        child: SizedBox(
+          width: AgoraTokens.iconBox44,
+          height: AgoraTokens.iconBox44,
+          child: Icon(
+            icon,
+            size: AgoraTokens.icon20,
+            color: enabled
+                ? colorScheme.onSurface
+                : colorScheme.onSurface.withOpacity(0.32),
+          ),
         ),
-        child: Icon(icon, size: 18, color: cs.onPrimary),
       ),
     );
   }
 }
 
-BoxDecoration _panelDecoration(ThemeData theme) {
-  final cs = theme.colorScheme;
-  return BoxDecoration(
-    color: cs.surface,
-    borderRadius: BorderRadius.circular(24),
-    border: Border.all(color: cs.outline.withOpacity(0.1)),
-    boxShadow: [
-      BoxShadow(
-        color: cs.shadow.withOpacity(0.08),
-        blurRadius: 18,
-        offset: const Offset(0, 10),
-      ),
-    ],
-  );
+// ── Small shared strings/helpers ────────────────────────────────────────────
+
+/// The menu for this table, carrying the attached order id when there is one —
+/// the same URI shape `menue_screens.dart` and `in_store_order_page.dart` build.
+String _menuUri(String storeId, String tableId, String? orderId) => Uri(
+      path: '/cloudehub/menu',
+      queryParameters: <String, String>{
+        'storeId': storeId,
+        'tableId': tableId,
+        if (orderId != null && orderId.trim().isNotEmpty) 'orderId': orderId,
+      },
+    ).toString();
+
+/// The first eight characters of an order id — the same short form
+/// `CoffeeShopService` stamps into `order_number` as `IN-XXXXXXXX`.
+String _shortOrderId(String orderId) =>
+    orderId.length > 8 ? orderId.substring(0, 8) : orderId;
+
+/// The table's number, without the word "table" in any language.
+///
+/// See the note in `menue_screens.dart`: the old code built a localised label
+/// and then tried to strip `'Table '` back off it, which is a no-op in Arabic.
+String _posTableNumber(String rawTableId) {
+  final normalized = rawTableId.trim();
+  if (normalized.isEmpty) return '';
+  final compact = normalized.split('_').last.replaceAll('-', ' ').trim();
+  final value = compact.isEmpty ? normalized : compact;
+  if (value.toLowerCase().startsWith('table')) {
+    return value.substring(5).trim();
+  }
+  return value;
 }
 
-String _formatCurrency(double value) {
-  final decimalDigits = value == value.roundToDouble() ? 0 : 2;
-  return 'EGP ${value.toStringAsFixed(decimalDigits)}';
+/// "Large · Almond", or null when nothing was chosen.
+String? _posCustomizationLine(Map<String, String>? customizations) {
+  if (customizations == null || customizations.isEmpty) return null;
+  final parts = customizations.values
+      .map((value) => value.trim())
+      .where((value) => value.isNotEmpty)
+      .toList();
+  if (parts.isEmpty) return null;
+  return parts.join(' · ');
 }
+
+/// A price with its currency word, for the middle of a sentence.
+///
+/// [MoneyText] is the right renderer wherever a figure stands alone; inside a
+/// phrase like "120 EGP each" the figure has to be a `String`. Same numeral
+/// treatment — `latinPrice` — so the two cannot disagree about how a number is
+/// written.
+String _posPlainPrice(double amount) => latinPrice(amount);
 
 final cartStreamProvider = StreamProvider.autoDispose
     .family<List<CartItem>, ({String storeId, String tableId, String userId})>(

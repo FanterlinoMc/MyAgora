@@ -1,11 +1,74 @@
+// DIRECTION CONTRACT — screen "POS · Order", routed `/cloudehub/order`.
+//
+// THE DESIGN SPEC DOES NOT COVER THIS SCREEN. `docs/design/SCREEN_SPECS.txt`
+// is 29 pages and exactly 26 marketplace screens; there is no till in it. This
+// file EXTENDS the design system: measurements from `AgoraTokens`, money
+// through the marketplace checkout's `MoneyText` / `latinPrice`, and the
+// composition borrowed from screens 2f / 4f — a status ladder, a detail card,
+// a line list, one recorded total.
+//
+// A POS RUNS ON A COUNTER TABLET IN LANDSCAPE. Below
+// `AgoraTokens.webBreakpoint` (900) this is one scrolling column. At and above
+// it the status and the details sit beside the lines and the total, so a
+// barista reading the ticket does not scroll past the money. Branched on this
+// screen's own `LayoutBuilder` constraints, not `MediaQuery`.
+//
+// ── WHAT THIS FILE DID NOT CHANGE ──────────────────────────────────────────
+//
+//   * It still reads `orderStreamProvider(orderId)` and
+//     `storeStreamProvider(storeId)`. Both resolve through `CoffeeShopService`
+//     to SUPABASE — `orders` (plus `items_detail` when present, else the
+//     `items` jsonb) and `stores`. No Firestore read happens here.
+//   * The status ladder maps the same statuses to the same rungs
+//     (`preparing` → 2, `ready` → 3, `completed` → 4, everything else → 1) and
+//     stamps the same two times: `created_at` against the first rung and
+//     `updated_at ?? created_at` against the current one.
+//   * "Open in Google Maps" builds the same `maps/search/?api=1&query=` URI.
+//
+// ── THREE THINGS THIS SCREEN USED TO SAY AND CANNOT SOURCE ─────────────────
+//
+//   1. "PROMISED TIME". It was `order.createdAt.add(Duration(minutes: 25))` —
+//      a constant, presented as a promise to a customer in a box styled like a
+//      receipt. Nothing in `orders`, `table_orders` or `stores` records a prep
+//      time. Removed. (This is the 1e "fabricated Cairo centre" precedent: a
+//      plausible number is the dangerous kind.)
+//   2. "RATE THIS ORDER" — five stars, every one of which answered
+//      "Ratings will be available soon". There is no review path from a
+//      `table_orders` row; `reviews` hangs off stores and marketplace orders.
+//      Removed rather than restyled.
+//   3. "Add More Items". Tapping it returns to the menu with this order's id,
+//      and sending the next cart calls `createOrder` with that id — which
+//      upserts `orders.items` and `orders.total_price` from the NEW cart alone,
+//      deletes and re-inserts `order_items`, and overwrites the `table_orders`
+//      mirror. Round one's lines do not survive. The button now says only what
+//      it does — it opens the menu — and the cart screen carries the warning
+//      about what sending will do. The defect itself is reported, not patched.
+//
+// ── MONEY ──────────────────────────────────────────────────────────────────
+//
+// The bottom figure is `orders.total_price`, and it is labelled as the total
+// the order RECORDS rather than as a bare "Total:". It is not always the sum of
+// the lines above it: `createOrder` retries the upsert WITHOUT the `items`
+// payload when `order_items` is behind RLS, which leaves `total_price` current
+// and the rendered lines stale. When the two disagree by more than half a
+// piastre this screen says so, because a till that quietly shows two different
+// numbers is worse than one that admits it has two.
+//
+// Status words are the till's own (`posStatus*`), not the marketplace's. The
+// old code borrowed them and so printed `ready` as "Confirmed" and `completed`
+// as "Delivered" — on an order that is eaten at the table.
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../Widgets/adaptive_appbar.dart';
+import '../Widgets/design_tokens.dart';
+import '../helpers/localization_helper.dart';
 import '../l10n/app_localizations.dart';
+import '../ui/checkout/checkout_data.dart' show latinInt;
+import '../ui/checkout/widgets/money_text.dart';
 import 'models.dart';
 import 'providers.dart';
 
@@ -23,17 +86,23 @@ class InStoreOrderPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
     final l = AppLocalizations.of(context)!;
 
     if (orderId.trim().isEmpty) {
       return Scaffold(
-        backgroundColor: theme.colorScheme.surface,
-        appBar: AdaptiveAppBar(title: Text(l.inStoreOrder)),
+        backgroundColor: colorScheme.surface,
+        appBar: AdaptiveAppBar(
+          centerTitle: false,
+          automaticallyImplyLeading: true,
+          title: Text(l.inStoreOrder),
+        ),
         body: Center(
-          child: Text(
-            l.orderInformationIsMissing,
-            style: theme.textTheme.titleMedium,
+          child: _PosEmptyState(
+            icon: Icons.receipt_long_outlined,
+            title: l.orderInformationIsMissing,
+            body: l.posOrderNoIdBody,
+            isError: true,
           ),
         ),
       );
@@ -41,304 +110,320 @@ class InStoreOrderPage extends ConsumerWidget {
 
     final orderAsync = ref.watch(orderStreamProvider(orderId));
     final storeAsync = ref.watch(storeStreamProvider(storeId));
-    final orderLabel =
-        orderId.length > 8 ? l.orderLabelWithNumber(orderId.substring(0, 8)) : l.inStoreOrder;
 
-    return Scaffold(
-      backgroundColor: theme.colorScheme.surface,
-      appBar: AdaptiveAppBar(
-        title: Text(orderLabel),
-      ),
-      body: orderAsync.when(
-        data: (order) {
-          if (order == null) {
-            return _buildEmptyState(context);
-          }
-          return _OrderContent(
-            order: order,
-            storeId: storeId,
-            tableId: tableId,
-            store: storeAsync.asData?.value,
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.error_outline,
-                  size: 56,
-                  color: theme.colorScheme.error,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  l.couldNotLoadThisOrder,
-                  style: theme.textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  error.toString(),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall,
-                ),
-              ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth >= AgoraTokens.webBreakpoint;
+
+        return Scaffold(
+          backgroundColor: colorScheme.surface,
+          appBar: AdaptiveAppBar(
+            centerTitle: false,
+            automaticallyImplyLeading: true,
+            title: _OrderTitle(orderId: orderId, tableId: tableId),
+          ),
+          body: orderAsync.when(
+            data: (order) {
+              if (order == null) return _buildEmptyState(context);
+              return _OrderContent(
+                order: order,
+                storeId: storeId,
+                tableId: tableId,
+                store: storeAsync.asData?.value,
+                isWide: isWide,
+              );
+            },
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (error, stack) => Center(
+              child: _PosEmptyState(
+                icon: Icons.error_outline,
+                title: l.couldNotLoadThisOrder,
+                body: error.toString(),
+                isError: true,
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
   Widget _buildEmptyState(BuildContext context) {
-    final theme = Theme.of(context);
     final l = AppLocalizations.of(context)!;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.receipt_long_outlined,
-              size: 56,
-              color: theme.colorScheme.onSurface.withOpacity(0.35),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              l.thisOrderIsNoLongerAvailable,
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: () => context.go(
-                Uri(
-                  path: '/cloudehub/menu',
-                  queryParameters: {
-                    'storeId': storeId,
-                    'tableId': tableId,
-                    'orderId': orderId,
-                  },
-                ).toString(),
-              ),
-              child: Text(l.backToMenu),
-            ),
-          ],
+      child: _PosEmptyState(
+        icon: Icons.receipt_long_outlined,
+        title: l.thisOrderIsNoLongerAvailable,
+        body: l.posOrderGoneBody,
+        action: FilledButton(
+          onPressed: () => context.go(_menuUri(storeId, tableId, orderId)),
+          child: Text(l.backToMenu),
         ),
       ),
     );
   }
 }
 
-class _OrderContent extends StatelessWidget {
+class _OrderContent extends ConsumerWidget {
   const _OrderContent({
     required this.order,
     required this.storeId,
     required this.tableId,
     required this.store,
+    required this.isWide,
   });
 
   final Order order;
   final String storeId;
   final String tableId;
   final CoffeeShop? store;
+  final bool isWide;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
-    final statusLabel = _statusText(l, order.status);
-    final tableLabel = _tableLabel(tableId, l);
+    final inset =
+        isWide ? AgoraTokens.webContentInset : AgoraTokens.mobilePageInset;
+    final cancelled = _isCancelled(order.status);
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-      children: [
-        _buildHeroCard(context, theme, l, statusLabel, tableLabel),
-        if (_isCancelled(order.status)) ...[
-          const SizedBox(height: 16),
-          _buildCancelledBanner(context, theme),
-        ],
-        const SizedBox(height: 28),
-        _SectionHeading(title: l.orderStatus),
-        const SizedBox(height: 12),
-        _StatusTimelineCard(order: order),
-        const SizedBox(height: 28),
-        const _SectionHeading(title: 'Order Details'),
-        const SizedBox(height: 12),
-        _OrderDetailsCard(
-          order: order,
-          store: store,
-          statusLabel: statusLabel,
-          tableLabel: tableLabel,
-        ),
-        const SizedBox(height: 28),
-        const _SectionHeading(title: 'Order Items'),
-        const SizedBox(height: 12),
-        _OrderItemsCard(order: order),
-        const SizedBox(height: 20),
-        FilledButton.icon(
-          onPressed: () => context.go(
-            Uri(
-              path: '/cloudehub/menu',
-              queryParameters: {
-                'storeId': storeId,
-                'tableId': tableId,
-                'orderId': order.id,
-              },
-            ).toString(),
-          ),
+    final statusColumn = <Widget>[
+      _HeroCard(order: order, store: store, tableId: tableId),
+      if (cancelled) ...<Widget>[
+        const SizedBox(height: AgoraTokens.s16),
+        const _CancelledBanner(),
+      ],
+      const SizedBox(height: AgoraTokens.s26),
+      _SectionHeading(title: l.orderStatus),
+      const SizedBox(height: AgoraTokens.s14),
+      _StatusTimelineCard(order: order),
+      const SizedBox(height: AgoraTokens.s26),
+      _SectionHeading(title: l.posOrderDetailsHeading),
+      const SizedBox(height: AgoraTokens.s14),
+      _OrderDetailsCard(order: order, store: store, tableId: tableId),
+    ];
+
+    final itemsColumn = <Widget>[
+      _SectionHeading(title: l.posOrderItemsHeading),
+      const SizedBox(height: AgoraTokens.s14),
+      _OrderItemsCard(order: order),
+      const SizedBox(height: AgoraTokens.s22),
+      SizedBox(
+        height: AgoraTokens.primaryButtonMax,
+        child: FilledButton.icon(
+          onPressed: () =>
+              context.go(_menuUri(storeId, tableId, order.id)),
           icon: const Icon(Icons.restaurant_menu),
-          label: Text(l.addMoreItems),
+          label: Text(
+            l.posOrderOpenMenu,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
           style: FilledButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 18),
+            backgroundColor: AgoraTokens.accent,
+            foregroundColor: AgoraTokens.onAccent,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(AgoraTokens.r14),
             ),
+          ),
+        ),
+      ),
+    ];
+
+    if (!isWide) {
+      return ListView(
+        padding: EdgeInsetsDirectional.fromSTEB(
+          inset,
+          AgoraTokens.s16,
+          inset,
+          AgoraTokens.s26,
+        ),
+        children: <Widget>[
+          ...statusColumn,
+          const SizedBox(height: AgoraTokens.s26),
+          ...itemsColumn,
+        ],
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Expanded(
+          child: ListView(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              inset,
+              AgoraTokens.s16,
+              inset,
+              AgoraTokens.s26,
+            ),
+            children: statusColumn,
+          ),
+        ),
+        Container(
+          width: AgoraTokens.webSideColumn400,
+          decoration: BoxDecoration(
+            border: BorderDirectional(
+              start: BorderSide(color: AgoraTokens.hairlineOn(context)),
+            ),
+          ),
+          child: ListView(
+            padding: const EdgeInsetsDirectional.all(
+              AgoraTokens.webContentInset,
+            ),
+            children: itemsColumn,
           ),
         ),
       ],
     );
   }
+}
 
-  Widget _buildHeroCard(
-    BuildContext context,
-    ThemeData theme,
-    AppLocalizations l,
-    String statusLabel,
-    String tableLabel,
-  ) {
-    final cs = theme.colorScheme;
-    final orderNumber = order.id.length > 8 ? order.id.substring(0, 8) : order.id;
-    final promised = DateFormat('HH:mm').format(_promisedTime(order));
-    final createdLabel = DateFormat('EEE, d MMM • h:mm a').format(order.createdAt);
+/// "Order #1a2b3c4d" over "Table 4".
+class _OrderTitle extends ConsumerWidget {
+  const _OrderTitle({required this.orderId, required this.tableId});
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: cs.primary,
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: cs.primary.withOpacity(0.2),
-            blurRadius: 26,
-            offset: const Offset(0, 14),
+  final String orderId;
+  final String tableId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l = AppLocalizations.of(context)!;
+    final number = _posTableNumber(tableId);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          orderId.trim().isEmpty
+              ? l.inStoreOrder
+              : l.orderLabelWithNumber(_shortOrderId(orderId)),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: ref
+              .localizedStyle(AgoraTokens.title17)
+              .copyWith(color: colorScheme.onSurface),
+        ),
+        if (number.isNotEmpty)
+          Text(
+            l.tableWithNumber(number),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ref
+                .localizedStyle(AgoraTokens.label115)
+                .copyWith(color: colorScheme.onSurfaceVariant),
           ),
-        ],
-      ),
+      ],
+    );
+  }
+}
+
+/// Store, table, when it was placed, who it is for, and where it has got to.
+class _HeroCard extends ConsumerWidget {
+  const _HeroCard({
+    required this.order,
+    required this.store,
+    required this.tableId,
+  });
+
+  final Order order;
+  final CoffeeShop? store;
+  final String tableId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l = AppLocalizations.of(context)!;
+    final storeName = store?.name.trim() ?? '';
+    final number = _posTableNumber(tableId);
+    final customer = order.customerName?.trim() ?? '';
+
+    return _PosPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
           Wrap(
-            spacing: 10,
-            runSpacing: 10,
+            spacing: 8,
+            runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(
-                'Order #$orderNumber',
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  color: cs.onPrimary,
-                  fontWeight: FontWeight.w700,
+            children: <Widget>[
+              if (number.isNotEmpty)
+                _Pill(
+                  label: l.tableWithNumber(number),
+                  tone: _PillTone.neutral,
                 ),
-              ),
-              _HeroPill(label: tableLabel),
               _StatusChip(status: order.status),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: AgoraTokens.s14),
           Text(
-            store?.name.trim().isNotEmpty == true ? store!.name : l.inStoreOrder,
-            style: theme.textTheme.bodyLarge?.copyWith(
-              color: cs.onPrimary.withOpacity(0.9),
-            ),
+            storeName.isEmpty ? l.inStoreOrder : storeName,
+            style: ref
+                .localizedStyle(AgoraTokens.title20)
+                .copyWith(color: colorScheme.onSurface),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
-            createdLabel,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: cs.onPrimary.withOpacity(0.72),
-            ),
+            // Placed at — a real timestamp on the row, not a promise about the
+            // future. Formatted through `MaterialLocalizations`, which the
+            // Material delegates have already loaded for both locales, so it
+            // cannot drift from the locale this tree is rendering in.
+            // (`DateFormat('…', 'ar')` would also work — the Material delegate
+            // initialises date symbols per locale — contrary to an earlier
+            // comment here; `MaterialLocalizations` is simply the closer
+            // source.)
+            l.posOrderPlacedAt(_placedStamp(context, order.createdAt)),
+            style: ref
+                .localizedStyle(AgoraTokens.label115)
+                .copyWith(color: colorScheme.onSurfaceVariant),
           ),
-          if (order.customerName != null && order.customerName!.trim().isNotEmpty) ...[
-            const SizedBox(height: 8),
+          if (customer.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AgoraTokens.s10),
             Text(
-              order.customerName!,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: cs.onPrimary.withOpacity(0.88),
-              ),
+              customer,
+              style: ref
+                  .localizedStyle(AgoraTokens.title135)
+                  .copyWith(color: colorScheme.onSurface),
             ),
           ],
-          const SizedBox(height: 18),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: cs.shadow.withOpacity(0.08),
-                  blurRadius: 18,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'PROMISED TIME',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: cs.primary.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: cs.primary.withOpacity(0.18)),
-                  ),
-                  child: Text(
-                    promised,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: cs.primary,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildCancelledBanner(BuildContext context, ThemeData theme) {
-    final cs = theme.colorScheme;
+class _CancelledBanner extends ConsumerWidget {
+  const _CancelledBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l = AppLocalizations.of(context)!;
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsetsDirectional.all(AgoraTokens.s14),
       decoration: BoxDecoration(
-        color: cs.error.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: cs.error.withOpacity(0.16)),
+        color: colorScheme.errorContainer.withOpacity(0.45),
+        borderRadius: BorderRadius.circular(AgoraTokens.r14),
+        border: Border.all(color: colorScheme.error.withOpacity(0.35)),
       ),
       child: Row(
-        children: [
-          Icon(Icons.error_outline, color: cs.error),
-          const SizedBox(width: 12),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(
+            Icons.error_outline,
+            size: AgoraTokens.icon20,
+            color: colorScheme.error,
+          ),
+          const SizedBox(width: AgoraTokens.s10),
           Expanded(
             child: Text(
-              'This order has been cancelled. Please speak with the team if you need help.',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: cs.error,
-                fontWeight: FontWeight.w600,
-              ),
+              l.posOrderCancelledBanner,
+              style: ref
+                  .localizedStyle(AgoraTokens.label125)
+                  .copyWith(color: colorScheme.onSurface),
             ),
           ),
         ],
@@ -347,237 +432,327 @@ class _OrderContent extends StatelessWidget {
   }
 }
 
-class _StatusTimelineCard extends StatelessWidget {
+class _StatusTimelineCard extends ConsumerWidget {
   const _StatusTimelineCard({required this.order});
 
   final Order order;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final stages = _timelineStages();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context)!;
+    final stages = _timelineStages(l);
+    // −1 for a cancelled order: it did not reach a rung, it left the ladder.
+    // The old code returned 1, so a cancelled order rendered "Order Received"
+    // as its live stage beside a banner saying it had been cancelled.
     final activeIndex = _stageIndex(order.status);
     final doneAll = order.status.trim().toLowerCase() == 'completed';
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
-      decoration: _sectionDecoration(theme),
+    return _PosPanel(
       child: Column(
-        children: [
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
           for (int i = 0; i < stages.length; i++)
             _TimelineStageTile(
               label: stages[i],
-              timeLabel: _stageTimeLabel(order, i, activeIndex),
-              isComplete: i < activeIndex || (doneAll && i == activeIndex),
-              isCurrent: !doneAll && i == activeIndex,
+              timeLabel: _stageTimeLabel(context, order, i, activeIndex),
+              isComplete:
+                  activeIndex >= 0 && (i < activeIndex || (doneAll && i == activeIndex)),
+              isCurrent: activeIndex >= 0 && !doneAll && i == activeIndex,
               isLast: i == stages.length - 1,
             ),
-          const Divider(height: 24),
-          Row(
-            children: [
-              Text(
-                'RATE THIS ORDER',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const Spacer(),
-              ...List.generate(
-                5,
-                (index) => IconButton(
-                  onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Ratings will be available soon.'),
-                    ),
-                  ),
-                  icon: Icon(
-                    Icons.star_border_rounded,
-                    color: theme.colorScheme.onSurface.withOpacity(0.42),
-                  ),
-                  visualDensity: VisualDensity.compact,
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );
   }
 }
 
-class _OrderDetailsCard extends StatelessWidget {
+class _OrderDetailsCard extends ConsumerWidget {
   const _OrderDetailsCard({
     required this.order,
     required this.store,
-    required this.statusLabel,
-    required this.tableLabel,
+    required this.tableId,
   });
 
   final Order order;
   final CoffeeShop? store;
-  final String statusLabel;
-  final String tableLabel;
+  final String tableId;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l = AppLocalizations.of(context)!;
+    final storeName = store?.name.trim() ?? '';
+    final address = store?.address?.trim() ?? '';
+    final waiter = order.waiterName?.trim() ?? '';
+    final notes = order.notes?.trim() ?? '';
+
     final rows = <Widget>[
-      _DetailRow(label: 'Branch Name', value: store?.name ?? 'Store'),
-      if (store?.address?.trim().isNotEmpty == true) ...[
-        const SizedBox(height: 14),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton(
-            onPressed: () => _openStoreInGoogleMaps(context, store),
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
-            child: const Text('OPEN IN GOOGLE MAPS'),
-          ),
+      if (storeName.isNotEmpty)
+        _DetailRow(label: l.posOrderBranch, value: storeName),
+      _DetailRow(label: l.posOrderType, value: l.posEatIn),
+      // The NUMBER, carried separately. The old code built the localised label
+      // and then ran `replaceFirst('Table ', '')` on it, which matches nothing
+      // in Arabic and so printed the whole label in a row headed "table
+      // number".
+      if (_posTableNumber(tableId).isNotEmpty)
+        _DetailRow(
+          label: l.tableNumberLabel,
+          value: _posTableNumber(tableId),
+          numeric: true,
         ),
-      ],
-      const SizedBox(height: 14),
-      _DetailRow(label: 'Order Type', value: 'Eat In'),
-      const SizedBox(height: 14),
-      _DetailRow(label: 'Table Number', value: tableLabel.replaceFirst('Table ', '')),
-      const SizedBox(height: 14),
-      _DetailRow(label: 'Order Status', value: statusLabel),
+      _DetailRow(label: l.orderStatus, value: _statusText(l, order.status)),
+      if (waiter.isNotEmpty)
+        _DetailRow(label: l.posOrderWaiter, value: waiter),
     ];
 
-    if (order.waiterName != null && order.waiterName!.trim().isNotEmpty) {
-      rows.add(const SizedBox(height: 14));
-      rows.add(_DetailRow(label: 'Waiter', value: order.waiterName!));
-    }
-
-    if (order.notes != null && order.notes!.trim().isNotEmpty) {
-      rows.add(const SizedBox(height: 18));
-      rows.add(
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceVariant.withOpacity(0.32),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Text(
-            order.notes!,
-            style: theme.textTheme.bodyMedium,
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: _sectionDecoration(theme),
+    return _PosPanel(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: rows,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          for (var i = 0; i < rows.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(height: AgoraTokens.s14),
+            rows[i],
+          ],
+          if (address.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AgoraTokens.s16),
+            SizedBox(
+              height: AgoraTokens.secondaryButtonMax,
+              child: OutlinedButton.icon(
+                onPressed: () => _openStoreInGoogleMaps(context, store),
+                icon: const Icon(Icons.map_outlined, size: AgoraTokens.icon18),
+                label: Text(
+                  l.posOrderOpenInMaps,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: colorScheme.onSurface,
+                  side: BorderSide(color: AgoraTokens.hairlineOn(context)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AgoraTokens.r14),
+                  ),
+                ),
+              ),
+            ),
+          ],
+          if (notes.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AgoraTokens.s16),
+            Text(
+              ref.eyebrow(l.notes),
+              style: ref
+                  .localizedStyle(AgoraTokens.eyebrow11)
+                  .copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsetsDirectional.all(AgoraTokens.s14),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceVariant.withOpacity(0.32),
+                borderRadius: BorderRadius.circular(AgoraTokens.r12),
+              ),
+              child: Text(
+                notes,
+                style: ref
+                    .localizedStyle(AgoraTokens.body135)
+                    .copyWith(color: colorScheme.onSurface),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
 }
 
-class _OrderItemsCard extends StatelessWidget {
+class _OrderItemsCard extends ConsumerWidget {
   const _OrderItemsCard({required this.order});
 
   final Order order;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l = AppLocalizations.of(context)!;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: _sectionDecoration(theme),
+    final lineSum =
+        order.items.fold<double>(0, (sum, item) => sum + item.total);
+    // Half a piastre. Two doubles that came from the same arithmetic will not
+    // differ by this much; a stale `items` payload will.
+    final mismatched = order.items.isNotEmpty &&
+        (lineSum - order.total).abs() > 0.005;
+
+    return _PosPanel(
       child: Column(
-        children: [
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
           Row(
-            children: [
+            children: <Widget>[
               Expanded(
                 child: Text(
-                  'ITEMS & QUANTITY',
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  ref.eyebrow(l.posOrderItemsColumn),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.eyebrow11)
+                      .copyWith(color: colorScheme.onSurfaceVariant),
                 ),
               ),
+              const SizedBox(width: AgoraTokens.s10),
               Text(
-                'PRICE',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
+                ref.eyebrow(l.price),
+                style: ref
+                    .localizedStyle(AgoraTokens.eyebrow11)
+                    .copyWith(color: colorScheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+          const SizedBox(height: AgoraTokens.s14),
+          if (order.items.isEmpty)
+            Text(
+              l.posOrderNoLines,
+              style: ref
+                  .localizedStyle(AgoraTokens.body135)
+                  .copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+          for (var i = 0; i < order.items.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(height: AgoraTokens.s14),
+            _OrderItemRow(item: order.items[i]),
+          ],
+          const SizedBox(height: AgoraTokens.s16),
+          Divider(
+            height: AgoraTokens.hairlineWidth,
+            thickness: AgoraTokens.hairlineWidth,
+            color: AgoraTokens.hairlineOn(context),
+          ),
+          const SizedBox(height: AgoraTokens.s16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  l.posOrderRecordedTotal,
+                  style: ref
+                      .localizedStyle(AgoraTokens.title15)
+                      .copyWith(color: colorScheme.onSurface),
+                ),
+              ),
+              const SizedBox(width: AgoraTokens.s10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 170),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: MoneyText(
+                    // `orders.total_price`, verbatim. Not recomputed from the
+                    // lines — this is the figure the row holds and the store
+                    // will read.
+                    amount: order.total,
+                    numeralStyle: AgoraTokens.numeral24,
+                    color: colorScheme.onSurface,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          for (final item in order.items) ...[
+          if (mismatched) ...<Widget>[
+            const SizedBox(height: AgoraTokens.s10),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${item.name} x${item.quantity}',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      if (item.customizations != null &&
-                          item.customizations!.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          item.customizations!.entries
-                              .map((entry) => entry.value)
-                              .join(' • '),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: cs.onSurface.withOpacity(0.58),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+              children: <Widget>[
+                Icon(
+                  Icons.warning_amber_rounded,
+                  size: AgoraTokens.icon15,
+                  color: colorScheme.error,
                 ),
-                const SizedBox(width: 12),
-                Text(
-                  _formatCurrency(item.total),
-                  style: theme.textTheme.titleMedium,
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    l.posOrderTotalMismatch,
+                    style: ref
+                        .localizedStyle(AgoraTokens.label115)
+                        .copyWith(color: colorScheme.error),
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
           ],
-          const Divider(height: 22),
-          Row(
-            children: [
-              Text(
-                'Total:',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                _formatCurrency(order.total),
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );
   }
 }
 
-class _TimelineStageTile extends StatelessWidget {
+class _OrderItemRow extends ConsumerWidget {
+  const _OrderItemRow({required this.item});
+
+  final CartItem item;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l = AppLocalizations.of(context)!;
+    final extras = _posCustomizationLine(item.customizations);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                item.name.trim(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: ref
+                    .localizedStyle(AgoraTokens.title135)
+                    .copyWith(color: colorScheme.onSurface),
+              ),
+              if (extras != null) ...<Widget>[
+                const SizedBox(height: 2),
+                Text(
+                  extras,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.label115)
+                      .copyWith(color: colorScheme.onSurfaceVariant),
+                ),
+              ],
+              const SizedBox(height: 2),
+              Text(
+                l.checkoutLineQuantity(latinInt(item.quantity)),
+                textDirection: TextDirection.ltr,
+                style: AgoraTokens.numerals(AgoraTokens.label12)
+                    .copyWith(color: colorScheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: AgoraTokens.s10),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 130),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerEnd,
+            child: MoneyText(
+              amount: item.total,
+              numeralStyle: AgoraTokens.numeral17,
+              currencyStyle: AgoraTokens.label115.copyWith(fontSize: 10),
+              color: AgoraTokens.accentOn(context),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TimelineStageTile extends ConsumerWidget {
   const _TimelineStageTile({
     required this.label,
     required this.timeLabel,
@@ -593,90 +768,82 @@ class _TimelineStageTile extends StatelessWidget {
   final bool isLast;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final activeColor = cs.primary;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final active = AgoraTokens.accentOn(context);
     final lineColor = (isComplete || isCurrent)
-        ? activeColor.withOpacity(0.26)
-        : cs.outline.withOpacity(0.22);
+        ? active.withOpacity(0.35)
+        : AgoraTokens.hairlineOn(context);
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+      children: <Widget>[
         SizedBox(
-          width: 66,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(
-              timeLabel,
-              textAlign: TextAlign.left,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: timeLabel.isEmpty
-                    ? Colors.transparent
-                    : cs.onSurface.withOpacity(0.72),
-                height: 1.4,
-              ),
-            ),
+          // Wide enough for "10:45 PM" in either script at the label style.
+          width: 62,
+          child: Text(
+            timeLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.start,
+            style: AgoraTokens.numerals(AgoraTokens.label115)
+                .copyWith(color: colorScheme.onSurfaceVariant),
           ),
         ),
+        const SizedBox(width: AgoraTokens.s10),
         SizedBox(
-          width: 30,
+          width: 18,
           child: Column(
-            children: [
+            children: <Widget>[
               Container(
-                width: 18,
-                height: 18,
+                width: AgoraTokens.checkBadge22 - 6,
+                height: AgoraTokens.checkBadge22 - 6,
                 decoration: BoxDecoration(
                   color: isComplete
-                      ? activeColor
+                      ? active
                       : isCurrent
-                          ? activeColor.withOpacity(0.16)
-                          : cs.surface,
+                          ? active.withOpacity(0.18)
+                          : colorScheme.surface,
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: isCurrent || isComplete
-                        ? activeColor
-                        : cs.outline.withOpacity(0.32),
+                        ? active
+                        : AgoraTokens.hairlineOn(context),
                     width: 1.5,
                   ),
-                  boxShadow: isCurrent
-                      ? [
-                          BoxShadow(
-                            color: activeColor.withOpacity(0.18),
-                            blurRadius: 14,
-                            offset: const Offset(0, 6),
-                          ),
-                        ]
-                      : null,
                 ),
                 child: isComplete
-                    ? const Icon(Icons.check, size: 12, color: Colors.white)
+                    ? Icon(
+                        Icons.check,
+                        size: 11,
+                        color: Theme.of(context).brightness == Brightness.light
+                            ? colorScheme.surface
+                            : AgoraTokens.onAccent,
+                      )
                     : null,
               ),
               if (!isLast)
                 Container(
-                  width: 2,
-                  height: 38,
-                  margin: const EdgeInsets.symmetric(vertical: 4),
+                  width: AgoraTokens.timelineConnector,
+                  height: 34,
+                  margin: const EdgeInsetsDirectional.symmetric(vertical: 4),
                   color: lineColor,
                 ),
             ],
           ),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: AgoraTokens.s14),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.only(top: 1),
+            padding: const EdgeInsetsDirectional.only(bottom: AgoraTokens.s10),
             child: Text(
               label,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight:
-                    isComplete || isCurrent ? FontWeight.w700 : FontWeight.w500,
-                color: isComplete || isCurrent
-                    ? cs.onSurface
-                    : cs.onSurface.withOpacity(0.36),
-              ),
+              style: ref.localizedStyle(AgoraTokens.title135).copyWith(
+                    color: isComplete || isCurrent
+                        ? colorScheme.onSurface
+                        : colorScheme.onSurfaceVariant.withOpacity(0.7),
+                  ),
             ),
           ),
         ),
@@ -685,39 +852,47 @@ class _TimelineStageTile extends StatelessWidget {
   }
 }
 
-class _DetailRow extends StatelessWidget {
+class _DetailRow extends ConsumerWidget {
   const _DetailRow({
     required this.label,
     required this.value,
+    this.numeric = false,
   });
 
   final String label;
   final String value;
 
+  /// A table number is a numeral, so it keeps Western digits and its own
+  /// direction — the same rule prices follow.
+  final bool numeric;
+
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+      children: <Widget>[
         Expanded(
           child: Text(
-            label.toUpperCase(),
-            style: theme.textTheme.labelLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+            ref.eyebrow(label),
+            style: ref
+                .localizedStyle(AgoraTokens.eyebrow11)
+                .copyWith(color: colorScheme.onSurfaceVariant),
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: AgoraTokens.s10),
         Expanded(
           child: Text(
             value,
             textAlign: TextAlign.end,
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: cs.onSurface.withOpacity(0.88),
-            ),
+            textDirection: numeric ? TextDirection.ltr : null,
+            style: numeric
+                ? AgoraTokens.numerals(AgoraTokens.title135)
+                    .copyWith(color: colorScheme.onSurface)
+                : ref
+                    .localizedStyle(AgoraTokens.title135)
+                    .copyWith(color: colorScheme.onSurface),
           ),
         ),
       ],
@@ -725,97 +900,215 @@ class _DetailRow extends StatelessWidget {
   }
 }
 
-class _SectionHeading extends StatelessWidget {
+class _SectionHeading extends ConsumerWidget {
   const _SectionHeading({required this.title});
 
   final String title;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Text(
-      title.toUpperCase(),
-      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w800,
+      ref.eyebrow(title),
+      style: ref.localizedStyle(AgoraTokens.title17).copyWith(
+            color: Theme.of(context).colorScheme.onSurface,
           ),
     );
   }
 }
 
-class _HeroPill extends StatelessWidget {
-  const _HeroPill({required this.label});
+enum _PillTone { neutral, accent }
+
+class _Pill extends ConsumerWidget {
+  const _Pill({required this.label, required this.tone});
 
   final String label;
+  final _PillTone tone;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final filled = tone == _PillTone.accent;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: AgoraTokens.statusPillPadH,
+        vertical: AgoraTokens.statusPillPadV,
+      ),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.12),
-        borderRadius: BorderRadius.circular(999),
+        color: filled ? AgoraTokens.accent : colorScheme.surfaceVariant.withOpacity(0.4),
+        borderRadius: BorderRadius.circular(AgoraTokens.pill),
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
+        style: ref.localizedStyle(AgoraTokens.label125).copyWith(
+              color: filled ? AgoraTokens.onAccent : colorScheme.onSurface,
             ),
       ),
     );
   }
 }
 
-class _StatusChip extends StatelessWidget {
+/// Where the order has got to.
+///
+/// "Ready" is the one a counter has to spot across a room, so it is the one
+/// that gets a filled chip. Every other live status is an outline, cancelled is
+/// the theme's error and a finished order is muted. No new colour role is
+/// invented for this screen — reusing `movementUp` would make "ready to
+/// collect" read as "this store climbed the ranking".
+class _StatusChip extends ConsumerWidget {
   const _StatusChip({required this.status});
 
   final String status;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
     final l = AppLocalizations.of(context)!;
-    final color = _statusColor(theme, status);
+    final normalized = status.trim().toLowerCase();
     final label = _statusText(l, status);
 
+    if (normalized == 'ready') {
+      return _Pill(label: label, tone: _PillTone.accent);
+    }
+
+    final Color tone = normalized == 'cancelled'
+        ? colorScheme.error
+        : normalized == 'completed'
+            ? colorScheme.onSurfaceVariant
+            : AgoraTokens.accentOn(context);
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsetsDirectional.symmetric(
+        horizontal: AgoraTokens.statusPillPadH,
+        vertical: AgoraTokens.statusPillPadV,
+      ),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.16),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withOpacity(0.18)),
+        color: tone.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(AgoraTokens.pill),
+        border: Border.all(color: tone.withOpacity(0.32)),
       ),
       child: Text(
         label,
-        style: theme.textTheme.labelMedium?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w700,
+        style: ref.localizedStyle(AgoraTokens.label125).copyWith(color: tone),
+      ),
+    );
+  }
+}
+
+// ── Shared POS presentation ─────────────────────────────────────────────────
+// File-local on purpose — see the note in `In_store_cart.dart`.
+
+class _PosPanel extends StatelessWidget {
+  const _PosPanel({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsetsDirectional.all(AgoraTokens.s16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(AgoraTokens.r16),
+        border: Border.all(color: AgoraTokens.hairlineOn(context)),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _PosEmptyState extends ConsumerWidget {
+  const _PosEmptyState({
+    required this.icon,
+    required this.title,
+    required this.body,
+    this.action,
+    this.isError = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+  final Widget? action;
+  final bool isError;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 420),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.all(AgoraTokens.s26),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              icon,
+              size: 56,
+              color: isError ? colorScheme.error : colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(height: AgoraTokens.s16),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: ref
+                  .localizedStyle(AgoraTokens.title17)
+                  .copyWith(color: colorScheme.onSurface),
+            ),
+            const SizedBox(height: AgoraTokens.s10),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: ref
+                  .localizedStyle(AgoraTokens.body135)
+                  .copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+            if (action != null) ...<Widget>[
+              const SizedBox(height: AgoraTokens.s22),
+              action!,
+            ],
+          ],
         ),
       ),
     );
   }
 }
 
-BoxDecoration _sectionDecoration(ThemeData theme) {
-  final cs = theme.colorScheme;
-  return BoxDecoration(
-    color: cs.surface,
-    borderRadius: BorderRadius.circular(24),
-    border: Border.all(color: cs.outline.withOpacity(0.1)),
-    boxShadow: [
-      BoxShadow(
-        color: cs.shadow.withOpacity(0.08),
-        blurRadius: 18,
-        offset: const Offset(0, 10),
-      ),
-    ],
-  );
+// ── Plain functions ─────────────────────────────────────────────────────────
+
+String _menuUri(String storeId, String tableId, String orderId) => Uri(
+      path: '/cloudehub/menu',
+      queryParameters: {
+        'storeId': storeId,
+        'tableId': tableId,
+        'orderId': orderId,
+      },
+    ).toString();
+
+/// "Wed, Sep 12 · 4:05 PM", in the reader's language.
+String _placedStamp(BuildContext context, DateTime at) {
+  final material = MaterialLocalizations.of(context);
+  final local = at.toLocal();
+  return '${material.formatMediumDate(local)} · '
+      '${material.formatTimeOfDay(TimeOfDay.fromDateTime(local))}';
 }
 
-Future<void> _openStoreInGoogleMaps(BuildContext context, CoffeeShop? store) async {
+/// A clock value alone, in the reader's language.
+String _clock(BuildContext context, DateTime at) =>
+    MaterialLocalizations.of(context)
+        .formatTimeOfDay(TimeOfDay.fromDateTime(at.toLocal()));
+
+Future<void> _openStoreInGoogleMaps(
+  BuildContext context,
+  CoffeeShop? store,
+) async {
+  final l = AppLocalizations.of(context)!;
+  final messenger = ScaffoldMessenger.of(context);
   final address = store?.address?.trim();
   if (address == null || address.isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Store location is unavailable.')),
+    messenger.showSnackBar(
+      SnackBar(content: Text(l.posOrderMapsNoAddress)),
     );
     return;
   }
@@ -827,21 +1120,25 @@ Future<void> _openStoreInGoogleMaps(BuildContext context, CoffeeShop? store) asy
   );
 
   final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-  if (!launched && context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Could not open Google Maps.')),
+  if (!launched) {
+    messenger.showSnackBar(
+      SnackBar(content: Text(l.posOrderMapsFailed)),
     );
   }
 }
 
-List<String> _timelineStages() => const [
-      'Sent to Branch',
-      'Order Received',
-      'In Kitchen',
-      'Ready For Collection',
-      'Collected',
+List<String> _timelineStages(AppLocalizations l) => <String>[
+      l.posOrderStageSent,
+      l.posOrderStageReceived,
+      l.posOrderStagePreparing,
+      l.posOrderStageReady,
+      l.posOrderStageCollected,
     ];
 
+/// The rung this status sits on, or −1 when the order left the ladder.
+///
+/// Same mapping as before for every live status; the change is that
+/// `cancelled` no longer answers 1.
 int _stageIndex(String status) {
   switch (status.trim().toLowerCase()) {
     case 'preparing':
@@ -851,72 +1148,75 @@ int _stageIndex(String status) {
     case 'completed':
       return 4;
     case 'cancelled':
-      return 1;
+      return -1;
     case 'pending':
+    case 'confirmed':
     default:
       return 1;
   }
 }
 
-String _stageTimeLabel(Order order, int stageIndex, int activeIndex) {
-  final formatter = DateFormat('h:mm\na');
-  if (stageIndex == 0) {
-    return formatter.format(order.createdAt);
+String _stageTimeLabel(
+  BuildContext context,
+  Order order,
+  int stageIndex,
+  int activeIndex,
+) {
+  if (stageIndex == 0) return _clock(context, order.createdAt);
+  if (activeIndex >= 0 && stageIndex == activeIndex) {
+    return _clock(context, order.updatedAt ?? order.createdAt);
   }
-
-  if (stageIndex == activeIndex) {
-    return formatter.format(order.updatedAt ?? order.createdAt);
-  }
-
   return '';
 }
 
-DateTime _promisedTime(Order order) => order.createdAt.add(const Duration(minutes: 25));
-
 bool _isCancelled(String status) => status.trim().toLowerCase() == 'cancelled';
 
-Color _statusColor(ThemeData theme, String status) {
-  switch (status.trim().toLowerCase()) {
-    case 'preparing':
-      return Colors.blue;
-    case 'ready':
-      return Colors.green;
-    case 'completed':
-      return Colors.grey.shade700;
-    case 'cancelled':
-      return theme.colorScheme.error;
-    case 'pending':
-    default:
-      return Colors.orange;
-  }
-}
-
+/// The till's own status words.
+///
+/// `CoffeeShopService._normalizeStatus` emits exactly these six. The screen
+/// used to borrow the marketplace's delivery vocabulary for them, so `ready`
+/// printed as "Confirmed" and `completed` as "Delivered" — on an order eaten at
+/// the table.
 String _statusText(AppLocalizations l, String status) {
   switch (status.trim().toLowerCase()) {
     case 'preparing':
-      return l.processing;
+      return l.posStatusPreparing;
     case 'ready':
-      return l.confirmed;
+      return l.posStatusReady;
     case 'completed':
-      return l.delivered;
+      return l.posStatusCompleted;
     case 'cancelled':
       return l.cancelled;
+    case 'confirmed':
+      return l.posStatusReceived;
     case 'pending':
     default:
-      return l.processing;
+      return l.posStatusPending;
   }
 }
 
-String _tableLabel(String tableId, AppLocalizations l) {
-  final compact = tableId.split('_').last.replaceAll('-', ' ').trim();
-  final value = compact.isEmpty ? tableId : compact;
+String _shortOrderId(String orderId) =>
+    orderId.length > 8 ? orderId.substring(0, 8) : orderId;
+
+/// The table's number, without the word "table" in any language.
+String _posTableNumber(String rawTableId) {
+  final normalized = rawTableId.trim();
+  if (normalized.isEmpty) return '';
+  final compact = normalized.split('_').last.replaceAll('-', ' ').trim();
+  final value = compact.isEmpty ? normalized : compact;
   if (value.toLowerCase().startsWith('table')) {
-    return value[0].toUpperCase() + value.substring(1);
+    return value.substring(5).trim();
   }
-  return l.tableWithNumber(value);
+  return value;
 }
 
-String _formatCurrency(double value) {
-  final digits = value == value.roundToDouble() ? 0 : 2;
-  return 'EGP ${value.toStringAsFixed(digits)}';
+/// "Large · Almond", or null when nothing was chosen.
+String? _posCustomizationLine(Map<String, String>? customizations) {
+  if (customizations == null || customizations.isEmpty) return null;
+  final parts = customizations.values
+      .map((value) => value.trim())
+      .where((value) => value.isNotEmpty)
+      .toList();
+  if (parts.isEmpty) return null;
+  return parts.join(' · ');
 }
