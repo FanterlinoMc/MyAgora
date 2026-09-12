@@ -8,14 +8,21 @@
 // OWN-WORLD: this is the account's history inside the app's chrome, so it is
 //   theme-driven throughout — `colorScheme` roles, `hairlineOn(context)`,
 //   `accentOn(context)`. Nothing here is signage.
-// HONESTY: there is no order tracking in this backend. `orders` carries one
-//   `status`, a `created_at`, and an `updated_at` that moves on any write;
-//   there is no per-status timestamp history and no courier. So the track is
-//   drawn from `status` alone, no stage carries a time, a pickup order gets
-//   two stages instead of a "Shipped" dot it can never light, and a cancelled
-//   order gets a sentence instead of a row of grey dots. The spec's "Track
+// HONESTY: there is still no courier and no per-status timestamp history in
+//   this backend. `orders` carries one `status`, a `created_at`, and an
+//   `updated_at` that moves on any write. So the track is drawn from `status`
+//   alone and no stage carries a time — but it now carries the whole ladder
+//   the status column can hold: Placed · Confirmed · Preparing · On the way ·
+//   Delivered, and the same without the carriage for a pickup order, which
+//   gets no "On the way" dot it can never light. An order that ended without a
+//   delivery gets a sentence instead of a row of grey dots, and the sentence
+//   distinguishes a cancellation from a refund or a return. The spec's "Track
 //   order" button is not a snackbar apology — it is replaced by chat with the
 //   store, which is how a shopper actually finds out where an order is here.
+//   The card's money follows one rule, `OrderMoney` in `orders_sections.dart`:
+//   a recorded delivery fee buys a real breakdown, and no recorded fee buys
+//   the goods subtotal and the admission that it is only half of what was
+//   paid.
 //
 // The tabs' counts and the You tab's "2 active" ask the same predicate,
 // `orderIsSettled` in `orders_data.dart`, so the two surfaces cannot disagree.

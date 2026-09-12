@@ -4,25 +4,33 @@
 //
 // OWN-WORLD: the account's history inside the app's chrome, themed throughout,
 //   as 2f's card is.
-// HONESTY — the same rules 2f's card keeps, because it is the same order:
-//   · The track is `ShopperOrder.progress`, verbatim: Placed · On the way ·
-//     Delivered for delivery, Placed · Picked up for an in-store order
-//     (`isPickup`, which reads both 'in_store' and 'pickup'), and a sentence
-//     instead of dots for a cancelled one. The real status word — "Confirmed",
-//     say — is the pill. No "Confirmed" stage is added even though
-//     `confirmed_at` exists: the phone and the desktop would then draw two
-//     different tracks for one order.
-//   · That track mostly sits at "Placed". Both checkout RPCs insert an order
-//     as `pending` and confirm it in the same transaction, and no marketplace
-//     screen writes `out_for_delivery` or `delivered` (only the coffee-shop
-//     POS path moves a status that far). The dots are drawn as the schema
-//     defines the journey; they light only when a row actually says so.
-//   · The spec's "TOTAL 1,175 EGP" is `orders.total_price`, which checkout
-//     writes as the goods alone — there is no delivery-fee column. It carries
-//     3c's "goods only" footnote and is never presented as what the shopper
-//     paid.
+// HONESTY — the same rules 2f's card keeps, because it is the same order and
+// the same code: every rule below is `orders_sections.dart`'s, imported.
+//   · The track is `orderTrackOf`, verbatim: Placed · Confirmed · Preparing ·
+//     On the way · Delivered for a delivery, Placed · Confirmed · Preparing ·
+//     Picked up for an in-store order (`isPickup`, which reads both 'in_store'
+//     and 'pickup'), and a sentence instead of dots for one that ended without
+//     a delivery. The real status word is also the pill.
+//   · The stages are laid out horizontally here and vertically on the phone —
+//     380 ÷ 5 = 76 per stage inside the timeline block, and 107 in the stacked
+//     case at 900, where the phone's 250 would truncate three labels out of
+//     five. Same stages, same reached index; only the orientation differs.
+//   · A stage lights only when a row actually says so. Both checkout RPCs
+//     insert an order as `pending`, so an order the store has not touched
+//     still sits at Placed — that is the schema telling the truth, not the
+//     track being broken.
+//   · The spec's "TOTAL 1,175 EGP" follows one money rule, `OrderMoney`:
+//     `total_price` is the goods, `delivery_fee` is `double?`, and null means
+//     no fee was recorded — never zero, never "free". With a fee recorded the
+//     header prints the real total over its two parts; without one it prints
+//     the goods and keeps 3c's "goods only" footnote, except on a pickup
+//     order, where the goods *are* what was paid.
 //   · "Delivering to …" is `delivery_address` verbatim, and nothing at all for
 //     a pickup order or an empty column.
+//   · Store and product names `_enrichOrders` could not resolve arrive as
+//     English placeholders. They are absences, and they are rendered through
+//     `orderStoreNameLabel` / `orderProductNameLabel` so an Arabic reader is
+//     not shown an English sentence where a name should be.
 //   · "Track order" is not drawn: there is no tracking screen
 //     (`orderTrackingComingSoon` is the admission). As on 2f, its slot is
 //     chat with the store — a real conversation — and "Details" is 2f's
@@ -49,10 +57,16 @@ import '../../chat_screen.dart';
 import '../orders_data.dart';
 import '../orders_sections.dart'
     show
+        OrderMoney,
         eyebrowStyle,
         eyebrowText,
-        orderStageLabel,
+        orderClosedNote,
+        orderOwnStoreIdProvider,
+        orderProductNameLabel,
         orderStatusLabel,
+        orderStoreNameLabel,
+        orderTrackOf,
+        orderTrackStageLabel,
         showOrderDetailsSheet;
 import 'account_desktop_data.dart';
 
@@ -177,6 +191,7 @@ class _CardHeader extends ConsumerWidget {
     final reference = order.shortReference;
     final placed = accountPlacedLabel(context, order.placedAt);
     final strong = theme.colorScheme.onSurface;
+    final money = OrderMoney.of(order);
 
     return Padding(
       padding: const EdgeInsetsDirectional.symmetric(
@@ -220,7 +235,33 @@ class _CardHeader extends ConsumerWidget {
                   ),
                 _Fact(
                   label: l10n.total,
-                  child: _Amount(value: order.totalPrice, withFootnote: true),
+                  // The headline is the real total when a fee was recorded and
+                  // the goods alone when none was. What sits under it says
+                  // which: the two parts of a recorded total, or the admission
+                  // that the carriage is missing from this figure.
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      _Amount(
+                        value: money.headline,
+                        footnote: money.isGoodsOnly
+                            ? l10n.dashboardGoodsOnly
+                            : null,
+                      ),
+                      if (money.showsBreakdown) ...<Widget>[
+                        const SizedBox(height: 1),
+                        _BreakdownLine(
+                          label: l10n.checkoutSubtotal,
+                          value: money.goods,
+                        ),
+                        _BreakdownLine(
+                          label: l10n.deliveryFee,
+                          value: money.recordedFee,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -265,7 +306,8 @@ class _Fact extends ConsumerWidget {
   }
 }
 
-/// "1,175 EGP", optionally over 3c's "goods only".
+/// "1,175 EGP", optionally over a footnote — 3c's "goods only", or the note
+/// that says the carriage is already in this figure.
 ///
 /// The pair is pinned LTR while its position follows the locale — a number
 /// and its currency read digits-first in both languages, as on 2f's price
@@ -273,12 +315,16 @@ class _Fact extends ConsumerWidget {
 /// push it out of a line it shares.
 class _Amount extends ConsumerWidget {
   final double value;
-  final bool withFootnote;
+
+  /// A smaller line under the figure, or nothing. Nothing is the right answer
+  /// for a figure that needs no qualification.
+  final String? footnote;
+
   final TextStyle numeralStyle;
 
   const _Amount({
     required this.value,
-    this.withFootnote = false,
+    this.footnote,
     this.numeralStyle = AgoraTokens.title15,
   });
 
@@ -316,7 +362,8 @@ class _Amount extends ConsumerWidget {
       ),
     );
 
-    if (!withFootnote) return figure;
+    final note = footnote;
+    if (note == null) return figure;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,13 +372,49 @@ class _Amount extends ConsumerWidget {
         figure,
         const SizedBox(height: 1),
         Text(
-          l10n.dashboardGoodsOnly,
+          note,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: ref
               .localizedStyle(AgoraTokens.footnote115)
               .copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
+      ],
+    );
+  }
+}
+
+/// "Subtotal 1,175 EGP" — one of the two parts under a recorded total.
+///
+/// The label is the only flexible child, so it ellipsises before the figure
+/// can be squeezed; the figure is [_Amount] at footnote size, which means it
+/// is still exempt from text scaling and still reads digits-first in Arabic.
+class _BreakdownLine extends ConsumerWidget {
+  final String label;
+  final double value;
+
+  const _BreakdownLine({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ref
+                .localizedStyle(AgoraTokens.footnote115)
+                .copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ),
+        const SizedBox(width: 6),
+        _Amount(value: value, numeralStyle: AgoraTokens.footnote115),
       ],
     );
   }
@@ -399,13 +482,14 @@ class _ItemsColumn extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final order = entry.order;
     final language = ref.currentLanguage;
+    final storeName = orderStoreNameLabel(l10n, order.storeName);
 
     // A legacy row with no `items_detail` still has the order-level product
     // name and photo `_enrichOrders` copies onto it: one line, and no price
     // beside it — the only figure there is the order's, already in the header.
     if (order.items.isEmpty) {
       final meta = <String>[
-        if (order.storeName.isNotEmpty) order.storeName,
+        if (storeName.isNotEmpty) storeName,
         if (order.itemCount > 0)
           l10n.ordersItemsCount(
             order.itemCount,
@@ -413,7 +497,7 @@ class _ItemsColumn extends ConsumerWidget {
           ),
       ].join(' · ');
       return _ItemLine(
-        name: order.productName,
+        name: orderProductNameLabel(l10n, order.productName),
         meta: meta,
         photoUrl: order.imageUrl,
       );
@@ -435,9 +519,9 @@ class _ItemsColumn extends ConsumerWidget {
         for (var i = 0; i < shown; i++) ...<Widget>[
           if (i > 0) const SizedBox(height: AgoraTokens.s14),
           _ItemLine(
-            name: order.items[i].name,
+            name: orderProductNameLabel(l10n, order.items[i].name),
             meta: <String>[
-              if (order.storeName.isNotEmpty) order.storeName,
+              if (storeName.isNotEmpty) storeName,
               '× ${orderLocaleInt(language, order.items[i].quantity)}',
             ].join(' · '),
             photoUrl: entry.photoAt(i),
@@ -628,9 +712,12 @@ class _TimelineBlock extends ConsumerWidget {
   }
 }
 
-/// Placed · On the way · Delivered — or Placed · Picked up, or a sentence.
-/// Equal `Expanded` stages, so no stage assumes a width: 116 each inside the
-/// 380 block, 168 each stacked at 900.
+/// Placed · Confirmed · Preparing · On the way · Delivered — or the pickup
+/// ladder, or a sentence.
+///
+/// Equal `Expanded` stages, so no stage assumes a width: 76 each inside the
+/// 380 block and 107 each stacked at 900, against the ~54 the longest label,
+/// "Delivered", needs at 10.5px. A four-stage pickup ladder gets 95 and 134.
 class _Track extends ConsumerWidget {
   final ShopperOrder order;
 
@@ -640,11 +727,11 @@ class _Track extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
-    final progress = order.progress;
+    final track = orderTrackOf(order);
 
-    if (progress == null) {
+    if (track == null) {
       return Text(
-        l10n.ordersNoTimelineForCancelled,
+        orderClosedNote(l10n, order.status),
         style: ref
             .localizedStyle(AgoraTokens.body125)
             .copyWith(color: theme.colorScheme.onSurfaceVariant),
@@ -654,14 +741,14 @@ class _Track extends ConsumerWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        for (var i = 0; i < progress.stages.length; i++)
+        for (var i = 0; i < track.stages.length; i++)
           Expanded(
             child: _Stage(
-              label: orderStageLabel(l10n, progress.stages[i]),
+              label: orderTrackStageLabel(l10n, track.stages[i]),
               isFirst: i == 0,
-              isLast: i == progress.stages.length - 1,
-              isReached: i <= progress.reachedIndex,
-              isBefore: i < progress.reachedIndex,
+              isLast: i == track.stages.length - 1,
+              isReached: i <= track.reachedIndex,
+              isBefore: i < track.reachedIndex,
             ),
           ),
       ],
@@ -775,9 +862,12 @@ class AccountCompactOrderRow extends ConsumerWidget {
     final language = ref.currentLanguage;
     final reference = order.shortReference;
     final placed = accountPlacedLabel(context, order.placedAt);
+    final money = OrderMoney.of(order);
+    final storeName = orderStoreNameLabel(l10n, order.storeName);
+    final productName = orderProductNameLabel(l10n, order.productName);
 
     final meta = <String>[
-      if (order.storeName.isNotEmpty) order.storeName,
+      if (storeName.isNotEmpty) storeName,
       if (order.itemCount > 0)
         l10n.ordersItemsCount(
           order.itemCount,
@@ -811,10 +901,10 @@ class AccountCompactOrderRow extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
           ),
-        if (order.productName.isNotEmpty) ...<Widget>[
+        if (productName.isNotEmpty) ...<Widget>[
           const SizedBox(height: 2),
           Text(
-            order.productName,
+            productName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: ref
@@ -834,21 +924,30 @@ class AccountCompactOrderRow extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: 4),
+        // A finished order on one line has no room for a three-row receipt,
+        // and Details opens one. What it owes the reader is whether this
+        // figure is the whole of what they paid: "goods only" when no fee was
+        // recorded, "includes delivery" when one was, and nothing at all on a
+        // pickup order, where the goods have never been half the story.
         Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            _Amount(value: order.totalPrice, numeralStyle: AgoraTokens.label13),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                l10n.dashboardGoodsOnly,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: ref
-                    .localizedStyle(AgoraTokens.footnote115)
-                    .copyWith(color: theme.colorScheme.onSurfaceVariant),
+            _Amount(value: money.headline, numeralStyle: AgoraTokens.label13),
+            if (money.isGoodsOnly || money.showsBreakdown) ...<Widget>[
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  money.isGoodsOnly
+                      ? l10n.dashboardGoodsOnly
+                      : l10n.ordersTotalIncludesDelivery,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(AgoraTokens.footnote115)
+                      .copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ],
@@ -931,7 +1030,7 @@ class AccountOrderActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final ownStoreId = ref.watch(accountOwnStoreIdProvider);
+    final ownStoreId = ref.watch(orderOwnStoreIdProvider);
     // Fails open, the direction 2c documents: only a known, equal pair of ids
     // hides the store's actions.
     final isOwnStore =
@@ -1003,9 +1102,15 @@ class AccountOrderActions extends ConsumerWidget {
   /// Opens this store's conversation, creating it on first message — the same
   /// call and signed-out behaviour as 2f's card and 2b's chat pill. Restated
   /// here because 2f keeps its copy private.
+  ///
+  /// `saveRoom` is given the store name as the row stores it, placeholder and
+  /// all: that value is written to a chat room and read back by the other
+  /// side, so this reader's language must not be stamped on it. Only the title
+  /// this shopper sees is localised.
   Future<void> _openChat(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context)!;
+    final storeLabel = orderStoreNameLabel(l10n, order.storeName);
     final user = ref.read(authStateStraem).valueOrNull;
 
     if (user == null) {
@@ -1033,7 +1138,7 @@ class AccountOrderActions extends ConsumerWidget {
       context.pushNamed(
         'chatPage',
         extra: ChatPageArgs(
-          title: order.storeName,
+          title: storeLabel,
           roomId: room['roomId']?.toString() ?? '',
           storeId: order.storeId,
           photoUrl: photoUrl,

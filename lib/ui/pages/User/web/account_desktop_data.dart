@@ -8,15 +8,18 @@
 //
 //   • per-item photographs — the desktop card lists every line with its own
 //     54px thumbnail, and `ShopperOrderItem` does not carry one;
-//   • the account's total order count, for the rail;
-//   • the id of the store this account owns, if any, so "Write a review" is
-//     not offered on the owner's own store (screen 2c's rule).
+//   • the account's total order count, for the rail.
+//
+// The id of the store this account owns — the one "Write a review" must not be
+// offered on (screen 2c's rule) — used to live here. Screen 2f's card needs
+// the same answer, so it moved to `orders_sections.dart` as
+// `orderOwnStoreIdProvider`: a rule that decides whether a button appears must
+// not be answered twice.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../helpers/streams_providers.dart';
-import '../../../../providers/auth_provider.dart';
 import '../orders_data.dart';
 
 /// One order as the desktop card draws it: 2f's [ShopperOrder], plus a photo
@@ -83,16 +86,6 @@ class AccountOrdersSplit {
 final accountOrderTotalProvider = Provider.autoDispose<int?>((ref) {
   final snapshot = ref.watch(getUserOrders).valueOrNull;
   return snapshot?.docs.length;
-});
-
-/// The id of the store this account owns, or `''` when it owns none (or the
-/// row has not arrived). `appStoreStreamProvider` selects `stores` by
-/// `owner_id = auth id`, so this is the one store the `reviews_reject_self`
-/// trigger would refuse a review of.
-final accountOwnStoreIdProvider = Provider.autoDispose<String>((ref) {
-  final doc = ref.watch(appStoreStreamProvider).valueOrNull;
-  if (doc == null || !doc.exists) return '';
-  return doc.id.trim();
 });
 
 /// "6 Sep, 2:20 PM" — or with the year, for an order from another year.
