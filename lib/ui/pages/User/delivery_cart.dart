@@ -629,6 +629,17 @@ class _CartPageState extends ConsumerState<CartPage> {
       child: SafeArea(
         top: false,
         child: Center(
+          // ⚠️ `heightFactor: 1` is load-bearing, not styling. The Scaffold
+          // lays `bottomNavigationBar` out with `fullWidthConstraints`, whose
+          // `maxHeight` is the SCREEN HEIGHT (finite), and `RenderPositionedBox`
+          // shrink-wraps its height only when `heightFactor` is set or
+          // `maxHeight` is infinite. Without it this `Center` sized itself to
+          // the whole screen, so `bottomWidgetsHeight` became the screen height
+          // and the Scaffold handed the body a maxHeight of ZERO — the cart
+          // list was a zero-height viewport that painted nothing, on every
+          // phone. Screen 2e's totals bar had the identical bug and was
+          // reported as "checkout doesn't show the full details on mobile".
+          heightFactor: 1,
           // The rule spans the viewport; the figures under it stay in the 424
           // frame the body is clamped to, so the two columns of type line up.
           child: SizedBox(

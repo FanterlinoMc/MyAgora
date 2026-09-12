@@ -85,6 +85,14 @@ class ShowOrderSummary extends ConsumerWidget {
         // nav under this bar — only the device inset, which SafeArea adds on
         // top of the spec's 18.
         child: Center(
+          // `heightFactor: 1` is load-bearing, not decoration. This widget is
+          // a Scaffold `bottomNavigationBar`, and that slot is laid out with a
+          // FINITE `maxHeight` of the whole screen; a `Center` without a
+          // height factor sizes to `maxHeight`, which made the bar screen-tall
+          // and left the Scaffold's body exactly 0 pixels to draw the checkout
+          // in. See the ⚠️ note at the top of `checkout.dart`. With the factor
+          // it shrink-wraps to the figures, which is all it ever meant to do.
+          heightFactor: 1,
           // The rule above spans the viewport; the figures under it stay in
           // the 424 frame the page's body is clamped to, so the two columns
           // of type line up.

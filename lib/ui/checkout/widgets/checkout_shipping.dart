@@ -29,6 +29,31 @@ import 'money_text.dart';
 const double _fieldGap = AgoraTokens.s10;
 const double _feeRuleGap = 12;
 
+/// The settled contact, once it is a summary rather than two fields: the
+/// field's name, then its value.
+///
+/// 84 leaves 160 of a 320 phone's 254-wide step for the value ("010 0000 0000"
+/// is about 90 at body 13.5) and 280 of the desktop step's 374. The label is
+/// allowed two lines rather than a fixed one, so "رقم الهاتف" at a raised text
+/// setting wraps instead of losing its last glyph.
+const double _summaryLabelWidth = 84;
+const double _summaryRowGap = 6;
+
+/// How many lines of a delivery address are shown before it scrolls inside its
+/// own box.
+///
+/// "Street, building, floor" plus an area is three lines of a 254-wide field
+/// on a 320 phone, and it was clipped to two — so the shopper could not read
+/// back the address their order was about to be sent to. It opens at two, the
+/// spec's own height, and grows to four as they type.
+///
+/// 4c gets this as well, for the same reason and at less cost: the address is
+/// one field there too (the spec's "Street and building" + "Area" split was
+/// deliberately deferred — see the desktop file's header), so a long address
+/// was scrolling inside a two-line box on that composition as well.
+const int _addressMinLines = 2;
+const int _addressMaxLines = 4;
+
 /// Spec 2e: "Address field 44 h r11"; spec 4c: "Fields 46 h r11".
 ///
 /// The height is a minimum rather than a fixed height — at a large text scale
@@ -111,15 +136,14 @@ class CheckoutContactStep extends ConsumerWidget {
                 ],
               ],
             )
-          : Text(
-              // "Name · 010 0000 0000". Both halves are the account's, so
-              // neither is a placeholder.
-              '$name · $phone',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: ref
-                  .localizedStyle(AgoraTokens.body135)
-                  .copyWith(color: colorScheme.onSurfaceVariant),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                _StepValueRow(label: l10n.name, value: name),
+                const SizedBox(height: _summaryRowGap),
+                _StepValueRow(label: l10n.phoneNumber, value: phone),
+              ],
             ),
     );
   }
@@ -179,7 +203,8 @@ class CheckoutAddressStep extends ConsumerWidget {
             controller: controller,
             label: l10n.checkoutAddressHint,
             onChanged: onChanged,
-            maxLines: 2,
+            minLines: _addressMinLines,
+            maxLines: _addressMaxLines,
           ),
           if (errorText != null) ...<Widget>[
             const SizedBox(height: 6),
@@ -328,6 +353,7 @@ class CheckoutTextField extends ConsumerWidget {
     this.keyboardType,
     this.textInputAction,
     this.textDirection,
+    this.minLines,
     this.maxLines = 1,
   });
 
@@ -337,6 +363,10 @@ class CheckoutTextField extends ConsumerWidget {
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final TextDirection? textDirection;
+
+  /// The height the box opens at, when it may grow past one line.
+  final int? minLines;
+
   final int maxLines;
 
   @override
@@ -354,6 +384,7 @@ class CheckoutTextField extends ConsumerWidget {
       keyboardType: keyboardType,
       textInputAction: textInputAction,
       textDirection: textDirection,
+      minLines: minLines,
       maxLines: maxLines,
       style: ref
           .localizedStyle(AgoraTokens.body135)
@@ -463,6 +494,68 @@ class _StepTextAction extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// One settled value inside a step: the name of the field, then what is in it.
+///
+/// The spec draws the collapsed contact step as a single line, "Name · 010
+/// 0000 0000". On a phone that line is the ONLY sight the shopper gets of what
+/// will be sent with the order — the fields are gone until they tap Edit — and
+/// an unlabelled "·" between two strings does not say which half is which when
+/// a phone arrives with a country code or a name is an initial. Naming both
+/// costs one line of type and turns a summary into something checkable, which
+/// is the whole point of showing it at all.
+///
+/// THIS CHANGES 4c TOO, deliberately. The steps in this file are built once by
+/// `_CheckOutState._steps` and handed to both compositions, so the desktop
+/// checkout's collapsed contact step gets the same two named rows. That is an
+/// improvement at its 374–700 of step width and not merely a tolerated side
+/// effect: the desktop summary beside it already names every figure it prints,
+/// and the contact was the one block on that page stating two facts with a
+/// separator between them.
+class _StepValueRow extends ConsumerWidget {
+  const _StepValueRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SizedBox(
+          width: _summaryLabelWidth,
+          child: Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: ref
+                .localizedStyle(AgoraTokens.label115)
+                .copyWith(color: colorScheme.onSurfaceVariant),
+          ),
+        ),
+        const SizedBox(width: AgoraTokens.s10),
+        Expanded(
+          child: Text(
+            // The value at full strength, the label muted: the thing being
+            // checked is the value. A phone number is digits and spaces, which
+            // Unicode lays out left to right inside an Arabic paragraph on its
+            // own — no direction override is needed here, unlike in the field,
+            // where the caret's direction is what is being pinned.
+            value,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: ref
+                .localizedStyle(AgoraTokens.body135)
+                .copyWith(color: colorScheme.onSurface),
+          ),
+        ),
+      ],
     );
   }
 }

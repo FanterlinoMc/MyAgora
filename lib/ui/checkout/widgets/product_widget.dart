@@ -25,6 +25,14 @@ import 'money_text.dart';
 const double _thumbGap = AgoraTokens.s10;
 const double _priceToQuantityGap = 8;
 
+/// Leading when the multiplier drops onto its own run under the figure.
+const double _multiplierRunGap = 2;
+
+/// How far the "2 × 500" multiplier may grow with the text setting — the same
+/// ceiling `MoneyText` puts on the figure it sits beside, and the same one
+/// 4c's summary line uses for the identical string.
+const double _multiplierMaxScale = 1.3;
+
 /// Vertical rhythm inside the text column. Below the spec's spacing scale
 /// because this is leading between three lines of one paragraph, not spacing
 /// between blocks — the same reasoning `DiscoveryProductCard` states for its
@@ -86,33 +94,46 @@ class CheckoutProductRow extends ConsumerWidget {
                     .copyWith(color: colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: _metaToPrice),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
+              // A `Wrap`, not a `Row` with an `Expanded` figure. Both children
+              // are money; a price that ellipsises is a wrong price ("1,17…"
+              // reads as a number), so when the pair cannot share the 196 a
+              // 320 phone leaves this column the multiplier takes its own run
+              // rather than squeezing the figure. Same shape, same reason, as
+              // 4c's `_SummaryLine`.
+              Wrap(
+                spacing: _priceToQuantityGap,
+                runSpacing: _multiplierRunGap,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
-                  // The price takes the room and ellipsises under pressure;
-                  // the quantity beside it is two glyphs and never shrinks.
-                  Expanded(
-                    child: MoneyText(
-                      // Unit price, not the line total: the quantity is
-                      // printed right beside it, and a "1,000 × 2" whose
-                      // first number is already doubled is a lie a shopper
-                      // has no way to catch.
-                      amount: line.unitPrice,
-                      numeralStyle: AgoraTokens.numeral17,
-                      currencyStyle:
-                          AgoraTokens.label115.copyWith(fontSize: 10),
-                      color: AgoraTokens.accentOn(context),
-                    ),
+                  MoneyText(
+                    // THE LINE TOTAL — what these units cost together, which
+                    // is the figure that reconciles with the subtotal on the
+                    // bar below and with 4c's summary. The unit price is not
+                    // lost: above one unit the multiplier beside it spells out
+                    // "2 × 500", so neither figure can be read as the other,
+                    // and at one unit the two ARE the same number and the row
+                    // is the spec's own "500 · × 1". This used to print the
+                    // unit price with only "× 2" beside it, leaving the
+                    // shopper to do the multiplication before they could check
+                    // what they were about to pay.
+                    amount: line.lineTotal,
+                    numeralStyle: AgoraTokens.numeral17,
+                    currencyStyle: AgoraTokens.label115.copyWith(fontSize: 10),
+                    color: AgoraTokens.accentOn(context),
                   ),
-                  const SizedBox(width: _priceToQuantityGap),
                   Text(
-                    l10n.checkoutLineQuantity(latinInt(line.quantity)),
+                    _multiplier(l10n),
                     maxLines: 1,
                     // A multiplier beside a price, not prose: Western digits
-                    // and left-to-right in both languages, so "× 2" cannot
-                    // render as "2 ×" on the Arabic composition.
+                    // and left-to-right in both languages, so "2 × 500" cannot
+                    // render as "500 × 2" on the Arabic composition.
                     textDirection: TextDirection.ltr,
+                    // Capped where the figure it stands beside is capped
+                    // (`MoneyText` clamps at the same 1.3). Unclamped, a
+                    // "2 × 100,000" at a 3× text setting is wider than the
+                    // whole column.
+                    textScaler: MediaQuery.textScalerOf(context)
+                        .clamp(maxScaleFactor: _multiplierMaxScale),
                     style: AgoraTokens.numerals(AgoraTokens.label12)
                         .copyWith(color: colorScheme.onSurfaceVariant),
                   ),
@@ -148,6 +169,17 @@ class CheckoutProductRow extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  /// "× 1", or "2 × 500" once there is more than one unit.
+  ///
+  /// Identical to the rule 4c's `_SummaryLine` states, because the figure
+  /// beside it is now the same figure: with one unit the line total is the
+  /// unit price and "× 1" is the whole story; above one, the unit price has to
+  /// be named or "1,000" beside "× 2" is ambiguous.
+  String _multiplier(AppLocalizations l10n) {
+    if (line.quantity == 1) return l10n.checkoutLineQuantity(latinInt(1));
+    return '${latinInt(line.quantity)} × ${latinPrice(line.unitPrice)}';
   }
 
   /// "Store name · delivery", or the store's name alone when it is all we

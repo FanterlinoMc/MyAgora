@@ -49,6 +49,28 @@
 //   Every provider is watched in `build`, above the `LayoutBuilder` — its
 //   builder runs during layout, and a `ref.watch` there would subscribe to the
 //   autoDispose providers after this frame's dependencies were settled.
+//
+// ⚠️ NEVER PUT A BARE `Center` OR `Align` IN `bottomNavigationBar`. This is
+//   the bug the shopper reported as "the checkout doesn't show the full
+//   details on a phone", and it made the whole mobile composition invisible.
+//   `_ScaffoldLayout.performLayout` lays that slot out with
+//   `fullWidthConstraints` — `BoxConstraints.loose(size).tighten(width:)` —
+//   so its `maxHeight` is the SCREEN HEIGHT, finite.
+//   `RenderPositionedBox` shrink-wraps its height only when `heightFactor` is
+//   set or `maxHeight` is infinite; neither held, so the `Center` that used to
+//   wrap the totals bar here sized itself to the whole screen. The Scaffold
+//   then computed `bottomWidgetsHeight = H`, hence
+//   `contentBottom = max(0, H - H) = 0`, hence **body maxHeight 0**: the
+//   `ListView` below became a zero-height viewport that painted nothing —
+//   no items, no steps, nothing to scroll — and the totals bar drew itself
+//   vertically centred in a screen-tall slot. It survived every review
+//   because this branch only runs below 900, which is only ever a real phone,
+//   and no static check can see it. The bar clamps itself to the 424 frame
+//   internally (`show_order_summary.dart`, `Center(heightFactor: 1)` — same
+//   trap, same fix); this slot gets the widget bare.
+//   The body's `Center` (in `_mobileScaffold`) is the OPPOSITE case and must
+//   keep expanding: the `Expanded` under it needs a bounded height. Do not
+//   "fix" both with one sweep.
 
 import 'dart:async';
 
@@ -544,17 +566,15 @@ class _CheckOutState extends ConsumerState<CheckOut> {
           ),
         ),
       ),
+      // Handed to the slot bare. NOT wrapped in `Center` + `SizedBox(424)` —
+      // see the trap at the top of this file. `ShowOrderSummary` does its own
+      // 424 clamp inside its rule, which is what the rule is meant to span.
       bottomNavigationBar: lines.isEmpty
           ? null
-          : Center(
-              child: SizedBox(
-                width: AgoraTokens.mobileFrame.width,
-                child: ShowOrderSummary(
-                  isPlacing: _isPlacingOrder,
-                  blockedReason: blockedReason,
-                  onPlaceOrder: onPlaceOrder,
-                ),
-              ),
+          : ShowOrderSummary(
+              isPlacing: _isPlacingOrder,
+              blockedReason: blockedReason,
+              onPlaceOrder: onPlaceOrder,
             ),
     );
   }
