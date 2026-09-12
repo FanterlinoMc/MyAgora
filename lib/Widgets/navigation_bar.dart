@@ -32,11 +32,31 @@ class NaviBar extends ConsumerStatefulWidget {
   ConsumerState<NaviBar> createState() => _NaviBarState();
 }
 
-class _NaviBarState extends ConsumerState<NaviBar>
-    with AutomaticKeepAliveClientMixin {
+class _NaviBarState extends ConsumerState<NaviBar> {
   /// Opens on Ranked.
   int _selectedPage = 0;
-  late PageController _pageController;
+
+  /// Tabs that have been opened at least once — the web shell's pattern
+  /// (`tab.dart`), for the same reasons, which here were measured as a slow
+  /// phone.
+  ///
+  /// This used to be a `PageView` driven by `animateToPage`. That cost twice:
+  ///
+  /// * **A tab tap swept through every tab in between.** Ranked → You scrolled
+  ///   past Feed and Near me, building the video feed and the map with its
+  ///   location request for 300ms, only to throw them away.
+  /// * **Leaving a tab disposed it.** None of these pages keeps itself alive
+  ///   (only Near me did), so its `autoDispose` providers went with it, and
+  ///   coming back to Ranked re-opened the ranking stream and re-fetched up to
+  ///   24 stores' details and reviews — seconds on a phone connection, on every
+  ///   return.
+  ///
+  /// [IndexedStack] keeps every visited tab mounted and switches instantly;
+  /// a tab is a placeholder until first opened, so the shell still starts no
+  /// work for tabs nobody visits. Offstage feed videos pause through their
+  /// visibility detectors, exactly as in the web shell. What is given up is
+  /// swiping sideways between tabs, which the spec's bar never drew.
+  final Set<int> _visited = <int>{0};
 
   static const List<Widget> _pages = <Widget>[
     DiscoverPage(), // Ranked
@@ -55,42 +75,29 @@ class _NaviBarState extends ConsumerState<NaviBar>
     OwnerStorefrontPage(), // You / Business
   ];
 
-  @override
-  void initState() {
-    super.initState();
-    _pageController = PageController(initialPage: _selectedPage);
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  @override
-  bool get wantKeepAlive => true;
-
-  void _onPageChanged(int index) => setState(() => _selectedPage = index);
-
   void _onItemSelected(int index) {
-    _pageController.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
-    );
+    if (index == _selectedPage) return;
+    setState(() {
+      _selectedPage = index;
+      _visited.add(index);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
     final theme = Theme.of(context);
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
-      body: PageView(
-        controller: _pageController,
-        onPageChanged: _onPageChanged,
-        children: _pages,
+      body: IndexedStack(
+        // The pages are Scaffolds; without this they would be sized by the
+        // smallest child, which is a placeholder.
+        sizing: StackFit.expand,
+        index: _selectedPage,
+        children: <Widget>[
+          for (var i = 0; i < _pages.length; i++)
+            _visited.contains(i) ? _pages[i] : const SizedBox.shrink(),
+        ],
       ),
       bottomNavigationBar: _AgoraBottomNav(
         selectedIndex: _selectedPage,
