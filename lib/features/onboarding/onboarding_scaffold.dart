@@ -188,24 +188,31 @@ class OnboardingScaffold extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    if (_hasRail || onBack != null) ...<Widget>[
-                      _HeadRow(
-                        onBack: onBack,
-                        rail: _hasRail
-                            ? _StepRail(
-                                label: stepLabel,
-                                progress: stepProgress,
-                                railWidth: AgoraTokens.onboardingRailWidth,
-                              )
-                            : null,
-                        // 2i mobile has no language toggle, and the toggle
-                        // must not appear on some mobile onboarding screens
-                        // and vanish on others. It is a desktop affordance,
-                        // as spec 4h draws it.
-                        showLanguageToggle: false,
-                      ),
-                      const SizedBox(height: AgoraTokens.s22),
-                    ],
+                    // The head row is drawn on every mobile onboarding screen,
+                    // rail or not, because it carries the language toggle.
+                    // Spec 2i draws no toggle; the founder added one
+                    // (2026-09-13). A phone starts in its system language, and
+                    // many Arabic readers in Egypt keep their phone in
+                    // English, so without it they would sign up in English
+                    // with no way out until the You tab. It shows on all four
+                    // screens, the auth callback included: its failure branch
+                    // asks the reader to act, and a stalled sign-in is exactly
+                    // when someone wants to read it in their own language.
+                    // With no rail and no back, the Expanded is empty and the
+                    // toggle sits alone at the trailing edge (the right in
+                    // English, the left in Arabic), as on desktop sign-in.
+                    _HeadRow(
+                      onBack: onBack,
+                      rail: _hasRail
+                          ? _StepRail(
+                              label: stepLabel,
+                              progress: stepProgress,
+                              railWidth: AgoraTokens.onboardingRailWidth,
+                            )
+                          : null,
+                      showLanguageToggle: true,
+                    ),
+                    const SizedBox(height: AgoraTokens.s22),
                     Text(
                       title,
                       style: headlineStyle.copyWith(color: AgoraTokens.ink),
@@ -371,13 +378,26 @@ class OnboardingScaffold extends ConsumerWidget {
   }
 }
 
-/// The row above the headline: the back affordance, the step rail, and on
-/// desktop the language toggle.
+/// The row above the headline: the back affordance, the step rail, and the
+/// language toggle (both compositions).
 ///
 /// The rail sits in an [Expanded] rather than at its intrinsic width. That is
 /// what makes the row safe at 320 with a raised text scale: the toggle keeps
-/// its size and the rail is handed a tight maximum, so a 120 bar clamps to
-/// whatever is left instead of overflowing the row.
+/// its size and the rail is handed a tight maximum, so a 100 or 120 bar clamps
+/// to whatever is left instead of overflowing the row. A `Container` with a
+/// width is still bound by its parent's maximum, so a 100 bar offered 80 draws
+/// 80, and the caption above it wraps.
+///
+/// Mobile widths (page inset 22 each side). The toggle is 3 tray pad and 1
+/// border each side, plus two options of max(40, 2×10 + glyph) → 88 at 1×,
+/// about 108 at 1.5× and about 130 at 3× (the widest option is "EN").
+///   424 → 380 content: 380 − 16 − 88 = 276 for the rail; 100 fits.
+///   320 → 276 content: 276 − 16 − 88 = 172 at 1×, 152 at 1.5×, 130 at 3×.
+///   320 with a back button (no caller passes one today): 276 − 40 − 14 − 16
+///     − 88 = 118 at 1×, about 76 at 3×, where the bar clamps rather than
+///     overflowing.
+/// Arabic changes none of this: the glyphs are fixed ("EN" in Roboto, "ع" in
+/// Alexandria) and the caption wraps inside the Expanded.
 class _HeadRow extends StatelessWidget {
   final VoidCallback? onBack;
   final Widget? rail;

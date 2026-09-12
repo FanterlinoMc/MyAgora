@@ -21,8 +21,18 @@
 //
 // WIDTHS THIS WAS BUILT AGAINST
 //   Below `webBreakpoint` (900) the build goes to `_buildChooser`, which is 2i
-//   and is reached unchanged; 899 is the phone composition stretched, as
-//   it always was.
+//   plus one addition: the EN | ع toggle beside the step rail (founder
+//   decision, 2026-09-13; spec 2i draws none). 899 is the phone composition
+//   stretched, as it always was.
+//   Phone head row (page inset 22 each side): the rail is Expanded, then 16,
+//   then the toggle, which is 3 tray pad + 1 border each side plus two options
+//   of max(40, 2×10 + glyph) → 88 at 1×, about 108 at 1.5×, about 130 at 3×.
+//     424 → 380 content: 380 − 16 − 88 = 276 for the rail; the 100 bar fits.
+//     320 → 276 content: 172 at 1×, 152 at 1.5×, 130 at 3×; still over 100.
+//     Arabic changes none of it: the glyphs are fixed and the "Step 1 of 2"
+//     caption wraps inside the Expanded. The toggle sits on the left there.
+//   The blocking states (preparing, verify failed, welcome back) carry no
+//   toggle: they are transient, centred, and last until the profile resolves.
 //   Split floor 1008 = 520 panel + 2×64 form pad + 360 narrowest form column.
 //     This is a layout threshold inside this screen only, not a breakpoint.
 //   1440: panel 520 (content 424), form side 920 → column capped at 460 and
@@ -352,21 +362,8 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
       children: <Widget>[
         // The toggle is fixed-width; the rail's column absorbs the rest, and
         // at the 360 floor that still leaves it about 250.
-        const Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: <Widget>[
-            Expanded(
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: _StepRail(
-                  progress: 0.5,
-                  railWidth: AgoraTokens.onboardingRailWidthWeb,
-                ),
-              ),
-            ),
-            SizedBox(width: AgoraTokens.s16),
-            _LanguageToggle(),
-          ],
+        const _RailAndLanguageRow(
+          railWidth: AgoraTokens.onboardingRailWidthWeb,
         ),
         const SizedBox(height: AgoraTokens.s26),
         Text(
@@ -545,7 +542,14 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    const _StepRail(progress: 0.5),
+                    // Spec 2i draws the rail alone; the founder added the
+                    // language toggle beside it (2026-09-13), because a phone
+                    // starts in its system language and many Arabic readers
+                    // in Egypt keep theirs in English. See the widths in the
+                    // header.
+                    const _RailAndLanguageRow(
+                      railWidth: AgoraTokens.onboardingRailWidth,
+                    ),
                     const SizedBox(height: AgoraTokens.s22),
                     Text(
                       ref.l((l) => l.roleWhichSideTitle),
@@ -586,6 +590,39 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The head of the form: the step rail at the leading edge and the EN | ع
+/// toggle at the trailing edge, on phones (2i) and desktop (4h) alike. One
+/// widget for both so the two cannot drift.
+///
+/// The rail sits in an [Expanded], so the toggle keeps its intrinsic width
+/// and the rail is handed whatever is left: a `Container` with a width is
+/// still bound by its parent's maximum, so a 100 bar offered 80 draws 80 and
+/// the caption wraps, and the row never overflows. The whole row is
+/// directional, so the toggle is on the right in English and the left in
+/// Arabic.
+class _RailAndLanguageRow extends StatelessWidget {
+  final double railWidth;
+
+  const _RailAndLanguageRow({required this.railWidth});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _StepRail(progress: 0.5, railWidth: railWidth),
+          ),
+        ),
+        const SizedBox(width: AgoraTokens.s16),
+        const _LanguageToggle(),
+      ],
     );
   }
 }
