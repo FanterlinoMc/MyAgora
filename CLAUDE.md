@@ -326,20 +326,34 @@ because it is read across a room by customers. `order_history_page.dart` and
 otherwise; `systems/firestore_structure_v2.dart` has zero referrers anywhere in
 `lib/`.
 
-**Three POS defects that need a DATA-PATH decision — fenced with honest wording,
-not fixed:**
+**Three POS data-path defects — FIXED 2026-09-12 (`7641b835`), deployed:**
 
-1. **The wall display has never worked on the route an owner takes to it.**
-   `allActiveOrdersProvider` reads `currentStoreProvider`, written only by a
+1. **The wall display had never worked on the route an owner takes to it.**
+   `allActiveOrdersProvider` read `currentStoreProvider`, written only by a
    deep link and by the in-store menu behind a table QR — never by the TV
-   toggle on `/ManageTables`.
-2. **A second round undercharges the table.** `createOrder(existingOrderId:)`
-   rewrites `orders.items` / `total_price` from the *current cart alone* and
-   re-inserts every `order_items` row, and the cart is emptied after round one.
-   The button now says "Replace order #xxxx".
-3. **`currentOrderProvider` is never cleared.** Send table 3, then open table
-   7's cart without an `orderId` in the URL, and table 7's items overwrite
-   **table 3's** order row.
+   toggle on `/ManageTables`. It now falls back to
+   `getCurrentUsersPrimaryStoreId()` (the same `owner_id = auth.uid()`
+   resolution the floor grid uses). The provider still wins when set: on the
+   customer paths it is the store the guest scanned into, which need not be one
+   this account owns.
+2. **A second round undercharged the table.** `createOrder(existingOrderId:)`
+   rewrote `orders.items` / `total_price` from the *current cart alone* and
+   re-inserted every `order_items` row, while the cart is emptied after each
+   send. It now reads the order's existing lines back off the row
+   (`_cartItemsFromOrderRow`) and merges them with the cart by product **and**
+   customisations (`_mergeOrderLines`): the same drink twice becomes one line
+   of two, a large and a small stay separate, and a line's **recorded
+   subtotal** is kept rather than recomputed, so a price change since does not
+   reprice what the table already ordered. The button says "Add to order #x".
+3. **An order belonging to another table is refused.** `currentOrderProvider`
+   is session-wide and nothing cleared it. `createOrder` now checks the
+   attached order is *this table's* and still open, and starts a new order when
+   it is not — the guard sits in the service because every caller writes money
+   through that one method. The cart also clears the provider when it opens
+   with no order in the URL.
+
+   Verified by 15 standalone assertions on the merge arithmetic (`dart run`,
+   since `flutter test` cannot load a test here).
 
 Also reported: the table page redirects unconditionally (a guest scanning a QR
 for a table that does not exist is pushed into its menu anyway), and no table
