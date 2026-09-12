@@ -44,6 +44,7 @@ import '../../../reviews/review_aggregates.dart';
 import '../../explore/category_theme.dart';
 import '../../explore/components/ranked_formatting.dart'
     show ratingIsAtFullStrength;
+import '../../explore/components/storefront.dart' show StoreLogoMark;
 import '../../explore/web/ranked_desktop_kit.dart';
 import '../components/store_action_pills.dart' show openStoreChat;
 import '../components/store_profile_data.dart';
@@ -122,21 +123,27 @@ class StoreDesktopCard extends ConsumerWidget {
             failed: reviewsAsync.hasError,
           ),
           const SizedBox(height: AgoraTokens.s18),
-          _CardButton(
-            height: _primaryActionHeight,
-            filled: true,
-            icon: Icons.chat_bubble_outline_rounded,
-            label: ref.l((l) => l.storeChatWithStore),
-            onTap: () => openStoreChat(context, ref, store),
-          ),
-          const SizedBox(height: AgoraTokens.s10),
-          Row(
-            children: <Widget>[
-              Expanded(child: _FollowAction(storeId: store.id)),
-              const SizedBox(width: AgoraTokens.s10),
-              Expanded(child: _ShareAction(store: store)),
-            ],
-          ),
+          // On your own shop, chat and follow are both nonsense — this card is
+          // now what an owner's account destination opens. Share stays: an
+          // owner sharing their own storefront is the point of the link.
+          if (!viewerOwnsStore(ref, store)) ...<Widget>[
+            _CardButton(
+              height: _primaryActionHeight,
+              filled: true,
+              icon: Icons.chat_bubble_outline_rounded,
+              label: ref.l((l) => l.storeChatWithStore),
+              onTap: () => openStoreChat(context, ref, store),
+            ),
+            const SizedBox(height: AgoraTokens.s10),
+            Row(
+              children: <Widget>[
+                Expanded(child: _FollowAction(storeId: store.id)),
+                const SizedBox(width: AgoraTokens.s10),
+                Expanded(child: _ShareAction(store: store)),
+              ],
+            ),
+          ] else
+            _ShareAction(store: store),
           const SizedBox(height: AgoraTokens.s22),
           Divider(
             height: AgoraTokens.hairlineWidth,
@@ -155,9 +162,8 @@ class StoreDesktopCard extends ConsumerWidget {
   }
 }
 
-/// "logo 76 r20". The store's initial on its category colour — `stores`
-/// carries one image column and the cover spends it, the rule 2b's 58 tile
-/// already follows.
+/// "logo 76 r20". The store's photograph, falling back to its initial on its
+/// category colour — the rule 2b's 58 tile already follows.
 class _DesktopLogoTile extends ConsumerWidget {
   final StoreModel store;
 
@@ -185,24 +191,28 @@ class _DesktopLogoTile extends ConsumerWidget {
             width: 2,
           ),
         ),
-        child: Center(
-          child: monogram.isEmpty
-              ? Icon(
-                  categoryTheme.icon,
-                  size: AgoraTokens.icon24 * 1.25,
-                  color: categoryTheme.primaryColor,
-                )
-              // A fixed 76 tile cannot grow with the text scale, so the
-              // monogram is exempt from it — the same exemption 2b's takes.
-              : MediaQuery.withNoTextScaling(
-                  child: Text(
-                    monogram,
-                    maxLines: 1,
-                    style: ref.localizedStyle(AgoraTokens.title28).copyWith(
-                          color: theme.colorScheme.onSurface,
-                        ),
+        child: StoreLogoMark(
+          imageUrl: store.photoUrl,
+          radius: AgoraTokens.r20,
+          fallback: Center(
+            child: monogram.isEmpty
+                ? Icon(
+                    categoryTheme.icon,
+                    size: AgoraTokens.icon24 * 1.25,
+                    color: categoryTheme.primaryColor,
+                  )
+                // A fixed 76 tile cannot grow with the text scale, so the
+                // monogram is exempt from it — the same exemption 2b's takes.
+                : MediaQuery.withNoTextScaling(
+                    child: Text(
+                      monogram,
+                      maxLines: 1,
+                      style: ref.localizedStyle(AgoraTokens.title28).copyWith(
+                            color: theme.colorScheme.onSurface,
+                          ),
+                    ),
                   ),
-                ),
+          ),
         ),
       ),
     );

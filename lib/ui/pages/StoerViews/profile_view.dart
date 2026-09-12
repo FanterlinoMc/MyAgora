@@ -32,12 +32,26 @@ import 'profile_feed_view.dart';
 import 'web/store_profile_desktop.dart';
 
 class ProfileView extends ConsumerWidget {
-  const ProfileView({super.key});
+  /// The store to show, when the caller already holds one.
+  ///
+  /// Null on every path this screen has always been reached by — a tap on the
+  /// board, the feed's CTA, `/p/:id` — and there the store is resolved exactly
+  /// as before. It is given only by a caller that knows *which* store it wants
+  /// and must not be handed the last one the reader looked at:
+  /// `resolvedProfileStoreProvider` prefers `cacheState.randomString`, so an
+  /// owner opening their own storefront from the account destination would
+  /// otherwise be shown a rival's shop. See `OwnerStorefrontPage`.
+  final StoreModel? store;
+
+  const ProfileView({super.key, this.store});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final storeAsync = ref.watch(resolvedProfileStoreProvider);
+    final given = store;
+    final storeAsync = given != null
+        ? AsyncValue<StoreModel?>.data(given)
+        : ref.watch(resolvedProfileStoreProvider);
 
     Widget resolved(Widget Function(StoreModel store) builder) {
       return storeAsync.when(
@@ -93,12 +107,16 @@ class _StoreProfile extends ConsumerWidget {
     // labels carry them, and a count that only appears once you have opened
     // the tab is a count that arrives too late to be useful.
     final products = ref.watch(storeProfileProductsProvider(store.id));
-    final posts = ref.watch(getUserPostView);
+    // Keyed on this store, not resolved a second time: the tab label's count
+    // and the tab's contents have to be the same store as the identity above
+    // them.
+    final postsKey = (storeId: store.id, ownerId: store.ownerId);
+    final posts = ref.watch(getStorePostsFamily(postsKey));
 
     return RefreshIndicator(
       onRefresh: () async {
         ref.invalidate(resolvedProfileStoreProvider);
-        ref.invalidate(getUserPostView);
+        ref.invalidate(getStorePostsFamily(postsKey));
         ref.invalidate(
           getProductsFamily((storeId: store.id, productType: '')),
         );
@@ -124,7 +142,7 @@ class _StoreProfile extends ConsumerWidget {
           if (section == StoreProfileSection.products)
             StoreProductsSliver(storeId: store.id)
           else
-            const ProfileFeedSliver(),
+            ProfileFeedSliver(store: store),
           SliverToBoxAdapter(
             child: SizedBox(height: MediaQuery.paddingOf(context).bottom),
           ),

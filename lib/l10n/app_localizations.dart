@@ -522,6 +522,12 @@ class AppLocalizations {
       // The web shell's account destination when the reader owns a store. The
       // destination is the same page; only the word changes.
       'navBusiness': 'Business',
+      // The owner's header on their own storefront. The account destination
+      // lands an owner here, so the page has to say whose shop it is and where
+      // the owner's tools went.
+      'ownerStorefrontBadge': 'Your store',
+      'ownerEditStore': 'Edit store',
+      'ownerAccount': 'Account',
       // Was Arabic-only, so it rendered as an empty string in English.
       'loading': 'Loading...',
       'outOfStock': 'Out of stock',
@@ -2201,6 +2207,9 @@ class AppLocalizations {
       'navNearMe': 'بالقرب مني',
       'navYou': 'حسابي',
       'navBusiness': 'أعمالي',
+      'ownerStorefrontBadge': 'متجرك',
+      'ownerEditStore': 'تعديل المتجر',
+      'ownerAccount': 'حسابي',
       'outOfStock': 'غير متوفر',
       'onlyNLeft': 'باقي {count} فقط',
       'percentOff': 'خصم {percent}%',
@@ -3941,6 +3950,9 @@ class AppLocalizations {
   String get navNearMe => _translate('navNearMe');
   String get navYou => _translate('navYou');
   String get navBusiness => _translate('navBusiness');
+  String get ownerStorefrontBadge => _translate('ownerStorefrontBadge');
+  String get ownerEditStore => _translate('ownerEditStore');
+  String get ownerAccount => _translate('ownerAccount');
   String get outOfStock => _translate('outOfStock');
   String get addedToCart => _translate('addedToCart');
   String get addToWishlist => _translate('addToWishlist');

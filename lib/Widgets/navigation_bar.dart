@@ -3,7 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:myagoraz/ui/pages/shopping_feed.dart';
 
 import '../helpers/localization_helper.dart';
-import '../ui/pages/User/you_page.dart';
+import '../providers/onboarding_providers.dart';
+import '../ui/pages/User/owner_storefront_page.dart';
 import '../ui/pages/explore/discover_page.dart';
 import '../ui/pages/near_me_page.dart';
 import 'design_tokens.dart';
@@ -45,8 +46,13 @@ class _NaviBarState extends ConsumerState<NaviBar>
     // made this tab a duplicate of Ranked under the four-tab shell; then
     // WebProfile as a stopgap. more.dart is now an alias to YouPage, so the
     // legacy /More route stops being a second Ranked too.
-
-    YouPage(), // You
+    //
+    // Since the storefront became the owner's main profile it is
+    // `OwnerStorefrontPage`, which is 2g for a shopper — unchanged, it renders
+    // `YouPage` itself — and the owner's own storefront (2b/4b) for a store
+    // owner, under a header carrying the dashboard, editing, and the account
+    // page this tab used to be. See that file's contract.
+    OwnerStorefrontPage(), // You / Business
   ];
 
   @override
@@ -109,11 +115,23 @@ class _AgoraBottomNav extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
 
+    // The fourth tab says Business to an owner, as the web shell's account
+    // control already did — and now it leads where it says: the owner's own
+    // storefront. A tab labelled "You" that opened a shop would be exactly the
+    // disorientation this change exists to avoid. Ownership is
+    // `onboardingStateProvider`, the app's single source of truth for it; no
+    // network read decides a word.
+    final bool isStoreOwner = ref.watch(onboardingStateProvider) ==
+        AppOnboardingStep.completedStoreOwner;
+
     final items = <_NavItem>[
       _NavItem(Icons.leaderboard_rounded, ref.l((l) => l.navRanked)),
       _NavItem(Icons.dynamic_feed_rounded, ref.l((l) => l.navFeed)),
       _NavItem(Icons.near_me_rounded, ref.l((l) => l.navNearMe)),
-      _NavItem(Icons.person_rounded, ref.l((l) => l.navYou)),
+      _NavItem(
+        isStoreOwner ? Icons.store_rounded : Icons.person_rounded,
+        isStoreOwner ? ref.l((l) => l.navBusiness) : ref.l((l) => l.navYou),
+      ),
     ];
 
     return Container(

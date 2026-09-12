@@ -715,15 +715,21 @@ class _CatalogueMedia extends StatelessWidget {
 
 /// The store's posts — 4d's card composition, at 4d's column width.
 ///
-/// Reads `getUserPostView`, as 2b does. That provider resolves its store
-/// through `resolvedProfileStoreProvider` rather than taking a store id; on
-/// this page the two are the same store.
+/// Reads `getStorePostsFamily` keyed on [store], as 2b does. The note this
+/// comment used to carry — that the posts provider resolved its own store
+/// through `resolvedProfileStoreProvider`, and that on this page the two
+/// happened to be the same store — stopped being true the moment an owner
+/// could open their *own* storefront from the account destination while
+/// `cacheState.randomString` still held a rival's id. The id is passed now.
 class StoreDesktopFeedSliver extends ConsumerWidget {
-  const StoreDesktopFeedSliver({super.key});
+  final StoreModel store;
+
+  const StoreDesktopFeedSliver({super.key, required this.store});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final postsAsync = ref.watch(getUserPostView);
+    final postsKey = (storeId: store.id, ownerId: store.ownerId);
+    final postsAsync = ref.watch(getStorePostsFamily(postsKey));
 
     return postsAsync.when(
       loading: () => const SliverFillRemaining(
@@ -734,7 +740,7 @@ class StoreDesktopFeedSliver extends ConsumerWidget {
         hasScrollBody: false,
         child: EmptyStates.noFeedPosts(
           context,
-          onRetry: () => ref.invalidate(getUserPostView),
+          onRetry: () => ref.invalidate(getStorePostsFamily(postsKey)),
         ),
       ),
       data: (posts) {

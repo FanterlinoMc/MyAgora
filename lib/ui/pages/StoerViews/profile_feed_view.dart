@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../Models/store.dart';
 import '../../../Widgets/empty_states.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../categroise/views/enhanced_feed.dart';
@@ -12,12 +13,20 @@ import '../../categroise/views/enhanced_feed.dart';
 /// get its own smaller copy of a post: the shopper has already learned what a
 /// post looks like, and two dialects of the same object is how a design system
 /// starts to drift.
+///
+/// Takes the store it belongs to rather than resolving one. The page above it
+/// already holds a `StoreModel`; asking a provider to work out which store this
+/// is a second time is how the feed half of a storefront ends up showing a
+/// different store from the products half — see [getStorePostsFamily].
 class ProfileFeedSliver extends ConsumerWidget {
-  const ProfileFeedSliver({super.key});
+  final StoreModel store;
+
+  const ProfileFeedSliver({super.key, required this.store});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final postsAsync = ref.watch(getUserPostView);
+    final postsKey = (storeId: store.id, ownerId: store.ownerId);
+    final postsAsync = ref.watch(getStorePostsFamily(postsKey));
 
     return postsAsync.when(
       // These three states sit under a *pinned* section bar. In a plain
@@ -33,7 +42,7 @@ class ProfileFeedSliver extends ConsumerWidget {
         hasScrollBody: false,
         child: EmptyStates.noFeedPosts(
           context,
-          onRetry: () => ref.invalidate(getUserPostView),
+          onRetry: () => ref.invalidate(getStorePostsFamily(postsKey)),
         ),
       ),
       data: (posts) {

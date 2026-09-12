@@ -1,10 +1,15 @@
 // The cover and the identity row — spec 2b, "the cover identifies the store".
 //
-// HONESTY: `stores` carries exactly one image column. The cover spends it, so
-//   the logo tile is a monogram on the store's category colour rather than the
-//   same photograph printed twice at two sizes. Nothing here is rendered that
-//   the row cannot source: no photo means the category mark, no hours means no
-//   hours segment, no place means no place segment.
+// HONESTY: `stores` carries exactly one image column, so the cover and the logo
+//   tile are the same photograph at two sizes. They were not: the tile used to
+//   draw the monogram unconditionally, on the reasoning that one picture should
+//   not be printed twice — but the owner's own dashboard tile has always drawn
+//   the photograph, the setup form *requires* a photograph, and an owner who
+//   uploaded one then found a bare initial on their public page read that as
+//   the picture being broken. The monogram is now the fallback it reads as, not
+//   the only state. Nothing here is rendered that the row cannot source: no
+//   photo means the monogram, then the category mark; no hours means no hours
+//   segment, no place means no place segment.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -181,8 +186,12 @@ class StoreIdentityRow extends ConsumerWidget {
               ],
             ),
           ),
-          const SizedBox(width: AgoraTokens.s10),
-          FollowStoreButton(storeId: store.id),
+          // Not on your own shop: following it does nothing, and the storefront
+          // is now where an owner's account destination lands.
+          if (!viewerOwnsStore(ref, store)) ...<Widget>[
+            const SizedBox(width: AgoraTokens.s10),
+            FollowStoreButton(storeId: store.id),
+          ],
         ],
       ),
     );
@@ -191,8 +200,8 @@ class StoreIdentityRow extends ConsumerWidget {
 
 /// 58 square, r16, 2px frame — spec 2b.
 ///
-/// Carries the store's initial on its category colour. See the file header for
-/// why this is a monogram and not the store's photograph.
+/// Carries the store's photograph, falling back to its initial on its category
+/// colour when there is no picture or the picture will not load.
 class _StoreLogoTile extends ConsumerWidget {
   final StoreModel store;
 
@@ -222,25 +231,29 @@ class _StoreLogoTile extends ConsumerWidget {
             width: 2,
           ),
         ),
-        child: Center(
-          child: monogram.isEmpty
-              ? Icon(
-                  categoryTheme.icon,
-                  size: AgoraTokens.icon24,
-                  color: categoryTheme.primaryColor,
-                )
-              // The monogram is an identity mark, not a numeral, so it follows
-              // the locale's typeface — but it is exempt from text scaling,
-              // because a 58 tile cannot grow with it.
-              : MediaQuery.withNoTextScaling(
-                  child: Text(
-                    monogram,
-                    maxLines: 1,
-                    style: ref.localizedStyle(AgoraTokens.title22).copyWith(
-                          color: theme.colorScheme.onSurface,
-                        ),
+        child: StoreLogoMark(
+          imageUrl: store.photoUrl,
+          radius: AgoraTokens.r16,
+          fallback: Center(
+            child: monogram.isEmpty
+                ? Icon(
+                    categoryTheme.icon,
+                    size: AgoraTokens.icon24,
+                    color: categoryTheme.primaryColor,
+                  )
+                // The monogram is an identity mark, not a numeral, so it
+                // follows the locale's typeface — but it is exempt from text
+                // scaling, because a 58 tile cannot grow with it.
+                : MediaQuery.withNoTextScaling(
+                    child: Text(
+                      monogram,
+                      maxLines: 1,
+                      style: ref.localizedStyle(AgoraTokens.title22).copyWith(
+                            color: theme.colorScheme.onSurface,
+                          ),
+                    ),
                   ),
-                ),
+          ),
         ),
       ),
     );

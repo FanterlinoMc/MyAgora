@@ -10,8 +10,8 @@ import '../helpers/streams_providers.dart';
 import '../providers/language_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/onboarding_providers.dart';
+import '../ui/pages/User/owner_storefront_page.dart';
 import '../ui/pages/User/you_data.dart';
-import '../ui/pages/User/you_page.dart';
 import '../ui/pages/explore/discover_page.dart';
 import '../ui/pages/near_me_page.dart';
 import '../ui/pages/product discovery/discovery_page.dart';
@@ -97,7 +97,11 @@ class _MyTabState extends ConsumerState<MyTab> {
     ShoppingFeed(), // Feed — 2a / 4d.
     NearMePage(), // Near me — 1e / 4e.
     DiscoveryPage(), // Search — 1c / 3b, reached from the bar's field.
-    YouPage(), // You / Business — 2g / 4f, reached from the trailing control.
+    // You / Business — reached from the trailing control. 2g / 4f for a
+    // shopper; for a store owner, their own storefront (4b here, 2b under the
+    // breakpoint) with an owner's header over it. See
+    // `owner_storefront_page.dart`.
+    OwnerStorefrontPage(),
   ];
 
   void _select(_Destination destination) {
@@ -658,13 +662,18 @@ class _CartButton extends ConsumerWidget {
 /// You — or Business, when the reader owns a store.
 ///
 /// The old bar swapped this label for a store owner and left the destination
-/// alone; it still does. Ownership is [onboardingStateProvider], the app's
-/// single source of truth for where a user should be —
-/// `dashboardStoreProvider` was considered and rejected: it fetches a store
-/// row for the dashboard, so it answers "which store" and not "is this reader
-/// an owner", and it would make the bar wait on a network read to decide a
-/// word. The page behind the word is [YouPage] either way, which is where 2g
-/// puts "Switch to Business".
+/// alone. The destination now follows the word: the user asked for the
+/// storefront to be an owner's main profile, so behind "Business" is that
+/// owner's own storefront, and behind "You" is the account page, unchanged.
+/// [OwnerStorefrontPage] is the single place that branch is made — this
+/// control does not know which it opened, and neither shell does.
+///
+/// Ownership is still [onboardingStateProvider], the app's single source of
+/// truth for where a user should be — `dashboardStoreProvider` was considered
+/// and rejected for the *label*: it fetches a store row, so it answers "which
+/// store" and not "is this reader an owner", and it would make the bar wait on
+/// a network read to decide a word. (The page behind the word does read it,
+/// because "which store" is precisely the question it has to answer.)
 ///
 /// The unread badge that sat on the old first tab sits here, still keyed on
 /// position rather than on the label — the bug that fix was for (a store

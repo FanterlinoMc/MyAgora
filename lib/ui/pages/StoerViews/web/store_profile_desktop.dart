@@ -130,7 +130,12 @@ class _Catalogue extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final products = ref.watch(storeProfileProductsProvider(store.id));
-    final posts = ref.watch(getUserPostView);
+    // Keyed on this store rather than resolved again — 2b's note applies here
+    // for the same reason: an owner reaching their own storefront from the
+    // account destination holds a store the profile provider would not pick.
+    final posts = ref.watch(
+      getStorePostsFamily((storeId: store.id, ownerId: store.ownerId)),
+    );
     final hasAbout = store.description.trim().isNotEmpty;
 
     var section = ref.watch(storeDesktopSectionProvider(store.id));
@@ -143,7 +148,7 @@ class _Catalogue extends ConsumerWidget {
       case StoreDesktopSection.products:
         body = StoreDesktopProductsSliver(storeId: store.id, width: width);
       case StoreDesktopSection.feed:
-        body = const StoreDesktopFeedSliver();
+        body = StoreDesktopFeedSliver(store: store);
       case StoreDesktopSection.about:
         body = StoreDesktopAboutSliver(store: store);
     }

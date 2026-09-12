@@ -15,6 +15,7 @@ import '../../../../providers/delivery_fee.dart';
 import '../../../../providers/realtime_ranking_providers.dart';
 import '../../../../providers/repository_providers.dart';
 import '../../../../providers/review_providers.dart';
+import '../../../../providers/supabase_auth_providers.dart';
 
 /// Where a store sits on a ranking board, and which board that is.
 class StoreRankStanding {
@@ -181,6 +182,27 @@ double? storeProfileDistanceKm(StoreModel store, DeliveryFeeNotifier delivery) {
 }
 
 /// True when the store has usable coordinates to open a map at.
+/// True when the reader is the owner of [store].
+///
+/// The storefront is now a business owner's own profile destination, so the
+/// controls that only make sense for a visitor — Follow, and Chat with the
+/// store — have to disappear on your own shop. Following your own store does
+/// nothing, and chatting with it opens a room with yourself.
+///
+/// FAILS OPEN, deliberately. `stores.owner_id` is TEXT and may hold a legacy
+/// Firebase UID while the signed-in id is a Supabase UUID, so this comparison
+/// can legitimately miss on an older store — the same caveat screen 2c states
+/// over `reviews_reject_self`. Missing means an owner sees a Follow button that
+/// does nothing useful; the opposite failure would hide Chat from a real
+/// shopper, which costs the store a sale. Of the two, the harmless one is this
+/// way round.
+bool viewerOwnsStore(WidgetRef ref, StoreModel store) {
+  final viewerId = ref.watch(currentUserIdProvider)?.trim();
+  if (viewerId == null || viewerId.isEmpty) return false;
+  final ownerId = store.ownerId.trim();
+  return ownerId.isNotEmpty && ownerId == viewerId;
+}
+
 bool storeHasLocation(StoreModel store) {
   if (store.latitude == 0 && store.longitude == 0) return false;
   if (store.latitude < -90 || store.latitude > 90) return false;

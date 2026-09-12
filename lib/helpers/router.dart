@@ -36,6 +36,7 @@ import '../ui/pages/User/favorite.dart';
 import '../ui/pages/User/orders.dart';
 import '../ui/pages/User/settings_page.dart';
 import '../ui/pages/User/user_profile.dart';
+import '../ui/pages/User/you_page.dart';
 import '../ui/pages/chat_list.dart';
 import '../ui/pages/chat_screen.dart';
 import '../ui/pages/more.dart';
@@ -1108,6 +1109,30 @@ final routerProvider = Provider<GoRouter>((ref) {
           return CustomTransitionPage(
             key: state.pageKey,
             child: const FavoritePage(),
+            transitionsBuilder: _buildOptimizedTransition,
+          );
+        },
+      ),
+      // The account page as a destination of its own.
+      //
+      // The fourth tab used to *be* this page. Since the storefront became an
+      // owner's main profile that tab opens their shop instead, so the page
+      // needs a door of its own — this is the one the owner's header knocks
+      // on, and it is why nothing on screen 2g/4f became unreachable: orders,
+      // favourites, cart, reviews, chats, settings, edit profile, sign out and
+      // the Business row are all still one tap away.
+      //
+      // [YouPage] directly rather than `OwnerStorefrontPage`, which would send
+      // an owner straight back to the storefront they came from. For a shopper
+      // the two are the same page; `/More` is the same door under its old
+      // name.
+      GoRoute(
+        path: '/Account',
+        name: 'Account',
+        pageBuilder: (context, state) {
+          return CustomTransitionPage(
+            key: state.pageKey,
+            child: const YouPage(),
             transitionsBuilder: _buildOptimizedTransition,
           );
         },

@@ -39,11 +39,13 @@ class StoreActionPills extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
 
     final pills = <Widget>[
-      _ActionPill(
-        icon: Icons.chat_bubble_outline_rounded,
-        label: l10n.storeChatAction,
-        onTap: () => openStoreChat(context, ref, store),
-      ),
+      // Chatting with your own store opens a room with yourself.
+      if (!viewerOwnsStore(ref, store))
+        _ActionPill(
+          icon: Icons.chat_bubble_outline_rounded,
+          label: l10n.storeChatAction,
+          onTap: () => openStoreChat(context, ref, store),
+        ),
       _ActionPill(
         icon: Icons.star_border_rounded,
         label: l10n.reviews,

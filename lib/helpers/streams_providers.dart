@@ -591,6 +591,54 @@ final getPosts =
   }
 });
 
+/// A named store's posts, keyed rather than resolved.
+///
+/// [getUserPost] below answers "the posts of whichever store the profile
+/// provider resolves to", and that provider prefers `cacheState.randomString`
+/// — the id of the last store the reader *looked at*. That is correct when the
+/// profile itself was resolved the same way, and wrong the moment a caller
+/// renders a store it already holds: an owner landing on their own storefront
+/// would read their own name, stats and products above a rival's posts.
+///
+/// Keyed on `(storeId, ownerId)` rather than on a `StoreModel` because a
+/// provider family key has to be value-equal; the two ids are exactly what the
+/// body needs — the first to query, the second because a post event may carry
+/// either. Same record-key shape as `getProductsFamily`.
+final getStorePostsFamily = FutureProvider.autoDispose
+    .family<List<ShoppingFeedModel>, ({String storeId, String ownerId})>(
+        (ref, key) async {
+  if (key.storeId.isEmpty) return const <ShoppingFeedModel>[];
+
+  final eventBus = ref.watch(eventBusProvider);
+
+  try {
+    final sub = eventBus.stream.listen((event) {
+      if (event is ProductCreatedEvent ||
+          event is ProductDeletedEvent ||
+          (event is StoreUpdatedEvent &&
+              (event.storeId == key.storeId ||
+                  event.storeId == key.ownerId)) ||
+          (event is PostCreatedEvent &&
+              (event.storeId == key.storeId ||
+                  event.storeId == key.ownerId)) ||
+          event is PostUpdatedEvent ||
+          (event is GenericTableChangeEvent &&
+              (event.tableName == 'posts' ||
+                  event.tableName == 'products' ||
+                  event.tableName == 'stores'))) {
+        ref.invalidateSelf();
+      }
+    });
+    ref.onDispose(() => sub.cancel());
+
+    final feedRepo = ref.watch(shoppingFeedRepositoryProvider);
+    return await feedRepo.getFeedPosts(storeId: key.storeId);
+  } catch (e) {
+    AppLogger.error('Error in getStorePostsFamily(${key.storeId}): $e');
+    return const <ShoppingFeedModel>[];
+  }
+});
+
 final getUserPost =
     FutureProvider.autoDispose<List<ShoppingFeedModel>>((ref) async {
   final eventBus = ref.watch(eventBusProvider);
