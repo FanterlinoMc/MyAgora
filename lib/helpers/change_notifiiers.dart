@@ -207,8 +207,24 @@ final likeProvider = Provider((ref) => ref.watch(likeRepositoryProvider));
 
 // favoritesProvider moved to lib/providers/favorites_provider.dart
 
-/// Riverpod ChangeNotifierProvider for DeliveryFeeNotifier
-final deliveryFeeNotifierProvider =
-    ChangeNotifierProvider<DeliveryFeeNotifier>((ref) {
-  return DeliveryFeeNotifier();
-});
+/// The one [DeliveryFeeNotifier] in the app — an alias for
+/// `deliveryFeeProvider`, not a second provider.
+///
+/// This used to build its own notifier, so the app kept TWO location stores:
+/// this one for Near me, the ranked boards, the store profile and the product
+/// detail, and `deliveryFeeProvider` for checkout. A shopper who granted
+/// location on Near me was asked for it again at checkout, and the distance
+/// they had already established was invisible to the screen that prices it.
+///
+/// An alias rather than a rename because every call site is a plain
+/// `watch`/`read` of this name (twelve of them, across explore, near me, store
+/// profile and product detail) and none of them needs to change to read the
+/// unified instance.
+///
+/// ONE CONSEQUENCE, ON PURPOSE: checkout calls `clearLocation()` when the
+/// shopper edits the address field, and that now clears the customer's
+/// coordinates for those other surfaces too. They all guard on
+/// `customerLat == 0 && customerLng == 0` and drop their distance line rather
+/// than printing `0.0 km`, so this returns them to the state they are already
+/// in on a fresh launch — an honest "no distance", not a wrong one.
+final deliveryFeeNotifierProvider = deliveryFeeProvider;

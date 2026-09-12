@@ -41,6 +41,12 @@ class OrderRepository {
         paymentMethod: payload['payment_method']?.toString(),
         notes: payload['notes']?.toString(),
         idempotencyKey: payload['idempotency_key']?.toString(),
+        // Read as a number, never via `toString()`: a parse of an absent key
+        // would land on 0.0, and 0 is a fee the app would then claim it had
+        // priced. Absent must stay absent all the way through the queue.
+        deliveryFee: (payload['delivery_fee'] as num?)?.toDouble(),
+        deliveryDistanceKm:
+            (payload['delivery_distance_km'] as num?)?.toDouble(),
       ),
     );
   }
@@ -101,6 +107,21 @@ class OrderRepository {
     }
   }
 
+  /// Places the cart as an order.
+  ///
+  /// [deliveryFee] and [deliveryDistanceKm] are the figures the checkout
+  /// screen actually priced, and they are sent ONLY when non-null. Null means
+  /// "not priced" — the store has no coordinates, the shopper has no locatable
+  /// address, or nothing in the cart needs delivering — and it is never
+  /// substituted with 0, which would record a free delivery that was never
+  /// offered.
+  ///
+  /// On a database where the fee migration has not been applied,
+  /// `marketplace_checkout` has no `p_delivery_fee` parameter and PostgREST
+  /// answers PGRST202 before anything runs. That is caught here and the call is
+  /// made once more without the fee parameters, so the order still goes
+  /// through — with no fee recorded, which every order surface then reports as
+  /// "no fee recorded" rather than as free. See [_isMissingFunctionSignature].
   Future<MarketplaceOperationResult<Map<String, dynamic>>> checkoutCart({
     required String userId,
     required String orderType,
@@ -108,8 +129,11 @@ class OrderRepository {
     String? paymentMethod,
     String? notes,
     String? idempotencyKey,
+    double? deliveryFee,
+    double? deliveryDistanceKm,
   }) async {
     final safeKey = idempotencyKey ?? const Uuid().v4();
+    final pricedDelivery = deliveryFee != null || deliveryDistanceKm != null;
 
     try {
       await _userRepository.ensureUserExists(
@@ -117,17 +141,48 @@ class OrderRepository {
         email: Supabase.instance.client.auth.currentUser?.email,
       );
 
-      final response = await _dbService.rpc(
-        functionName: 'marketplace_checkout',
-        params: {
-          'p_user_id': userId,
-          'p_order_type': orderType,
-          'p_delivery_address': deliveryAddress,
-          'p_payment_method': paymentMethod ?? 'cash',
-          'p_notes': notes,
-          'p_idempotency_key': safeKey,
-        },
-      );
+      final baseParams = <String, dynamic>{
+        'p_user_id': userId,
+        'p_order_type': orderType,
+        'p_delivery_address': deliveryAddress,
+        'p_payment_method': paymentMethod ?? 'cash',
+        'p_notes': notes,
+        'p_idempotency_key': safeKey,
+      };
+
+      dynamic response;
+      try {
+        response = await _dbService.rpc(
+          functionName: 'marketplace_checkout',
+          params: <String, dynamic>{
+            ...baseParams,
+            if (deliveryFee != null) 'p_delivery_fee': deliveryFee,
+            if (deliveryDistanceKm != null)
+              'p_delivery_distance_km': deliveryDistanceKm,
+          },
+        );
+      } on PostgrestException catch (error) {
+        // Only a call that carried the new parameters can be rejected for
+        // carrying them. Without this guard a genuinely missing
+        // `marketplace_checkout` would be retried identically, for nothing.
+        if (!pricedDelivery || !_isMissingFunctionSignature(error)) {
+          rethrow;
+        }
+
+        AppLogger.warning(
+          'marketplace_checkout does not accept p_delivery_fee (${error.code}); '
+          'retrying without it. The order will be stored with no delivery fee '
+          'until the delivery-fee migration in supabase/migrations is applied.',
+        );
+
+        // Safe to repeat: PGRST202 is raised before the function body runs, so
+        // nothing was written, and the same idempotency key would return the
+        // first order anyway if one had been.
+        response = await _dbService.rpc(
+          functionName: 'marketplace_checkout',
+          params: baseParams,
+        );
+      }
 
       return MarketplaceOperationResult.fromMap(
         Map<String, dynamic>.from(response as Map),
@@ -149,6 +204,11 @@ class OrderRepository {
               'payment_method': paymentMethod ?? 'cash',
               'notes': notes,
               'idempotency_key': safeKey,
+              // Written only when priced, so the retry sends exactly what this
+              // attempt sent and an unpriced order stays unpriced.
+              if (deliveryFee != null) 'delivery_fee': deliveryFee,
+              if (deliveryDistanceKm != null)
+                'delivery_distance_km': deliveryDistanceKm,
             },
             attempts: 0,
             nextAttemptAt:
@@ -173,6 +233,8 @@ class OrderRepository {
     }
   }
 
+  /// The "Buy now" path. [deliveryFee] and [deliveryDistanceKm] behave exactly
+  /// as they do on [checkoutCart], including the un-migrated retry.
   Future<MarketplaceOperationResult<Map<String, dynamic>>>
       checkoutSingleProduct({
     required String userId,
@@ -183,8 +245,11 @@ class OrderRepository {
     String? paymentMethod,
     String? notes,
     String? idempotencyKey,
+    double? deliveryFee,
+    double? deliveryDistanceKm,
   }) async {
     final safeKey = idempotencyKey ?? const Uuid().v4();
+    final pricedDelivery = deliveryFee != null || deliveryDistanceKm != null;
 
     try {
       await _userRepository.ensureUserExists(
@@ -192,19 +257,44 @@ class OrderRepository {
         email: Supabase.instance.client.auth.currentUser?.email,
       );
 
-      final response = await _dbService.rpc(
-        functionName: 'marketplace_checkout_single_product',
-        params: {
-          'p_user_id': userId,
-          'p_product_id': productId,
-          'p_order_type': orderType,
-          'p_quantity': quantity,
-          'p_delivery_address': deliveryAddress,
-          'p_payment_method': paymentMethod ?? 'cash',
-          'p_notes': notes,
-          'p_idempotency_key': safeKey,
-        },
-      );
+      final baseParams = <String, dynamic>{
+        'p_user_id': userId,
+        'p_product_id': productId,
+        'p_order_type': orderType,
+        'p_quantity': quantity,
+        'p_delivery_address': deliveryAddress,
+        'p_payment_method': paymentMethod ?? 'cash',
+        'p_notes': notes,
+        'p_idempotency_key': safeKey,
+      };
+
+      dynamic response;
+      try {
+        response = await _dbService.rpc(
+          functionName: 'marketplace_checkout_single_product',
+          params: <String, dynamic>{
+            ...baseParams,
+            if (deliveryFee != null) 'p_delivery_fee': deliveryFee,
+            if (deliveryDistanceKm != null)
+              'p_delivery_distance_km': deliveryDistanceKm,
+          },
+        );
+      } on PostgrestException catch (error) {
+        if (!pricedDelivery || !_isMissingFunctionSignature(error)) {
+          rethrow;
+        }
+
+        AppLogger.warning(
+          'marketplace_checkout_single_product does not accept p_delivery_fee '
+          '(${error.code}); retrying without it. The order will be stored with '
+          'no delivery fee until the migration is applied.',
+        );
+
+        response = await _dbService.rpc(
+          functionName: 'marketplace_checkout_single_product',
+          params: baseParams,
+        );
+      }
 
       return MarketplaceOperationResult.fromMap(
         Map<String, dynamic>.from(response as Map),
@@ -316,6 +406,102 @@ class OrderRepository {
       filters: {'id': orderId},
       returnData: false,
     );
+  }
+
+  /// Advances one order to [status], as the store.
+  ///
+  /// Prefers `marketplace_set_order_status`, which validates the transition
+  /// server-side and answers in the same shape as the other marketplace RPCs.
+  /// Where that function does not exist yet the write is done directly against
+  /// `orders`, which RLS already permits for the store's owner.
+  ///
+  /// The direct path asks for the updated row back and treats an empty answer
+  /// as a failure. This is the point of the method: a Postgres UPDATE that
+  /// matches no row — because RLS did not admit the caller, or because the id
+  /// is not an order — SUCCEEDS and reports nothing. Returning success there
+  /// would tell a store it had advanced an order it never touched.
+  ///
+  /// Never throws: the caller is a button, and it gets a result to show.
+  Future<MarketplaceOperationResult<Map<String, dynamic>>> setOrderStatus({
+    required String orderId,
+    required String status,
+  }) async {
+    try {
+      final response = await _dbService.rpc(
+        functionName: 'marketplace_set_order_status',
+        params: <String, dynamic>{
+          'p_order_id': orderId,
+          'p_status': status,
+        },
+      );
+
+      return MarketplaceOperationResult.fromMap(
+        Map<String, dynamic>.from(response as Map),
+        (rawData) =>
+            rawData == null ? null : Map<String, dynamic>.from(rawData as Map),
+      );
+    } catch (error, stackTrace) {
+      if (!_isMissingFunctionSignature(error)) {
+        AppLogger.error(
+          'Failed to set order status: $error',
+          error,
+          stackTrace,
+        );
+        return MarketplaceOperationResult.failure(
+          code: 'order_status_failed',
+          message: 'The order status could not be updated.',
+          action: 'Check the connection and try again.',
+        );
+      }
+
+      AppLogger.warning(
+        'marketplace_set_order_status is not available; updating orders '
+        'directly. Apply the order-status migration to get its validation.',
+      );
+
+      return _setOrderStatusDirectly(orderId: orderId, status: status);
+    }
+  }
+
+  /// The un-migrated path for [setOrderStatus]: one guarded update, confirmed
+  /// by the row it gives back.
+  Future<MarketplaceOperationResult<Map<String, dynamic>>>
+      _setOrderStatusDirectly({
+    required String orderId,
+    required String status,
+  }) async {
+    try {
+      final rows = await _dbService.update(
+        table: _ordersTable,
+        data: {'status': status},
+        filters: {'id': orderId},
+      );
+
+      if (rows == null || rows.isEmpty) {
+        // Not an error from Postgres' point of view — simply no row this
+        // caller is allowed to change.
+        return MarketplaceOperationResult.failure(
+          code: 'order_not_updated',
+          message: 'That order could not be updated from this account.',
+          action: 'Reopen the order and try again.',
+        );
+      }
+
+      return MarketplaceOperationResult<Map<String, dynamic>>.success(
+        Map<String, dynamic>.from(rows.first),
+      );
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'Direct order status update failed: $error',
+        error,
+        stackTrace,
+      );
+      return MarketplaceOperationResult.failure(
+        code: 'order_status_failed',
+        message: 'The order status could not be updated.',
+        action: 'Check the connection and try again.',
+      );
+    }
   }
 
   Future<void> updateOrderDelivery({
@@ -435,6 +621,41 @@ class OrderRepository {
       'total_revenue': totalRevenue,
       'delivered_revenue': deliveredRevenue,
     };
+  }
+
+  /// True when the database rejected the CALL ITSELF — no function of that
+  /// name takes those arguments — rather than failing while running it.
+  ///
+  /// This is how an un-migrated database announces itself, and it is the one
+  /// error worth retrying differently instead of reporting. Three shapes:
+  ///
+  ///   • `PGRST202` — PostgREST could not find the function with those
+  ///     arguments in its schema cache. This is what an unknown
+  ///     `p_delivery_fee` produces, and it is raised before anything runs.
+  ///   • `PGRST203` — several overloads matched, which is what a partially
+  ///     applied migration looks like. Calling without the new arguments
+  ///     resolves it.
+  ///   • `42883` — Postgres' own undefined_function.
+  ///
+  /// The text check is not belt-and-braces. `PostgrestException.fromJson`
+  /// falls back to the HTTP status when the body carries no `code`, so a 404
+  /// can arrive as `code: '404'` with the explanation only in the message.
+  /// None of these phrases overlaps [_isTransientError]'s, so an order can
+  /// never be both queued for retry and re-sent without its fee.
+  bool _isMissingFunctionSignature(Object error) {
+    if (error is! PostgrestException) {
+      return false;
+    }
+
+    final code = error.code ?? '';
+    if (code == 'PGRST202' || code == 'PGRST203' || code == '42883') {
+      return true;
+    }
+
+    final text = '${error.message} ${error.hint ?? ''}'.toLowerCase();
+    return text.contains('could not find the function') ||
+        text.contains('schema cache') ||
+        (text.contains('function') && text.contains('does not exist'));
   }
 
   bool _isTransientError(Object error) {

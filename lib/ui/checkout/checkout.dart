@@ -20,12 +20,22 @@
 //   letting it fail server-side. The card form that used to sit under
 //   "payment" collected a card number and threw it away; it is gone.
 //
-// WHAT THIS SCREEN CANNOT FIX, AND SAYS SO: `orders` has no delivery-fee
-//   column and `marketplace_checkout` writes `total_price = SUM(price × qty)`.
-//   The shopper pays goods + carriage in cash; the store's order row holds the
-//   goods. The footnote on the totals bar discloses that rather than hiding
-//   it, and the confirmation prints the order number and item count — never a
-//   money figure the `orders` row does not hold.
+// WHAT THIS SCREEN CANNOT FIX BY ITSELF, AND SAYS SO: `marketplace_checkout`
+//   writes `total_price = SUM(price × qty)`, so the figure the store reads has
+//   always been the goods alone while the shopper pays goods + carriage in
+//   cash. `_placeOrder` now SENDS the fee and the distance it priced —
+//   `p_delivery_fee` / `p_delivery_distance_km` — so that `orders` can hold
+//   them. Whether it does is a fact about the database, not about this screen:
+//   the columns and the parameters arrive with a migration the user applies by
+//   hand, and until they do, `OrderRepository` detects the rejection and
+//   places the order without them (see its `_isMissingFunctionSignature`).
+//   This screen therefore cannot know, while it is being read, whether the fee
+//   it is showing will be recorded — so the footnote on the totals bar keeps
+//   disclosing the gap rather than promising it is closed, and the
+//   confirmation still prints the order number and item count and never a
+//   money figure. Both remain true either way. What changed is downstream:
+//   `ShopperOrder.deliveryFee` is null unless a fee was genuinely stored, and
+//   the order surfaces print a fee line only then.
 //
 // SCOPE: below `AgoraTokens.webBreakpoint` this is the mobile composition,
 //   clamped to the 424 frame the spec was drawn at, and it is unchanged by 4c.
@@ -318,6 +328,12 @@ class _CheckOutState extends ConsumerState<CheckOut> {
           ref.read(directCheckoutProvider) != null;
       final orderRepository = ref.read(orderRepositoryProvider);
 
+      // The fee and the distance are passed straight through, nulls included.
+      // `CheckoutMoney` only fills them when both ends of the line are real
+      // (see the (0,0) note in checkout_data.dart), and the repository omits a
+      // null parameter from the RPC entirely — so passing them through IS
+      // "send nothing when it was never priced". A `?? 0` here would record a
+      // free delivery for an order whose fee we simply could not compute.
       final result = isDirect
           ? await orderRepository.checkoutSingleProduct(
               userId: userId,
@@ -326,12 +342,16 @@ class _CheckOutState extends ConsumerState<CheckOut> {
               quantity: lines.first.quantity,
               deliveryAddress: deliveryAddress,
               paymentMethod: 'cash',
+              deliveryFee: money.deliveryFee,
+              deliveryDistanceKm: money.distanceKm,
             )
           : await orderRepository.checkoutCart(
               userId: userId,
               orderType: orderType,
               deliveryAddress: deliveryAddress,
               paymentMethod: 'cash',
+              deliveryFee: money.deliveryFee,
+              deliveryDistanceKm: money.distanceKm,
             );
 
       // Everything below touches `ref` or `context`, both of which throw once

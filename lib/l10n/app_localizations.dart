@@ -208,6 +208,109 @@ class AppLocalizations {
       'noPrice': 'No Price',
       'noDescription': 'No Description',
       'noInfo': 'No Info',
+      // ---------------------------------------------------------------------
+      // Bilingual sweep, 2026-09-12. Everything below this marker down to the
+      // 'egp' key is an English entry for a key that shipped with an Arabic
+      // entry, a getter, and no English one — so `_translate` has been handing
+      // every English reader '' at these call sites. The `?? 'fallback'` many
+      // of those call sites carry never fires: the getter returns a
+      // non-nullable String, and '' is not null.
+      //
+      // Only keys something in lib/ actually renders are filled in here. The
+      // unreferenced Arabic-only keys are left exactly as they were; deleting
+      // them is a separate decision.
+      'error': 'Error',
+      'comingSoon': 'Coming soon',
+      'editPost': 'Edit post',
+      'savePost': 'Save post',
+      'deletePost': 'Delete post',
+      'done': 'Done',
+      'noDataAvailable': 'No data available',
+      'signedOutSuccessfully': 'Signed out',
+      'noPostsFound': 'No posts found.',
+      'noData': 'No data',
+      'delete': 'Delete',
+      'view': 'View',
+      'noAboutInfoAvailable': 'This store has not written an About yet',
+      // Cart. `totalItems`/`totalPrice` keep the trailing colon their Arabic
+      // side carries, because the call sites put the value in a second Text.
+      'productAlreadyInCart': 'This product is already in your cart.',
+      'itemRemovedFromCart': 'Item removed from the cart',
+      'cartEmpty': 'Your cart is empty',
+      'totalItems': 'Total items:',
+      'totalPrice': 'Total price:',
+      // The notification test page and its buttons. A developer surface, but a
+      // reachable one, and it was unreadable in English.
+      'notificationTest': 'Notification test',
+      // Not the same key as 'notificationTest'. This one is the button label
+      // on ui/Notification/test_notification_button.dart; that one titles the
+      // page. Both shipped Arabic-only.
+      'testNotification': 'Test notification',
+      'pleaseLogInToTestNotifications': 'Sign in to test notifications',
+      'testNotificationSent': 'Notification sent. Check your device.',
+      // {error} is substituted by the call site, not by the getter. Keep it.
+      'errorSendingTestNotification':
+          'Could not send the notification: {error}',
+      'testFCMNotification': 'Test FCM notification',
+      'instructions': 'Instructions:',
+      'tapAnyTestButton': '1. Tap any test button to send a notification',
+      'checkDeviceForNotification': '2. Check your device for the notification',
+      'tapNotificationToTestNavigation':
+          '3. Tap the notification to test navigation',
+      'notificationsSavedToFirestore':
+          '4. Notifications are saved to Firestore so they persist',
+      'newOrderNotificationSent': 'New order notification sent',
+      'newMessageNotificationSent': 'New message notification sent',
+      'orderStatusUpdateNotificationSent':
+          'Order status update notification sent',
+      // ---------------------------------------------------------------------
+      // Category display names, English side.
+      //
+      // Store and product categories are a fixed set — `deliverableCategories`
+      // and `inStoreCategories` in lib/core/constants/store_categories.dart,
+      // which is also what the store-owner dropdown offers — so the stored
+      // value is a known token, not free text, and can carry a translated
+      // label safely. `AppLocalizations.categoryLabel` does that lookup; the
+      // stored English value is never rewritten, only the label.
+      //
+      // Every English string here is copied verbatim from the matching
+      // `CategoryTheme.title` in lib/ui/pages/explore/category_theme.dart, so
+      // wiring a render site through `categoryLabel` leaves English output
+      // byte-identical to what ships today.
+      //
+      // The older categories block near the top of this map ('fashion',
+      // 'techStores', 'localFlavor', …) is NOT this block. Its English labels
+      // disagree with the CategoryTheme titles ('Home & Repair' vs 'Home
+      // Services', 'Local Flavor' vs 'Local & Flavor'), so it cannot be reused
+      // without silently changing English rendering. Its Arabic is good and is
+      // reused below; the keys themselves are left alone.
+      //
+      // 'Hoteles & Travel' is misspelled in the data and in CategoryTheme.
+      // It is left misspelled here on purpose: this label must match what the
+      // rest of the app shows today. Fixing the token is a data migration.
+      'categoryNameAll': 'All Categories',
+      'categoryNameShopping': 'Shopping',
+      'categoryNameFashion': 'Fashion',
+      'categoryNameTechStores': 'Tech Stores',
+      'categoryNameCoffeeShops': 'Coffee Shops',
+      'categoryNameLocalFlavor': 'Local & Flavor',
+      'categoryNameCinema': 'Cinema',
+      'categoryNameArtEntertainment': 'Art & Entertainment',
+      'categoryNameEventPlanning': 'Event Planning & Services',
+      'categoryNameBeautySpa': 'Beauty & Spa',
+      'categoryNameHealthMedical': 'Health & Medical',
+      'categoryNameActiveLife': 'Active Life',
+      'categoryNameHomeServices': 'Home Services',
+      'categoryNameHotelsTravel': 'Hoteles & Travel',
+      'categoryNamePets': 'Pets',
+      // These four are in store_categories.dart but not in
+      // `discoverCategoryOrder`, so they have no CategoryTheme to copy from.
+      // The English is the stored token itself, which is what renders today.
+      'categoryNameGeneral': 'General',
+      'categoryNameElectronic': 'Electronic',
+      'categoryNameGrocery': 'Grocery',
+      'categoryNameRestaurants': 'Restaurants',
+      // ---------------------------------------------------------------------
       'egp': 'EGP',
       'missingRequiredChatData': 'Missing required chat data',
       'user': 'User',
@@ -1059,6 +1162,20 @@ class AppLocalizations {
       'ordersReferenceLabel': 'Order reference',
       'ordersPaymentLabel': 'Payment',
       'ordersNoTimelineForCancelled': 'This order was cancelled.',
+      // A refunded or returned order did not end the way a cancelled one did —
+      // one of them arrived first — so it gets its own, neutral sentence.
+      'ordersNoTimelineForClosed': 'This order is closed.',
+      'ordersStatusRefunded': 'Refunded',
+      'ordersStatusReturned': 'Returned',
+      // What an order row says when `_enrichOrders` could not resolve the
+      // product. It is the twin of `storeUnavailable`, and it exists because
+      // the repository writes its own English sentence into the row and both
+      // order screens printed it as if it were a name.
+      'ordersProductUnavailable': 'Product unavailable',
+      // The straight-line distance a recorded delivery fee was priced on.
+      'ordersDeliveryDistance': '{km} km',
+      // Under a total that already has the carriage in it.
+      'ordersTotalIncludesDelivery': 'includes delivery',
       // Screen 4f — Account, desktop. Under the rail's Business switch.
       'accountBusinessCaption':
           "Your store's rank, orders and reviews are on the other side.",
@@ -1142,6 +1259,27 @@ class AppLocalizations {
           'Read from review wording in English and Arabic. It nudges the score by up to ±0.05 — a tiebreaker, not a pillar.',
       'reviewsAllStars': 'All stars',
       'reviewsStarFilterTooltip': 'Filter by stars',
+
+      // The store's fulfilment ladder — screen 3c's order queue and the
+      // store-facing /OrderDetail page.
+      'storeOrderUpdateStatus': 'Update status',
+      'storeOrderMarkConfirmed': 'Mark as confirmed',
+      'storeOrderMarkPreparing': 'Mark as preparing',
+      'storeOrderMarkOutForDelivery': 'Mark as out for delivery',
+      'storeOrderMarkDelivered': 'Mark as delivered',
+      'storeOrderMarkCollected': 'Mark as collected',
+      'storeOrderCancelAction': 'Cancel order',
+      'storeOrderCancelTitle': 'Cancel this order?',
+      'storeOrderCancelBody':
+          'The shopper is told the order was cancelled, and this cannot be undone.',
+      'storeOrderKeepOrder': 'Keep order',
+      'storeOrderStatusUpdated': 'Order status updated',
+      'storeOrderStatusFailed': 'Could not update the order status',
+      'storeOrderNoNextStep': 'This order has no next step here.',
+      'orderGoodsSubtotal': 'Goods subtotal',
+      'orderGoodsOnlyNote':
+          'No delivery fee is recorded on this order, so this is the goods alone.',
+      'dashboardInclDelivery': 'incl. delivery',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بك في MyAgoraz',
@@ -1224,6 +1362,61 @@ class AppLocalizations {
       'localFlavor': 'النكهة المحلية',
       'restaurant': 'المطاعم',
       'eventPlanning': 'تخطيط المناسبات والخدمات',
+      // ---------------------------------------------------------------------
+      // Bilingual sweep, 2026-09-12. Arabic entries for keys that shipped with
+      // an English entry and a getter and no Arabic one, so `_translate`
+      // returned '' to every Arabic reader. Empty states, the post composer
+      // and the sign-in prompt are all on paths a shopper walks.
+      //
+      // Only keys something in lib/ actually renders are filled in here.
+      'noFavoritesYet': 'لا توجد مفضلات بعد',
+      'noResultsFound': 'لا توجد نتائج',
+      'tryDifferentKeywords': 'جرب كلمات مختلفة أو تصفح كل المتاجر',
+      'noConversationsYet': 'لا توجد محادثات بعد',
+      'startConversationMessage': 'ابدأ محادثة مع متجر لتسأل عن منتجاته!',
+      'findStores': 'ابحث عن متاجر',
+      'noFeedPostsMessage': 'ترقب! منتجات وتحديثات جديدة ستظهر هنا قريباً.',
+      'addressNotFound': 'لم يتم العثور على العنوان',
+      'noName': 'بدون اسم',
+      'addPost': 'إضافة منشور',
+      'pleaseEnterDescription': 'من فضلك اكتب وصفاً',
+      'pleaseSelectMedia': 'من فضلك اختر صورة أو فيديو',
+      'postCreatedSuccessfully': 'تم نشر المنشور بنجاح!',
+      // {error} is substituted by the call site, not by the getter. Keep it.
+      'errorCreatingPost': 'تعذر إنشاء المنشور: {error}',
+      'loginRequired': 'تسجيل الدخول مطلوب',
+      'cancel': 'إلغاء',
+      'loginSignUp': 'تسجيل الدخول / إنشاء حساب',
+      // ---------------------------------------------------------------------
+      // Category display names, Arabic side. See the English block for why
+      // these are safe to translate: the stored value is a fixed token from
+      // lib/core/constants/store_categories.dart, and only the label moves.
+      //
+      // Where the older categories block above already carried vetted Arabic
+      // for the same concept, that wording is reused verbatim rather than
+      // re-translated. 'حيوانات الأليفة' on the legacy 'pets' key is the one
+      // exception — it is missing the article agreement — so this block says
+      // 'الحيوانات الأليفة'. The legacy key is left as it is.
+      'categoryNameAll': 'كل الفئات',
+      'categoryNameShopping': 'التسوق',
+      'categoryNameFashion': 'الأزياء',
+      'categoryNameTechStores': 'متاجر التقنية',
+      'categoryNameCoffeeShops': 'الكافيهات',
+      'categoryNameLocalFlavor': 'النكهة المحلية',
+      'categoryNameCinema': 'السينما',
+      'categoryNameArtEntertainment': 'الفن والترفيه',
+      'categoryNameEventPlanning': 'تخطيط المناسبات والخدمات',
+      'categoryNameBeautySpa': 'الجمال والمنتجعات الصحية',
+      'categoryNameHealthMedical': 'الصحة والطب',
+      'categoryNameActiveLife': 'الحياة النشطة',
+      'categoryNameHomeServices': 'خدمات المنزل',
+      'categoryNameHotelsTravel': 'الفنادق والسفر',
+      'categoryNamePets': 'الحيوانات الأليفة',
+      'categoryNameGeneral': 'عام',
+      'categoryNameElectronic': 'إلكترونيات',
+      'categoryNameGrocery': 'البقالة',
+      'categoryNameRestaurants': 'المطاعم',
+      // ---------------------------------------------------------------------
       'orders': 'الطلبات',
       'myOrder': 'طلباتي',
       'cart': 'السلة',
@@ -2180,6 +2373,12 @@ class AppLocalizations {
       'ordersReferenceLabel': 'رقم الطلب',
       'ordersPaymentLabel': 'الدفع',
       'ordersNoTimelineForCancelled': 'تم إلغاء هذا الطلب.',
+      'ordersNoTimelineForClosed': 'هذا الطلب مُغلق.',
+      'ordersStatusRefunded': 'تم الاسترداد',
+      'ordersStatusReturned': 'تم الإرجاع',
+      'ordersProductUnavailable': 'المنتج غير متاح',
+      'ordersDeliveryDistance': '{km} كم',
+      'ordersTotalIncludesDelivery': 'يشمل التوصيل',
       // الشاشة 4f — الحساب على سطح المكتب.
       'accountBusinessCaption': 'ترتيب متجرك وطلباته ومراجعاته على الجانب الآخر.',
       // الشاشة 2h — لوحة تحكم المتجر.
@@ -2268,6 +2467,26 @@ class AppLocalizations {
           'مستخلصة من صياغة التقييمات بالعربية والإنجليزية. تحرّك النتيجة بما لا يتجاوز ‎±0.05‎ — عامل ترجيح، لا ركيزة.',
       'reviewsAllStars': 'كل النجوم',
       'reviewsStarFilterTooltip': 'تصفية حسب النجوم',
+
+      // سلّم تنفيذ الطلب لدى المتجر — شاشة 3c وصفحة تفاصيل الطلب.
+      'storeOrderUpdateStatus': 'تحديث الحالة',
+      'storeOrderMarkConfirmed': 'تحديد كمؤكَّد',
+      'storeOrderMarkPreparing': 'تحديد كقيد التحضير',
+      'storeOrderMarkOutForDelivery': 'تحديد كخارج للتوصيل',
+      'storeOrderMarkDelivered': 'تحديد كتم التسليم',
+      'storeOrderMarkCollected': 'تحديد كتم الاستلام',
+      'storeOrderCancelAction': 'إلغاء الطلب',
+      'storeOrderCancelTitle': 'إلغاء هذا الطلب؟',
+      'storeOrderCancelBody':
+          'سيتم إبلاغ المشتري بإلغاء الطلب، ولا يمكن التراجع عن ذلك.',
+      'storeOrderKeepOrder': 'الإبقاء على الطلب',
+      'storeOrderStatusUpdated': 'تم تحديث حالة الطلب',
+      'storeOrderStatusFailed': 'تعذّر تحديث حالة الطلب',
+      'storeOrderNoNextStep': 'لا توجد خطوة تالية لهذا الطلب هنا.',
+      'orderGoodsSubtotal': 'إجمالي البضاعة',
+      'orderGoodsOnlyNote':
+          'لم تُسجَّل رسوم توصيل على هذا الطلب، لذا هذا ثمن البضاعة وحدها.',
+      'dashboardInclDelivery': 'شامل التوصيل',
     }
   };
 
@@ -2377,6 +2596,69 @@ class AppLocalizations {
   String get localFlavor => _translate('localFlavor');
   String get restaurant => _translate('restaurant');
   String get eventPlanning => _translate('eventPlanning');
+
+  /// The stored category token → the key of its display label.
+  ///
+  /// Keys are the exact strings stored on `stores.categories` and offered by
+  /// the store-owner dropdown (lib/core/constants/store_categories.dart), plus
+  /// the pseudo-category 'All' that the discover rail uses. They are the
+  /// values every query filters on, so nothing here may be "corrected" — the
+  /// misspelled 'Hoteles & Travel' included.
+  static const Map<String, String> _categoryLabelKeys = <String, String>{
+    'All': 'categoryNameAll',
+    'shopping': 'categoryNameShopping',
+    'Fashion': 'categoryNameFashion',
+    'Tech Stores': 'categoryNameTechStores',
+    'Coffee Shops': 'categoryNameCoffeeShops',
+    'Local & Flavor': 'categoryNameLocalFlavor',
+    'Cinema': 'categoryNameCinema',
+    'Art & Entertainment': 'categoryNameArtEntertainment',
+    'Event Planning & Services': 'categoryNameEventPlanning',
+    'Beauty & Spa': 'categoryNameBeautySpa',
+    'Health & Medical': 'categoryNameHealthMedical',
+    'Active Life': 'categoryNameActiveLife',
+    'Home Services': 'categoryNameHomeServices',
+    'Hoteles & Travel': 'categoryNameHotelsTravel',
+    'Pets': 'categoryNamePets',
+    'General': 'categoryNameGeneral',
+    'Electronic': 'categoryNameElectronic',
+    'Grocery': 'categoryNameGrocery',
+    'Restaurants': 'categoryNameRestaurants',
+  };
+
+  /// The display name for a store or product category.
+  ///
+  /// Categories render as raw English everywhere today — a Near me chip reads
+  /// "Coffee Shops" in an otherwise Arabic interface — because the category is
+  /// a stored token that was being printed straight to the screen. This
+  /// translates the *label* and leaves the token alone; callers keep passing
+  /// and comparing the stored English value.
+  ///
+  /// An unknown category (an older token, or one a migration adds later) is
+  /// returned verbatim rather than blanked. That is the house rule: show what
+  /// the data actually says instead of an empty chip. The same guard catches a
+  /// label whose Arabic entry ever goes missing.
+  ///
+  /// Aliasing ('Beauty & Spas' → 'Beauty & Spa', 'Restaurants' → 'Local &
+  /// Flavor', …) is *not* done here. It lives in `_normalizeCategoryKey` in
+  /// lib/ui/pages/explore/category_theme.dart, alongside the colour and icon
+  /// lookup that uses it; call `localizedCategoryTitle` there to get both.
+  String categoryLabel(String category) {
+    final trimmed = category.trim();
+    // Case-insensitive second pass. `stores.categories` holds the token
+    // exactly as the dropdown wrote it, but the product filter sheet runs its
+    // values through `TextNormalizer.toTitleCase` first, which turns the
+    // stored 'shopping' into 'Shopping'. Both must find the same label.
+    final key = _categoryLabelKeys[trimmed] ??
+        _categoryLabelKeysLower[trimmed.toLowerCase()];
+    if (key == null) return category;
+    final label = _translate(key);
+    return label.isEmpty ? category : label;
+  }
+
+  static final Map<String, String> _categoryLabelKeysLower = _categoryLabelKeys
+      .map((token, key) => MapEntry(token.toLowerCase(), key));
+
   String get featured => _translate('featured');
   String get featuredProduct => _translate('featuredProduct');
   String get amazingDealOnTopBrands => _translate('amazingDealOnTopBrands');
@@ -3588,6 +3870,20 @@ class AppLocalizations {
   String get ordersPaymentLabel => _translate('ordersPaymentLabel');
   String get ordersNoTimelineForCancelled =>
       _translate('ordersNoTimelineForCancelled');
+  String get ordersNoTimelineForClosed =>
+      _translate('ordersNoTimelineForClosed');
+  String get ordersStatusRefunded => _translate('ordersStatusRefunded');
+  String get ordersStatusReturned => _translate('ordersStatusReturned');
+  String get ordersProductUnavailable =>
+      _translate('ordersProductUnavailable');
+  String get ordersTotalIncludesDelivery =>
+      _translate('ordersTotalIncludesDelivery');
+
+  /// "4.2 km" — the straight-line distance a recorded delivery fee was priced
+  /// on, under the fee it explains. The figure is passed in already formatted
+  /// in Western digits, as every price on these screens is.
+  String ordersDeliveryDistance(String formattedKm) =>
+      _translate('ordersDeliveryDistance').replaceAll('{km}', formattedKm);
 
   // ── Screen 4f, Account on desktop ──────────────────────────────────────
   String get accountBusinessCaption => _translate('accountBusinessCaption');
@@ -3777,6 +4073,25 @@ class AppLocalizations {
   String get reviewsAllStars => _translate('reviewsAllStars');
   String get reviewsStarFilterTooltip =>
       _translate('reviewsStarFilterTooltip');
+
+  // The store's fulfilment ladder — 3c's order queue and /OrderDetail.
+  String get storeOrderUpdateStatus => _translate('storeOrderUpdateStatus');
+  String get storeOrderMarkConfirmed => _translate('storeOrderMarkConfirmed');
+  String get storeOrderMarkPreparing => _translate('storeOrderMarkPreparing');
+  String get storeOrderMarkOutForDelivery =>
+      _translate('storeOrderMarkOutForDelivery');
+  String get storeOrderMarkDelivered => _translate('storeOrderMarkDelivered');
+  String get storeOrderMarkCollected => _translate('storeOrderMarkCollected');
+  String get storeOrderCancelAction => _translate('storeOrderCancelAction');
+  String get storeOrderCancelTitle => _translate('storeOrderCancelTitle');
+  String get storeOrderCancelBody => _translate('storeOrderCancelBody');
+  String get storeOrderKeepOrder => _translate('storeOrderKeepOrder');
+  String get storeOrderStatusUpdated => _translate('storeOrderStatusUpdated');
+  String get storeOrderStatusFailed => _translate('storeOrderStatusFailed');
+  String get storeOrderNoNextStep => _translate('storeOrderNoNextStep');
+  String get orderGoodsSubtotal => _translate('orderGoodsSubtotal');
+  String get orderGoodsOnlyNote => _translate('orderGoodsOnlyNote');
+  String get dashboardInclDelivery => _translate('dashboardInclDelivery');
 }
 
 class _AppLocalizationsDelegate

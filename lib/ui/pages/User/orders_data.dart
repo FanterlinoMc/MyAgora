@@ -69,7 +69,35 @@ class ShopperOrder {
   final String storeName;
   final String storePhotoUrl;
   final String imageUrl;
+
+  /// `orders.total_price`, which is the GOODS SUBTOTAL and nothing else —
+  /// `marketplace_checkout` writes `SUM(price × quantity)`. It is not what the
+  /// shopper hands over when the order is delivered; [grandTotal] is.
   final double totalPrice;
+
+  /// `orders.delivery_fee`, or null when there is no fee to report.
+  ///
+  /// READ THIS BEFORE PRINTING IT. Null is not zero and not "free". It covers
+  /// two cases that this app deliberately refuses to tell apart, because the
+  /// column is `NOT NULL DEFAULT 0`:
+  ///
+  ///   • The fee migration has not been applied, so the row has no
+  ///     `delivery_fee` key at all. Orders placed today are in this state.
+  ///   • The row carries 0 — a pickup order, or an order placed before the
+  ///     app started recording the fee, which the default silently filled in.
+  ///
+  /// A 0 is therefore read as "no fee recorded", never as "delivery was free".
+  /// The app charged 5 EGP per straight-line kilometre for that order and a
+  /// screen that printed "Delivery — free" would be stating the opposite of
+  /// what the shopper paid. Show a fee line only when this is non-null; where
+  /// it is null, say nothing about carriage rather than implying there was
+  /// none.
+  final double? deliveryFee;
+
+  /// The straight-line kilometres the fee was priced from, when the row
+  /// records them. Null on an un-migrated row, and on a pickup order, which
+  /// has no delivery to measure.
+  final double? deliveryDistanceKm;
 
   /// Things, not lines: an order of one product at quantity 3 is "3 items",
   /// the same arithmetic the cart and the You tile use.
@@ -101,7 +129,19 @@ class ShopperOrder {
     required this.paymentMethod,
     required this.placedAt,
     required this.items,
+    // Optional rather than required, unlike everything above it: three screens
+    // construct this type and a new required parameter would break each of
+    // them at once. An order with no fee on file is the ordinary case anyway.
+    this.deliveryFee,
+    this.deliveryDistanceKm,
   });
+
+  /// What the shopper actually hands over: goods plus carriage.
+  ///
+  /// Equal to [totalPrice] when no fee is recorded — which is honest, not a
+  /// claim that delivery was free. A screen showing this alongside a fee line
+  /// should show both or neither, so the arithmetic on the page adds up.
+  double get grandTotal => totalPrice + (deliveryFee ?? 0);
 
   factory ShopperOrder.fromRow(Map<String, dynamic> row) {
     final rawItems = row['items_detail'] ?? row['items'];
@@ -152,6 +192,8 @@ class ShopperOrder {
       paymentMethod: _stringOf(row['payment_method']).toLowerCase(),
       placedAt: DateTime.tryParse(_stringOf(row['created_at'])),
       items: items,
+      deliveryFee: _recordedAmount(row, 'delivery_fee'),
+      deliveryDistanceKm: _recordedAmount(row, 'delivery_distance_km'),
     );
   }
 
@@ -318,4 +360,26 @@ int _intOf(dynamic value, {required int fallback}) {
 double _doubleOf(dynamic value, {double fallback = 0}) {
   if (value is num) return value.toDouble();
   return double.tryParse(value?.toString() ?? '') ?? fallback;
+}
+
+/// A money-or-distance figure the row genuinely records, or null.
+///
+/// One helper for both of [ShopperOrder]'s nullable amounts so the rule is
+/// stated once. Three ways to get null, and the caller must treat all three
+/// the same — as "nothing recorded", never as zero:
+///
+///   • The key is absent. `delivery_fee` does not exist until the migration is
+///     applied, and `_enrichOrders` passes the row through key by key, so an
+///     un-migrated row simply has no such key.
+///   • The value is null. `delivery_distance_km` is nullable by design.
+///   • The value is 0. The fee column is `NOT NULL DEFAULT 0`, so 0 is what
+///     both a pickup order and a never-priced order carry; it is the column
+///     default speaking, not a price.
+double? _recordedAmount(Map<String, dynamic> row, String key) {
+  if (!row.containsKey(key)) return null;
+  final raw = row[key];
+  if (raw == null) return null;
+  final value = raw is num ? raw.toDouble() : double.tryParse(raw.toString());
+  if (value == null || value == 0) return null;
+  return value;
 }

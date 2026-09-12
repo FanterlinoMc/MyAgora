@@ -326,12 +326,35 @@ class FavoriteRepository {
     final usersById = <String, Map<String, dynamic>>{};
     if (userIds.isNotEmpty) {
       try {
-        final userRows = await _dbService.client
-            .from('users')
-            .select('id,name,email,photo_url')
-            .inFilter('id', userIds);
+        // `public_profiles` first, `users` second — and this is the only read
+        // in the app that needs the pair.
+        //
+        // `20260912_protect_user_contact.sql` replaces the `users_select_all`
+        // policy, which let any caller read every shopper's phone and email,
+        // with one that admits a store owner only to the contacts of people
+        // who have ORDERED from them. Favouriting a store is not ordering from
+        // it, so after that migration this read returns zero rows against
+        // `users` and the owner's favourites list loses every name. The view
+        // is the sanctioned public shape: name and photo for anyone, contact
+        // for nobody.
+        //
+        // The fallback is not belt-and-braces — the user applies migrations by
+        // hand, so on a database where that one has not run yet the view does
+        // not exist and the old table is both present and readable.
+        List<dynamic> userRows;
+        try {
+          userRows = await _dbService.client
+              .from('public_profiles')
+              .select('id,name,email,photo_url')
+              .inFilter('id', userIds) as List<dynamic>;
+        } catch (_) {
+          userRows = await _dbService.client
+              .from('users')
+              .select('id,name,email,photo_url')
+              .inFilter('id', userIds) as List<dynamic>;
+        }
 
-        for (final user in (userRows as List).cast<Map<String, dynamic>>()) {
+        for (final user in userRows.cast<Map<String, dynamic>>()) {
           final userId = user['id']?.toString();
           if (userId == null || userId.isEmpty) {
             continue;
