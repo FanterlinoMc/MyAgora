@@ -192,6 +192,44 @@ Apply via the Supabase SQL editor, then run `supabase/verify_20260907.sql`.
 Until then: the feed's Following tab, monthly movement, and the helpfulness
 ranking term all sit in honest empty states.
 
+**Four more, written 2026-09-12**, independent of the six above and of each
+other. Apply in this order:
+
+```
+20260912_protect_user_contact.sql    # 🔒 apply this one first
+20260912_add_order_delivery_fee.sql
+20260912_order_status_ladder.sql
+20260912_refresh_top_ranks.sql
+```
+
+- **`protect_user_contact`** closes a live privacy hole: `users_select_all
+  (USING true)` let any caller read every shopper's phone and email, and
+  checkout writes both there. Replaced by own-row + the store owner of an order
+  that user placed, plus a `public_profiles` view (name and photo public,
+  contact null). One app read needed pairing with it — `favorite_repository`
+  tries the view and falls back to the table, so it works either side of the
+  migration.
+- **`add_order_delivery_fee`** adds `orders.delivery_fee` / `delivery_distance_km`
+  and extends both checkout RPCs. It **drops the old RPC signatures first** —
+  adding parameters creates an overload and PostgREST resolves by argument
+  name, so the deployed app's six-name call would match both and fail every
+  checkout with PGRST203. **This supersedes the user's earlier "Option A, no
+  migration on the payments path" decision** — the app works unmigrated either
+  way, so applying it is the decision.
+- **`order_status_ladder`** adds `marketplace_set_order_status`.
+  `orders.status` always allowed `out_for_delivery`/`delivered`; nothing ever
+  wrote them.
+- **`refresh_top_ranks`** puts the shipped ranking formula in SQL so scores are
+  written server-side instead of by whichever dev machine last ran the dev-only
+  writer. **The sentiment term is omitted** (it is a Dart lexicon), so server
+  scores differ by at most ±0.05. `pg_cron` is used only if already installed;
+  otherwise the file prints the SQL to schedule by hand — **without a schedule
+  the board still never updates.**
+
+All the app code shipped with these degrades gracefully while they are
+unapplied: a missing column, parameter or function is detected (PGRST202 /
+PGRST203 / 42883) and the app retries without it or falls back.
+
 Also outstanding: Android `MAPS_API_KEY` (unset — map tiles will not draw on
 Android; web has a key), and `.claude/settings.json` for agent auto-accept.
 
