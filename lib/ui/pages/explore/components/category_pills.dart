@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../Widgets/design_tokens.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../../../systems/providers.dart';
 import '../category_theme.dart';
 
@@ -37,6 +38,7 @@ class CategoryPills extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final selected =
         normalizeDiscoverCategory(ref.watch(selectedCategoryProvider));
     final categories = discoverCategoryThemes;
@@ -85,7 +87,9 @@ class CategoryPills extends ConsumerWidget {
                 child: Center(
                   widthFactor: 1,
                   child: Text(
-                    category.title,
+                    // The label is translated; `category.key`, which the tap
+                    // above writes to the provider, stays the English token.
+                    localizedCategoryTitle(l10n, category.key),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AgoraTokens.localized(

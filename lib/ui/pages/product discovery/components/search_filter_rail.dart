@@ -15,6 +15,7 @@ import '../../../../Widgets/design_tokens.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../helpers/streams_providers.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../explore/category_theme.dart';
 import '../../explore/components/ranked_formatting.dart';
 import '../search_providers.dart';
 import 'search_filter_bar.dart';
@@ -349,7 +350,10 @@ class _CategorySection extends ConsumerWidget {
       children: <Widget>[
         for (final facet in rows)
           _CheckRow(
-            label: facet.category,
+            // Localised label, English token. `facet.category` is what the
+            // tap below writes to `discoveryCategoryProvider` and what the
+            // facet query counted, so only the text on screen changes.
+            label: localizedCategoryTitle(l10n, facet.category),
             // No count at all once the facet query hit the ceiling.
             //
             // The "+" the segment counts wear does not work here. Those count

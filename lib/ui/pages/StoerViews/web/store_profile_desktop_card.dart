@@ -232,9 +232,13 @@ class _StandingChips extends ConsumerWidget {
 
     if (standing == null) return const SizedBox.shrink();
 
+    // Localised name, because this goes inside a localised sentence. The
+    // lookup that resolved `standing` above still uses the stored token.
     final board = standing.category == null
         ? l10n.storeRankedOverallLive
-        : l10n.storeRankedInLive(standing.category!);
+        : l10n.storeRankedInLive(
+            localizedCategoryTitle(l10n, standing.category!),
+          );
 
     final gold = standing.rank == 1;
     final silver = (standing.rank == 2 || standing.rank == 3) &&

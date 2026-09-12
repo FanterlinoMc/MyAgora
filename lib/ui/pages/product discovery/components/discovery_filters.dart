@@ -7,6 +7,7 @@ import '../../../../Widgets/text_styles.dart';
 import '../../../../helpers/streams_providers.dart';
 import '../../../../helpers/text_normalizer.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../explore/category_theme.dart';
 
 // This widget was migrated away from Firestore types. It accepts either
 // adapter snapshot-like objects or plain Map data produced by Supabase
@@ -159,7 +160,12 @@ class DiscoveryFilters extends ConsumerWidget {
                 return FilterChip(
                   showCheckmark: false,
                   label: Text(
-                    category,
+                    // `onCategoryChanged` below still receives the raw
+                    // `category`, so the filter keeps comparing the stored
+                    // English token. A category with no translation (this
+                    // list is built from whatever `products.category` holds,
+                    // not from a fixed set) comes back through unchanged.
+                    localizedCategoryTitle(l, category),
                     style: bodySmall.copyWith(
                       color: isSelected ? cs.onPrimary : cs.onSurface,
                       fontWeight:

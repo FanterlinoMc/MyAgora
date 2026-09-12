@@ -5,6 +5,7 @@ import '../../../../Widgets/design_tokens.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../helpers/streams_providers.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../explore/category_theme.dart';
 import '../../explore/components/ranked_formatting.dart';
 import '../search_providers.dart';
 import 'discovery_filters.dart';
@@ -65,7 +66,11 @@ class SearchFilterBar extends ConsumerWidget {
           ),
           const SizedBox(width: 7),
           _FilterChip(
-            label: category == 'All' ? l10n.searchFilterCategory : category,
+            // Label only. `discoveryCategoryProvider` keeps the English token
+            // the query filters on, and the clear action still writes 'All'.
+            label: category == 'All'
+                ? l10n.searchFilterCategory
+                : localizedCategoryTitle(l10n, category),
             isSet: category != 'All',
             onTap: () => openSearchFilters(context, ref),
             onClear: () =>

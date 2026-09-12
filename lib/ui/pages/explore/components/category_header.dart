@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/app_localizations.dart';
 import '../category_theme.dart';
 
 class DiscoverCategoryHeader extends StatelessWidget {
@@ -288,7 +289,11 @@ class _HeaderCopy extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          theme.title,
+          // `theme.headline` and `theme.description` below are still English
+          // in both languages — they are prose in the theme table, not labels,
+          // and translating them is a copy pass, not a lookup. Only the name
+          // is localised here.
+          localizedCategoryTitle(AppLocalizations.of(context)!, theme.key),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.titleLarge?.copyWith(

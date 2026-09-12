@@ -407,6 +407,7 @@ class _DesktopCategoryPills extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
     final selected =
         normalizeDiscoverCategory(ref.watch(selectedCategoryProvider));
 
@@ -438,7 +439,8 @@ class _DesktopCategoryPills extends ConsumerWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 child: Text(
-                  category.title,
+                  // Label only. `category.key` is what the tap writes.
+                  localizedCategoryTitle(l10n, category.key),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AgoraTokens.localized(context, AgoraTokens.label125)

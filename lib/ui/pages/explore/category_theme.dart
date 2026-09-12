@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../l10n/app_localizations.dart';
+
 class CategoryTheme {
   final String id;
   final String key;
@@ -58,6 +60,27 @@ final categoryThemeProvider =
 
 String normalizeDiscoverCategory(String? category) {
   return _normalizeCategoryKey(category);
+}
+
+/// A category's name in the reader's language.
+///
+/// [CategoryTheme.title] is an English constant — it has to be, because the
+/// theme table is `const` and cannot reach a [AppLocalizations]. Printing it
+/// straight to the screen is why a Near me chip reads "Coffee Shops" in an
+/// otherwise Arabic interface. Use this instead anywhere a category is shown
+/// to a reader; keep using `.key` (or the raw stored string) for anything that
+/// selects, filters, or is written back.
+///
+/// The argument is the *stored* category, aliases and all: this runs it
+/// through the same [_normalizeCategoryKey] the colour and icon lookup uses,
+/// so 'Beauty & Spas' and 'Beauty & Spa' land on one label. A category with no
+/// entry comes back verbatim rather than blank.
+///
+/// In English the result is byte-identical to [CategoryTheme.title] for every
+/// category in `discoverCategoryOrder`, so switching a call site over changes
+/// nothing for English readers.
+String localizedCategoryTitle(AppLocalizations l10n, String? category) {
+  return l10n.categoryLabel(_normalizeCategoryKey(category));
 }
 
 List<CategoryTheme> get discoverCategoryThemes {

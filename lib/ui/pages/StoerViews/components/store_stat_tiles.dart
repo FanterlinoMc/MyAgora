@@ -16,6 +16,7 @@ import '../../../../Widgets/design_tokens.dart';
 import '../../../../helpers/change_notifiiers.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../explore/category_theme.dart';
 import 'store_profile_data.dart';
 
 /// Spec 2b: "Stat tiles pad 11/12 r14 gap 9".
@@ -185,9 +186,13 @@ class _RankTile extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
+    // The category is interpolated into an Arabic sentence, so it has to be
+    // the Arabic name — "في الأزياء، مباشر", not "في Fashion، مباشر".
     final board = standing.category == null
         ? l10n.storeRankedOverallLive
-        : l10n.storeRankedInLive(standing.category!);
+        : l10n.storeRankedInLive(
+            localizedCategoryTitle(l10n, standing.category!),
+          );
 
     final spokenMovement = delta == 0
         ? ''

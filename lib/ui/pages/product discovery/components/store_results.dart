@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../Widgets/design_tokens.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../explore/category_theme.dart';
 import '../../explore/components/ranked_formatting.dart';
 import '../../explore/components/storefront.dart';
 import '../search_providers.dart';
@@ -39,11 +40,15 @@ class _StoreLogo extends StatelessWidget {
 
 /// "Fashion · Zamalek", with either part simply absent when the store has
 /// not recorded it.
-String _storeMeta(SearchStoreResult result) {
+String _storeMeta(AppLocalizations l10n, SearchStoreResult result) {
   final category = result.store.categories.split(',').first.trim();
   final city = result.store.city.trim();
   return <String>[
-    if (category.isNotEmpty && category != 'All') category,
+    // The category is localised for display only; the stored token is what
+    // the `categories` filter still matches on. The city is the store owner's
+    // own free text and stays exactly as they typed it.
+    if (category.isNotEmpty && category != 'All')
+      localizedCategoryTitle(l10n, category),
     if (city.isNotEmpty) city,
   ].join(' · ');
 }
@@ -78,7 +83,9 @@ class _RankLine extends ConsumerWidget {
     final category = (result.rankCategory ?? '').trim();
     final words = category.isEmpty
         ? l10n.searchPromotedRankOverall
-        : l10n.searchPromotedRankInCategory(category);
+        : l10n.searchPromotedRankInCategory(
+            localizedCategoryTitle(l10n, category),
+          );
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -420,7 +427,7 @@ class StoreResultRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    final meta = _storeMeta(result);
+    final meta = _storeMeta(l10n, result);
     final rating = result.store.rating;
     final hasRating = rating > 0 && result.store.reviewCount > 0;
 
