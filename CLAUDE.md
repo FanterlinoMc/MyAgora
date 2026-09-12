@@ -314,12 +314,54 @@ on `lib/features/onboarding/onboarding_scaffold.dart`) · the **web top bar** ·
 cart · notifications · chat list · conversation · favourites · settings · edit
 profile · add product · edit product · post composer · catalogue groups.
 
-**Still un-redesigned, and deliberately so: the coffee-shop POS suite** —
-`systems/table_management_grid.dart`, `pos/wall_display.dart`,
-`In_store_cart.dart`, `in_store_order_page.dart`, `edit_table_v2.dart`,
-`table_page_v2.dart`, `pos/pos_settings.dart`, `analytics_dashboard.dart`
-(~6,000 lines). A separate product area, gated to the Coffee Shops category,
-with no counterpart anywhere in the spec. Its own batch when the user wants it.
+**The coffee-shop POS suite is done too** (2026-09-12): the table floor and
+wall display, the table editor and the table a guest lands on, the menu / cart
+/ order flow, and the café analytics — ~7,300 lines that had **zero** design
+tokens and **zero** localisation, now ~330 bilingual strings. Barista-facing
+screens follow 2h/3c; the **wall display follows the dark signage surfaces**,
+because it is read across a room by customers. `order_history_page.dart` and
+`pos/pos_settings.dart` are unreachable and were left alone.
+
+**These screens are Supabase, not Firestore.** Their own comments said
+otherwise; `systems/firestore_structure_v2.dart` has zero referrers anywhere in
+`lib/`.
+
+**Three POS defects that need a DATA-PATH decision — fenced with honest wording,
+not fixed:**
+
+1. **The wall display has never worked on the route an owner takes to it.**
+   `allActiveOrdersProvider` reads `currentStoreProvider`, written only by a
+   deep link and by the in-store menu behind a table QR — never by the TV
+   toggle on `/ManageTables`.
+2. **A second round undercharges the table.** `createOrder(existingOrderId:)`
+   rewrites `orders.items` / `total_price` from the *current cart alone* and
+   re-inserts every `order_items` row, and the cart is emptied after round one.
+   The button now says "Replace order #xxxx".
+3. **`currentOrderProvider` is never cleared.** Send table 3, then open table
+   7's cart without an `orderId` in the URL, and table 7's items overwrite
+   **table 3's** order row.
+
+Also reported: the table page redirects unconditionally (a guest scanning a QR
+for a table that does not exist is pushed into its menu anyway), and no table
+field can be cleared (`updateField` merges with `??`, `updateTable` writes only
+non-null columns) while the fields say "Optional".
+
+**Café analytics were wrong three ways, now fixed at source**
+(`analytics_repository.dart`): cancelled orders counted as revenue (no status
+filter at all), "today" was bucketed in UTC against a local clock (in Cairo
+everything before 03:00 fell out of today — the reason `dashboard_data.dart`
+derives its own count), and the peak hour was the UTC hour, tie-broken by map
+order so it changed between loads. Both charts also drew **every bar under the
+wrong date** (bars in insertion order, labels sorted) on a sparse axis that hid
+quiet days. `fl_chart` is now imported by no reachable screen.
+
+⚠️ **`DateFormat` with an explicit locale is SAFE here.** Several files briefly
+claimed it would throw because `initializeDateFormatting` is never called. It
+would not: `GlobalMaterialLocalizations.delegate` (installed in `main.dart`)
+calls `initializeDateFormattingCustom` for every locale it loads
+(`flutter_localizations/lib/src/utils/date_localizations.dart:22`).
+`MaterialLocalizations` is still preferred — it cannot drift from the locale the
+tree is rendering in — but the reason matters.
 
 **Bugs this batch found in shipped code** (all fixed; each would have survived
 a pure restyle):
