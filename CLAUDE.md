@@ -40,7 +40,9 @@ To verify it, check that live `main.dart.js` matches the local file's byte count
 
 **`flutter analyze lib/` takes 5–25 minutes** here (longer in a fresh worktree,
 where the *first* run fails on pub-get noise and the second succeeds). Baseline:
-**0 errors, 0 warnings, 69 infos**. Judge a change by *diff* against the
+**0 errors, 0 warnings, 62 infos** (69 before the 2026-09-12 dead-code
+deletion). It exits 1 whenever any info exists, so read the counts, not the
+exit code. Judge a change by *diff* against the
 baseline, not by the number — it varies between worktrees.
 
 **⚠️ `flutter analyze` here emits some issues _twice_, at random.** One run
@@ -162,13 +164,22 @@ sentimentModifier= ±0.05
 `lib/services/ranking_service.dart`, which does not exist. Several other files
 are dead and marked as such in their headers.
 
-Known-inert pieces:
+What writes it (all live since 2026-09-12):
 
-- **`helpfulnessBoost` is currently always 0.** `reviews.likes_count` is
-  `DEFAULT 0` and nothing writes it. `20260910_wire_review_helpful.sql` fixes
-  this but **is not applied**.
-- **Nothing writes ranking scores in production.** `AppConfig.enableTopRanksWriter`
-  is dev-only and `main.dart` skips it on web. Needs a server-side job.
+- **Scores are written server-side by `pg_cron`**: job `refresh_top_ranks`,
+  `*/15 * * * *`, `SELECT public.refresh_top_ranks();`. Confirmed running
+  (`top_ranks.updated_at` moved 20:39:56Z → 21:30:00Z with no client open).
+  `updated_at` is stamped every run; `rank_updated_at` only when a rank
+  changes, so watch `updated_at` to tell whether the job is alive.
+  `AppConfig.enableTopRanksWriter` is still dev-only and no longer needed.
+- **`helpfulnessBoost` is live**: `20260910_wire_review_helpful.sql` is
+  applied. Whether a vote actually counts has not been tested signed-in.
+- **Monthly snapshots need their own schedule.** `capture_monthly_ranking_snapshot()`
+  (idempotent per calendar month) was only ever called by the client, from
+  `monthlyMoversProvider`. With movers hidden (M-15) nothing would call it,
+  so job `capture_monthly_ranking_snapshot` runs it daily at `10 0 * * *`.
+  The SQL was handed to the user on 2026-09-13; confirm the job exists in
+  `cron.job` before relying on the history.
 
 `MARKETING_BRIEF.md` documents what may and may not be claimed publicly. Keep it
 in sync when the ranking changes.
@@ -177,7 +188,15 @@ in sync when the ranking changes.
 
 ## Pending — user action required
 
-**Six migrations, unapplied**, in `supabase/migrations/`, in this order:
+**✅ All ten migrations below were applied by the user on 2026-09-12**, and
+checked from outside with read-only anon REST probes: `users` returns 0 rows
+to anon, `public_profiles` answers, and `store_follows`, `ranking_snapshots`,
+`orders.delivery_fee` and `reviews.title` exist. **Not provable from outside:**
+that following saves, helpful votes count and post likes stick. Those need a
+signed-in test, and following does not go Live (M-15) until it passes. The
+notes below are kept for what each migration does.
+
+Six migrations, in `supabase/migrations/`, in this order:
 
 ```
 20260907_add_monthly_movers.sql
@@ -258,9 +277,10 @@ dashboard · 4a Product detail · 4b Store profile · 4c Checkout · 4d Feed ·
 live: the web-geocoding / checkout-label fix (`be4b7d75`); dart2js compiled
 the JS-interop geocoder without complaint.
 
-**Remaining:** only **1b** — an alternative Ranked treatment. 1a already ships
-that surface, so this is a product decision about whether it is wanted at all,
-not a build task. Nobody has made that call. (**1f** is not a screen: it is 1a
+**1b is dropped** (founder, 2026-09-12): it was an alternative Ranked
+treatment of a surface 1a already ships. Its one useful idea, the
+nine-reviews explainer, now sits on the phone board as `_WhyRankExplainer`
+in `discover_page.dart`. The redesign is complete at 25 screens. (**1f** is not a screen: it is 1a
 rendered in Arabic, an acceptance criterion for 1a — see AGENT_BRIEF §5.)
 
 ### Screens the app has that the DESIGN NEVER COVERED
@@ -283,11 +303,11 @@ them into the system is real work with no spec to follow — the natural directi
 is 2i/4h's onboarding language (`AgoraTokens.onboardingCanvas` #020817 and
 `onboardingPanel` #04101F). **Not started; the user has been told.**
 
-**Dead duplicates, safe to delete once confirmed** (no referrers):
-`ui/pages/role_selection_screen.dart`, `ui/pages/onboarding_role_selection_screen.dart`,
-`ui/pages/onboarding_profile_setup_screen.dart`,
-`ui/pages/onboarding_business_setup_screen.dart`. The live role selection is
-`features/roles/role_selection_screen.dart`, which the router imports.
+The old duplicates under `ui/pages/` were deleted in `024623fb`. The live
+role selection is `features/roles/role_selection_screen.dart`, which the
+router imports. **Beware the name clash when checking referrers:** the dead
+and live files had the same basename, so a name grep "finds" a referrer that
+is really the other file. Resolve imports by path.
 
 ### The shell used to be chosen by PLATFORM, not width (fixed 2026-09-12)
 
@@ -319,12 +339,11 @@ wall display, the table editor and the table a guest lands on, the menu / cart
 / order flow, and the café analytics — ~7,300 lines that had **zero** design
 tokens and **zero** localisation, now ~330 bilingual strings. Barista-facing
 screens follow 2h/3c; the **wall display follows the dark signage surfaces**,
-because it is read across a room by customers. `order_history_page.dart` and
-`pos/pos_settings.dart` are unreachable and were left alone.
+because it is read across a room by customers. The unreachable
+`order_history_page.dart` and `pos/pos_settings.dart` were deleted in `024623fb`.
 
 **These screens are Supabase, not Firestore.** Their own comments said
-otherwise; `systems/firestore_structure_v2.dart` has zero referrers anywhere in
-`lib/`.
+otherwise; the orphaned `systems/firestore_structure_v2.dart` is deleted.
 
 **Three POS data-path defects — FIXED 2026-09-12 (`7641b835`), deployed:**
 
@@ -414,10 +433,9 @@ route reached that tab before), and the **notification settings page was
 removed** — six switches over a notifier that persists nothing and preferences
 nothing reads. Reversible.
 
-**Newly orphaned, safe to delete once confirmed:** `ui/pages/user_account_screen.dart`
-(`UserAccountScreen`, zero references), `Widgets/product_drop.dart`,
-`Widgets/productdropdown.dart`, `EmptyStates.emptyFavorites`,
-`providers/favorites_provider.dart`'s `FavoritesManager`.
+The orphans this batch left (`UserAccountScreen`, both product dropdowns,
+`EmptyStates.emptyFavorites`, `favorites_provider.dart`) were deleted in
+`024623fb`.
 
 ### The owner's account destination is their storefront (2026-09-12)
 
@@ -446,16 +464,14 @@ bare: the tab carries no back affordance of its own, and the wrapper adds one.
 
 ### Found by the 4a–4f batch, not fixed
 
-- **🔒 Every user's name and phone are world-readable.**
-  `20260314_init_schema.sql:475` creates `users_select_all ON public.users FOR
-  SELECT USING (true)` and nothing replaces it; checkout saves name and phone
-  to `users`. A privacy problem, not a UI one — needs a policy change the user
-  should approve.
-- **Order status never advances past "confirmed".** Checkout inserts pending and
-  confirms in the same transaction; no marketplace screen writes
-  `out_for_delivery` or `delivered` (only the coffee-shop POS). Every delivery
-  track on 2f and 4f sits at "Placed". Who owns delivery status is a product
-  decision (`deliveries.driver_id` exists).
+- ~~🔒 Every user's name and phone are world-readable.~~ **Closed** by
+  `20260912_protect_user_contact.sql`, applied 2026-09-12; anon now reads 0
+  `users` rows.
+- **Order status: who advances it is decided (M-16).** The **store** marks
+  out-for-delivery and delivered now, via `marketplace_set_order_status`
+  (applied). Later a **connected courier app** takes it over
+  (`deliveries.driver_id` is the hook). The screens may show order *status*,
+  but **live tracking is banned** from copy until that app exists (M-15).
 - **`/OrderDetail`** (store side, still opened by 3c's queue) is English-only
   and adds a hard-coded `deliveryFee = 0.0`, printing goods as "Total Amount".
 - **2f's receipt sheet** prints `total_price` as "Total" with no goods-only
@@ -476,24 +492,27 @@ bare: the tab carries no back affordance of its own, and the wrapper adds one.
   out" and "never recorded" are indistinguishable — screens show low-stock
   badges only, never out-of-stock.
 
-### Two open decisions nobody has actually made
+### Founder decisions, 2026-09-12
 
-1. **The 900px breakpoint now changes the _mobile_ shell too.** Screen 4d put
-   its desktop feed composition behind `AgoraTokens.isWeb` (900), which the
-   mobile shell also crosses in tablet landscape. It is internally consistent,
-   but it was a side effect rather than a decision. Until the user rules on it,
-   **follow 900 everywhere** — a uniform wrong breakpoint is cheap to change,
-   six different ones are not.
-2. **`orders` has no delivery-fee column.** `marketplace_checkout` writes
-   `total_price = SUM(price × quantity)`, so the row the store and screen 2f
-   read holds the goods alone while the shopper pays goods plus carriage. 2e
-   discloses this on the totals bar rather than hiding it — the honest half of
-   the user's Option A — but the underlying mismatch is real.
+Recorded in the vault decision log as M-15 and M-16. Code follows them:
 
-Also dead and safe to delete once someone confirms: `lib/providers/checkout_provider.dart`
-is fully orphaned (card-number/expiry/CVC controllers for a form 2e removed),
-and `checkoutProvider` in `helpers/change_notifiiers.dart:20` is declared and
-never read anywhere in `lib/`.
+1. **900px breakpoint: keep it through alpha.** Follow 900 everywhere. After
+   alpha, phones are always mobile regardless of width.
+2. **`orders` has a delivery-fee column now** (`delivery_fee`,
+   `delivery_distance_km`, applied).
+3. **D-10 ledger conflicts:**
+   - the score breakdown stays
+   - following stays, and goes Live only after its signed-in test
+   - **"Monthly movers" is hidden until Phase 3** behind
+     `AppConfig.showMonthlyRankMovement` (false); in-session movement still
+     shows
+   - order status may be shown; tracking may not
+4. **A connected delivery app is planned** (M-16) and will own
+   delivered/out-for-delivery later. It is in the vault's proposed features.
+5. **Phone first-run screens carry the EN/ع switch**: the onboarding
+   scaffold's head row and role selection's `_RailAndLanguageRow`.
+6. **Dead code deleted** (`024623fb`, fourteen files). Full analyze after the
+   batch: 0 errors, 0 warnings, **62** infos. That is the new baseline.
 
 Web screens are *not* new screens. The mobile redesign already renders on web
 today: those agents deliberately clamped their layouts to
