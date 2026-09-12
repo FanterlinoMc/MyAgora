@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:myagoraz/Widgets/Froms/post_from.dart';
 import 'package:myagoraz/ui/store/dash_bord.dart';
 
+import '../Widgets/design_tokens.dart';
 import '../Widgets/Froms/add_business_from.dart';
 import '../Widgets/Froms/edit_product_fileds.dart';
 import '../Widgets/Froms/product.dart';
@@ -648,7 +649,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/',
         builder: (BuildContext context, GoRouterState state) {
-          return kIsWeb ? const MyTab() : const NaviBar();
+          // The shell follows the WIDTH, not the platform.
+          //
+          // This was `kIsWeb ? MyTab() : NaviBar()`, and `kIsWeb` is true in a
+          // phone browser — so every visitor to myagoraz.web.app on a phone got
+          // the five-tab desktop shell, and `NaviBar` (the redesign's mobile
+          // shell: Ranked · Feed · Near me · You) only ever appeared in a
+          // native build, which is not shipped. The whole mobile navigation of
+          // the redesign was therefore unreachable on the live product, while
+          // every screen inside it correctly switched composition at
+          // `AgoraTokens.webBreakpoint`. Same breakpoint here, so the shell and
+          // the screen it frames always agree.
+          return AgoraTokens.isWeb(context)
+              ? const MyTab()
+              : const NaviBar();
         },
       ),
       GoRoute(

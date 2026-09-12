@@ -260,7 +260,45 @@ the JS-interop geocoder without complaint.
 
 **Remaining:** only **1b** — an alternative Ranked treatment. 1a already ships
 that surface, so this is a product decision about whether it is wanted at all,
-not a build task. Nobody has made that call.
+not a build task. Nobody has made that call. (**1f** is not a screen: it is 1a
+rendered in Arabic, an acceptance criterion for 1a — see AGENT_BRIEF §5.)
+
+### Screens the app has that the DESIGN NEVER COVERED
+
+The spec is 29 pages and exactly 26 screens, 1a–1f, 2a–2i, 3a–3c, 4a–4h. It
+contains **no sign-in, sign-up, password, splash or profile-setup screen** —
+searching it for "sign in / login / password / auth / OTP" returns nothing.
+Those screens exist in the app, work, and use **none** of the design system:
+
+| screen | file | AgoraTokens uses |
+|---|---|---|
+| Sign in | `Widgets/Froms/sign_in_page.dart` (381 lines) | **0** (raw `Colors.white`) |
+| Business setup | `features/stores/store_setup/store_setup_screen.dart` → `AddBusiness` | **0** |
+| Customer setup | `features/customers/customer_setup/customer_setup_screen.dart` | **0** |
+| Auth callback | `ui/auth/auth_callback_page.dart` | **0** |
+
+(For contrast, the redesigned role selection is 184.) They are the visible seam
+in the product: a new user meets sign-in *before* anything redesigned. Bringing
+them into the system is real work with no spec to follow — the natural direction
+is 2i/4h's onboarding language (`AgoraTokens.onboardingCanvas` #020817 and
+`onboardingPanel` #04101F). **Not started; the user has been told.**
+
+**Dead duplicates, safe to delete once confirmed** (no referrers):
+`ui/pages/role_selection_screen.dart`, `ui/pages/onboarding_role_selection_screen.dart`,
+`ui/pages/onboarding_profile_setup_screen.dart`,
+`ui/pages/onboarding_business_setup_screen.dart`. The live role selection is
+`features/roles/role_selection_screen.dart`, which the router imports.
+
+### The shell used to be chosen by PLATFORM, not width (fixed 2026-09-12)
+
+`router.dart` built `kIsWeb ? MyTab() : NaviBar()`. **`kIsWeb` is true in a
+phone browser**, so every phone visitor to myagoraz.web.app got the five-tab
+desktop shell (Agora Hub · Explore · Feed · Nearby · Discover, labels
+hard-coded English), and `NaviBar` — the redesign's four-tab mobile shell
+(Ranked · Feed · Near me · You) — only ever rendered in a native build, which
+is not shipped. Every screen *inside* the shell branched correctly on width, so
+this was invisible in screen-by-screen review. It is now
+`AgoraTokens.isWeb(context)`, the same 900 breakpoint the screens use.
 
 The 4a–4f batch was built by five **in-process subagents in one working tree**
 (no DevSwarm workspaces, no worktrees): Edit-only on the shared l10n and token
