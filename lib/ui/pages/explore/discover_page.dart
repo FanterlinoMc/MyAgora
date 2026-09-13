@@ -13,7 +13,8 @@
 // FIRST VIEWPORT (424 × 764): masthead, category strip, the #1 storefront,
 //   then the ladder — rank, thumbnail, score bar, delta — so ten stores fit
 //   without ten cards. Below the board, the "how ranking weighs reviews"
-//   explainer; then browse (category summary, grid) continues below the fold.
+//   explainer; then the full store grid, with its own compact header,
+//   continues below the fold.
 //   Monthly movers sit behind `AppConfig.showMonthlyRankMovement` (off, M-15).
 // HONESTY: Sparse data is the normal case here, not an edge case. Three stores
 //   and some with no score is what this database holds, so "no movement" and
@@ -29,8 +30,6 @@ import '../../../config/app_config.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/realtime_ranking_providers.dart';
-import 'category_theme.dart';
-import 'components/category_header.dart';
 import 'components/category_pills.dart';
 import 'components/monthly_movers_section.dart';
 import 'components/ranked_board.dart';
@@ -54,19 +53,12 @@ class DiscoverPage extends ConsumerWidget {
     }
 
     final category = ref.watch(selectedDiscoverCategoryProvider);
-    final categoryTheme = ref.watch(categoryThemeProvider(category));
-    final storesAsync = ref.watch(browsingStoresProvider(category));
     final rankingsAsync = ref.watch(rankingStreamProvider(category));
-    final sort = ref.watch(discoverSortOptionProvider);
     final serviceFilter = ref.watch(discoverServiceFilterProvider);
     final delivery = ref.watch(deliveryFeeNotifierProvider);
     final hasLocationSignal =
         delivery.customerLat != 0 && delivery.customerLng != 0;
 
-    final storeCount = storesAsync.maybeWhen(
-      data: (stores) => stores.length,
-      orElse: () => 0,
-    );
     // The board's title names the place the board is ranking, taken from the
     // ranked stores themselves rather than from a location permission. It
     // arrives on the emission that carries store details, so until then the
@@ -79,6 +71,12 @@ class DiscoverPage extends ConsumerWidget {
     // The sticky strip and the pills inside it have to agree on one height, and
     // that height moves with the user's text scale.
     final pillsBandHeight = categoryPillsBandHeight(context);
+
+    void openControls() => _showDiscoveryControls(
+          context,
+          ref,
+          hasLocationSignal: hasLocationSignal,
+        );
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.background,
@@ -97,11 +95,7 @@ class DiscoverPage extends ConsumerWidget {
               child: RankedMasthead(
                 city: city,
                 onSearch: () => context.push('/SearchScreen'),
-                onFilters: () => _showDiscoveryControls(
-                  context,
-                  ref,
-                  hasLocationSignal: hasLocationSignal,
-                ),
+                onFilters: openControls,
               ),
             ),
             SliverPersistentHeader(
@@ -113,10 +107,7 @@ class DiscoverPage extends ConsumerWidget {
               ),
             ),
             SliverToBoxAdapter(
-              child: _ActiveControlsRow(
-                serviceFilter: serviceFilter,
-                hasLocationSignal: hasLocationSignal,
-              ),
+              child: _ActiveControlsRow(serviceFilter: serviceFilter),
             ),
             // The board leads: #1 as a storefront, then the ladder chasing it.
             SliverToBoxAdapter(
@@ -147,35 +138,19 @@ class DiscoverPage extends ConsumerWidget {
                   child: MonthlyMoversSection(),
                 ),
               ),
-            // Browse continues below the board. The category summary is the
-            // lead-in to the grid, which is where a summary of the grid
-            // belongs — it is not part of the ranking.
+            // Browse continues below the board. There used to be a category
+            // card here: it repeated the pinned chips, its "Sort" button opened
+            // the same sheet as the masthead's filter icon, and its pills
+            // looked tappable but were not. The grid now carries a one-row
+            // header of its own — title, count of what it shows, one sort
+            // button onto that same sheet.
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.only(top: AgoraTokens.s26),
-                child: storesAsync.isLoading && storeCount == 0
-                    ? const DiscoverCategoryHeaderSkeleton()
-                    : DiscoverCategoryHeader(
-                        theme: categoryTheme,
-                        storeCount: storeCount,
-                        // No "best first pick" row: the board above opens
-                        // with #1 as a shopfront, which says it better than a
-                        // line of text repeating the name.
-                        topStoreName: null,
-                        sortLabel: _sortLabel(sort),
-                        hasLocationSignal: hasLocationSignal,
-                        onOpenFilters: () => _showDiscoveryControls(
-                          context,
-                          ref,
-                          hasLocationSignal: hasLocationSignal,
-                        ),
-                      ),
-              ),
-            ),
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.only(bottom: 32),
-                child: DiscoverStoresGrid(),
+                padding: const EdgeInsets.only(
+                  top: AgoraTokens.s26,
+                  bottom: 32,
+                ),
+                child: DiscoverStoresGrid(onOpenControls: openControls),
               ),
             ),
           ],
@@ -199,6 +174,7 @@ class DiscoverPage extends ConsumerWidget {
       builder: (sheetContext) {
         return Consumer(
           builder: (context, ref, _) {
+            final l10n = AppLocalizations.of(context)!;
             final sort = ref.watch(discoverSortOptionProvider);
             final serviceFilter = ref.watch(discoverServiceFilterProvider);
 
@@ -224,25 +200,15 @@ class DiscoverPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      'Sort & filters',
+                      l10n.rankedFiltersTooltip,
                       style:
                           Theme.of(context).textTheme.headlineSmall?.copyWith(
                                 fontWeight: FontWeight.w900,
                               ),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Keep discovery lightweight, fast, and easier to compare.',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onSurface
-                                .withOpacity(0.7),
-                          ),
-                    ),
                     const SizedBox(height: 20),
                     Text(
-                      'Sort by',
+                      l10n.sortBy,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),
@@ -257,7 +223,7 @@ class DiscoverPage extends ConsumerWidget {
                               hasLocationSignal)
                           .map((option) {
                         return _ControlChip(
-                          label: _sortLabel(option),
+                          label: sortOptionLabel(l10n, option),
                           selected: option == sort,
                           onTap: () => ref
                               .read(discoverSortOptionProvider.notifier)
@@ -267,7 +233,7 @@ class DiscoverPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      'Service type',
+                      l10n.rankedGridServiceType,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),
@@ -278,7 +244,7 @@ class DiscoverPage extends ConsumerWidget {
                       runSpacing: 10,
                       children: DiscoverServiceFilter.values.map((option) {
                         return _ControlChip(
-                          label: _serviceFilterLabel(option),
+                          label: serviceFilterLabel(l10n, option),
                           selected: option == serviceFilter,
                           onTap: () => ref
                               .read(discoverServiceFilterProvider.notifier)
@@ -299,14 +265,14 @@ class DiscoverPage extends ConsumerWidget {
                                   .read(discoverServiceFilterProvider.notifier)
                                   .state = DiscoverServiceFilter.all;
                             },
-                            child: const Text('Reset'),
+                            child: Text(l10n.reset),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: FilledButton(
                             onPressed: () => Navigator.of(sheetContext).pop(),
-                            child: const Text('Done'),
+                            child: Text(l10n.done),
                           ),
                         ),
                       ],
@@ -419,35 +385,27 @@ class _StickyCategoryBar extends StatelessWidget {
   }
 }
 
+/// Reports a service filter the shopper has actively turned on.
+///
+/// The sort is shown on the grid's own header, so it is not repeated here. A
+/// "Nearby relevance active" chip used to appear whenever a location signal
+/// existed; nothing on this page weights relevance by distance except the
+/// explicit "Nearest" sort, so it described nothing true and is gone.
 class _ActiveControlsRow extends StatelessWidget {
   final DiscoverServiceFilter serviceFilter;
-  final bool hasLocationSignal;
 
-  const _ActiveControlsRow({
-    required this.serviceFilter,
-    required this.hasLocationSignal,
-  });
+  const _ActiveControlsRow({required this.serviceFilter});
 
   @override
   Widget build(BuildContext context) {
-    final compact = MediaQuery.of(context).size.width < 420;
-
-    // This row reports only state the user has actively turned on. The sort is
-    // already shown in the header, and repeating it here meant the default view
-    // opened with two chips restating the same thing.
-    final chips = <String>[
-      if (serviceFilter != DiscoverServiceFilter.all)
-        compact
-            ? _serviceFilterLabel(serviceFilter)
-            : 'Mode: ${_serviceFilterLabel(serviceFilter)}',
-      if (hasLocationSignal && !compact) 'Nearby relevance active',
-    ];
-
     // An empty row takes no space at all, padding included: the board should
     // start directly under the category strip when nothing is filtered.
-    if (chips.isEmpty) {
+    if (serviceFilter == DiscoverServiceFilter.all) {
       return const SizedBox.shrink();
     }
+
+    final l10n = AppLocalizations.of(context)!;
+    final label = serviceFilterLabel(l10n, serviceFilter);
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
@@ -459,8 +417,8 @@ class _ActiveControlsRow extends StatelessWidget {
       child: Wrap(
         spacing: 10,
         runSpacing: 10,
-        children: chips.map((label) {
-          return Container(
+        children: <Widget>[
+          Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surface.withOpacity(0.8),
@@ -479,8 +437,8 @@ class _ActiveControlsRow extends StatelessWidget {
                         .withOpacity(0.72),
                   ),
             ),
-          );
-        }).toList(),
+          ),
+        ],
       ),
     );
   }
@@ -570,29 +528,5 @@ class _StickyCategoryHeaderDelegate extends SliverPersistentHeaderDelegate {
     return minExtentValue != oldDelegate.minExtentValue ||
         maxExtentValue != oldDelegate.maxExtentValue ||
         child != oldDelegate.child;
-  }
-}
-
-String _sortLabel(DiscoverSortOption option) {
-  switch (option) {
-    case DiscoverSortOption.popularity:
-      return 'Popularity';
-    case DiscoverSortOption.rating:
-      return 'Rating';
-    case DiscoverSortOption.newest:
-      return 'Newest';
-    case DiscoverSortOption.nearest:
-      return 'Nearest';
-  }
-}
-
-String _serviceFilterLabel(DiscoverServiceFilter option) {
-  switch (option) {
-    case DiscoverServiceFilter.all:
-      return 'All';
-    case DiscoverServiceFilter.delivery:
-      return 'Delivery';
-    case DiscoverServiceFilter.inStore:
-      return 'In-store';
   }
 }

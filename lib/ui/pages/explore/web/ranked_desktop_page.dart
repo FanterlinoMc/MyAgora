@@ -13,6 +13,9 @@
 //   the ladder renders, so no two surfaces here can disagree. Where the spec
 //   asks for a window the data has not got — "last hour" — the panel names
 //   the window it actually has. See `ranked_desktop_rail.dart`.
+//   That holds for the board and rail. The "Every store" grid below them is a
+//   second source (`browsingStoresProvider`), and it is the only surface the
+//   masthead's sort and service controls act on — it says so in its header.
 //
 // WIDTHS THIS WAS BUILT AGAINST
 //   Spine  = min(width − 2×32, 1376), centred.
@@ -40,6 +43,7 @@ import '../../../../providers/realtime_ranking_providers.dart';
 import '../../../../systems/providers.dart';
 import '../category_theme.dart';
 import '../components/ranked_formatting.dart';
+import '../components/stores_grid.dart';
 import '../discover_providers.dart';
 import 'ranked_desktop_hero.dart';
 import 'ranked_desktop_kit.dart';
@@ -150,6 +154,19 @@ class RankedDesktopPage extends ConsumerWidget {
                             ],
                           );
                         },
+                      ),
+                      // "Every store": the list the masthead's sort and service
+                      // controls act on. It sits below board *and* rail, across
+                      // the full spine, and is independent of the ranking's
+                      // loading/empty state — it has its own query
+                      // (`browsingStoresProvider`). The board above is never
+                      // re-sorted. Header sort button off (null callback): the
+                      // masthead already carries both controls.
+                      const SizedBox(height: AgoraTokens.s26 * 2),
+                      DiscoverStoresGrid(
+                        horizontalPadding: 0,
+                        scopeNote: AppLocalizations.of(context)!
+                            .rankedDeskGridScopeNote,
                       ),
                       const SizedBox(height: AgoraTokens.s26),
                     ],
@@ -281,7 +298,8 @@ class _DesktopMasthead extends ConsumerWidget {
 }
 
 /// "Sort: Popularity" and "All services", both driving the same providers the
-/// mobile filter sheet drives.
+/// mobile filter sheet drives. They sort and filter the "Every store" grid
+/// under the board; the board itself always stays in rank order.
 class _BoardControls extends ConsumerWidget {
   const _BoardControls();
 
