@@ -1,0 +1,260 @@
+# Who owns what — one team per file.
+#
+# Format: <path> <team>. A path ending in "/" owns that directory; any other
+# path is one file. The LONGEST matching path wins, so a file can be carved out
+# of a directory that belongs to another team.
+#
+# "shared" is not a team: those files are held by the team lead, one owner per
+# batch (see docs/engineering/README.md §Shared files).
+#
+# Verify after every change, and after any batch that adds or moves files:
+#   bash tool/check_team_ownership.sh          (add a team id to list its files)
+#
+# Scope: every Dart file under lib/ and test/, every SQL file under supabase/.
+# android/ ios/ web/ firebase.json pubspec.yaml are platform's (not scanned).
+#
+# 2026-09-14 review, from the eleven team maps. Moved: account_desktop_data
+# (accounts -> commerce), commerce_ui and change_notifiiers (commerce ->
+# platform), cart_item_model (commerce -> pos), category_theme and
+# ranked_desktop_kit (discovery -> platform), ui/pages/profile/ (storefront ->
+# merchant), firestore_utils (storefront -> platform), Data/firestore_service
+# (platform -> accounts), the network and interaction services (platform ->
+# feed), store_categories and store_type_resolver (platform -> merchant),
+# global_event_overlay (messaging -> platform). Tests and supabase/ added.
+# Deferred until code is split: storefront.dart, ranked_formatting.dart,
+# product_card/product_grid, streams_providers.dart, storeRankIndexProvider.
+
+# ── shared — held by the team lead ─────────────────────────────────────────
+lib/main.dart                                              shared
+lib/helpers/router.dart                                    shared
+lib/Widgets/design_tokens.dart                             shared
+lib/Widgets/navigation_bar.dart                            shared
+lib/Widgets/tab.dart                                       shared
+lib/l10n/                                                  shared
+lib/providers/repository_providers.dart                    shared
+
+# ── platform — foundation, legacy Firebase, internal admin ─────────────────
+lib/firebase_options.dart                                  platform
+lib/scroll_behavior.dart                                   platform
+lib/admin/                                                 platform
+lib/compat/                                                platform
+lib/config/                                                platform
+lib/core/                                                  platform
+lib/features/sharing/                                      platform
+lib/helpers/                                               platform
+lib/providers/                                             platform
+lib/services/                                              platform
+lib/Widgets/                                               platform
+lib/ui/Notification/commerce_ui.dart                       platform
+lib/ui/Notification/global_event_overlay.dart              platform
+lib/ui/Notification/language_selector.dart                 platform
+lib/ui/pages/explore/category_theme.dart                   platform
+lib/ui/pages/explore/web/ranked_desktop_kit.dart           platform
+test/                                                      platform
+
+# ── backend — schema, access rules, the Supabase plumbing ──────────────────
+supabase/                                                  backend
+lib/config/supabase_config.dart                            backend
+lib/services/supabase/                                     backend
+lib/services/marketplace/                                  backend
+
+# ── discovery — Ranked board, Search, Near me ──────────────────────────────
+lib/ui/pages/explore/                                      discovery
+lib/ui/pages/product discovery/                            discovery
+lib/ui/pages/near_me/                                      discovery
+lib/ui/pages/near_me_page.dart                             discovery
+lib/ui/pages/search_page.dart                              discovery
+lib/helpers/near_me_service.dart                           discovery
+lib/helpers/search_pattern.dart                            discovery
+lib/helpers/search_text.dart                               discovery
+
+# ── ranking — the formula, reviews, what a rank says ───────────────────────
+lib/ui/reviews/                                            ranking
+lib/ui/pages/review_page.dart                              ranking
+lib/ui/pages/explore/monthly_movers_provider.dart          ranking
+lib/ui/Notification/realtime_ranking_list.dart             ranking
+lib/Widgets/store_rank_chip.dart                           ranking
+lib/providers/realtime_ranking_providers.dart              ranking
+lib/providers/review_provider.dart                         ranking
+lib/providers/review_providers.dart                        ranking
+lib/providers/store_review_provider.dart                   ranking
+lib/services/top_ranks_writer.dart                         ranking
+lib/services/supabase/realtime/supabase_top_ranks_writer.dart ranking
+lib/services/supabase/database/repositories/ranking_repository.dart ranking
+lib/services/supabase/database/repositories/review_repository.dart ranking
+lib/Models/review.dart                                     ranking
+lib/Models/review_like.dart                                ranking
+lib/Models/review_model.dart                               ranking
+lib/Models/review_reaction.dart                            ranking
+lib/Models/top_rank.dart                                   ranking
+supabase/migrations/20260907_add_monthly_movers.sql        ranking
+supabase/migrations/20260908_fix_movers_category_case.sql  ranking
+supabase/migrations/20260912_refresh_top_ranks.sql         ranking
+test/review_model_test.dart                                ranking
+test/sentiment_service_test.dart                           ranking
+
+# ── feed — the feed, posts, likes, follows, video ──────────────────────────
+lib/ui/pages/feed/                                         feed
+lib/ui/pages/shopping_feed.dart                            feed
+lib/ui/categroise/                                         feed
+lib/ui/Notification/feed_states.dart                       feed
+lib/Widgets/follow_store_button.dart                       feed
+lib/Widgets/like_button.dart                               feed
+lib/Widgets/media_display_widget.dart                      feed
+lib/Widgets/video_loading_indicators.dart                  feed
+lib/Widgets/Froms/post_from.dart                           feed
+lib/helpers/mobile_network_helper.dart                     feed
+lib/helpers/video_integration_helper.dart                  feed
+lib/helpers/viedo_reels.dart                               feed
+lib/providers/comment_provider.dart                        feed
+lib/providers/feed_providers.dart                          feed
+lib/providers/like_provider.dart                           feed
+lib/providers/post_likes_provider.dart                     feed
+lib/providers/shoppingfeed_pro.dart                        feed
+lib/providers/store_follows_provider.dart                  feed
+lib/providers/video_optimization_providers.dart            feed
+lib/services/cdn_integration_service.dart                  feed
+lib/services/enhanced_video_preloader.dart                 feed
+lib/services/network_handling_service.dart                 feed
+lib/services/optimized_video_controller_manager.dart       feed
+lib/services/optimized_video_player.dart                   feed
+lib/services/performance_optimized_video_player.dart       feed
+lib/services/robust_video_player.dart                      feed
+lib/services/user_interaction_service.dart                 feed
+lib/services/video_cache_service.dart                      feed
+lib/services/video_index_optimizer.dart                    feed
+lib/services/video_prefetch_service.dart                   feed
+lib/services/video_state_sync_service.dart                 feed
+lib/services/supabase/database/repositories/follow_repository.dart feed
+lib/services/supabase/database/repositories/like_repository.dart feed
+lib/services/supabase/database/repositories/shopping_feed_repository.dart feed
+lib/Models/comment_model.dart                              feed
+lib/Models/like_model.dart                                 feed
+lib/Models/shopping_feed_model.dart                        feed
+test/post_likes_state_test.dart                            feed
+
+# ── storefront — what a shopper sees of a store and a product ──────────────
+lib/ui/pages/StoerViews/                                   storefront
+lib/ui/WebUI/                                              storefront
+lib/ui/store/products/                                     storefront
+lib/ui/Notification/store_layouts.dart                     storefront
+lib/ui/Notification/store_widgets.dart                     storefront
+lib/features/product/                                      storefront
+lib/helpers/seo_meta.dart                                  storefront
+lib/helpers/seo_meta_mobile.dart                           storefront
+lib/helpers/seo_meta_web.dart                              storefront
+lib/helpers/seo_meta_web_browser.dart                      storefront
+lib/providers/stores_providers.dart                        storefront
+lib/services/supabase/database/repositories/product_repository.dart storefront
+lib/services/supabase/database/repositories/store_repository.dart storefront
+lib/Models/business_model.dart                             storefront
+lib/Models/product.dart                                    storefront
+lib/Models/store.dart                                      storefront
+
+# ── merchant — the owner's tools: dashboard, catalogue, store forms ────────
+lib/ui/store/                                              merchant
+lib/ui/store/products/edit_product.dart                    merchant
+lib/ui/store/products/map_dialog.dart                      merchant
+lib/ui/store/products/product_view.dart                    merchant
+lib/ui/pages/profile/                                      merchant
+lib/ui/pages/User/owner_storefront_page.dart               merchant
+lib/core/constants/store_categories.dart                   merchant
+lib/core/utils/store_type_resolver.dart                    merchant
+lib/Widgets/drop_down.dart                                 merchant
+lib/Widgets/Froms/add_business_from.dart                   merchant
+lib/Widgets/Froms/edit_product_fileds.dart                 merchant
+lib/Widgets/Froms/merchant_form_parts.dart                 merchant
+lib/Widgets/Froms/product.dart                             merchant
+lib/Widgets/Froms/product_type.dart                        merchant
+lib/providers/product_provider.dart                        merchant
+lib/providers/store_porvider.dart                          merchant
+test/core/utils/store_type_resolver_test.dart              merchant
+
+# ── commerce — cart, checkout, delivery fee, orders ────────────────────────
+lib/ui/checkout/                                           commerce
+lib/ui/store/orders.dart                                   commerce
+lib/ui/store/order_detail.dart                             commerce
+lib/ui/store/components/order_fulfilment.dart              commerce
+lib/ui/pages/User/delivery_cart.dart                       commerce
+lib/ui/pages/User/orders.dart                              commerce
+lib/ui/pages/User/orders_data.dart                         commerce
+lib/ui/pages/User/orders_sections.dart                     commerce
+lib/ui/pages/User/web/account_desktop_data.dart            commerce
+lib/ui/pages/User/web/account_desktop_orders.dart          commerce
+lib/Widgets/order_status_button.dart                       commerce
+lib/Widgets/Froms/check_from.dart                          commerce
+lib/providers/cart_checkout_provider.dart                  commerce
+lib/providers/checkout_state.dart                          commerce
+lib/providers/delivery_fee.dart                            commerce
+lib/providers/delivery_provider.dart                       commerce
+lib/providers/direct_checkout_provider.dart                commerce
+lib/providers/order.dart                                   commerce
+lib/providers/order_cart_provider.dart                     commerce
+lib/services/geocoding/                                    commerce
+lib/services/supabase/database/repositories/cart_repository.dart commerce
+lib/services/supabase/database/repositories/order_repository.dart commerce
+lib/Models/checkout_form_state.dart                        commerce
+lib/Models/delivery_model.dart                             commerce
+lib/Models/order.dart                                      commerce
+
+# ── accounts — sign-in, onboarding, roles, You, settings, favourites ───────
+lib/ui/auth/                                               accounts
+lib/ui/pages/User/                                         accounts
+lib/ui/pages/more.dart                                     accounts
+lib/ui/Notification/favorite_heart_button.dart             accounts
+lib/ui/Notification/more_screen_state.dart                 accounts
+lib/features/customers/                                    accounts
+lib/features/onboarding/                                   accounts
+lib/features/roles/                                        accounts
+lib/features/stores/                                       accounts
+lib/Data/firestore_service.dart                            accounts
+lib/Widgets/Froms/sign_in_page.dart                        accounts
+lib/Widgets/Froms/user_profile_form.dart                   accounts
+lib/helpers/auth_guards.dart                               accounts
+lib/helpers/web_google_signin.dart                         accounts
+lib/providers/auth_provider.dart                           accounts
+lib/providers/auth_user_state.dart                         accounts
+lib/providers/onboarding_providers.dart                    accounts
+lib/providers/supabase_auth_providers.dart                 accounts
+lib/providers/unified_favorites_provider.dart              accounts
+lib/providers/user_data_provider.dart                      accounts
+lib/providers/user_provider.dart                           accounts
+lib/services/supabase/auth/                                accounts
+lib/services/supabase/database/repositories/customer_repository.dart accounts
+lib/services/supabase/database/repositories/favorite_repository.dart accounts
+lib/services/supabase/database/repositories/user_repository.dart accounts
+lib/Models/auth_user.dart                                  accounts
+lib/Models/customer.dart                                   accounts
+lib/Models/favorite_model.dart                             accounts
+lib/Models/favorite_store_model.dart                       accounts
+lib/Models/user.dart                                       accounts
+
+# ── messaging — chat and notifications ─────────────────────────────────────
+lib/ui/Notification/                                       messaging
+lib/ui/pages/chat_list.dart                                messaging
+lib/ui/pages/chat_screen.dart                              messaging
+lib/ui/pages/chat_sections.dart                            messaging
+lib/ui/pages/notifications_page.dart                       messaging
+lib/ui/pages/notification_test_page.dart                   messaging
+lib/Data/local_notification_service.dart                   messaging
+lib/Data/notification_service.dart                         messaging
+lib/Data/notification_triggers.dart                        messaging
+lib/helpers/notification_permissions.dart                  messaging
+lib/providers/messages_pro.dart                            messaging
+lib/providers/notification_provider.dart                   messaging
+lib/services/supabase/database/repositories/message_repository.dart messaging
+lib/services/supabase/database/repositories/notification_repository.dart messaging
+lib/Models/fcm.dart                                        messaging
+lib/Models/messages_model.dart                             messaging
+lib/Models/notification_model.dart                         messaging
+test/models/notification_model_test.dart                   messaging
+
+# ── pos — the café suite: tables, QR menu, wall display, café analytics ────
+lib/systems/                                               pos
+lib/services/supabase/database/repositories/analytics_repository.dart pos
+lib/services/supabase/database/repositories/menu_repository.dart pos
+lib/services/supabase/database/repositories/table_repository.dart pos
+lib/Models/cart_item_model.dart                            pos
+lib/Models/menu_item_model.dart                            pos
+lib/Models/table_model.dart                                pos
+lib/Models/table_order_model.dart                          pos

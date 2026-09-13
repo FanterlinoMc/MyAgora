@@ -1,0 +1,254 @@
+# Team `platform` — Platform & Release
+> Agent `eng-platform` · report `docs/engineering/reports/platform.md` · files: `bash tool/check_team_ownership.sh platform` (90 files, 12,134 lines) + android/ ios/ web/ firebase.json pubspec.yaml
+> Last verified against the code: 2026-09-14 at commit b77120a8. Three owned files had uncommitted changes: `lib/helpers/media_uploader.dart` (localised "Compressing video..." label), `android/app/build.gradle.kts` (optional-keystore signing) and `android/gradle.properties` (adds `android.builtInKotlin=false`). So the debug-key fallback CLAUDE.md describes is in the working tree, not in a commit.
+
+> **Ownership changes 2026-09-14** (lead's OWNERS review; the file count above predates them, run the checker for today's):
+> - **Gained:**
+>   - `lib/ui/Notification/commerce_ui.dart` and `lib/helpers/change_notifiiers.dart`, from commerce
+>   - `lib/ui/pages/explore/category_theme.dart` and `lib/ui/pages/explore/web/ranked_desktop_kit.dart`, from discovery
+>   - `lib/helpers/firestore_utils.dart`, from storefront
+>   - `lib/ui/Notification/global_event_overlay.dart`, from messaging
+>   - the unassigned tests `test/widget_test.dart` and `test/core/utils/product_category_display_test.dart`
+>
+>   Their descriptions are in the previous owners' maps. Fold them into this map the next time a task touches them.
+> - **Lost:**
+>   - `lib/Data/firestore_service.dart`, to accounts
+>   - `lib/services/network_handling_service.dart`, `lib/services/user_interaction_service.dart` and `lib/helpers/mobile_network_helper.dart`, to feed
+>   - `lib/core/constants/store_categories.dart` and `lib/core/utils/store_type_resolver.dart`, to merchant
+> - **Deferred until the code is split:** `lib/helpers/streams_providers.dart`, whose domain providers belong to storefront, commerce, messaging, discovery and merchant.
+
+> **Fix pass 2026-09-14** (details in `reports/platform.md`; the body below predates it, and line numbers may have shifted):
+> - Fixed: Search's 5000 EGP cap (`kDiscoveryPriceFullRange`, `discoveryMaxPriceFor` in `streams_providers.dart`); `discoveryProductsStreamProvider` now surfaces errors; `messageList` reads names from `public_profiles` (fallback `users`), and messaging refreshes it with `ref.invalidate(messageList)` after marking read; web icons and the canonical/share URLs (`https://myagoraz.com/`); `MediaUploader` no longer writes cache keys on a timer or asks for storage permission, and its messages are localised.
+> - Still open: resize on upload; releasing `_webMemoryCache`; `og:image` files that do not exist.
+
+## Mission
+Own the foundation every screen stands on: generic widgets (`lib/Widgets/` minus carve-outs), generic helpers (`lib/helpers/` minus carve-outs), deep links, categories, `AppConfig`, the app-wide providers and the event bus. Also own the legacy Firebase layer and the internal admin dashboard, which are mostly dead, and the release path: `web/`, `android/`, `ios/`, `firebase.json`, `pubspec.yaml`, and the web and APK build and deploy procedures. We never add or remove a package without CTO approval (README rule 4), and deletions of dead files are the lead's call.
+
+## App startup (shared, held by the lead: `lib/main.dart`)
+1. `:41-73` FCM background handler (top-level, `@pragma('vm:entry-point')`): `FirebaseService.initialize()`, then `LocalNotificationService` (messaging).
+2. `:78` everything runs in one `runZonedGuarded` zone (web zone-mismatch guard). `:81` binding, `:82` `FirebaseMessaging.onBackgroundMessage`, `:85` `setPathUrlStrategy()`, `:88` status bar style.
+3. `:96` `ErrorHandler.initialize()`: `FlutterError.onError`, plus `PlatformDispatcher.onError` that logs and returns `true` (error_handler.dart:37-44).
+4. `:101-108` `SupabaseClientManager.initialize` is awaited, and failure is only logged.
+5. `:111-119` in parallel, with `eagerError: false`: `FirebaseService.initialize()`, `MobileNetworkHelper().initialize()` (30 s google.com probe, native only), `NetworkHandlingService().initialize()`, `LocalNotificationService().initialize()`.
+6. `:125` `runApp(KeyboardVisibilityProvider(ProviderScope(MyApp)))`. `:131-145` on web, `LocalNotificationService().initialize()` is called again 500 ms after the first frame (idempotence not checked).
+7. `MyApp` post-frame, `:183-201`: realtime bridge (backend); dev-only top-ranks writer, skipped on web; microtasks for `cacheState.loadRouteSates`, notification center and bridges, `initializeRankingsProvider`, `deepLinkServiceProvider`.
+8. `build`: `languageProvider` `:214`, `themeProvider` `:215`, font family per locale `:244`/`:350`, `routerProvider` `:459`, locales en/ar `:466`, `ResponsiveBreakpoints` 450/800/1920 `:477-485` (not the 900 breakpoint screens use), offline banner from feed's `video_providers.isOnlineProvider` `:488`, schema banner `:513-543`, `GlobalEventOverlay` `:545`.
+9. Shells: `router.dart:655-664` picks `MyTab`/`NaviBar` by `AgoraTokens.isWeb(context)`. Both are `IndexedStack` + `TickerMode` (`navigation_bar.dart:92,105`, `tab.dart:125,135`).
+
+Other shared files, read-only for us: `design_tokens.dart` (AgoraTokens), `app_localizations.dart`, `repository_providers.dart` (imported by our `streams_providers.dart:14`).
+
+## Building blocks other teams use
+Fan-in is resolved by path from every `import`/`export`/conditional directive in 453 Dart files. "ext" counts importers outside platform, and "live" drops importers unreachable from `main.dart`.
+
+| file: API | does | ext / live | by team (ext) |
+|---|---|---|---|
+| `helpers/localization_helper.dart`: `WidgetRef.l()`, `.lf()`, `.isArabic`, `.localizedStyle()`, `.eyebrow()`; `LocalizationHelper` | locale-aware strings; Arabic type via `AgoraTokens.arabic` | 120 / 105 | storefront 25, merchant 20, commerce 15, accounts 13, messaging 12, pos 10, discovery 8, feed 8, ranking 7, shared 2 |
+| `helpers/app_logger.dart`: `AppLogger.debug/info/warning/error/wtf` | `logger` wrapper, debug-only `debug` | 71 / 63 | feed 18, accounts 9, commerce 9, messaging 7, ranking 7, merchant 6, backend 5, storefront 5, pos 3, shared 2 |
+| `helpers/streams_providers.dart`: ~70 providers (`getUserOrders`, `getStoreOrders`, `getProductDetail`, `getStorePostsFamily`, `resolvedProfileStoreProvider`, `discovery*Provider`, `selectedCategoryProvider`, `authStateStraem`...) | legacy domain providers over repositories | 59 / 50 | storefront 20, commerce 10, messaging 7, discovery 6, merchant 6, accounts 5, feed 2, shared 2, ranking 1 |
+| `helpers/media_url_resolver.dart`: `resolveMediaUrl(value, bucketCandidates:)`, bucket lists | storage path or URL to public URL | 25 / 22 | accounts 6, commerce 6, storefront 5, discovery 3, feed 2, messaging 1, pos 1, ranking 1 |
+| `Widgets/text_styles.dart`: `appBarColor`, `primaryColor`, `bodyLarge`... , `getLocalizedStyle` | pre-redesign colours and type | 15 / 10 | storefront 6, merchant 4, commerce 2, accounts 1, discovery 1, shared 1 (main) |
+| `providers/language_provider.dart`: `languageProvider`, `currentLanguageProvider` | app locale, persisted in SharedPreferences `selected_language` | 14 / 14 | accounts 5, merchant 5, shared 2, feed 1, pos 1 |
+| `config/app_config.dart`: `AppConfig.showMonthlyRankMovement` (18 reads), `enableTopRanksWriter`, `enableRankingDebugLabels`, `appName` | flags | 12 / 11 | merchant 3, storefront 3, discovery 2, shared 2, feed 1, ranking 1 |
+| `Widgets/adaptive_appbar.dart`: `AdaptiveAppBar`, `AdaptiveSliverAppBar` | app bar | 11 / 11 | pos 5, accounts 2, commerce 2, merchant 1, ranking 1 |
+| `services/event_bus/app_event_bus.dart`: `EventBus.emit/on<T>()`, `eventBusProvider`, 13 event classes | in-process bus fed by the realtime bridge | 11 / 11 | ranking 4, merchant 2, messaging 2, backend 1, feed 1, shared 1 |
+| `helpers/snackbar_helper.dart`: `SnackBarHelper.show/success/error/info/warning` | themed snackbar with haptics | 10 / 10 | merchant 4, commerce 3, accounts 1, feed 1, pos 1 |
+| `helpers/error_mapper.dart`: `ErrorMapper.mapFirebaseException`, `isRecoverable`, `getSuggestedAction` | exception to English message (Postgrest, Supabase auth, Firebase) | 10 / 8 | storefront 4, discovery 3, accounts 2, merchant 1 |
+| `Widgets/state_builders.dart`: `AsyncValueBuilder`, `AsyncValueSliverBuilder`, `DefaultErrorWidget`, `ErrorRetryWidget`, `EmptyState`, `LoadingShimmer`, `CardShimmer` | AsyncValue plumbing | 11 / 8 | storefront 5, discovery 3, accounts 1, commerce 1, merchant 1 |
+| `Widgets/empty_states.dart`: `EmptyStates.emptyCart/noOrders*/noProducts/noSearchResults/noFeedPosts/feedLoadFailed/noStores/genericEmpty`, `EmptyState` | canned empty screens | 11 / 8 | storefront 8, accounts 1, feed 1, merchant 1 |
+| `Widgets/card.dart`: `CloudCard` | tappable card | 11 / 7 | storefront 3, commerce 2, merchant 2, accounts 1, feed 1, messaging 1, pos 1 |
+| `compat/firestore_adapter.dart`: `FirebaseFirestore` shim, `QuerySnapshot`, `Timestamp`, `toQuerySnapshotAdapter` | Firestore-shaped API over Supabase | 8 / 5 | accounts 3, ranking 2, commerce 1, feed 1, storefront 1 |
+| `helpers/text_normalizer.dart`: `TextNormalizer.toTitleCase/normalizeFor*` | category text casing | 5 / 4 | merchant 2, commerce 1, discovery 1, feed 1 |
+| `helpers/media_uploader.dart`: `MediaUploader` widget; `MediaUploaderHelper.uploadToSupabaseStorage`, `deleteFromSupabaseStorage`, `clearCache` | pick, cache, upload media | 4 / 4 | merchant 3, feed 1 |
+| `helpers/remote_image_decode.dart`: `coverDecodeWidth`, `remoteImageWebRender` | decode photos at box size | 4 / 4 | accounts 1 (you_page), commerce 1 (`AdaptiveRemoteImage`), discovery 1 (`StorefrontFrontage`, `StoreLogoMark`), feed 1 (enhanced_feed) |
+| `core/utils/store_type_resolver.dart`: `resolveProductType`, `ProductType` | category to delivery/in-store | 5 / 4 | merchant 4, storefront 1 |
+| `Data/firestore_service.dart`: `FirestoreService.changeUser`, `updateUserProfile`, `toggleStore` | Supabase-backed legacy facade | 4 / 3 | accounts 4 |
+| `Widgets/shimmer_loading.dart`: `ThemedShimmer`, `Shimmer*` | skeletons | 5 / 3 | storefront 3, commerce 1, feed 1 |
+| `Widgets/button.dart`: `CloudButton` | stateful button | 5 / 3 | merchant 2, accounts 1, commerce 1, storefront 1 |
+| `core/deep_links/.../deep_link_service.dart`: `deepLinkServiceProvider`, `generateProductLink/StoreLink/TableLink` | inbound parse/route; outbound URLs | 3 / 3 | storefront 2, shared 1 |
+| `services/network_handling_service.dart`: `NetworkHandlingService`, `isOnlineProvider`, `AdaptiveVideoQuality` | connectivity + video pause/resume | 4 / 3 | feed 3, shared 1 |
+| Smaller: `providers/validator_provider.dart` (commerce 1, merchant 3), `providers/theme_provider.dart` (accounts 2, main), `services/user_interaction_service.dart` (feed 2, main), `helpers/error_handler.dart` (accounts 2, main), `Widgets/coming_soon.dart` (accounts 1, storefront 2), `core/constants/store_categories.dart` (merchant 2), `Widgets/spacing.dart` (commerce 1, feed 1), `helpers/mobile_network_helper.dart` (feed 1, main), `core/utils/product_category_display.dart` (storefront 3), `Widgets/text_filed.dart` (merchant 1), `Widgets/guidance_bar.dart` (accounts 1), `providers/cache_provider.dart` and `providers/deep_link.dart` (commerce `change_notifiiers.dart` only), `helpers/privacy_policy.dart` (router), `providers/system_provider.dart`, `scroll_behavior.dart`, `services/firebase_service.dart` (main only). |
+
+## Map of the code
+- **Widgets:**
+  - Live: `adaptive_appbar`, `button`, `card`, `coming_soon` (also `Exption`, `PostOption`, `ClowdSliverAppBar`), `empty_states`, `guidance_bar`, `shimmer_loading`, `spacing` (`AppSpacing`, `AppRadius`, `AppIconSize`, `AppDuration`, `AppCurves`), `state_builders`, `text_filed` (`MyTextfiled`), `text_styles`.
+  - Dead: `grid_delegate`, `modern_background`, `responsive_grid`, `size_box`.
+- **Helpers, live:** `app_logger`, `error_handler`, `error_mapper`, `error_action_mapper` (used by `state_builders`), `localization_helper`, `media_uploader`, `media_url_resolver`, `mobile_network_helper`, `privacy_policy` (`/Privacy`, HTML widget), `remote_image_decode`, `snackbar_helper`, `streams_providers`, `text_normalizer`.
+- **Helpers, dead:** `async_error_handler`, `firestore_result`, `global_utils`, `network_status` (+ `_stub`, `_web`), `responsive` (`ResponsiveHelper`), `responive` (size constants), `web_image_uploader`.
+- **Providers:**
+  - Live: `language_provider`, `theme_provider` (SharedPreferences `theme_mode`), `system_provider` (`supabaseSchemaReadyProvider`), `cache_provider` (`CacheProvider` route/filter bag, SharedPreferences via cache_manager), `deep_link` (`ClowdLink` legacy share-link adapter), `validator_provider` (`ValidatorProvider` form state).
+  - Dead: `error_state_provider`, `features_provider` (favourites, notifications, chat, tables, likes, leaderboard: all superseded), `navigation_state_provider`.
+- **Services:** `event_bus/app_event_bus`, `firebase_service` (idempotent `Firebase.initializeApp`), `network_handling_service`, `user_interaction_service` (web autoplay gate, marked from `main.dart:224-229`), `logger_service` (dead duplicate `AppLogger`).
+- **Deep links** (`lib/core/deep_links/`):
+  - `domain/models/deep_link.dart`: product / profile / store / table / unsupported.
+  - `application/deep_link_parser.dart`: `/product/:id`, `/p/:id`, `/profile/:id`, `/store/:id`, `/table/:id?storeId`, `/cloudehub/menu?storeId&tableId&qr`, legacy `?ProductId&docsId`. Auth callbacks are passed through.
+  - `application/providers/deep_link_service.dart`: repository selector `:17-47`, handler `:84-116`, URL generators on `https://myagoraz.com` `:118-146`.
+  - `application/providers/link_router_provider.dart`: `clowdGo`/`clowdReplace`. The table branch primes pos's `currentTableProvider`/`currentStoreProvider`.
+  - `data/`: `web_deep_link_repository` conditional export to `_browser` (`dart:html` popstate) or `_stub`; `mobile_deep_link_repository` (inbound null/empty, outbound `url_launcher`); `mobile_deep_link_repository_app_links` (stub); `use_app_links.dart` `useAppLinks = false`.
+- **Categories:** `core/constants/store_categories.dart` (`deliverableCategories`, `inStoreCategories`), `core/utils/store_type_resolver.dart`, `core/utils/product_category_display.dart`.
+- **Config:** `config/app_config.dart`, `firebase_options.dart` (FlutterFire generated, web/android/ios/macos/windows), `scroll_behavior.dart` (mouse drag).
+- **Legacy Firebase:** `Data/firestore_service.dart`, `compat/*` (4), `core/providers/firebase_providers.dart`, `helpers/firestore_result.dart`, `web_image_uploader.dart`.
+- **Admin** (`lib/admin/`, 12 files, all unreachable): `pages/admin_dashboard_page.dart` (Overview/Orders/Users rail), `data/firestore_stats_repository.dart` (real Firestore), `providers/*` (Firebase auth + `admins` collection check), `widgets/*` (fl_chart, csv/pdf/printing export), `app_theme.dart`.
+- **Sharing** (`lib/features/sharing/`, unreachable): `qr_code_service.dart` (qr_flutter + share_plus), `share_button.dart`, `qr_scanner_screen.dart` (all commented out; `mobile_scanner` is not in pubspec).
+- **Other:** `ui/Notification/language_selector.dart` (`LanguageSelector`, `LanguageToggleButton`) is dead.
+
+## Legacy Firebase
+Packages (pubspec.lock): firebase_core 4.5.0 (web 3.5.0), firebase_auth 6.2.0, cloud_firestore 6.1.3, firebase_storage 13.1.0, firebase_messaging 16.1.2, cloud_functions 6.0.7.
+- **firebase_core:** live. `FirebaseService.initialize()` at `main.dart:113` and in the FCM background handler.
+- **firebase_messaging:** live, and the only real Firebase product in use. Imported by `main.dart:3,82` and messaging's `providers/notification_provider.dart:1419-1438`. `helpers/notification_permissions.dart` is unreachable.
+- **cloud_firestore:** 6 live importers, but every live use is a type, never a query: `DocumentSnapshot` (feed `video_prefetch_service.dart`, storefront `firestore_utils.dart`), `Timestamp` (pos `systems/models.dart`, ranking `Models/review.dart`), `FirebaseException` (ours `error_mapper.dart:1,883`; storefront `product_row.dart`). Every file that calls `FirebaseFirestore.instance` is unreachable (admin, `firebase_providers.dart`, `user_data_provider.dart`, `top_ranks_writer.dart`, `discover_top_ranks_provider.dart`, `top_stores_repository.dart`).
+- **firebase_auth:** live only as types and a dead fallback. `error_mapper.dart:2,887` checks the type, and pos reads `FirebaseAuth.instance.currentUser` after Supabase at `systems/In_store_cart.dart:103,107` and `systems/optimize_widgets.dart:231-233`. Nothing signs into Firebase, so that fallback is always null.
+- **firebase_storage:** live in feed's `cdn_integration_service.dart:19`, `video_cache_service.dart:77` and `video_prefetch_service.dart:89` (`refFromURL`). In our lane only `MediaUploaderHelper.uploadToFirebaseStorage` (`media_uploader.dart:752-810`) uses it, and that method has no caller. Every real upload goes to Supabase (`:812-856`).
+- **cloud_functions:** no importer anywhere in `lib/`.
+- **The `compat/` shims are not the packages.** `firestore_adapter.dart` is live and runs `Supabase.from(table).select()` (`:92-117`) or `.insert()` (`:123-131`), mapping `User`/`ChangeUser` to `users` and `Stores` to `stores`. The auth, core and storage adapters are dead.
+- **`Data/firestore_service.dart`** is not Firebase at all: it is a Supabase facade for role change and profile update (metadata merge `:174-199`). Its review, cart and favourite methods are no-op stubs (`:67-77`, `:109-141`).
+- **Web page:** `web/index.html:112-117` hand-loads six Firebase JS SDK 9.23.0 compat scripts and calls `firebase.initializeApp` itself (`:125-136`). See Known issues 3.
+
+## Release
+**Toolchain.** Flutter 3.44.6 stable, Dart 3.12.2 (`C:\src\flutter\bin\cache\flutter.version.json`). The repo pins neither: `pubspec.yaml:21` allows `sdk >=3.0.0 <4.0.0`, and `.metadata` records only the create revision. App version `1.0.0+1` (`pubspec.yaml:18`). `analysis_options.yaml:13-27` silences unused_*, deprecated_member_use and use_build_context_synchronously.
+
+**Web build and deploy** (runbook detail in CLAUDE.md, Environment gotchas):
+1. Close idle agent sessions; dart2js dies silently under memory pressure.
+2. `flutter build web --release`, detached with `Start-Process` (10-22 min). Watch `build/web/main.dart.js` mtime and dart CPU for a stall.
+3. `firebase deploy --only hosting --project myagoraz`. `.firebaserc` has default `myagoraz`. `--only hosting` is required: `firebase.json:27-29` declares `functions` with source `functions`, and no `functions/` directory exists.
+4. Verify: the live `main.dart.js` byte count and SHA-256 must match local. Re-check after a few seconds, because the CDN briefly serves the old release.
+   - 2026-09-14 probe: `https://myagoraz.web.app/main.dart.js` and `https://myagoraz.com/main.dart.js` both answer 6,651,364 bytes, matching local `build/web/main.dart.js`, with `Cache-Control: no-cache`.
+
+**Web config facts.**
+- `firebase.json`:
+  - `:3` public `build/web`
+  - `:6` ignores `**/.*`, so a `.well-known/` folder would not deploy
+  - `:9-14` rewrites `**` to `/index.html`, so a missing asset answers 200 text/html
+  - `:15-25` `no-cache` on every path
+- `web/index.html`:
+  - `:12` `<html lang="ar" dir="ltr">` must stay ltr (CLAUDE.md)
+  - `:106` Maps JS with the web key, loaded synchronously
+  - `:126` the same key as the Firebase `apiKey`
+  - `:139` `flutter_bootstrap.js`
+- Renderer: nothing in the repo pins one. The last build's `build/web/flutter_bootstrap.js` records `"renderer":"canvaskit"` and `"compileTarget":"dart2js"`.
+- `web/manifest.json`: standalone, portrait, colours `#66b6d2`.
+
+**Android APK.** `flutter build apk --release`, detached. Never build it while a web build is running (memory).
+- **Plugins** (`android/settings.gradle.kts`): AGP 8.9.1 `:21`, google-services 4.4.0 `:23`, Kotlin 2.1.10 `:26`.
+- **Gradle:** 8.11.1 (`gradle/wrapper/gradle-wrapper.properties:3`). `gradle.properties:1` sets `-Xmx4G`; also jetifier on, R8 on, `android.newDsl=false`, `android.builtInKotlin=false` (uncommitted).
+- **JDK:** Microsoft OpenJDK 21, set in `%APPDATA%\.flutter_settings` (`jdk-dir`, verified). Android Studio's bundled Java 25 cannot run Gradle 8.11.1 (CLAUDE.md).
+- **`app/build.gradle.kts`:**
+  - namespace and applicationId `com.believers.myagoraz` (`:28,45`)
+  - Java 11 target with desugaring (`:32-40`, `:115`)
+  - `compileSdk`, `minSdk`, `targetSdk` and version all inherited from `flutter.*` (`:29,46-49`), which Flutter 3.44.6 sets to 36/24/36 (`FlutterExtension.kt:23,26,34`)
+  - `MAPS_API_KEY` from `local.properties` or the environment (`:53-59`). `local.properties` has none, so Android map tiles will not draw.
+- **Signing:** `android/key.properties` does not exist. The uncommitted `:61-83` signs release with the debug key when it is absent: sideloadable, not uploadable to Play.
+- **Shrinking and ABIs:** R8 minify and resource shrink on (`:85-91`, `proguard-rules.pro` keeps Firebase). `packaging.jniLibs` (`:97-106`) keeps arm64-v8a and excludes armeabi-v7a, x86 and x86_64, so no 32-bit phones and no x86_64 emulator.
+- **Manifest** (`AndroidManifest.xml`):
+  - background location `:5` and untyped `FOREGROUND_SERVICE` `:12`
+  - `flutter_deeplinking_enabled` `:48`
+  - App Links `https://myagoraz.com` with autoVerify `:51-56`
+  - `myagoraz.page.link` `:59-64`
+  - custom scheme `com.believers.myagoraz` `:66-72`, OAuth `auth-callback` `:74-80`
+  - uCrop activity; FCM service and channel `high_importance_channel`
+
+**iOS.** Never built from this checkout: there is no `ios/Podfile`. Bundle id `com.believers.myagoraz` (`project.pbxproj:300`). `IPHONEOS_DEPLOYMENT_TARGET = 11.0` (`project.pbxproj:277,355,404`) and `Flutter/AppFrameworkInfo.plist` MinimumOSVersion 11.0. `Runner.entitlements:7` `applinks:myagoraz.com`; URL scheme at `Info.plist:57-59`; `GoogleService-Info.plist` present.
+
+## Contracts
+### We depend on
+- **shared:** `design_tokens.dart` (`localization_helper.dart:4`), `app_localizations.dart` (widgets, error handler, uploader), `router.dart` (`clowdGo`/`clowdReplace`/`productLocation`/`profileLocation` in `link_router_provider.dart:5`), `repository_providers.dart` (`streams_providers.dart:14`).
+- **backend:** `SupabaseClientManager` (uploader, `firestore_service`, `global_utils`, `system_provider`, `firestore_adapter`), `SupabaseStorageService.uploadProfileImage` (`firestore_service.dart:162`), `auth_redirect_config.dart` from accounts (`deep_link_parser.dart:1`).
+- **Upward dependencies of a "generic" file.** `streams_providers.dart` imports commerce `providers/cart_checkout_provider.dart` and `helpers/change_notifiiers.dart` (`:7,:19`), merchant `providers/store_porvider.dart` (`:8`), accounts `providers/auth_provider.dart` (`:16`), and storefront/feed models (`:9-11`). `link_router_provider.dart:6` imports pos `systems/providers.dart`. `Data/firestore_service.dart:3-13` imports accounts and feed repositories.
+- **Packages:** logger, shared_preferences, cache_manager, connectivity_plus, http, file_picker, image_cropper, video_compress, permission_handler, path_provider, cached_network_image_platform_interface, url_launcher, flutter_widget_from_html_core, shimmer, go_router, flutter_riverpod.
+- **CTO:** keys (Maps on Android, Geocoding on web), release keystore, Firebase project `myagoraz`, domain DNS.
+
+### Others depend on us (changing these needs a note in the report)
+- Every signature in the fan-in table, above all `WidgetRef.l/localizedStyle`, `AppLogger`, `resolveMediaUrl`, and the provider names in `streams_providers.dart`.
+- `AppConfig.showMonthlyRankMovement` must stay `false` (founder decision M-15; 18 reads across discovery, storefront, merchant, ranking).
+- **Event classes and their positional fields** (`app_event_bus.dart:14-124`): emitted by backend's realtime bridge, consumed by ranking, merchant, feed, messaging and `streams_providers`.
+- **Storage object layout** written through `MediaUploaderHelper` (backend asked for this):
+  - `store-images`: `stores/<storeId>/store_image.<ext>`, `upsert: true` (`add_business_from.dart:452-455,632-637`)
+  - `post-media`: `<storeId>/<postId>/<epochms>_<name>` (`post_from.dart:368-374`)
+  - `product-images`: no prefix. `objectPath` is never passed, so the key is `<epochms>_<name>` at the bucket root (`edit_product_fileds.dart:1420-1423`, `product.dart:757-760`)
+  - `profile-images`: `<userId>/<file>`, via backend's `storage_service.dart:33`
+  - Keys go through `_sanitizeFileName` (`media_uploader.dart:739-742`). Public URLs come from `getPublicUrl`.
+- `MediaUploader` callback contract: `onMediaSelected(localPath, fileName, isVideo)`; on web `localPath` is a `mem_media_*` key into `_webMemoryCache`; `onCleared` (`:29-39`).
+- **Deep link URL shapes** (parser and generators). QR codes printed for tables encode `/cloudehub/menu?...` or `/table/:id?storeId`, and changing either breaks printed codes.
+- Hosting behaviour: the `no-cache` header and SPA rewrite (`firebase.json`), and `dir="ltr"` (`index.html:12`).
+- The `LanguageProvider` SharedPreferences key `selected_language` and `theme_mode`.
+
+## Rules and traps
+1. **Always `firebase deploy --only hosting`.** A bare deploy trips over the missing `functions/` (`firebase.json:27-29`).
+2. **A missing web asset is a silent 200.** The SPA rewrite (`firebase.json:9-14`) serves `index.html` for any bad path. Probe asset URLs for `content-type`, not status.
+3. **`web/index.html:12` stays `dir="ltr"`,** in Arabic too. RTL double-shifts platform views (CLAUDE.md).
+4. **Remote photos:** `memCacheWidth` alone does nothing on web. Pair `coverDecodeWidth` with `imageRenderMethodForWeb: remoteImageWebRender` (`remote_image_decode.dart:35-36,53-63`). Feed's `media_display_widget.dart:125` still sets only `memCacheWidth: 800`.
+5. **`MediaUploader` never resizes.** On web it neither crops nor resizes (`media_uploader.dart:292-322`). On mobile it crops at JPEG quality 80 with no max size (`:373-386`). `flutter_image_compress` is already in `pubspec.yaml:83` with no importer.
+6. **Class-name clashes; resolve by path:**
+   - `EmptyState` at `empty_states.dart:698` and `state_builders.dart:281`. Four live files import both (`user_profile.dart`, `product_row.dart`, `profile_feed.dart`, `profile_page.dart`), so writing `EmptyState(` there is an ambiguous-import error. Use `EmptyStates.*` or `hide`.
+   - `AppLogger` at `helpers/app_logger.dart:4` (`info/warning/...`) and dead `services/logger_service.dart:3` (`d/i/w/e`).
+   - `isOnlineProvider` at `network_handling_service.dart:422` and feed's `video_optimization_providers.dart:108`; `main.dart:488` uses the latter.
+   - `SupabaseUserCompat` at `streams_providers.dart:42` and `compat/firebase_auth_adapter.dart:19`.
+   - Basenames: `helpers/responsive.dart` (0 importers) and `helpers/responive.dart` (1, unreachable). A grep for "responsive" hits `responsive_framework`, not these.
+7. **`compat/firestore_adapter.dart` shadows real Firebase names** (`FirebaseFirestore`, `FirebaseException`, `Timestamp`, `QuerySnapshot`). A file importing it and `cloud_firestore` gets ambiguous names. `orderBy` and `limit` are silently ignored (`:86-90`), so every call is an unbounded select.
+8. **Android SDK levels float with Flutter** (`build.gradle.kts:29,46-47`): a Flutter upgrade changes min/target/compile SDK with no diff here.
+9. **Uploads only go to Supabase.** Do not call `uploadToFirebaseStorage` (`media_uploader.dart:752`): nothing is signed into Firebase, and the bucket is not the app's.
+10. **`dart:html`** in `web_deep_link_repository_browser.dart:2` (live) and `network_status_web.dart` (dead) blocks a future `--wasm` build.
+11. **`ErrorHandler.initialize` swallows uncaught platform errors in release** (`error_handler.dart:37-44` returns `true`). There is no crash reporting, and `AppConfig.enableCrashlytics` (`app_config.dart:24`) has no reader.
+12. **Locale and theme start at defaults** (`language_provider.dart:10` 'en', `theme_provider.dart:8` system) and switch after SharedPreferences loads. An Arabic user's first frame can be English.
+13. **`app_config.dart:34-37` and `:58-61` comments are stale:** CLAUDE.md records server-side `refresh_top_ranks` and a daily snapshot cron. Trust CLAUDE.md, and fix the comments when the file is next touched.
+14. **Deep links on native do not go through our service.** `MobileDeepLinkRepository` returns null and an empty stream (`mobile_deep_link_repository.dart:19-30`, `useAppLinks = false` at `use_app_links.dart:7`). Inbound Android links reach GoRouter through `flutter_deeplinking_enabled` (`AndroidManifest.xml:48`). `app_links` 6.4.1 is in `pubspec.lock` only transitively.
+
+## Dead code
+**Zero importers, by path (21):**
+- `Widgets/`: `modern_background.dart`, `responsive_grid.dart`, `size_box.dart`
+- `admin/`: `app_theme.dart`, `pages/admin_dashboard_page.dart`, `providers/auth_admin_provider.dart`, `widgets/line_chart_widget.dart`
+- `compat/`: `firebase_auth_adapter.dart`, `firebase_core_adapter.dart`, `firebase_storage_adapter.dart`
+- `features/sharing/`: `presentation/screens/qr_scanner_screen.dart`, `presentation/widgets/share_button.dart`
+- `helpers/`: `firestore_result.dart`, `global_utils.dart`, `network_status.dart`, `responsive.dart`, `web_image_uploader.dart`
+- `providers/`: `error_state_provider.dart`, `features_provider.dart`, `navigation_state_provider.dart`
+- `ui/Notification/language_selector.dart`
+
+**Imported, but no path from `main.dart` (16):**
+- `Widgets/grid_delegate.dart` (only `StoerViews/stores.dart`)
+- the other 8 `admin/` files (`data/firestore_stats_repository`, `providers/date_filter`, `order_stats`, `user_stats`, `widgets/bar_chart`, `export_buttons`, `kpi_card`, `time_filter_bar`), imported only by each other. No route in `router.dart` opens `AdminDashboardPage`, so all 12 admin files are unreachable, and `fl_chart`, `csv`, `pdf` and `printing` have no other importer. That matches CLAUDE.md's "fl_chart is now imported by no reachable screen".
+- `core/providers/firebase_providers.dart` (storefront `product_repository_provider.dart`, unreachable)
+- `features/sharing/application/qr_code_service.dart` (`share_button`)
+- `helpers/async_error_handler.dart` (two unreachable feed video files)
+- `helpers/network_status_stub.dart`, `network_status_web.dart`
+- `helpers/responive.dart` (`profile/info_cloumn.dart`, unreachable)
+- `services/logger_service.dart` (`services/top_ranks_writer.dart`, unreachable)
+
+**Dead members in live files:**
+- `media_uploader.dart`: `uploadToFirebaseStorage` `:752-810`, `_pickAndCacheVideo` `:690-725`, `_aggressiveCleanup` `:461-505`, `_extractTimestampFromKey` `:508-519`. The widget fields `storageFolder` and `updateUpload` are never read.
+- `AppConfig`: 19 of 25 members have no reader (`baseUrl` points at non-existent `api.myagoraz.com`, `:14-20`).
+- `streams_providers.dart`: 20 providers with no reference outside the file (grep -w): `storeProvider`, `getUserInfo`, `getchangeUser`, `getProductSuggtion`, `getStoreView`, `storeSearchProvider`, `storeMapFiltered`, `nearbyStoresMapProvider`, `storeMapFilteredLegacy`, `productRowView`, `storeOrdersForStoreProvider`, `getCategroise`, `getUserPostView`, `getMessages`, `reviewstream`, `getCheckOut`, `getLikes`, `offersForMyStoreProvider`, `offersByProductProvider`, `getRandomProduct`.
+- `cache_provider.dart:46-47`: `lat`/`lng` getters assign and return a hard-coded Cairo point, and no reader was found.
+
+**Pubspec entries with no `package:` import in `lib/` (19):** cloud_functions, sign_in_button, flutter_image_compress, provider, bottom_navy_bar, font_awesome_flutter, board_datetime_picker, internet_connection_checker_plus, google_maps_flutter_web (federated plugin, may be needed as a pin), geoflutterfire_plus, geolocator, flutter_native_splash (no config either), responsive_builder, sn_progress_dialog, simple_progress_indicators, maps_toolkit, cupertino_icons (font), card_swiper, sizer. `google_sign_in` is imported only by dead `helpers/web_google_signin.dart`.
+
+## Known issues
+| # | issue | where | kind | status |
+|---|---|---|---|---|
+| 1 | Web icons return `index.html`. `icons/icon-192.png`, `icon-512.png`, `icon-*-maskable.png`, `favicon-32x32/16x16.png` and `icon-152/167/180.png` are requested, but the files are `Icon-192.png`, `Icon-maskable-192.png`, `favicon-96x96.png`. Live probe: `icons/icon-192.png` answers 200 text/html (7,501 B), `icons/Icon-192.png` answers 200 image/png. No PWA install icon, no apple-touch icon, no PNG favicons. | `web/index.html:74-82`, `web/manifest.json:14-30` | bug | open, verified live |
+| 2 | App Links and Universal Links cannot verify: live `myagoraz.com/.well-known/assetlinks.json` is `[]` and the AASA has empty `details`, and `firebase.json:6` would not deploy a `.well-known/` folder. `myagoraz.page.link` targets Firebase Dynamic Links, which Google has discontinued. | `AndroidManifest.xml:51-64`, `Runner.entitlements:7` | bug (native builds) | open, verified live; native not shipped |
+| 3 | Two Firebase JS SDK generations on one page. `index.html` loads 9.23.0 compat, but `firebase_core_web` 3.5.0 early-outs only when `window.firebase_core` exists (`firebase_core_web.dart` `_initializeCore`), so it also injects 12.9.0 modules. Six render-blocking scripts plus a second `initializeApp`. | `web/index.html:112-137` | risk (load time) | open, reasoned from plugin source, not measured |
+| 4 | Google Analytics ships with placeholder ID `G-XXXXXXXXXX` | `web/index.html:93-101` | bug | open |
+| 5 | Host identity disagrees three ways. canonical, og:url and twitter:url are `agora-egypt.com` (probe: 301 to www); robots and sitemap are `myagoraz.com`; the app is served at `myagoraz.web.app` and `myagoraz.com` (same build). | `index.html:46,59,87`, `web/robots.txt`, `web/sitemap.xml` | risk (SEO) | needs CTO decision |
+| 6 | Android video posting likely always fails: `_processMobileVideo` requires `Permission.storage`, which the manifest does not declare and Android 13+ never grants. The only caller is `post_from.dart:212`. | `media_uploader.dart:202-206` | bug (likely) | open, not device-tested |
+| 7 | Store and product photos are uploaded at camera size (4608x3456 seen live, per CLAUDE.md) | `media_uploader.dart:292-322,373-386` | bug (perf) | open (CLAUDE.md open item) |
+| 8 | Each `MediaUploader` init, dispose and 6-hourly tick writes 10 new SharedPreferences keys `media_<ts>_old` = '', with a new timestamp every time, so the keys grow without bound. `ReadCache.getString` returns null for a missing key rather than throwing (cache_manager 1.0.0+4 `read_cache_service.dart:5-10`), so the write always runs. | `media_uploader.dart:98-107,431-458` | bug | open |
+| 9 | Web picks stay in `_webMemoryCache` for the session unless a caller runs `clearCache`. Only `add_business_from.dart:668` and `post_from.dart:408` do, not the product forms. Up to 20 MB per image, 100 MB per video. | `media_uploader.dart:731-750,867-892` | risk (memory) | open |
+| 10 | `MediaUploader` feedback is English-only snackbars and labels (`:131,139,172,192,205,228,297,317,328,369,379`) | `media_uploader.dart` | bug (l10n) | open |
+| 11 | `product-images` keys have no store or product prefix, which blocks a path-scoped storage policy (backend Known issue 4) | `edit_product_fileds.dart:1420`, `product.dart:757` (merchant) | risk (security) | open |
+| 12 | Uncaught errors are swallowed in release, with no crash reporting | `error_handler.dart:37-44` | risk | open |
+| 13 | `firestore_adapter` ignores `orderBy` and `limit` (unbounded reads for 5 live callers) | `compat/firestore_adapter.dart:86-90` | risk | open |
+| 14 | `error_mapper.dart` keeps `cloud_firestore` and `firebase_auth` on the live path for two type checks | `error_mapper.dart:1-2,883-889` | risk (bundle) | open |
+| 15 | iOS target 11.0 and no Podfile; iOS has never been built here | `ios/Runner.xcodeproj/project.pbxproj:277` | risk | open |
+| 16 | Before any Play upload: no release keystore; `ACCESS_BACKGROUND_LOCATION` and untyped `FOREGROUND_SERVICE` need policy review | `AndroidManifest.xml:5,12`, `build.gradle.kts:61-83` | risk | needs CTO |
+| 17 | `LocalNotificationService().initialize()` is called twice on web; whether the second call is a no-op is up to messaging's class, not read here | `main.dart:116,138` (shared) | risk | report to lead |
+
+## Where to start for common changes
+- **Deploy web:** follow Release. Verify the byte count and hash live, and probe any new static asset for `content-type`.
+- **A new generic widget:** check the fan-in table first (`EmptyStates`, `AsyncValueBuilder`, `SnackBarHelper` probably exist). New visual work belongs in `AgoraTokens` (lead), not `text_styles.dart`.
+- **Localised text in a widget:** `ref.l((l) => l.key)` plus `ref.localizedStyle(...)`. The key itself is a Needs-from-the-lead entry.
+- **Photo decode:** `remote_image_decode.dart`, then `CachedNetworkImage(memCacheWidth: coverDecodeWidth(...), imageRenderMethodForWeb: remoteImageWebRender)`.
+- **Uploads:** `MediaUploader` (pick) plus `MediaUploaderHelper.uploadToSupabaseStorage(bucketName, objectPath)`. Keep the path layout in Contracts, and tell backend before changing it.
+- **A new deep link:** add to `deep_link.dart` (model), `deep_link_parser.dart`, then `link_router_provider.dart`; add the route in `router.dart` (lead) and a generator in `deep_link_service.dart`.
+- **A new flag:** `app_config.dart`. Say whether it is ledger-bound.
+- **An Android build setting:** `android/app/build.gradle.kts`. SDK levels are inherited; the JDK is set in `.flutter_settings`.
+- **A package change:** proposed to the CTO first (README rule 4), then `pubspec.yaml`, and the lead runs pub get.
+- **Firebase removal work:** start from Legacy Firebase. The live blockers are `error_mapper.dart`, pos's two `FirebaseAuth` fallbacks, feed's three storage services, and FCM in messaging (keep).

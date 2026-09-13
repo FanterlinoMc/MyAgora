@@ -1,0 +1,169 @@
+# Engineering — teams
+
+The codebase is ~450 Dart files and 29 migrations. No one should read all of it
+to change one screen. Engineering is split into **eleven teams**, each owning one
+part of the tree, each keeping its own map of that part, and each reporting what
+it built, fixed and plans.
+
+> A team here is a lane of the codebase staffed by Claude Code agent sessions.
+> It is tooling, not headcount. This matches the vault's
+> `01-Departments/Engineering/Internal Structure.md`, whose eight lanes these
+> teams refine.
+
+## Roles
+
+| Role | Who | Decides | Does not |
+|---|---|---|---|
+| **CTO** | The founder (the vault's "Engineering owner") | Priorities; new features; applying migrations; enabling cloud APIs and keys; whether a release deploys | Get asked to read code to know what happened: `STATUS.md` is written for them |
+| **Team lead** | The primary Claude Code session in this repo (the vault's "integration lead") | Which teams a request needs; the brief for each; who holds a shared file during a batch; the team map | Deploy or run SQL unless the CTO asks; build a new feature the CTO has not approved |
+| **Team** | A subagent, `eng-<team>` in `.claude/agents/`, spawned by the lead with a brief | How to build inside its brief and its files | Edit another team's files; analyze, build, test, commit or deploy |
+
+## The teams
+
+| Team | Owns (summary) | Map | Report | Vault lane |
+|---|---|---|---|---|
+| `discovery` | Ranked board, Search, Near me | [teams/discovery.md](teams/discovery.md) | [reports/discovery.md](reports/discovery.md) | E1 |
+| `ranking` | The formula (Dart and SQL), reviews, rank display, monthly snapshots | [teams/ranking.md](teams/ranking.md) | [reports/ranking.md](reports/ranking.md) | E5 |
+| `feed` | Feed, posts, likes, follows, video playback | [teams/feed.md](teams/feed.md) | [reports/feed.md](reports/feed.md) | E1 |
+| `storefront` | Store profile and product detail, as a shopper sees them | [teams/storefront.md](teams/storefront.md) | [reports/storefront.md](reports/storefront.md) | E1 |
+| `merchant` | Business dashboard, the owner's storefront tab, product and store forms, catalogue groups | [teams/merchant.md](teams/merchant.md) | [reports/merchant.md](reports/merchant.md) | E1 |
+| `commerce` | Cart, checkout, delivery fee and location, orders (shopper and store side) | [teams/commerce.md](teams/commerce.md) | [reports/commerce.md](reports/commerce.md) | E2 |
+| `accounts` | Sign-in, onboarding, roles, You/account, settings, favourites | [teams/accounts.md](teams/accounts.md) | [reports/accounts.md](reports/accounts.md) | E1 |
+| `messaging` | Chat and notifications | [teams/messaging.md](teams/messaging.md) | [reports/messaging.md](reports/messaging.md) | E1 |
+| `pos` | The café suite: tables, QR menu, in-store orders, wall display, café analytics | [teams/pos.md](teams/pos.md) | [reports/pos.md](reports/pos.md) | E3 |
+| `backend` | Migrations and access rules, the Supabase client, realtime, storage | [teams/backend.md](teams/backend.md) | [reports/backend.md](reports/backend.md) | E4 + E7 |
+| `platform` | Generic widgets and helpers, deep links, config, legacy Firebase, admin, release and build | [teams/platform.md](teams/platform.md) | [reports/platform.md](reports/platform.md) | E1 (foundation) + E6 |
+
+Quality and verification (vault lane E8) is the team lead's job, not a team's.
+
+**The file-level truth is [`OWNERS`](OWNERS)**, not this table. To list a team's files:
+
+```
+bash tool/check_team_ownership.sh <team>
+```
+
+It also fails if any file is unowned or any entry matches nothing. Run it after
+every batch that adds, moves or deletes files.
+
+### Why the lines fall where they do
+
+- **Vertical, not layered.** A repository belongs to the team whose screens use
+  it (`order_repository.dart` is commerce's, not backend's), so a normal change
+  stays inside one team. Backend owns the SQL, the client and the access rules,
+  because the migration protocol is one discipline.
+- **Shopper-facing vs owner-facing.** `storefront` is what a shopper sees of a
+  store. `merchant` is what the owner uses to run it. The café's own tools are
+  `pos`.
+- **Carve-outs follow meaning, not folders.** `realtime_ranking_service.dart`
+  sits in `lib/ui/reviews/` and is ranking's. `near_me_page.dart` sits outside
+  `near_me/` and is discovery's. The store's order screens sit in `lib/ui/store/`
+  and are commerce's.
+
+## Shared files — held by the team lead
+
+Every parallel batch collides in these, so the lead holds them and hands one to
+a single team per batch, in its brief:
+
+- `lib/l10n/app_localizations.dart`: hand-written, **anchored edits only**. A
+  new string needs three edits (en map, ar map, getter). Never PowerShell
+  `Get-Content`/`Set-Content`: that once destroyed 13,561 Arabic characters.
+- `lib/Widgets/design_tokens.dart`: anchored edits only.
+- `lib/helpers/router.dart`, `lib/Widgets/navigation_bar.dart`, `lib/Widgets/tab.dart`,
+  `lib/main.dart`
+- `lib/providers/repository_providers.dart`
+
+When a team needs a string, a token or a route it has not been handed, it lists
+the exact change under **Needs from the lead** in its report.
+
+## How a piece of work moves
+
+```
+CTO request
+  → lead scopes it: which teams, from OWNERS and the team maps (not a scan)
+  → lead writes one brief per team (vault Workflow §3 template)
+  → teams build in parallel, at most four at once (memory on this machine)
+  → each team appends its report and returns it to the lead
+  → lead verifies each team's work: parse, scoped analyze, l10n arithmetic,
+    invisible-character scan (CLAUDE.md), then commits one commit per team
+  → lead updates STATUS.md
+  → CTO reads STATUS.md: approves deploys, migrations, proposed features
+  → Wednesday Build & Ledger: lead rolls STATUS.md into the vault
+    (Engineering.md, changelog); the ledger moves only through ledger-move
+```
+
+A one-team fix can skip the brief: the lead spawns the team with the request
+verbatim.
+
+## Reporting
+
+Two levels, so the CTO reads one page and the detail is still there:
+
+1. **Team report**: `reports/<team>.md`, append-only, newest entry at the bottom.
+   One entry per task, in this exact shape. It is the vault changelog's shape,
+   plus the sections the CTO asked for:
+
+   ```markdown
+   ## YYYY-MM-DD — <one-line title>
+   - **Built:** new capability, with the files
+   - **Fixed:** what was wrong, what caused it, how it is fixed
+   - **Planned:** what this team intends to do next, and why. A new feature is
+     marked **proposed — needs CTO approval**
+   - **Needs from the lead:** strings, tokens, routes, shared-file edits, OWNERS entries
+   - **Needs from other teams:** team → file → what, and why
+   - **Needs from the CTO:** a migration to apply, a key to enable, a decision
+   - **Files touched:** every path
+   - **Verified:** how (parse check, arithmetic, a probe). **Not verified:** what
+     could not be checked, such as visual rendering
+   ```
+
+   Sections with nothing in them are written as `none`, not omitted, so a
+   missing section never reads as a forgotten one.
+
+2. **`STATUS.md`**: one page, owned by the lead, rewritten after every batch. For
+   each team: last shipped, in progress, planned, blocked. At the top: what
+   needs the CTO, and what is built but not deployed.
+
+## Rules every team follows
+
+1. **Start from your team map, not a scan.** Read `teams/<team>.md`, then open
+   only the files the task needs. If the map was wrong or is now stale, fix the
+   map in the same task. That is how the next session avoids rereading the code.
+2. **Edit only your own files.** Another team's file is read-only: report the
+   defect or the change you need. Never fix it "while you're there".
+3. **Shared files only when your brief hands you one**, with anchored edits.
+4. **Never run** `flutter analyze`, `flutter build`, `flutter test`,
+   `flutter run`, `git commit/push/merge/reset/checkout`, `firebase deploy`, or
+   SQL against any database. Never add or remove a package. The one check a team
+   runs is the parse check on the files it changed:
+   `C:\src\flutter\bin\dart.bat format --output=none <files>`
+5. **Keep behaviour on money and sign-in paths exactly as it is** unless the
+   brief says to change it. Restyle presentation only.
+6. **Render nothing you cannot source from real data.** Where the design shows a
+   field the schema lacks, substitute something true and report the gap.
+7. **The ledger binds app strings.** No live-tracking copy, no monthly movers
+   while `AppConfig.showMonthlyRankMovement` is false, no "following" claims
+   beyond what the ledger allows (CLAUDE.md, Founder decisions).
+8. **Every app change works on an unmigrated database.** A schema change is
+   backend's: write the need under **Needs from other teams → backend**.
+9. **A new feature is proposed, not built**, until the CTO approves it. Bug
+   fixes, and screens already in the spec, do not need approval.
+10. **Arabic is not optional.** Every visible string ships in both maps. Arrows
+    use `matchTextDirection`, and plurals go through `_countPhrase`.
+
+## Docs a team may trust
+
+- `CLAUDE.md` (repo root): the runbook. It outranks every other doc on
+  technical detail.
+- `docs/engineering/**`: this folder.
+- `docs/design/AGENT_BRIEF.md`, `docs/design/SCREEN_SPECS.txt`
+- `supabase/migrations/*.sql`: the schema as applied.
+
+**Do not trust the ~160 `*.md` files in the repo root** (`ENHANCED_RANKING_SYSTEM.md`,
+`APP_LIFECYCLE_*.md`, `*_FIX*.md`, …). They are historical reports from earlier
+sessions. Several describe files that do not exist or behaviour since changed.
+
+## Changing the team map
+
+Only the lead changes it: edit `OWNERS`, run the checker until it passes, move
+the affected sections between team maps, and say so in both teams' reports. A new
+file goes into `OWNERS` in the same commit that adds it.

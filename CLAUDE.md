@@ -13,6 +13,29 @@ Current work: implementing a 26-screen redesign from
 `docs/design/SCREEN_SPECS.txt` (extracted text) and `docs/design/screen-specs.pdf`.
 Rules for that work are in `docs/design/AGENT_BRIEF.md`.
 
+## Engineering teams — start here instead of scanning the code
+
+Since 2026-09-13 the codebase is split into **eleven teams**, each owning part
+of the tree, keeping a map of it, and reporting what it built, fixed and
+plans. The full org, rules and report format are in `docs/engineering/README.md`.
+
+- **CTO** = the founder. **Team lead** = the primary session in this repo: it
+  scopes a request to teams, briefs them, verifies, commits, and keeps
+  `docs/engineering/STATUS.md` (the CTO's one-page view) current.
+- **Teams** are subagents `eng-<team>` (`.claude/agents/`): `discovery` ·
+  `ranking` · `feed` · `storefront` · `merchant` · `commerce` · `accounts` ·
+  `messaging` · `pos` · `backend` · `platform`.
+- **Who owns a file:** `docs/engineering/OWNERS`. List a team's files, and
+  prove every file has exactly one owner, with
+  `bash tool/check_team_ownership.sh [team]`. Run it after adding, moving or
+  deleting files, and add new files to `OWNERS` in the same commit.
+- **Before changing an area, read its map** (`docs/engineering/teams/<team>.md`),
+  then open only the files the task needs. After the change, append to
+  `docs/engineering/reports/<team>.md`.
+- **Shared files are held by the team lead**: `app_localizations.dart`,
+  `design_tokens.dart`, `router.dart`, `navigation_bar.dart`, `tab.dart`,
+  `main.dart`, `repository_providers.dart`.
+
 ---
 
 ## Environment gotchas — read before running anything
@@ -87,8 +110,13 @@ agent batch, scan the changed files for code points below U+0020 (other than
 tab, CR, LF) and for U+200B–U+200F, U+202A–U+202E and U+2066–U+2069. Build
 the scan's character set from integers (`[char]0x2066`), not escapes in the
 command text: the same decoding turns the scanner's own pattern into raw
-control characters, and the command is then refused. The four U+200E marks
-around numbers in the Arabic ranking copy are deliberate.
+control characters, and the command is then refused. The six U+200E marks
+around numbers in the Arabic ranking copy (three lines, two marks each) are
+deliberate, and so are two more, each keeping an order reference one token in
+Arabic: `lib/ui/store/web/dashboard_desktop_orders.dart:277` and
+`lib/ui/pages/User/web/account_desktop_orders.dart:896` (since `6bc8046f`).
+(There were eight until 2026-09-14, when the Arabic `reviewsMentionsNote` lost
+its ±0.05 claim and the two marks with it.)
 
 **No `psql`, Supabase CLI or Docker.** SQL can be *parsed* (`libpg-query` via
 npm) but never executed. Migrations are applied by the user in the Supabase
@@ -172,6 +200,16 @@ helpfulnessBoost = min(0.3, helpfulCount ÷ reviewCount)
 freshnessBoost   = min(0.2, reviewsLast30Days ÷ reviewCount)
 sentimentModifier= ±0.05
 ```
+
+**⚠️ No production scorer applies `sentimentModifier`** (checked 2026-09-14).
+The board's own recomputation calls `calculateRankingScore` without it
+(`realtime_ranking_providers.dart:269-274`), and the server SQL leaves it out.
+Only the dev-only native writer passes it. Two review strings still tell
+shoppers that wording moves the score by ±0.05 (`reviewToneNote`,
+`reviewsMentionsNote`). Whether to change the strings or add sentiment to the
+SQL is a CTO decision, tracked in `docs/engineering/STATUS.md`. The ranking
+team also reports that the board overrides server scores with its own
+recomputation for the up to 24 stores it shows (`docs/engineering/teams/ranking.md`).
 
 **Do not trust `ENHANCED_RANKING_SYSTEM.md`** — it documents
 `lib/services/ranking_service.dart`, which does not exist. Several other files
@@ -265,6 +303,32 @@ PGRST203 / 42883) and the app retries without it or falls back.
 Also outstanding: Android `MAPS_API_KEY` (unset — map tiles will not draw on
 Android; web has a key), and `.claude/settings.json` for agent auto-accept.
 
+**Building the APK on this machine.** Setup as of 2026-09-13:
+
+- **SDK:** Android Studio is installed, with its SDK at
+  `%LOCALAPPDATA%\Android\Sdk` (platform 37, build-tools 36). Its setup did
+  not install the SDK command-line tools, so `flutter doctor --android-licenses`
+  fails with "sdkmanager not found". Add them in Android Studio → SDK Manager →
+  SDK Tools. The build does not need them: the `android-sdk-license` file was
+  already written during setup.
+- **⚠️ Java:** don't build with Android Studio's bundled Java. It is Java 25,
+  and this project's Gradle 8.11.1 cannot run on it. Microsoft OpenJDK 21 is
+  installed via winget, and Flutter points at it:
+  `flutter config --jdk-dir "C:\Program Files\Microsoft\jdk-21.0.12.101-hotspot"`.
+  Upgrading Gradle to 9.x would also mean moving AGP 8.9.1 and Kotlin 2.1.10.
+
+Build with `flutter build apk --release`, detached like the web build.
+
+There is no `android/key.properties`, and `build.gradle.kts` used to throw
+while configuring the build without it, even for debug. It now signs release
+builds with the debug key when the file is absent. **That change is not
+committed:** as of 2026-09-14 it exists only in the working tree
+(`android/app/build.gradle.kts`, `android/gradle.properties`), and HEAD still
+fails without the file. That APK can be sideloaded
+but not uploaded to Play. `packaging.jniLibs` drops `armeabi-v7a`, so the APK
+does not run on a 32-bit-only phone. Building the APK and the web release at
+the same time will exhaust memory on this 7.8 GB machine.
+
 **Enable the Geocoding API for the web Maps key** (Google Cloud console →
 APIs & Services → enable "Geocoding API", and allow it in the key's API
 restrictions). Tested on the live site 2026-09-11: every geocoder request
@@ -280,10 +344,14 @@ once the API is on.
 
 ## Redesign progress — 25 of 26 screens, all deployed
 
-**Deployed** (last deploy 2026-09-13 from `40c02ba7`: Search 9a, Near me
-9b/8f, paused hidden tabs, photos decoded at their box, no-cache hosting,
-and Near me's fallback printing Ranked's rating; live `main.dart.js` is
-6,654,518 bytes and its SHA-256 matches the local build. Right after
+**Deployed** (last deploy 2026-09-13 from `b77120a8`: Arabic search folding
+on Near me, `dir="ltr"` map fix, map band pills, Ranked without the category
+card, the store orders status button and the other dead-button fixes; live
+`main.dart.js` is 6,651,364 bytes and its SHA-256 matches the local build.
+That build compiled in 1,294 s at ~0.4 GB free. The deploy before it,
+`40c02ba7`, shipped Search 9a, Near me 9b/8f, paused hidden tabs, photos
+decoded at their box, no-cache hosting, and Near me's fallback printing
+Ranked's rating. Right after
 `firebase deploy` the CDN served the previous release for a few seconds, so
 re-check the hash rather than trusting the first download. The Search/Near me
 build itself compiled in 819 s, after the idle Claude sessions were stopped at
@@ -321,6 +389,11 @@ which map the spec's dark names onto this file's without duplicating
 rendered in Arabic, an acceptance criterion for 1a — see AGENT_BRIEF §5.)
 
 ### Screens the app has that the DESIGN NEVER COVERED
+
+> **Stale since 2026-09-12.** The table and the "Not started" line below
+> predate the redesign of these screens. All four are now on the onboarding
+> scaffold; see "The non-spec screens — done 2026-09-12" further down. The
+> section is kept for the history.
 
 The spec is 29 pages and exactly 26 screens, 1a–1f, 2a–2i, 3a–3c, 4a–4h. It
 contains **no sign-in, sign-up, password, splash or profile-setup screen** —
@@ -402,7 +475,14 @@ profile photos are capped (512 px, `user_profile_form.dart`).
 - Applied so far: `StorefrontFrontage` and `StoreLogoMark` (every store photo on
   Ranked, Near me and Search), `AdaptiveRemoteImage`, the feed's post image and
   avatars, and the You avatar. `media_display_widget.dart` already had
-  `memCacheWidth: 800` but was still on `HtmlImage`.
+  `memCacheWidth: 800` but was still on `HtmlImage`. (Nothing imports that
+  file: it is dead. The live post surfaces are `EnhancedFeedPost` and
+  `ImageFullScreenViewer`.)
+- **Not yet decoded at their box (2026-09-14):** product photos on the store
+  profile grid and the desktop product detail (`store_products_grid.dart:223`,
+  no decode width). Also reported by the team maps and not yet checked: the
+  dashboard logo tiles, the product manager grid, and the desktop feed rail
+  avatars.
 - **Supabase image resizing is not available:** `/storage/v1/render/image/`
   answers `FeatureNotEnabled` for this project.
 - **Open:** resize on upload in `MediaUploader`, so new store photos stop
@@ -435,8 +515,47 @@ which was `452px` under RTL and `0px` under LTR.
 with or without hamza or madda, ta marbuta as ha, alef maqsura as ya, optional
 short vowels. On the live site "اورجينال" found the shop and "أورجينال" found
 nothing. Near me now matches through `lib/helpers/search_text.dart`
-(`searchMatches`). Search (screen 9a) queries Supabase with `ilike`, so it still
-has this gap server-side.
+(`searchMatches`).
+
+**Server-side search folds Arabic through `imatch`, with no migration**
+(2026-09-13). **⚠️ Not committed and not deployed as of 2026-09-14.**
+`lib/helpers/search_pattern.dart` is untracked, and the repository edits that
+call it were made at 16:04, after the 07:47 build that is live. The live site
+still searches products and stores with `ilike`. `lib/helpers/search_pattern.dart` folds the query, turns each
+letter with variants into a character class, allows optional marks after every
+character, and sends it as a double-quoted `imatch` inside `or=(...)`. The
+product, discovery and store repository searches all use it. Checked against
+the live project with the anon key: the hamza, bare and diacritic spellings each
+find the store, and `ilike` finds nothing for the hamza one. **Always quote
+values in `or=`**: unquoted, a comma or parenthesis in a shopper's query
+returned PGRST100, and the repositories' `catch` turned it into "no results".
+Search 9a's store half, which matches in Dart, uses `foldForSearch` too.
+Don't "fetch and filter in Dart" for products: that page is capped at 200
+rows, newest first.
+
+**Arabic display rules learned in the same pass:**
+- **Category names:** show them through `localizedCategoryTitle`, but only as
+  rendered text. The value compared, stored in a provider or sent to
+  Supabase stays as the database spells it (Near me chips, Search facets).
+  `categoryLabel('Restaurants')` and `localizedCategoryTitle` disagree
+  (المطاعم vs Local & Flavor). Meta lines now use the latter, so "Restaurants"
+  reads "Local & Flavor" in English too.
+- **Arrows:** `chevron_left/right`, `arrow_back/forward` and their
+  `_rounded` variants declare `matchTextDirection`. Never swap them by hand for
+  RTL: nine screens did, so their arrows pointed the wrong way in Arabic.
+- **Plurals:** use `_countPhrase` in `app_localizations.dart`
+  (One/Two/Few/Many/Other keys, CLDR last-two-digits rule, Arabic only).
+  `AppLocalizations.deviceLanguage` is the app locale, despite its name.
+  Converted: the Ranked, Near me and Search counts. Still singular-only: POS,
+  analytics, `minutesAgo`/`hoursAgo`/`daysAgo`, and the multi-count summaries.
+- **Digits:** `NumberFormat` for `ar` gives Western digits, but intl's `ar`
+  *date* symbols give Arabic-Indic. Order dates go through `latinDigits`
+  (`search_text.dart`). Other `MaterialLocalizations` dates (account orders,
+  POS, analytics) still print Arabic-Indic beside Western counts.
+- Still English in Arabic: city names (no localiser), the monthly movers'
+  'Unknown store' (movers are hidden), `/NotificationTest`, 57 keys that
+  have Arabic but no English, and 12 unused keys that have English but no
+  Arabic.
 
 **Ranked, and buttons that did nothing (2026-09-13).**
 
@@ -505,6 +624,11 @@ otherwise; the orphaned `systems/firestore_structure_v2.dart` is deleted.
    resolution the floor grid uses). The provider still wins when set: on the
    customer paths it is the store the guest scanned into, which need not be one
    this account owns.
+   **⚠️ Only half fixed (checked 2026-09-14).** The provider falls back, but
+   `WallDisplayMode.build` still shows "no store open" whenever
+   `currentStoreProvider` is null (`wall_display.dart:235,254-258`), so the
+   owner's TV toggle still lands on an empty screen. The notification panel on
+   `/ManageTables` gates the same way. Tracked in `docs/engineering/reports/pos.md`.
 2. **A second round undercharged the table.** `createOrder(existingOrderId:)`
    rewrote `orders.items` / `total_price` from the *current cart alone* and
    re-inserted every `order_items` row, while the cart is emptied after each
@@ -581,7 +705,9 @@ a pure restyle):
 **Product changes worth knowing:** the web app now lands on **Ranked** (no
 route reached that tab before), and the **notification settings page was
 removed** — six switches over a notifier that persists nothing and preferences
-nothing reads. Reversible.
+nothing reads. Reversible. The route and its entry points are gone, but
+`lib/ui/Notification/notification_settings_screen.dart` is still on disk,
+imported by nothing.
 
 The orphans this batch left (`UserAccountScreen`, both product dropdowns,
 `EmptyStates.emptyFavorites`, `favorites_provider.dart`) were deleted in
@@ -622,25 +748,27 @@ bare: the tab carries no back affordance of its own, and the wrapper adds one.
   (applied). Later a **connected courier app** takes it over
   (`deliveries.driver_id` is the hook). The screens may show order *status*,
   but **live tracking is banned** from copy until that app exists (M-15).
-- **`/OrderDetail`** (store side, still opened by 3c's queue) is English-only
-  and adds a hard-coded `deliveryFee = 0.0`, printing goods as "Total Amount".
-- **2f's receipt sheet** prints `total_price` as "Total" with no goods-only
-  note (one line in `orders_sections.dart`).
+- ~~**`/OrderDetail`** is English-only with a hard-coded `deliveryFee = 0.0`~~.
+  Fixed in `5e951734`: it is localised, and the old label and fee survive only
+  in its header comment.
+- ~~**2f's receipt sheet** has no goods-only note~~. Fixed: it captions the
+  total with `dashboardGoodsOnly` (`orders_sections.dart:1203`).
 - **`_enrichOrders`** writes English placeholders ('Store unavailable',
   'Product not available') into order rows, which 2f and 4f show as names.
 - **`order_repository.dart`** returns hard-coded English failure messages that
   `_placeOrder` shows before its localised fallback.
-- **`l10n.error` has no English entry** — 1d's share-failure snackbar is blank
-  in English.
-- **Two location stores:** checkout reads `deliveryFeeProvider`; Near me, the
-  boards, store profile and product detail read `deliveryFeeNotifierProvider`
-  (`helpers/change_notifiiers.dart:211`). A location granted on one is not seen
-  by the other.
+- ~~`l10n.error` has no English entry~~. This note was wrong: the entry is at
+  `app_localizations.dart:240` in the `'en'` map.
+- ~~**Two location stores**~~ **Fixed in `ba7feb78`.** `deliveryFeeNotifierProvider`
+  is now an alias of `deliveryFeeProvider` (`helpers/change_notifiiers.dart:226`),
+  so one location serves checkout, Near me, the boards, store profile and product
+  detail. Checkout's `clearLocation` clears it everywhere, by design.
 - Category names are English-only (Arabic chips read "Coffee Shops 6").
-- No route opens the web shell's Ranked tab; the shell starts on Feed.
-- `stock_count` defaults to 0 and the product form never writes it, so "sold
-  out" and "never recorded" are indistinguishable — screens show low-stock
-  badges only, never out-of-stock.
+- ~~No route opens the web shell's Ranked tab~~. Stale: the web shell opens on
+  Ranked (`tab.dart:81`).
+- ~~`stock_count` is never written~~. Stale: both product forms write
+  `quantity` and `stock_count` from one field (`Widgets/Froms/product.dart:811-812`,
+  `edit_product_fileds.dart:1450-1451`).
 
 ### Founder decisions, 2026-09-12
 

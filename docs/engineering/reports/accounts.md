@@ -1,0 +1,71 @@
+# Team `accounts` - reports
+
+Append-only. The newest entry is at the bottom.
+
+## 2026-09-14 - Team formed: state of the lane
+- **Built:** none - baseline
+- **Fixed:** none - baseline
+- **Planned:** (from CLAUDE.md open items and the baseline read; details and `path:line` in `docs/engineering/teams/accounts.md`, Known issues)
+  - `bug` The owner's "Saved by N" count and the list of customers who favourited the store always come back empty. The one exception is the owner's own favourite. `favorites_own` limits SELECT to the favouriting user (20260314_init_schema.sql:551-552), and `observeStoreFavoriteCustomers` (favorite_repository.dart:278-296) filters `store_id` in Dart. This needs a backend policy or RPC first (see Needs from other teams). Then the repository can switch to it, keeping the `public_profiles` read.
+  - `risk` Web sign-in always returns to `https://myagoraz.com/auth/callback` (auth_redirect_config.dart:11-18). The live site is myagoraz.web.app, and no build passes `MYAGORAZ_WEB_APP_ORIGIN`. Planned: once the CTO confirms the domain setup, return to the origin the user started on, or pin the define in the release build.
+  - `bug` Web sign-in always lands on `/`: the `from` destination is dropped at `/auth/callback` (router.dart:575-579). Planned with the lead: carry `from` through the OAuth round trip and honour it in the callback branch.
+  - `bug` The metadata merge falls back to overwriting. If the read fails, edit profile writes `{}` over `users.metadata` (firestore_service.dart:180-195, :221). Also: a shopper save blanks `customers.photo_url` and `name` (Models/customer.dart:24-33; firestore_service.dart:204-212), and a failed photo upload is swallowed while the form reports success (`:169-171`). All three are in platform's `firestore_service.dart`: fix there, or after an OWNERS move.
+  - `bug` Every role write re-stamps `users.name`/`photo_url` from Google metadata, so a setup "switch role" reverts a name the user typed (role_repository.dart:85-110). Planned: send name and photo only when the row has none.
+  - `bug` Favourite toggle feedback is hard-coded English, shown verbatim on five screens (unified_favorites_provider.dart:149, 203-205, 214, 273-275, 284), and so is the `'Customer'` fallback (favorite_repository.dart:385). Planned: return localisable codes, or read l10n at the call site.
+  - `risk` The order and cart streams read the user id non-reactively (streams_providers.dart:379-388, :541-548), so the You tiles could show the previous account after a sign-out and sign-in in one session. Needs a signed-in two-account test before any change.
+  - `risk` Performance. Role resolution runs 4 queries per launch with no cache, and `userRoleProvider` repeats them (role_repository.dart:35-40; role_provider.dart:13-19). The favourite streams subscribe to the whole table, and the Favourites page makes one read per favourite (favorite_repository.dart:18-26; streams_providers.dart:860-904).
+  - `risk` Role Continue and the setup "switch role" pass through the `/auth/callback` screen for a moment (role_selection_screen.dart:178-188; router.dart:558-561). Needs a visual check. If confirmed, stop invalidating before `go`, or let the redirect own the move.
+  - `risk` Dead code that looks live. `helpers/auth_guards.dart` offers route guards that all return null. Seven more files have no importer: `Models/favorite_model.dart`, `Models/favorite_store_model.dart`, `helpers/web_google_signin.dart`, `providers/user_data_provider.dart`, `providers/user_provider.dart`, `ui/Notification/more_screen_state.dart`, `features/onboarding/models/create_store_params.dart`. Also dead: `authStatusProvider`, `customerProfileProvider`, `splashShownProvider`, `UserModel`, and the unused service and repository methods listed in the map. Planned: delete in one batch, which needs the lead for the `/FreeUser` route decision.
+  - `risk` The legacy `/FreeUser` `UserProfile` page is reachable by URL only. It draws a permanent "No messages / Loading..." block (user_profile.dart:135, :433-449). Planned: retire it with the route, or redirect it to `/Account`.
+  - `risk` Role selection still carries its own copy of the onboarding frame and of `_reviewsToFullStrength` (role_selection_screen.dart:143-154; onboarding_scaffold.dart:84-100). Planned: move 2i/4h onto `OnboardingScaffold`, as presentation only.
+  - `risk` The owner's Edit target is inconsistent. The 2g chip and the 4f card open `/EditProfilePage`, but the Settings row opens `/EditStoreProfilePage` (you_page.dart:338-342; account_desktop_rail.dart:199; settings_page.dart:120-122). Awaiting a CTO decision.
+  - `proposed feature - needs CTO approval` Revisit the public copy on sign-in and on the 4h value panel. Their comments rely on "follows unapplied", "nothing writes ranking scores" and "helpful term is 0" (sign_in_page.dart:26-37; role_selection_screen.dart:11-20), none of which is true per CLAUDE.md. Any new claim is bound by MARKETING_BRIEF.md.
+  - `proposed feature - needs CTO approval` Let a completed shopper open a store. Today there is no reversible role switch after onboarding (you_page.dart:17-19); the only switch is inside the two setup forms.
+- **Needs from the lead:**
+  - router.dart: carry `from` through the OAuth return (`:254-266`, `:575-579`), and decide whether `/FreeUser` (`:767`) is retired.
+  - Strings, en + ar + getter: favourite added (`{name}`), favourite removed (`{name}`), favourite update failed, sign in to manage favourites. For the fallback name, reuse the existing `customer` key: it has both entries and a getter (app_localizations.dart:49, :1980, :4624).
+  - OWNERS: move `lib/Data/firestore_service.dart` from platform to accounts. Its only importers are `user_profile_form.dart`, `edit_profile_screen.dart`, `auth_provider.dart` and our dead `favorite_model.dart`, and it holds our profile save path and the only `customers` writer. Also `ui/WebUI/web_Profile.dart` (storefront): nothing imports it, so delete it or give it to accounts. And `providers/features_provider.dart` (platform): nothing imports it; it wraps `FavoriteRepository`.
+- **Needs from other teams:**
+  - backend -> new migration: let a store owner read `favorites` rows for their own store (`store_id` in stores where `owner_id = auth.uid()`), or a SECURITY DEFINER RPC returning `user_id, created_at` plus `public_profiles` name/photo and a count. Why: Known issue 1. Optionally, a server-side jsonb merge for `users.metadata`, to end the client read-modify-write (Known issue 5).
+  - platform -> `Data/firestore_service.dart`: fix Known issues 4, 5 and 6, unless the file moves to accounts.
+  - platform -> `helpers/streams_providers.dart`: make `getUserOrders`/`getCart` watch `currentUserIdProvider` (Known issue 9). `getUserInfo`/`getchangeUser` (`:46`, `:55`) are dead.
+  - storefront -> `ui/pages/StoerViews/product_text_view.dart`: nothing imports it, and it still has the literal `'Saved by $favoriteCount'` (`:62`). The live `profile_textrow.dart` already uses `arFixCSavedBy`, but it will show 0 until backend lands.
+  - commerce -> `helpers/change_notifiiers.dart:21-50`: `UserRoleProvider`/`isChangeUserNotifer` is dead and writes `users.role` only. Delete it when convenient.
+  - messaging -> `providers/notification_provider.dart:688`: `currentUserProvider` is dead.
+- **Needs from the CTO:**
+  - Confirm how web sign-in should resolve its origin. Is myagoraz.com the same Firebase Hosting site as myagoraz.web.app? Which callback URLs are on the Supabase Auth redirect allow-list? Then run one signed-in test starting from myagoraz.web.app.
+  - Apply backend's favourites policy migration once it is written.
+  - Decide what the owner's "Edit" opens: the person or the storefront.
+  - Approve or decline the two proposed features above.
+- **Files touched:** `docs/engineering/teams/accounts.md`, `docs/engineering/reports/accounts.md`
+- **Verified:**
+  - Ran `bash tool/check_team_ownership.sh accounts` (42 files) and read all 42. For the large screens: declarations, providers, navigation and the save/sign-in paths.
+  - Traced the three flows hop by hop.
+  - Resolved every file's importers by path (`import`/`export` lines). No basename clashes among our files, but two declared-name clashes are noted.
+  - Grepped usage of every provider and public repository/service method.
+  - l10n: all 159 keys the 15 UI files reference exist in both the en and ar maps. `authErrorMessage` reads `'authError'`, present at app_localizations.dart:735 and :2738.
+  - Read the RLS for `users`, `customers`, `favorites`, `user_roles` and `public_profiles`, and the signup trigger, in `supabase/migrations`.
+  - Checked `git status` for our files (8 with uncommitted presentation/l10n edits).
+- **Not verified:** runtime behaviour of any flow; visual rendering; whether web OAuth completes from myagoraz.web.app; the `/auth/callback` flash; whether realtime `favorites` streams behave as the RLS reading implies on the live project; the stale-account risk in Known issue 9. No analyze, build, test or SQL was run.
+
+## 2026-09-14 - Fix pass batch 2: profile save, "Saved by N", role write, web sign-in return, favourite messages
+- **Built:** none
+- **Fixed:**
+  - **Profile save** (`Data/firestore_service.dart`):
+    - `users.metadata` is read and merged only when the caller adds keys or sets the completion flag; edit profile leaves the column out entirely. A failed read now fails the save instead of overwriting the column.
+    - `customers` is written through the new `CustomerRepository.upsertCustomerFields`, which sends only supplied fields, so a save without a photo no longer blanks `photo_url` or writes `name: ''`.
+    - The photo uploads before any write; a failure throws `ProfilePhotoUploadException` and the screens show `profilePhotoUploadFailed`.
+  - **"Saved by N" and the owner's customer list** query favourites by `store_id` on the server, refreshed by a realtime channel (a filtered `.stream()` would miss deletes without `REPLICA IDENTITY FULL`). Names still via `public_profiles`. Works fully once backend's favourites migration is applied.
+  - **Choosing a role again re-stamped the name** from Google. `setUserRole` now fills `name` / `photo_url` only when the stored value is empty; if the read fails it sends neither.
+  - **Web sign-in returned to `myagoraz.com`** regardless of start. `webReturnOrigin` returns the current origin when it is a known app origin (`myagoraz.com`, `myagoraz.web.app`, `myagoraz.firebaseapp.com`, loopback), else `myagoraz.com`.
+  - **Web sign-in always landed on `/`.** `from` now travels through the OAuth round trip (`SignInPage` -> `AuthNotifier` -> `SupabaseAuthService` -> `googleOAuthRedirectTo`) and is honoured by the `/auth/callback` branch, filtered by `AuthRedirectConfig.safeInAppPath` (relative in-app paths only). This batch held `router.dart` for that hand-off.
+  - **Favourite feedback was hard-coded English**; it now reads localised strings (6 new keys) and uses a name-less sentence when no name is known.
+- **Planned:** `bug` a brand-new guest signing in with `from` still lands on `/` after onboarding (needs a router decision). Dead code noted, not deleted: `FirestoreService.clearProfileCompleted` (same replace-the-column bug), `CustomerRepository.upsertCustomer`, `FavoriteRepository.getStoreFavoriteCount`.
+- **Needs from the lead:** 7 strings (added 2026-09-14). The `/SignInPage` branch's `from` was not filtered: **fixed by the lead** - `_resolvedAuthenticatedLocation` now applies `safeInAppPath` for both callers.
+- **Needs from other teams:** pos -> return a guest to their table through `signInLocation(from: ...)` (brief sent). backend -> optional `REPLICA IDENTITY FULL` on `favorites`.
+- **Needs from the CTO:**
+  - Apply `20260914_store_owner_reads_favorites.sql`.
+  - Supabase Auth -> URL Configuration -> Redirect URLs, add: `https://myagoraz.com/auth/callback`, `https://myagoraz.com/auth/callback?**`, `https://myagoraz.web.app/auth/callback`, `https://myagoraz.web.app/auth/callback?**`, `http://localhost:*/auth/callback`, `http://localhost:*/auth/callback?**`. Either add the two `myagoraz.firebaseapp.com` forms too, or say to drop that origin.
+  - One signed-in web test from `myagoraz.web.app` starting on a protected page such as `/FavoritePage`.
+- **Files touched:** `Data/firestore_service.dart`, `customer_repository.dart`, `User/edit_profile_screen.dart`, `Widgets/Froms/user_profile_form.dart`, `features/roles/role_repository.dart`, `favorite_repository.dart`, `auth/auth_redirect_config.dart`, `auth/auth_service.dart`, `providers/auth_provider.dart`, `Widgets/Froms/sign_in_page.dart`, `helpers/router.dart`, `providers/unified_favorites_provider.dart`
+- **Verified:** team parse check (12 files) and invisible-character scan clean; supabase 2.10.2 stream and channel APIs read. Lead reviewed the profile-save, customer and role diffs, and confirmed `getUserById` rethrows and `updateUser` omits a null metadata. **Not verified:** the OAuth round trip with `?from=`, the favourites channel live, rendering; analyze runs at batch end.

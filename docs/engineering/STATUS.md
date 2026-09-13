@@ -1,0 +1,125 @@
+# Engineering status — for the CTO
+
+> One page, rewritten by the team lead after every batch. The detail behind
+> every line is in `reports/<team>.md`, and each team's map carries a dated
+> "Fix pass 2026-09-14" note.
+>
+> **As of 2026-09-14** · HEAD `734f619f` (local, not pushed, not deployed) ·
+> all 11 team maps done · fix pass complete.
+
+**Verification mark.** `lead-checked` means the team lead re-read the code or
+SQL and it holds. Nothing in this pass has been run in an app or against the
+live database: every fix is verified by review, parse checks, one full
+`flutter analyze` (0 errors, 0 warnings, 62 infos, the baseline) and, for the
+POS merge, 22 standalone assertions.
+
+## 1. Needs you
+
+1. **Deploy, when you say.** The fixes only reach shoppers after a release
+   build and `firebase deploy`. Nothing has been pushed or deployed; the policy
+   you chose was "commit, then ask".
+2. **Apply the seven migrations** in the Supabase SQL editor, in this order.
+   If a file's opening check stops it, stop there and tell the lead.
+   1. `20260914_restrict_ranking_writes.sql`: no signed-in user can write the ranking any more
+   2. `20260914_protect_idempotency_keys.sql`
+   3. `20260914_fix_notification_rpc_types.sql`: new-order and status notifications start arriving
+   4. `20260914_scope_post_writes.sql`
+   5. `20260914_scope_storage_objects.sql`
+   6. `20260914_store_owner_reads_favorites.sql`: "Saved by N" starts counting
+   7. `20260914_scope_cafe_guest_tables.sql`: **only after the release in item 1 is live**, because the café client must already send `user_id`
+3. **Supabase Auth → URL Configuration → Redirect URLs.** Add these, including
+   the `?**` forms, or web sign-in can fall back to the Site URL:
+   `https://myagoraz.com/auth/callback`, `https://myagoraz.com/auth/callback?**`,
+   `https://myagoraz.web.app/auth/callback`, `https://myagoraz.web.app/auth/callback?**`,
+   `http://localhost:*/auth/callback`, `http://localhost:*/auth/callback?**`.
+   Also add the two `https://myagoraz.firebaseapp.com/...` forms, or say to drop that origin.
+4. **Read-only checks in the SQL editor:**
+   - `select jobname, schedule from cron.job;` (both ranking jobs present?)
+   - `select count(*) from top_ranks;`, plus Settings → API → Max rows. Every
+     board now streams the whole table, so it must fit under Max rows.
+   - `select relrowsecurity from pg_class where relname = 'marketplace_idempotency_keys';`
+5. **Tests only a signed-in person or a device can do:**
+   - web sign-in starting on `myagoraz.web.app` at a protected page (e.g. `/FavoritePage`) returns there
+   - other people's names on reviews (2c/4g)
+   - a new review's time is right
+   - "Saved by N" after migration 6
+   - Android video posting
+   - following a store, and a helpful vote reaching the score (still outstanding)
+6. **Keys (still outstanding):** enable the Geocoding API on the web Maps
+   key; set the Android `MAPS_API_KEY`.
+7. **Decisions still open:**
+   - a Google Analytics ID, or removing the placeholder snippet
+   - whether native Android/iOS release is in scope
+   - the owner's "Edit": person or storefront
+   - QR-token enforcement for café tables
+   - the café cart design (a separate POS cart, or a wider shared key)
+   - the ~90 dead files the maps list: delete or keep
+8. **Proposed features waiting for approval:**
+   - commerce: shopper-side cancel; server-side delivery fee
+   - discovery: server-side store search with pagination; structured opening hours
+   - backend + pos: one server function for café orders
+   - ranking: the board reads the server's scores instead of recomputing
+   - storefront: per-store share previews; retire the legacy `/Profile`
+   - merchant: a store description field; resize photos on upload (with platform)
+   - platform: crash reporting; remove unused packages; App Links / Universal Links
+   - feed: load posts beyond 50; owners delete their own posts (migration 4 allows it)
+   - messaging: real push notifications
+   - accounts: a finished shopper opening a store; revisit the sign-in value copy
+
+**Lead defaults taken without asking (reversible):**
+- **Review copy:** it no longer claims wording moves the score.
+- **Delivery fee:** stays client-priced.
+- **This pass:** no deletions and no new features.
+
+## 2. Fixed in this pass (committed, not deployed)
+
+| Commit | Team | What shoppers and owners stop seeing |
+|---|---|---|
+| `f6ab054c` | backend | Seven migrations (above), not applied |
+| `bfff7480` | lead | 36 new strings in both languages; review copy made true; unread count plurals |
+| `b5c0a7d6` | platform | Search hiding products over 5000 EGP; outages shown as "Nothing matched"; broken web icons; share URLs on the wrong domain; uploader cache-key leak; Android video permission gate |
+| `9394f01a` | storefront | Camera-size photos on the store profile and product pages; `/DetailPage` showing an arbitrary product; English category in the Arabic rank line |
+| `9b952362` | merchant | **Editing a store resetting its stars, review count and description**; catalogue groups "saved" on failure; stock 0 refused; English dashboard captions; "Add product" opening the manager |
+| `61c39547` | discovery | The business form and café menu changing the Ranked board; filter chips that matched nothing; no retry when the board fails |
+| `c2552226` | ranking | Category boards missing stores whose category casing differed; reviews losing their authors' names; the dev writer competing with the server |
+| `f508d9bf` | accounts | Profile saves erasing metadata or blanking name and photo; choosing a role overwriting a typed name; sign-in returning to the wrong site and page; an open redirect through `from` |
+| `2fb35113` | commerce | Store never seeing the shopper's phone; Cancel offered too late; English cart and checkout messages; inactive stores not blocking checkout |
+| `c295d365` | messaging | Status notifications opening the store's page; stale unread counts; English banners; banners for the chat being read; the double-flipped send arrow |
+| `b25785da` | pos | A repriced round undercharging; the till hiding orders from guests; empty wall display and silent notification panel for owners; café menu resetting the board |
+| `734f619f` | feed | **Posts lost when saving failed**; closing reels breaking feed videos; reels ignoring the tapped video; videos kept in memory after scrolling past |
+
+Earlier today: `0ffb9e8b` landed the uncommitted 2026-09-13 Arabic pass, and
+`02ca69fe` the Android signing fallback.
+
+## 3. Found in this pass, not fixed yet
+
+| Issue | Team |
+|---|---|
+| The video preload path hands out an already-disposed controller (needs a device check first) | feed |
+| Two video services leak a listener on every reels visit | feed |
+| "Buy now" does not block a closed store on the client (the server refuses it) | commerce |
+| The status ladder offers Delivered on a `shipped` order, which the server refuses | commerce |
+| Café notification chips print the table's id instead of its number | pos |
+| A brand-new guest signing in with a return path lands on `/` after onboarding | accounts + lead (router) |
+| Share-card images (`og:image`) point at files that do not exist | platform |
+| `searchProducts`, `searchStores`, `getStoresInBounds` still turn errors into empty results | storefront |
+| Product images upload without a store folder, so only the uploader can replace them after migration 5 | merchant |
+| A post author can set `likes_count`; a signed-in user can create (not overwrite) files in another store's folder | backend |
+| A chat notification stays unread after its chat is read | messaging |
+| Every ranking board now wakes on any `top_ranks` change (cost, not correctness) | ranking |
+
+## 4. Teams
+
+| Team | Last shipped | Next planned | Blocked on |
+|---|---|---|---|
+| backend | `f6ab054c` migrations | Guard derived columns on `orders` and `reviews`; realtime catch-all | You applying the seven files |
+| ranking | `c2552226` | Coalesce board refetches | Your approval of the fan-out cut |
+| discovery | `61c39547` | `browsingStoresProvider` refresh and 200 cap | — |
+| commerce | `2fb35113` | Buy now block; `shipped` ladder | — |
+| storefront | `9394f01a` | Remaining error-swallowing searches | — |
+| merchant | `9b952362` | Remaining English errors; `/ProductType` fulfilment panel | — |
+| accounts | `f508d9bf` | Return path through onboarding | Lead (router); redirect allow-list |
+| platform | `b5c0a7d6` | Resize on upload; `_webMemoryCache` | Your GA / native-scope answers |
+| feed | `734f619f` | Preload controller bug | A device check |
+| messaging | `c295d365` | Mark notification read with its chat | Migration 3 for notifications to arrive |
+| pos | `b25785da` | Table number in notification chips | Your QR-token and cart decisions |

@@ -1,0 +1,69 @@
+# Team `storefront` - reports
+Append-only. The newest entry goes at the bottom.
+
+## 2026-09-13 - Team formed: state of the lane
+- **Built:** none - baseline
+- **Fixed:** none - baseline
+- **Planned:**
+  - `bug`: decode product photos at their box with `coverDecodeWidth` and `remoteImageWebRender`, in `store_products_grid.dart:223`, `store_profile_desktop_catalogue.dart:707` and `product_detail_desktop.dart:872`. They draw camera-size uploads into 122-186px tiles, against the CLAUDE.md photo rule.
+  - `bug`: localise the category in the 1d/4a standing line (`product_detail_standing.dart:166` passes the stored name straight into `storeRankedInLive`). Arabic readers see the English category there; 2b and 4b already localise it.
+  - `bug`: when `DetailPage` has no product id, show the missing state instead of the first row of `searchProducts('')` (`detail_page.dart:64-69`, fed by `streams_providers.dart:554-562`). A `/DetailPage` with an empty cache shows an arbitrary product.
+  - `bug`: `updateProductQuantity` writes `quantity` but not `stock_count` (`product_repository.dart:268-271`). It has no callers, so delete it rather than leave a second stock rule.
+  - `risk`: correct five stale comments in our files that contradict the code:
+    - `store_profile_data.dart:35-37` (top_ranks writer)
+    - `store_profile_desktop_catalogue.dart:12-17` (stock columns)
+    - `store_profile_desktop_card.dart:23-28` (migrations unapplied)
+    - `store_profile_desktop_card.dart:602` (`l10n.error`)
+    - `product_detail_desktop.dart:31-33` (no Ranked route)
+  - `risk`: the repository swallows errors into `[]` (`getDiscoveryProducts`, `searchProducts`, `searchStores`, `getStoresInBounds`), so a failed query reads as "no results". Surface the errors, coordinating with discovery and platform, whose empty states depend on the current behaviour.
+  - `risk`: `getStoresNearby` fetches every active store with no limit (none is passed, and `db_service.dart:184` adds none, so only PostgREST max-rows caps it), then filters in Dart (`store_repository.dart:236-239`). Replace it with a bounded query, together with its callers (platform `nearbyStoresMapProvider`, ranking `store_review_provider.dart:44`).
+  - `risk`: `updateStore` sends the full `StoreModel.toMap`, including `rating` and `review_count` (`store.dart:54-77`), so a form save can overwrite the denormalised rating. Narrow the update map after merchant confirms what its forms need.
+  - `risk`: `getOwnerStores` returns `[]` for non-UUID owner ids (`store_repository.dart:119`), but `stores.owner_id` is TEXT (`20260316_fix_owner_id_type.sql:12`). Legacy-UID owners never resolve, and the comment at :117 is wrong.
+  - `risk`: key `storeProfileSectionProvider` by store id (`store_profile_sections.dart:20`), and build product URLs with `productLocation` instead of by hand (`store_products_grid.dart:145`, `store_profile_desktop_catalogue.dart:582`, `product_detail_desktop.dart:790`).
+  - `risk`: delete the 14 dead files listed in the team map and the 8 uncalled repository methods. The deletions need an OWNERS change from the lead.
+  - `proposed feature - needs CTO approval`: per-store SEO meta on `/p/:id` (title, description, `og:*`, JSON-LD `LocalBusiness`). Products set meta (`detail_page.dart:114-155`); store profiles set none.
+  - `proposed feature - needs CTO approval`: retire the legacy `/Profile` route (`router.dart:716`) and its five files. Nothing in the app links to it, it shows the signed-in owner's own store, and it is still English-only in places.
+- **Needs from the lead:**
+  - OWNERS: the legacy `/Profile` tree (`lib/ui/pages/profile/profile_page.dart`, `product_row.dart`, `profile_radio.dart`, `profile_textrow.dart`, `profile_feed.dart`) is owner-facing. It watches `appStoreStreamProvider` (the signed-in owner's store), and its taps open `/EditProduct`, `/Dashboard` and `/ProductType`, so it belongs to `merchant` unless it is retired.
+  - OWNERS: `lib/helpers/firestore_utils.dart` is a generic Firestore snapshot helper and belongs to `platform`.
+  - A go-ahead and an OWNERS update to delete the dead files listed in the team map.
+  - `none` for strings, tokens and routes right now. The category fix uses the existing `localizedCategoryTitle`.
+- **Needs from other teams:**
+  - `discovery` -> `ui/pages/product discovery/components/product_grid.dart:112` and `search_result_card.dart:33`: push `productLocation(productId:, storeId:)` instead of `/DetailPage` through `cacheState`. The current link cannot be shared, and falls back to an arbitrary product when the cache is empty.
+  - `platform` -> `helpers/streams_providers.dart:554-562`: `getProductDetail` returns the first of 50 arbitrary products. Retire it or return empty once `DetailPage` stops using it. Separately, `selectedStoreStream` (:341) is a `FutureProvider`; noted so nobody expects realtime.
+  - `ranking` -> `services/supabase/realtime/supabase_top_ranks_writer.dart:69`: `getAllStores()` defaults to 20 rows, so the dev-only writer scores at most 20 stores. This is low priority while `pg_cron` writes server-side.
+  - `merchant` -> `providers/store_porvider.dart:393,436` and `providers/product_provider.dart:153`: confirm which store columns the forms intend to write, so `updateStore` can stop sending `rating` and `review_count`. For information: `ProfileView(store, showBackButton, onRefreshStore)` and the `store_profile_data.dart` helpers are contracts merchant's dashboards and owner storefront rely on.
+  - `pos` -> `systems/servicescoffee_shop_service.dart:913`: for information, `getStoreProducts(productType: 'IN_STORE')` reads `in_store_products`, which has no `stock_count` or `original_price` (`20260314_init_schema.sql:143-164`). POS uses `quantity` (:896), so there is no visible effect today.
+- **Needs from the CTO:**
+  - A decision: should shopper-facing surfaces (search, the browse grid, shared `/p/` links) hide stores with `is_active = false`? Today `getStoreById` and `searchStores` return them.
+  - A decision on the two proposed features above: per-store SEO meta, and retiring `/Profile`.
+- **Files touched:** `docs/engineering/teams/storefront.md`, `docs/engineering/reports/storefront.md`
+- **Verified:**
+  - **Coverage.** Listed the lane with `bash tool/check_team_ownership.sh storefront` (46 files). Read every live file in full; for the dead files, read the headers and class lists.
+  - **Dead files.** Resolved importers by path for each file, including the conditional import in `seo_meta.dart`.
+  - **Repository callers.** Found callers of every public method by grepping `.method(` across `lib/`, and mapped each caller to its team through OWNERS.
+  - **Schema.** Checked columns against `20260314_init_schema.sql`, `20260316_fix_owner_id_type.sql` and `20260321_sync_product_mirrors.sql`.
+  - **Arabic strings.** Checked that the keys used by the uncommitted `profile_textrow.dart` diff exist in the `en` map, the `ar` map and a getter. Confirmed `storeChatUnavailable` has all three (lines 1195, 3069, 5087) and `l10n.error` has an English entry (line 240; the `en` map spans lines 17-1957).
+  - **Reachability.** Confirmed nothing in `lib/` navigates to `/Profile`.
+  - **Limits and stock writes.** Confirmed `SupabaseDBService.select` adds no default limit (`db_service.dart:184`). Confirmed both mirror triggers keep `id = products.id` (`20260321_sync_product_mirrors.sql:280`, `:347-348`). Confirmed merchant's forms write `stockCount` (`Widgets/Froms/product.dart:812`, `edit_product_fileds.dart:1451`), which makes CLAUDE.md's open item "the product form never writes `stock_count`" stale.
+- **Not verified:**
+  - Rendering and overflow (no app was run).
+  - Runtime behaviour of any query.
+  - RLS policies.
+  - Whether `cacheState` survives a page reload.
+  - Callers made through tear-offs or `dynamic` receivers, which a `.method(` grep can miss.
+  - No analyze, format or build was run. This entry changed documentation only.
+
+## 2026-09-14 - Fix pass batch 1: photo decode, Arabic category, /DetailPage without an id, discovery errors
+- **Built:** none
+- **Fixed:**
+  - Product photos were decoded at camera size on the store profile grid (`_ProductMedia`, `store_products_grid.dart`), 4b's catalogue (`_CatalogueMedia`, `store_profile_desktop_catalogue.dart`) and 4a's "More from this store" tiles (`_TileMedia`, `product_detail_desktop.dart`). Each now uses `memCacheWidth: coverDecodeWidth(...)` with `remoteImageWebRender`. Every other remote photo in live storefront screens already went through `StorefrontFrontage` / `StoreLogoMark`.
+  - The Arabic rank line on product detail showed the English category (`product_detail_standing.dart`). It now renders `localizedCategoryTitle`; the raw value still keys the providers.
+  - `/DetailPage` with an empty cache showed an arbitrary product (the first row of an unfiltered search). With no id it now shows the existing missing state with a Back button; with an id it loads by id as before.
+  - `getDiscoveryProducts` turned every query error into `[]`. It now rethrows (PGRST205 still returns `[]` for an unmigrated database). Platform's matching provider change landed in the same batch.
+- **Planned:** the other methods that swallow errors (`searchProducts`, `searchStores`, `getStoresInBounds`), once each caller is checked; product URLs via `productLocation`. Dead-file deletions wait for a CTO go-ahead.
+- **Needs from the lead:** none (no strings).
+- **Needs from other teams:** discovery -> `product_grid.dart:106-113`, `search_result_card.dart:28-34`: push `productLocation(productId:, storeId:)` instead of `/DetailPage` with cache state. merchant -> legacy `/Profile` photos (`profile_page.dart:296`, `product_row.dart:292`) have no decode width. storefront (own, later) -> `Models/store.dart` `toMap` is still full-row (merchant's `updateStore` guard now protects the columns).
+- **Needs from the CTO:** none
+- **Files touched:** `product_repository.dart`, `product_detail_standing.dart`, `detail_page.dart`, `store_products_grid.dart`, `store_profile_desktop_catalogue.dart`, `product_detail_desktop.dart`
+- **Verified:** team parse check exit 0 and invisible-character scan 0; callers of `getDiscoveryProducts` read. Lead reviewed the repository, standing-line and detail-page diffs. **Not verified:** rendering, runtime error propagation; analyze runs at batch end.
