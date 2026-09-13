@@ -17,22 +17,21 @@ class DiscoveryFilters extends ConsumerWidget {
   final String selectedCategory;
   final RangeValues priceRange;
   final String selectedLocation;
-  final String selectedSort;
   final Function(String) onCategoryChanged;
   final Function(RangeValues) onPriceRangeChanged;
   final Function(String) onLocationChanged;
-  final Function(String) onSortChanged;
 
+  // No sort here (spec 9a): the sort chip is the screen's one sort control,
+  // so its label can always name the active order. This panel used to offer
+  // six sort tokens of its own, three of which the chip could not name.
   const DiscoveryFilters({
     super.key,
     required this.selectedCategory,
     required this.priceRange,
     required this.selectedLocation,
-    required this.selectedSort,
     required this.onCategoryChanged,
     required this.onPriceRangeChanged,
     required this.onLocationChanged,
-    required this.onSortChanged,
   });
 
   @override
@@ -41,8 +40,7 @@ class DiscoveryFilters extends ConsumerWidget {
     final hasActiveFilters = selectedCategory != 'All' ||
         selectedLocation != 'All' ||
         priceRange.start > 0 ||
-        priceRange.end < 5000 ||
-        selectedSort != 'newest';
+        priceRange.end < 5000;
 
     return Container(
       constraints: BoxConstraints(
@@ -70,7 +68,6 @@ class DiscoveryFilters extends ConsumerWidget {
                         onCategoryChanged('All');
                         onLocationChanged('All');
                         onPriceRangeChanged(const RangeValues(0, 5000));
-                        onSortChanged('newest');
                       },
                       icon: const Icon(Icons.restart_alt_rounded, size: 18),
                       label: Text(l.reset),
@@ -88,10 +85,6 @@ class DiscoveryFilters extends ConsumerWidget {
 
               // Location Filter
               _buildLocationFilter(context, ref),
-              const SizedBox(height: 16),
-
-              // Sort Filter
-              _buildSortFilter(context),
             ],
           ),
         ),
@@ -337,75 +330,6 @@ class DiscoveryFilters extends ConsumerWidget {
     );
   }
 
-  Widget _buildSortFilter(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          l.sortBy,
-          style: labelStyle.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          value: selectedSort,
-          decoration: InputDecoration(
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: cs.outline),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: cs.outline),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: cs.primary, width: 2),
-            ),
-            filled: true,
-            fillColor: cs.surface,
-          ),
-          items: [
-            DropdownMenuItem(
-              value: 'newest',
-              child: Text(l.newestFirst),
-            ),
-            DropdownMenuItem(
-              value: 'oldest',
-              child: Text(l.oldestFirst),
-            ),
-            DropdownMenuItem(
-              value: 'price_low_high',
-              child: Text(l.priceLowToHigh),
-            ),
-            DropdownMenuItem(
-              value: 'price_high_low',
-              child: Text(l.priceHighToLow),
-            ),
-            DropdownMenuItem(
-              value: 'name_a_z',
-              child: Text(l.nameAToZ),
-            ),
-            DropdownMenuItem(
-              value: 'name_z_a',
-              child: Text(l.nameZToA),
-            ),
-          ],
-          onChanged: (value) {
-            if (value != null) {
-              onSortChanged(value);
-            }
-          },
-        ),
-      ],
-    );
-  }
-
   bool _isServiceType(String text) {
     final normalized =
         text.toLowerCase().replaceAll('_', ' ').replaceAll('-', ' ').trim();
@@ -506,7 +430,7 @@ class DiscoveryFilters extends ConsumerWidget {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               child: Text(
-                'Try Again',
+                AppLocalizations.of(context)!.tryAgain,
                 style: bodySmall.copyWith(color: cs.primary),
               ),
             ),

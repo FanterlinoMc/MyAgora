@@ -17,34 +17,14 @@ import '../../../../helpers/streams_providers.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../explore/category_theme.dart';
 import '../../explore/components/ranked_formatting.dart';
+// `kSearchPriceFullRange`, `searchFiltersSetProvider`, `clearSearchFilters`.
 import '../search_providers.dart';
-import 'search_filter_bar.dart';
-// `searchCountLabel` — the facet counts wear the same "+" the segment counts
-// do, from the same function.
+// `searchCountLabel` — the facet counts wear the same "+" the result count
+// does, from the same function.
 import 'search_header.dart';
 
 /// Space between the rail's sections.
 const double _sectionGap = AgoraTokens.s22;
-
-/// True when any filter the rail owns is set. Drives "Clear all", which is the
-/// only control that can undo a standing filter set at this width and then
-/// carried to a narrow one.
-bool searchFiltersAreSet(WidgetRef ref) =>
-    ref.watch(discoveryPriceRangeProvider) != kSearchPriceFullRange ||
-    ref.watch(discoveryCategoryProvider) != 'All' ||
-    ref.watch(discoveryLocationProvider) != 'All' ||
-    ref.watch(searchStandingProvider).isNotEmpty;
-
-/// Resets every filter the rail owns. The ordering control is deliberately
-/// untouched: how results are sorted is not a claim about which results there
-/// are, and "Clear all" beside a filter list should not silently re-sort the
-/// grid.
-void clearSearchFilters(WidgetRef ref) {
-  ref.read(discoveryPriceRangeProvider.notifier).state = kSearchPriceFullRange;
-  ref.read(discoveryCategoryProvider.notifier).state = 'All';
-  ref.read(discoveryLocationProvider.notifier).state = 'All';
-  ref.read(searchStandingProvider.notifier).state = const <SearchStanding>{};
-}
 
 /// Spec 3b: "Filter rail 264 w with 1px divider".
 ///
@@ -92,7 +72,7 @@ class SearchFilterRail extends ConsumerWidget {
                           .copyWith(color: colorScheme.onSurface),
                     ),
                   ),
-                  if (searchFiltersAreSet(ref))
+                  if (ref.watch(searchFiltersSetProvider))
                     _TextAction(
                       label: l10n.searchFiltersClearAll,
                       onTap: () => clearSearchFilters(ref),
@@ -107,8 +87,7 @@ class SearchFilterRail extends ConsumerWidget {
               const _ServiceSection(),
               const SizedBox(height: _sectionGap),
               const _LocationSection(),
-              const SizedBox(height: _sectionGap),
-              const _StandingSection(),
+              // No store-standing section (spec 9a): Search carries no rank.
             ],
           ),
         ),
@@ -481,49 +460,6 @@ class _LocationSection extends ConsumerWidget {
             onTap: () =>
                 ref.read(discoveryLocationProvider.notifier).state = city,
           ),
-      ],
-    );
-  }
-}
-
-// ── Store standing ──────────────────────────────────────────────────────────
-
-/// Spec 3b's addition: "Store standing joins price and category as a filter."
-///
-/// The two terms are read off the same `top_ranks` derivation the feed chip
-/// and the Ranked board use. When no store among the current matches carries a
-/// rank — the ordinary case against a database where nothing writes ranking
-/// scores — the boxes would silently empty the grid, so the section states the
-/// fact instead.
-class _StandingSection extends ConsumerWidget {
-  const _StandingSection();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
-    final standing = ref.watch(searchStandingProvider);
-    final applicable = ref.watch(searchStandingApplicableProvider);
-
-    void toggle(SearchStanding term) {
-      final next = <SearchStanding>{...standing};
-      if (!next.remove(term)) next.add(term);
-      ref.read(searchStandingProvider.notifier).state = next;
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        _Eyebrow(label: l10n.searchFilterStanding),
-        if (!applicable)
-          _RailNote(text: l10n.searchStandingUnavailable)
-        else ...<Widget>[
-          for (final term in SearchStanding.values)
-            _CheckRow(
-              label: standingLabel(l10n, term),
-              checked: standing.contains(term),
-              onTap: () => toggle(term),
-            ),
-        ],
       ],
     );
   }

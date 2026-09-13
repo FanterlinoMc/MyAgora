@@ -1,42 +1,24 @@
-// DIRECTION CONTRACT — Search (specs 1c mobile, 3b desktop), reached by an
-// icon, not a tab
+// DIRECTION CONTRACT — Search (spec 9a on the phone; the 3b composition on
+// desktop, above `AgoraTokens.webBreakpoint`), reached by an icon, not a tab.
 //
-// 3b: the same search at 1440. The accordion becomes a persistent 264 rail,
-//   because the one thing desktop width buys is being able to see the state of
-//   every filter without opening anything — including two the mobile chip row
-//   has no space for: a category list carrying the count each choice would
-//   return, and store standing, which is this app's own claim used as a
-//   filter. The grid goes 4-up on a 186 photograph and the promoted store
-//   spans it. Where a filter has nothing to filter — service, which the
-//   repository pins to DELIVERY, and standing against a database where nothing
-//   writes ranking scores — the rail states the fact rather than offering a
-//   control that would silently empty the grid.
-//
-// THESIS: A search returns two different kinds of thing and the old screen
-//   mixed them. Here they are two halves that never touch, each wearing its
-//   own live count, so the question "which am I looking at" is answered before
-//   it is asked. Every product carries the rank of the store selling it, and
-//   the best-ranked matching store is promoted to its own strip — because
-//   "what can I buy" and "who should I buy from" are different questions and
-//   this app has an opinion about the second one.
-// OWN-WORLD: Accent #4FB8F0 and navy #0D2136 from AgoraTokens; hairlines, no
-//   shadows, radius off the 9/11/13/16/18 scale. The promoted strip is navy in
-//   both themes, the same signage treatment the Ranked board's #1 gets: it is
-//   the one surface here making a claim rather than listing a match.
-// STORY: The shopper types two words, sees 128 products and 24 stores, learns
-//   which store is winning for those words, and either opens it or buys from
-//   the grid knowing who they are buying from.
-// FIRST VIEWPORT (424 × 764): field, the counts, the chips, the ordering, the
-//   promoted store, then the grid. The strip is above the grid, not below it —
-//   under 128 results it would never be seen, and it is the answer to the
-//   question the grid cannot answer.
-// HONESTY: The counts are lengths of the lists they label, and a result set
-//   that hit the query ceiling renders "200+" rather than a number that
-//   quietly stopped counting. There is one definition of "store" on this
-//   screen and one number for it. An unranked store shows no rank rather than
-//   a "#—", and it is never dropped from the results for lacking one.
+// THE JOB (9a): show the goods. A shopper who has typed a query wants to
+//   compare things they might buy. Search is not where the ranking lives, so
+//   nothing on this screen names a rank, a tier, a score, a movement or a
+//   promoted store — the 1c/3b "Best ranked" order, promoted strip, store
+//   standing filter and rank lines are gone, and must not come back as a
+//   different ornament.
+// PHONE (424 × 764): search bar row · Products | Stores · "{n} items" with the
+//   sort chip and the filter button · a two-column grid of product cards.
+// DESKTOP: 3b's header, persistent filter rail and 4-up grid, under the same
+//   rules — same sort set and default, same card content at 186.
+// HONESTY: the count is the length of the list on screen ("200+" when the
+//   query hit its ceiling). A discount badge appears only when the product
+//   record carries a higher original price. "Closest" is offered only with a
+//   location signal. The Products | Stores split is kept from 1c (9a is
+//   silent on it), without ornament.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,26 +28,81 @@ import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../l10n/app_localizations.dart';
-import 'components/product_grid.dart';
+import 'components/product_grid.dart' show searchGridColumns;
 import 'components/search_filter_bar.dart';
 import 'components/search_filter_rail.dart';
 import 'components/search_header.dart';
+import 'components/search_result_card.dart';
 import 'components/store_results.dart';
 import 'search_providers.dart';
 
-/// How wide a store row is allowed to get on desktop.
-///
-/// The Stores half is a list of single lines, not a grid: at the full 1022 of
-/// the results column the rating would sit a hand's width from the name it
-/// scores. The products grid keeps the whole column; this list keeps a
-/// measure.
+/// How wide a store row is allowed to get on desktop: a list of single lines
+/// keeps a measure rather than the full results column.
 const double _storeListMeasure = 720;
+
+/// Spec 9a: "gap: 16px 14px".
+const double _phoneRowGap = 16;
+const double _phoneColumnGap = 14;
+
+/// Spec 9a draws the photograph at 186 on the phone; 3b drew it at 186 on
+/// desktop.
+const double _mediaHeight = AgoraTokens.productMedia186;
+
+/// The meta row's controls are painted about 31 high inside a 44 tap area.
+/// The extra (44 − 31) / 2 above and below is taken back out of the spacing
+/// around the row, so the painted boxes sit where 9a puts them.
+const double _metaHitSlack = (kSearchHitTarget - 31) / 2;
 
 class DiscoveryPage extends ConsumerStatefulWidget {
   const DiscoveryPage({super.key});
 
   @override
   ConsumerState<DiscoveryPage> createState() => _DiscoveryPageState();
+}
+
+/// Everything the two compositions need to know about the current results,
+/// read once in `build`.
+class _SearchView {
+  final SearchSegment segment;
+  final List<Map<String, dynamic>>? products;
+  final List<SearchStoreResult>? stores;
+  final bool failed;
+  final bool productsAtLimit;
+  final bool filtersSet;
+  final String query;
+
+  const _SearchView({
+    required this.segment,
+    required this.products,
+    required this.stores,
+    required this.failed,
+    required this.productsAtLimit,
+    required this.filtersSet,
+    required this.query,
+  });
+
+  bool get loading => !failed && (products == null || stores == null);
+
+  int? get _visibleCount => segment == SearchSegment.products
+      ? products?.length
+      : stores?.length;
+
+  /// 9a: "the meta row shows no count until it is known", and no results
+  /// "hide the sort chip and the count".
+  int? get metaCount {
+    if (failed || loading) return null;
+    final count = _visibleCount;
+    return (count ?? 0) > 0 ? count : null;
+  }
+
+  bool get metaCountAtLimit =>
+      segment == SearchSegment.products && productsAtLimit;
+
+  /// The sort orders products; it has nothing to say about the Stores half.
+  bool get showSort =>
+      segment == SearchSegment.products &&
+      !failed &&
+      (loading || (products?.isNotEmpty ?? false));
 }
 
 class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
@@ -75,11 +112,17 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
   @override
   void initState() {
     super.initState();
-    // The query outlives the screen — it is provider state, not field state —
-    // so re-entering search shows what was last searched for.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // The query outlives the screen — it is provider state, not field
+      // state — so re-entering search shows what was last searched for.
       _searchController.text = ref.read(discoverySearchQueryProvider);
+      // 9a's default order is Cheapest first. The chip's own state already
+      // defaults to it; the repository's sort token is a global that defaults
+      // to `newest`, so it is brought into line once the page exists. The
+      // grid is ordered correctly before this lands — see
+      // `searchProductResultsProvider`.
+      setSearchOrder(ref, ref.read(searchOrderProvider));
       setState(() {});
     });
   }
@@ -102,6 +145,8 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
     setState(() {});
   }
 
+  /// 9a: `close` clears the query and returns to the pre-typing state. It
+  /// does not dismiss the screen.
   void _clearQuery() {
     _debounce?.cancel();
     _searchController.clear();
@@ -109,84 +154,92 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
     setState(() {});
   }
 
+  void _retry() {
+    ref.invalidate(getStores);
+    ref.invalidate(discoveryProductsStreamProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final segment = ref.watch(searchSegmentProvider);
+    // A Closest pick cannot outlive the location signal behind it. The chip
+    // already falls back to Cheapest (`effectiveSearchOrderProvider`); this
+    // makes the fallback the stored choice too, so a location granted later
+    // does not silently re-sort the grid.
+    ref.listen<bool>(searchHasLocationProvider, (previous, next) {
+      if (!next && ref.read(searchOrderProvider) == SearchOrder.closest) {
+        setSearchOrder(ref, SearchOrder.cheapest);
+      }
+    });
+
     final productsAsync = ref.watch(searchProductResultsProvider);
     final storesAsync = ref.watch(searchStoreResultsProvider);
-    final promoted = ref.watch(promotedSearchStoreProvider);
 
-    final products = productsAsync.valueOrNull;
-    final stores = storesAsync.valueOrNull;
-    // Reported by the query that did the truncating, not inferred from the
-    // length of what survived the filters after it.
-    final productsAtLimit = ref.watch(searchProductsTruncatedProvider);
+    final view = _SearchView(
+      segment: ref.watch(searchSegmentProvider),
+      products: productsAsync.valueOrNull,
+      stores: storesAsync.valueOrNull,
+      failed: storesAsync.hasError || productsAsync.hasError,
+      productsAtLimit: ref.watch(searchProductsTruncatedProvider),
+      filtersSet: ref.watch(searchFiltersSetProvider),
+      query: ref.watch(discoverySearchQueryProvider).trim(),
+    );
 
-    final bandHeight = searchSegmentsBandHeight(context);
+    if (AgoraTokens.isWeb(context)) return _desktop(view);
 
-    if (AgoraTokens.isWeb(context)) {
-      return _desktop(
-        segment: segment,
-        products: products,
-        stores: stores,
-        promoted: promoted,
-        productsAtLimit: productsAtLimit,
-        loading: products == null || stores == null,
-        failed: storesAsync.hasError,
-      );
-    }
+    final colorScheme = Theme.of(context).colorScheme;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
-      // The keyboard must not resize the results out from under the counts;
-      // the field sits at the top and the list scrolls behind it.
+      // The keyboard must not resize the results out from under the header.
       resizeToAvoidBottomInset: false,
       body: SafeArea(
         bottom: false,
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          // Tapping a result while the keyboard is up should open it, not
-          // eat the tap dismissing the keyboard.
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: <Widget>[
-            SliverToBoxAdapter(
-                child: _QueryRow(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            _QueryRow(
               controller: _searchController,
               onChanged: _onQueryChanged,
               onClear: _clearQuery,
-            )),
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: SearchSegmentsHeaderDelegate(
-                extent: bandHeight,
-                child: SearchSegments(
-                  productCount: products?.length,
-                  storeCount: stores?.length,
-                  productsAtLimit: productsAtLimit,
+            ),
+            const Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(
+                AgoraTokens.mobilePageInset,
+                14,
+                AgoraTokens.mobilePageInset,
+                0,
+              ),
+              child: SearchSegments(),
+            ),
+            Padding(
+              // 9a: "padding 14 18 0". The filter button's 44 target is 4
+              // wider than its 36 box on each side, so the trailing inset
+              // gives those 4 back and the box still ends at 18.
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                AgoraTokens.mobilePageInset,
+                14 - _metaHitSlack,
+                AgoraTokens.mobilePageInset - (kSearchHitTarget - 36) / 2,
+                0,
+              ),
+              child: _MetaRow(view: view),
+            ),
+            Expanded(
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                // Tapping a result while the keyboard is up should open it,
+                // not eat the tap dismissing the keyboard.
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: _results(
+                  context,
+                  view,
+                  web: false,
+                  bottomInset: bottomInset,
                 ),
               ),
-            ),
-            const SliverToBoxAdapter(child: SearchFilterBar()),
-            SliverToBoxAdapter(
-              // The same two numbers the segments carry, formatted by the same
-              // function. There is one product count and one store count on
-              // this screen, and no third definition of either.
-              child: SearchSummaryRow(
-                products: searchCountLabel(
-                  products?.length,
-                  atLimit: productsAtLimit,
-                ),
-                stores: searchCountLabel(stores?.length),
-              ),
-            ),
-            ..._results(
-              segment: segment,
-              products: products,
-              stores: stores,
-              promoted: promoted,
-              loading: products == null || stores == null,
-              failed: storesAsync.hasError,
             ),
           ],
         ),
@@ -194,28 +247,12 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
     );
   }
 
-  /// Screen 3b — the same search, composed for 1440×900.
+  /// Screen 3b's composition: a persistent rail of filters beside a results
+  /// column, under 9a's rules.
   ///
-  /// Two scrollables side by side: a persistent rail of filters and a results
-  /// column. That is the whole argument of the screen — at 424 the filters
-  /// have to collapse into a chip row and a sheet because the frame cannot
-  /// spend 264 on controls, and at 1440 it can, so the state of every filter
-  /// is readable without opening anything.
-  ///
-  /// The top bar the spec draws above this ("myagoraz · Ranked · Feed · Near
-  /// me · search · EN · ع") belongs to the web shell, `lib/Widgets/tab.dart`,
-  /// which screen work does not edit. The field is drawn here instead, at the
-  /// head of the results column, so the page also works as the standalone
-  /// `/SearchScreen` route that has no shell above it.
-  Widget _desktop({
-    required SearchSegment segment,
-    required List<Map<String, dynamic>>? products,
-    required List<SearchStoreResult>? stores,
-    required SearchStoreResult? promoted,
-    required bool productsAtLimit,
-    required bool loading,
-    required bool failed,
-  }) {
+  /// The field is drawn here, at the head of the results column, so the page
+  /// also works as the standalone `/SearchScreen` route with no shell above it.
+  Widget _desktop(_SearchView view) {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -225,8 +262,6 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
         bottom: false,
         child: Center(
           child: ConstrainedBox(
-            // The spine. Beyond it the rail would drift away from the grid it
-            // filters and the four columns would stretch into billboards.
             constraints:
                 const BoxConstraints(maxWidth: AgoraTokens.webSpineMax),
             child: Padding(
@@ -236,24 +271,37 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  // A Row reverses in Arabic, so the rail and its divider move
-                  // to the right of the grid without any of this being told
-                  // about direction.
+                  // A Row reverses in Arabic, so the rail moves to the right
+                  // of the grid without being told about direction.
                   const SearchFilterRail(),
                   const SizedBox(width: AgoraTokens.webColumnGap),
                   Expanded(
-                    child: _DesktopResults(
-                      segment: segment,
-                      products: products,
-                      stores: stores,
-                      promoted: promoted,
-                      productsAtLimit: productsAtLimit,
-                      loading: loading,
-                      failed: failed,
-                      controller: _searchController,
-                      onQueryChanged: _onQueryChanged,
-                      onClearQuery: _clearQuery,
-                      results: _results,
+                    // The column count is a function of the width left after
+                    // the rail, which `MediaQuery` cannot report.
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        return CustomScrollView(
+                          physics: const BouncingScrollPhysics(),
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          slivers: <Widget>[
+                            SliverToBoxAdapter(
+                              child: _DesktopHeader(
+                                view: view,
+                                controller: _searchController,
+                                onQueryChanged: _onQueryChanged,
+                                onClearQuery: _clearQuery,
+                              ),
+                            ),
+                            ..._results(
+                              context,
+                              view,
+                              web: true,
+                              gridWidth: constraints.maxWidth,
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -267,53 +315,102 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
 
   /// The result slivers, in whichever composition is on screen.
   ///
-  /// [gridWidth] is the measured width of the results column and is non-null
-  /// only on the desktop composition — it is both the switch between the two
-  /// and the number the column count is derived from, so a desktop grid can
-  /// never be drawn without having measured the space it is drawn into.
-  List<Widget> _results({
-    required SearchSegment segment,
-    required List<Map<String, dynamic>>? products,
-    required List<SearchStoreResult>? stores,
-    required SearchStoreResult? promoted,
-    required bool loading,
-    required bool failed,
-    double? gridWidth,
+  /// Reads no providers itself — everything it needs arrives in [view] — so
+  /// it is safe to call from the desktop `LayoutBuilder`.
+  List<Widget> _results(
+    BuildContext context,
+    _SearchView view, {
+    required bool web,
+    double gridWidth = 0,
+    double bottomInset = 0,
   }) {
     final l10n = AppLocalizations.of(context)!;
-    final web = gridWidth != null;
 
-    if (failed) {
+    final columns =
+        web ? searchGridColumns(gridWidth) : AgoraTokens.mobileGridColumns;
+    final rowGap = web ? AgoraTokens.webGridGap : _phoneRowGap;
+    final columnGap = web ? AgoraTokens.webGridGap : _phoneColumnGap;
+    final EdgeInsetsGeometry gridPadding = web
+        ? const EdgeInsetsDirectional.only(bottom: AgoraTokens.s26)
+        // 9a: "padding 18 18 0", less the meta row's hit-area slack.
+        : EdgeInsetsDirectional.fromSTEB(
+            AgoraTokens.mobilePageInset,
+            AgoraTokens.s18 - _metaHitSlack,
+            AgoraTokens.mobilePageInset,
+            AgoraTokens.s26 + bottomInset,
+          );
+
+    if (view.failed) {
       return <Widget>[
-        _message(title: l10n.searchResultsUnavailable, body: null),
-      ];
-    }
-    if (loading) {
-      return const <Widget>[
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: Center(child: CircularProgressIndicator()),
+        _message(
+          context,
+          title: l10n.searchGridOfflineTitle,
+          actions: <Widget>[
+            _TextAction(label: l10n.searchGridTryAgain, onTap: _retry),
+          ],
         ),
       ];
     }
 
-    final productList = products!;
-    final storeList = stores!;
-
-    if (segment == SearchSegment.stores) {
-      if (storeList.isEmpty) {
+    if (view.loading) {
+      if (view.segment == SearchSegment.products) {
+        // 9a: "the grid renders 4 skeleton cards at the same geometry".
         return <Widget>[
-          productList.isEmpty
-              ? _message(
-                  title: l10n.searchNothingTitle,
-                  body: l10n.searchNothingBody,
-                )
-              : _message(
-                  title: l10n.searchNoStoresTitle,
-                  body: l10n.searchNoStoresBody,
-                  switchTo: SearchSegment.products,
-                  switchLabel: l10n.searchSegmentProducts,
+          SearchResultsGrid(
+            itemCount: 4,
+            columns: columns,
+            rowGap: rowGap,
+            columnGap: columnGap,
+            padding: gridPadding,
+            itemBuilder: (context, index) =>
+                const SearchResultCardSkeleton(mediaHeight: _mediaHeight),
+          ),
+        ];
+      }
+      return <Widget>[
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: CircularProgressIndicator(
+              color: AgoraTokens.accentOn(context),
+            ),
+          ),
+        ),
+      ];
+    }
+
+    final productList = view.products!;
+    final storeList = view.stores!;
+    final nothingTitle = view.query.isEmpty
+        ? l10n.searchNothingTitle
+        : l10n.searchGridNothingMatched(view.query);
+    final clearFilters = view.filtersSet
+        ? _TextAction(
+            label: l10n.searchGridClearFilters,
+            onTap: () => clearSearchFilters(ref),
+          )
+        : null;
+
+    if (view.segment == SearchSegment.stores) {
+      if (storeList.isEmpty) {
+        final nothingAtAll = productList.isEmpty;
+        return <Widget>[
+          _message(
+            context,
+            title: nothingAtAll ? nothingTitle : l10n.searchNoStoresTitle,
+            body: nothingAtAll
+                ? l10n.searchGridNothingBody
+                : l10n.searchNoStoresBody,
+            actions: <Widget>[
+              if (clearFilters != null) clearFilters,
+              if (!nothingAtAll)
+                _TextAction(
+                  label: l10n.searchSegmentProducts,
+                  onTap: () => ref.read(searchSegmentProvider.notifier).state =
+                      SearchSegment.products,
                 ),
+            ],
+          ),
         ];
       }
 
@@ -325,10 +422,6 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
               // skipped before the first so the list does not open with one.
               final storeIndex = index ~/ 2;
               if (index.isOdd) {
-                // A store row is a line of text beside a 42px mark. Left to
-                // fill 1086 it would strand the rating a screen away from the
-                // name it belongs to, so on desktop it keeps a measure and
-                // the column's own edge holds the rest.
                 return _measure(
                   web: web,
                   child: StoreResultRow(result: storeList[storeIndex]),
@@ -340,9 +433,7 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
                 child: Divider(
                   height: AgoraTokens.hairlineWidth,
                   thickness: AgoraTokens.hairlineWidth,
-                  color: AgoraTokens.hairlineOn(context),
-                  // Matches the row's own horizontal padding at both widths,
-                  // so the rule starts where the logo above it does.
+                  color: AgoraTokens.ruleOn(context, 0.10),
                   indent: AgoraTokens.mobilePageInset,
                   endIndent: AgoraTokens.mobilePageInset,
                 ),
@@ -351,64 +442,54 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
             childCount: storeList.length * 2,
           ),
         ),
-        const SliverToBoxAdapter(child: SizedBox(height: AgoraTokens.s26)),
+        SliverToBoxAdapter(
+          child: SizedBox(height: AgoraTokens.s26 + bottomInset),
+        ),
       ];
     }
 
     if (productList.isEmpty) {
+      // 9a: "Nothing matched “{query}”" — plus "Clear filters" when a filter
+      // is what emptied it. The Stores half is offered when it has something.
       return <Widget>[
-        if (promoted != null) _promoted(promoted, web: web),
-        storeList.isEmpty
-            ? _message(
-                title: l10n.searchNothingTitle,
-                body: l10n.searchNothingBody,
-              )
-            : _message(
-                title: l10n.searchNoProductsTitle,
-                body: l10n.searchNoProductsBody,
-                switchTo: SearchSegment.stores,
-                switchLabel: l10n.searchSegmentStores,
+        _message(
+          context,
+          title: nothingTitle,
+          body: l10n.searchGridNothingBody,
+          actions: <Widget>[
+            if (clearFilters != null) clearFilters,
+            if (storeList.isNotEmpty)
+              _TextAction(
+                label: l10n.searchSegmentStores,
+                onTap: () => ref.read(searchSegmentProvider.notifier).state =
+                    SearchSegment.stores,
               ),
+          ],
+        ),
       ];
     }
 
     return <Widget>[
-      if (promoted != null) _promoted(promoted, web: web),
-      if (web)
-        SearchProductGrid(
-          products: productList,
-          // Spec 3b: "Grid 4-col gap 18 · card r16 · media 186 h". The count
-          // is derived from the width actually available rather than fixed at
-          // four — see `searchGridColumns`.
-          columns: searchGridColumns(gridWidth),
-          gap: AgoraTokens.webGridGap,
-          mediaHeight: AgoraTokens.productMedia186,
-          // The results column already sits inside the spine's inset; a
-          // second one here would pull the grid off the banner's edge.
-          padding: const EdgeInsetsDirectional.only(bottom: AgoraTokens.s26),
-        )
-      else
-        SearchProductGrid(products: productList),
+      SearchResultsGrid(
+        itemCount: productList.length,
+        columns: columns,
+        rowGap: rowGap,
+        columnGap: columnGap,
+        padding: gridPadding,
+        itemBuilder: (context, index) {
+          final data = productList[index];
+          return SearchResultCard(
+            data: data,
+            mediaHeight: _mediaHeight,
+            onTap: () => openSearchProduct(context, ref, data),
+          );
+        },
+      ),
     ];
   }
 
-  /// The promoted store, in the shape the width allows — spec 3b: "the
-  /// promoted store banner spans the grid".
-  Widget _promoted(SearchStoreResult promoted, {required bool web}) {
-    return SliverToBoxAdapter(
-      child: web
-          ? Padding(
-              padding: const EdgeInsetsDirectional.only(
-                bottom: AgoraTokens.s18,
-              ),
-              child: PromotedStoreBanner(result: promoted),
-            )
-          : PromotedStoreStrip(result: promoted),
-    );
-  }
-
   /// Holds a line of text to a readable measure on desktop, and does nothing
-  /// at mobile width, where the frame is already the measure.
+  /// at phone width, where the frame is already the measure.
   Widget _measure({required bool web, required Widget child}) {
     if (!web) return child;
     return Align(
@@ -420,129 +501,102 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
     );
   }
 
-  /// An empty state that points at the other half.
-  ///
-  /// This is the split earning its keep: "no products" is only half an answer
-  /// when five stores matched the same words, and the button below the
-  /// sentence is how the shopper gets to them.
-  Widget _message({
+  static const TextStyle _messageTitleStyle =
+      TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.35);
+  static const TextStyle _messageBodyStyle =
+      TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400, height: 1.5);
+
+  /// 9a's centred state block: title `600 15/1.35 ink`, body `400 12.5/1.5
+  /// ink-dim`, then accent text buttons.
+  Widget _message(
+    BuildContext context, {
     required String title,
-    required String? body,
-    SearchSegment? switchTo,
-    String? switchLabel,
+    String? body,
+    List<Widget> actions = const <Widget>[],
   }) {
     final colorScheme = Theme.of(context).colorScheme;
 
     return SliverFillRemaining(
       hasScrollBody: false,
-      child: Padding(
-        padding: const EdgeInsets.all(AgoraTokens.s26),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              title,
-              style: ref
-                  .localizedStyle(AgoraTokens.title17)
-                  .copyWith(color: colorScheme.onSurface),
-            ),
-            if (body != null) ...<Widget>[
-              const SizedBox(height: 6),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AgoraTokens.s26),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
               Text(
-                body,
-                style: ref
-                    .localizedStyle(AgoraTokens.body135)
-                    .copyWith(color: colorScheme.onSurfaceVariant),
+                title,
+                textAlign: TextAlign.center,
+                style: AgoraTokens.localized(context, _messageTitleStyle)
+                    .copyWith(color: colorScheme.onSurface),
               ),
+              if (body != null) ...<Widget>[
+                const SizedBox(height: 6),
+                Text(
+                  body,
+                  textAlign: TextAlign.center,
+                  style: AgoraTokens.localized(context, _messageBodyStyle)
+                      .copyWith(color: AgoraTokens.supportInkOn(context)),
+                ),
+              ],
+              if (actions.isNotEmpty) ...<Widget>[
+                const SizedBox(height: AgoraTokens.s10),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: actions,
+                ),
+              ],
             ],
-            if (switchTo != null && switchLabel != null) ...<Widget>[
-              const SizedBox(height: AgoraTokens.s16),
-              _SwitchSegmentButton(
-                segment: switchTo,
-                label: switchLabel,
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// [_DiscoveryPageState._results], passed down so the desktop column can call
-/// it with a width it has measured rather than one it has assumed.
-typedef _ResultsBuilder = List<Widget> Function({
-  required SearchSegment segment,
-  required List<Map<String, dynamic>>? products,
-  required List<SearchStoreResult>? stores,
-  required SearchStoreResult? promoted,
-  required bool loading,
-  required bool failed,
-  double? gridWidth,
-});
+/// 9a's "Result meta + controls row": "{n} items" · spacer · sort chip ·
+/// filter button.
+class _MetaRow extends StatelessWidget {
+  final _SearchView view;
 
-/// The results column of the desktop composition — everything to the trailing
-/// side of the rail.
-///
-/// It is a `LayoutBuilder` because the column count is a function of the width
-/// left over after the rail, and that width is not knowable from
-/// `MediaQuery`: the rail is a fixed 264 out of a spine that is itself capped,
-/// so at 1440 this column is 1022 and at the 900 breakpoint it is 546.
-class _DesktopResults extends ConsumerWidget {
-  final SearchSegment segment;
-  final List<Map<String, dynamic>>? products;
-  final List<SearchStoreResult>? stores;
-  final SearchStoreResult? promoted;
-  final bool productsAtLimit;
-  final bool loading;
-  final bool failed;
-  final TextEditingController controller;
-  final ValueChanged<String> onQueryChanged;
-  final VoidCallback onClearQuery;
-  final _ResultsBuilder results;
-
-  const _DesktopResults({
-    required this.segment,
-    required this.products,
-    required this.stores,
-    required this.promoted,
-    required this.productsAtLimit,
-    required this.loading,
-    required this.failed,
-    required this.controller,
-    required this.onQueryChanged,
-    required this.onClearQuery,
-    required this.results,
-  });
+  const _MetaRow({required this.view});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        return CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: <Widget>[
-            SliverToBoxAdapter(
-              child: _DesktopHeader(
-                productCount: products?.length,
-                storeCount: stores?.length,
-                productsAtLimit: productsAtLimit,
-                controller: controller,
-                onQueryChanged: onQueryChanged,
-                onClearQuery: onClearQuery,
+        // The chip may take what is left after the filter button and a
+        // minimum for the count; past that its label ellipsises, so a long
+        // Arabic label at a large text scale cannot overflow the row.
+        final chipMax = math.max(
+          kSearchHitTarget,
+          constraints.maxWidth - kSearchHitTarget - 12 - 64,
+        );
+
+        return Row(
+          children: <Widget>[
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: SearchResultCount(
+                  count: view.metaCount,
+                  segment: view.segment,
+                  atLimit: view.metaCountAtLimit,
+                ),
               ),
             ),
-            ...results(
-              segment: segment,
-              products: products,
-              stores: stores,
-              promoted: promoted,
-              loading: loading,
-              failed: failed,
-              gridWidth: constraints.maxWidth,
-            ),
+            if (view.showSort) ...<Widget>[
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: chipMax),
+                child: const SearchSortChip(),
+              ),
+              // 9a's gap is 8; the button's 44 target already adds 4 of it.
+              const SizedBox(width: 4),
+            ],
+            const SearchFilterButton(),
           ],
         );
       },
@@ -550,43 +604,31 @@ class _DesktopResults extends ConsumerWidget {
   }
 }
 
-/// The query, what it returned, and how it is ordered — spec 3b's
-/// "“oversized tee” · 128 products from 24 stores · Products 128 · Stores 24 ·
-/// Best ranked ▾".
+/// The query, what it returned, and how it is ordered — 3b's header under 9a's
+/// rules: a count of what is on screen, and no rank.
 class _DesktopHeader extends ConsumerWidget {
-  final int? productCount;
-  final int? storeCount;
-  final bool productsAtLimit;
+  final _SearchView view;
   final TextEditingController controller;
   final ValueChanged<String> onQueryChanged;
   final VoidCallback onClearQuery;
 
   const _DesktopHeader({
-    required this.productCount,
-    required this.storeCount,
-    required this.productsAtLimit,
+    required this.view,
     required this.controller,
     required this.onQueryChanged,
     required this.onClearQuery,
   });
 
-  /// The tray is one item in a header row here, not a band across the page,
-  /// so it is given a width rather than taking what is going.
+  /// The tray is one item in a header row here, not a band across the page.
   static const double _trayWidth = 320;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
-
     // The committed query, not the controller's text: the heading names the
-    // search the counts below it were computed for, and the field is
-    // debounced. Reading the controller would caption the results with a
-    // query they do not yet answer.
-    final query = ref.watch(discoverySearchQueryProvider).trim();
-
-    final products = searchCountLabel(productCount, atLimit: productsAtLimit);
-    final stores = searchCountLabel(storeCount);
+    // search the results below it were computed for.
+    final query = view.query;
 
     return Padding(
       padding: const EdgeInsetsDirectional.only(
@@ -599,14 +641,11 @@ class _DesktopHeader extends ConsumerWidget {
           Row(
             children: <Widget>[
               // Only when there is somewhere to go back to. Inside the web
-              // shell this page is a tab and there is not — a back arrow
-              // there would navigate the reader out of the tab they are in.
+              // shell this page is a tab and there is not.
               if (context.canPop()) ...<Widget>[
-                const _BackButton(),
+                _BackArrow(onTap: () => context.pop()),
                 const SizedBox(width: AgoraTokens.s10),
               ],
-              // Spec 3a's top bar: "search 440max × 38 r11". The bar itself
-              // belongs to the shell; this is the same control on the page.
               ConstrainedBox(
                 constraints: const BoxConstraints(
                   maxWidth: AgoraTokens.searchFieldWebMaxWidth,
@@ -633,33 +672,28 @@ class _DesktopHeader extends ConsumerWidget {
                 .copyWith(color: colorScheme.onSurface),
           ),
           const SizedBox(height: 6),
-          Text(
-            // Blank rather than a zero until both counts are known — the same
-            // rule the mobile summary row follows.
-            products == null || stores == null
-                ? ''
-                : l10n.searchCountsSummary(products, stores),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: ref
-                .localizedStyle(AgoraTokens.body135)
-                .copyWith(color: colorScheme.onSurfaceVariant),
+          ConstrainedBox(
+            // Holds the line while the count is unknown, so the header does
+            // not jump when it lands.
+            constraints: BoxConstraints(
+              minHeight: MediaQuery.textScalerOf(context).scale(12.5),
+            ),
+            child: SearchResultCount(
+              count: view.metaCount,
+              segment: view.segment,
+              atLimit: view.metaCountAtLimit,
+            ),
           ),
           const SizedBox(height: AgoraTokens.s16),
-          Row(
-            children: <Widget>[
-              SizedBox(
-                width: _trayWidth,
-                child: SearchSegments(
-                  productCount: productCount,
-                  storeCount: storeCount,
-                  productsAtLimit: productsAtLimit,
-                  padding: EdgeInsets.zero,
-                ),
-              ),
-              const Spacer(),
-              SearchOrderButton(order: ref.watch(searchOrderProvider)),
-            ],
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: kSearchHitTarget),
+            child: Row(
+              children: <Widget>[
+                const SizedBox(width: _trayWidth, child: SearchSegments()),
+                const Spacer(),
+                if (view.showSort) const SearchSortChip(),
+              ],
+            ),
           ),
         ],
       ),
@@ -667,34 +701,35 @@ class _DesktopHeader extends ConsumerWidget {
   }
 }
 
-/// The way out, drawn only where there is one — see [_DesktopHeader].
-class _BackButton extends StatelessWidget {
-  const _BackButton();
+/// Spec 9a: "Back: arrow_back, Filled, 22px, ink" — the glyph alone, in a
+/// 44 × 44 target.
+class _BackArrow extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _BackArrow({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
 
     return Tooltip(
       message: l10n.back,
-      child: Material(
-        color: colorScheme.surfaceContainerHighest.withOpacity(0.5),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AgoraTokens.r11),
-          side: BorderSide(color: AgoraTokens.hairlineOn(context)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => context.pop(),
+      child: Semantics(
+        button: true,
+        label: l10n.back,
+        excludeSemantics: true,
+        child: InkResponse(
+          onTap: onTap,
+          radius: kSearchHitTarget / 2,
           child: SizedBox(
-            width: AgoraTokens.minTarget,
-            height: AgoraTokens.minTarget,
+            width: kSearchHitTarget,
+            height: kSearchHitTarget,
             child: Icon(
-              // Mirrors in Arabic; it declares that itself.
+              // `Icons.arrow_back` declares `matchTextDirection`, so it
+              // mirrors in Arabic.
               Icons.arrow_back,
-              size: AgoraTokens.icon19,
-              color: colorScheme.onSurface,
+              size: AgoraTokens.icon22,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
         ),
@@ -703,48 +738,42 @@ class _BackButton extends StatelessWidget {
   }
 }
 
-class _SwitchSegmentButton extends ConsumerWidget {
-  final SearchSegment segment;
+class _TextAction extends StatelessWidget {
   final String label;
+  final VoidCallback onTap;
 
-  const _SwitchSegmentButton({required this.segment, required this.label});
+  const _TextAction({required this.label, required this.onTap});
+
+  static const TextStyle _style =
+      TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3);
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Material(
-      color: AgoraTokens.accent,
-      borderRadius: BorderRadius.circular(AgoraTokens.r13),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => ref.read(searchSegmentProvider.notifier).state = segment,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: AgoraTokens.s18,
-            vertical: 14,
-          ),
-          child: Text(
-            label,
-            style: ref.localizedStyle(AgoraTokens.title14).copyWith(
-                  // Navy on accent, never white.
-                  color: AgoraTokens.onAccent,
-                ),
-          ),
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: AgoraTokens.accentOn(context),
+        minimumSize: const Size(kSearchHitTarget, kSearchHitTarget),
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AgoraTokens.r9),
         ),
       ),
+      child: Text(label, style: AgoraTokens.localized(context, _style)),
     );
   }
 }
 
-/// The field, and a way back out.
+/// 9a's search bar row — "padding 18 18 0, gap 11": the back arrow and the
+/// field.
 ///
-/// Search is reached by an icon from the Ranked and Feed headers rather than
-/// by a tab, and `/SearchScreen` is a top-level route with no bottom nav under
-/// it — so the only way back is the one this row draws. It is drawn
-/// unconditionally: `isPublicAppPath` admits `/SearchScreen`, and
-/// `router.dart` publishes it as the site's search target, so a visitor can
-/// land here with nothing to pop. Screen 2b's cover hit the same case and
-/// answers it the same way.
-class _QueryRow extends ConsumerWidget {
+/// The arrow's 44 target is 22 wider than its glyph, 11 on each side. The
+/// leading inset gives the first 11 back so the glyph starts at 18, and the
+/// trailing 11 *is* the spec's gap to the field.
+///
+/// Drawn unconditionally, like 1c's: `/SearchScreen` is a public route, so a
+/// visitor can land here with nothing to pop, and the arrow then goes home.
+class _QueryRow extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
@@ -756,55 +785,25 @@ class _QueryRow extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context)!;
-
+  Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
-        AgoraTokens.mobilePageInset,
-        AgoraTokens.s10,
+        AgoraTokens.mobilePageInset - (kSearchHitTarget - AgoraTokens.icon22) / 2,
+        AgoraTokens.s18,
         AgoraTokens.mobilePageInset,
         0,
       ),
       child: Row(
         children: <Widget>[
-          Tooltip(
-            message: l10n.back,
-            child: Material(
-              color: colorScheme.surfaceContainerHighest.withOpacity(0.5),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AgoraTokens.r12),
-                side: BorderSide(color: AgoraTokens.hairlineOn(context)),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () {
-                  // Nothing to pop means the visitor arrived here directly.
-                  // Sending them to the app rather than nowhere.
-                  if (context.canPop()) {
-                    context.pop();
-                  } else {
-                    context.go('/');
-                  }
-                },
-                child: SizedBox(
-                  width: AgoraTokens.searchFieldMobile,
-                  height: AgoraTokens.searchFieldMobile,
-                  child: Icon(
-                    // A back arrow carries reading direction and mirrors in
-                    // Arabic — unlike the vertical rank arrows, which do not.
-                    // `Icons.arrow_back` declares that itself
-                    // (`matchTextDirection`); the rounded variant does not.
-                    Icons.arrow_back,
-                    size: AgoraTokens.icon19,
-                    color: colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ),
+          _BackArrow(
+            onTap: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/');
+              }
+            },
           ),
-          const SizedBox(width: AgoraTokens.s10),
           Expanded(
             child: SearchQueryField(
               controller: controller,

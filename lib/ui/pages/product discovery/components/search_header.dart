@@ -6,21 +6,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../Widgets/design_tokens.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../l10n/app_localizations.dart';
+// `latinInt` only — a Western-digit formatter, nothing to do with rank.
 import '../../explore/components/ranked_formatting.dart';
 import '../search_providers.dart';
 
-/// The field — spec 1c: "Search field 42 h r12".
+/// Spec 9a: the field is 44 high on the phone.
+const double kSearchFieldHeight = 44;
+
+/// The field — spec 9a: "height 44, radius 12, surface fill, border
+/// rgba(143,203,238,.20), padding 0 13, gap 10 · search Outlined 20 accent ·
+/// query 500 15/1 ink · close Filled 19 ink-muted".
 ///
-/// It carries the query and nothing else. The old field wore a live/offline
-/// realtime badge inside its own suffix, which put connection telemetry in
-/// the one control a shopper is trying to type into.
+/// `close` clears the query and returns to the pre-typing state; it does not
+/// dismiss the screen — that is the back arrow's job.
 class SearchQueryField extends ConsumerWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
 
-  /// Spec page 3 gives the field two sizes: "42 h r12 mobile" and, on the web
-  /// frames, "38 r11". Screen 3b's desktop header asks for the second.
+  /// A minimum, not a fixed height: at a large text scale a fixed box would
+  /// clip the line the user is typing. The desktop header passes 3b's 38/r11.
   final double minHeight;
   final double radius;
 
@@ -29,71 +34,93 @@ class SearchQueryField extends ConsumerWidget {
     required this.controller,
     required this.onChanged,
     required this.onClear,
-    this.minHeight = AgoraTokens.searchFieldMobile,
+    this.minHeight = kSearchFieldHeight,
     this.radius = AgoraTokens.r12,
   });
+
+  static const TextStyle _queryStyle =
+      TextStyle(fontSize: 15, fontWeight: FontWeight.w500, height: 1);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
+    final accent = AgoraTokens.accentOn(context);
+
+    final queryStyle =
+        ref.localizedStyle(_queryStyle).copyWith(color: colorScheme.onSurface);
+    final lineHeight = MediaQuery.textScalerOf(context)
+            .scale(queryStyle.fontSize ?? 15) *
+        (queryStyle.height ?? 1);
+    // Centres the line in the box at any scale, never collapsing to nothing.
+    final verticalPad = math.max(6.0, (minHeight - lineHeight) / 2);
+    final hasText = controller.text.isNotEmpty;
 
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(radius),
-      borderSide: BorderSide(color: AgoraTokens.hairlineOn(context)),
+      borderSide: BorderSide(color: AgoraTokens.ruleOn(context, 0.20)),
     );
 
     return ConstrainedBox(
-      // A minimum, not a fixed height: at a large text scale the 42 box would
-      // clip the line the user is typing.
       constraints: BoxConstraints(minHeight: minHeight),
       child: TextField(
         controller: controller,
         onChanged: onChanged,
         textInputAction: TextInputAction.search,
-        cursorColor: AgoraTokens.accentOn(context),
-        style: ref
-            .localizedStyle(AgoraTokens.body135)
-            .copyWith(color: colorScheme.onSurface),
+        cursorColor: accent,
+        style: queryStyle,
         decoration: InputDecoration(
           isDense: true,
-          contentPadding: const EdgeInsetsDirectional.symmetric(
-            horizontal: 12,
-            vertical: 11,
+          contentPadding: EdgeInsetsDirectional.fromSTEB(
+            0,
+            verticalPad,
+            hasText ? 0 : 13,
+            verticalPad,
           ),
           hintText: l10n.searchSplitHint,
-          hintStyle: ref
-              .localizedStyle(AgoraTokens.body135)
-              .copyWith(color: colorScheme.onSurfaceVariant),
-          prefixIcon: Icon(
-            Icons.search_rounded,
-            size: AgoraTokens.icon19,
-            color: colorScheme.onSurfaceVariant,
+          hintStyle:
+              queryStyle.copyWith(color: AgoraTokens.metaInkOn(context)),
+          prefixIcon: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 13, end: 10),
+            child: Icon(Icons.search_outlined, size: 20, color: accent),
           ),
-          prefixIconConstraints: BoxConstraints(
-            minWidth: AgoraTokens.minTarget,
-            minHeight: minHeight,
-          ),
-          suffixIcon: controller.text.isEmpty
-              ? null
-              : IconButton(
-                  tooltip: l10n.searchClearQuery,
-                  onPressed: onClear,
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    Icons.close_rounded,
-                    size: AgoraTokens.icon17,
-                    color: colorScheme.onSurfaceVariant,
+          prefixIconConstraints: const BoxConstraints(),
+          suffixIcon: hasText
+              ? Tooltip(
+                  message: l10n.searchClearQuery,
+                  child: Semantics(
+                    button: true,
+                    label: l10n.searchClearQuery,
+                    excludeSemantics: true,
+                    child: InkResponse(
+                      onTap: onClear,
+                      radius: kSearchFieldHeight / 2,
+                      // A 44 target around a 19 glyph.
+                      child: SizedBox(
+                        width: kSearchFieldHeight,
+                        height: kSearchFieldHeight,
+                        child: Icon(
+                          Icons.close,
+                          size: 19,
+                          color: AgoraTokens.metaInkOn(context),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                )
+              : null,
+          suffixIconConstraints: const BoxConstraints(
+            minWidth: kSearchFieldHeight,
+            minHeight: kSearchFieldHeight,
+          ),
           filled: true,
-          fillColor: colorScheme.surfaceContainerHighest.withOpacity(0.5),
+          fillColor: AgoraTokens.controlSurfaceOn(context),
           border: border,
           enabledBorder: border,
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(radius),
             borderSide: BorderSide(
-              color: AgoraTokens.accentOn(context),
+              color: accent,
               width: AgoraTokens.focusRingWidth,
             ),
           ),
@@ -103,109 +130,126 @@ class SearchQueryField extends ConsumerWidget {
   }
 }
 
-/// Vertical breathing room above and below the segmented control, which is
-/// also what the sticky header adds to its extent.
-const double searchSegmentsGap = AgoraTokens.s10;
-
-/// The tray's height at the user's current text scale.
-///
-/// Derived rather than fixed: the spec's 34px button clips its own label at a
-/// large accessibility text scale, and the sticky header hosting the tray has
-/// to agree with it exactly or the row is cropped or floating. Both callers
-/// read this one function — the same arrangement `categoryPillsRowHeight`
-/// uses on screen 1a.
+/// The tray's height at the user's current text scale. Derived rather than
+/// fixed: the 34px button clips its own label at a large text scale.
 double searchSegmentsTrayHeight(BuildContext context) {
   final labelHeight = MediaQuery.textScalerOf(context).scale(13) * 1.35;
   final button = math.max(AgoraTokens.segmentedButtonHeight, labelHeight + 14);
   return button + AgoraTokens.segmentedTrayPad * 2;
 }
 
-double searchSegmentsBandHeight(BuildContext context) =>
-    searchSegmentsTrayHeight(context) + searchSegmentsGap * 2;
-
-/// A result count, in Western digits at weight 900 — the same treatment
-/// `latinInt` gives every plate numeral on the 1a board.
+/// A result count in Western digits, or null while it is unknown.
 ///
-/// Null while the count is unknown, so a segment renders its label alone
-/// rather than a zero it has to take back a frame later. [atLimit] appends a
-/// "+": a query that stopped at [kDiscoveryProductLimit] has not counted
-/// everything, and a number that hides that is the ambiguity this screen was
-/// drawn to remove.
+/// [atLimit] appends a "+": a query that stopped at `kDiscoveryProductLimit`
+/// has not counted everything. The number is still the exact length of the
+/// list on screen — the "+" says there are more than it — never an estimate.
 String? searchCountLabel(int? count, {bool atLimit = false}) {
   if (count == null) return null;
   return atLimit ? '${latinInt(count)}+' : latinInt(count);
 }
 
-/// Products | Stores, each carrying its own live count — spec 1c:
-/// "segmented 34 h r8 in r11 tray".
+/// Spec 9a's "{n} items" — `400 12.5/1 ink-muted`, one line. On the Stores
+/// half the same slot reads "{n} stores": it always counts what is on screen.
 ///
-/// The counts are the point of the screen. They are not decoration and they
-/// are not estimates: each is the length of the list the segment will show.
-/// A count that has hit the query ceiling renders as "200+" rather than as a
-/// flat number, because a number that stopped counting and does not say so is
-/// the ambiguity this screen was drawn to remove.
-class SearchSegments extends ConsumerWidget {
-  final int? productCount;
-  final int? storeCount;
-  final bool productsAtLimit;
+/// The number is its own span in Western digits (`AgoraTokens.numerals`),
+/// isolated LTR so a "200+" keeps its "+" on the right inside an Arabic
+/// sentence; the words around it take the Arabic type treatment.
+class SearchResultCount extends ConsumerWidget {
+  final int? count;
+  final bool atLimit;
+  final SearchSegment segment;
 
-  /// The page inset the tray sits inside. Screen 3b's desktop header supplies
-  /// its own, because at that width the tray is one item in a header row
-  /// rather than a band across the page.
-  final EdgeInsetsGeometry padding;
-
-  const SearchSegments({
+  const SearchResultCount({
     super.key,
-    required this.productCount,
-    required this.storeCount,
-    required this.productsAtLimit,
-    this.padding = const EdgeInsetsDirectional.symmetric(
-      horizontal: AgoraTokens.mobilePageInset,
-      vertical: searchSegmentsGap,
-    ),
+    required this.count,
+    required this.segment,
+    this.atLimit = false,
   });
+
+  static const TextStyle _style =
+      TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400, height: 1);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final n = count;
+    if (n == null) return const SizedBox.shrink();
+
+    final l10n = AppLocalizations.of(context)!;
+    final color = AgoraTokens.metaInkOn(context);
+    final formatted = searchCountLabel(n, atLimit: atLimit)!;
+
+    // The sentence is built around a marker so the digits can be styled as a
+    // span of their own; the singular forms carry no number and no marker.
+    const marker = '\uE000';
+    final sentence = segment == SearchSegment.products
+        ? l10n.searchGridItems(n, marker)
+        : l10n.searchGridStores(n, marker);
+    final parts = sentence.split(marker);
+
+    return Text.rich(
+      TextSpan(
+        style: ref.localizedStyle(_style).copyWith(color: color),
+        children: <InlineSpan>[
+          TextSpan(text: parts.first),
+          if (parts.length > 1) ...<InlineSpan>[
+            TextSpan(
+              // LEFT-TO-RIGHT ISOLATE … POP DIRECTIONAL ISOLATE, as escapes:
+              // the literal code points trip the analyzer's bidi warning.
+              text: '\u2066$formatted\u2069',
+              style: AgoraTokens.numerals(_style).copyWith(color: color),
+            ),
+            TextSpan(text: parts.sublist(1).join()),
+          ],
+        ],
+      ),
+      maxLines: 1,
+      softWrap: false,
+      overflow: TextOverflow.ellipsis,
+    );
+  }
+}
+
+/// Products | Stores.
+///
+/// Kept from 1c (spec 9a is silent on it), without the counts it used to
+/// wear: 9a's meta row carries the one count on the screen, for whichever half
+/// is showing.
+class SearchSegments extends ConsumerWidget {
+  const SearchSegments({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final selected = ref.watch(searchSegmentProvider);
 
-    return Padding(
-      padding: padding,
-      child: Container(
-        height: searchSegmentsTrayHeight(context),
-        padding: const EdgeInsets.all(AgoraTokens.segmentedTrayPad),
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHighest.withOpacity(0.45),
-          borderRadius: BorderRadius.circular(AgoraTokens.r11),
-          border: Border.all(color: AgoraTokens.hairlineOn(context)),
-        ),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: _SegmentButton(
-                label: l10n.searchSegmentProducts,
-                count: searchCountLabel(productCount, atLimit: productsAtLimit),
-                selected: selected == SearchSegment.products,
-                onTap: () => ref.read(searchSegmentProvider.notifier).state =
-                    SearchSegment.products,
-              ),
+    return Container(
+      height: searchSegmentsTrayHeight(context),
+      padding: const EdgeInsets.all(AgoraTokens.segmentedTrayPad),
+      decoration: BoxDecoration(
+        color: AgoraTokens.controlSurfaceOn(context),
+        borderRadius: BorderRadius.circular(AgoraTokens.r11),
+        border: Border.all(color: AgoraTokens.ruleOn(context, 0.18)),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: _SegmentButton(
+              label: l10n.searchSegmentProducts,
+              selected: selected == SearchSegment.products,
+              onTap: () => ref.read(searchSegmentProvider.notifier).state =
+                  SearchSegment.products,
             ),
-            const SizedBox(width: AgoraTokens.segmentedTrayPad),
-            Expanded(
-              child: _SegmentButton(
-                label: l10n.searchSegmentStores,
-                // `getStores` streams the table uncapped, so a store count
-                // never needs the "+".
-                count: searchCountLabel(storeCount),
-                selected: selected == SearchSegment.stores,
-                onTap: () => ref.read(searchSegmentProvider.notifier).state =
-                    SearchSegment.stores,
-              ),
+          ),
+          const SizedBox(width: AgoraTokens.segmentedTrayPad),
+          Expanded(
+            child: _SegmentButton(
+              label: l10n.searchSegmentStores,
+              selected: selected == SearchSegment.stores,
+              onTap: () => ref.read(searchSegmentProvider.notifier).state =
+                  SearchSegment.stores,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -213,30 +257,22 @@ class SearchSegments extends ConsumerWidget {
 
 class _SegmentButton extends ConsumerWidget {
   final String label;
-
-  /// Null until the count is known. The button renders the label alone rather
-  /// than a zero it would have to take back a frame later.
-  final String? count;
   final bool selected;
   final VoidCallback onTap;
 
   const _SegmentButton({
     required this.label,
-    required this.count,
     required this.selected,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
-    // A filled accent surface carries navy content, never white.
-    final ink = selected ? AgoraTokens.onAccent : colorScheme.onSurface;
-
     return Semantics(
       button: true,
       selected: selected,
       child: Material(
+        // A filled accent surface carries navy content, never white.
         color: selected ? AgoraTokens.accent : Colors.transparent,
         borderRadius: BorderRadius.circular(AgoraTokens.r8),
         clipBehavior: Clip.antiAlias,
@@ -245,34 +281,16 @@ class _SegmentButton extends ConsumerWidget {
           child: Center(
             child: Padding(
               padding: const EdgeInsetsDirectional.symmetric(horizontal: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: ref.localizedStyle(AgoraTokens.label13).copyWith(
-                            color: ink,
-                            fontWeight:
-                                selected ? FontWeight.w700 : FontWeight.w600,
-                          ),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: ref.localizedStyle(AgoraTokens.label13).copyWith(
+                      color: selected
+                          ? AgoraTokens.onAccent
+                          : AgoraTokens.chipInkOn(context),
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     ),
-                  ),
-                  if (count != null) ...<Widget>[
-                    const SizedBox(width: 6),
-                    Text(
-                      count!,
-                      maxLines: 1,
-                      textDirection: TextDirection.ltr,
-                      style: AgoraTokens.numerals(AgoraTokens.label13).copyWith(
-                        fontWeight: FontWeight.w900,
-                        color: selected ? ink : AgoraTokens.accentOn(context),
-                      ),
-                    ),
-                  ],
-                ],
               ),
             ),
           ),
@@ -280,41 +298,4 @@ class _SegmentButton extends ConsumerWidget {
       ),
     );
   }
-}
-
-/// Pins the segmented control while the results scroll under it.
-///
-/// The counts are the screen's answer to "which am I browsing"; scrolling
-/// them off the top would take the answer away exactly when the list gets
-/// long enough for the question to matter.
-class SearchSegmentsHeaderDelegate extends SliverPersistentHeaderDelegate {
-  final double extent;
-  final Widget child;
-
-  const SearchSegmentsHeaderDelegate({
-    required this.extent,
-    required this.child,
-  });
-
-  @override
-  double get minExtent => extent;
-
-  @override
-  double get maxExtent => extent;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    return Material(
-      color: Theme.of(context).colorScheme.surface,
-      child: SizedBox(height: extent, child: child),
-    );
-  }
-
-  @override
-  bool shouldRebuild(SearchSegmentsHeaderDelegate oldDelegate) =>
-      oldDelegate.extent != extent || oldDelegate.child != child;
 }

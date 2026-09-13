@@ -1,3 +1,9 @@
+// Search 9a — the meta row's two controls: the sort chip and the filter
+// button, and the sheets they open.
+//
+// The 1c chip row (price · category · location, dashed when unset) is gone:
+// 9a puts every filter behind one button carrying a dot when any is applied.
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,129 +11,17 @@ import '../../../../Widgets/design_tokens.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../helpers/streams_providers.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../explore/category_theme.dart';
-import '../../explore/components/ranked_formatting.dart';
 import '../search_providers.dart';
 import 'discovery_filters.dart';
 
-/// The price filter's full range. Anything narrower is a *set* filter and the
-/// chip says so; the full range is the unset state and the chip stays dashed.
-const RangeValues kSearchPriceFullRange = RangeValues(0, 5000);
+/// The spec's floor for any tap target (Design System Tokens: "Hit targets
+/// ≥ 44 × 44px … an invisible expanded tap area, not a bigger box").
+const double kSearchHitTarget = 44;
 
-/// The chips — spec 1c: "Filter chips 6×11 r9 · dashed 1px for unset".
+/// The filter panel, in a sheet.
 ///
-/// Three chips for the three filters this app can actually apply to a search:
-/// price, category and location. The spec's third chip reads "Delivery", but
-/// `discoveryProductsStreamProvider` already admits only `DELIVERY` products,
-/// so a delivery filter here would be a control that looks live and changes
-/// nothing — the exact defect the brief forbids. Location is the real filter
-/// in that slot.
-///
-/// A dashed outline is doing work, not decoration: it is how an unset filter
-/// says "there is a choice here that you have not made", which a solid chip
-/// with no value reads as an already-applied one.
-class SearchFilterBar extends ConsumerWidget {
-  const SearchFilterBar({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context)!;
-    final category = ref.watch(discoveryCategoryProvider);
-    final location = ref.watch(discoveryLocationProvider);
-    final price = ref.watch(discoveryPriceRangeProvider);
-    final standing = ref.watch(searchStandingProvider);
-
-    final priceSet = price != kSearchPriceFullRange;
-    final priceLabel = priceSet
-        ? (price.start <= kSearchPriceFullRange.start
-            ? l10n.searchPriceUnder(latinInt(price.end.round()))
-            : l10n.searchPriceBetween(
-                latinInt(price.start.round()),
-                latinInt(price.end.round()),
-              ))
-        : l10n.searchFilterPrice;
-
-    return SizedBox(
-      height: _chipRowHeight(context),
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsetsDirectional.symmetric(
-          horizontal: AgoraTokens.mobilePageInset,
-        ),
-        children: <Widget>[
-          _FilterChip(
-            label: priceLabel,
-            isSet: priceSet,
-            onTap: () => openSearchFilters(context, ref),
-            onClear: () => ref
-                .read(discoveryPriceRangeProvider.notifier)
-                .state = kSearchPriceFullRange,
-          ),
-          const SizedBox(width: 7),
-          _FilterChip(
-            // Label only. `discoveryCategoryProvider` keeps the English token
-            // the query filters on, and the clear action still writes 'All'.
-            label: category == 'All'
-                ? l10n.searchFilterCategory
-                : localizedCategoryTitle(l10n, category),
-            isSet: category != 'All',
-            onTap: () => openSearchFilters(context, ref),
-            onClear: () =>
-                ref.read(discoveryCategoryProvider.notifier).state = 'All',
-          ),
-          const SizedBox(width: 7),
-          _FilterChip(
-            label: location == 'All' ? l10n.searchFilterLocation : location,
-            isSet: location != 'All',
-            onTap: () => openSearchFilters(context, ref),
-            onClear: () =>
-                ref.read(discoveryLocationProvider.notifier).state = 'All',
-          ),
-          // Store standing has no chip of its own: it is set from screen 3b's
-          // desktop rail, which does not exist at this width. It appears here
-          // only once it *is* set, because a filter a shopper can turn on at
-          // 1440 and not turn off at 424 is a trap — the window can be
-          // narrowed, and the results would stay quietly filtered by a control
-          // that is no longer on screen.
-          for (final term in standing) ...<Widget>[
-            const SizedBox(width: 7),
-            _FilterChip(
-              label: standingLabel(l10n, term),
-              isSet: true,
-              // Nothing to open: the panel this chip row summons has no
-              // standing section, so tapping the label would promise a control
-              // that is not in there.
-              onTap: () => _clearStanding(ref, term),
-              onClear: () => _clearStanding(ref, term),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  static void _clearStanding(WidgetRef ref, SearchStanding term) {
-    ref.read(searchStandingProvider.notifier).state =
-        <SearchStanding>{...ref.read(searchStandingProvider)}..remove(term);
-  }
-
-  /// Tall enough for the chip at the user's text scale, never shorter than
-  /// the spec's 29.
-  static double _chipRowHeight(BuildContext context) {
-    final label = MediaQuery.textScalerOf(context).scale(12) * 1.35;
-    final height = label + 12;
-    return height > AgoraTokens.filterChipHeight
-        ? height
-        : AgoraTokens.filterChipHeight;
-  }
-}
-
-/// The existing filter panel, in the sheet the redesign gives it.
-///
-/// It was previously an `ExpansionTile` pinned above the results, which cost
-/// a permanent row of chrome on a 764-tall frame to host a panel that is used
-/// once and then wanted out of the way.
+/// It no longer carries a sort dropdown: the sort chip is the one sort control
+/// on this screen, so its label can always name the active order.
 void openSearchFilters(BuildContext context, WidgetRef ref) {
   showModalBottomSheet<void>(
     context: context,
@@ -146,16 +40,12 @@ void openSearchFilters(BuildContext context, WidgetRef ref) {
             selectedCategory: ref.watch(discoveryCategoryProvider),
             priceRange: ref.watch(discoveryPriceRangeProvider),
             selectedLocation: ref.watch(discoveryLocationProvider),
-            selectedSort: ref.watch(discoverySortProvider),
             onCategoryChanged: (value) =>
                 ref.read(discoveryCategoryProvider.notifier).state = value,
             onPriceRangeChanged: (value) =>
                 ref.read(discoveryPriceRangeProvider.notifier).state = value,
             onLocationChanged: (value) =>
                 ref.read(discoveryLocationProvider.notifier).state = value,
-            // The panel's own sort dropdown and the header's sort control are
-            // the same setting; changing it here moves the header too.
-            onSortChanged: (value) => _adoptRepositorySort(ref, value),
           ),
         ),
       );
@@ -163,293 +53,320 @@ void openSearchFilters(BuildContext context, WidgetRef ref) {
   );
 }
 
-/// Maps the filter panel's sort token onto the header's [SearchOrder].
-///
-/// The panel offers six tokens and the header four. The three it does not
-/// name — `oldest`, `name_a_z`, `name_z_a` — are still applied by the
-/// database, and the header goes to null for them: it stops claiming to name
-/// the ordering rather than leaving "Newest" over rows the database sorted by
-/// name.
-void _adoptRepositorySort(WidgetRef ref, String token) {
-  ref.read(discoverySortProvider.notifier).state = token;
-  ref.read(searchOrderProvider.notifier).state = <String, SearchOrder>{
-    'newest': SearchOrder.newest,
-    'price_low_high': SearchOrder.priceLowHigh,
-    'price_high_low': SearchOrder.priceHighLow,
-  }[token];
-}
-
-class _FilterChip extends ConsumerWidget {
-  final String label;
-  final bool isSet;
-  final VoidCallback onTap;
-  final VoidCallback onClear;
-
-  const _FilterChip({
-    required this.label,
-    required this.isSet,
-    required this.onTap,
-    required this.onClear,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context)!;
-    final line =
-        isSet ? AgoraTokens.accentOn(context) : AgoraTokens.hairlineOn(context);
-
-    // Two targets in one chip, not one doing both jobs: the label reopens the
-    // panel so a set filter can still be *changed*, and the × clears it. A
-    // chip whose only action is "clear" strands the user with a filter they
-    // can remove but not adjust.
-    final content = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        InkWell(
-          onTap: onTap,
-          child: Padding(
-            // Spec 1c: "Filter chips 6×11".
-            padding: EdgeInsetsDirectional.fromSTEB(11, 6, isSet ? 4 : 11, 6),
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: ref.localizedStyle(AgoraTokens.label12).copyWith(
-                    color: isSet
-                        ? colorScheme.onSurface
-                        : colorScheme.onSurfaceVariant,
-                    fontWeight: isSet ? FontWeight.w700 : FontWeight.w500,
-                  ),
-            ),
-          ),
-        ),
-        if (isSet)
-          Semantics(
-            button: true,
-            label: l10n.searchClearFilter(label),
-            child: InkWell(
-              onTap: onClear,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(2, 6, 9, 6),
-                child: Icon(
-                  Icons.close_rounded,
-                  size: AgoraTokens.icon15,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-
-    return Material(
-      color: isSet ? AgoraTokens.accent.withOpacity(0.14) : Colors.transparent,
-      borderRadius: BorderRadius.circular(AgoraTokens.r9),
-      clipBehavior: Clip.antiAlias,
-      child: isSet
-          ? DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AgoraTokens.r9),
-                border: Border.all(color: line),
-              ),
-              child: content,
-            )
-          : CustomPaint(
-              painter: _DashedOutlinePainter(
-                color: line,
-                radius: AgoraTokens.r9,
-              ),
-              child: content,
-            ),
-    );
-  }
-}
-
-/// A 1px dashed rounded outline — the spec's "dashed 1px for unset".
-class _DashedOutlinePainter extends CustomPainter {
-  final Color color;
-  final double radius;
-
-  const _DashedOutlinePainter({required this.color, required this.radius});
-
-  static const double _dash = 3.5;
-  static const double _gap = 3;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = AgoraTokens.hairlineWidth;
-
-    final outline = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          // Inset by half the stroke so the line lands inside the chip rather
-          // than straddling its edge.
-          Offset.zero & size,
-          Radius.circular(radius),
-        ).deflate(AgoraTokens.hairlineWidth / 2),
-      );
-
-    for (final metric in outline.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        final next = distance + _dash;
-        canvas.drawPath(
-          metric.extractPath(
-            distance,
-            next < metric.length ? next : metric.length,
-          ),
-          paint,
-        );
-        distance = next + _gap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedOutlinePainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.radius != radius;
-}
-
-/// The counts, written out, and the control that orders them — spec 1c's
-/// "128 products from 24 stores · Best ranked ▾".
-///
-/// The two numbers here are the same two numbers on the segmented control
-/// above, by construction: one product count, one store count, and no third
-/// definition of "store" anywhere on the screen.
-class SearchSummaryRow extends ConsumerWidget {
-  final String? products;
-  final String? stores;
-
-  const SearchSummaryRow({
-    super.key,
-    required this.products,
-    required this.stores,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context)!;
-    final order = ref.watch(searchOrderProvider);
-
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AgoraTokens.mobilePageInset,
-        AgoraTokens.s10,
-        AgoraTokens.mobilePageInset,
-        AgoraTokens.s10,
-      ),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Text(
-              products == null || stores == null
-                  ? ''
-                  : l10n.searchCountsSummary(products!, stores!),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: ref
-                  .localizedStyle(AgoraTokens.label115)
-                  .copyWith(color: colorScheme.onSurfaceVariant),
-            ),
-          ),
-          const SizedBox(width: AgoraTokens.s10),
-          SearchOrderButton(order: order),
-        ],
-      ),
-    );
-  }
-}
-
-/// The name of a standing term, in one place — the rail and the mobile chip
-/// row both read it.
-String standingLabel(AppLocalizations l10n, SearchStanding term) {
-  switch (term) {
-    case SearchStanding.topTen:
-      return l10n.searchStandingTopTen;
-    case SearchStanding.goldTier:
-      return l10n.rankedGoldTier;
-  }
-}
-
 String searchOrderLabel(AppLocalizations l10n, SearchOrder order) {
   switch (order) {
-    case SearchOrder.bestRanked:
-      return l10n.searchOrderBestRanked;
+    case SearchOrder.cheapest:
+      return l10n.searchGridSortCheapest;
+    case SearchOrder.mostExpensive:
+      return l10n.searchGridSortMostExpensive;
     case SearchOrder.newest:
       return l10n.searchOrderNewest;
-    case SearchOrder.priceLowHigh:
-      return l10n.searchOrderPriceLowHigh;
-    case SearchOrder.priceHighLow:
-      return l10n.searchOrderPriceHighLow;
+    case SearchOrder.closest:
+      return l10n.searchGridSortClosest;
   }
 }
 
-/// The "Best ranked ▾" control. Public because screen 3b's desktop header
-/// composes its own summary row and must not grow a second sort menu with a
-/// second idea of what the tokens mean.
-class SearchOrderButton extends ConsumerWidget {
-  /// Null when the ordering was set from the filter panel to something this
-  /// control cannot name — the label falls back to the neutral "Sort by".
-  final SearchOrder? order;
+/// Opens the sort options — a sheet on the phone, a menu under the chip on
+/// desktop — and applies the pick.
+///
+/// [context] must be the chip's own context: the desktop menu is anchored to
+/// its box.
+Future<void> openSearchSortOptions(BuildContext context, WidgetRef ref) async {
+  final options = ref.read(searchOrderOptionsProvider);
+  final current = ref.read(effectiveSearchOrderProvider);
+  final l10n = AppLocalizations.of(context)!;
 
-  const SearchOrderButton({super.key, required this.order});
+  SearchOrder? picked;
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context)!;
+  if (AgoraTokens.isWeb(context)) {
+    final box = context.findRenderObject();
+    final overlay = Overlay.of(context).context.findRenderObject();
+    if (box is! RenderBox || overlay is! RenderBox) return;
+    final topLeft =
+        box.localToGlobal(Offset(0, box.size.height), ancestor: overlay);
+    final bottomRight = box.localToGlobal(
+      box.size.bottomRight(Offset.zero),
+      ancestor: overlay,
+    );
 
-    return PopupMenuButton<SearchOrder>(
-      tooltip: l10n.searchOrderTooltip,
-      initialValue: order,
-      position: PopupMenuPosition.under,
+    picked = await showMenu<SearchOrder>(
+      context: context,
+      position: RelativeRect.fromRect(
+        Rect.fromPoints(topLeft, bottomRight),
+        Offset.zero & overlay.size,
+      ),
+      initialValue: current,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AgoraTokens.r13),
       ),
-      onSelected: (selected) {
-        ref.read(searchOrderProvider.notifier).state = selected;
-        // `bestRanked` has no database ordering; the repository is asked for
-        // `newest` and the rank order is applied over the result.
-        ref.read(discoverySortProvider.notifier).state =
-            repositorySortToken(selected);
-      },
-      itemBuilder: (context) => <PopupMenuEntry<SearchOrder>>[
-        for (final option in SearchOrder.values)
+      items: <PopupMenuEntry<SearchOrder>>[
+        for (final option in options)
           PopupMenuItem<SearchOrder>(
             value: option,
             child: Text(
               searchOrderLabel(l10n, option),
-              style: ref
-                  .localizedStyle(AgoraTokens.label125)
-                  .copyWith(color: colorScheme.onSurface),
+              style: AgoraTokens.localized(context, AgoraTokens.label125)
+                  .copyWith(
+                color: option == current
+                    ? AgoraTokens.accentOn(context)
+                    : Theme.of(context).colorScheme.onSurface,
+                fontWeight:
+                    option == current ? FontWeight.w700 : FontWeight.w500,
+              ),
             ),
           ),
       ],
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Text(
-            order == null ? l10n.sortBy : searchOrderLabel(l10n, order!),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: ref
-                .localizedStyle(AgoraTokens.label12)
-                .copyWith(color: colorScheme.onSurface),
+    );
+  } else {
+    picked = await showModalBottomSheet<SearchOrder>(
+      context: context,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AgoraTokens.sheetTopRadius),
+        ),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(
+              top: AgoraTokens.s18,
+              bottom: AgoraTokens.s10,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    AgoraTokens.mobilePageInset,
+                    0,
+                    AgoraTokens.mobilePageInset,
+                    AgoraTokens.s10,
+                  ),
+                  child: Text(
+                    l10n.searchGridSortTitle,
+                    style:
+                        AgoraTokens.localized(sheetContext, AgoraTokens.title15)
+                            .copyWith(
+                      color: Theme.of(sheetContext).colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+                for (final option in options)
+                  _SortOptionRow(
+                    label: searchOrderLabel(l10n, option),
+                    selected: option == current,
+                    onTap: () => Navigator.of(sheetContext).pop(option),
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(width: 2),
-          // A disclosure caret, not a direction: it points at the menu below
-          // it in both writing directions.
-          Icon(
-            Icons.expand_more_rounded,
-            size: AgoraTokens.icon17,
-            color: colorScheme.onSurfaceVariant,
+        );
+      },
+    );
+  }
+
+  if (picked == null || !context.mounted) return;
+  setSearchOrder(ref, picked);
+}
+
+class _SortOptionRow extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _SortOptionRow({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  static const TextStyle _style =
+      TextStyle(fontSize: 15, fontWeight: FontWeight.w500, height: 1.3);
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = AgoraTokens.accentOn(context);
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: AgoraTokens.mobilePageInset,
+              vertical: AgoraTokens.s10,
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    label,
+                    style: AgoraTokens.localized(context, _style).copyWith(
+                      color: selected
+                          ? accent
+                          : Theme.of(context).colorScheme.onSurface,
+                      fontWeight:
+                          selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+                if (selected)
+                  Icon(Icons.check_rounded, size: AgoraTokens.icon19, color: accent),
+              ],
+            ),
           ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Spec 9a's sort chip — "padding 7 12, radius 9, surface, border .18, label
+/// 600 12/1 ink-secondary". Its label is always the active order.
+///
+/// The painted chip is about 26 high; the tap area is at least 44 × 44 around
+/// it (acceptance 6), and the row hosting it compensates for the extra height.
+class SearchSortChip extends ConsumerWidget {
+  const SearchSortChip({super.key});
+
+  static const TextStyle _labelStyle =
+      TextStyle(fontSize: 12, fontWeight: FontWeight.w600, height: 1);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final label = searchOrderLabel(l10n, ref.watch(effectiveSearchOrderProvider));
+    // Kept alive while the chip is on screen, so the sheet reads a settled
+    // list rather than recomputing it on open.
+    ref.watch(searchOrderOptionsProvider);
+
+    return Semantics(
+      button: true,
+      label: '${l10n.searchOrderTooltip}: $label',
+      excludeSemantics: true,
+      child: Tooltip(
+        message: l10n.searchOrderTooltip,
+        child: InkWell(
+          onTap: () => openSearchSortOptions(context, ref),
+          borderRadius: BorderRadius.circular(AgoraTokens.r9),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: kSearchHitTarget,
+              minHeight: kSearchHitTarget,
+            ),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Container(
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: AgoraTokens.controlSurfaceOn(context),
+                  borderRadius: BorderRadius.circular(AgoraTokens.r9),
+                  border: Border.all(color: AgoraTokens.ruleOn(context, 0.18)),
+                ),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: ref
+                      .localizedStyle(_labelStyle)
+                      .copyWith(color: AgoraTokens.chipInkOn(context)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Spec 9a's filter button — "36 × 31, radius 9, border .20, tune Round 17
+/// accent", with "a 6px accent dot at its top-right when any filter is
+/// applied". The dot sits at the top *end*, so it mirrors in Arabic.
+///
+/// The 36 × 31 box holds an icon and no text, so it can be fixed; the tap area
+/// around it is 44 × 44.
+class SearchFilterButton extends ConsumerWidget {
+  const SearchFilterButton({super.key});
+
+  static const double _width = 36;
+  static const double _height = 31;
+  static const double _dot = 6;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final applied = ref.watch(searchFiltersSetProvider);
+    final accent = AgoraTokens.accentOn(context);
+
+    return Semantics(
+      button: true,
+      label: l10n.searchFiltersTitle,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: l10n.searchFiltersTitle,
+        child: InkWell(
+          onTap: () => openSearchFilters(context, ref),
+          borderRadius: BorderRadius.circular(AgoraTokens.r9),
+          child: SizedBox(
+            width: kSearchHitTarget,
+            height: kSearchHitTarget,
+            child: Center(
+              child: SizedBox(
+                width: _width,
+                height: _height,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: <Widget>[
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AgoraTokens.controlSurfaceOn(context),
+                          borderRadius: BorderRadius.circular(AgoraTokens.r9),
+                          border: Border.all(
+                            color: AgoraTokens.ruleOn(context, 0.20),
+                          ),
+                        ),
+                        child: Center(
+                          child: Icon(
+                            Icons.tune_rounded,
+                            size: AgoraTokens.icon17,
+                            color: accent,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (applied)
+                      PositionedDirectional(
+                        top: -_dot / 3,
+                        end: -_dot / 3,
+                        child: Container(
+                          width: _dot,
+                          height: _dot,
+                          decoration: BoxDecoration(
+                            color: accent,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
