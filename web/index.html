@@ -1,5 +1,15 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<!--
+  dir="ltr" on purpose, in both languages. Flutter draws Arabic and RTL layout
+  itself; the document direction only reaches the DOM elements Flutter places
+  on top of its canvas: platform views such as the Google Map and web video.
+  Flutter positions those with `position: absolute` plus a translate and no
+  `left`, and under dir="rtl" the browser first pins that box to the right
+  edge, so the translate lands twice. On Near me the map sat 452px too far
+  right on desktop (a blank column beside the rail) and shifted inside its
+  frame on phones. lang="ar" stays: it only names the default language.
+-->
+<html lang="ar" dir="ltr">
 
 <head>
   <!--
