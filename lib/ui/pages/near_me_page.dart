@@ -774,6 +774,10 @@ class _NearMePageState extends ConsumerState<NearMePage>
       myLocationButtonEnabled: false,
       zoomControlsEnabled: false,
       mapToolbarEnabled: false,
+      // Google's own camera control (the round arrows button, web only) sat
+      // on the band's "Full map" pill. The page has its own controls: zoom
+      // and locate on desktop, the pills and pinch on phones.
+      webCameraControlEnabled: false,
       // The band is a preview inside a scrolling page: it does not take the
       // page's drags. "Full map" is where the map is handled.
       scrollGesturesEnabled: interactive,
@@ -1024,7 +1028,10 @@ class _MapFrame extends StatelessWidget {
 
     // The pill's 44 hit area overhangs its ~29 drawn box by about 7.5 above
     // and below, so its box is placed 7.5 lower to keep the drawn inset at 10.
-    const double pillBottom = 10 - 7.5;
+    // Drawn 30 up, not 10: Google's logo (bottom start) and its attribution
+    // line (bottom end) occupy the band's bottom ~26px, and its terms require
+    // both to stay visible. At 10 the pills covered them.
+    const double pillBottom = 30 - 7.5;
 
     return Container(
       height: height,
