@@ -10,6 +10,10 @@ import '../../Widgets/state_builders.dart';
 import '../../Widgets/text_styles.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/media_url_resolver.dart';
+import '../../l10n/app_localizations.dart';
+import '../../providers/supabase_auth_providers.dart'
+    show currentUserIdProvider;
+import 'components/order_fulfilment.dart';
 
 class OrderPage extends ConsumerStatefulWidget {
   const OrderPage({super.key});
@@ -21,6 +25,31 @@ class OrderPage extends ConsumerStatefulWidget {
 class _OrderPageState extends ConsumerState<OrderPage> {
   int? _lastOrderCount;
 
+  /// Orders with a status write in flight. [OrderCard]'s primary callback is
+  /// non-nullable, so the button cannot be disabled while it writes; this
+  /// guard is what stops a double tap writing twice.
+  final Set<String> _busyOrderIds = <String>{};
+
+  /// Advances one order a single rung, through the same writer 3c's queue and
+  /// `/OrderDetail` use. `applyStoreOrderStatus` shows its own success and
+  /// failure snackbars and invalidates `getStoreOrders`, so nothing is added
+  /// here. It is handed the page's context, not the list item's, because the
+  /// realtime stream can rebuild the row out from under an in-flight write.
+  Future<void> _advance(StoreOrderTarget target, String status) async {
+    if (_busyOrderIds.contains(target.orderId)) return;
+    _busyOrderIds.add(target.orderId);
+    try {
+      await applyStoreOrderStatus(
+        context: context,
+        ref: ref,
+        target: target,
+        status: status,
+      );
+    } finally {
+      _busyOrderIds.remove(target.orderId);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen<AsyncValue<QuerySnapshot<Map<String, dynamic>>>>(
@@ -29,7 +58,10 @@ class _OrderPageState extends ConsumerState<OrderPage> {
         next.whenData((snapshot) {
           final count = snapshot.docs.length;
           if (_lastOrderCount != null && _lastOrderCount != count && mounted) {
-            SnackBarHelper.info(context, 'Updated successfully');
+            SnackBarHelper.info(
+              context,
+              ref.l((localizations) => localizations.updatedSuccessfully),
+            );
           }
           _lastOrderCount = count;
         });
@@ -38,11 +70,27 @@ class _OrderPageState extends ConsumerState<OrderPage> {
 
     final orders = ref.watch(getStoreOrders);
 
+    // The status control is the owner's, and only the owner's — the rule
+    // `/OrderDetail` sets. `getStoreOrders` lists the store
+    // `resolvedProfileStoreProvider` resolves, which can be a store this
+    // account is merely viewing (a cached or selected id wins over the
+    // signed-in user). So ownership is read off that same store — the source
+    // the rows came from — rather than off a second store lookup that could
+    // pick a different store for a multi-store owner.
+    final listedStore = ref.watch(resolvedProfileStoreProvider).valueOrNull;
+    final currentUserId = ref.watch(currentUserIdProvider);
+    final manageableStoreId = (listedStore != null &&
+            currentUserId != null &&
+            currentUserId.isNotEmpty &&
+            listedStore.ownerId == currentUserId)
+        ? listedStore.id
+        : null;
+
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
       appBar: AdaptiveAppBar(
         title: Text(
-          ref.l((localizations) => localizations.myOrders ?? 'My Orders'),
+          ref.l((localizations) => localizations.fixBStoreOrdersTitle),
           style: appBarTitle.copyWith(
             color: Theme.of(context).colorScheme.onSurface,
           ),
@@ -70,6 +118,38 @@ class _OrderPageState extends ConsumerState<OrderPage> {
                   (value.docs[index].data() as Map<String, dynamic>?) ??
                       <String, dynamic>{};
               final orderId = orderData['id']?.toString() ?? '';
+              final l10n = AppLocalizations.of(context)!;
+
+              void openDetails() {
+                if (orderId.isEmpty) {
+                  SnackBarHelper.warning(
+                    context,
+                    ref.l(
+                      (localizations) =>
+                          localizations.orderInformationIsMissing,
+                    ),
+                  );
+                  return;
+                }
+
+                context.push('/OrderDetail', extra: orderId);
+              }
+
+              // The primary button used to read "Track Order" and open a
+              // "coming soon" snackbar; tracking is banned from copy (M-15).
+              // It is now the order's next status rung from
+              // `order_fulfilment.dart` — "Mark as confirmed", "Mark as
+              // preparing", … — written through `applyStoreOrderStatus`.
+              // Cancel is deliberately not offered on a list card; it lives on
+              // `/OrderDetail` behind its confirmation dialog.
+              final target = StoreOrderTarget.fromRow(orderData);
+              final canManage = target.orderId.isNotEmpty &&
+                  target.storeId.isNotEmpty &&
+                  manageableStoreId != null &&
+                  manageableStoreId == target.storeId;
+              final nextStatus = canManage
+                  ? storeOrderNextStatus(target.status, target.type)
+                  : null;
 
               return OrderCard(
                 orderNumber: _resolveOrderNumber(orderData),
@@ -79,33 +159,29 @@ class _OrderPageState extends ConsumerState<OrderPage> {
                 priceLabel: _resolvePriceLabel(orderData),
                 address: _resolveAddress(orderData),
                 imageUrl: _resolveImageUrl(orderData),
-                primaryActionLabel: ref.l(
-                  (localizations) => localizations.trackOrder ?? 'Track Order',
-                ),
-                onPrimaryAction: () {
-                  SnackBarHelper.info(context, 'Order tracking coming soon');
-                },
+                // `OrderCard` requires a primary action. When there is no
+                // step to take — a finished or cancelled order, or an account
+                // that does not own the store — it opens the order instead of
+                // rendering a control that does nothing.
+                primaryActionLabel: nextStatus != null
+                    ? storeOrderActionLabel(l10n, nextStatus, target.type)
+                    : ref.l(
+                        (localizations) => localizations.ordersDetailsTitle,
+                      ),
+                onPrimaryAction: nextStatus != null
+                    ? () => _advance(target, nextStatus)
+                    : openDetails,
                 secondaryActionLabel: ref.l(
-                  (localizations) => localizations.details ?? 'Details',
+                  (localizations) => localizations.details,
                 ),
-                onSecondaryAction: () {
-                  if (orderId.isEmpty) {
-                    SnackBarHelper.warning(
-                      context,
-                      'Order details are not available yet',
-                    );
-                    return;
-                  }
-
-                  context.push('/OrderDetail', extra: orderId);
-                },
+                onSecondaryAction: openDetails,
               );
             },
           );
         },
         error: (err, stack) => EmptyStateWidget(
           icon: Icons.error_outline_rounded,
-          title: 'Unable to load orders',
+          title: ref.l((localizations) => localizations.unableToLoadOrders),
           message: err.toString(),
           actionLabel: ref.l((localizations) => localizations.tryAgain),
           onAction: () => ref.refresh(getStoreOrders),

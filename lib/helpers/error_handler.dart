@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'app_logger.dart';
 import 'error_mapper.dart';
 import '../l10n/app_localizations.dart';
@@ -221,11 +222,33 @@ class ErrorHandler {
                     ),
                   ),
                 const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () {
-                    // Add restart functionality if needed
+                // The button used to say "Try again" and do nothing. It now
+                // leaves the broken screen for home, through the GoRouter
+                // above this widget. `GoRouter.maybeOf` rather than
+                // `clowdGo`: importing router.dart here would close an import
+                // loop (router -> role selection -> this file), and
+                // `clowdRouter` is `late`. When the build error sits above the
+                // router (in MaterialApp.builder's own wrappers) there is
+                // nowhere to go, and the button is not drawn at all.
+                Builder(
+                  builder: (context) {
+                    final router = GoRouter.maybeOf(context);
+                    if (router == null) return const SizedBox.shrink();
+                    return ElevatedButton(
+                      onPressed: () {
+                        try {
+                          router.go('/');
+                        } catch (e, s) {
+                          AppLogger.error(
+                            'Crash screen: go home failed',
+                            e,
+                            s,
+                          );
+                        }
+                      },
+                      child: Text(l.posMenuGoHome),
+                    );
                   },
-                  child: Text(l.tryAgain),
                 ),
               ],
             ),

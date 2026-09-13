@@ -860,7 +860,10 @@ class OrderCard extends StatelessWidget {
                 Expanded(
                   child: FilledButton.icon(
                     onPressed: onPrimaryAction,
-                    icon: const Icon(Icons.location_searching_rounded),
+                    // Not a location crosshair: this button advances an order's
+                    // recorded status ("Mark as preparing"). A tracking glyph
+                    // beside it would imply tracking, which M-15/M-16 ban.
+                    icon: const Icon(Icons.arrow_forward_rounded),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(48),
                       shape: RoundedRectangleBorder(

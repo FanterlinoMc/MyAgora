@@ -1402,14 +1402,6 @@ class _EnhancedReelsFeedScreenState
                           );
                         }
                       },
-                      onComment: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                              content: Text(
-                                  ref.l((l) => l.commentsComingSoon) ??
-                                      'Comments coming soon')),
-                        );
-                      },
                       onShare: () => sharePost(context, ref, post),
                       onPlayPauseToggle: () {
                         final isPaused =
@@ -1664,7 +1656,6 @@ class EnhancedReelItem extends ConsumerStatefulWidget {
   final bool isActive;
   final VoidCallback onMuteToggle;
   final VoidCallback onLike;
-  final VoidCallback onComment;
   final VoidCallback onShare;
   final VoidCallback onPlayPauseToggle;
 
@@ -1675,7 +1666,6 @@ class EnhancedReelItem extends ConsumerStatefulWidget {
     required this.isActive,
     required this.onMuteToggle,
     required this.onLike,
-    required this.onComment,
     required this.onShare,
     required this.onPlayPauseToggle,
   });
@@ -1860,12 +1850,9 @@ class _EnhancedReelItemState extends ConsumerState<EnhancedReelItem>
                   ),
                   const SizedBox(height: 16),
 
-                  // Comment Button
-                  _ActionButton(
-                    icon: Icons.comment,
-                    onTap: widget.onComment,
-                  ),
-                  const SizedBox(height: 16),
+                  // No comment button: there is no comments backend, and it
+                  // only ever opened a "coming soon" snackbar. Same ruling as
+                  // the feed card's action row (post_actions_row.dart).
 
                   // Share Button
                   _ActionButton(
@@ -2337,45 +2324,15 @@ class _ImageFullScreenViewerState extends ConsumerState<ImageFullScreenViewer> {
                         ),
                       );
                     }),
-                    IconButton(
-                      onPressed: () {
-                        // Comment functionality
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                              content: Text(
-                                  LocalizationHelper.getStringForLanguage(
-                                      ui.PlatformDispatcher.instance.locale
-                                          .languageCode,
-                                      (l) => l.commentsComingSoon))),
-                        );
-                      },
-                      icon: const Icon(
-                        Icons.comment_outlined,
-                        color: Colors.white,
-                      ),
-                    ),
+                    // The comment and "more" (⋮) icons that sat either side of
+                    // share are gone: both only opened a "coming soon"
+                    // snackbar. There is no comments backend, and the only
+                    // real action ⋮ could have offered is share, which is
+                    // already this button.
                     IconButton(
                       onPressed: () => sharePost(context, ref, widget.post),
                       icon: const Icon(
                         Icons.share,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      onPressed: () {
-                        // More options
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                              content: Text(
-                                  LocalizationHelper.getStringForLanguage(
-                                      ui.PlatformDispatcher.instance.locale
-                                          .languageCode,
-                                      (l) => l.moreOptionsComingSoon))),
-                        );
-                      },
-                      icon: const Icon(
-                        Icons.more_vert,
                         color: Colors.white,
                       ),
                     ),

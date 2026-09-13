@@ -1129,22 +1129,32 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
             ? 1.8
             : rawScale;
 
+    // A preview is a picture of the card, not the card. Without the
+    // IgnorePointer the tile's tap, its hover border and its Edit/Delete quick
+    // actions all looked live and did nothing; ExcludeSemantics stops a screen
+    // reader announcing the same dead "button". The two callbacks below are
+    // unreachable under the wrapper and are only there because the card
+    // requires them.
     return Align(
       alignment: AlignmentDirectional.topStart,
-      child: SizedBox(
-        width: 220,
-        height: AgoraTokens.productMediaMobile + (112 * scale),
-        child: PremiumProductCard(
-          product: widget.product.copyWith(
-            name: _name.text,
-            price: double.tryParse(_price.text) ?? widget.product.price,
-            quantity: _parsedStock ?? 0,
-            stockCount: _parsedStock ?? 0,
-            hasOffer: _hasOffer,
-            offerText: _offerController.text,
+      child: IgnorePointer(
+        child: ExcludeSemantics(
+          child: SizedBox(
+            width: 220,
+            height: AgoraTokens.productMediaMobile + (112 * scale),
+            child: PremiumProductCard(
+              product: widget.product.copyWith(
+                name: _name.text,
+                price: double.tryParse(_price.text) ?? widget.product.price,
+                quantity: _parsedStock ?? 0,
+                stockCount: _parsedStock ?? 0,
+                hasOffer: _hasOffer,
+                offerText: _offerController.text,
+              ),
+              onEdit: () {},
+              onDelete: () {},
+            ),
           ),
-          onEdit: () {},
-          onDelete: () {},
         ),
       ),
     );
