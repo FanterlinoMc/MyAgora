@@ -19,53 +19,44 @@ class NotificationPanel extends ConsumerStatefulWidget {
 class _NotificationPanelState extends ConsumerState<NotificationPanel> {
   final List<_NotifItem> _items = [];
 
-  @override
-  void initState() {
-    super.initState();
-    // Listen to active orders and push new notifications when detected
-    // Using ref.listen in build-time via addPostFrameCallback isn't ideal
-    // so we'll set up a Riverpod listener in didChangeDependencies instead.
-  }
+  /// Compares two emissions of the store's active orders and records what
+  /// changed.
+  ///
+  /// Only a data-to-data change counts. The first data is the baseline, not
+  /// news: without that, every order already open when the floor opens would
+  /// arrive as "new". A loading or error emission is skipped too, since reading
+  /// it as an empty list would report every open order as closed.
+  void _onOrdersChanged(
+    AsyncValue<List<Order>>? previous,
+    AsyncValue<List<Order>> next,
+  ) {
+    if (previous is! AsyncData<List<Order>> || next is! AsyncData<List<Order>>) {
+      return;
+    }
+    final prevList = previous.value;
+    final nextList = next.value;
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // cancel previous listener if any and attach
-    final store = ref.read(currentStoreProvider)?.id;
-    if (store == null || store.isEmpty) return;
+    final prevMap = {for (var o in prevList) o.id: o};
+    final nextMap = {for (var o in nextList) o.id: o};
 
-    ref.listen<AsyncValue<List<Order>>>(
-      activeOrdersProvider(store),
-      (previous, next) {
-        final prevList =
-            previous?.maybeWhen(data: (l) => l, orElse: () => <Order>[]) ??
-                <Order>[];
-        final nextList =
-            next.maybeWhen(data: (l) => l, orElse: () => <Order>[]);
-
-        final prevMap = {for (var o in prevList) o.id: o};
-        final nextMap = {for (var o in nextList) o.id: o};
-
-        for (final order in nextList) {
-          if (!prevMap.containsKey(order.id)) {
-            _addNotification(order, _NotifType.created);
-          } else {
-            final prev = prevMap[order.id]!;
-            if (prev.status != order.status) {
-              _addNotification(order, _NotifType.updated);
-            }
-          }
+    for (final order in nextList) {
+      if (!prevMap.containsKey(order.id)) {
+        _addNotification(order, _NotifType.created);
+      } else {
+        final prev = prevMap[order.id]!;
+        if (prev.status != order.status) {
+          _addNotification(order, _NotifType.updated);
         }
+      }
+    }
 
-        for (final order in prevList) {
-          if (!nextMap.containsKey(order.id)) {
-            _addNotification(order, _NotifType.closed);
-          }
-        }
+    for (final order in prevList) {
+      if (!nextMap.containsKey(order.id)) {
+        _addNotification(order, _NotifType.closed);
+      }
+    }
 
-        if (mounted) setState(() {});
-      },
-    );
+    if (mounted) setState(() {});
   }
 
   void _addNotification(Order order, _NotifType type) {
@@ -90,6 +81,20 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
+    // Listened HERE, in `build`, and before either early return below. It used
+    // to be attached in `didChangeDependencies`, which Riverpod asserts against
+    // and closes at the next build, and only when `currentStoreProvider` was
+    // set, which `/ManageTables` never does. The store is the one the wall
+    // display resolves: the scanned store, else the owner's own.
+    final storeId = ref.watch(posActiveStoreIdProvider).valueOrNull;
+    if (storeId != null) {
+      ref.listen<AsyncValue<List<Order>>>(
+        activeOrdersProvider(storeId),
+        _onOrdersChanged,
+      );
+    }
+
     final isWall = ref.watch(wallDisplayModeProvider);
 
     if (isWall) return const SizedBox.shrink();

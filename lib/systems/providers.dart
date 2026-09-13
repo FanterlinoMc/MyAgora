@@ -42,7 +42,17 @@ final menuItemsByCategoryProvider = StreamProvider.autoDispose
       params.storeId, params.categoryId);
 });
 
+/// Not read by any pos screen any more. Merchant's forms still use it
+/// (`drop_down.dart`, `add_business_from.dart`, `product_type.dart`), so it
+/// stays declared here until it moves to a merchant file.
 final selectedCategoryProvider = StateProvider<String?>((ref) => null);
+
+/// The café menu's category filter (a category id, or null for all).
+///
+/// Pos-local on purpose. The menu used to write `selectedCategoryProvider`,
+/// which it shared with other screens, so opening or closing a café menu reset
+/// their category.
+final posMenuCategoryProvider = StateProvider<String?>((ref) => null);
 
 // ==================== CART PROVIDERS ====================
 final cartProvider =

@@ -46,6 +46,18 @@ class CoffeeShopService {
     return _isRlsWriteError(error) && message.contains('order_items');
   }
 
+  /// PostgREST's "no such column" (PGRST204, from its schema cache) or
+  /// Postgres's (42703), naming [column]. Used to write a column a migration
+  /// adds on both sides of that migration.
+  bool _isMissingColumnError(Object error, String column) {
+    if (error is! PostgrestException) return false;
+    final code = error.code ?? '';
+    if (code != 'PGRST204' && code != '42703') return false;
+    final text = '${error.message} ${error.details ?? ''} ${error.hint ?? ''}'
+        .toLowerCase();
+    return text.contains(column.toLowerCase());
+  }
+
   Future<CoffeeShop?> getStore(String storeId) async {
     if (_blank(storeId)) return null;
     final row = await _db.selectOne(table: _storesTable, id: storeId);
@@ -418,9 +430,16 @@ class CoffeeShopService {
         ? _normalizeStatus(existing?['status']?.toString())
         : 'pending';
     final nowIso = DateTime.now().toUtc().toIso8601String();
+    // The order stays whoever opened it. Writing the sender here meant a till
+    // adding a round to a guest's order took the order away from the guest:
+    // `orders_user_access` shows a row to its `user_id` (or the store owner),
+    // so the guest's status page lost it. `existing` is null for a new order
+    // and for an attach the guard above refused, so those take the sender.
+    final existingUserId = existing?['user_id']?.toString();
+    final orderUserId = _blank(existingUserId) ? userId : existingUserId!;
     final orderData = <String, dynamic>{
       'id': orderId,
-      'user_id': userId,
+      'user_id': orderUserId,
       'store_id': storeId,
       'order_number': existing?['order_number']?.toString().trim().isNotEmpty ==
               true
@@ -479,7 +498,15 @@ class CoffeeShopService {
       userId: userId,
       items: lines,
     );
-    await _upsertTableOrder(orderId, storeId, tableId, payloadItems, total, 'open');
+    await _upsertTableOrder(
+      orderId,
+      storeId,
+      tableId,
+      payloadItems,
+      total,
+      'open',
+      orderUserId: orderUserId,
+    );
     await _updateTable(tableId, status: 'occupied', activeOrderId: orderId);
     return orderId;
   }
@@ -588,10 +615,14 @@ class CoffeeShopService {
     final row = await _orders.getOrderById(orderId);
     final tableId = _tableIdFromOrderRow(row);
     if (_blank(tableId)) return;
-    final remaining = await getActiveOrdersForTable(
+    // The re-read can still carry the order just closed, so it is dropped here
+    // by id rather than trusted to have caught up.
+    final remaining = (await getActiveOrdersForTable(
       row?['store_id']?.toString() ?? '',
       tableId!,
-    );
+    ))
+        .where((order) => order.id != orderId)
+        .toList();
     await _upsertTableOrder(
       orderId,
       row?['store_id']?.toString() ?? '',
@@ -603,12 +634,25 @@ class CoffeeShopService {
           : status.toLowerCase() == 'cancelled'
           ? 'cancelled'
           : 'closed',
+      // The ORDER's owner, read off the row — never the till's uid, which is
+      // who is signed in here.
+      orderUserId: row?['user_id']?.toString(),
     );
     if (!_activeStatus(status)) {
+      // When other orders are still open, the table's active order becomes one
+      // of THEM (the oldest, so the choice is stable). It used to be set to the
+      // order that had just closed.
+      String? nextActiveOrderId;
+      if (remaining.isNotEmpty) {
+        final oldest = remaining.reduce(
+          (a, b) => b.createdAt.isBefore(a.createdAt) ? b : a,
+        );
+        nextActiveOrderId = oldest.id;
+      }
       await _updateTable(
         tableId,
         status: remaining.isEmpty ? 'available' : 'occupied',
-        activeOrderId: remaining.isEmpty ? null : orderId,
+        activeOrderId: nextActiveOrderId,
         clearActiveOrderId: remaining.isEmpty,
       );
     }
@@ -824,30 +868,76 @@ class CoffeeShopService {
     }
   }
 
+  /// The `table_orders` mirror of an order. Runs AFTER the `orders` row is
+  /// written, so nothing here may fail the send.
+  ///
+  /// * `user_id` is the ORDER's `orders.user_id` ([orderUserId]), never the
+  ///   signed-in uid: `20260914_scope_cafe_guest_tables.sql` lets a guest
+  ///   write only rows carrying their own id, and the till writes this row for
+  ///   the guest from `updateOrderStatus`.
+  /// * Before that migration the column does not exist (PGRST204 / 42703):
+  ///   the write is retried once without it.
+  /// * After it, a refused write is 42501 (the upsert's ON CONFLICT DO UPDATE
+  ///   raises rather than matching 0 rows). It is logged and skipped, because
+  ///   the order itself is already placed.
+  /// * `created_at` is not sent: the column is `NOT NULL DEFAULT NOW()`, so an
+  ///   insert stamps it and an update leaves it alone. Sending it rewrote it on
+  ///   every round and every status change.
   Future<void> _upsertTableOrder(
     String orderId,
     String storeId,
     String tableId,
     List<Map<String, dynamic>> items,
     double total,
-    String status,
-  ) async {
-    await _db.upsert(
+    String status, {
+    String? orderUserId,
+  }) async {
+    final data = <String, dynamic>{
+      'id': orderId,
+      'table_id': tableId,
+      'store_id': storeId,
+      'status': status,
+      'total_price': total,
+      'items': items,
+      'metadata': {'order_id': orderId, 'source': 'pos_in_store'},
+      if (!_blank(orderUserId)) 'user_id': orderUserId!.trim(),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    };
+
+    Future<void> write(Map<String, dynamic> payload) => _db.upsert(
       table: _tableOrdersTable,
-      data: {
-        'id': orderId,
-        'table_id': tableId,
-        'store_id': storeId,
-        'status': status,
-        'total_price': total,
-        'items': items,
-        'metadata': {'order_id': orderId, 'source': 'pos_in_store'},
-        'created_at': DateTime.now().toUtc().toIso8601String(),
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      },
+      data: payload,
       onConflict: 'id',
       returnData: false,
     );
+
+    try {
+      try {
+        await write(data);
+      } catch (error) {
+        // Checked BEFORE the RLS case, so a refused write is never mistaken
+        // for an unmigrated column and retried.
+        if (data.containsKey('user_id') &&
+            _isMissingColumnError(error, 'user_id')) {
+          debugPrint(
+            'table_orders has no user_id column yet; retrying the mirror of '
+            'in-store order $orderId without it.',
+          );
+          await write(Map<String, dynamic>.from(data)..remove('user_id'));
+        } else {
+          rethrow;
+        }
+      }
+    } catch (error) {
+      if (_isRlsWriteError(error)) {
+        debugPrint(
+          'Skipping table_orders mirror for in-store order $orderId because '
+          'RLS denied the write: $error',
+        );
+        return;
+      }
+      rethrow;
+    }
   }
 
   Future<void> _updateTable(
@@ -1129,27 +1219,40 @@ class CoffeeShopService {
 
   /// Two rounds of the same table's order, as one bill.
   ///
-  /// Lines match on product AND customisations, so a large oat latte and a
-  /// small one stay separate while two identical drinks become one line of
-  /// two. The merged subtotal is recomputed from the line's own unit price,
-  /// which is the price that line was recorded at.
+  /// Lines match on product AND customisations AND unit price, so a large oat
+  /// latte and a small one stay separate while two identical drinks become one
+  /// line of two.
+  ///
+  /// The unit price is in the key because the bill must not reprice what it
+  /// already recorded. Without it, a second round after a price change merged
+  /// the new units into the old line and charged them at the OLD price. Now a
+  /// repriced product is its own line at the price it was sent at.
+  ///
+  /// A merged line's subtotal is the running subtotal plus the added line's
+  /// own total, so a prior line's recorded subtotal is carried exactly, never
+  /// recomputed from unit × quantity.
   List<CartItem> _mergeOrderLines(List<CartItem> prior, List<CartItem> added) {
     final merged = <String, CartItem>{};
     for (final line in <CartItem>[...prior, ...added]) {
-      final key = _orderLineKey(line);
+      final key = _orderMergeKey(line);
       final running = merged[key];
       if (running == null) {
         merged[key] = line;
         continue;
       }
-      final quantity = running.quantity + line.quantity;
       merged[key] = running.copyWith(
-        quantity: quantity,
-        total: running.basePrice * quantity,
+        quantity: running.quantity + line.quantity,
+        total: running.total + line.total,
       );
     }
     return merged.values.toList(growable: false);
   }
+
+  /// [_orderLineKey] plus the unit price to the piastre. Fixed to two places
+  /// because prior lines come back through JSON (`10` and `10.0` are one
+  /// price).
+  String _orderMergeKey(CartItem item) =>
+      '${_orderLineKey(item)}|${item.basePrice.toStringAsFixed(2)}';
 
   String _orderLineKey(CartItem item) {
     final customizations = item.customizations ?? const <String, String>{};

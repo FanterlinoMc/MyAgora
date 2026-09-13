@@ -193,16 +193,20 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
 
   // Update form state when controllers change
   void _updateFormState() {
+    final capacityText = _capacityController.text.trim();
+    final location = _locationController.text.trim();
+    final notes = _notesController.text.trim();
+    // An emptied optional field is cleared, not left at its old value: with
+    // `null` alone the notifier kept the old one, so no field could be emptied.
     ref.read(editTableFormProvider.notifier).updateField(
           tableNumber: _tableNumberController.text.trim(),
-          capacity: int.tryParse(_capacityController.text.trim()),
+          capacity: int.tryParse(capacityText),
+          clearCapacity: capacityText.isEmpty,
           status: ref.read(editTableFormProvider).status,
-          location: _locationController.text.trim().isEmpty
-              ? null
-              : _locationController.text.trim(),
-          notes: _notesController.text.trim().isEmpty
-              ? null
-              : _notesController.text.trim(),
+          location: location.isEmpty ? null : location,
+          clearLocation: location.isEmpty,
+          notes: notes.isEmpty ? null : notes,
+          clearNotes: notes.isEmpty,
         );
   }
 
@@ -228,13 +232,18 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
         final tableId = widget.existingTable!.id;
         final qrLink = widget.existingTable!.qrCodeUrl; // Keep existing QR
 
+        // The optional fields the owner emptied are written as null. Only on
+        // edit: a new row has nothing to clear, and create keeps its defaults.
         final success = await service.updateTable(
           tableId: tableId,
           tableNumber: formState.tableNumber,
           capacity: formState.capacity,
+          clearCapacity: formState.capacity == null,
           status: formState.status,
           location: formState.location,
+          clearLocation: (formState.location ?? '').trim().isEmpty,
           notes: formState.notes,
+          clearNotes: (formState.notes ?? '').trim().isEmpty,
           qrCodeUrl: qrLink,
         );
 

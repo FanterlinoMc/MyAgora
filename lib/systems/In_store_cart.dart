@@ -66,7 +66,6 @@
 //   4. The location card no longer draws a downward chevron. It was decoration
 //      on a row that does not expand, i.e. an affordance for nothing.
 
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -75,6 +74,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../Widgets/adaptive_appbar.dart';
 import '../Widgets/design_tokens.dart';
 import '../helpers/localization_helper.dart';
+import '../helpers/router.dart' show signInLocation;
 import '../l10n/app_localizations.dart';
 import '../ui/Notification/commerce_ui.dart';
 import '../ui/checkout/checkout_data.dart' show latinInt, latinPrice;
@@ -100,11 +100,12 @@ class CartScreenV2 extends ConsumerStatefulWidget {
 }
 
 class _CartScreenV2State extends ConsumerState<CartScreenV2> {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
   bool _isPlacingOrder = false;
 
-  String? get _userId =>
-      Supabase.instance.client.auth.currentUser?.id ?? _auth.currentUser?.uid;
+  /// The Supabase user. There is no Firebase fallback: this app signs in
+  /// through Supabase only, and `cart_items.user_id` is a uuid that references
+  /// `users`, so a Firebase uid could never have written a line.
+  String? get _userId => Supabase.instance.client.auth.currentUser?.id;
 
   @override
   void initState() {
@@ -163,7 +164,11 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
             title: l10n.posCartSignInTitle,
             body: l10n.posCartSignInBody,
             action: FilledButton(
-              onPressed: () => context.go('/SignInPage'),
+              // Back to this cart (store, table and order in the URL) after
+              // signing in, instead of losing the table.
+              onPressed: () => context.go(
+                signInLocation(from: GoRouterState.of(context).uri.toString()),
+              ),
               child: Text(l10n.signIn),
             ),
           ),
@@ -493,9 +498,12 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
 
   void _showSignInDialog(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    // Read from the screen's context before the dialog opens: after the pop
+    // below, the dialog's own context is gone.
+    final from = GoRouterState.of(context).uri.toString();
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AgoraTokens.r20),
         ),
@@ -503,13 +511,13 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
         content: Text(l10n.posCartSignInBody),
         actions: <Widget>[
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => Navigator.of(dialogContext).pop(),
             child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () {
-              Navigator.of(context).pop();
-              context.go('/SignInPage');
+              Navigator.of(dialogContext).pop();
+              context.go(signInLocation(from: from));
             },
             child: Text(l10n.signIn),
           ),

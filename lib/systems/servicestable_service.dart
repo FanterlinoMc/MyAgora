@@ -131,6 +131,11 @@ class TableService {
     String? qrCodeUrl,
     String? activeOrderId,
     bool clearActiveOrderId = false,
+    // A null field above means "leave it" (the floor grid sends `status`
+    // alone). These write null, for the optional fields an owner emptied.
+    bool clearCapacity = false,
+    bool clearLocation = false,
+    bool clearNotes = false,
   }) async {
     if (_isBlank(tableId) || currentUserId == null) return false;
 
@@ -139,8 +144,16 @@ class TableService {
       final existing = await _dbService.selectOne(table: 'tables', id: tableId);
       final metadata = Map<String, dynamic>.from(existing?['metadata'] as Map? ?? {});
 
-      if (location != null) metadata['location'] = location;
-      if (notes != null) metadata['notes'] = notes;
+      if (clearLocation) {
+        metadata['location'] = null;
+      } else if (location != null) {
+        metadata['location'] = location;
+      }
+      if (clearNotes) {
+        metadata['notes'] = null;
+      } else if (notes != null) {
+        metadata['notes'] = notes;
+      }
 
       final updates = <String, dynamic>{
         'updated_at': DateTime.now().toIso8601String(),
@@ -148,7 +161,11 @@ class TableService {
       };
 
       if (tableNumber != null) updates['table_number'] = tableNumber;
-      if (capacity != null) updates['capacity'] = capacity;
+      if (clearCapacity) {
+        updates['capacity'] = null;
+      } else if (capacity != null) {
+        updates['capacity'] = capacity;
+      }
       if (status != null) updates['status'] = status;
       if (qrCodeUrl != null) updates['qr_code'] = qrCodeUrl;
       

@@ -136,20 +136,31 @@ class EditTableFormNotifier extends Notifier<EditTableFormState> {
     );
   }
 
-  /// Update single form field
+  /// Update single form field.
+  ///
+  /// A null argument still means "leave it", because the status chips call
+  /// this with `status:` alone. Clearing an optional field is its own flag:
+  /// `copyWith` merges with `??` too, so the state is built directly here.
   void updateField({
     String? tableNumber,
     int? capacity,
     String? status,
     String? location,
     String? notes,
+    bool clearCapacity = false,
+    bool clearLocation = false,
+    bool clearNotes = false,
   }) {
-    state = state.copyWith(
+    state = EditTableFormState(
       tableNumber: tableNumber ?? state.tableNumber,
-      capacity: capacity ?? state.capacity,
+      capacity: clearCapacity ? null : (capacity ?? state.capacity),
       status: status ?? state.status,
-      location: location ?? state.location,
-      notes: notes ?? state.notes,
+      location: clearLocation ? null : (location ?? state.location),
+      notes: clearNotes ? null : (notes ?? state.notes),
+      qrCodeUrl: state.qrCodeUrl,
+      generatedTableId: state.generatedTableId,
+      showQRCode: state.showQRCode,
+      isLoading: state.isLoading,
     );
   }
 
@@ -230,27 +241,41 @@ class EditTableNotifier extends Notifier<CoffeeShopTable?> {
 // Wall display mode: read-only, extra-large UI for wall-mounted displays
 final wallDisplayModeProvider = StateProvider<bool>((ref) => false);
 
-// ==================== ALL ACTIVE ORDERS (FOR WALL DISPLAY) ====================
-/// The wall display's feed.
+// ==================== THE STORE THE BARISTA SCREENS SHOW ====================
+/// The store the wall display, its feed and the `/ManageTables` notification
+/// panel work on, or null when there is none.
 ///
 /// `currentStoreProvider` is written in exactly two places — a deep link and
 /// the in-store menu behind a table QR — and NEITHER is on the owner's path to
-/// this board: the TV toggle lives on `/ManageTables`, which resolves its
-/// tables from `owner_id = auth.uid()` and never touches that provider. So for
-/// an owner the board was a permanent empty state.
+/// these screens: the TV toggle lives on `/ManageTables`, which resolves its
+/// tables from `owner_id = auth.uid()` and never touches that provider.
 ///
-/// It now falls back to the signed-in owner's own store, resolved the same way
-/// the floor grid resolves its tables. The provider is still preferred, because
-/// on the customer paths it is the store the guest actually scanned into, which
-/// need not be a store this account owns.
+/// So this falls back to the signed-in owner's own store, resolved the same
+/// way the floor grid resolves its tables. The provider is still preferred,
+/// because on the customer paths it is the store the guest actually scanned
+/// into, which need not be a store this account owns.
+///
+/// One resolution for every reader. `allActiveOrdersProvider` used to do this
+/// inside itself while the wall display gated on `currentStoreProvider` alone,
+/// so the feed had a store and the screen said there was none.
+final posActiveStoreIdProvider =
+    FutureProvider.autoDispose<String?>((ref) async {
+  final fromSession = ref.watch(currentStoreProvider)?.id.trim() ?? '';
+  if (fromSession.isNotEmpty) return fromSession;
+
+  final coffeeShopService = ref.watch(coffeeShopServiceProvider);
+  final owned =
+      (await coffeeShopService.getCurrentUsersPrimaryStoreId())?.trim() ?? '';
+  return owned.isEmpty ? null : owned;
+});
+
+// ==================== ALL ACTIVE ORDERS (FOR WALL DISPLAY) ====================
+/// The wall display's feed, for the store `posActiveStoreIdProvider` resolved
+/// (the scanned store, else the owner's own).
 final allActiveOrdersProvider =
     StreamProvider.autoDispose<List<Order>>((ref) async* {
   final coffeeShopService = ref.watch(coffeeShopServiceProvider);
-  var storeId = ref.watch(currentStoreProvider)?.id ?? '';
-
-  if (storeId.isEmpty) {
-    storeId = await coffeeShopService.getCurrentUsersPrimaryStoreId() ?? '';
-  }
+  final storeId = await ref.watch(posActiveStoreIdProvider.future) ?? '';
 
   if (storeId.isEmpty) {
     yield const <Order>[];

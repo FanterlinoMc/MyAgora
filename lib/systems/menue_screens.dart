@@ -29,8 +29,10 @@
 //     `cartProvider.addItem` as the local echo, and still hands off to the cart
 //     route afterwards.
 //   * `_navigateToCart` builds the same URI with the same query parameters.
-//   * The category filter still writes a category id into
-//     `selectedCategoryProvider`. It now passes the id it already has instead
+//   * The category filter writes a category id into the pos-local
+//     `posMenuCategoryProvider` (it used the shared `selectedCategoryProvider`
+//     until 2026-09-14, which reset other screens' category whenever a menu
+//     opened or closed). It now passes the id it already has instead
 //     of looking the category back up by its display name — the lookup's
 //     `orElse: () => categories.first` meant a name that failed to match
 //     silently selected the WRONG category. `getCategoriesStream` builds every
@@ -84,7 +86,7 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
   @override
   void initState() {
     super.initState();
-    ref.read(selectedCategoryProvider.notifier).state = null;
+    ref.read(posMenuCategoryProvider.notifier).state = null;
 
     // Initialize store context
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -110,7 +112,7 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
 
   @override
   void dispose() {
-    ref.read(selectedCategoryProvider.notifier).state = null;
+    ref.read(posMenuCategoryProvider.notifier).state = null;
     super.dispose();
   }
 
@@ -132,7 +134,7 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
     // moved.
     final cart = ref.watch(cartProvider);
     final categories = ref.watch(menuCategoriesProvider(widget.storeId));
-    final selectedCategory = ref.watch(selectedCategoryProvider);
+    final selectedCategory = ref.watch(posMenuCategoryProvider);
     final menuItems = ref.watch(
       selectedCategory == null
           ? menuItemsProvider(widget.storeId)
@@ -233,7 +235,7 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
                 selectedCategoryId: selectedCategory,
                 inset: inset,
                 onSelect: (categoryId) => ref
-                    .read(selectedCategoryProvider.notifier)
+                    .read(posMenuCategoryProvider.notifier)
                     .state = categoryId,
               ),
             ),

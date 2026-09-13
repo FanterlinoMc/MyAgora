@@ -2138,7 +2138,10 @@ class _OrderCard extends ConsumerWidget {
                       label: l10n.posMarkComplete,
                       onPressed: () => onStatus('completed'),
                     ),
-                    _QuietAction(label: l10n.posFloorSplit, onPressed: onSplit),
+                    // "Split" is hidden until splitting exists:
+                    // `CoffeeShopService.splitOrder` is a stub that returns
+                    // null, so the button did nothing. `onSplit` and
+                    // `_splitOrder` stay wired for when it does.
                     // The original's fifth button, "Orders", loaded THIS
                     // table's model and pushed a second copy of THIS dialog on
                     // top of itself. It was a defect rather than a feature —

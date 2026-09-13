@@ -19,7 +19,9 @@
 //     `cart_items` row, `metadata.table_id` + `metadata.customizations`), still
 //     echoed into `cartProvider` via `onAddToCart`, still pops, still fires
 //     `onAddedToCart` after 500 ms.
-//   * The user id is still Supabase's, falling back to the Firebase uid.
+//   * The user id is Supabase's. The Firebase-uid fallback was dropped on
+//     2026-09-14: it was always null here, and `cart_items.user_id` is a uuid
+//     referencing `users`, so it could never have written a line.
 //
 // THREE THINGS THIS SHEET IS NOT ALLOWED TO SAY ANY MORE
 //
@@ -46,7 +48,6 @@
 // no modifier group has ever rendered against real data.
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -228,9 +229,7 @@ class _ItemDetailsBottomSheetState
   String? _selectedMilk;
   bool _isAdding = false;
 
-  String? get _userId =>
-      Supabase.instance.client.auth.currentUser?.id ??
-      FirebaseAuth.instance.currentUser?.uid;
+  String? get _userId => Supabase.instance.client.auth.currentUser?.id;
 
   @override
   Widget build(BuildContext context) {

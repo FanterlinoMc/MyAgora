@@ -52,20 +52,16 @@
 //     `tableNumber`. It is resolved through [_tableNumbers]; a table with
 //     orders but no matching row shows "Table without a number", never the
 //     UUID and never an invented "?".
-//   · THE STORE. `allActiveOrdersProvider` reads `currentStoreProvider`, a
-//     bare `StateProvider<CoffeeShop?>((ref) => null)` that is written in
-//     exactly two places in the app — `link_router_provider.dart` (a deep
-//     link into a store) and `menue_screens.dart` (the in-store menu reached
-//     by scanning a table's QR code). NEITHER is on the path an owner takes:
-//     /ManageTables → the wall-display toggle. So on that path this board
-//     renders its "no store open" state and never leaves it, while the floor
-//     grid beside it works fine, because `TableService.getTablesStream()`
-//     derives the store from `owner_id = auth.uid()` and asks nobody. That
-//     asymmetry is a data-layer bug in `providerstable_providers.dart`, not a
-//     presentation one, and it is reported rather than papered over here: the
-//     empty state now says what is missing and how the store gets opened,
-//     instead of offering a button labelled "Open Table Management" that only
-//     closed the board.
+//   · THE STORE. The board and its feed both read `posActiveStoreIdProvider`
+//     (`providerstable_providers.dart`): `currentStoreProvider` when a deep
+//     link or a table QR's menu has set it, else the signed-in owner's own
+//     store, the same `owner_id = auth.uid()` resolution the floor grid uses.
+//     Until 2026-09-14 this screen gated on `currentStoreProvider` alone, and
+//     nothing on the owner's path (/ManageTables → the wall-display toggle)
+//     writes it, so an owner got "no store open" while the feed had a store.
+//     The empty state is now reached only when neither source has a store. It
+//     says what is missing instead of offering a button labelled "Open Table
+//     Management" that only closed the board.
 //   · MONEY goes through `MoneyText`, the one money widget this app has —
 //     Western digits, weight 900, the currency word localised. The old code
 //     printed `'$' + toStringAsFixed(2)`: dollars, in an Egyptian café.
@@ -232,7 +228,10 @@ class _WallDisplayModeState extends ConsumerState<WallDisplayMode> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final currentStore = ref.watch(currentStoreProvider);
+    // The store the feed itself resolved: the scanned store, else the owner's
+    // own. Gating on `currentStoreProvider` alone showed "no store open" on the
+    // owner's path (`/ManageTables` never writes it) while the feed had one.
+    final storeIdAsync = ref.watch(posActiveStoreIdProvider);
     final allOrdersAsync = ref.watch(allActiveOrdersProvider);
     final prioritiesAsync = ref.watch(tablePrioritiesProvider);
 
@@ -252,16 +251,24 @@ class _WallDisplayModeState extends ConsumerState<WallDisplayMode> {
         child: Scaffold(
           backgroundColor: AgoraTokens.pageDark,
           appBar: _buildAppBar(l10n, timeStr, allOrdersAsync),
-          body: currentStore == null || currentStore.id.isEmpty
-              ? _NoStoreOpen(
-                  onLeave: () =>
-                      ref.read(wallDisplayModeProvider.notifier).state = false,
-                )
-              : allOrdersAsync.when(
-                  data: (orders) => _buildBoard(orders, prioritiesAsync),
-                  loading: () => const _Waiting(),
-                  error: (_, __) => _Message(text: l10n.posFloorOrdersFailed),
-                ),
+          // Resolving is a round trip for an owner, so it waits rather than
+          // flashing "no store open" first.
+          body: storeIdAsync.when(
+            data: (storeId) => storeId == null
+                ? _NoStoreOpen(
+                    onLeave: () => ref
+                        .read(wallDisplayModeProvider.notifier)
+                        .state = false,
+                  )
+                : allOrdersAsync.when(
+                    data: (orders) => _buildBoard(orders, prioritiesAsync),
+                    loading: () => const _Waiting(),
+                    error: (_, __) =>
+                        _Message(text: l10n.posFloorOrdersFailed),
+                  ),
+            loading: () => const _Waiting(),
+            error: (_, __) => _Message(text: l10n.posFloorOrdersFailed),
+          ),
         ),
       ),
     );
@@ -1311,9 +1318,9 @@ class _StatusOption extends ConsumerWidget {
 ///
 /// The honest version of what used to be "No store selected" above a button
 /// labelled "Open Table Management" that only closed the board. It now says
-/// where a store comes from — see the DIRECTION CONTRACT: nothing on the
-/// owner's own path writes `currentStoreProvider`, so this is the state the
-/// board sits in for an owner who reached it from the floor grid.
+/// where a store comes from. See the DIRECTION CONTRACT: this shows only when
+/// `posActiveStoreIdProvider` finds no store, meaning nothing was scanned and
+/// the signed-in account owns none.
 class _NoStoreOpen extends ConsumerWidget {
   final VoidCallback onLeave;
 
