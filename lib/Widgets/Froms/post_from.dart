@@ -19,7 +19,9 @@
 //   required" gate, the `storeId/postId/fileName` object path, the Supabase
 //   upload with its progress callback, every `post.change*` write in its
 //   original order, `savePost`, `clearCache`, `ref.refresh(productPro)`, the
-//   snackbars and the pop are the same code in the same order. Two repairs are
+//   snackbars and the pop are the same code in the same order, except that
+//   `savePost` is now awaited and only its success clears, refreshes and pops
+//   (2026-09-14). Two repairs are
 //   called out at their sites: a removed file was never reported back to this
 //   form, and the validator was read rather than watched, so the field never
 //   redrew when its own validity changed.
@@ -61,6 +63,12 @@ class _AddPostState extends ConsumerState<AddPost> {
   String? _uploadedVideoUrl;
   String? _cachedMediaPath;
   String? _cachedMediaFileName;
+
+  /// The public URL of the last successful upload, and the cached selection
+  /// it was uploaded from. Kept across a failed save so a retry does not
+  /// upload the same file again.
+  String? _uploadedMediaUrl;
+  String? _uploadedForPath;
   bool _isVideo = false;
   bool _isLoading = false;
   double _uploadProgress = 0.0;
@@ -86,6 +94,8 @@ class _AddPostState extends ConsumerState<AddPost> {
       _uploadedVideoUrl = null;
       _cachedMediaPath = null;
       _cachedMediaFileName = null;
+      _uploadedMediaUrl = null;
+      _uploadedForPath = null;
       _isVideo = false;
       _submitted = false;
       _uploadProgress = 0.0;
@@ -221,6 +231,8 @@ class _AddPostState extends ConsumerState<AddPost> {
                 _cachedMediaPath = localPath;
                 _cachedMediaFileName = fileName;
                 _isVideo = isVideo;
+                _uploadedMediaUrl = null;
+                _uploadedForPath = null;
               });
             },
             // Without this the form kept believing a removed file was still
@@ -233,6 +245,8 @@ class _AddPostState extends ConsumerState<AddPost> {
                 _cachedMediaPath = null;
                 _cachedMediaFileName = null;
                 _isVideo = false;
+                _uploadedMediaUrl = null;
+                _uploadedForPath = null;
               });
             },
             maxFileSizeMB: 100.0,
@@ -329,8 +343,9 @@ class _AddPostState extends ConsumerState<AddPost> {
     );
   }
 
-  /// The shipped publish sequence, unchanged apart from the `_submitted` flag
-  /// and the step status the footer shows.
+  /// The shipped publish sequence, apart from the `_submitted` flag, the step
+  /// status the footer shows, and (2026-09-14) an awaited `savePost` whose
+  /// failure keeps the composer open, plus no re-upload on a retry.
   Future<void> _handlePost() async {
     if (_isLoading) return;
 
@@ -364,22 +379,34 @@ class _AddPostState extends ConsumerState<AddPost> {
       }
 
       final storeId = storeDoc.id;
-      final postId = const Uuid().v4();
-      final fileName = '$storeId/$postId/${_cachedMediaFileName!}';
 
-      // Upload cached media to Supabase Storage using correct path pattern
-      String downloadUrl = await MediaUploaderHelper.uploadToSupabaseStorage(
-        localPath: _cachedMediaPath!,
-        fileName: fileName,
-        bucketName: 'post-media',
-        onProgress: (progress) {
-          if (mounted) {
-            setState(() {
-              _uploadProgress = progress / 100;
-            });
-          }
-        },
-      );
+      // A retry after a failed save reuses the file already uploaded for this
+      // same selection, so a second press does not leave a second copy in the
+      // bucket. Choosing or removing media clears it.
+      final String downloadUrl;
+      final alreadyUploaded = _uploadedMediaUrl;
+      if (alreadyUploaded != null && _uploadedForPath == _cachedMediaPath) {
+        downloadUrl = alreadyUploaded;
+      } else {
+        final postId = const Uuid().v4();
+        final fileName = '$storeId/$postId/${_cachedMediaFileName!}';
+
+        // Upload cached media to Supabase Storage using correct path pattern
+        downloadUrl = await MediaUploaderHelper.uploadToSupabaseStorage(
+          localPath: _cachedMediaPath!,
+          fileName: fileName,
+          bucketName: 'post-media',
+          onProgress: (progress) {
+            if (mounted) {
+              setState(() {
+                _uploadProgress = progress / 100;
+              });
+            }
+          },
+        );
+        _uploadedMediaUrl = downloadUrl;
+        _uploadedForPath = _cachedMediaPath;
+      }
       if (_isVideo) {
         _uploadedVideoUrl = downloadUrl;
         _uploadedImageUrl = null;
@@ -402,7 +429,24 @@ class _AddPostState extends ConsumerState<AddPost> {
       );
       post.changePostImage(_uploadedImageUrl ?? '');
       post.changePostVideo(_uploadedVideoUrl ?? '');
-      post.savePost();
+
+      // Awaited: the insert can fail (RLS, network, signed out), and
+      // `createPost` reports that as `false` rather than throwing. Until
+      // 2026-09-14 this was not awaited, so a lost post still said "Post
+      // created" and closed the composer. On failure nothing below runs: the
+      // cached media, the caption and the screen all stay for a retry.
+      final saved = await post.savePost();
+      if (!saved) {
+        if (mounted) {
+          _showFeedback(
+            context,
+            l10n.errorCreatingPost
+                .replaceAll('{error}', l10n.somethingWentWrong),
+            false,
+          );
+        }
+        return;
+      }
 
       if (_cachedMediaPath != null) {
         await MediaUploaderHelper.clearCache(_cachedMediaPath!);

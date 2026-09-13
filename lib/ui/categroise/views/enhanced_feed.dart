@@ -830,14 +830,20 @@ class _EnhancedReelsFeedScreenState
   // Lock to prevent rapid page-change race conditions
   bool _pageChangeLocked = false;
 
-  // Services
-  late VideoPrefetchService prefetchService;
-  late NetworkHandlingService networkService;
-  late CDNIntegrationService cdnService;
-  late VideoCacheService cacheService;
-  late OptimizedVideoControllerManager controllerManager;
-  late EnhancedVideoPreloader videoPreloader;
-  late VideoStateSyncService stateSyncService;
+  // Services. Every one is a process singleton (`factory => _instance`), so
+  // taking the reference is free and happens here, not in `initializeServices`.
+  // They used to be `late` and assigned there, in a post-frame callback that
+  // ran *after* the one loading the tapped video, so `cdnService` threw
+  // LateInitializationError and the first video never loaded until a swipe.
+  // Shared with the feed: this screen must never dispose them.
+  final VideoPrefetchService prefetchService = VideoPrefetchService();
+  final NetworkHandlingService networkService = NetworkHandlingService();
+  final CDNIntegrationService cdnService = CDNIntegrationService();
+  final VideoCacheService cacheService = VideoCacheService();
+  final OptimizedVideoControllerManager controllerManager =
+      OptimizedVideoControllerManager();
+  final EnhancedVideoPreloader videoPreloader = EnhancedVideoPreloader();
+  final VideoStateSyncService stateSyncService = VideoStateSyncService();
 
   @override
   bool get wantKeepAlive => true;
@@ -863,13 +869,26 @@ class _EnhancedReelsFeedScreenState
 
     setupPageController();
 
-    // Defer provider-dependent initialization to after the first frame
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        initializeServices();
-        startPrefetching();
-        setupKeyboardNavigation();
+    // One post-frame callback, in order. Providers cannot be written during
+    // initState, so the index is set here; it must be, because the controller
+    // is fetched with `autoPlay: false` and only plays when its index equals
+    // `currentVideoIndexProvider`, which otherwise still holds the previous
+    // visit's value. `PageView` does not call `onPageChanged` for its initial
+    // page, so this is the only path that loads the tapped video.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      ref.read(video_providers.currentVideoIndexProvider.notifier).state =
+          _initialVideoIndex;
+      try {
+        await initializeServices();
+      } catch (_) {
+        // Each service also works uninitialised for what this screen uses;
+        // a failure here must not stop the tapped video from loading.
       }
+      if (!mounted) return;
+      initializeInitialVideo();
+      startPrefetching();
+      setupKeyboardNavigation();
     });
   }
 
@@ -892,14 +911,6 @@ class _EnhancedReelsFeedScreenState
 
   /// Initialize optimization services
   Future<void> initializeServices() async {
-    prefetchService = VideoPrefetchService();
-    networkService = NetworkHandlingService();
-    cdnService = CDNIntegrationService();
-    cacheService = VideoCacheService();
-    controllerManager = OptimizedVideoControllerManager();
-    videoPreloader = EnhancedVideoPreloader();
-    stateSyncService = VideoStateSyncService();
-
     await prefetchService.initialize();
     await networkService.initialize();
     await cdnService.initialize();
@@ -920,13 +931,8 @@ class _EnhancedReelsFeedScreenState
       initialPage: _initialVideoIndex,
       viewportFraction: 1.0,
     );
-
-    // Initialize video controller after the first frame
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        initializeInitialVideo();
-      }
-    });
+    // The initial video is loaded by the post-frame callback in initState,
+    // after the index is set. It used to be scheduled here, ahead of that.
   }
 
   /// Initialize the initial video controller after the widget tree is built
@@ -1238,10 +1244,18 @@ class _EnhancedReelsFeedScreenState
       } catch (e) {
         // Error unregistering controller: $e
       }
+      // And from the state sync service, which is shared with the feed and
+      // would otherwise keep pausing a controller the manager has handed on.
+      try {
+        stateSyncService.unregisterController('video_$index');
+      } catch (_) {}
 
       // Remove listener safely
       final listener = controllerListeners[index];
-      if (listener != null && controller.value.isInitialized) {
+      // No `isInitialized` guard: `VideoPlayerController.removeListener` is a
+      // no-op once disposed (video_player 2.10.1), and the guard left this
+      // screen's listener on any controller that was not initialised.
+      if (listener != null) {
         try {
           controller.removeListener(listener);
         } catch (e) {
@@ -1278,13 +1292,16 @@ class _EnhancedReelsFeedScreenState
 
   /// Cleanup all resources with enhanced error handling
   void cleanupResources() {
-    // Release all controllers safely via manager
-    controllers.forEach((index, controller) {
-      final url = controllerUrls[index];
-      if (url != null && controller != null) {
-        controllerManager.releaseController(url, controller);
-      }
-    });
+    // Release only what this screen claimed, one index at a time: pause it,
+    // detach this screen's listener, unregister it from the shared services
+    // and hand it back to the manager (which disposes it if it was a transient
+    // copy). Before 2026-09-14 the listeners were dropped from the map without
+    // `removeListener`, so each stayed on a controller the feed reuses.
+    for (final index in controllers.keys.toList()) {
+      disposeController(index);
+    }
+    // Any init still in flight sees its index gone and releases what it gets.
+    _initializingControllers.clear();
 
     // Clear all maps and collections
     controllers.clear();
@@ -1316,16 +1333,11 @@ class _EnhancedReelsFeedScreenState
     doubleTapTimer = null;
     prefetchTimer = null;
 
-    // Dispose optimized services
-    try {
-      controllerManager.dispose();
-    } catch (_) {}
-    try {
-      videoPreloader.dispose();
-    } catch (_) {}
-    try {
-      stateSyncService.dispose();
-    } catch (_) {}
+    // The controller manager, the preloader and the state sync service are
+    // NOT disposed here. They are process singletons that the feed cards and
+    // `RobustVideoPlayer` use too: disposing the manager disposed every cached
+    // controller, including ones the feed under this route was still
+    // rendering, and disposing the preloader killed the feed's preloads.
   }
 
   @override

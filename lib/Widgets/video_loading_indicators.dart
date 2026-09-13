@@ -46,8 +46,10 @@ class _VideoLoadingIndicatorState extends State<VideoLoadingIndicator>
   bool _isVisible = true;
   final GlobalKey _indicatorKey = GlobalKey();
 
+  // A placeholder has nothing worth keeping. Kept alive, a video that never
+  // finished loading held its whole feed item mounted after it scrolled away.
   @override
-  bool get wantKeepAlive => true;
+  bool get wantKeepAlive => false;
 
   @override
   void initState() {

@@ -60,8 +60,16 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
   final VideoCacheService _cacheService = VideoCacheService();
   Timer? _retryTimer;
 
+  // Not kept alive (2026-09-14). Inside the feed's `ListView.builder` a
+  // keep-alive player is never disposed once scrolled past, so it never
+  // released its controller: every video scrolled through stayed initialised
+  // (a decoder and its buffers each), and the manager's cap of 5 cannot evict
+  // a controller in use. Now a card beyond the list's cache extent releases
+  // its controller and gets it back from the manager's cache on return. This
+  // does not touch hidden-tab pausing: a hidden tab is unpainted, not
+  // scrolled, and visibility_detector still reports it hidden.
   @override
-  bool get wantKeepAlive => true;
+  bool get wantKeepAlive => false;
 
   @override
   void initState() {
@@ -115,8 +123,13 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
     WidgetsBinding.instance.removeObserver(this);
     _retryTimer?.cancel();
 
-    // Release controller back to manager instead of disposing it directly
+    // Release controller back to manager instead of disposing it directly.
+    // Pause first: a cached controller outlives this widget, and one released
+    // mid-play would keep playing (and sounding) with nothing on screen.
     if (_controller != null) {
+      try {
+        _controller!.pause();
+      } catch (_) {}
       _controller!.removeListener(_onVideoPlayerUpdate);
       OptimizedVideoControllerManager()
           .releaseController(widget.videoUrl, _controller!);
