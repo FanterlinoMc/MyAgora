@@ -34,6 +34,7 @@ import '../../../Widgets/adaptive_appbar.dart';
 import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/media_url_resolver.dart';
+import '../../../helpers/remote_image_decode.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/auth_user_state.dart';
@@ -389,6 +390,13 @@ class _YouAvatar extends StatelessWidget {
                 width: AgoraTokens.avatar62,
                 height: AgoraTokens.avatar62,
                 fit: BoxFit.cover,
+                // Decoded at the avatar. See `remote_image_decode.dart`.
+                memCacheWidth: coverDecodeWidth(
+                  context,
+                  AgoraTokens.avatar62,
+                  AgoraTokens.avatar62,
+                ),
+                imageRenderMethodForWeb: remoteImageWebRender,
                 placeholder: (_, __) => fallback(),
                 errorWidget: (_, __, ___) => fallback(),
               ),

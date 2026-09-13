@@ -96,7 +96,14 @@ class _NaviBarState extends ConsumerState<NaviBar> {
         index: _selectedPage,
         children: <Widget>[
           for (var i = 0; i < _pages.length; i++)
-            _visited.contains(i) ? _pages[i] : const SizedBox.shrink(),
+            _visited.contains(i)
+                // A kept tab is paused while hidden: its animations stop, and
+                // Near me drops its map (it reads TickerMode). Keeping tabs
+                // mounted made switching instant, but on a budget phone a
+                // hidden Google Map kept fetching tiles and every tab kept
+                // animating off screen.
+                ? TickerMode(enabled: i == _selectedPage, child: _pages[i])
+                : const SizedBox.shrink(),
         ],
       ),
       bottomNavigationBar: _AgoraBottomNav(

@@ -130,7 +130,12 @@ class _MyTabState extends ConsumerState<MyTab> {
               children: <Widget>[
                 for (final destination in _Destination.values)
                   _visited.contains(destination)
-                      ? _pages[destination.index]
+                      // Paused while hidden, as in the mobile shell: animations
+                      // stop and Near me drops its map (it reads TickerMode).
+                      ? TickerMode(
+                          enabled: destination == _selected,
+                          child: _pages[destination.index],
+                        )
                       : const SizedBox.shrink(),
               ],
             ),

@@ -125,6 +125,9 @@ dependencies:
 
   # UI dependencies for business listing
   cached_network_image: ^3.3.1
+  # Direct, not only transitive: `ImageRenderMethodForWeb` lives here and the
+  # main package does not re-export it (lib/helpers/remote_image_decode.dart).
+  cached_network_image_platform_interface: ^4.1.1
 
   #flutter_google_maps: ^4.0.0
   permission_handler: ^11.3.1

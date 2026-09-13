@@ -22,6 +22,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../Widgets/design_tokens.dart';
+import '../../../../helpers/remote_image_decode.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/realtime_ranking_providers.dart';
 import '../category_theme.dart';
@@ -74,11 +75,24 @@ class StorefrontFrontage extends ConsumerWidget {
 
     if (url.isEmpty) return placeholder;
 
-    return CachedNetworkImage(
-      imageUrl: url,
-      fit: BoxFit.cover,
-      placeholder: (_, __) => placeholder,
-      errorWidget: (_, __, ___) => placeholder,
+    // Decoded at the box, not the camera: see `remote_image_decode.dart`. This
+    // one widget draws store photos on Ranked, Near me and Search, mostly as
+    // 40–60 px tiles.
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        return CachedNetworkImage(
+          imageUrl: url,
+          fit: BoxFit.cover,
+          memCacheWidth: coverDecodeWidth(
+            context,
+            constraints.maxWidth,
+            constraints.maxHeight,
+          ),
+          imageRenderMethodForWeb: remoteImageWebRender,
+          placeholder: (_, __) => placeholder,
+          errorWidget: (_, __, ___) => placeholder,
+        );
+      },
     );
   }
 }
@@ -120,13 +134,23 @@ class StoreLogoMark extends StatelessWidget {
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
-      child: CachedNetworkImage(
-        imageUrl: url,
-        fit: BoxFit.cover,
-        width: double.infinity,
-        height: double.infinity,
-        placeholder: (_, __) => fallback,
-        errorWidget: (_, __, ___) => fallback,
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          return CachedNetworkImage(
+            imageUrl: url,
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: double.infinity,
+            memCacheWidth: coverDecodeWidth(
+              context,
+              constraints.maxWidth,
+              constraints.maxHeight,
+            ),
+            imageRenderMethodForWeb: remoteImageWebRender,
+            placeholder: (_, __) => fallback,
+            errorWidget: (_, __, ___) => fallback,
+          );
+        },
       ),
     );
   }

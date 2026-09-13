@@ -17,6 +17,7 @@ import '../../../Models/shopping_feed_model.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/mobile_network_helper.dart';
+import '../../../helpers/remote_image_decode.dart';
 import '../../../helpers/router.dart';
 import '../../../providers/post_likes_provider.dart';
 import '../../../providers/video_optimization_providers.dart'
@@ -375,11 +376,16 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
         height: _avatarSize,
         child: widget.post.storeProfile.isEmpty
             ? fallback
+            // The store's photo, often a full camera image: decoded at the
+            // avatar. See `remote_image_decode.dart`.
             : CachedNetworkImage(
                 imageUrl: widget.post.storeProfile,
                 width: _avatarSize,
                 height: _avatarSize,
                 fit: BoxFit.cover,
+                memCacheWidth:
+                    coverDecodeWidth(context, _avatarSize, _avatarSize),
+                imageRenderMethodForWeb: remoteImageWebRender,
                 placeholder: (context, url) => fallback,
                 errorWidget: (context, url, error) => fallback,
               ),
@@ -495,15 +501,28 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[
-            CachedNetworkImage(
-              imageUrl: widget.post.postImage,
-              fit: BoxFit.cover,
-              fadeInDuration: const Duration(milliseconds: 220),
-              placeholder: (context, url) => ColoredBox(
-                color:
-                    Theme.of(context).colorScheme.onSurface.withOpacity(0.06),
-              ),
-              errorWidget: (context, url, error) => _mediaFailure(null),
+            // Decoded at the post's box. See `remote_image_decode.dart`.
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                return CachedNetworkImage(
+                  imageUrl: widget.post.postImage,
+                  fit: BoxFit.cover,
+                  memCacheWidth: coverDecodeWidth(
+                    context,
+                    constraints.maxWidth,
+                    constraints.maxHeight,
+                  ),
+                  imageRenderMethodForWeb: remoteImageWebRender,
+                  fadeInDuration: const Duration(milliseconds: 220),
+                  placeholder: (context, url) => ColoredBox(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withOpacity(0.06),
+                  ),
+                  errorWidget: (context, url, error) => _mediaFailure(null),
+                );
+              },
             ),
             if (_showHeart)
               Center(
@@ -1890,11 +1909,16 @@ class _EnhancedReelItemState extends ConsumerState<EnhancedReelItem>
                       children: [
                         CircleAvatar(
                           radius: 20,
-                          backgroundImage: NetworkImage(
-                            widget.post.storeProfile,
-                            headers: kIsWeb
-                                ? null
-                                : {'Cache-Control': 'max-age=3600'},
+                          // Decoded at the 40px avatar, not the camera.
+                          backgroundImage: ResizeImage.resizeIfNeeded(
+                            coverDecodeWidth(context, 40, 40),
+                            null,
+                            NetworkImage(
+                              widget.post.storeProfile,
+                              headers: kIsWeb
+                                  ? null
+                                  : {'Cache-Control': 'max-age=3600'},
+                            ),
                           ),
                           onBackgroundImageError: (_, __) {},
                         ),

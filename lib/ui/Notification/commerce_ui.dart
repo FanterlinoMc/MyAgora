@@ -7,6 +7,7 @@ import '../../Widgets/shimmer_loading.dart';
 import '../../Widgets/spacing.dart';
 import '../../Widgets/text_styles.dart';
 import '../../helpers/media_url_resolver.dart';
+import '../../helpers/remote_image_decode.dart';
 import '../../l10n/app_localizations.dart';
 
 class CommerceFallbacks {
@@ -97,14 +98,26 @@ class AdaptiveRemoteImage extends StatelessWidget {
                 icon: placeholderIcon,
                 label: 'Image unavailable',
               )
-            : CachedNetworkImage(
-                imageUrl: safeUrl,
-                fit: fit,
-                placeholder: (context, url) => const LoadingSkeleton.image(),
-                errorWidget: (context, url, error) => _ImageFallback(
-                  icon: errorIcon,
-                  label: 'Image unavailable',
-                ),
+            // Decoded at the box: see `remote_image_decode.dart`.
+            : LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints constraints) {
+                  return CachedNetworkImage(
+                    imageUrl: safeUrl,
+                    fit: fit,
+                    memCacheWidth: coverDecodeWidth(
+                      context,
+                      width ?? constraints.maxWidth,
+                      height ?? constraints.maxHeight,
+                    ),
+                    imageRenderMethodForWeb: remoteImageWebRender,
+                    placeholder: (context, url) =>
+                        const LoadingSkeleton.image(),
+                    errorWidget: (context, url, error) => _ImageFallback(
+                      icon: errorIcon,
+                      label: 'Image unavailable',
+                    ),
+                  );
+                },
               ),
       ),
     );
