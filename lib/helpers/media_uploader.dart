@@ -10,11 +10,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:video_compress/video_compress.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 import '../l10n/app_localizations.dart';
 import '../services/supabase/supabase_client.dart';
+import 'app_logger.dart';
 
 class MediaUploader extends StatefulWidget {
   final dynamic updateUpload;
@@ -75,37 +75,26 @@ class _MediaUploaderState extends State<MediaUploader> {
   String? _selectedFileName;
   bool _isVideo = false;
   String _currentOperation = '';
-  Timer? _cacheCleanupTimer;
 
-  @override
-  void dispose() {
-    // Stop periodic cleanup and perform a final quick cleanup when disposing
-    try {
-      _cacheCleanupTimer?.cancel();
-    } catch (_) {}
-    try {
-      _cleanupOldCachedMedia();
-    } catch (_) {}
-    super.dispose();
-  }
+  // There is deliberately no cache cleanup on init, dispose or a timer. The
+  // one that ran there (removed 2026-09-14) cleaned nothing: it invented ten
+  // `media_<timestamp>_old` keys from the current clock and wrote each one to
+  // SharedPreferences, so every run added ten new keys and none was ever
+  // removed. Nothing stores media under such keys. Web picks live in
+  // `MediaUploaderHelper._webMemoryCache` and mobile picks in the temp
+  // directory, and both are released by `MediaUploaderHelper.clearCache`.
 
-  @override
-  void initState() {
-    super.initState();
-    // Run an initial cleanup and schedule periodic cleanup to avoid manual
-    // cache clearing in the UI. Frequency chosen as 6 hours by default.
-    // The cleanup functions are defensive and swallow internal errors.
-    try {
-      _cleanupOldCachedMedia();
-    } catch (_) {}
-    try {
-      _cacheCleanupTimer = Timer.periodic(const Duration(hours: 6), (_) {
-        try {
-          _cleanupOldCachedMedia();
-        } catch (_) {}
-      });
-    } catch (_) {}
-  }
+  AppLocalizations? get _l10n =>
+      mounted ? AppLocalizations.of(context) : null;
+
+  /// A size limit as the reader sees it: "30", not "30.0".
+  static String _megabytes(double value) => value == value.roundToDouble()
+      ? value.round().toString()
+      : value.toStringAsFixed(1);
+
+  String _tooLarge(double maxMb) =>
+      _l10n?.mediaUploaderFileTooLarge(_megabytes(maxMb)) ??
+      'This file is over ${_megabytes(maxMb)} MB. Choose a smaller one.';
 
   Future<void> _pickAndCacheFile() async {
     try {
@@ -128,15 +117,16 @@ class _MediaUploaderState extends State<MediaUploader> {
       // Check file size
       final fileSize = file.size / (1024 * 1024); // Convert to MB
       if (fileSize > widget.maxFileSizeMB!) {
-        _showError('File size must be less than ${widget.maxFileSizeMB}MB');
+        _showError(_tooLarge(widget.maxFileSizeMB!));
         return;
       }
 
       setState(() {
         _isProcessing = true;
         _errorMessage = null;
-        _currentOperation =
-            isVideo ? 'Processing video...' : 'Processing image...';
+        _currentOperation = isVideo
+            ? (_l10n?.mediaUploaderProcessingVideo ?? 'Preparing video...')
+            : (_l10n?.mediaUploaderProcessingImage ?? 'Preparing image...');
       });
 
       final fileName = '${DateTime.now().millisecondsSinceEpoch}_${file.name}';
@@ -146,8 +136,10 @@ class _MediaUploaderState extends State<MediaUploader> {
       } else {
         await _handleImageProcessing(file, fileName);
       }
-    } catch (e) {
-      _showError('Error processing file: $e');
+    } catch (e, stackTrace) {
+      AppLogger.error('MediaUploader: picking a file failed', e, stackTrace);
+      _showError(_l10n?.mediaUploaderFileFailed ??
+          "Couldn't open this file. Try another one.");
     }
   }
 
@@ -159,8 +151,10 @@ class _MediaUploaderState extends State<MediaUploader> {
       } else {
         await _processMobileVideo(file.path!, fileName);
       }
-    } catch (e) {
-      _showError('Error processing video: $e');
+    } catch (e, stackTrace) {
+      AppLogger.error('MediaUploader: video handling failed', e, stackTrace);
+      _showError(_l10n?.mediaUploaderVideoFailed ??
+          "Couldn't prepare this video. Try another one.");
     }
   }
 
@@ -169,7 +163,7 @@ class _MediaUploaderState extends State<MediaUploader> {
       // Check file size (no base64 encoding needed for in-memory)
       final fileSizeMB = videoBytes.length / (1024 * 1024);
       if (fileSizeMB > 100.0) {
-        _showError('Video too large. Please use a smaller video (max 100MB).');
+        _showError(_tooLarge(100));
         return;
       }
 
@@ -189,30 +183,35 @@ class _MediaUploaderState extends State<MediaUploader> {
       // Notify parent about selected media
       widget.onMediaSelected(cacheKey, fileName, true);
 
-      _showSuccess('Video cached successfully! Ready to post.');
+      _showSuccess(_l10n?.mediaUploaderVideoSelected ?? 'Video added.');
       // No upload here
-    } catch (e) {
-      _showError('Error caching video: $e');
+    } catch (e, stackTrace) {
+      AppLogger.error('MediaUploader: caching a web video failed', e,
+          stackTrace);
+      _showError(_l10n?.mediaUploaderVideoFailed ??
+          "Couldn't prepare this video. Try another one.");
     }
   }
 
   Future<void> _processMobileVideo(String videoPath, String fileName) async {
     try {
-      // Request storage permission
-      final status = await Permission.storage.request();
-      if (!status.isGranted) {
-        _showError('Storage permission is required to process video');
-        return;
-      }
+      // No storage permission is requested here. A `Permission.storage` gate
+      // used to open this method, but the manifest never declared
+      // that permission and Android 13+ never grants it, so every video pick on
+      // Android ended at "permission required". `file_picker` already hands us
+      // a readable copy of the file, and `video_compress` writes to app
+      // storage, so neither needs it. Needs a device test (2026-09-14).
 
       setState(() {
         _isCompressing = true;
-        _currentOperation = 'Compressing video...';
+        _currentOperation = _l10n?.arFixBCompressingVideo ?? 'Compressing video...';
       });
 
-      // Check for web compatibility
+      // Check for web compatibility. Unreachable: this method runs only when
+      // `kIsWeb` is false (see _handleVideoProcessing).
       if (kIsWeb) {
-        _showError('Video compression is not supported on web platform');
+        _showError(_l10n?.mediaUploaderVideoFailed ??
+            "Couldn't prepare this video. Try another one.");
         return;
       }
 
@@ -225,19 +224,22 @@ class _MediaUploaderState extends State<MediaUploader> {
       );
 
       if (mediaInfo == null) {
-        _showError('Failed to compress video');
+        _showError(_l10n?.mediaUploaderVideoFailed ??
+            "Couldn't prepare this video. Try another one.");
         return;
       }
 
       setState(() {
         _isCompressing = false;
-        _currentOperation = 'Caching compressed video...';
+        _currentOperation =
+            _l10n?.mediaUploaderProcessingVideo ?? 'Preparing video...';
       });
 
       // Cache compressed video
       final compressedFile = File(mediaInfo.file?.path ?? '');
       if (!await compressedFile.exists()) {
-        _showError('Compressed video file not found');
+        _showError(_l10n?.mediaUploaderVideoFailed ??
+            "Couldn't prepare this video. Try another one.");
         return;
       }
 
@@ -264,15 +266,17 @@ class _MediaUploaderState extends State<MediaUploader> {
       // Notify parent about selected media
       widget.onMediaSelected(cachedPath, fileName, true);
 
-      _showSuccess('Video cached successfully! Ready to post.');
+      _showSuccess(_l10n?.mediaUploaderVideoSelected ?? 'Video added.');
       // No upload here
 
       // Clean up compressed file after caching
       if (!kIsWeb) {
         await VideoCompress.deleteAllCache();
       }
-    } catch (e) {
-      _showError('Error processing video: $e');
+    } catch (e, stackTrace) {
+      AppLogger.error('MediaUploader: preparing a video failed', e, stackTrace);
+      _showError(_l10n?.mediaUploaderVideoFailed ??
+          "Couldn't prepare this video. Try another one.");
     }
   }
 
@@ -284,8 +288,10 @@ class _MediaUploaderState extends State<MediaUploader> {
       } else {
         await _processMobileImage(file.path!, fileName);
       }
-    } catch (e) {
-      _showError('Error processing image: $e');
+    } catch (e, stackTrace) {
+      AppLogger.error('MediaUploader: image handling failed', e, stackTrace);
+      _showError(_l10n?.mediaUploaderImageFailed ??
+          "Couldn't prepare this image. Try another one.");
     }
   }
 
@@ -294,7 +300,7 @@ class _MediaUploaderState extends State<MediaUploader> {
       // Check file size (in-memory handles larger files)
       final fileSizeMB = imageBytes.length / (1024 * 1024);
       if (fileSizeMB > 20.0) {
-        _showError('Image too large. Please use a smaller image (max 20MB).');
+        _showError(_tooLarge(20));
         return;
       }
 
@@ -314,10 +320,13 @@ class _MediaUploaderState extends State<MediaUploader> {
       // Notify parent about selected media
       widget.onMediaSelected(cacheKey, fileName, false);
 
-      _showSuccess('Image cached successfully! Ready to post.');
+      _showSuccess(_l10n?.mediaUploaderImageSelected ?? 'Image added.');
       // No upload here
-    } catch (e) {
-      _showError('Error caching image: $e');
+    } catch (e, stackTrace) {
+      AppLogger.error('MediaUploader: caching a web image failed', e,
+          stackTrace);
+      _showError(_l10n?.mediaUploaderImageFailed ??
+          "Couldn't prepare this image. Try another one.");
     }
   }
 
@@ -325,12 +334,14 @@ class _MediaUploaderState extends State<MediaUploader> {
     try {
       final croppedFile = await _cropImage(imagePath);
       if (croppedFile == null) {
-        _showError('Image cropping cancelled');
+        _showError(_l10n?.mediaUploaderCropCancelled ??
+            'Cropping cancelled. No image was added.');
         return;
       }
 
       setState(() {
-        _currentOperation = 'Caching image...';
+        _currentOperation =
+            _l10n?.mediaUploaderProcessingImage ?? 'Preparing image...';
       });
 
       // Store in app's cache directory
@@ -356,17 +367,22 @@ class _MediaUploaderState extends State<MediaUploader> {
       // Notify parent about selected media
       widget.onMediaSelected(cachedPath, fileName, false);
 
-      _showSuccess('Image cached successfully! Ready to post.');
+      _showSuccess(_l10n?.mediaUploaderImageSelected ?? 'Image added.');
       // No upload here
-    } catch (e) {
-      _showError('Error processing image: $e');
+    } catch (e, stackTrace) {
+      AppLogger.error('MediaUploader: preparing an image failed', e,
+          stackTrace);
+      _showError(_l10n?.mediaUploaderImageFailed ??
+          "Couldn't prepare this image. Try another one.");
     }
   }
 
   Future<CroppedFile?> _cropImage(String sourcePath) async {
-    // Check for web compatibility
+    // Check for web compatibility. Unreachable: this method is called only
+    // from _processMobileImage, which runs only when `kIsWeb` is false.
     if (kIsWeb) {
-      _showError('Image cropping is not supported on web platform');
+      _showError(_l10n?.mediaUploaderImageFailed ??
+          "Couldn't prepare this image. Try another one.");
       return null;
     }
 
@@ -376,7 +392,7 @@ class _MediaUploaderState extends State<MediaUploader> {
       compressQuality: 80,
       uiSettings: [
         AndroidUiSettings(
-          toolbarTitle: 'Crop Image',
+          toolbarTitle: _l10n?.mediaUploaderCropTitle ?? 'Crop image',
           toolbarColor: primaryColor,
           toolbarWidgetColor: Colors.white,
           initAspectRatio: CropAspectRatioPreset.original,
@@ -387,6 +403,10 @@ class _MediaUploaderState extends State<MediaUploader> {
   }
 
   void _showError(String message) {
+    // Every caller reaches here after an await (a picker, the cropper, a
+    // compressor), and the form may have closed meanwhile: setState on an
+    // unmounted State throws.
+    if (!mounted) return;
     setState(() {
       _errorMessage = message;
       _isProcessing = false;
@@ -425,36 +445,6 @@ class _MediaUploaderState extends State<MediaUploader> {
       _errorMessage = null;
     });
     widget.onCleared?.call();
-  }
-
-  /// Clean up old cached media to prevent quota exceeded errors
-  Future<void> _cleanupOldCachedMedia() async {
-    try {
-      // Since cache_manager doesn't have getAllKeys, we'll use a simpler approach
-      // We'll try to clear some common cache patterns
-      final commonCacheKeys = [
-        'flutter.media_',
-        'cached_image_',
-        'temp_media_',
-      ];
-
-      // Try to clear old cache entries by attempting to read and clear them
-      for (int i = 0; i < 10; i++) {
-        final oldKey =
-            'media_${DateTime.now().millisecondsSinceEpoch - (i * 3600000)}_old';
-        try {
-          // Try to read and immediately clear old entries
-          await ReadCache.getString(key: oldKey);
-          // If it exists, we can't directly remove it, but we can overwrite with empty
-          await WriteCache.setString(key: oldKey, value: '');
-        } catch (e) {
-          // Ignore errors for non-existent keys
-        }
-      }
-    } catch (e) {
-      // Ignore cleanup errors, but log them
-      debugPrint('Error during cache cleanup: $e');
-    }
   }
 
   /// More aggressive cleanup when quota is exceeded

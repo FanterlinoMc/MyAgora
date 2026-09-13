@@ -440,9 +440,68 @@ final getCategroise = FutureProvider.autoDispose((ref) async {
 // Cart & Checkout Providers
 // ============================================================================
 
+/// A person's public name and photo, for showing them to someone else.
+///
+/// Read from `public_profiles`, not `users`: `20260912_protect_user_contact.sql`
+/// admits a store owner to a shopper's `users` row only after that shopper has
+/// ordered from them, so a chat with a shopper who has not ordered showed
+/// "Customer" with no photo. The view carries `id, name, photo_url` for
+/// everyone and no contact details, so nothing else is selected.
+///
+/// [fallback] runs only when the view read fails, which is what an
+/// unmigrated database (no view) does; there `users` is still readable. A
+/// view that answers with no row means there is no such profile, and falls
+/// back to nothing.
+Future<Map<String, dynamic>?> _publicProfileById(
+  SupabaseClient client,
+  String userId, {
+  required Future<Map<String, dynamic>?> Function(String userId) fallback,
+}) async {
+  try {
+    final rows = await client
+        .from('public_profiles')
+        .select('id,name,photo_url')
+        .eq('id', userId)
+        .limit(1);
+    return rows.isEmpty ? null : Map<String, dynamic>.from(rows.first);
+  } catch (viewError) {
+    try {
+      return await fallback(userId);
+    } catch (e) {
+      AppLogger.warning(
+        'messageList: no public profile for $userId (view: $viewError)',
+        e,
+      );
+      return null;
+    }
+  }
+}
+
+/// The signed-in reader's conversations, with each counterpart's name and
+/// photo and the reader's unread count.
+///
+/// **This stream re-emits only when a `conversations` row changes.** Marking
+/// messages read updates `messages` alone, so the unread counts here (and
+/// [unreadMessagesCountProvider], which sums them) stay stale until the next
+/// conversation change. Whoever marks a conversation read must refresh it:
+///
+/// ```dart
+/// await ref.read(messageRepositoryProvider).markConversationAsRead(
+///   conversationId: roomId,
+///   userId: userId,
+/// );
+/// ref.invalidate(messageList);
+/// ```
+///
+/// Invalidating is the mechanism on purpose, the same one `chat_list.dart`'s
+/// retry and pull-to-refresh already use. The alternative, also listening to
+/// the reader's `messages` changes, would re-run this provider's per-
+/// conversation fan-out (a store read, a profile read and a 200-message unread
+/// count each) on every message in every conversation.
 final messageList =
     StreamProvider.autoDispose<List<Map<String, dynamic>>>((ref) {
-  final userId = ref.watch(supabaseProvider).userId;
+  final supabase = ref.watch(supabaseProvider);
+  final userId = supabase.userId;
   if (userId == null) {
     return Stream.value(const <Map<String, dynamic>>[]);
   }
@@ -463,8 +522,15 @@ final messageList =
       final isCustomerView = customerId == userId;
       final store =
           storeId.isEmpty ? null : await storeRepo.getStoreById(storeId);
-      final customer =
-          customerId.isEmpty ? null : await userRepo.getUserById(customerId);
+      // Only the store side shows the customer, so a shopper reading their
+      // own list does not look themselves up.
+      final customer = isCustomerView || customerId.isEmpty
+          ? null
+          : await _publicProfileById(
+              supabase.client,
+              customerId,
+              fallback: userRepo.getUserById,
+            );
       final unreadCount = conversationId.isEmpty
           ? 0
           : await msgRepo.getConversationUnreadCount(
@@ -923,8 +989,41 @@ final offersByProductProvider =
 
 final discoverySearchQueryProvider = StateProvider<String>((ref) => '');
 final discoveryCategoryProvider = StateProvider<String>((ref) => 'All');
+
+/// The price slider's full range, and the default of
+/// [discoveryPriceRangeProvider]. A range at this end is "no price filter".
+///
+/// Search's `kSearchPriceFullRange` (discovery's `search_providers.dart`)
+/// holds the same numbers for the slider itself. It cannot be imported from
+/// here: that file imports this one.
+const RangeValues kDiscoveryPriceFullRange = RangeValues(0, 5000);
+
 final discoveryPriceRangeProvider =
-    StateProvider<RangeValues>((ref) => const RangeValues(0, 5000));
+    StateProvider<RangeValues>((ref) => kDiscoveryPriceFullRange);
+
+/// Sent as `maxPrice` when the shopper has not capped the price.
+///
+/// The slider stops at 5000, and its end used to be sent as a real bound, so
+/// Search silently hid every product priced over 5000 EGP (a filter nobody
+/// set). `getDiscoveryProducts` takes a non-nullable `maxPrice` and always
+/// applies `.lte`, so "no bound" is written as a value no product can reach:
+/// `products.price` is DOUBLE PRECISION and the product forms cap a price at
+/// 999,999.99 (`validator_provider.dart`). Written without an exponent on
+/// purpose: `1e12` prints as `1000000000000.0`, which PostgREST parses as-is,
+/// while larger doubles print as `1e+21`, whose `+` a query string can decode
+/// as a space. Once storefront makes `maxPrice` nullable this becomes `null`.
+const double _kDiscoveryUncappedMaxPrice = 1e12;
+
+/// The `maxPrice` to send for [range]: its end, unless the end handle sits at
+/// the slider's maximum, which means "any price".
+///
+/// Use it for every discovery query that takes [discoveryPriceRangeProvider],
+/// so the grid and the category facet counts filter on the same bound.
+double discoveryMaxPriceFor(RangeValues range) =>
+    range.end >= kDiscoveryPriceFullRange.end
+        ? _kDiscoveryUncappedMaxPrice
+        : range.end;
+
 final discoveryLocationProvider = StateProvider<String>((ref) => 'All');
 final discoverySortProvider = StateProvider<String>((ref) => 'newest');
 
@@ -1035,7 +1134,7 @@ final discoveryProductsStreamProvider =
       // enriching with the source-of-truth store record.
       location: 'All',
       minPrice: priceRange.start,
-      maxPrice: priceRange.end,
+      maxPrice: discoveryMaxPriceFor(priceRange),
       sort: sort,
       limit: kDiscoveryProductLimit,
     );
@@ -1051,9 +1150,14 @@ final discoveryProductsStreamProvider =
     );
 
     return DiscoveryProducts(items: items, truncated: truncated);
-  } catch (e) {
-    AppLogger.error('Error in discoveryProductsProvider: $e');
-    return DiscoveryProducts.empty;
+  } catch (e, stackTrace) {
+    // Rethrown, not turned into `DiscoveryProducts.empty`: an empty page made
+    // Search print "Nothing matched" during an outage. As an AsyncError it
+    // reaches Search's `failed` state (discovery_page.dart), which offers a
+    // retry. `getDiscoveryProducts` still answers an unmigrated database
+    // (PGRST205) with no rows, so that case stays an honest empty result.
+    AppLogger.error('Error in discoveryProductsProvider: $e', e, stackTrace);
+    rethrow;
   }
 });
 

@@ -234,6 +234,21 @@ final searchStoreResultsProvider =
     );
   }
 
+  // The stores half is a union with the products half (a store is in the
+  // results when it sells a listed product), so it cannot be computed without
+  // them. `discoveryProductsStreamProvider` used to turn a failed fetch into
+  // an empty page; now that it reports the error, a failed products fetch has
+  // no value, and without this branch the stores half would wait for one
+  // forever. Checked before `valueOrNull` too: after a failed re-query the
+  // previous rows are still there, and a union built from them would be stale
+  // without saying so.
+  if (productsAsync.hasError) {
+    return AsyncValue<List<SearchStoreResult>>.error(
+      productsAsync.error!,
+      productsAsync.stackTrace ?? StackTrace.current,
+    );
+  }
+
   // `valueOrNull` rather than `isLoading`: on a re-query both providers keep
   // their previous value, and the results should hold steady rather than
   // blanking between keystrokes.
@@ -403,7 +418,10 @@ final searchCategoryFacetsProvider =
             // Applied below, over the enriched row.
             location: 'All',
             minPrice: priceRange.start,
-            maxPrice: priceRange.end,
+            // The same bound the grid sends. An untouched slider means any
+            // price; sending its 5000 end here too would count only products
+            // at or under 5000 beside a grid that shows every price.
+            maxPrice: discoveryMaxPriceFor(priceRange),
             limit: kDiscoveryProductLimit,
           );
 

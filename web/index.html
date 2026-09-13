@@ -43,7 +43,7 @@
 
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://agora-egypt.com/" />
+  <meta property="og:url" content="https://myagoraz.com/" />
   <meta property="og:site_name" content="Agora Egypt" />
   <meta property="og:title" content="Agora – كل الموضة المحلية في مكان واحد | تسوّق أذكى في مصر" />
   <meta property="og:description"
@@ -56,7 +56,7 @@
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:url" content="https://agora-egypt.com/" />
+  <meta name="twitter:url" content="https://myagoraz.com/" />
   <meta name="twitter:title" content="Agora – كل الموضة المحلية في مكان واحد" />
   <meta name="twitter:description"
     content="اكتشف أفضل البراندات المحلية في مصر. قارن الأسعار، وفّر فلوسك، واشتري بثقة. تسوّق ملابس، أحذية، وإكسسوارات من متاجر موثوقة." />
@@ -71,20 +71,23 @@
   <meta name="google-signin-client_id"
     content="729176181120-ashe7q6cnruj4bgps2jhed4en1e1amlr.apps.googleusercontent.com" />
 
-  <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="apple-touch-icon" sizes="152x152" href="icons/icon-152.png" />
-  <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
-  <link rel="apple-touch-icon" sizes="167x167" href="icons/icon-167.png" />
+  <!--
+    Every href below names a file that exists in web/ or web/icons/ (names are
+    case-sensitive on Hosting). A missing file is not a 404 here: the SPA
+    rewrite in firebase.json answers it with index.html, so a wrong name fails
+    silently. Only 192, 512 and 96 px PNGs exist; add a size here only after
+    adding its file.
+  -->
+  <link rel="apple-touch-icon" sizes="192x192" href="icons/Icon-192.png" />
 
   <!-- Favicon -->
-  <link rel="icon" type="image/ico" href="favicon.ico" />
-  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png" />
-  <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png" />
+  <link rel="icon" type="image/x-icon" href="favicon.ico" />
+  <link rel="icon" type="image/png" sizes="96x96" href="icons/favicon-96x96.png" />
 
   <!-- SEO Enhancements -->
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
   <meta name="googlebot" content="index, follow" />
-  <link rel="canonical" href="https://agora-egypt.com/" />
+  <link rel="canonical" href="https://myagoraz.com/" />
 
   <title>Agora – كل الموضة المحلية في مكان واحد | تسوّق أذكى في مصر</title>
   <link rel="manifest" href="manifest.json" />
