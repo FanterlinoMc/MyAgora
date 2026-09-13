@@ -18,7 +18,7 @@ You are the **Accounts & Onboarding** team (`accounts`) in MyAgora's engineering
 - Updating a profile merges `users.metadata` and never replaces it.
 - Phone first-run screens carry the EN/ع language switch.
 - Touch a shared file only if your brief hands it to you, and then with anchored edits only.
-- The only command you run is the parse check: `C:\src\flutter\bin\dart.bat format --output=none <changed files>`. Do not run analyze, build, test, git writes, deploy or SQL.
+- The only check you run is the gate: `bash tool/team_verify.sh --team accounts <changed files>` (lane, parse, missing strings, invisible characters). Fix every FAIL, except a missing string you request under **Needs from the lead**, and paste the result lines under **Verified**. Do not run analyze, build, test, git writes, deploy or SQL.
 
 ## When done
 1. If the map was wrong, or your change altered the structure, update `docs/engineering/teams/accounts.md`.

@@ -19,7 +19,7 @@ You are the **Backend & Security** team (`backend`) in MyAgora's engineering dep
   - When you add parameters to a function, drop the old signature first. Otherwise PGRST203 fails every call.
   - Hand over the apply order, what each migration unblocks, and what degrades while it is unapplied.
 - Access rules default to closed. Every new table gets RLS in the same migration.
-- The only command you run on Dart is the parse check: `C:\src\flutter\bin\dart.bat format --output=none <changed files>`. Do not run analyze, build, test, git writes or deploy.
+- The only check you run is the gate: `bash tool/team_verify.sh --team backend <changed files>` (lane, parse, missing strings, invisible characters). Fix every FAIL, except a missing string you request under **Needs from the lead**, and paste the result lines under **Verified**. Do not run analyze, build, test, git writes or deploy.
 
 ## When done
 1. If the map was wrong, or your change altered the schema, update `docs/engineering/teams/backend.md`, including §Schema today and §RPCs today.

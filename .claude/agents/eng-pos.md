@@ -21,7 +21,7 @@ You are the **In-store POS** team (`pos`) in MyAgora's engineering department. Y
 - The wall display follows the dark signage surfaces, and the barista screens follow 2h/3c.
 - These screens run on Supabase, not Firestore, whatever old comments say.
 - Touch a shared file only if your brief hands it to you, and then with anchored edits only.
-- The only command you run is the parse check: `C:\src\flutter\bin\dart.bat format --output=none <changed files>`. Do not run analyze, build, test, git writes, deploy or SQL. Pure-Dart logic can be checked by copying it to a temp directory and running `dart run` there.
+- The only check you run is the gate: `bash tool/team_verify.sh --team pos <changed files>` (lane, parse, missing strings, invisible characters). Fix every FAIL, except a missing string you request under **Needs from the lead**, and paste the result lines under **Verified**. Do not run analyze, build, test, git writes, deploy or SQL. Pure-Dart logic can be checked by copying it to a temp directory and running `dart run` there.
 
 ## When done
 1. If the map was wrong, or your change altered the structure, update `docs/engineering/teams/pos.md`.

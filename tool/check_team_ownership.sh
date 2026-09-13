@@ -3,18 +3,26 @@
 #
 #   bash tool/check_team_ownership.sh            # summary + problems
 #   bash tool/check_team_ownership.sh <team>     # also list that team's files
+#   bash tool/check_team_ownership.sh --stale    # also: how old each team map is
 #
 # Every Dart file under lib/ and test/, and every SQL file under supabase/, must
 # resolve to exactly one team. A pattern ending in "/" owns that directory;
 # any other pattern is one exact path. The longest matching pattern wins, so
 # a file can be carved out of a directory another team owns. Fails when a file
 # is unowned, a pattern matches nothing, or a pattern is listed twice.
+#
+# --stale reads the "Last verified ... at commit <sha>" stamp in each
+# docs/engineering/teams/<team>.md and counts the commits and files that have
+# moved under that team since. A map with moved files may cite line numbers
+# that no longer hold: trust its symbol names, re-check its line numbers.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+mode="${1:-}"
+status=0
 git ls-files -co --exclude-standard -- lib test supabase \
   | grep -E '^(lib/.*\.dart|test/.*\.dart|supabase/.*\.sql)$' \
-  | awk -v show="${1:-}" '
+  | awk -v show="$mode" '
     NR == FNR {
       sub(/\r$/, "")
       if ($0 ~ /^[[:space:]]*(#|$)/) next
@@ -43,4 +51,26 @@ git ls-files -co --exclude-standard -- lib test supabase \
       for (i = 1; i <= m; i++) print "  " mine[i]
       exit bad
     }
-  ' docs/engineering/OWNERS -
+  ' docs/engineering/OWNERS - || status=$?
+
+if [[ "$mode" == "--stale" ]]; then
+  echo
+  echo "Team maps: moved since the map's stamp (commits touching the team's files / files changed / uncommitted now)"
+  for map in docs/engineering/teams/*.md; do
+    team=$(basename "$map" .md)
+    sha=$(grep -m1 -oE 'Last verified[^`]*at commit `?[0-9a-f]{7,40}' "$map" | grep -oE '[0-9a-f]{7,40}$' || true)
+    mapfile -t files < <(bash "$0" "$team" 2>/dev/null | sed -n 's/^  \([a-z]\)/\1/p')
+    if [[ -z "$sha" ]]; then
+      printf "%-11s NO STAMP: add 'Last verified against the code: <date> at commit <sha>' to line 3\n" "$team"
+      continue
+    fi
+    commits=$(git rev-list --count "$sha"..HEAD -- "${files[@]}")
+    changed=$(git diff --name-only "$sha" HEAD -- "${files[@]}" | wc -l)
+    dirty=$(git status --porcelain -- "${files[@]}" | wc -l)
+    verdict="fresh"
+    [[ $commits -gt 0 || $dirty -gt 0 ]] && verdict="re-check line numbers in the moved files"
+    printf "%-11s %s  %3d commits  %3d files  %3d uncommitted  %s\n" "$team" "$sha" "$commits" "$changed" "$dirty" "$verdict"
+  done
+fi
+
+exit $status

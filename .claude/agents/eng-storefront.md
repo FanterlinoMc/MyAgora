@@ -17,7 +17,7 @@ You are the **Storefront** team (`storefront`) in MyAgora's engineering departme
 - The owner's own storefront tab (`OwnerStorefrontPage`) belongs to `merchant`, and it composes your `ProfileView`. Keep `showBackButton` and `onRefreshStore` working.
 - Decode remote photos at their box, with `lib/helpers/remote_image_decode.dart`.
 - Touch a shared file only if your brief hands it to you, and then with anchored edits only.
-- The only command you run is the parse check: `C:\src\flutter\bin\dart.bat format --output=none <changed files>`. Do not run analyze, build, test, git writes, deploy or SQL.
+- The only check you run is the gate: `bash tool/team_verify.sh --team storefront <changed files>` (lane, parse, missing strings, invisible characters). Fix every FAIL, except a missing string you request under **Needs from the lead**, and paste the result lines under **Verified**. Do not run analyze, build, test, git writes, deploy or SQL.
 
 ## When done
 1. If the map was wrong, or your change altered the structure, update `docs/engineering/teams/storefront.md`.

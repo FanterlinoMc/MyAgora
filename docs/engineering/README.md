@@ -15,7 +15,7 @@ it built, fixed and plans.
 | Role | Who | Decides | Does not |
 |---|---|---|---|
 | **CTO** | The founder (the vault's "Engineering owner") | Priorities; new features; applying migrations; enabling cloud APIs and keys; whether a release deploys | Get asked to read code to know what happened: `STATUS.md` is written for them |
-| **Team lead** | The primary Claude Code session in this repo (the vault's "integration lead") | Which teams a request needs; the brief for each; who holds a shared file during a batch; the team map | Deploy or run SQL unless the CTO asks; build a new feature the CTO has not approved |
+| **Team lead** | The primary Claude Code session in this repo (the vault's "integration lead") | How big a request is and who does it; the brief for each team; who holds a shared file during a batch; the team map | Deploy or run SQL unless the CTO asks; build a new feature the CTO has not approved |
 | **Team** | A subagent, `eng-<team>` in `.claude/agents/`, spawned by the lead with a brief | How to build inside its brief and its files | Edit another team's files; analyze, build, test, commit or deploy |
 
 ## The teams
@@ -73,26 +73,86 @@ a single team per batch, in its brief:
 - `lib/providers/repository_providers.dart`
 
 When a team needs a string, a token or a route it has not been handed, it lists
-the exact change under **Needs from the lead** in its report.
+the exact change under **Needs from the lead** in its report, in the shape given
+under Reporting, so the lead can add it without reading the team's diff.
+
+## Sizing a task: the cheapest way that works
+
+Most of the time and tokens go on reading. Use the smallest unit that can do
+the job:
+
+| Size | Who | When |
+|---|---|---|
+| **Direct** | The lead, no agent | One team's area, up to ~3 files, and the map or one grep names the place. Read that map section and the files, edit, run the gate, commit. |
+| **One team** | One `eng-<team>` | The change needs the area's context, or more files than that |
+| **Batch** | Up to four teams at once | Independent work across teams. More than four at once risks this machine's memory |
+| **Question** | `Explore`, or a team told "do not edit" | Finding or explaining something, with no change |
+
+**Model.** The lead passes `model` when it spawns a team:
+
+- `sonnet` for strings and copy, restyles, map refreshes, audits, read-only
+  questions and mechanical renames.
+- The default (the lead's own model) for the money path (commerce), sign-in and
+  roles (accounts), SQL and access rules (backend), video lifecycles and
+  concurrency (feed, pos), and any task whose last attempt failed.
+
+**Brief.** At most ~15 lines, in this order: the goal; the map section and the
+symbols to start from; what must not change; the strings, tokens or routes
+handed over (if the lead has already added the strings, name the getters); and
+"done when". Don't paste file contents into a brief: the team reads the files
+itself.
+
+**Strings first.** If the lead already knows the strings a task needs, it adds
+them before spawning. That turns a round trip into zero.
+
+## The gate: `tool/team_verify.sh`
+
+A read-only check that takes about a minute, where `flutter analyze` takes 5–25.
+
+```
+bash tool/team_verify.sh --team <team> [files]   # no files: the team's changed files
+bash tool/team_verify.sh --team <team> --list    # just list them, e.g. to stage
+```
+
+| Check | Catches |
+|---|---|
+| lane | A file this team does not own (fine only for a shared file its brief handed over) |
+| parse | Unbalanced brackets and other syntax errors (`dart format --output=none`) |
+| strings | A getter used on `AppLocalizations` that does not exist. Also, when `app_localizations.dart` changed: a new key in only one language, a duplicate key, a getter whose key is in neither map, and the Arabic character count before and after |
+| invisible | New control or bidi characters (CLAUDE.md), compared with HEAD |
+| owners | The OWNERS check |
+
+It does **not** catch type errors, wrong arguments, bad imports or anything
+visual. Those still need analyze, and the app itself.
+
+- **A team** runs the gate on its files before returning, fixes every FAIL, and
+  pastes the result lines under **Verified**. The one FAIL it leaves is a
+  missing string it has requested under **Needs from the lead**: that list and
+  the gate's list must match.
+- **The lead**, when a batch returns:
+  1. adds all requested strings in one pass
+  2. runs `flutter analyze lib/` once, on the whole tree
+  3. for each team: runs the gate (PASS), stages the gate's `--list` plus that
+     team's map and report, and commits
+
+  Commit messages say the analyze ran on the batch tree, not on each commit.
 
 ## How a piece of work moves
 
 ```
 CTO request
-  → lead scopes it: which teams, from OWNERS and the team maps (not a scan)
-  → lead writes one brief per team (vault Workflow §3 template)
-  → teams build in parallel, at most four at once (memory on this machine)
-  → each team appends its report and returns it to the lead
-  → lead verifies each team's work: parse, scoped analyze, l10n arithmetic,
-    invisible-character scan (CLAUDE.md), then commits one commit per team
+  → lead sizes it (above): direct, one team, a batch, or a question
+  → lead adds the strings it already knows, then writes a short brief per team
+  → teams build in parallel, at most four at once
+  → each team runs the gate, appends its report and returns the entry
+  → lead adds the requested strings in one pass, then one flutter analyze
+  → per team: gate PASS → stage --list + map + report → one commit
   → lead updates STATUS.md
   → CTO reads STATUS.md: approves deploys, migrations, proposed features
-  → Wednesday Build & Ledger: lead rolls STATUS.md into the vault
+  → Wednesday Build & Ledger: lead runs `check_team_ownership.sh --stale`,
+    queues map refreshes, and rolls STATUS.md into the vault
     (Engineering.md, changelog); the ledger moves only through ledger-move
 ```
-
-A one-team fix can skip the brief: the lead spawns the team with the request
-verbatim.
 
 ## Reporting
 
@@ -108,34 +168,56 @@ Two levels, so the CTO reads one page and the detail is still there:
    - **Fixed:** what was wrong, what caused it, how it is fixed
    - **Planned:** what this team intends to do next, and why. A new feature is
      marked **proposed — needs CTO approval**
-   - **Needs from the lead:** strings, tokens, routes, shared-file edits, OWNERS entries
+   - **Needs from the lead:** tokens, routes, shared-file edits, OWNERS entries,
+     and strings as a table, one row per getter, ready to paste:
+     | getter | kind | en | ar | used at |
+     `kind` is `get`; `(name, …)` for parameters, written `{name}` in the text;
+     or `plural`, which needs `One` and `Other` in English and
+     `One`/`Two`/`Few`/`Many`/`Other` in Arabic, with `{count}`
    - **Needs from other teams:** team → file → what, and why
    - **Needs from the CTO:** a migration to apply, a key to enable, a decision
    - **Files touched:** every path
-   - **Verified:** how (parse check, arithmetic, a probe). **Not verified:** what
-     could not be checked, such as visual rendering
+   - **Verified:** the gate's result lines, plus anything else (arithmetic, a
+     probe). **Not verified:** what could not be checked, such as visual
+     rendering
    ```
 
    Sections with nothing in them are written as `none`, not omitted, so a
-   missing section never reads as a forgotten one.
+   missing section never reads as a forgotten one. The team's final message is
+   this entry and nothing else.
 
 2. **`STATUS.md`**: one page, owned by the lead, rewritten after every batch. For
    each team: last shipped, in progress, planned, blocked. At the top: what
    needs the CTO, and what is built but not deployed.
 
+## Keeping maps true
+
+A stale map costs more than no map: a team trusts a wrong line number, opens the
+wrong code and scans for the right one.
+
+- **Point at code by symbol, not line number:** `_placeOrder` in
+  `checkout.dart`, not `checkout.dart:287-415`. A symbol survives edits; a line
+  range does not. Line numbers already in a map are hints: grep the symbol.
+- **Fix the body, not a dated note on top.** When a task changes how an area is
+  built, edit the map's own section. Then move the stamp on line 3 to the commit
+  the map now matches: `> Last verified against the code: <date> at commit <sha>.`
+- **Check freshness with `bash tool/check_team_ownership.sh --stale`.** It
+  prints, for each team, the commits and files that have moved since the stamp.
+  At the Wednesday roll-up the lead gives the most-moved map a refresh task
+  (`sonnet`). The refresh folds any dated notes into the body.
+
 ## Rules every team follows
 
 1. **Start from your team map, not a scan.** Read `teams/<team>.md`, then open
    only the files the task needs. If the map was wrong or is now stale, fix the
-   map in the same task. That is how the next session avoids rereading the code.
+   map in the same task, as described under Keeping maps true.
 2. **Edit only your own files.** Another team's file is read-only: report the
    defect or the change you need. Never fix it "while you're there".
 3. **Shared files only when your brief hands you one**, with anchored edits.
 4. **Never run** `flutter analyze`, `flutter build`, `flutter test`,
    `flutter run`, `git commit/push/merge/reset/checkout`, `firebase deploy`, or
    SQL against any database. Never add or remove a package. The one check a team
-   runs is the parse check on the files it changed:
-   `C:\src\flutter\bin\dart.bat format --output=none <files>`
+   runs is the gate: `bash tool/team_verify.sh --team <team> <changed files>`.
 5. **Keep behaviour on money and sign-in paths exactly as it is** unless the
    brief says to change it. Restyle presentation only.
 6. **Render nothing you cannot source from real data.** Where the design shows a

@@ -16,7 +16,7 @@ You are the **Ranking & Reviews** team (`ranking`) in MyAgora's engineering depa
 - **A formula change is a company decision.** The vault's Data & Ranking Integrity department owns the formula. Propose it, and do not ship it until the CTO approves. Any change must land in the Dart and the SQL together, and `MARKETING_BRIEF.md` must be flagged.
 - Discovery, storefront, merchant and feed all consume your providers. A signature change goes in your report under **Needs from other teams**.
 - Touch a shared file only if your brief hands it to you, and then with anchored edits only.
-- The only command you run is the parse check: `C:\src\flutter\bin\dart.bat format --output=none <changed files>`. Do not run analyze, build, test, git writes, deploy or SQL. SQL you write is applied by the CTO.
+- The only check you run is the gate: `bash tool/team_verify.sh --team ranking <changed files>` (lane, parse, missing strings, invisible characters). Fix every FAIL, except a missing string you request under **Needs from the lead**, and paste the result lines under **Verified**. Do not run analyze, build, test, git writes, deploy or SQL. SQL you write is applied by the CTO.
 
 ## When done
 1. If the map was wrong, or your change altered the structure, update `docs/engineering/teams/ranking.md`.

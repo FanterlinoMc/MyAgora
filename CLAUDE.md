@@ -32,6 +32,14 @@ plans. The full org, rules and report format are in `docs/engineering/README.md`
 - **Before changing an area, read its map** (`docs/engineering/teams/<team>.md`),
   then open only the files the task needs. After the change, append to
   `docs/engineering/reports/<team>.md`.
+- **Size the task before spawning anyone** (README "Sizing a task"). A fix of
+  up to ~3 files that the map locates is done by the lead directly. Pass
+  `model: sonnet` for strings, restyles, map refreshes and audits.
+- **Gate every change with `bash tool/team_verify.sh [--team <team>] [files]`**
+  (about a minute): lane, parse, missing `AppLocalizations` getters, l10n
+  parity and Arabic count against HEAD, and new invisible characters. It does
+  not replace one `flutter analyze` per batch. Map freshness:
+  `bash tool/check_team_ownership.sh --stale`.
 - **Shared files are held by the team lead**: `app_localizations.dart`,
   `design_tokens.dart`, `router.dart`, `navigation_bar.dart`, `tab.dart`,
   `main.dart`, `repository_providers.dart`.

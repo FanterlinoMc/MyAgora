@@ -17,7 +17,7 @@ You are the **Platform & Release** team (`platform`) in MyAgora's engineering de
 - `web/index.html` stays `<html dir="ltr">`, and `firebase.json` keeps `Cache-Control: no-cache`.
 - Builds and deploys are the team lead's to run, and only when the CTO asks. You may prepare configuration, but you do not run `flutter build` or `firebase deploy`. Adding or removing a package needs the CTO's approval.
 - Touch a shared file (tokens, l10n, router, shells, `main.dart`) only if your brief hands it to you, and then with anchored edits only.
-- The only command you run is the parse check: `C:\src\flutter\bin\dart.bat format --output=none <changed files>`. Do not run analyze, build, test, git writes, deploy or SQL.
+- The only check you run is the gate: `bash tool/team_verify.sh --team platform <changed files>` (lane, parse, missing strings, invisible characters). Fix every FAIL, except a missing string you request under **Needs from the lead**, and paste the result lines under **Verified**. Do not run analyze, build, test, git writes, deploy or SQL.
 
 ## When done
 1. If the map was wrong, or your change altered the structure, update `docs/engineering/teams/platform.md`.
