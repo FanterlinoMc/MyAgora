@@ -7,6 +7,7 @@ import '../services/supabase/supabase_client.dart';
 import '../services/supabase/database/repositories/message_repository.dart';
 import '../services/supabase/database/repositories/notification_repository.dart';
 import 'repository_providers.dart';
+import 'supabase_auth_providers.dart' show currentUserIdProvider;
 
 /// Compatibility message manager used by legacy UI during migration.
 class MessagesPro {
@@ -82,10 +83,16 @@ class MessagesPro {
         return;
       }
 
+      // The sender as the recipient knows them: the store's name when the
+      // store side writes, the shopper's public profile name otherwise
+      // (`getConversationNotificationTarget`). Without it the title was always
+      // "New message".
+      final senderName = target['senderName']?.trim() ?? '';
       await _notificationRepository.sendNewMessageNotification(
         recipientId: recipientId,
         senderId: _userId!,
         messageId: messageId,
+        senderName: senderName.isEmpty ? null : senderName,
         conversationId: target['conversationId'],
         storeId: target['storeId'],
       );
@@ -227,9 +234,16 @@ class MessagesPro {
   }
 }
 
+/// Rebuilt whenever the signed-in account changes, so a sign-out and sign-in
+/// as someone else in one session never sends as the previous user.
+///
+/// `currentUserIdProvider` is null until the auth stream's first event, so
+/// the client's synchronous current user covers that cold-start window, as it
+/// did before; once the stream emits, the watch is what keeps this current.
 final messagesProvider = Provider<MessagesPro>((ref) {
   final repo = ref.watch(messageRepositoryProvider);
   final notificationRepo = ref.watch(notificationRepositoryProvider);
-  final userId = SupabaseClientManager().userId;
+  final userId =
+      ref.watch(currentUserIdProvider) ?? SupabaseClientManager().userId;
   return MessagesPro(repo, notificationRepo, userId);
 });

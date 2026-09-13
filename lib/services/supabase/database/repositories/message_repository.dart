@@ -488,6 +488,8 @@ class MessageRepository {
           'recipientId': ownerId,
           'conversationId': conversationId,
           'storeId': storeId,
+          // The shopper wrote, so the store owner is told the shopper's name.
+          'senderName': await _customerDisplayName(senderId) ?? '',
         };
       }
 
@@ -496,6 +498,8 @@ class MessageRepository {
           'recipientId': customerId,
           'conversationId': conversationId,
           'storeId': storeId,
+          // The store side wrote, so the shopper is told the store's name.
+          'senderName': await _storeDisplayName(storeId) ?? '',
         };
       }
 
@@ -508,6 +512,7 @@ class MessageRepository {
               'recipientId': participantId,
               'conversationId': conversationId,
               'storeId': storeId,
+              'senderName': await _storeDisplayName(storeId) ?? '',
             };
           }
         }
@@ -521,6 +526,66 @@ class MessageRepository {
     }
 
     return null;
+  }
+
+  /// A shopper's public display name, for a notification to the store owner.
+  ///
+  /// Read from `public_profiles` (name and photo, no contact details). Only
+  /// when that view is missing, on a database without
+  /// `20260912_protect_user_contact.sql`, is `users.name` read instead, and
+  /// then only the sender's OWN row (this runs on the sender's device) and
+  /// only the `name` column: no phone or email is selected. `null` when
+  /// neither answers, and the title falls back to "New message".
+  Future<String?> _customerDisplayName(String userId) async {
+    if (!_isUuid(userId)) {
+      return null;
+    }
+    try {
+      final rows = await _dbService.select(
+        table: 'public_profiles',
+        columns: 'name',
+        filters: {'id': userId},
+        limit: 1,
+      );
+      return _nameOrNull(rows.isEmpty ? null : rows.first['name']);
+    } catch (_) {
+      try {
+        final rows = await _dbService.select(
+          table: 'users',
+          columns: 'name',
+          filters: {'id': userId},
+          limit: 1,
+        );
+        return _nameOrNull(rows.isEmpty ? null : rows.first['name']);
+      } catch (error) {
+        AppLogger.warning('No display name for message sender $userId: $error');
+        return null;
+      }
+    }
+  }
+
+  /// The store's public name, for a notification to the shopper.
+  Future<String?> _storeDisplayName(String storeId) async {
+    if (storeId.trim().isEmpty) {
+      return null;
+    }
+    try {
+      final rows = await _dbService.select(
+        table: 'stores',
+        columns: 'business_name',
+        filters: {'id': storeId},
+        limit: 1,
+      );
+      return _nameOrNull(rows.isEmpty ? null : rows.first['business_name']);
+    } catch (error) {
+      AppLogger.warning('No display name for store $storeId: $error');
+      return null;
+    }
+  }
+
+  static String? _nameOrNull(dynamic value) {
+    final text = value?.toString().trim() ?? '';
+    return text.isEmpty ? null : text;
   }
 
   bool _isTransientError(Object error) {

@@ -202,11 +202,22 @@ class LocalNotificationService {
     }
   }
 
-  Future<void> showModelNotification(NotificationModel notification) async {
+  /// [title] and [body] are the text to show, composed in the reader's
+  /// language by the caller (`NotificationCenterController`). The stored
+  /// `notification.title`/`body` are English and are only the fallback. The
+  /// dedupe key stays the notification id, so the language cannot break it.
+  Future<void> showModelNotification(
+    NotificationModel notification, {
+    String? title,
+    String? body,
+  }) async {
     final channel = _channelForType(notification.type);
+    final String shownTitle =
+        title?.trim().isNotEmpty == true ? title! : notification.title;
+    final String shownBody = body ?? notification.body;
     await showNotification(
-      title: notification.title,
-      body: notification.body,
+      title: shownTitle,
+      body: shownBody,
       notificationId: notification.id.hashCode,
       notificationKey: notification.id,
       payload: json.encode(notification.toMap()),

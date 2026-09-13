@@ -23,8 +23,10 @@
 //
 // BEHAVIOUR PRESERVED VERBATIM — everything below is the shipped logic, moved
 // but not changed: the realtime `chatMessagesStreamProvider` subscription; the
-// read marking through `markConversationAsRead`, still guarded by
-// `_lastReadConversationId` so it fires once per room; the newest-first sort
+// read marking through `markConversationAsRead` (since 2026-09-14 it runs
+// whenever the thread holds an unread message from the other party, not once
+// per room, and refreshes `messageList` after; see `_markReadIfNeeded`); the
+// newest-first sort
 // with its id tie-break; the `_lastRenderedMessageIdentity` comparison that
 // scrolls to the bottom only when the newest message actually changes; the
 // reversed list; and the send path with its `roomId:hash:microseconds`
@@ -110,11 +112,43 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   bool _isLoading = false;
-  String _lastReadConversationId = '';
   String _lastRenderedMessageIdentity = '';
+
+  /// The room this page has put in [OpenConversationRegistry], or '' while it
+  /// is not the route on top.
+  String _registeredRoomId = '';
+
+  /// Read marking. See [_markReadIfNeeded].
+  bool _markInFlight = false;
+  final Set<String> _attemptedUnreadIds = <String>{};
+  Set<String> _latestUnreadIds = const <String>{};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // `ModalRoute.of` makes this re-run when another route covers this one or
+    // is popped off it, so banners are held back only while the thread is
+    // actually the page on screen.
+    final bool isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+    final String wanted = isCurrent ? widget.args.roomId.trim() : '';
+    if (wanted == _registeredRoomId) {
+      return;
+    }
+    if (_registeredRoomId.isNotEmpty) {
+      OpenConversationRegistry.close(_registeredRoomId);
+    }
+    if (wanted.isNotEmpty) {
+      OpenConversationRegistry.open(wanted);
+    }
+    _registeredRoomId = wanted;
+  }
 
   @override
   void dispose() {
+    if (_registeredRoomId.isNotEmpty) {
+      OpenConversationRegistry.close(_registeredRoomId);
+      _registeredRoomId = '';
+    }
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -139,32 +173,69 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     });
   }
 
-  void _markConversationRead(String roomId) {
-    final userId = ref.read(currentUserIdProvider);
-    if (roomId.isEmpty || userId == null || _lastReadConversationId == roomId) {
+  /// Marks the room read whenever the thread holds a message from the other
+  /// party that is still unread: on opening it, and again when one arrives
+  /// while it is open. Before this, the room was marked once per visit, so
+  /// everything that arrived while reading stayed unread.
+  ///
+  /// Called with each emission of the thread. It cannot storm:
+  /// - it runs only when [unreadIds] (the other party's unread messages)
+  ///   holds an id no earlier mark has already tried. The emissions a mark's
+  ///   own updates cause, early or late, carry only tried ids, so they start
+  ///   nothing;
+  /// - one mark runs at a time. A message that arrives while one runs is an
+  ///   untried id, and gets one follow-up mark when it finishes;
+  /// - a failed mark is not retried in a loop: its ids count as tried, and
+  ///   the next new message marks them too (`markConversationAsRead` marks
+  ///   every unread message, not only the new one).
+  ///
+  /// After a successful mark, `messageList` is invalidated: it re-emits only
+  /// on `conversations` changes, so the list's and the tabs' unread counts
+  /// stayed stale (`streams_providers.dart` documents the mechanism).
+  void _markReadIfNeeded(String roomId, Set<String> unreadIds) {
+    _latestUnreadIds = unreadIds;
+    if (roomId.isEmpty || _markInFlight || !_hasUntriedUnread()) {
+      return;
+    }
+    final String? userId = ref.read(currentUserIdProvider);
+    if (userId == null) {
       return;
     }
 
-    _lastReadConversationId = roomId;
+    _markInFlight = true;
+    _attemptedUnreadIds.addAll(unreadIds);
+    // The container outlives this page, so the list is still refreshed when
+    // the reader leaves before the writes finish.
+    final ProviderContainer container =
+        ProviderScope.containerOf(context, listen: false);
+
     Future.microtask(() async {
       try {
-        await ref.read(messageRepositoryProvider).markConversationAsRead(
+        await container.read(messageRepositoryProvider).markConversationAsRead(
               conversationId: roomId,
               userId: userId,
             );
-      } catch (_) {}
+        container.invalidate(messageList);
+      } catch (_) {
+        // Left unread; the next message from the other party tries again.
+      } finally {
+        _markInFlight = false;
+      }
+
+      if (mounted && _hasUntriedUnread()) {
+        _markReadIfNeeded(roomId, _latestUnreadIds);
+      }
     });
   }
+
+  bool _hasUntriedUnread() =>
+      _latestUnreadIds.any((id) => !_attemptedUnreadIds.contains(id));
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final String roomId = widget.args.roomId.trim();
     final MessagesPro messagePro = ref.watch(messagesProvider);
-
-    if (roomId.isNotEmpty) {
-      _markConversationRead(roomId);
-    }
 
     return PopScope(
       canPop: Navigator.of(context).canPop(),
@@ -536,6 +607,21 @@ class _MessageThread extends ConsumerWidget {
           state._scheduleScrollToBottom();
         }
 
+        // Only while this thread is the route on screen: a page covered by
+        // another route is not being read. `ModalRoute.of` rebuilds this when
+        // the reader comes back, which marks what arrived meanwhile.
+        final bool isOnScreen = ModalRoute.of(context)?.isCurrent ?? true;
+        if (isOnScreen && currentUserId != null) {
+          final Set<String> unreadFromOther = <String>{
+            for (final message in sortedMessages)
+              if (message['sender_id']?.toString() != currentUserId &&
+                  message['is_read'] != true &&
+                  (message['id']?.toString() ?? '').isNotEmpty)
+                message['id'].toString(),
+          };
+          state._markReadIfNeeded(roomId, unreadFromOther);
+        }
+
         return ListView.builder(
           controller: state._scrollController,
           reverse: true,
@@ -691,19 +777,14 @@ class _Composer extends ConsumerWidget {
                         // A send glyph points the way the text runs, so it is
                         // one of the icons that must mirror — like 2f's back
                         // chevron and unlike 1a's vertical rank arrows.
-                        // `Icons.send_rounded` does NOT carry
-                        // `matchTextDirection`, so Flutter will not mirror it
-                        // on its own; the flip is done here.
-                        : Transform.scale(
-                            scaleX:
-                                Directionality.of(context) == TextDirection.rtl
-                                    ? -1
-                                    : 1,
-                            child: const Icon(
-                              Icons.send_rounded,
-                              size: AgoraTokens.icon19,
-                              color: AgoraTokens.onAccent,
-                            ),
+                        // `Icons.send_rounded` declares `matchTextDirection`,
+                        // so `Icon` mirrors it under RTL by itself. It is not
+                        // flipped here: a second, manual flip pointed it the
+                        // wrong way in Arabic.
+                        : const Icon(
+                            Icons.send_rounded,
+                            size: AgoraTokens.icon19,
+                            color: AgoraTokens.onAccent,
                           ),
                   ),
                 ),

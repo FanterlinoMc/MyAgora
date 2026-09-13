@@ -12,11 +12,15 @@ import '../Models/notification_model.dart';
 import '../helpers/app_logger.dart';
 import '../helpers/router.dart';
 import '../helpers/streams_providers.dart';
+import '../l10n/app_localizations.dart';
 import '../providers/onboarding_providers.dart';
 import '../services/event_bus/app_event_bus.dart'
     show NotificationReceivedEvent, eventBusProvider;
 import '../services/supabase/database/repositories/notification_repository.dart';
+import '../ui/pages/chat_sections.dart'
+    show notificationBodyOf, notificationTitleOf, OpenConversationRegistry;
 import 'auth_provider.dart';
+import 'language_provider.dart' show currentLanguageProvider;
 import 'repository_providers.dart';
 
 class NotificationFilters {
@@ -463,8 +467,26 @@ class NotificationCenterController
   }
 
   Future<void> _showLocalNotification(NotificationModel notification) async {
+    // A message in the conversation the reader has on screen needs no banner:
+    // they are reading it. The row is still written and still counts in the
+    // inbox. Only while the app is in the foreground; a backgrounded app with
+    // that chat open still gets one.
+    if (notification.type == NotificationType.newMessage &&
+        OpenConversationRegistry.isOpen(notification.conversationId) &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      return;
+    }
+
     try {
-      await LocalNotificationService().showModelNotification(notification);
+      // The stored title and body are English whatever the reader's language,
+      // so the banner is composed from the row's data exactly as the inbox is.
+      final AppLocalizations l10n =
+          AppLocalizations(_ref.read(currentLanguageProvider));
+      await LocalNotificationService().showModelNotification(
+        notification,
+        title: notificationTitleOf(l10n, notification),
+        body: notificationBodyOf(l10n, notification),
+      );
     } catch (error, stackTrace) {
       AppLogger.error(
         'Failed to dispatch local notification: $error',
@@ -1051,8 +1073,18 @@ class NotificationNavigationCoordinator {
       );
     }
 
+    // A status update is addressed to the SHOPPER who placed the order, so it
+    // lands on their own order history. The type is checked before the stored
+    // route on purpose: rows written before 2026-09-14 carry `/OrderDetail`,
+    // which is the store-side page.
+    if (notification.type == NotificationType.orderStatusUpdate) {
+      return const _NotificationRouteResolution.named(
+        routeKey: 'orders:customer',
+        namedRoute: 'UserOrders',
+      );
+    }
+
     if ((notification.type == NotificationType.newOrder ||
-            notification.type == NotificationType.orderStatusUpdate ||
             explicitTarget == '/OrderDetail' ||
             explicitTarget == 'OrderDetail') &&
         orderId.isNotEmpty) {
@@ -1096,13 +1128,19 @@ class NotificationNavigationCoordinator {
           },
         );
       case NotificationType.newOrder:
-      case NotificationType.orderStatusUpdate:
         if (_isStoreOnboardingStep(_ref.read(onboardingStateProvider))) {
           return const _NotificationRouteResolution.named(
             routeKey: 'orders:store',
             namedRoute: 'OrderPage',
           );
         }
+        return const _NotificationRouteResolution.named(
+          routeKey: 'orders:customer',
+          namedRoute: 'UserOrders',
+        );
+      // Always the shopper's: the RPC only sends it to the order's customer,
+      // who may also own a store.
+      case NotificationType.orderStatusUpdate:
         return const _NotificationRouteResolution.named(
           routeKey: 'orders:customer',
           namedRoute: 'UserOrders',
@@ -1347,7 +1385,8 @@ class NotificationActions {
     await _navigationCoordinator.openNotification(notification);
   }
 
-  Future<void> sendNewOrderNotification({
+  /// `false` when nothing was sent (no valid store owner); see the repository.
+  Future<bool> sendNewOrderNotification({
     required String storeId,
     required String customerName,
     required String orderNumber,

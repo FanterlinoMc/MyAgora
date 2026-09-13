@@ -506,9 +506,12 @@ class NotificationModel {
 
   static String? _defaultRouteNameForType(NotificationType type) {
     switch (type) {
+      // A new order goes to the store owner; a status update goes to the
+      // shopper who placed it, whose order history is `/UserOrders`.
       case NotificationType.newOrder:
-      case NotificationType.orderStatusUpdate:
         return '/OrderDetail';
+      case NotificationType.orderStatusUpdate:
+        return '/UserOrders';
       case NotificationType.newMessage:
         return '/ChatList';
       case NotificationType.dailySummary:

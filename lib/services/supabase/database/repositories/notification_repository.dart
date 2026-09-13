@@ -296,7 +296,10 @@ class NotificationRepository {
     );
   }
 
-  Future<void> sendNewOrderNotification({
+  /// Returns `false` when nothing was sent because the store has no valid
+  /// owner id (including a store id that matches no store), `true` once the row
+  /// is written. Throws when the write fails.
+  Future<bool> sendNewOrderNotification({
     required String storeId,
     required String customerName,
     required String orderNumber,
@@ -312,7 +315,7 @@ class NotificationRepository {
           'Skipping store notification for order $orderNumber because '
           'store owner "$ownerId" is not a valid Supabase user id.',
         );
-        return;
+        return false;
       }
 
       final itemText = itemCount == null ? '' : ' for $itemCount item(s)';
@@ -338,6 +341,7 @@ class NotificationRepository {
           'item_count': itemCount,
         },
       );
+      return true;
     } catch (e) {
       AppLogger.error('Failed to create new order notification: $e');
       rethrow;
@@ -380,6 +384,15 @@ class NotificationRepository {
     );
   }
 
+  /// To the shopper who placed the order.
+  ///
+  /// The body is neutral on purpose: the raw `status` token ('out_for_delivery')
+  /// printed inside an English sentence was what reached readers whose client
+  /// could not re-compose it. The inbox and the banner localise the status from
+  /// `data.status` at render (`notificationBodyOf`).
+  ///
+  /// The route is the shopper's own order history, `/UserOrders`, never the
+  /// store-side `/OrderDetail`.
   Future<void> sendOrderStatusUpdateNotification({
     required String customerId,
     required String orderNumber,
@@ -390,11 +403,10 @@ class NotificationRepository {
       notificationId: '${orderId}_$status',
       userId: customerId,
       title: 'Order $orderNumber update',
-      body: 'Your order is now $status.',
+      body: 'Your order status changed.',
       type: NotificationType.orderStatusUpdate.name,
       relatedEntityId: orderId,
-      routeName: '/OrderDetail',
-      routeParams: {'extra': orderId},
+      routeName: '/UserOrders',
       data: {
         'order_id': orderId,
         'order_number': orderNumber,

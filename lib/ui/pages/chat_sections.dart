@@ -55,12 +55,15 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../Models/notification_model.dart';
 import '../../Widgets/design_tokens.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/media_url_resolver.dart';
 import '../../helpers/streams_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/unified_favorites_provider.dart';
+import 'User/orders_data.dart' show orderPriceNumerals;
+import 'User/orders_sections.dart' show orderStatusLabel;
 
 /// Everything the conversation route needs, as the router hands it over.
 ///
@@ -931,3 +934,134 @@ class MessagingIconButton extends StatelessWidget {
 /// that must mirror. Screen 2f's own header control. The glyph declares
 /// `matchTextDirection`, so `Icon` mirrors it in RTL itself.
 IconData messagingBackIcon(BuildContext context) => Icons.chevron_left_rounded;
+
+/// The conversations a `ChatPage` is showing right now, so a banner is not
+/// raised for a message the reader is already looking at
+/// (`NotificationCenterController._showLocalNotification`).
+///
+/// A plain counted registry rather than a provider: `ChatPage` registers from
+/// `didChangeDependencies` and unregisters in `dispose`, where writing a
+/// provider is not allowed. It is counted because the desktop rail's
+/// `pushReplacementNamed` can mount the next page before the previous one is
+/// disposed, and two pages may show the same room for a moment.
+class OpenConversationRegistry {
+  OpenConversationRegistry._();
+
+  static final Map<String, int> _open = <String, int>{};
+
+  static void open(String conversationId) {
+    final String id = conversationId.trim();
+    if (id.isEmpty) return;
+    _open[id] = (_open[id] ?? 0) + 1;
+  }
+
+  static void close(String conversationId) {
+    final String id = conversationId.trim();
+    final int? count = _open[id];
+    if (count == null) return;
+    if (count <= 1) {
+      _open.remove(id);
+    } else {
+      _open[id] = count - 1;
+    }
+  }
+
+  static bool isOpen(String? conversationId) {
+    final String id = conversationId?.trim() ?? '';
+    return id.isNotEmpty && _open.containsKey(id);
+  }
+}
+
+// ── The copy a notification should have been sent with ──────────────────────
+//
+// Shared by the inbox (`notifications_page.dart`) and the OS/browser banner
+// (`NotificationCenterController._showLocalNotification`), so the two cannot
+// disagree and neither prints the English sentence the repository stored.
+
+/// The title, re-composed in the reader's language where the row's `data`
+/// supports it.
+///
+/// The stored title is the fallback, never the first choice: it was written in
+/// English by `notification_repository.dart` regardless of who would read it.
+String notificationTitleOf(
+  AppLocalizations l10n,
+  NotificationModel notification,
+) {
+  final String stored = notification.title.trim();
+
+  switch (notification.type) {
+    case NotificationType.newOrder:
+      final String? order = _notificationTrimmed(notification.orderNumber);
+      return order == null ? stored : l10n.notificationNewOrderTitle(order);
+    case NotificationType.orderStatusUpdate:
+      // A distinct name: the cases of one switch share a scope in Dart, so a
+      // second `order` here would not compile.
+      final String? updated = _notificationTrimmed(notification.orderNumber);
+      return updated == null
+          ? stored
+          : l10n.notificationOrderStatusTitle(updated);
+    case NotificationType.newMessage:
+      final String? sender = _notificationTrimmed(notification.senderName) ??
+          _notificationTrimmed(notification.storeName);
+      return sender == null
+          ? l10n.notificationNewMessageTitle
+          : l10n.notificationNewMessageFrom(sender);
+    case NotificationType.test:
+      return l10n.testNotification;
+    case NotificationType.dailySummary:
+    case NotificationType.general:
+      // No structured data exists for these, so the stored sentence is the
+      // only true thing to print — in whatever language it was written.
+      return stored;
+  }
+}
+
+/// The body, on the same terms as [notificationTitleOf].
+String notificationBodyOf(
+  AppLocalizations l10n,
+  NotificationModel notification,
+) {
+  final String stored = notification.body.trim();
+
+  switch (notification.type) {
+    case NotificationType.newOrder:
+      final String? customer = _notificationTrimmed(notification.customerName);
+      final double? amount =
+          _notificationAmount(notification.metadata['total_amount']);
+      if (customer == null || amount == null) return stored;
+      return l10n.notificationNewOrderBody(
+        customer,
+        orderPriceNumerals(amount),
+      );
+    case NotificationType.orderStatusUpdate:
+      final String? status =
+          _notificationTrimmed(notification.metadata['status']);
+      // The stored body is deliberately neutral ("Your order status changed.")
+      // since 2026-09-14; older rows still say "Your order is now <token>.".
+      // Both are only the fallback for a row with no status in its data.
+      if (status == null) return stored;
+      // The same vocabulary 2f and 4f print. An unrecognised status comes back
+      // verbatim from `orderStatusLabel`, which is what that function is for.
+      return l10n.notificationOrderStatusBody(orderStatusLabel(l10n, status));
+    case NotificationType.newMessage:
+      return l10n.notificationNewMessageBody;
+    case NotificationType.test:
+      return l10n.notificationTestBody;
+    case NotificationType.dailySummary:
+    case NotificationType.general:
+      return stored;
+  }
+}
+
+String? _notificationTrimmed(dynamic value) {
+  final String text = value?.toString().trim() ?? '';
+  return text.isEmpty ? null : text;
+}
+
+/// `total_amount` comes back from a JSONB column, so it can be a number or the
+/// string a number was serialised to.
+double? _notificationAmount(dynamic value) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value.trim());
+  return null;
+}

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../helpers/app_logger.dart';
 import '../../helpers/localization_helper.dart';
 import '../../helpers/streams_providers.dart';
 import '../Notification/test_notification_button.dart';
 import '../../providers/notification_provider.dart';
+import '../../providers/repository_providers.dart';
 
 class NotificationTestPage extends ConsumerWidget {
   const NotificationTestPage({super.key});
@@ -107,7 +109,9 @@ class NotificationTestPage extends ConsumerWidget {
               '${ref.l((localizations) => localizations.tapAnyTestButton ?? 'Tap any test button')}\n'
               '${ref.l((localizations) => localizations.checkDeviceForNotification ?? 'Check device for notification')}\n'
               '${ref.l((localizations) => localizations.tapNotificationToTestNavigation ?? 'Tap notification to test navigation')}\n'
-              '${ref.l((localizations) => localizations.notificationsSavedToFirestore ?? 'Notifications saved to Firestore')}',
+              // Rows are written to Supabase's `notifications` table and read
+              // back by the inbox; nothing here touches Firestore.
+              '${ref.l((localizations) => localizations.notificationTestSavedToInbox)}',
               style: const TextStyle(fontSize: 14),
             ),
           ],
@@ -131,23 +135,62 @@ class NotificationTestPage extends ConsumerWidget {
     }
 
     try {
+      // A new-order notification goes to a STORE's owner, so it needs a store
+      // id. This used to pass the user id, which matches no store: nothing was
+      // sent and success was shown. The tester's own active store is used, and
+      // the page says so when there is none.
+      final stores =
+          await ref.read(storeRepositoryProvider).getOwnerStores(userId);
+      if (!context.mounted) return;
+      if (stores.isEmpty) {
+        _showErrorSnackBar(
+          context,
+          ref.l((localizations) => localizations.notificationTestNoActiveStore),
+        );
+        return;
+      }
+
       final notificationActions = ref.read(notificationActionsProvider);
-      await notificationActions.sendNewOrderNotification(
-        storeId: userId,
+      final bool sent = await notificationActions.sendNewOrderNotification(
+        storeId: stores.first.id,
         customerName: 'John Doe',
         orderNumber: 'ORD-${DateTime.now().millisecondsSinceEpoch}',
         totalAmount: 99.99,
       );
+      if (!context.mounted) return;
+
+      if (!sent) {
+        _showErrorSnackBar(
+          context,
+          ref.l((localizations) => localizations.notificationTestNotSent),
+        );
+        return;
+      }
 
       _showSuccessSnackBar(
           context,
           ref.l((localizations) =>
               localizations.newOrderNotificationSent ??
               'New order notification sent'));
-    } catch (e) {
-      _showErrorSnackBar(context,
-          '${ref.l((localizations) => localizations.error ?? 'Error')}: $e');
+    } catch (error, stackTrace) {
+      _reportFailure(context, ref, error, stackTrace);
     }
+  }
+
+  /// A failed send, in the reader's language. The exception goes to the log,
+  /// not the screen: it is English and often a raw Postgres message.
+  void _reportFailure(
+    BuildContext context,
+    WidgetRef ref,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    AppLogger.error('Notification test failed: $error', error, stackTrace);
+    if (!context.mounted) return;
+    _showErrorSnackBar(
+      context,
+      ref.l((localizations) => localizations.notificationTestSendFailed),
+    );
   }
 
   Future<void> _testNewMessageNotification(
@@ -172,15 +215,15 @@ class NotificationTestPage extends ConsumerWidget {
         senderName: 'Jane Smith',
         messageId: 'MSG-${DateTime.now().millisecondsSinceEpoch}',
       );
+      if (!context.mounted) return;
 
       _showSuccessSnackBar(
           context,
           ref.l((localizations) =>
               localizations.newMessageNotificationSent ??
               'New message notification sent'));
-    } catch (e) {
-      _showErrorSnackBar(context,
-          '${ref.l((localizations) => localizations.error ?? 'Error')}: $e');
+    } catch (error, stackTrace) {
+      _reportFailure(context, ref, error, stackTrace);
     }
   }
 
@@ -206,15 +249,15 @@ class NotificationTestPage extends ConsumerWidget {
         status: 'Shipped',
         orderId: 'order123',
       );
+      if (!context.mounted) return;
 
       _showSuccessSnackBar(
           context,
           ref.l((localizations) =>
               localizations.orderStatusUpdateNotificationSent ??
               'Order status update notification sent'));
-    } catch (e) {
-      _showErrorSnackBar(context,
-          '${ref.l((localizations) => localizations.error ?? 'Error')}: $e');
+    } catch (error, stackTrace) {
+      _reportFailure(context, ref, error, stackTrace);
     }
   }
 

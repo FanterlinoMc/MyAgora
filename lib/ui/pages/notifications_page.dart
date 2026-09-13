@@ -50,9 +50,11 @@
 //   is written without a migration (the rows already in the table are English
 //   too), but it CAN be fixed where it is read: the same repository also stores
 //   the structured `data` those sentences were built from — `order_number`,
-//   `customer_name`, `total_amount`, `sender_name`, `status`. So [_titleOf] and
-//   [_bodyOf] re-compose the sentence in the reader's language from that data
-//   and fall back to the stored string only when the payload cannot support it.
+//   `customer_name`, `total_amount`, `sender_name`, `status`. So
+//   `notificationTitleOf` and `notificationBodyOf` (`chat_sections.dart`,
+//   shared with the OS/browser banner) re-compose the sentence in the reader's
+//   language from that data and fall back to the stored string only when the
+//   payload cannot support it.
 //   The status word comes from `orderStatusLabel`, the same vocabulary screens
 //   2f and 4f print, so a notification and the order card cannot disagree.
 //   WHAT REMAINS ENGLISH: a `general` notification carries no structured data
@@ -60,14 +62,13 @@
 //   nothing else true to print. Reported rather than papered over.
 //
 // HONESTY — WHERE A TAP GOES
-//   Tapping still calls `NotificationActions.openNotification`, unchanged. One
-//   thing about it is wrong and is NOT fixed here because it lives in
-//   `notification_provider.dart`: an `orderStatusUpdate` is addressed to the
-//   SHOPPER (the RPC enforces `orders.user_id = p_user_id`) and its stored
-//   `routeName` is `/OrderDetail`, which is the STORE's order page. A previous
-//   pass made that page read-only and bilingual for exactly this deep link, so
-//   it is survivable rather than broken — but the shopper's own order history
-//   is `/UserOrders`, and that is where the route should land.
+//   Tapping still calls `NotificationActions.openNotification`. An
+//   `orderStatusUpdate` is addressed to the SHOPPER (the RPC enforces
+//   `orders.user_id = p_user_id`), so since 2026-09-14 it lands on the
+//   shopper's own order history, `/UserOrders`, whatever `routeName` the row
+//   carries: rows written before then still say `/OrderDetail`, the STORE's
+//   order page, and `_resolveTarget` checks the type before the stored route.
+//   A `newOrder` goes to the store owner and still opens `/OrderDetail`.
 //
 // WIDTHS THIS WAS BUILT AGAINST
 //   ≥900: filter rail 264 + a 1px rule + the pane, with the list centred at
@@ -93,8 +94,7 @@ import '../../Widgets/design_tokens.dart';
 import '../../helpers/localization_helper.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/notification_provider.dart';
-import 'User/orders_data.dart' show orderLocaleInt, orderPriceNumerals;
-import 'User/orders_sections.dart' show orderStatusLabel;
+import 'User/orders_data.dart' show orderLocaleInt;
 import 'chat_sections.dart';
 
 /// The filter categories this app can actually produce.
@@ -489,8 +489,8 @@ class _NotificationRow extends ConsumerWidget {
     final AppLocalizations l10n = AppLocalizations.of(context)!;
     final bool isUnread = !notification.isRead;
     final Color accent = AgoraTokens.accentOn(context);
-    final String title = _titleOf(l10n, notification);
-    final String body = _bodyOf(l10n, notification);
+    final String title = notificationTitleOf(l10n, notification);
+    final String body = notificationBodyOf(l10n, notification);
     final String stamp = messagingAgoStamp(l10n, notification.createdAt);
 
     return Dismissible(
@@ -694,84 +694,9 @@ class _TypeGlyph extends StatelessWidget {
   }
 }
 
-// ── The copy a notification should have been sent with ──────────────────────
-
-/// The title, re-composed in the reader's language where the row's `data`
-/// supports it.
-///
-/// The stored title is the fallback, never the first choice: it was written in
-/// English by `notification_repository.dart` regardless of who would read it.
-String _titleOf(AppLocalizations l10n, NotificationModel notification) {
-  final String stored = notification.title.trim();
-
-  switch (notification.type) {
-    case NotificationType.newOrder:
-      final String? order = _trimmed(notification.orderNumber);
-      return order == null ? stored : l10n.notificationNewOrderTitle(order);
-    case NotificationType.orderStatusUpdate:
-      // A distinct name: the cases of one switch share a scope in Dart, so a
-      // second `order` here would not compile.
-      final String? updated = _trimmed(notification.orderNumber);
-      return updated == null
-          ? stored
-          : l10n.notificationOrderStatusTitle(updated);
-    case NotificationType.newMessage:
-      final String? sender =
-          _trimmed(notification.senderName) ?? _trimmed(notification.storeName);
-      return sender == null
-          ? l10n.notificationNewMessageTitle
-          : l10n.notificationNewMessageFrom(sender);
-    case NotificationType.test:
-      return l10n.testNotification;
-    case NotificationType.dailySummary:
-    case NotificationType.general:
-      // No structured data exists for these, so the stored sentence is the
-      // only true thing to print — in whatever language it was written.
-      return stored;
-  }
-}
-
-/// The body, on the same terms as [_titleOf].
-String _bodyOf(AppLocalizations l10n, NotificationModel notification) {
-  final String stored = notification.body.trim();
-
-  switch (notification.type) {
-    case NotificationType.newOrder:
-      final String? customer = _trimmed(notification.customerName);
-      final double? amount = _amountOf(notification.metadata['total_amount']);
-      if (customer == null || amount == null) return stored;
-      return l10n.notificationNewOrderBody(
-        customer,
-        orderPriceNumerals(amount),
-      );
-    case NotificationType.orderStatusUpdate:
-      final String? status = _trimmed(notification.metadata['status']);
-      if (status == null) return stored;
-      // The same vocabulary 2f and 4f print. An unrecognised status comes back
-      // verbatim from `orderStatusLabel`, which is what that function is for.
-      return l10n.notificationOrderStatusBody(orderStatusLabel(l10n, status));
-    case NotificationType.newMessage:
-      return l10n.notificationNewMessageBody;
-    case NotificationType.test:
-      return l10n.notificationTestBody;
-    case NotificationType.dailySummary:
-    case NotificationType.general:
-      return stored;
-  }
-}
-
-String? _trimmed(dynamic value) {
-  final String text = value?.toString().trim() ?? '';
-  return text.isEmpty ? null : text;
-}
-
-/// `total_amount` comes back from a JSONB column, so it can be a number or the
-/// string a number was serialised to.
-double? _amountOf(dynamic value) {
-  if (value is num) return value.toDouble();
-  if (value is String) return double.tryParse(value.trim());
-  return null;
-}
+// The title and body are composed by `notificationTitleOf` /
+// `notificationBodyOf` in `chat_sections.dart`, shared with the OS/browser
+// banner so the two cannot disagree.
 
 // ── Filters ─────────────────────────────────────────────────────────────────
 
