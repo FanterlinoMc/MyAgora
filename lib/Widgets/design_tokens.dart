@@ -279,6 +279,90 @@ class AgoraTokens {
         .withOpacity(theme.brightness == Brightness.light ? 0.9 : 0.4);
   }
 
+  // ── Colour: the 2026-09-13 Search / Near me specs (9a · 9b · 8f) ───────────
+  //
+  // The design team's vault note "Design System Tokens" names its roles one
+  // step apart from the ones in this file: its `surface-raised` #121820 is
+  // [surfaceDark], and its `ink-dim` #92A2B0 is [inkMuted]. Its own `surface`
+  // and `ink-muted` are different, newer colours. Importing the names as
+  // written would put two "surface"s and two "muted" inks in this file that
+  // mean different things, so the new roles below are named by what they do.
+  //
+  // Each is the spec's value in dark, where the app's page is already the
+  // spec's #0A0E12 (`main.dart` darkTheme), and follows the theme in light:
+  // the app follows the system theme and the spec gives no light values yet.
+  // Replace the light halves when Design's light pass lands.
+
+  /// Spec `surface` #141C24 — the fill of controls sitting on the page: the
+  /// search field, chips, the sort chip, icon buttons.
+  static Color controlSurfaceOn(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.light
+          ? Theme.of(context).colorScheme.surfaceContainerHigh
+          : const Color(0xFF141C24);
+
+  /// Spec `surface-raised` (= [surfaceDark]) — cards that sit on the page:
+  /// the permission card, the fallback ranked rows.
+  static Color raisedSurfaceOn(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.light
+          ? Theme.of(context).colorScheme.surfaceContainerLow
+          : surfaceDark;
+
+  /// Spec `placeholder-fill` #1B242D — an image box before a real asset.
+  static Color placeholderFillOn(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.light
+          ? Theme.of(context).colorScheme.surfaceContainerHighest
+          : const Color(0xFF1B242D);
+
+  /// Spec `ink-secondary` #C7D3DD — inactive chip labels.
+  static Color chipInkOn(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.light
+          ? Theme.of(context).colorScheme.onSurface.withOpacity(0.82)
+          : const Color(0xFFC7D3DD);
+
+  /// Spec `ink-muted` #8FA0AE — metadata: result counts, units (EGP, m, km),
+  /// store and area lines, hours.
+  static Color metaInkOn(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.light
+          ? Theme.of(context).colorScheme.onSurfaceVariant
+          : const Color(0xFF8FA0AE);
+
+  /// Spec `ink-dim` (= [inkMuted]) — supporting copy inside cards.
+  static Color supportInkOn(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.light
+          ? Theme.of(context).colorScheme.onSurfaceVariant
+          : inkMuted;
+
+  /// Spec `ink-faint` #7E8B98 — right-hand qualifiers ("no distance").
+  /// About 5.2:1 on [pageDark], at the floor the spec sets: never below
+  /// 10.5px, never for anything a shopper must read to act. Not [inkFaint],
+  /// which is decoration-only at 3.6:1.
+  static Color qualifierInkOn(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.light
+          ? Theme.of(context).colorScheme.onSurface.withOpacity(0.62)
+          : const Color(0xFF7E8B98);
+
+  /// Spec `accent-soft` #8FCBEE — secondary map pins.
+  static const Color accentSoft = Color(0xFF8FCBEE);
+
+  /// Spec `sale` #C0392B — the discount badge fill, and nothing else. White
+  /// text on it measures about 5.4:1. Fixed in both themes: it is a badge on
+  /// a photograph, not on the page.
+  static const Color saleFill = Color(0xFFC0392B);
+
+  /// The spec's rules and borders, all `rgba(143,203,238,α)` in dark:
+  /// `.10` list dividers · `.16` card and map-band border · `.18` chip and
+  /// icon-button border · `.20` search-field border · `.22` map overlay pill
+  /// · `.26` the "Go" button border. In light the same weights are drawn from
+  /// `outlineVariant`, scaled so `.10` is still a visible rule.
+  static Color ruleOn(BuildContext context, double alpha) {
+    final theme = Theme.of(context);
+    if (theme.brightness == Brightness.light) {
+      return theme.colorScheme.outlineVariant
+          .withOpacity((alpha * 4.5).clamp(0.0, 1.0));
+    }
+    return accentSoft.withOpacity(alpha);
+  }
+
   static const double hairlineWidth = 1;
 
   /// Focus ring: 1.5px accent.

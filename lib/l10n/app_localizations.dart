@@ -1031,6 +1031,49 @@ class AppLocalizations {
       'nearMeDirections': 'Directions',
       'nearMeZoomIn': 'Zoom in',
       'nearMeZoomOut': 'Zoom out',
+      // Screens 9b / 8f — Near me by distance, and without a location.
+      'nearMeV2ShopCountOne': '1 shop',
+      'nearMeV2ShopCountOther': '{count} shops',
+      'nearMeV2FromArea': 'from {area}',
+      'nearMeV2SearchShops': 'Search nearby shops by name',
+      'nearMeV2SearchHint': 'Shop name',
+      'nearMeV2CloseSearch': 'Close search',
+      'nearMeV2ChangeLocation': 'Change location',
+      'nearMeV2FullMap': 'Full map',
+      'nearMeV2BackToList': 'Back to list',
+      'nearMeV2HideMap': 'Hide map',
+      'nearMeV2ShowMap': 'Show map',
+      'nearMeV2MapUnavailable': 'Map unavailable',
+      'nearMeV2HoursAsWritten': 'Hours as written: {hours}',
+      'nearMeV2NoHours': 'No hours given',
+      'nearMeV2Go': 'Go',
+      'nearMeV2GoTo': 'Directions to {name}',
+      'nearMeV2UnitMetres': 'm',
+      'nearMeV2UnitKilometres': 'km',
+      'nearMeV2MetresSpoken': '{count} metres',
+      'nearMeV2KilometresSpoken': '{count} kilometres',
+      'nearMeV2NoNameMatch': 'No nearby shop has that name',
+      'nearMeV2PermissionHeadline': 'Turn on location\nand three things change',
+      'nearMeV2ReasonDistanceTitle': 'Distances appear here',
+      'nearMeV2ReasonDistanceBody': "Until then we won't guess one",
+      'nearMeV2ReasonFeeTitle': 'Delivery fees become real',
+      'nearMeV2ReasonFeeBody':
+          "Each store's fee is worked out from its distance to you",
+      'nearMeV2ReasonSharedTitle': 'Same location, used everywhere',
+      'nearMeV2ReasonSharedBody':
+          "Checkout and the board's distances use it too",
+      'nearMeV2UseMyLocation': 'Use my location',
+      'nearMeV2TypeAddress': 'Type an address instead',
+      'nearMeV2LocationDenied':
+          'Location access was refused. Allow it in your browser or device settings.',
+      'nearMeV2LocationServicesOff':
+          'Location services are off. Turn them on to see distances.',
+      'nearMeV2LocationFailed': "Your location didn't come through. Try again.",
+      'nearMeV2FallbackEyebrow': 'Meanwhile — ranked',
+      'nearMeV2NoDistance': 'no distance',
+      'nearMeV2AddressTitle': 'Type an address',
+      'nearMeV2AddressHint': 'Street, area, city',
+      'nearMeV2AddressFind': 'Find this address',
       // Screen 2i — onboarding, role selection.
       'roleWhichSideTitle': 'Which side of the market are you on?',
       'roleSwitchLaterBody':
@@ -1251,6 +1294,20 @@ class AppLocalizations {
           'No store matching this search carries a rank yet.',
       'searchQueryHeading': '“{query}”',
       'searchAllResultsHeading': 'All results',
+      // Search 9a — the goods, no rank. Prefix `searchGrid`.
+      'searchGridItemsOne': '1 item',
+      'searchGridItemsOther': '{count} items',
+      'searchGridStoresOne': '1 store',
+      'searchGridStoresOther': '{count} stores',
+      'searchGridSortTitle': 'Sort by',
+      'searchGridSortCheapest': 'Cheapest first',
+      'searchGridSortMostExpensive': 'Most expensive',
+      'searchGridSortClosest': 'Closest',
+      'searchGridNothingMatched': 'Nothing matched “{query}”',
+      'searchGridNothingBody': 'Try a shorter word, or check the spelling.',
+      'searchGridClearFilters': 'Clear filters',
+      'searchGridOfflineTitle': 'Couldn’t reach the shops',
+      'searchGridTryAgain': 'Try again',
       // Screen 2e — cart & checkout.
       //
       // `userNotAuthenticated` and `orderPlacedSuccessfully` are not new. They
@@ -2805,6 +2862,47 @@ class AppLocalizations {
       'nearMeDirections': 'الاتجاهات',
       'nearMeZoomIn': 'تكبير',
       'nearMeZoomOut': 'تصغير',
+      // Screens 9b / 8f — Near me by distance, and without a location.
+      'nearMeV2ShopCountOne': 'متجر واحد',
+      'nearMeV2ShopCountOther': '{count} متجر',
+      'nearMeV2FromArea': 'من {area}',
+      'nearMeV2SearchShops': 'ابحث في المتاجر القريبة بالاسم',
+      'nearMeV2SearchHint': 'اسم المتجر',
+      'nearMeV2CloseSearch': 'إغلاق البحث',
+      'nearMeV2ChangeLocation': 'تغيير الموقع',
+      'nearMeV2FullMap': 'الخريطة كاملة',
+      'nearMeV2BackToList': 'العودة إلى القائمة',
+      'nearMeV2HideMap': 'إخفاء الخريطة',
+      'nearMeV2ShowMap': 'إظهار الخريطة',
+      'nearMeV2MapUnavailable': 'الخريطة غير متاحة',
+      'nearMeV2HoursAsWritten': 'المواعيد كما كتبها المتجر: {hours}',
+      'nearMeV2NoHours': 'لم تُذكر مواعيد',
+      'nearMeV2Go': 'اذهب',
+      'nearMeV2GoTo': 'الاتجاهات إلى {name}',
+      'nearMeV2UnitMetres': 'م',
+      'nearMeV2UnitKilometres': 'كم',
+      'nearMeV2MetresSpoken': '{count} متر',
+      'nearMeV2KilometresSpoken': '{count} كيلومتر',
+      'nearMeV2NoNameMatch': 'لا يوجد متجر قريب بهذا الاسم',
+      'nearMeV2PermissionHeadline': 'فعّل الموقع\nوستتغير ثلاثة أشياء',
+      'nearMeV2ReasonDistanceTitle': 'تظهر المسافات هنا',
+      'nearMeV2ReasonDistanceBody': 'وحتى ذلك الحين لن نخمّن أي مسافة',
+      'nearMeV2ReasonFeeTitle': 'تصبح رسوم التوصيل حقيقية',
+      'nearMeV2ReasonFeeBody': 'تُحسب رسوم كل متجر من بُعده عنك',
+      'nearMeV2ReasonSharedTitle': 'موقع واحد يُستخدم في كل مكان',
+      'nearMeV2ReasonSharedBody': 'يستخدمه الدفع ومسافات لوحة الترتيب أيضًا',
+      'nearMeV2UseMyLocation': 'استخدم موقعي',
+      'nearMeV2TypeAddress': 'اكتب عنوانًا بدلًا من ذلك',
+      'nearMeV2LocationDenied':
+          'رُفض الوصول إلى الموقع. اسمح به من إعدادات المتصفح أو الجهاز.',
+      'nearMeV2LocationServicesOff':
+          'خدمات الموقع متوقفة. شغّلها لعرض المسافات.',
+      'nearMeV2LocationFailed': 'لم يصل موقعك. حاول مرة أخرى.',
+      'nearMeV2FallbackEyebrow': 'في الأثناء — حسب الترتيب',
+      'nearMeV2NoDistance': 'بلا مسافة',
+      'nearMeV2AddressTitle': 'اكتب عنوانًا',
+      'nearMeV2AddressHint': 'الشارع، المنطقة، المدينة',
+      'nearMeV2AddressFind': 'ابحث عن هذا العنوان',
       // Screen 2i — onboarding, role selection.
       'roleWhichSideTitle': 'في أي جانب من السوق أنت؟',
       'roleSwitchLaterBody':
@@ -2933,6 +3031,20 @@ class AppLocalizations {
       'searchStandingUnavailable': 'لا يحمل أي متجر مطابق لهذا البحث ترتيبًا بعد.',
       'searchQueryHeading': '«{query}»',
       'searchAllResultsHeading': 'كل النتائج',
+      // البحث 9a — المنتجات بلا ترتيب.
+      'searchGridItemsOne': 'منتج واحد',
+      'searchGridItemsOther': '{count} منتج',
+      'searchGridStoresOne': 'متجر واحد',
+      'searchGridStoresOther': '{count} متجر',
+      'searchGridSortTitle': 'ترتيب حسب',
+      'searchGridSortCheapest': 'الأرخص أولاً',
+      'searchGridSortMostExpensive': 'الأغلى أولاً',
+      'searchGridSortClosest': 'الأقرب',
+      'searchGridNothingMatched': 'لا شيء يطابق «{query}»',
+      'searchGridNothingBody': 'جرّب كلمة أقصر، أو تحقّق من الإملاء.',
+      'searchGridClearFilters': 'مسح المرشحات',
+      'searchGridOfflineTitle': 'تعذّر الوصول إلى المتاجر',
+      'searchGridTryAgain': 'حاول مرة أخرى',
       'storeProfileMissingTitle': 'هذا المتجر غير متاح',
       'storeProfileMissingBody': 'قد يكون الرابط قديماً، أو تمت إزالة المتجر.',
       // شاشة 4b — ملف المتجر، سطح المكتب.
@@ -4727,6 +4839,66 @@ class AppLocalizations {
         .replaceAll('{count}', formattedCount);
   }
 
+  // Screens 9b / 8f — Near me by distance, and without a location.
+  String get nearMeV2SearchShops => _translate('nearMeV2SearchShops');
+  String get nearMeV2SearchHint => _translate('nearMeV2SearchHint');
+  String get nearMeV2CloseSearch => _translate('nearMeV2CloseSearch');
+  String get nearMeV2ChangeLocation => _translate('nearMeV2ChangeLocation');
+  String get nearMeV2FullMap => _translate('nearMeV2FullMap');
+  String get nearMeV2BackToList => _translate('nearMeV2BackToList');
+  String get nearMeV2HideMap => _translate('nearMeV2HideMap');
+  String get nearMeV2ShowMap => _translate('nearMeV2ShowMap');
+  String get nearMeV2MapUnavailable => _translate('nearMeV2MapUnavailable');
+  String get nearMeV2NoHours => _translate('nearMeV2NoHours');
+  String get nearMeV2Go => _translate('nearMeV2Go');
+  String get nearMeV2UnitMetres => _translate('nearMeV2UnitMetres');
+  String get nearMeV2UnitKilometres => _translate('nearMeV2UnitKilometres');
+  String get nearMeV2NoNameMatch => _translate('nearMeV2NoNameMatch');
+  String get nearMeV2PermissionHeadline =>
+      _translate('nearMeV2PermissionHeadline');
+  String get nearMeV2ReasonDistanceTitle =>
+      _translate('nearMeV2ReasonDistanceTitle');
+  String get nearMeV2ReasonDistanceBody =>
+      _translate('nearMeV2ReasonDistanceBody');
+  String get nearMeV2ReasonFeeTitle => _translate('nearMeV2ReasonFeeTitle');
+  String get nearMeV2ReasonFeeBody => _translate('nearMeV2ReasonFeeBody');
+  String get nearMeV2ReasonSharedTitle =>
+      _translate('nearMeV2ReasonSharedTitle');
+  String get nearMeV2ReasonSharedBody => _translate('nearMeV2ReasonSharedBody');
+  String get nearMeV2UseMyLocation => _translate('nearMeV2UseMyLocation');
+  String get nearMeV2TypeAddress => _translate('nearMeV2TypeAddress');
+  String get nearMeV2LocationDenied => _translate('nearMeV2LocationDenied');
+  String get nearMeV2LocationServicesOff =>
+      _translate('nearMeV2LocationServicesOff');
+  String get nearMeV2LocationFailed => _translate('nearMeV2LocationFailed');
+  String get nearMeV2FallbackEyebrow => _translate('nearMeV2FallbackEyebrow');
+  String get nearMeV2NoDistance => _translate('nearMeV2NoDistance');
+  String get nearMeV2AddressTitle => _translate('nearMeV2AddressTitle');
+  String get nearMeV2AddressHint => _translate('nearMeV2AddressHint');
+  String get nearMeV2AddressFind => _translate('nearMeV2AddressFind');
+
+  String nearMeV2ShopCount(int count, String formattedCount) {
+    if (count == 1) return _translate('nearMeV2ShopCountOne');
+    return _translate('nearMeV2ShopCountOther')
+        .replaceAll('{count}', formattedCount);
+  }
+
+  String nearMeV2FromArea(String area) =>
+      _translate('nearMeV2FromArea').replaceAll('{area}', area);
+
+  /// The owner's hours are inserted untouched.
+  String nearMeV2HoursAsWritten(String hours) =>
+      _translate('nearMeV2HoursAsWritten').replaceAll('{hours}', hours);
+
+  String nearMeV2GoTo(String name) =>
+      _translate('nearMeV2GoTo').replaceAll('{name}', name);
+
+  String nearMeV2MetresSpoken(String count) =>
+      _translate('nearMeV2MetresSpoken').replaceAll('{count}', count);
+
+  String nearMeV2KilometresSpoken(String count) =>
+      _translate('nearMeV2KilometresSpoken').replaceAll('{count}', count);
+
   // ── Screen 2b — Store profile ─────────────────────────────────────────────
 
   String get storeRankEyebrow => _translate('storeRankEyebrow');
@@ -4822,6 +4994,33 @@ class AppLocalizations {
   String searchQueryHeading(String query) =>
       _translate('searchQueryHeading').replaceAll('{query}', query);
   String get searchAllResultsHeading => _translate('searchAllResultsHeading');
+
+  // Search 9a.
+  /// "{count} items". [formattedCount] is inserted as given, so the caller
+  /// owns the digits (Western, with a "+" when the query hit its ceiling).
+  String searchGridItems(int count, String formattedCount) {
+    if (count == 1) return _translate('searchGridItemsOne');
+    return _translate('searchGridItemsOther')
+        .replaceAll('{count}', formattedCount);
+  }
+
+  String searchGridStores(int count, String formattedCount) {
+    if (count == 1) return _translate('searchGridStoresOne');
+    return _translate('searchGridStoresOther')
+        .replaceAll('{count}', formattedCount);
+  }
+
+  String get searchGridSortTitle => _translate('searchGridSortTitle');
+  String get searchGridSortCheapest => _translate('searchGridSortCheapest');
+  String get searchGridSortMostExpensive =>
+      _translate('searchGridSortMostExpensive');
+  String get searchGridSortClosest => _translate('searchGridSortClosest');
+  String searchGridNothingMatched(String query) =>
+      _translate('searchGridNothingMatched').replaceAll('{query}', query);
+  String get searchGridNothingBody => _translate('searchGridNothingBody');
+  String get searchGridClearFilters => _translate('searchGridClearFilters');
+  String get searchGridOfflineTitle => _translate('searchGridOfflineTitle');
+  String get searchGridTryAgain => _translate('searchGridTryAgain');
 
   String storeRankedInLive(String category) =>
       _translate('storeRankedInLive').replaceAll('{category}', category);
