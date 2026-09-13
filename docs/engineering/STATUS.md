@@ -126,6 +126,7 @@ Earlier today: `0ffb9e8b` landed the uncommitted 2026-09-13 Arabic pass, and
 | A post author can set `likes_count`; a signed-in user can create (not overwrite) files in another store's folder | backend |
 | A chat notification stays unread after its chat is read | messaging |
 | Every ranking board now wakes on any `top_ranks` change (cost, not correctness) | ranking |
+| Leftover English fallbacks, carried over from the old CLAUDE.md list: `'Store unavailable'` in `streams_providers.dart`, and the English `message` strings in `order_repository.dart`. Check whether either still reaches a screen | platform, commerce |
 
 ## 4. Teams
 

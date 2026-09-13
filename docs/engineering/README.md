@@ -236,7 +236,8 @@ wrong code and scans for the right one.
 
 - `CLAUDE.md` (repo root): the runbook. It outranks every other doc on
   technical detail.
-- `docs/engineering/**`: this folder.
+- `docs/engineering/**`: this folder, except `HISTORY.md`, which is an archive
+  of how things were found. Where it disagrees with `CLAUDE.md`, `CLAUDE.md` wins.
 - `docs/design/AGENT_BRIEF.md`, `docs/design/SCREEN_SPECS.txt`
 - `supabase/migrations/*.sql`: the schema as applied.
 
