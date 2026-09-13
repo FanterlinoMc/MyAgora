@@ -11,22 +11,23 @@ class RankingRepository {
   static const String _topRanksView =
       'top_ranks'; // View used for discovery rankings
 
-  /// Stream of rankings from a specific table/view
+  /// Stream of every row of a rankings table/view.
+  ///
+  /// [category] is deliberately NOT sent to the server. It used to be sent as
+  /// `.eq('category', category)`, an exact match against the store's own
+  /// spelling, which defeated the board's case-insensitive, alias-aware match
+  /// (a store stored as 'Restaurants' never reached 'Local & Flavor'). A
+  /// realtime `.stream()` accepts only simple filters, so the board filters in
+  /// Dart instead (`rankingStreamProvider`, `boardCategoryKey`). The parameter
+  /// is kept so existing callers still compile; it has no effect.
+  ///
+  /// Cost: every board now streams the whole table, as the 'All' board and
+  /// `storeRankIndexProvider` already did.
   Stream<List<Map<String, dynamic>>> getRankingStream({
     String table = 'top_ranks',
     String? category,
   }) {
-    late Stream<List<Map<String, dynamic>>> query;
-    final baseQuery =
-        Supabase.instance.client.from(table).stream(primaryKey: ['id']);
-
-    if (category != null && category != 'All') {
-      query = baseQuery.eq('category', category);
-    } else {
-      query = baseQuery;
-    }
-
-    return query;
+    return Supabase.instance.client.from(table).stream(primaryKey: ['id']);
   }
 
   /// Fetch store details for a set of IDs
@@ -47,12 +48,11 @@ class RankingRepository {
 
   /// Records this calendar month's ranking snapshot, if one does not exist yet.
   ///
-  /// Safe to call from any client, on any platform, in release builds — unlike
-  /// the score writer, which is dev-only because every client running it would
-  /// compete over the same rows. This is idempotent per month and guarded by a
-  /// UNIQUE constraint with ON CONFLICT DO NOTHING, so concurrent callers
-  /// converge to one snapshot. Do not gate it behind
-  /// `AppConfig.enableTopRanksWriter`.
+  /// Safe to call from any client, on any platform, in release builds. Scores
+  /// are written only by the server (`refresh_top_ranks()`, pg_cron); the old
+  /// client score writer is retired. This is idempotent per month and guarded
+  /// by a UNIQUE constraint with ON CONFLICT DO NOTHING, so concurrent callers
+  /// converge to one snapshot. A daily pg_cron job also calls it.
   ///
   /// Returns the number of rows written (0 when this month is already
   /// captured). Never throws: a failed capture must not take down the surface

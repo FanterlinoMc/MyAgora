@@ -3,15 +3,16 @@
 //
 // This is the Firestore-era ranking writer. It has no instantiations anywhere
 // in `lib/` (the `TopRanksWriter` mention in `app_config.dart` is a stale
-// comment, not a usage). The live writer is:
+// comment, not a usage). The live writer of `top_ranks` is server-side:
 //
-//     lib/services/supabase/realtime/supabase_top_ranks_writer.dart
+//     supabase/migrations/20260912_refresh_top_ranks.sql
 //
-// which is what `main.dart` starts and what feeds the Explore Top-10 the app
-// actually renders. Both call the same scorer
-// (`RealtimeRankingService.calculateRankingScore`), so the *formula* here is
-// still accurate — but the surrounding data flow, field names and collection
-// are Firestore and no longer reflect production.
+// `public.refresh_top_ranks()`, run by pg_cron every 15 minutes. Its Supabase
+// client successor, `supabase_top_ranks_writer.dart`, is retired too
+// (2026-09-14) and nothing starts it. This file calls the same Dart scorer
+// (`RealtimeRankingService.calculateRankingScore`), but the surrounding data
+// flow, field names and collection are Firestore and no longer reflect
+// production.
 //
 // Its dependency `TopStoresRepository` is dead for the same reason.
 //

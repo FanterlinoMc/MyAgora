@@ -176,17 +176,42 @@ class ReviewRepository {
       return reviews;
     }
 
+    // Authors are read from `public_profiles` (id, name, photo_url), not
+    // `users`. `20260912_protect_user_contact.sql` limits `users` to the
+    // caller's own row (plus shoppers who ordered from the caller's store), so
+    // other people's reviews lost their name. The view carries name and photo
+    // for everyone and no contact details.
+    //
+    // Falls back to `users` only when the view read THROWS, which is what a
+    // database without that migration does; there `users` is still readable.
+    // A view that answers without a row means there is no such profile, and
+    // the review keeps what its own metadata says.
     final resolvedUsers = <String, Map<String, dynamic>?>{};
-    await Future.wait(
-      missingUserIds.map((userId) async {
-        try {
-          resolvedUsers[userId] = await _userRepository.getUserById(userId);
-        } catch (error) {
-          AppLogger.debug('Failed to load review author $userId: $error');
-          resolvedUsers[userId] = null;
+    try {
+      final rows = await Supabase.instance.client
+          .from('public_profiles')
+          .select('id,name,photo_url')
+          .inFilter('id', missingUserIds);
+      for (final row in rows) {
+        final id = row['id']?.toString() ?? '';
+        if (id.isNotEmpty) {
+          resolvedUsers[id] = Map<String, dynamic>.from(row);
         }
-      }),
-    );
+      }
+    } catch (viewError) {
+      AppLogger.debug(
+          'public_profiles unavailable, reading review authors from users: $viewError');
+      await Future.wait(
+        missingUserIds.map((userId) async {
+          try {
+            resolvedUsers[userId] = await _userRepository.getUserById(userId);
+          } catch (error) {
+            AppLogger.debug('Failed to load review author $userId: $error');
+            resolvedUsers[userId] = null;
+          }
+        }),
+      );
+    }
 
     return reviews.map((review) {
       final user = resolvedUsers[review.userId];

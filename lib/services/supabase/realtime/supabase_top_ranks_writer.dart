@@ -1,3 +1,22 @@
+// RETIRED 2026-09-14. Nothing starts this writer; do not start it again.
+//
+// It was a dev-only, non-web client writer of `top_ranks`, started from
+// `main.dart` behind `AppConfig.enableTopRanksWriter`. Why it was retired:
+//
+//   * The server writes the ranking. `public.refresh_top_ranks()`
+//     (`supabase/migrations/20260912_refresh_top_ranks.sql`) runs from pg_cron
+//     every 15 minutes, so this writer only competed with it on dev machines.
+//   * It disagreed with the server. It applied the sentiment term (which no
+//     production scorer applies), ranked by raw category case, stamped
+//     `rank_updated_at` on every pass and never deleted stale rows; the next
+//     cron run overwrote all of it.
+//   * Its writes will be refused. `20260914_restrict_ranking_writes.sql` drops
+//     `top_ranks_write_auth`, after which its upsert and rank update fail
+//     with 42501 and it disables itself (`_disableWriterForRls`).
+//
+// The file is kept for reference only; it is not imported by any live path.
+// Delete it in a dead-code pass.
+
 import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../event_bus/app_event_bus.dart';

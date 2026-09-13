@@ -23,7 +23,6 @@ import 'helpers/router.dart';
 import 'l10n/app_localizations.dart';
 import 'providers/language_provider.dart';
 import 'providers/notification_provider.dart';
-import 'providers/realtime_ranking_providers.dart';
 import 'providers/system_provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/video_optimization_providers.dart' as video_providers;
@@ -33,10 +32,7 @@ import 'services/firebase_service.dart';
 import 'services/network_handling_service.dart';
 import 'services/supabase/supabase_client.dart';
 import 'services/supabase/realtime/supabase_realtime_service.dart';
-import 'services/supabase/realtime/supabase_top_ranks_writer.dart';
-import 'services/event_bus/app_event_bus.dart';
 import 'services/user_interaction_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -171,8 +167,6 @@ class MyApp extends ConsumerStatefulWidget {
 }
 
 class _MyAppState extends ConsumerState<MyApp> {
-  SupabaseTopRanksWriter? _topRanksWriter;
-
   @override
   void initState() {
     super.initState();
@@ -182,30 +176,16 @@ class _MyAppState extends ConsumerState<MyApp> {
 
       ref.read(supabaseRealtimeServiceProvider).initialize();
 
-      if (AppConfig.enableTopRanksWriter && !kIsWeb) {
-        final eventBus = ref.read(eventBusProvider);
-        _topRanksWriter =
-            SupabaseTopRanksWriter(Supabase.instance.client, eventBus);
-        _topRanksWriter!.start();
-      } else if (AppConfig.enableTopRanksWriter && kIsWeb) {
-        AppLogger.info(
-          'Skipping SupabaseTopRanksWriter on web: client-side ranking writes should run on a backend path.',
-        );
-      }
+      // Ranking scores are written only by the server (pg_cron job
+      // `refresh_top_ranks`). The client `SupabaseTopRanksWriter` is retired;
+      // see its file header.
 
       Future.microtask(() => ref.read(cacheState.notifier).loadRouteSates());
       Future.microtask(() => ref.read(notificationCenterProvider.notifier));
       Future.microtask(() => ref.read(notificationForegroundBridgeProvider));
       Future.microtask(() => ref.read(localNotificationTapBridgeProvider));
-      Future.microtask(() => ref.read(initializeRankingsProvider));
       Future.microtask(() => ref.read(deepLinkServiceProvider));
     });
-  }
-
-  @override
-  void dispose() {
-    _topRanksWriter?.stop();
-    super.dispose();
   }
 
   @override

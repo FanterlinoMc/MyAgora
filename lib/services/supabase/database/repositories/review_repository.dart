@@ -64,8 +64,11 @@ class ReviewRepository {
           // of re-analysing every review's text on every scoring pass.
           if (sentiment != null) 'sentiment': sentiment,
         },
-        'created_at': DateTime.now().toIso8601String(),
-        'updated_at': DateTime.now().toIso8601String(),
+        // UTC with its offset. A bare `DateTime.now().toIso8601String()` has
+        // no offset, so the TIMESTAMPTZ column read Cairo local time as UTC
+        // and stamped reviews 2-3 hours in the future.
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
       };
 
       final result = await _dbService.insert(table: _reviewsTable, data: data);
@@ -199,7 +202,9 @@ class ReviewRepository {
             ...?existingMetadata,
             'sentiment': sentiment,
           },
-        'updated_at': DateTime.now().toIso8601String(),
+        // UTC with its offset (see createReview). No trigger sets this column
+        // on `reviews`, so it must be sent.
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
       };
 
       await _dbService.update(

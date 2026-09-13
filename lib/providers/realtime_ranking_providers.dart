@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:myagoraz/services/event_bus/app_event_bus.dart';
 
+import '../ui/pages/explore/category_theme.dart' show normalizeDiscoverCategory;
 import '../ui/reviews/realtime_ranking_service.dart';
 import 'repository_providers.dart';
 import '../Models/store.dart';
@@ -47,9 +48,10 @@ class RankedStoreWithMovement {
   /// not been refreshed yet has earned nothing measurable, and 0 is the
   /// truthful reading of that — not a placeholder.
   ///
-  /// [helpfulCount] is structurally 0 in production today: `reviews.likes_count`
-  /// is `DEFAULT 0` and nothing writes it until
-  /// `20260910_wire_review_helpful.sql` is applied.
+  /// [helpfulCount] is `reviews.likes_count`, recounted from
+  /// `review_reactions` by the trigger in `20260910_wire_review_helpful.sql`
+  /// (applied 2026-09-12). Whether a signed-in vote reaches it is still
+  /// untested.
   final int helpfulCount;
   final int reviewsLast30Days;
 
@@ -163,6 +165,21 @@ final rankingStreamProvider =
     return (data['category'] ?? '').toString().trim().toLowerCase();
   }
 
+  /// The key a category board is matched on, for both the requested board and
+  /// each `top_ranks.category`.
+  ///
+  /// Two kinds of string reach this provider: discovery's canonical pill keys
+  /// (`selectedDiscoverCategoryProvider`, e.g. 'Local & Flavor'), and a
+  /// store's raw first category (store profile, merchant dashboard, e.g.
+  /// 'Restaurants'). `top_ranks.category` holds each store's own spelling,
+  /// because `refresh_top_ranks()` explodes `stores.category` verbatim. Running
+  /// both sides through discovery's alias table and then lowercasing makes all
+  /// three agree. Lowercasing after is required: the alias table returns
+  /// non-alias values with their casing intact.
+  String boardCategoryKey(String? value) {
+    return normalizeDiscoverCategory(value).toLowerCase();
+  }
+
   double storedRankingScore(Map<String, dynamic> data) {
     return (data['ranking_score'] as num?)?.toDouble() ?? 0.0;
   }
@@ -172,7 +189,6 @@ final rankingStreamProvider =
   }
 
   List<Map<String, dynamic>> chosenDocsForCategory() {
-    final keyLower = category.trim().toLowerCase();
     final chosenDocs = <Map<String, dynamic>>[];
 
     if (category == 'All') {
@@ -215,11 +231,24 @@ final rankingStreamProvider =
       return chosenDocs;
     }
 
+    // One row per store. With aliases merged, a store that lists both
+    // 'Restaurants' and 'Local & Flavor' has two `top_ranks` rows (the unique
+    // key is store_id + category) that land on the same board; without this
+    // it would appear twice, at two ranks. Same best-score rule as 'All'.
+    final boardKey = boardCategoryKey(category);
+    final bestByStore = <String, Map<String, dynamic>>{};
     for (final data in topRanksMap.values) {
-      if (rowCategory(data) == keyLower) {
-        chosenDocs.add(data);
+      if (boardCategoryKey(data['category']?.toString()) != boardKey) continue;
+      final sid = rowStoreId(data);
+      if (sid.isEmpty) continue;
+      final existing = bestByStore[sid];
+      if (existing == null ||
+          effectiveRankingScore(sid, data) >
+              effectiveRankingScore(sid, existing)) {
+        bestByStore[sid] = data;
       }
     }
+    chosenDocs.addAll(bestByStore.values);
 
     return chosenDocs;
   }
@@ -464,6 +493,12 @@ final rankingStreamProvider =
         .take(category == 'All' ? 24 : 16)
         .toList(growable: false);
     unawaited(refreshMetricsForStores(idsToRefresh));
+  }, onError: (Object error, StackTrace stackTrace) {
+    // Without this a refused or dropped `top_ranks` subscription never
+    // reached the board: the provider sat in loading forever. `addError`
+    // surfaces it as AsyncError, whose Retry invalidates this provider.
+    AppLogger.error('Ranking stream failed for $category: $error', stackTrace);
+    if (!controller.isClosed) controller.addError(error, stackTrace);
   });
   
   // Listen for local events to trigger updates
@@ -499,7 +534,10 @@ final rankingStreamProvider =
   return controller.stream;
 });
 
-/// Provider to initialize rankings (legacy trigger for main.dart)
+/// Provider to initialize rankings (legacy trigger for main.dart).
+///
+/// Nothing reads it since 2026-09-14 (main.dart's read was dropped with the
+/// retired `SupabaseTopRanksWriter`). Left for the dead-code pass.
 final initializeRankingsProvider = FutureProvider.autoDispose<void>((ref) async {
   // Logic moved to streaming, this is just to prevent main.dart from breaking
   AppLogger.debug('Rankings system initialized');

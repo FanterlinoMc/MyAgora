@@ -18,9 +18,9 @@
 //   rank sentence under the Helpful button became true in
 //   `20260910_wire_review_helpful.sql`; before that migration `likes_count`
 //   was a column nothing ever wrote and `helpfulnessBoost` was always zero.
-//   That migration is not applied yet, so callers gate the sentence on
-//   `ReviewAggregates.earnsHelpfulBonus` — it shows only where the term is
-//   demonstrably nonzero, and appears by itself once the migration lands.
+//   The migration was applied on 2026-09-12. Callers still gate the sentence
+//   on `ReviewAggregates.earnsHelpfulBonus`, so it shows only where the term
+//   is demonstrably nonzero. A signed-in vote has not yet been tested.
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
