@@ -58,20 +58,29 @@ android {
         }
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
     }
+    // The release keystore is optional. Without android/key.properties the
+    // `as String` casts below threw during Gradle configuration, which fails
+    // every task, debug builds included. With no keystore a release build is
+    // signed with the debug key: installable by sideloading for testing, not
+    // uploadable to Google Play.
     signingConfigs {
-        create("release") {
-            keyAlias = keystoreProperties["keyAlias"] as String
-            keyPassword = keystoreProperties["keyPassword"] as String
-            storeFile = keystoreProperties["storeFile"]?.let { file(it) }
-            storePassword = keystoreProperties["storePassword"] as String
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                storeFile = keystoreProperties["storeFile"]?.let { file(it) }
+                storePassword = keystoreProperties["storePassword"] as String
+            }
         }
     }
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             // Enable code shrinking and resource shrinking for release builds
             isMinifyEnabled = true
             isShrinkResources = true
