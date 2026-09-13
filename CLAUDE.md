@@ -414,6 +414,57 @@ requests per tab tap, long tasks and frame gaps; scripts were in
 `%TEMP%\myagora_tabprobe\`. It cannot show GPU memory pressure (SwiftShader), so
 a clean idle/scroll result does not rule out jank on a budget phone.
 
+**⚠️ `web/index.html` must stay `<html dir="ltr">`, in Arabic too.** Flutter
+draws RTL itself. The document direction reaches only the DOM elements Flutter
+places over its canvas: platform views such as the Google Map and web video.
+Flutter positions them with `position: absolute` plus a translate and no
+`left`. Under `dir="rtl"` the browser first pins that box to the right edge, so
+the translate lands twice. Until 2026-09-13 the file said `dir="rtl"`, which
+caused three visible bugs:
+
+- the desktop Near me map started at 904 px instead of 452, leaving a blank
+  column beside the rail
+- the phone band's map sat shifted inside its frame
+- in Arabic, the map covered the mirrored rail entirely, so the Near me search
+  field and shop list could not be reached ("Arabic search not working")
+
+Diagnosed by reading `getComputedStyle(flt-platform-view-slot).left` over CDP,
+which was `452px` under RTL and `0px` under LTR.
+
+**Arabic text matching needs folding.** One word is written several ways: alef
+with or without hamza or madda, ta marbuta as ha, alef maqsura as ya, optional
+short vowels. On the live site "اورجينال" found the shop and "أورجينال" found
+nothing. Near me now matches through `lib/helpers/search_text.dart`
+(`searchMatches`). Search (screen 9a) queries Supabase with `ilike`, so it still
+has this gap server-side.
+
+**Ranked, and buttons that did nothing (2026-09-13).**
+
+Ranked page:
+- The phone Ranked page no longer has the category header card
+  (`category_header.dart` is deleted). It repeated the pinned category chips,
+  and its pills looked tappable but weren't.
+- "Every store" (`stores_grid.dart`) now has its own localised header (title,
+  count, one "Sort: …" button), and its cards print the board's rating, not
+  `rankingScore`.
+- The desktop Ranked page's Sort and service dropdowns were written to
+  providers nothing on desktop read. The same grid now renders under the
+  desktop board, with a one-line note that the controls apply to that list,
+  not to the ranked board.
+
+Dead controls found by an audit and fixed:
+- **Comment buttons** in the reel rail and the full-screen image viewer are
+  removed, because there is no comments backend.
+- **The image viewer's ⋮** is removed; the bar already has Share.
+- **The owner's `/OrderPage` "Track Order"** was a coming-soon snackbar
+  whose label the ledger bans. It now advances the recorded status through
+  `applyStoreOrderStatus`, and only for the store's owner.
+- **The edit-product preview** is `IgnorePointer`.
+- **The crash screen's button** goes home.
+- **Dead files carry the same patterns**
+  (`integrated_content_main_screen.dart`, `viedo_reels.dart`, `profile/post.dart`).
+  Don't wire them; nothing reaches them.
+
 **Hosting cache.** `firebase.json` sends `Cache-Control: no-cache` for every
 path. Before 2026-09-13 Firebase's default `max-age=3600` let a phone keep the
 previous `main.dart.js` for up to an hour after a deploy, so "the fix didn't
