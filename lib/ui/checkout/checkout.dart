@@ -382,9 +382,15 @@ class _CheckOutState extends ConsumerState<CheckOut> {
       if (!mounted) return;
 
       if (!result.success || result.data == null) {
+        // The English `message` is for the log; the shopper reads the code,
+        // worded in their language. Server codes this app has no sentence for
+        // fall to the generic failure rather than to raw English.
+        AppLogger.warning(
+          'Checkout refused (${result.error?.code}): ${result.error?.message}',
+        );
         SnackBarHelper.error(
           context,
-          result.error?.message ?? l10n.failedToPlaceOrder,
+          checkoutFailureLabel(l10n, result.error?.code),
         );
         return;
       }
@@ -499,7 +505,12 @@ class _CheckOutState extends ConsumerState<CheckOut> {
 
     final theme = Theme.of(context);
     final linesAsync = ref.watch(checkoutLinesProvider);
-    final blockedReason = ref.watch(checkoutBlockedReasonProvider);
+    // Null exactly when every line is orderable, as before; only the words
+    // moved out of the provider, which has no locale to write them in.
+    final blockedLine = ref.watch(checkoutBlockedLineProvider);
+    final blockedReason = blockedLine == null
+        ? null
+        : cartBlockedLabel(AppLocalizations.of(context)!, blockedLine);
     final money = ref.watch(checkoutMoneyProvider);
     final lines = linesAsync.valueOrNull ?? const <CheckoutLine>[];
 

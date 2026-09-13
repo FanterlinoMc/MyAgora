@@ -16,9 +16,10 @@
 //     case at 900, where the phone's 250 would truncate three labels out of
 //     five. Same stages, same reached index; only the orientation differs.
 //   · A stage lights only when a row actually says so. Both checkout RPCs
-//     insert an order as `pending`, so an order the store has not touched
-//     still sits at Placed — that is the schema telling the truth, not the
-//     track being broken.
+//     insert an order as `pending` and then set it to `confirmed` in the same
+//     call (20260912_add_order_delivery_fee.sql), so a new order arrives at
+//     Confirmed. Only a legacy row, or one written some other way, sits at
+//     Placed.
 //   · The spec's "TOTAL 1,175 EGP" follows one money rule, `OrderMoney`:
 //     `total_price` is the goods, `delivery_fee` is `double?`, and null means
 //     no fee was recorded — never zero, never "free". With a fee recorded the
@@ -1091,10 +1092,11 @@ class AccountOrderActions extends ConsumerWidget {
   /// payment and the amount — read off the row already in memory.
   ///
   /// Deliberately not `/OrderDetail`. That route is the store-side
-  /// `OrderDetailPage`: hard-coded English ("Order Details", "Customer Name"),
-  /// and its summary adds a hard-coded `deliveryFee = 0.0` and prints the
-  /// goods as "Total Amount" — the one claim this screen must not make. Under
-  /// Material 3 the sheet is capped at 640 wide, so it does not span 1440.
+  /// `OrderDetailPage`: it is written for the store (the customer's contact,
+  /// the fulfilment ladder for the owner), not for the shopper who placed the
+  /// order. Its old English copy and hard-coded `deliveryFee = 0.0` are gone.
+  /// Under Material 3 the sheet is capped at 640 wide, so it does not span
+  /// 1440.
   void _openDetails(BuildContext context) {
     showOrderDetailsSheet(context: context, order: order);
   }

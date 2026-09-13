@@ -24,11 +24,12 @@
 //     they print the goods subtotal and say so — except on a pickup order,
 //     where the goods *are* what was paid and the caveat would be a lie of its
 //     own.
-//   · `_enrichOrders` writes English placeholders into rows it could not
-//     resolve — 'Store unavailable', 'Product not available', 'Product'. They
-//     are absences, not names, so they are mapped back to localised copy at
-//     render time ([orderStoreNameLabel], [orderProductNameLabel]) and the raw
-//     value is kept only where it is persisted, never where it is read.
+//   · A name `_enrichOrders` could not resolve is an absence, not a name. The
+//     order-level `store_name` and `product_name` arrive as `''`; the
+//     item-level names still arrive as the English 'Product' / 'Store
+//     unavailable'. Both shapes are mapped to localised copy at render time
+//     ([orderStoreNameLabel], [orderProductNameLabel]), and the raw value is
+//     kept only where it is persisted, never where it is read.
 //   · Both store-dependent actions disappear on a row whose `store_id` is not
 //     real — the 2b precedent, where the map pill is absent rather than
 //     apologetic — and "Write a review" also disappears on the store this
@@ -189,9 +190,12 @@ class OrderMoney {
 
   /// True when there is a carriage line worth printing — a fee was recorded,
   /// and this is not a pickup order that was quite properly charged nothing to
-  /// carry. A recorded zero on a *delivery* order is still printed: that is
-  /// the case where the shopper paid nothing for carriage, which is a fact,
-  /// not a missing value.
+  /// carry.
+  ///
+  /// A recorded zero never reaches here as zero: `ShopperOrder.fromRow` reads
+  /// `delivery_fee` through `_recordedAmount` (orders_data.dart), which turns
+  /// 0 into null because 0 is also the column's `DEFAULT`. So a zero fee is
+  /// shown as "no fee recorded", not as a free delivery.
   bool get showsBreakdown {
     final double? recorded = fee;
     return recorded != null && !(isPickup && recorded <= 0);
@@ -1402,10 +1406,13 @@ String orderClosedNote(AppLocalizations l10n, String status) =>
         ? l10n.ordersNoTimelineForCancelled
         : l10n.ordersNoTimelineForClosed;
 
-/// Store names `_enrichOrders` could not resolve, which it writes in English.
+/// Store names `_enrichOrders` still writes in English: the item-level
+/// fallback (`items_detail[].store_name`). The order-level one is now `''`.
+/// Kept too for any row enriched by an older build.
 const Set<String> _storeNamePlaceholders = <String>{'Store unavailable'};
 
-/// The same for a product: the order-level fallback and the item-level one.
+/// The same for a product: the item-level fallback `'Product'`, and the old
+/// order-level `'Product not available'`, which is now `''`.
 const Set<String> _productNamePlaceholders = <String>{
   'Product',
   'Product not available',
@@ -1413,25 +1420,30 @@ const Set<String> _productNamePlaceholders = <String>{
 
 /// The store's name, or the localised admission that there is not one.
 ///
-/// `order_repository.dart` writes an English sentence into the row when it
-/// cannot resolve the store, and both order screens printed it as if it were a
-/// business name — in Arabic as well. The row carries an absence; the word for
-/// it belongs to the reader's language, and is resolved here, at render time.
-/// An empty value stays empty: the card drops the clause rather than filling
-/// it, which is what it has always done.
+/// An unresolved store reaches this as `''` (order level) or as the English
+/// placeholder (item level), and both order screens used to print the English
+/// as if it were a business name, in Arabic as well. The row carries an
+/// absence; the word for it belongs to the reader's language.
+///
+/// An empty value reads as "Store unavailable" too. Until 2026-09-14
+/// `_enrichOrders` never produced an empty order-level name (it wrote the
+/// placeholder), so this keeps 2f and 4f printing exactly what they printed.
 String orderStoreNameLabel(AppLocalizations l10n, String raw) {
   final name = raw.trim();
-  if (name.isEmpty) return '';
-  return _storeNamePlaceholders.contains(name) ? l10n.storeUnavailable : name;
+  if (name.isEmpty || _storeNamePlaceholders.contains(name)) {
+    return l10n.storeUnavailable;
+  }
+  return name;
 }
 
 /// The product's name, or the localised admission that there is not one.
+/// Empty reads as unavailable, for the reason [orderStoreNameLabel] gives.
 String orderProductNameLabel(AppLocalizations l10n, String raw) {
   final name = raw.trim();
-  if (name.isEmpty) return '';
-  return _productNamePlaceholders.contains(name)
-      ? l10n.ordersProductUnavailable
-      : name;
+  if (name.isEmpty || _productNamePlaceholders.contains(name)) {
+    return l10n.ordersProductUnavailable;
+  }
+  return name;
 }
 
 String orderPaymentLabel(AppLocalizations l10n, String method) {

@@ -97,17 +97,25 @@ String? storeOrderNextStatus(String status, OrderFulfilmentType type) {
   }
 }
 
-/// True when the order can still be called off — anything before the goods
-/// have reached the shopper. A delivery that fails on the doorstep is a real
-/// event, so `out_for_delivery` is included.
+/// True when the order can still be called off — before it has left the store.
+///
+/// The rule is the server's, not this file's: `marketplace_set_order_status`
+/// refuses `cancelled` once `order_status_rank` of the current status is above
+/// `preparing`, or is NULL (20260912_order_status_ladder.sql:207-221). So
+/// `out_for_delivery` and `shipped` are not offered: the button would only
+/// ever come back as "could not update". A failed doorstep delivery is not
+/// something this ladder can record today.
+///
+/// `''` stays cancellable. `StoreOrderTarget.fromRow` reads a NULL status as
+/// `''`, and the server coalesces NULL to `pending` (rank 0). A row whose
+/// status is a literal empty string ranks NULL there and would be refused;
+/// the two cannot be told apart from the row as it arrives.
 bool storeOrderCanCancel(String status) {
   switch (status) {
     case orderStatusPending:
     case '':
     case orderStatusConfirmed:
     case orderStatusPreparing:
-    case orderStatusOutForDelivery:
-    case 'shipped':
       return true;
     default:
       return false;

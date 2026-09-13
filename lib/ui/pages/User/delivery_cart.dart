@@ -26,8 +26,8 @@
 //   fee is priced at CHECKOUT from the shopper's address
 //   (`checkoutMoneyProvider`, 5 EGP per straight-line kilometre) and cannot be
 //   known here — the cart has no address field and no business asking for one
-//   — and `orders.delivery_fee` is a column behind a migration the user may
-//   not have applied. So this page prints ONE figure, labelled in 2e's own
+//   — and the app must work on a database without the `orders.delivery_fee`
+//   migration. So this page prints ONE figure, labelled in 2e's own
 //   words (`checkoutSubtotalItems`: "Subtotal, 2 items"), with
 //   `cartGoodsOnlyNote` under it saying where the rest is priced. The
 //   arithmetic is unchanged from the screen this replaces — Σ price × quantity
@@ -36,12 +36,12 @@
 //
 //   A BLOCKED CART DISABLES THE BUTTON RATHER THAN LETTING THE SERVER REFUSE.
 //   `cart_repository` already computes `isCheckoutBlocked` and
-//   `availabilityReason` for the three conditions `marketplace_checkout`
-//   hard-rejects — sold out, store deactivated, a cart split across two
+//   `availabilityCode` for the conditions `marketplace_checkout` hard-rejects
+//   — unavailable or sold out, store deactivated, a cart split across two
 //   stores. The old page carried that check inside its button's `onPressed`
 //   and answered a tap with a snackbar; the button is now simply disabled, and
-//   the reason is on screen before the tap, in the repository's own sentence —
-//   the one the server would have rejected the order with. See
+//   the reason is on screen before the tap, worded from that code by
+//   `cartBlockedLabel` in the reader's language. See
 //   `_showsPerLineReason` for why a split cart states its reason once rather
 //   than five times.
 //
@@ -55,11 +55,10 @@
 //   the write returns: see `_awaiting`.
 //
 // WHAT THIS SCREEN FOUND AND DID NOT FIX HERE:
-//   · The repository's three reasons are hard-coded ENGLISH inside
-//     `cart_repository`. They are printed verbatim, as 2e prints them, because
-//     the alternative is paraphrasing a sentence about money. An Arabic reader
-//     sees an English sentence; fixing that means changing the repository's
-//     contract, which is not this screen's call.
+//   · (Fixed 2026-09-14.) The repository's reasons used to be hard-coded
+//     ENGLISH and were printed verbatim. It now also writes a stable
+//     `availabilityCode`, and this page and 2e/4c word it through
+//     `cartBlockedLabel`; the English sentence stays on the row for logs.
 //   · `cart_items` has a `set_cart_items_updated_at` BEFORE UPDATE trigger and
 //     `getCartItemsSnapshot` orders by `updated_at DESC`, so writing a
 //     quantity moves that row to the top of the list — under the finger still
@@ -185,13 +184,9 @@ class _CartLine {
   /// without a sentence would read as orderable. Blocked is blocked.
   final bool isBlocked;
 
-  /// The repository's own sentence, or the generic one when it gave none.
-  String reason(AppLocalizations l10n) {
-    final stated = line.blockedReason;
-    return (stated == null || stated.isEmpty)
-        ? l10n.cartBlockedGeneric
-        : stated;
-  }
+  /// The repository's verdict in the reader's language, or the generic
+  /// sentence when the row carries no code this app knows.
+  String reason(AppLocalizations l10n) => cartBlockedLabel(l10n, line);
 }
 
 /// The subtotal and the unit count behind it.
@@ -413,7 +408,7 @@ class _CartPageState extends ConsumerState<CartPage> {
 
   /// Why this cart cannot be checked out, or null.
   ///
-  /// One reason, not a list — the rule `checkoutBlockedReasonProvider` states
+  /// One reason, not a list — the rule `checkoutBlockedLineProvider` states
   /// for the same three conditions.
   String? _blockedReason(List<_CartLine> lines, AppLocalizations l10n) {
     for (final row in lines) {
@@ -425,8 +420,8 @@ class _CartPageState extends ConsumerState<CartPage> {
   /// Whether each blocked line should also carry its reason.
   ///
   /// A split cart is the case this exists for: `cart_repository` stamps the
-  /// SAME sentence ("Split the cart by store before checking out.") on every
-  /// row, and repeating it under all five items would read as five faults
+  /// SAME code (`mixed_store`) on every row, and repeating its sentence under
+  /// all five items would read as five faults
   /// rather than one. So a reason is marked against a line only when it
   /// identifies something — when some lines are fine and some are not, or when
   /// the blocked lines disagree about why. Otherwise the summary states it

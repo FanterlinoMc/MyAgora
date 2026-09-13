@@ -23,10 +23,12 @@
 //     works. It is one distance fee for the order, and a mixed cart is written
 //     as ONE 'delivery' order to the shopper's address (`_placeOrder`). The
 //     subline says that instead.
-//   · "Your details stay with the store you're buying from" is dropped: it is
-//     false. The contact is written to `users`, whose `users_select_all`
-//     policy is `USING (true)` — any signed-in account can read any name and
-//     phone. A privacy promise the schema breaks is not shipped.
+//   · "Your details stay with the store you're buying from" is dropped. When
+//     it was written, `users_select_all` was `USING (true)` and the promise
+//     was false. `20260912_protect_user_contact.sql` has since limited reads
+//     to the account itself and the owner of a store it ordered from, so the
+//     line is now close to true. Bringing it back is a copy decision, not a
+//     fix, and it has not been made.
 //   · The map thumbnail is omitted. The Static Maps API is not known to be
 //     enabled, and a live `GoogleMap` platform view per checkout for an 88×56
 //     picture is not "what is already loaded" — and on Android, where
@@ -42,8 +44,10 @@
 //     the order (as a six-character reference), so the line claims the ORDER
 //     appears there, not the same number.
 //   · The goods-only disclosure (`checkoutCourierNote`) stays under Place
-//     order, as on mobile: `orders` has no delivery-fee column, so the store's
-//     row records the goods while the shopper pays goods + carriage.
+//     order, as on mobile. `orders.total_price` is the goods alone. A priced
+//     fee is now sent and recorded in `orders.delivery_fee`, but an unpriced
+//     order, or one placed against an un-migrated database, still records
+//     the goods alone while the shopper pays goods + carriage.
 //   · Summary lines print the LINE total, so the lines reconcile with the
 //     subtotal under them — where 2e's item card prints the unit price beside
 //     "× n". To keep the figure unambiguous, a line with more than one unit
@@ -481,9 +485,9 @@ class _SummaryLine extends ConsumerWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  // The repository's own sentence — the one
-                  // `marketplace_checkout` would reject the order with.
-                  line.blockedReason!,
+                  // The repository's verdict, in the reader's language — the
+                  // condition `marketplace_checkout` would reject the order on.
+                  cartBlockedLabel(l10n, line),
                   style: ref
                       .localizedStyle(AgoraTokens.label115)
                       .copyWith(color: colorScheme.error),

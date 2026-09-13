@@ -808,12 +808,20 @@ class OrderRepository {
         (sum, item) => sum + _intValue(item['quantity'], fallback: 1),
       );
 
+      // Order-level names are left EMPTY when they cannot be resolved, never
+      // filled with English. Every screen that prints them has a localised
+      // fallback for an empty value (`orderStoreNameLabel` /
+      // `orderProductNameLabel` on 2f and 4f, `l10n.customer` and
+      // `CommerceFallbacks` on `/OrderPage`, a dropped field on `/OrderDetail`),
+      // and an English word here was non-empty, so it defeated all of them.
+      // The item-level names above keep their placeholders: the POS reads them
+      // through `??`, which an empty string does not trigger.
       enriched.add({
         ...order,
         'items_detail': items,
         'product_name': order['product_name']?.toString() ??
             firstItem?['product_name']?.toString() ??
-            'Product not available',
+            '',
         'photo_url': order['photo_url']?.toString() ??
             firstItem?['photo_url']?.toString() ??
             '',
@@ -822,11 +830,18 @@ class OrderRepository {
             '',
         'store_name': store?['business_name']?.toString() ??
             order['store_name']?.toString() ??
-            'Store unavailable',
+            '',
         'store_photo_url': store?['photo_url']?.toString() ?? '',
-        'customer_name': customer?['name']?.toString() ?? 'Customer',
+        'customer_name': customer?['name']?.toString() ?? '',
         'customer_email': customer?['email']?.toString() ?? '',
-        'userName': customer?['name']?.toString() ?? 'Customer',
+        // The store needs the number to reach the shopper; checkout saves it
+        // to `users` for exactly that. `users_select_self_or_fulfilment`
+        // (20260912_protect_user_contact.sql) lets the owner of a store this
+        // user ordered from read the row, and a shopper reads their own. Any
+        // other caller gets no row back from the select above, so this stays
+        // empty rather than holding a placeholder.
+        'customer_phone': customer?['phone']?.toString() ?? '',
+        'userName': customer?['name']?.toString() ?? '',
         'item_count': items.length,
         'total_quantity': totalQuantity,
         'payment_method': order['payment_method']?.toString() ?? 'cash',

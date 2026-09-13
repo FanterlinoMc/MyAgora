@@ -13,7 +13,43 @@ import '../../helpers/media_url_resolver.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/supabase_auth_providers.dart'
     show currentUserIdProvider;
+import '../pages/User/orders_data.dart'
+    show ShopperOrder, orderPlacedLabel, orderPriceNumerals;
+import '../pages/User/orders_sections.dart'
+    show OrderMoney, orderProductNameLabel, orderStatusLabel;
 import 'components/order_fulfilment.dart';
+
+/// The status tokens `OrderCard` (commerce_ui.dart) already renders in the
+/// reader's language, each with its own colour and icon. Those are passed to
+/// it raw so the pill keeps them. Anything else — `refunded`, `returned`, a
+/// token nobody documented — would reach the card's `default` branch and be
+/// printed as the English token, so it is handed over already worded by
+/// `orderStatusLabel`, the vocabulary 2f and `/OrderDetail` use.
+const Set<String> _orderCardStatuses = <String>{
+  'pending',
+  'processing',
+  'confirmed',
+  'preparing',
+  'ready',
+  'out_for_delivery',
+  'shipped',
+  'delivered',
+  'completed',
+  'cancelled',
+  'canceled',
+};
+
+/// The first value that is not blank, trimmed, or `''`.
+///
+/// `_enrichOrders` writes `''` for a name it could not resolve, and `??` does
+/// not step past an empty string, so the chains below cannot use it.
+String _firstFilled(List<Object?> values) {
+  for (final value in values) {
+    final text = value?.toString().trim() ?? '';
+    if (text.isNotEmpty) return text;
+  }
+  return '';
+}
 
 class OrderPage extends ConsumerStatefulWidget {
   const OrderPage({super.key});
@@ -153,7 +189,7 @@ class _OrderPageState extends ConsumerState<OrderPage> {
 
               return OrderCard(
                 orderNumber: _resolveOrderNumber(orderData),
-                status: _resolveStatus(orderData),
+                status: _resolveStatus(l10n, orderData),
                 productName: _resolveProductName(l10n, orderData),
                 storeName: _resolveStoreName(l10n, orderData),
                 priceLabel: _resolvePriceLabel(l10n, orderData),
@@ -205,10 +241,18 @@ class _OrderPageState extends ConsumerState<OrderPage> {
         '';
   }
 
-  String _resolveStatus(Map<String, dynamic> orderData) {
-    return orderData['status']?.toString() ??
-        orderData['orderStatus']?.toString() ??
-        'pending';
+  String _resolveStatus(
+    AppLocalizations l10n,
+    Map<String, dynamic> orderData,
+  ) {
+    final raw = (orderData['status'] ?? orderData['orderStatus'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+    if (raw.isEmpty) return 'pending';
+    return _orderCardStatuses.contains(raw)
+        ? raw
+        : orderStatusLabel(l10n, raw);
   }
 
   String _resolveProductName(
@@ -216,11 +260,18 @@ class _OrderPageState extends ConsumerState<OrderPage> {
     Map<String, dynamic> orderData,
   ) {
     final firstItem = _firstOrderItem(orderData);
+    // Through 2f's mapper, so an item-level placeholder ('Product') and an
+    // unresolved order ('') both read as the localised "Product unavailable".
     final productName = CommerceFallbacks.productName(
-      orderData['name']?.toString() ??
-          orderData['product_name']?.toString() ??
-          firstItem?['product_name']?.toString() ??
-          firstItem?['name']?.toString(),
+      orderProductNameLabel(
+        l10n,
+        _firstFilled(<Object?>[
+          orderData['name'],
+          orderData['product_name'],
+          firstItem?['product_name'],
+          firstItem?['name'],
+        ]),
+      ),
       localizations: l10n,
     );
     final totalQuantity = _resolveQuantity(orderData);
@@ -237,9 +288,12 @@ class _OrderPageState extends ConsumerState<OrderPage> {
     AppLocalizations l10n,
     Map<String, dynamic> orderData,
   ) {
-    final customerName = orderData['customer_name']?.toString() ??
-        orderData['userName']?.toString() ??
-        l10n.customer;
+    final resolvedCustomer = _firstFilled(<Object?>[
+      orderData['customer_name'],
+      orderData['userName'],
+    ]);
+    final customerName =
+        resolvedCustomer.isNotEmpty ? resolvedCustomer : l10n.customer;
     final orderType = _resolveOrderType(orderData);
     return '$customerName • ${orderType == 'delivery' ? l10n.delivery : l10n.pickup}';
   }
@@ -256,15 +310,20 @@ class _OrderPageState extends ConsumerState<OrderPage> {
     );
   }
 
+  /// The one figure the card has room for, under 2f's money rule.
+  ///
+  /// `total_price` is the goods alone. With a delivery fee recorded the figure
+  /// is goods + fee; without one it is the goods, captioned "goods only" —
+  /// except on a pickup order, where the goods are what was paid. `OrderMoney`
+  /// decides all three, so this card, 2f, 4f and `/OrderDetail` cannot print
+  /// different totals for one order. Western digits, as everywhere else.
   String _resolvePriceLabel(
     AppLocalizations l10n,
     Map<String, dynamic> orderData,
   ) {
-    final rawValue = orderData['total_price'] ?? orderData['price'] ?? 0;
-    final price = rawValue is num
-        ? rawValue.toDouble()
-        : double.tryParse(rawValue.toString()) ?? 0.0;
-    return '${price.toStringAsFixed(2)} ${l10n.egp}';
+    final money = OrderMoney.of(ShopperOrder.fromRow(orderData));
+    final amount = '${orderPriceNumerals(money.headline)} ${l10n.egp}';
+    return money.isGoodsOnly ? '$amount · ${l10n.dashboardGoodsOnly}' : amount;
   }
 
   String _resolveAddress(
@@ -279,7 +338,12 @@ class _OrderPageState extends ConsumerState<OrderPage> {
       localizations: l10n,
     );
     final paymentMethod = orderData['payment_method']?.toString() ?? 'cash';
-    final createdAt = _resolveCreatedAt(orderData);
+    // The same label `/OrderDetail` and 2f print: month name and AM/PM in the
+    // reader's language, digits Western.
+    final placedLabel = orderPlacedLabel(
+      Localizations.localeOf(context).languageCode,
+      _resolveCreatedAt(orderData),
+    );
     // The stored token is English ('cash', 'card'); print it in the reader's
     // language, and any other method as stored.
     final paymentLabel = switch (paymentMethod.toLowerCase()) {
@@ -289,7 +353,7 @@ class _OrderPageState extends ConsumerState<OrderPage> {
     };
     final meta = [
       paymentLabel,
-      if (createdAt != null) _formatOrderDate(createdAt),
+      if (placedLabel != null) placedLabel,
     ].join(' • ');
     return meta.isEmpty ? address : '$address\n$meta';
   }
@@ -311,10 +375,5 @@ class _OrderPageState extends ConsumerState<OrderPage> {
   DateTime? _resolveCreatedAt(Map<String, dynamic> orderData) {
     final raw = orderData['created_at']?.toString();
     return raw == null ? null : DateTime.tryParse(raw);
-  }
-
-  String _formatOrderDate(DateTime dateTime) {
-    final local = dateTime.toLocal();
-    return '${local.day}/${local.month}/${local.year} ${local.hour}:${local.minute.toString().padLeft(2, '0')}';
   }
 }

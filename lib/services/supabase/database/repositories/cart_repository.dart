@@ -11,6 +11,14 @@ import '../../../marketplace/retry_queue_service.dart';
 import '../db_service.dart';
 import 'user_repository.dart';
 
+/// Why a cart line cannot be checked out, as `getCartItemsSnapshot` writes it
+/// into `availabilityCode`. Stable identifiers, not copy: screens turn them
+/// into words with `cartBlockedLabel` (ui/checkout/checkout_data.dart).
+const String cartBlockStoreClosed = 'store_closed';
+const String cartBlockProductUnavailable = 'product_unavailable';
+const String cartBlockInsufficientStock = 'insufficient_stock';
+const String cartBlockMixedStores = 'mixed_store';
+
 /// Repository for cart operations with DB-confirmed writes and reconciliation.
 class CartRepository {
   CartRepository() {
@@ -191,7 +199,12 @@ class CartRepository {
 
         final store = storeRows.isEmpty ? null : storeRows.first;
 
-        if (store == null || store['is_active'] == false) {
+        // The same test `marketplace_checkout` applies to the line's store
+        // (`IF NOT FOUND OR v_store.is_active = FALSE` → `store_closed`), so
+        // the line is BLOCKED here, not merely warned about. A warning left
+        // Place order enabled on an order the server was certain to refuse.
+        final storeOpen = store != null && store['is_active'] != false;
+        if (!storeOpen) {
           warnings.add('A store in your cart is no longer accepting orders.');
         }
 
@@ -249,12 +262,30 @@ class CartRepository {
           'longitude': (store?['longitude'] as num?)?.toDouble() ??
               (product['longitude'] as num?)?.toDouble() ??
               0.0,
-          'isCheckoutBlocked': !isAvailable || requestedQuantity > availableStock,
-          'availabilityReason': !isAvailable
-              ? 'This product is no longer available.'
-              : requestedQuantity > availableStock
-                  ? 'Only $availableStock item(s) remain in stock.'
-                  : null,
+          'isCheckoutBlocked': !storeOpen ||
+              !isAvailable ||
+              requestedQuantity > availableStock,
+          // `availabilityCode` is the contract screens render from, through
+          // `cartBlockedLabel` (checkout_data.dart), in the reader's language.
+          // `availabilityReason` keeps the English sentence for logs and for
+          // any reader that has not moved to the code. `availableStock` is the
+          // N in "only N left", and is only meaningful beside
+          // `insufficient_stock`.
+          'availabilityCode': !storeOpen
+              ? cartBlockStoreClosed
+              : !isAvailable
+                  ? cartBlockProductUnavailable
+                  : requestedQuantity > availableStock
+                      ? cartBlockInsufficientStock
+                      : null,
+          'availabilityReason': !storeOpen
+              ? 'This store is not accepting orders right now.'
+              : !isAvailable
+                  ? 'This product is no longer available.'
+                  : requestedQuantity > availableStock
+                      ? 'Only $availableStock item(s) remain in stock.'
+                      : null,
+          'availableStock': availableStock,
           'updated_at': item['updated_at'] ?? product['updated_at'],
           'created_at': item['created_at'],
         });
@@ -275,6 +306,7 @@ class CartRepository {
         return {
           ...item,
           'isCheckoutBlocked': true,
+          'availabilityCode': cartBlockMixedStores,
           'availabilityReason':
               'Split the cart by store before checking out.',
         };
@@ -411,11 +443,12 @@ class CartRepository {
   /// `marketplace_add_to_cart` and `marketplace_checkout` both compute
   /// `GREATEST(COALESCE(stock_count, 0), COALESCE(quantity, 0))`. This used to
   /// be `stockCount ?? quantity ?? 0`, which is not the same thing:
-  /// `products.stock_count` is `INTEGER DEFAULT 0` and `ProductModel`
-  /// deliberately omits it from its insert map unless it is positive
-  /// (`toInsertMap`), while the product form writes `quantity` from a field a
-  /// seller actually fills in. So for every product created through the app
-  /// the column is a NON-NULL zero, `??` stopped there, and the answer was 0.
+  /// `products.stock_count` is `INTEGER DEFAULT 0`, and products created
+  /// before the product form wrote both columns carry `quantity` from the
+  /// form and a NON-NULL zero in `stock_count`. (`ProductModel.toInsertMap`
+  /// used to omit `stock_count` unless it was positive; that guard is gone and
+  /// one field now writes both.) For those rows `??` stopped at the zero and
+  /// the answer was 0.
   ///
   /// The effect was a false block, not a cosmetic one: `getCartItemsSnapshot`
   /// turned `availableStock == 0` into `isCheckoutBlocked: true` plus "This

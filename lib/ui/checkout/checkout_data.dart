@@ -21,10 +21,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 
 import '../../helpers/streams_providers.dart';
+import '../../l10n/app_localizations.dart';
 import '../../providers/delivery_fee.dart';
 import '../../providers/direct_checkout_provider.dart';
 import '../../providers/order_cart_provider.dart';
 import '../../providers/supabase_auth_providers.dart';
+import '../../services/supabase/database/repositories/cart_repository.dart'
+    show
+        cartBlockInsufficientStock,
+        cartBlockMixedStores,
+        cartBlockProductUnavailable,
+        cartBlockStoreClosed;
 
 // ── Numerals ────────────────────────────────────────────────────────────────
 
@@ -97,15 +104,29 @@ class CheckoutLine {
   /// delivery" / "Store name · in-store pickup" line is exactly it.
   final bool isDelivery;
 
-  /// Why this line cannot be ordered, in the repository's own words, or null.
+  /// Why this line cannot be ordered, in the repository's English, or null.
   ///
-  /// `cart_repository` already computes `isCheckoutBlocked` and
-  /// `availabilityReason` (sold out, store deactivated, cart split across two
-  /// stores) and `marketplace_checkout` hard-rejects all three server-side.
-  /// `CartPage` checks it before navigating; arriving at `/CheckOut` by URL or
-  /// by 1d's "Buy now" does not pass through that check, so the screen
-  /// re-checks rather than offering a button that is going to fail.
+  /// `cart_repository` computes `isCheckoutBlocked` and `availabilityReason`
+  /// (product unavailable or short of stock, store deactivated, cart split
+  /// across two stores), and `marketplace_checkout` hard-rejects each of them
+  /// server-side. `CartPage` checks it before navigating; arriving at
+  /// `/CheckOut` by URL or by 1d's "Buy now" does not pass through that check,
+  /// so the screen re-checks rather than offering a button that is going to
+  /// fail.
+  ///
+  /// This field is what decides blocked (non-null) versus orderable (null),
+  /// and it is English. Never print it: print [cartBlockedLabel], which words
+  /// [blockedCode] in the reader's language.
   final String? blockedReason;
+
+  /// `availabilityCode` from `cart_repository` when the line is blocked, or
+  /// null (also null on a row from an older build, which then reads as the
+  /// generic blocked sentence).
+  final String? blockedCode;
+
+  /// The stock the repository measured, carried for "only N left". Only
+  /// meaningful beside `insufficient_stock`.
+  final int? availableStock;
 
   const CheckoutLine({
     required this.productId,
@@ -118,6 +139,8 @@ class CheckoutLine {
     required this.quantity,
     required this.isDelivery,
     required this.blockedReason,
+    this.blockedCode,
+    this.availableStock,
   });
 
   double get lineTotal => unitPrice * quantity;
@@ -136,8 +159,13 @@ class CheckoutLine {
 
   factory CheckoutLine.from(Map<String, dynamic> raw) {
     final reason = raw['availabilityReason']?.toString().trim();
+    final blocked = raw['isCheckoutBlocked'] == true;
+    final code = raw['availabilityCode']?.toString().trim();
+    final stock = raw['availableStock'];
 
     return CheckoutLine(
+      blockedCode: blocked && code != null && code.isNotEmpty ? code : null,
+      availableStock: stock is num ? stock.toInt() : null,
       productId:
           (raw['productId'] ?? raw['product_id'] ?? raw['id'] ?? '').toString(),
       cartDocId: (raw['cartDocId'] ?? raw['id'] ?? '').toString(),
@@ -305,16 +333,86 @@ final checkoutMoneyProvider = Provider.autoDispose<CheckoutMoney>((ref) {
   );
 });
 
-/// The first reason a line gives for not being orderable, or null.
+/// The first line that is not orderable, or null when every line is.
 ///
-/// One reason, not a list: in practice these are cart-wide conditions — a
+/// Null means orderable, exactly as the String provider it replaces did: it is
+/// non-null precisely when some line's [CheckoutLine.blockedReason] is
+/// non-null, and `checkout.dart` gates Place order on that. It returns the
+/// line rather than a sentence because a provider has no locale; the screen
+/// words it with [cartBlockedLabel].
+///
+/// One line, not a list: in practice these are cart-wide conditions — a
 /// closed store, a cart split across two — and repeating the same sentence
 /// against every line would read as several faults rather than one.
-final checkoutBlockedReasonProvider = Provider.autoDispose<String?>((ref) {
+final checkoutBlockedLineProvider = Provider.autoDispose<CheckoutLine?>((ref) {
   final lines = ref.watch(checkoutLinesProvider).valueOrNull;
   if (lines == null) return null;
   for (final line in lines) {
-    if (line.blockedReason != null) return line.blockedReason;
+    if (line.blockedReason != null) return line;
   }
   return null;
 });
+
+/// Why [line] cannot be ordered, in the reader's language.
+///
+/// Worded from the repository's `availabilityCode`, never from its English
+/// `availabilityReason`. A code this build does not know, or none at all,
+/// gets the generic sentence rather than English.
+String cartBlockedLabel(AppLocalizations l10n, CheckoutLine line) {
+  switch (line.blockedCode) {
+    case cartBlockStoreClosed:
+      return l10n.cartBlockedStoreClosed;
+    case cartBlockMixedStores:
+      return l10n.cartBlockedMixedStores;
+    case cartBlockProductUnavailable:
+      return l10n.cartBlockedProductUnavailable;
+    case cartBlockInsufficientStock:
+      final stock = line.availableStock;
+      // Zero stock is filed as unavailable by the repository; this guards a
+      // row that says otherwise, so "only 0 left" is never printed.
+      if (stock == null || stock <= 0) {
+        return l10n.cartBlockedProductUnavailable;
+      }
+      // A count read as prose, in the locale's digits (see [localeCount]),
+      // and plural through `_countPhrase`.
+      return l10n.cartBlockedOnlyLeft(
+        stock,
+        _intFormatFor(l10n.deviceLanguage).format(stock),
+      );
+    default:
+      return l10n.cartBlockedGeneric;
+  }
+}
+
+/// What to tell the shopper when checkout comes back unsuccessful.
+///
+/// [code] is `MarketplaceOperationError.code`: either the repository's own
+/// (`checkout_queued`, `checkout_failed`, `single_checkout_failed`) or one the
+/// checkout RPCs return (20260912_add_order_delivery_fee.sql). Only the
+/// conditions a shopper can act on get their own sentence. Every other code,
+/// known or not, gets the generic failure, never the English `message`,
+/// which the caller logs instead.
+String checkoutFailureLabel(AppLocalizations l10n, String? code) {
+  switch (code) {
+    case 'checkout_queued':
+      return l10n.checkoutQueuedForRetry;
+    case 'store_closed':
+    case 'store_unavailable':
+      return l10n.cartBlockedStoreClosed;
+    case 'mixed_store_cart':
+      return l10n.cartBlockedMixedStores;
+    case 'product_removed_from_cart':
+    case 'product_missing':
+      return l10n.cartBlockedProductUnavailable;
+    case 'out_of_stock':
+      return l10n.checkoutFailedOutOfStock;
+    case 'price_changed':
+      return l10n.checkoutFailedPriceChanged;
+    case 'delivery_address_required':
+      return l10n.pleaseEnterYourDeliveryAddress;
+    case 'unauthorized':
+      return l10n.userNotAuthenticated;
+    default:
+      return l10n.failedToPlaceOrder;
+  }
+}

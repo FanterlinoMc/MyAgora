@@ -152,10 +152,10 @@ class CheckoutProductRow extends ConsumerWidget {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        // The repository's own sentence, not a paraphrase:
-                        // it is the same one `marketplace_checkout` would
-                        // reject the order with.
-                        line.blockedReason!,
+                        // The repository's verdict, in the reader's
+                        // language: the condition `marketplace_checkout`
+                        // would reject the order on.
+                        cartBlockedLabel(l10n, line),
                         style: ref
                             .localizedStyle(AgoraTokens.label115)
                             .copyWith(color: colorScheme.error),

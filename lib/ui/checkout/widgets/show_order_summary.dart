@@ -7,11 +7,12 @@
 //
 // WHAT THE TOTAL IS. Cash on delivery means the shopper hands over goods plus
 // carriage in one go, so Total is subtotal + delivery — the spec's own
-// 1,140 / 35 / 1,175. But `orders` has no delivery-fee column and
-// `marketplace_checkout` writes `total_price = SUM(price × quantity)`, so the
-// row the store and screen 2f will read holds the subtotal alone. That
-// discrepancy is disclosed in the footnote rather than smoothed over; it is
-// the shopper who is about to count out the notes.
+// 1,140 / 35 / 1,175. `marketplace_checkout` writes `total_price = SUM(price ×
+// quantity)`, the goods alone. A priced fee is sent too and recorded in
+// `orders.delivery_fee`, but an order placed unpriced, or against a database
+// without the fee migration, still records only the goods. That gap is
+// disclosed in the footnote rather than smoothed over; it is the shopper who
+// is about to count out the notes.
 //
 // 4c, the desktop checkout, draws its summary with [CheckoutTotals],
 // [CheckoutMoneyRow] and [CheckoutPlaceOrderButton] from this file at its own

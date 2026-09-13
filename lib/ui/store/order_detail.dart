@@ -10,12 +10,13 @@
 //     now comes from `AppLocalizations`, and the money and the reference stay
 //     in Western digits through `orderPriceNumerals`, as they do on 2f and 3c.
 //   · It printed the goods subtotal under the label "Total Amount" and added a
-//     hard-coded `deliveryFee = 0.0` above it. `orders` is gaining a real
-//     `delivery_fee` column; this page now reads it, shows the fee when one
-//     was recorded, and labels the figure "goods subtotal" — with a line
-//     saying so — when none was. A fee of zero is never invented, and a
-//     recorded zero (what a collection honestly costs) is not mistaken for an
-//     absent one. Same rule as `CheckoutMoney.deliveryFee` on screen 2e.
+//     hard-coded `deliveryFee = 0.0` above it. This page now reads
+//     `orders.delivery_fee`, shows the fee when one was recorded, and labels
+//     the figure "goods subtotal" — with a line saying so — when none was. A
+//     fee of zero is never invented. A recorded zero is read as "no fee
+//     recorded" too: the column is `NOT NULL DEFAULT 0`, so 0 cannot be told
+//     from never-priced, and `ShopperOrder.fromRow` (`_recordedAmount`) turns
+//     it into null. Same rule as `CheckoutMoney.deliveryFee` on screen 2e.
 //   · An order could never be fulfilled. The status ladder is here now, shared
 //     with 3c's queue through `components/order_fulfilment.dart`.
 //
