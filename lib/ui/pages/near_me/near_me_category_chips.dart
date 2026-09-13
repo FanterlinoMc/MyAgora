@@ -1,110 +1,164 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../Widgets/design_tokens.dart';
-import '../../../systems/providers.dart';
-import '../explore/category_theme.dart';
+import '../../../l10n/app_localizations.dart';
+import '../explore/components/ranked_formatting.dart';
 
-/// The category filter floating over the map (spec 1e: "chips 7×12 r999").
+/// The filter chips (spec 9b): **Nearest** first, active by default, then one
+/// chip per category the loaded shops actually list.
 ///
-/// Rounder and slightly taller than the Ranked tab's 6×12 r9 pills, because
-/// these sit on photography rather than on a page: a pill on a map has to
-/// hold its own shape against whatever is underneath it.
+/// There is deliberately no "Open now" chip, though the spec draws one.
+/// `working_hours` is the owner's free text, validated only for length, and
+/// the spec's own guardrail says nothing on this screen may say open or
+/// closed. A filter that kept every shop whose hours do not parse would be
+/// labelled "Open now" while listing shops that may be shut — a claim the
+/// data cannot support. (`discoverOpenNowFilterProvider` exists and is left
+/// unwired for the same reason.)
 ///
-/// They carry no counts. The spec puts counts on the *desktop* chips only —
-/// "because on desktop there is room for them" — and a count on a 424 frame
-/// costs a category off the end of the strip.
-///
-/// Selection is `selectedCategoryProvider`, shared with the Ranked tab, so
-/// the two never disagree about what the shopper is browsing.
+/// Selection is local to this screen — see `NearMeState.categoryFilter`.
+class NearMeFilterChips extends StatelessWidget {
+  final List<String> categories;
 
-/// The height of the strip at the user's current text scale.
-///
-/// Derived rather than fixed: at a large accessibility scale a 29px chip
-/// clips its own label, and the float layer above the map has to reserve the
-/// real height or the map's first pin sits under it.
-double nearMeChipsRowHeight(BuildContext context) {
-  final labelHeight = MediaQuery.textScalerOf(context).scale(12) * 1.35;
-  return math.max(
-    AgoraTokens.filterChipHeight,
-    labelHeight + _chipPadV * 2,
-  );
-}
+  /// The active category, or null for Nearest.
+  final String? selected;
+  final ValueChanged<String?> onSelected;
 
-/// Spec 1e: chips are 7×12 padding.
-const double _chipPadV = 7;
-const double _chipPadH = 12;
+  /// Per-category counts (desktop, "because on desktop there is room for
+  /// them"), keyed like [categories], plus [nearestCount]. Null on phone.
+  final Map<String, int>? counts;
+  final int? nearestCount;
 
-class NearMeCategoryChips extends ConsumerWidget {
-  const NearMeCategoryChips({super.key});
+  /// Wrap onto several lines (desktop rail) instead of scrolling sideways.
+  final bool wrap;
+
+  /// The start/end inset of the sideways strip, so the first chip lines up
+  /// with the page while the strip still scrolls edge to edge.
+  final double inset;
+
+  const NearMeFilterChips({
+    super.key,
+    required this.categories,
+    required this.selected,
+    required this.onSelected,
+    this.counts,
+    this.nearestCount,
+    this.wrap = false,
+    this.inset = 0,
+  });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final selected =
-        normalizeDiscoverCategory(ref.watch(selectedCategoryProvider));
-    final categories = discoverCategoryThemes;
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
 
-    return SizedBox(
-      height: nearMeChipsRowHeight(context),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.zero,
-        itemCount: categories.length,
-        separatorBuilder: (_, __) => const SizedBox(width: AgoraTokens.s10),
-        itemBuilder: (context, index) {
-          final category = categories[index];
-          final isSelected = selected == category.key;
+    final chips = <Widget>[
+      _Chip(
+        label: l10n.rankedSortNearest,
+        count: nearestCount,
+        isSelected: selected == null,
+        onTap: () => onSelected(null),
+      ),
+      for (final category in categories)
+        _Chip(
+          label: category,
+          count: counts?[category],
+          isSelected: selected != null &&
+              selected!.toLowerCase() == category.toLowerCase(),
+          onTap: () => onSelected(category),
+        ),
+    ];
 
-          return Material(
-            // A filled accent chip carries navy content, never white.
-            color: isSelected
-                ? AgoraTokens.accent
-                : colorScheme.surface.withOpacity(0.92),
-            shape: const StadiumBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () {
-                if (isSelected) return;
-                ref.read(selectedCategoryProvider.notifier).state =
-                    category.key;
-              },
-              child: Container(
-                decoration: ShapeDecoration(
-                  shape: StadiumBorder(
-                    side: BorderSide(
-                      color: isSelected
-                          ? AgoraTokens.accent
-                          : AgoraTokens.hairlineOn(context),
-                      width: AgoraTokens.hairlineWidth,
-                    ),
-                  ),
-                ),
-                padding: const EdgeInsetsDirectional.symmetric(
-                  horizontal: _chipPadH,
-                  vertical: _chipPadV,
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  category.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style:
-                      AgoraTokens.localized(context, AgoraTokens.label12)
-                          .copyWith(
-                    color: isSelected
-                        ? AgoraTokens.onAccent
-                        : colorScheme.onSurfaceVariant,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  ),
+    if (wrap) {
+      // Rows of 44-tall hit areas already carry their own vertical air, so
+      // the wrap adds none between runs.
+      return Wrap(spacing: 7, children: chips);
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsetsDirectional.symmetric(horizontal: inset),
+      child: Row(
+        children: <Widget>[
+          for (var i = 0; i < chips.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: 7),
+            chips[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  final String label;
+  final int? count;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _Chip({
+    required this.label,
+    required this.count,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ink =
+        isSelected ? AgoraTokens.onAccent : AgoraTokens.chipInkOn(context);
+    final style = AgoraTokens.localized(
+      context,
+      TextStyle(
+        fontSize: 12,
+        height: 1.3,
+        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+      ),
+    ).copyWith(color: ink);
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: isSelected ? null : onTap,
+        // The chip is drawn about 30 tall; the hit area is 44.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Center(
+            widthFactor: 1,
+            child: Container(
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 13,
+                vertical: 7,
+              ),
+              decoration: BoxDecoration(
+                // Spec 9b: active is an accent fill with navy content;
+                // inactive is transparent with a `.20` border.
+                color: isSelected ? AgoraTokens.accent : Colors.transparent,
+                borderRadius: BorderRadius.circular(AgoraTokens.r9),
+                border: Border.all(
+                  color: isSelected
+                      ? AgoraTokens.accent
+                      : AgoraTokens.ruleOn(context, 0.20),
                 ),
               ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(label, maxLines: 1, style: style),
+                  if (count != null) ...<Widget>[
+                    const SizedBox(width: 6),
+                    Text(
+                      latinInt(count!),
+                      maxLines: 1,
+                      style: AgoraTokens.numerals(style)
+                          .copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ],
+              ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }

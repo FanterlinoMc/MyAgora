@@ -1,24 +1,18 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../Widgets/design_tokens.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../explore/components/ranked_formatting.dart';
 import '../../explore/components/storefront.dart';
 import '../near_me_data.dart';
 import '../near_me_store_list.dart';
-import 'near_me_desktop_data.dart';
 
 /// What floats over the map on screen 4e: the control stack and the card for
 /// the selected store.
 
 /// "Map controls 40 r11, stacked gap 8".
 ///
-/// Zoom is only offered while there is a map to zoom — with no store on it the
-/// map area is 1e's absent-map message and a zoom button would do nothing.
-/// The location control stays either way: it is what turns distances on, and
-/// it works whether or not a single pin can be drawn.
+/// Zoom is only offered while there is a map to zoom. The location control
+/// stays either way: it is what turns distances on.
 class NearMeMapControls extends StatelessWidget {
   final bool hasMap;
   final bool isLocating;
@@ -57,7 +51,7 @@ class NearMeMapControls extends StatelessWidget {
           const SizedBox(height: AgoraTokens.mapControlGap),
         ],
         _MapControl(
-          tooltip: l10n.useCurrentLocation,
+          tooltip: l10n.nearMeV2UseMyLocation,
           onPressed: isLocating ? null : onUseCurrentLocation,
           accent: true,
           child: isLocating
@@ -97,13 +91,10 @@ class _MapControl extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: colorScheme.surface.withOpacity(0.96),
+        color: AgoraTokens.controlSurfaceOn(context),
         shape: RoundedRectangleBorder(
           borderRadius: radius,
-          side: BorderSide(
-            color: AgoraTokens.hairlineOn(context),
-            width: AgoraTokens.hairlineWidth,
-          ),
+          side: BorderSide(color: AgoraTokens.ruleOn(context, 0.18)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -131,66 +122,39 @@ class _MapControl extends StatelessWidget {
 
 /// "Floating card 330 w pad 16 r18 · buttons 38 h r10".
 ///
-/// The spec's "Coffee · 350 m · 4.6 score" is rendered from the same fields
-/// the rail shows, so card and row cannot disagree: the meta line is 1e's own
-/// ([nearMeMetaLine] — distance only with a location signal, the owner's
-/// hours verbatim), and the score is the store's rating over its review count
-/// rather than a bare "score" whose reviews the shopper cannot see.
-///
-/// "Directions" is a Google Maps link to the store's recorded coordinates and
-/// is omitted when it has none; "Open store" is the storefront route every
-/// other store surface uses.
+/// Distance-first, like the rail: the store's name, "{category} · {address}",
+/// the owner's hours as written, its distance when there is a location signal,
+/// then "Open store" and "Directions" (the latter only with coordinates). No
+/// rank plate and no score — the ranking lives on the Ranked tab.
 class NearMeFloatingCard extends StatelessWidget {
   final NearMeStore store;
-  final bool isLeader;
   final double width;
   final VoidCallback onClose;
 
   const NearMeFloatingCard({
     super.key,
     required this.store,
-    required this.isLeader,
     required this.width,
     required this.onClose,
   });
-
-  Future<void> _openDirections(Uri uri) async {
-    try {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (e) {
-      // A link that will not open leaves the card exactly as it was; there is
-      // nothing on this screen that depends on it having opened.
-      if (kDebugMode) debugPrint('near_me: directions link failed: $e');
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    final meta = nearMeMetaLine(context, l10n, store);
+    final meta = nearMeRowMeta(store);
     final directions = nearMeDirectionsUri(store);
-    final atFullStrength = ratingIsAtFullStrength(store.reviewCount);
-
-    final reviewLine = store.reviewCount == 0
-        ? l10n.noReviewsYet
-        : atFullStrength
-            ? l10n.rankedReviewCount(
-                store.reviewCount,
-                localeInt(context, store.reviewCount),
-              )
-            : '${l10n.rankedReviewCount(store.reviewCount, localeInt(context, store.reviewCount))} · ${l10n.rankedBuildingTrust}';
+    final distance = store.distanceKm;
+    const metaStyle =
+        TextStyle(fontSize: 12, fontWeight: FontWeight.w400, height: 1.4);
 
     return Container(
       width: width,
       padding: const EdgeInsets.all(AgoraTokens.s16),
       decoration: BoxDecoration(
-        color: colorScheme.surface,
+        color: AgoraTokens.raisedSurfaceOn(context),
         borderRadius: BorderRadius.circular(AgoraTokens.r18),
-        border: Border.all(
-          color: AgoraTokens.hairlineOn(context),
-          width: AgoraTokens.hairlineWidth,
-        ),
+        border: Border.all(color: AgoraTokens.ruleOn(context, 0.16)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -208,9 +172,9 @@ class NearMeFloatingCard extends StatelessWidget {
                       .copyWith(color: colorScheme.onSurface),
                 ),
               ),
-              if (store.rank != null) ...<Widget>[
-                const SizedBox(width: 6),
-                NearMeRankBadge(rank: store.rank!, isLeader: isLeader),
+              if (distance != null) ...<Widget>[
+                const SizedBox(width: 8),
+                NearMeDistance(km: distance),
               ],
               const SizedBox(width: 4),
               IconButton(
@@ -218,7 +182,7 @@ class NearMeFloatingCard extends StatelessWidget {
                 tooltip: l10n.close,
                 visualDensity: VisualDensity.compact,
                 iconSize: AgoraTokens.icon17,
-                color: colorScheme.onSurfaceVariant,
+                color: AgoraTokens.metaInkOn(context),
                 icon: const Icon(Icons.close_rounded),
               ),
             ],
@@ -229,34 +193,15 @@ class NearMeFloatingCard extends StatelessWidget {
               meta,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: AgoraTokens.localized(context, AgoraTokens.label115)
-                  .copyWith(color: colorScheme.onSurfaceVariant),
+              style: AgoraTokens.localized(context, metaStyle)
+                  .copyWith(color: AgoraTokens.metaInkOn(context)),
             ),
           ],
-          const SizedBox(height: AgoraTokens.s10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: <Widget>[
-              Text(
-                store.hasRating ? latinScore(store.averageRating) : '—',
-                maxLines: 1,
-                style: AgoraTokens.numerals(AgoraTokens.numeral19).copyWith(
-                  color: store.hasRating
-                      ? AgoraTokens.accentOn(context)
-                      : colorScheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  reviewLine,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AgoraTokens.localized(context, AgoraTokens.label115)
-                      .copyWith(color: colorScheme.onSurfaceVariant),
-                ),
-              ),
-            ],
+          const SizedBox(height: 2),
+          Text(
+            nearMeHoursLine(l10n, store),
+            style: AgoraTokens.localized(context, metaStyle)
+                .copyWith(color: AgoraTokens.metaInkOn(context)),
           ),
           const SizedBox(height: AgoraTokens.s14),
           Row(
@@ -276,7 +221,7 @@ class NearMeFloatingCard extends StatelessWidget {
                   child: _CardButton(
                     label: l10n.nearMeDirections,
                     filled: false,
-                    onPressed: () => _openDirections(directions),
+                    onPressed: () => openNearMeDirections(directions),
                   ),
                 ),
               ],
@@ -288,9 +233,8 @@ class NearMeFloatingCard extends StatelessWidget {
   }
 }
 
-/// "buttons 38 h r10". A minimum height, so a raised text scale grows the
-/// button instead of clipping its label; labels ellipsise rather than push
-/// the pair past the card.
+/// "buttons 38 h r10", with a 44 minimum so the tap floor holds; a raised
+/// text scale grows the button instead of clipping its label.
 class _CardButton extends StatelessWidget {
   final String label;
   final bool filled;
@@ -317,16 +261,13 @@ class _CardButton extends StatelessWidget {
         borderRadius: radius,
         side: filled
             ? BorderSide.none
-            : BorderSide(
-                color: AgoraTokens.hairlineOn(context),
-                width: AgoraTokens.hairlineWidth,
-              ),
+            : BorderSide(color: AgoraTokens.ruleOn(context, 0.26)),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onPressed,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+          constraints: const BoxConstraints(minHeight: nearMeHitTarget),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Center(
@@ -337,7 +278,9 @@ class _CardButton extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: AgoraTokens.localized(context, AgoraTokens.label13)
                     .copyWith(
-                  color: filled ? AgoraTokens.onAccent : colorScheme.onSurface,
+                  color: filled
+                      ? AgoraTokens.onAccent
+                      : AgoraTokens.accentOn(context),
                   fontWeight: FontWeight.w700,
                 ),
               ),

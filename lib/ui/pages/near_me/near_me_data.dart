@@ -1,19 +1,22 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../Models/store.dart';
 import '../../../helpers/change_notifiiers.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../../providers/delivery_fee.dart';
 import '../../../providers/realtime_ranking_providers.dart';
+import '../explore/components/ranked_formatting.dart';
 import '../explore/discover_providers.dart';
 
-/// The row model behind screen 1e — one store as the map and the sheet both
+/// The row model behind Near me — one store as the map and the list both
 /// need it.
 ///
-/// Neither of the two sources the screen draws on is sufficient alone.
-/// `rankingStreamProvider` knows a store's standing but only covers stores
-/// that have a ranking row; `browsingStoresProvider` covers every store but
-/// knows nothing about rank. This joins them, and [rank] is nullable because
-/// "this store has no rank" is a fact the screen has to be able to state.
+/// Neither source the screen draws on is sufficient alone.
+/// `rankingStreamProvider` covers only stores that have a ranking row;
+/// `browsingStoresProvider` covers every store. This joins them. Rank is no
+/// longer shown on the located screen (spec 9b: "the ranking lives on
+/// Ranked"); the join is kept because it is still the complete set of stores.
 class NearMeStore {
   final String id;
 
@@ -29,20 +32,12 @@ class NearMeStore {
   final String workingHours;
   final double? latitude;
   final double? longitude;
-  final double averageRating;
-  final int reviewCount;
-
-  /// The store's position on the live board, or null when it has no ranking
-  /// row. Null means the row and the pin both drop their rank element
-  /// entirely — there is no "#—".
-  final int? rank;
-  final int rankDelta;
 
   /// Straight-line distance from the shopper, or null.
   ///
-  /// Null is the ordinary case, not an error: it means the shopper has given
-  /// no location signal, or this store never recorded coordinates. Callers
-  /// drop the distance rather than printing a placeholder.
+  /// Null is the ordinary case, not an error: the shopper has given no
+  /// location signal, or this store never recorded coordinates. Callers drop
+  /// the distance rather than printing a placeholder.
   final double? distanceKm;
 
   const NearMeStore({
@@ -56,10 +51,6 @@ class NearMeStore {
     required this.workingHours,
     required this.latitude,
     required this.longitude,
-    required this.averageRating,
-    required this.reviewCount,
-    required this.rank,
-    required this.rankDelta,
     required this.distanceKm,
   });
 
@@ -73,35 +64,36 @@ class NearMeStore {
     return !(lat.abs() < 0.000001 && lng.abs() < 0.000001);
   }
 
-  /// True when the rating is something the store earned rather than a zero
-  /// standing in for "nobody has said anything yet".
-  bool get hasRating => reviewCount > 0 && averageRating > 0;
-
   /// The store's own opening-hours string, or null when it is blank.
   ///
-  /// Verbatim, deliberately. `working_hours` is free text validated only for a
-  /// minimum length, so the spec's "open until 23:00" cannot be derived from
-  /// it without asserting an opening state the data does not support. Screen
-  /// 2b made the same call for the same reason.
-  String? get hoursLabel {
-    final hours = workingHours.trim();
-    return hours.isEmpty ? null : hours;
+  /// Verbatim, deliberately. `working_hours` is free text validated only for
+  /// length, so nothing here may parse it into an opening state. Only
+  /// emptiness is judged; the non-empty string is returned untouched.
+  String? get hoursLabel =>
+      workingHours.trim().isEmpty ? null : workingHours;
+
+  /// Every category the store lists. The column is comma-separated; "All" is
+  /// a filter value, not a category, and is dropped.
+  List<String> get categories => (category ?? '')
+      .split(',')
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty && part != 'All')
+      .toList(growable: false);
+
+  /// The first category the store lists, or ''.
+  String get primaryCategory {
+    final all = categories;
+    return all.isEmpty ? '' : all.first;
   }
 
-  /// The store's own category label, trimmed to a single word-group. The
-  /// column is a comma-separated list, so only the first segment is reliable.
-  String get primaryCategory {
-    final raw = (category ?? '').trim();
-    if (raw.isEmpty) return '';
-    final first = raw.split(',').first.trim();
-    return first == 'All' ? '' : first;
-  }
+  /// The street address, trimmed, or ''.
+  String get streetAddress => (address ?? '').trim();
 
   /// The place a store is in, preferring the city over the street address.
   String get place {
     final town = (city ?? '').trim();
     if (town.isNotEmpty) return town;
-    return (address ?? '').trim();
+    return streetAddress;
   }
 }
 
@@ -132,10 +124,6 @@ NearMeStore _fromRanked(RankedStoreWithMovement store, DeliveryFeeNotifier d) {
     workingHours: store.workingHours ?? '',
     latitude: store.latitude,
     longitude: store.longitude,
-    averageRating: store.averageRating,
-    reviewCount: store.reviewCount,
-    rank: store.currentRank,
-    rankDelta: store.rankDelta,
     distanceKm: _distanceKm(store.latitude, store.longitude, d),
   );
 }
@@ -152,47 +140,42 @@ NearMeStore _fromStore(StoreModel store, DeliveryFeeNotifier d) {
     workingHours: store.workingHours,
     latitude: store.latitude,
     longitude: store.longitude,
-    averageRating: store.rating,
-    reviewCount: store.reviewCount,
-    // No ranking row reached this store, so it has no rank. Not zero, not
-    // "last" — absent.
-    rank: null,
-    rankDelta: 0,
     distanceKm: _distanceKm(store.latitude, store.longitude, d),
   );
 }
 
-/// Ranked stores in rank order, then everyone else.
-///
-/// The spec's sheet "lists stores by rank", and the unranked tail is ordered
-/// by distance where there is a location signal and by name where there is
-/// not — never by a rank they do not have.
-List<NearMeStore> _sorted(List<NearMeStore> stores) {
-  final ranked = <NearMeStore>[];
-  final unranked = <NearMeStore>[];
-  for (final store in stores) {
-    (store.rank == null ? unranked : ranked).add(store);
-  }
-
-  ranked.sort((a, b) => a.rank!.compareTo(b.rank!));
-  unranked.sort((a, b) {
-    final left = a.distanceKm;
-    final right = b.distanceKm;
-    if (left != null && right != null) return left.compareTo(right);
-    if (left != null) return -1;
-    if (right != null) return 1;
-    return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+/// Nearest first. Stores with no distance (no coordinates, or no location
+/// signal) follow, by name — they are listed, never dropped, and never given
+/// a place in the order they have not earned. The incoming index breaks ties
+/// so the order is stable between rebuilds.
+List<NearMeStore> sortNearMeByDistance(List<NearMeStore> stores) {
+  final indexed = <(int, NearMeStore)>[
+    for (var i = 0; i < stores.length; i++) (i, stores[i]),
+  ];
+  indexed.sort((a, b) {
+    final left = a.$2.distanceKm;
+    final right = b.$2.distanceKm;
+    if (left != null && right != null) {
+      final cmp = left.compareTo(right);
+      if (cmp != 0) return cmp;
+    } else if (left != null) {
+      return -1;
+    } else if (right != null) {
+      return 1;
+    } else {
+      final cmp = a.$2.name.toLowerCase().compareTo(b.$2.name.toLowerCase());
+      if (cmp != 0) return cmp;
+    }
+    return a.$1.compareTo(b.$1);
   });
-
-  return <NearMeStore>[...ranked, ...unranked];
+  return <NearMeStore>[for (final entry in indexed) entry.$2];
 }
 
-/// Every store in the selected category, carrying its rank where it has one.
+/// Every store, closest first once there is a location signal.
 ///
 /// The two sources are merged rather than chosen between, and either one
-/// failing still leaves a usable screen: with no ranking the sheet is an
-/// honest unranked list, and with no store table it is the board's stores.
-/// The screen only reports an error when it has nothing at all.
+/// failing still leaves a usable screen. The screen only reports an error
+/// when it has nothing at all.
 final nearMeStoresProvider =
     Provider.autoDispose.family<AsyncValue<List<NearMeStore>>, String>(
         (ref, category) {
@@ -221,41 +204,135 @@ final nearMeStoresProvider =
   }
   for (final map in browsing ?? const <Map<String, dynamic>>[]) {
     final store = StoreModel.fromMap(map);
-    // A store already carried by the board keeps the board's row: that is the
-    // one that knows its rank.
     if (store.id.isEmpty || byId.containsKey(store.id)) continue;
     byId[store.id] = _fromStore(store, delivery);
   }
 
-  return AsyncValue<List<NearMeStore>>.data(_sorted(byId.values.toList()));
+  return AsyncValue<List<NearMeStore>>.data(
+    sortNearMeByDistance(byId.values.toList()),
+  );
 });
 
-/// The stores matching the sheet's search box.
-///
-/// Matches the fields a shopper can see on the row — name, category, place —
-/// so a search that returns nothing is a search that genuinely found nothing.
+/// The stores whose name contains [query] (spec 9b: the header search looks
+/// for a shop by name within the nearby list, not the whole catalogue).
 List<NearMeStore> filterNearMeStores(List<NearMeStore> stores, String query) {
   final needle = query.trim().toLowerCase();
   if (needle.isEmpty) return stores;
-
-  return stores.where((store) {
-    return store.name.toLowerCase().contains(needle) ||
-        (store.category ?? '').toLowerCase().contains(needle) ||
-        (store.city ?? '').toLowerCase().contains(needle) ||
-        (store.address ?? '').toLowerCase().contains(needle);
-  }).toList(growable: false);
+  return stores
+      .where((store) => store.name.toLowerCase().contains(needle))
+      .toList(growable: false);
 }
 
-/// The store whose pin is drawn filled: the best-ranked store that can be put
-/// on the map at all.
-///
-/// Null when nothing here is both ranked and mapped, in which case every pin
-/// is an outline and the screen makes no claim about a leader.
-NearMeStore? nearMeLeader(List<NearMeStore> stores) {
-  NearMeStore? leader;
+/// The stores listing [category], or all of them for null ("Nearest").
+List<NearMeStore> filterNearMeByCategory(
+  List<NearMeStore> stores,
+  String? category,
+) {
+  if (category == null) return stores;
+  final wanted = category.toLowerCase();
+  return stores
+      .where((store) =>
+          store.categories.any((value) => value.toLowerCase() == wanted))
+      .toList(growable: false);
+}
+
+/// The categories the shops in [stores] actually list, in the order they
+/// first appear (so the nearest shop's category leads), de-duplicated without
+/// regard to case. Spec 9b: chips are "built from the shops actually present".
+List<String> nearMeCategoriesPresent(List<NearMeStore> stores) {
+  final seen = <String>{};
+  final out = <String>[];
   for (final store in stores) {
-    if (store.rank == null || !store.hasPosition) continue;
-    if (leader == null || store.rank! < leader.rank!) leader = store;
+    for (final value in store.categories) {
+      if (seen.add(value.toLowerCase())) out.add(value);
+    }
   }
-  return leader;
+  return out;
 }
+
+/// The closest mapped store, or null without a location signal.
+NearMeStore? nearMeNearest(List<NearMeStore> stores) {
+  NearMeStore? nearest;
+  for (final store in stores) {
+    final distance = store.distanceKm;
+    if (distance == null || !store.hasPosition) continue;
+    if (nearest == null || distance < nearest.distanceKm!) nearest = store;
+  }
+  return nearest;
+}
+
+/// A Google Maps directions link to the store's own recorded coordinates, or
+/// null when it has none. No origin is sent: Google resolves "from here" on
+/// the shopper's side, so this screen never claims to know where they are.
+Uri? nearMeDirectionsUri(NearMeStore store) {
+  if (!store.hasPosition) return null;
+  return Uri.https('www.google.com', '/maps/dir/', <String, String>{
+    'api': '1',
+    'destination': '${store.latitude},${store.longitude}',
+  });
+}
+
+/// A distance as the spec writes it: under 1000 m in whole metres, otherwise
+/// kilometres to one decimal. No "approx.", no rounding to a friendlier
+/// number. Western digits in both languages (they render in
+/// `AgoraTokens.numerals`).
+class NearMeDistanceParts {
+  final String number;
+  final String unit;
+
+  /// The distance with its unit spelled out, for screen readers.
+  final String spoken;
+
+  const NearMeDistanceParts(this.number, this.unit, this.spoken);
+
+  factory NearMeDistanceParts.of(AppLocalizations l10n, double km) {
+    final metres = (km * 1000).round();
+    if (metres < 1000) {
+      final number = '$metres';
+      return NearMeDistanceParts(
+        number,
+        l10n.nearMeV2UnitMetres,
+        l10n.nearMeV2MetresSpoken(number),
+      );
+    }
+    final number = km.toStringAsFixed(1);
+    return NearMeDistanceParts(
+      number,
+      l10n.nearMeV2UnitKilometres,
+      l10n.nearMeV2KilometresSpoken(number),
+    );
+  }
+}
+
+/// "{category} · {street address}", with absent parts simply missing.
+String nearMeRowMeta(NearMeStore store) => <String>[
+      if (store.primaryCategory.isNotEmpty) store.primaryCategory,
+      if (store.streetAddress.isNotEmpty) store.streetAddress,
+    ].join(' · ');
+
+/// "Hours as written: {working_hours}" with the owner's string untouched, or
+/// "No hours given".
+String nearMeHoursLine(AppLocalizations l10n, NearMeStore store) {
+  final hours = store.hoursLabel;
+  return hours == null
+      ? l10n.nearMeV2NoHours
+      : l10n.nearMeV2HoursAsWritten(hours);
+}
+
+/// Where the shopper's location resolved to, for the header — or null.
+///
+/// `DeliveryFeeNotifier` already reverse-geocodes a device fix through
+/// `address_geocoder.dart` and keeps the line (a typed address keeps the
+/// shopper's own words). It is null whenever the lookup failed, which on web
+/// is always until the Geocoding API is enabled (CLAUDE.md) — and then the
+/// header shows the count alone. Asking again from here would double the
+/// request and could disagree with what checkout shows.
+String? nearMeAreaLabel(DeliveryFeeNotifier delivery) {
+  final line = delivery.customerAddressAr?.trim() ?? '';
+  return line.isEmpty ? null : line;
+}
+
+/// Spec 9b's header count, "{n} shops". A count in prose follows the locale's
+/// digits, as `nearMeStoreCount` always has.
+String nearMeShopCount(BuildContext context, AppLocalizations l10n, int n) =>
+    l10n.nearMeV2ShopCount(n, localeInt(context, n));

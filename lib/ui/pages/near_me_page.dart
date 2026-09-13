@@ -1,27 +1,21 @@
-// DIRECTION CONTRACT — Near me (spec 1e), the app's third tab
+// DIRECTION CONTRACT — Near me (specs 9b located · 8f no location)
 //
-// THESIS: The rank rides on the pin. Proximity and standing are one reading,
-//   not two, so the map is the page and the leader's pin is the only filled
-//   one — the strongest shop nearby is findable without reading a list.
-// OWN-WORLD: Accent #4FB8F0 from AgoraTokens on a float layer inset 16;
-//   hairline outlines, no shadows, radius off the 9/11/13/16/18 scale. The
-//   pins are painted from the same tokens the sheet's rank badges use, so the
-//   map and the list are visibly one surface.
-// STORY: The shopper opens the tab, sees where the good shops are before
-//   reading a single name, taps the filled pin because it is obviously the
-//   leader, and gets its distance and its opening hours without leaving the
-//   map.
-// FIRST VIEWPORT (424 × 764): search and category chips floating at the top,
-//   a band of live map, then the sheet at ~42% showing the leader and its
-//   nearest challengers. Dragging the sheet up turns the screen into the
-//   ranked list — which is also what the shopper gets if the map tiles never
-//   draw.
-// HONESTY: Distance exists only where the shopper has given a location
-//   signal, so it is absent by default rather than estimated, and the sheet
-//   says so and offers the real control. Opening hours are the owner's own
-//   free-text string, verbatim: `working_hours` is validated only for length,
-//   so "open until 23:00" would be a claim the data cannot support. An
-//   unranked store gets no rank badge and no numbered pin, only a dot.
+// THESIS: Getting there. Which shop, how far, how do I go. Distance is the
+//   organising fact; the ranking lives on the Ranked tab. The only rank left
+//   on this screen is the no-location fallback, labelled as a substitute.
+// TWO DESIGNS: the screen assumes neither a location nor a map. Without a
+//   location (8f) it renders a permission card and a ranked "meanwhile" list —
+//   never 9b with blank distances. With one (9b) it renders a header naming
+//   where the fix resolved to, a collapsible 150px map band of plain dots, the
+//   filter chips, and shops by distance.
+// HONESTY: Distance only from a real location signal, never estimated.
+//   Opening hours verbatim ("Hours as written: …"), never parsed into open or
+//   closed — which is also why there is no "Open now" chip. No ETA anywhere.
+//   The area name is the reverse-geocoded line the location store already
+//   holds; with none (always, on web, until the Geocoding API is enabled) the
+//   header states the count alone.
+// DESKTOP (≥ 900): screen 4e's composition — rail and map — with the same
+//   rules; see `near_me/web/near_me_desktop_layout.dart`.
 
 import 'dart:async';
 
@@ -31,20 +25,43 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../Widgets/design_tokens.dart';
+import '../../Widgets/state_builders.dart';
 import '../../helpers/change_notifiiers.dart';
 import '../../helpers/error_mapper.dart';
 import '../../l10n/app_localizations.dart';
+import '../../providers/delivery_fee.dart';
 import '../../providers/realtime_ranking_providers.dart';
-import '../../Widgets/state_builders.dart';
-import 'explore/components/ranked_formatting.dart';
 import 'explore/components/storefront.dart';
 import 'explore/discover_providers.dart';
 import 'near_me/near_me_category_chips.dart';
 import 'near_me/near_me_controller.dart';
 import 'near_me/near_me_data.dart';
-import 'near_me/near_me_rank_pin.dart';
+import 'near_me/near_me_no_location.dart';
+import 'near_me/near_me_pin.dart';
 import 'near_me/near_me_store_list.dart';
 import 'near_me/web/near_me_desktop_layout.dart';
+
+/// Where the `GoogleMap` is mounted this frame. A change of slot is a change
+/// of parent for the platform view, so the old controller must not be driven.
+enum _MapSlot { none, band, full, desktop }
+
+const TextStyle _titleLocated = TextStyle(
+  fontSize: 23,
+  fontWeight: FontWeight.w900,
+  height: 1.1,
+  letterSpacing: -0.8,
+);
+const TextStyle _titleNoLocation = TextStyle(
+  fontSize: 24,
+  fontWeight: FontWeight.w900,
+  height: 1.12,
+  letterSpacing: -0.9,
+);
+const TextStyle _sub = TextStyle(
+  fontSize: 12,
+  fontWeight: FontWeight.w400,
+  height: 1.4,
+);
 
 class NearMePage extends ConsumerStatefulWidget {
   const NearMePage({super.key});
@@ -55,13 +72,12 @@ class NearMePage extends ConsumerStatefulWidget {
 
 class _NearMePageState extends ConsumerState<NearMePage>
     with AutomaticKeepAliveClientMixin {
-  /// The sheet's resting height, as a fraction of the page.
-  ///
-  /// At 424×764 this leaves roughly 300px of live map above it — enough for a
-  /// cluster of pins to read as a place rather than as a row of markers.
-  static const double _sheetInitial = 0.42;
-  static const double _sheetMin = 0.30;
-  static const double _sheetMax = 0.94;
+  /// Spec 9b: "Map band … Height 150".
+  static const double _bandHeight = 150;
+
+  /// How long a mounted map may take to report itself before the band says
+  /// "Map unavailable". The list never waits on it.
+  static const Duration _mapPatience = Duration(seconds: 10);
 
   GoogleMapController? _mapController;
 
@@ -78,21 +94,25 @@ class _NearMePageState extends ConsumerState<NearMePage>
   late final TextEditingController _searchController;
   Timer? _searchDebounce;
 
-  /// The camera is placed once, and never again after the shopper has moved
-  /// it themselves.
+  /// The camera is placed once per mounted map, and never again after the
+  /// shopper has moved it themselves.
   bool _cameraPlaced = false;
   bool _cameraScheduled = false;
 
-  /// Which composition the last frame used — 1e below
-  /// `AgoraTokens.webBreakpoint`, 4e at or above it — or null before the
-  /// first frame. The map widget changes parent when this flips, so the
-  /// platform view is rebuilt and the old controller must not be driven.
-  bool? _wasDesktop;
+  _MapSlot? _mapSlot;
+  Timer? _mapWait;
+  bool _mapTimedOut = false;
+
+  /// A location failure is only worded once this screen has asked — the
+  /// store's issue may otherwise be checkout's.
+  bool _askedForLocation = false;
 
   @override
   void initState() {
     super.initState();
-    _searchController = TextEditingController();
+    _searchController = TextEditingController(
+      text: ref.read(nearMeProvider).searchQuery,
+    );
     _searchController.addListener(() {
       _searchDebounce?.cancel();
       _searchDebounce = Timer(const Duration(milliseconds: 300), () {
@@ -107,8 +127,8 @@ class _NearMePageState extends ConsumerState<NearMePage>
     super.didChangeDependencies();
     final brightness = Theme.of(context).brightness;
     if (_pinBrightness != null && _pinBrightness != brightness) {
-      // Pins carry theme colours baked into a bitmap, so a theme flip has to
-      // repaint them rather than leave last night's pins on this morning's map.
+      // Each pin's ring is the page colour baked into a bitmap, so a theme
+      // flip repaints them.
       _pins.clear();
     }
     _pinBrightness = brightness;
@@ -118,6 +138,7 @@ class _NearMePageState extends ConsumerState<NearMePage>
   void dispose() {
     _mapDisposed = true;
     _mapController = null;
+    _mapWait?.cancel();
     _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
@@ -152,10 +173,11 @@ class _NearMePageState extends ConsumerState<NearMePage>
   /// Asks the app's one location owner for a fix.
   ///
   /// `DeliveryFeeNotifier` is where the rest of the app reads the shopper's
-  /// coordinates from, so filling it here lights up distances on the Ranked
-  /// board and the store profile too — rather than this screen keeping a
-  /// private location nobody else can see.
+  /// coordinates from — checkout included — so filling it here lights up
+  /// distances on the Ranked board and the store profile too, rather than
+  /// this screen keeping a private location nobody else can see.
   Future<void> _useCurrentLocation() async {
+    setState(() => _askedForLocation = true);
     final delivery = ref.read(deliveryFeeNotifierProvider);
     final located = await delivery.getCurrentLocation(
       languageCode: Localizations.localeOf(context).languageCode,
@@ -169,6 +191,12 @@ class _NearMePageState extends ConsumerState<NearMePage>
             14,
           ),
         ));
+  }
+
+  /// The location chooser behind the header's area, on native: type an
+  /// address, or take the device's fix again.
+  void _chooseLocation() {
+    showNearMeAddressSheet(context, onUseLocation: _useCurrentLocation);
   }
 
   /// Places the camera once, on the first frame that has something to look at.
@@ -196,7 +224,7 @@ class _NearMePageState extends ConsumerState<NearMePage>
 
       // With no location signal the camera frames the stores themselves —
       // never an invented position. One far outlier is not allowed to set the
-      // zoom for everyone, so a span this wide falls back to the leader.
+      // zoom for everyone, so a span this wide falls back to one store.
       var minLat = mapped.first.latitude!;
       var maxLat = minLat;
       var minLng = mapped.first.longitude!;
@@ -208,7 +236,7 @@ class _NearMePageState extends ConsumerState<NearMePage>
         maxLng = maxLng > store.longitude! ? maxLng : store.longitude!;
       }
 
-      final anchor = nearMeLeader(mapped) ?? mapped.first;
+      final anchor = nearMeNearest(mapped) ?? mapped.first;
       final spread = (maxLat - minLat).abs() > 1.5 ||
           (maxLng - minLng).abs() > 1.5 ||
           ((maxLat - minLat).abs() < 0.0005 &&
@@ -254,15 +282,54 @@ class _NearMePageState extends ConsumerState<NearMePage>
     });
   }
 
+  /// Records where the map is mounted this frame, and on a change releases
+  /// the controller and restarts the wait for the new view.
+  ///
+  /// The band, the full-height view and the desktop map are three different
+  /// parents, so Flutter builds each a new platform view and `onMapCreated`
+  /// hands over a new controller. Until then the old one must not be driven,
+  /// and the camera may place itself again. Fields only, no `setState`: this
+  /// runs during layout.
+  void _noteMapSlot(_MapSlot slot) {
+    final was = _mapSlot;
+    _mapSlot = slot;
+    if (was == slot) return;
+    _mapController = null;
+    _mapDisposed = true;
+    _cameraPlaced = false;
+    _mapTimedOut = false;
+    _mapWait?.cancel();
+    _mapWait = null;
+    if (slot == _MapSlot.none) return;
+    _mapWait = Timer(_mapPatience, () {
+      if (!mounted || _mapController != null) return;
+      setState(() => _mapTimedOut = true);
+    });
+  }
+
+  /// Only the failures of a request this screen made, and only the location
+  /// ones — a typed address reports in its own sheet.
+  String? _locationIssue(AppLocalizations l10n, DeliveryLocationIssue? issue) {
+    if (!_askedForLocation) return null;
+    return switch (issue) {
+      DeliveryLocationIssue.locationDenied ||
+      DeliveryLocationIssue.locationServicesOff ||
+      DeliveryLocationIssue.locationFailed =>
+        nearMeLocationIssueText(l10n, issue),
+      _ => null,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
 
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    final category = ref.watch(selectedDiscoverCategoryProvider);
     final state = ref.watch(nearMeProvider);
-    final storesAsync = ref.watch(nearMeStoresProvider(category));
+    // Every store, not the Ranked tab's category: this screen's chips narrow
+    // the shops it has, and `selectedCategoryProvider` belongs to the board.
+    final storesAsync = ref.watch(nearMeStoresProvider('All'));
     final delivery = ref.watch(deliveryFeeNotifierProvider);
     final hasLocationSignal =
         delivery.customerLat != 0 && delivery.customerLng != 0;
@@ -271,66 +338,93 @@ class _NearMePageState extends ConsumerState<NearMePage>
         : null;
 
     final all = storesAsync.value ?? const <NearMeStore>[];
-    final visible = filterNearMeStores(all, state.searchQuery);
-    final leader = nearMeLeader(visible);
-    final mapped =
-        visible.where((store) => store.hasPosition).toList(growable: false);
+    final loading = storesAsync.isLoading && all.isEmpty;
+    final categories = nearMeCategoriesPresent(all);
+    final activeCategory = _presentCategory(categories, state.categoryFilter);
 
-    // The map widget is unmounted whenever nothing can be placed on it — a
-    // search that matches only stores without coordinates is enough. Letting
-    // the controller outlive its platform view is how the plugin ends up being
-    // driven after disposal, so the reference goes when the widget does and
-    // the camera re-places itself if the map comes back.
-    if (mapped.isEmpty && _mapController != null) {
-      _mapController = null;
-      _mapDisposed = true;
-      _cameraPlaced = false;
-    }
+    // Search and chips exist only on the located screen.
+    final searched =
+        hasLocationSignal ? filterNearMeStores(all, state.searchQuery) : all;
+    final listed = hasLocationSignal
+        ? filterNearMeByCategory(searched, activeCategory)
+        : all;
+    final mapped =
+        listed.where((store) => store.hasPosition).toList(growable: false);
+    final selectedId = mapped.any((s) => s.id == state.selectedStoreId)
+        ? state.selectedStoreId
+        : null;
+    final primaryId = selectedId ?? nearMeNearest(mapped)?.id;
 
     _placeCamera(mapped, user);
 
-    final Widget mapLayer = mapped.isEmpty
-        ? _MapAbsent(
-            message: storesAsync.isLoading && all.isEmpty
-                ? null
-                : l10n.nearMeNoMappedStores,
-          )
-        : _buildMap(mapped, leader, user);
-
-    void onTapStore(NearMeStore store) {
-      ref.read(nearMeProvider.notifier).selectStore(store.id);
-      _flyTo(store);
-    }
+    final issue = _locationIssue(l10n, delivery.issue);
+    final area = hasLocationSignal ? nearMeAreaLabel(delivery) : null;
+    final VoidCallback? onTypeAddress = nearMeCanTypeAddress
+        ? () => showNearMeAddressSheet(context)
+        : null;
+    final VoidCallback? onAreaTap =
+        area != null && nearMeCanTypeAddress ? _chooseLocation : null;
 
     void onRetry() {
-      ref.invalidate(rankingStreamProvider(category));
-      ref.invalidate(browsingStoresProvider(category));
+      ref.invalidate(rankingStreamProvider('All'));
+      ref.invalidate(browsingStoresProvider('All'));
     }
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
-      // Screen 4e is this page at desktop width: the same state, the same
-      // map, a different composition. Decided on the constraints this page is
-      // actually given rather than on the window, and at the shared 900
-      // breakpoint. Everything in the `Stack` below is 1e, reached unchanged
-      // below 900.
+      // Decided on the constraints this page is actually given, at the shared
+      // 900 breakpoint.
       body: LayoutBuilder(
         builder: (context, constraints) {
           final desktop = constraints.maxWidth >= AgoraTokens.webBreakpoint;
-          _noteComposition(desktop);
+          // The shells keep this tab mounted once visited and pause it while
+          // hidden (TickerMode). A paused Near me holds no map: a hidden
+          // Google Map kept fetching tiles behind the other tabs, which on a
+          // budget phone is felt everywhere. Returning builds the map again.
+          final active = TickerMode.of(context);
+          final slot = (mapped.isEmpty || !active)
+              ? _MapSlot.none
+              : desktop
+                  ? _MapSlot.desktop
+                  : (!hasLocationSignal || state.mapCollapsed)
+                      ? _MapSlot.none
+                      : state.fullMap
+                          ? _MapSlot.full
+                          : _MapSlot.band;
+          _noteMapSlot(slot);
+
+          Widget mapArea({required bool interactive}) => _buildMapArea(
+                mapped: mapped,
+                primaryId: primaryId,
+                user: user,
+                loading: loading,
+                interactive: interactive,
+                slot: slot,
+              );
 
           if (desktop) {
             return NearMeDesktopLayout(
-              mapLayer: mapLayer,
+              mapLayer: mapArea(interactive: true),
               hasMap: mapped.isNotEmpty,
               searchController: _searchController,
               storesAsync: storesAsync,
-              stores: visible,
-              selectedStoreId: state.selectedStoreId,
-              leaderStoreId: leader?.id,
+              stores: listed,
+              searchedStores: searched,
+              categories: categories,
+              activeCategory: activeCategory,
+              onSelectCategory: (category) =>
+                  ref.read(nearMeProvider.notifier).setCategory(category),
+              selectedStoreId: selectedId,
               hasLocationSignal: hasLocationSignal,
               isLocating: delivery.isLoading,
-              onTapStore: onTapStore,
+              area: area,
+              onAreaTap: onAreaTap,
+              locationIssue: issue,
+              onTypeAddress: onTypeAddress,
+              onTapStore: (store) {
+                ref.read(nearMeProvider.notifier).selectStore(store.id);
+                _flyTo(store);
+              },
               onClearSelection: () =>
                   ref.read(nearMeProvider.notifier).selectStore(null),
               onUseCurrentLocation: _useCurrentLocation,
@@ -344,15 +438,66 @@ class _NearMePageState extends ConsumerState<NearMePage>
             );
           }
 
-          return _buildMobile(
-            mapLayer: mapLayer,
-            storesAsync: storesAsync,
-            visible: visible,
+          if (!hasLocationSignal) {
+            return _buildNoLocation(
+              isLocating: delivery.isLoading,
+              issue: issue,
+              onTypeAddress: onTypeAddress,
+            );
+          }
+
+          final header = _LocatedHeader(
+            count: loading ? null : listed.length,
+            area: area,
+            onAreaTap: onAreaTap,
+            searchOpen: state.searchOpen,
+            onToggleSearch: _toggleSearch,
+          );
+
+          if (slot == _MapSlot.full) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                header,
+                if (state.searchOpen)
+                  _SearchField(
+                    controller: _searchController,
+                    onClose: () => _toggleSearch(false),
+                  ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      AgoraTokens.mobilePageInset,
+                      14,
+                      AgoraTokens.mobilePageInset,
+                      AgoraTokens.mobilePageInset,
+                    ),
+                    child: _MapFrame(
+                      height: null,
+                      map: mapArea(interactive: true),
+                      endPill: _MapPill(
+                        icon: Icons.close_fullscreen_rounded,
+                        label: l10n.nearMeV2BackToList,
+                        onTap: () =>
+                            ref.read(nearMeProvider.notifier).setFullMap(false),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          }
+
+          return _buildLocated(
+            header: header,
             state: state,
-            leader: leader,
-            hasLocationSignal: hasLocationSignal,
-            isLocating: delivery.isLoading,
-            onTapStore: onTapStore,
+            storesAsync: storesAsync,
+            listed: listed,
+            mapped: mapped,
+            categories: categories,
+            activeCategory: activeCategory,
+            selectedId: selectedId,
+            mapArea: state.mapCollapsed ? null : mapArea(interactive: false),
             onRetry: onRetry,
           );
         },
@@ -360,81 +505,245 @@ class _NearMePageState extends ConsumerState<NearMePage>
     );
   }
 
-  /// Records which composition this frame uses, and on a flip releases the
-  /// map controller.
-  ///
-  /// The `GoogleMap` changes parent between the two compositions, so Flutter
-  /// builds it a new platform view and `onMapCreated` hands over a new
-  /// controller. Until then the old one must not be driven, and the camera
-  /// is allowed to place itself again so the new view frames the stores
-  /// rather than sitting wherever `initialCameraPosition` put it. Fields only,
-  /// no `setState`: this runs during layout, and `onMapCreated` rebuilds.
-  void _noteComposition(bool desktop) {
-    final was = _wasDesktop;
-    _wasDesktop = desktop;
-    if (was == null || was == desktop) return;
-    _mapController = null;
-    _mapDisposed = true;
-    _cameraPlaced = false;
+  void _toggleSearch(bool open) {
+    if (!open) _searchController.clear();
+    ref.read(nearMeProvider.notifier).setSearchOpen(open);
   }
 
-  /// Screen 1e, exactly as it shipped: the map is the page and the ranked
-  /// list is a sheet over it.
-  Widget _buildMobile({
-    required Widget mapLayer,
-    required AsyncValue<List<NearMeStore>> storesAsync,
-    required List<NearMeStore> visible,
-    required NearMeState state,
-    required NearMeStore? leader,
-    required bool hasLocationSignal,
+  /// The chip in force, spelled as the shops spell it — or null (Nearest)
+  /// when the remembered category is no longer present.
+  static String? _presentCategory(List<String> categories, String? wanted) {
+    if (wanted == null) return null;
+    final key = wanted.toLowerCase();
+    for (final category in categories) {
+      if (category.toLowerCase() == key) return category;
+    }
+    return null;
+  }
+
+  /// Spec 8f: title, permission card, and the ranked "meanwhile" list.
+  Widget _buildNoLocation({
     required bool isLocating,
-    required ValueChanged<NearMeStore> onTapStore,
-    required VoidCallback onRetry,
+    required String? issue,
+    required VoidCallback? onTypeAddress,
   }) {
-    return Stack(
-      children: <Widget>[
-        Positioned.fill(child: mapLayer),
-        _FloatLayer(
-          searchController: _searchController,
-          onUseCurrentLocation: _useCurrentLocation,
-          isLocating: isLocating,
-        ),
-        // Filled rather than left to the Stack's loose constraints: the
-        // sheet sizes itself as a fraction of the height it is given, and a
-        // loose box would hand it the wrong one.
-        Positioned.fill(
-          child: _Sheet(
-            storesAsync: storesAsync,
-            stores: visible,
-            selectedStoreId: state.selectedStoreId,
-            leaderStoreId: leader?.id,
-            hasLocationSignal: hasLocationSignal,
-            hasLeader: leader != null,
-            initialSize: _sheetInitial,
-            minSize: _sheetMin,
-            maxSize: _sheetMax,
-            onTapStore: onTapStore,
-            onUseCurrentLocation: _useCurrentLocation,
-            onRetry: onRetry,
+    final l10n = AppLocalizations.of(context)!;
+    final padding = MediaQuery.paddingOf(context);
+
+    return CustomScrollView(
+      slivers: <Widget>[
+        SliverPadding(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            AgoraTokens.mobilePageInset,
+            padding.top + AgoraTokens.s18,
+            AgoraTokens.mobilePageInset,
+            0,
           ),
+          sliver: SliverToBoxAdapter(
+            child: Semantics(
+              header: true,
+              child: Text(
+                l10n.navNearMe,
+                style: AgoraTokens.localized(context, _titleNoLocation)
+                    .copyWith(color: Theme.of(context).colorScheme.onSurface),
+              ),
+            ),
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AgoraTokens.mobilePageInset,
+            AgoraTokens.s18,
+            AgoraTokens.mobilePageInset,
+            0,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: NearMePermissionCard(
+              onUseLocation: _useCurrentLocation,
+              isLocating: isLocating,
+              onTypeAddress: onTypeAddress,
+              issue: issue,
+            ),
+          ),
+        ),
+        SliverPadding(
+          padding: EdgeInsetsDirectional.fromSTEB(
+            AgoraTokens.mobilePageInset,
+            22,
+            AgoraTokens.mobilePageInset,
+            padding.bottom + AgoraTokens.s18,
+          ),
+          sliver: const SliverToBoxAdapter(child: NearMeRankedFallback()),
         ),
       ],
     );
   }
 
-  Widget _buildMap(
-    List<NearMeStore> mapped,
-    NearMeStore? leader,
-    LatLng? user,
-  ) {
+  /// Spec 9b: header, map band, chips, shops by distance — one scrollable, so
+  /// a raised text scale on a short screen scrolls instead of overflowing.
+  Widget _buildLocated({
+    required Widget header,
+    required NearMeState state,
+    required AsyncValue<List<NearMeStore>> storesAsync,
+    required List<NearMeStore> listed,
+    required List<NearMeStore> mapped,
+    required List<String> categories,
+    required String? activeCategory,
+    required String? selectedId,
+    required Widget? mapArea,
+    required VoidCallback onRetry,
+  }) {
+    final l10n = AppLocalizations.of(context)!;
+    final notifier = ref.read(nearMeProvider.notifier);
+    final bottom = MediaQuery.paddingOf(context).bottom;
+
+    return CustomScrollView(
+      slivers: <Widget>[
+        SliverToBoxAdapter(child: header),
+        if (state.searchOpen)
+          SliverToBoxAdapter(
+            child: _SearchField(
+              controller: _searchController,
+              onClose: () => _toggleSearch(false),
+            ),
+          ),
+        SliverPadding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AgoraTokens.mobilePageInset,
+            14,
+            AgoraTokens.mobilePageInset,
+            0,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: mapArea == null
+                ? _ShowMapButton(onTap: () => notifier.setMapCollapsed(false))
+                : _MapFrame(
+                    height: _bandHeight,
+                    map: mapArea,
+                    startPill: _MapPill(
+                      icon: Icons.expand_less_rounded,
+                      label: l10n.nearMeV2HideMap,
+                      onTap: () => notifier.setMapCollapsed(true),
+                    ),
+                    endPill: mapped.isEmpty
+                        ? null
+                        : _MapPill(
+                            icon: Icons.open_in_full_rounded,
+                            label: l10n.nearMeV2FullMap,
+                            onTap: () => notifier.setFullMap(true),
+                          ),
+                  ),
+          ),
+        ),
+        if (categories.isNotEmpty)
+          SliverPadding(
+            // Spec 14 above the chips; the chips' 44 hit area supplies 7 of it.
+            padding: const EdgeInsets.only(top: 7),
+            sliver: SliverToBoxAdapter(
+              child: NearMeFilterChips(
+                categories: categories,
+                selected: activeCategory,
+                onSelected: notifier.setCategory,
+                inset: AgoraTokens.mobilePageInset,
+              ),
+            ),
+          ),
+        if (listed.isNotEmpty)
+          NearMeShopSliver(
+            stores: listed,
+            selectedStoreId: selectedId,
+            onTapStore: (store) => openStorefront(context, store.profileId),
+          )
+        else
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AgoraTokens.mobilePageInset,
+                vertical: AgoraTokens.s26,
+              ),
+              child: storesAsync.isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : storesAsync.error != null
+                      ? ErrorRetryWidget(
+                          message: ErrorMapper.mapFirebaseException(
+                            storesAsync.error!,
+                          ),
+                          onRetry: onRetry,
+                        )
+                      : Text(
+                          state.searchQuery.trim().isNotEmpty
+                              ? l10n.nearMeV2NoNameMatch
+                              : l10n.rankedBoardEmptyBody,
+                          textAlign: TextAlign.center,
+                          style: AgoraTokens.localized(
+                            context,
+                            AgoraTokens.body135,
+                          ).copyWith(color: AgoraTokens.metaInkOn(context)),
+                        ),
+            ),
+          ),
+        SliverToBoxAdapter(
+          child: SizedBox(height: bottom + AgoraTokens.s18),
+        ),
+      ],
+    );
+  }
+
+  /// The map, or the placeholder that holds its place.
+  ///
+  /// The placeholder sits over the map until the platform view reports
+  /// itself, and says "Map unavailable" if it never does — the band keeps its
+  /// geometry and the list below is unaffected. `google_maps_flutter` reports
+  /// no tile failures, so a map that is created but draws no tiles (Android
+  /// without `MAPS_API_KEY`) cannot be detected here.
+  ///
+  /// Decorative to a screen reader: the list is the content.
+  Widget _buildMapArea({
+    required List<NearMeStore> mapped,
+    required String? primaryId,
+    required LatLng? user,
+    required bool loading,
+    required bool interactive,
+    required _MapSlot slot,
+  }) {
+    final l10n = AppLocalizations.of(context)!;
+    final String? caption = mapped.isEmpty
+        ? (loading ? null : l10n.nearMeNoMappedStores)
+        : (_mapTimedOut ? l10n.nearMeV2MapUnavailable : null);
+
+    return ExcludeSemantics(
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          if (mapped.isNotEmpty && slot != _MapSlot.none)
+            _buildMap(
+              mapped: mapped,
+              primaryId: primaryId,
+              user: user,
+              interactive: interactive,
+              slot: slot,
+            ),
+          if (mapped.isEmpty || slot == _MapSlot.none || _mapController == null)
+            _MapPlaceholder(caption: caption),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMap({
+    required List<NearMeStore> mapped,
+    required String? primaryId,
+    required LatLng? user,
+    required bool interactive,
+    required _MapSlot slot,
+  }) {
     final brightness = Theme.of(context).brightness;
     final markers = <Marker>{};
     final missing = <NearMePinSpec>[];
 
     for (final store in mapped) {
       final spec = NearMePinSpec(
-        rank: store.rank,
-        isLeader: store.id == leader?.id,
+        primary: store.id == primaryId,
         brightness: brightness,
       );
 
@@ -446,7 +755,7 @@ class _NearMePageState extends ConsumerState<NearMePage>
           markerId: MarkerId(store.id),
           position: LatLng(store.latitude!, store.longitude!),
           icon: icon ?? BitmapDescriptor.defaultMarker,
-          anchor: nearMePinAnchor(spec),
+          anchor: nearMePinAnchor,
           infoWindow: InfoWindow(title: store.name),
           onTap: () => ref.read(nearMeProvider.notifier).selectStore(store.id),
         ),
@@ -456,23 +765,30 @@ class _NearMePageState extends ConsumerState<NearMePage>
     if (missing.isNotEmpty) _schedulePins(missing);
 
     return GoogleMap(
-      key: const PageStorageKey<String>('near-me-google-map'),
+      key: ValueKey<String>('near-me-google-map-${slot.name}'),
       initialCameraPosition: CameraPosition(
-        target: user ??
-            LatLng(mapped.first.latitude!, mapped.first.longitude!),
+        target: user ?? LatLng(mapped.first.latitude!, mapped.first.longitude!),
         zoom: 13,
       ),
       myLocationEnabled: user != null,
       myLocationButtonEnabled: false,
       zoomControlsEnabled: false,
       mapToolbarEnabled: false,
+      // The band is a preview inside a scrolling page: it does not take the
+      // page's drags. "Full map" is where the map is handled.
+      scrollGesturesEnabled: interactive,
+      zoomGesturesEnabled: interactive,
+      rotateGesturesEnabled: interactive,
+      tiltGesturesEnabled: interactive,
       markers: markers,
       onMapCreated: (controller) {
         if (!mounted) return;
+        _mapWait?.cancel();
         // A rebuild, not a bare assignment: the camera placement waits for
         // this controller and only retries on the next frame.
         setState(() {
           _mapDisposed = false;
+          _mapTimedOut = false;
           _mapController = controller;
         });
       },
@@ -485,485 +801,442 @@ class _NearMePageState extends ConsumerState<NearMePage>
   bool get wantKeepAlive => true;
 }
 
-/// The map's stand-in when nothing here can be put on it.
-///
-/// Not a grey box: it says which of the two things is true — still loading, or
-/// this category's stores have never recorded coordinates — and the sheet
-/// below it still carries the full ranked list.
-class _MapAbsent extends StatelessWidget {
-  final String? message;
+/// Spec 9b header: "Near me", then "{n} shops · from {area}" in muted ink,
+/// and the 38×38 search button with a 44×44 hit area.
+class _LocatedHeader extends StatelessWidget {
+  /// Null while the first load is in flight — never "0 shops" by accident.
+  final int? count;
+  final String? area;
+  final VoidCallback? onAreaTap;
+  final bool searchOpen;
+  final ValueChanged<bool> onToggleSearch;
 
-  const _MapAbsent({required this.message});
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return ColoredBox(
-      color: colorScheme.surfaceContainerHighest.withOpacity(0.35),
-      child: Center(
-        child: message == null
-            ? const CircularProgressIndicator()
-            : Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AgoraTokens.s26,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Icon(
-                      Icons.map_outlined,
-                      size: AgoraTokens.icon24,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(height: AgoraTokens.s10),
-                    Text(
-                      message!,
-                      textAlign: TextAlign.center,
-                      style: AgoraTokens.localized(
-                        context,
-                        AgoraTokens.body135,
-                      ).copyWith(color: colorScheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-      ),
-    );
-  }
-}
-
-/// Search and categories, floating over the map at the spec's inset of 16.
-class _FloatLayer extends StatelessWidget {
-  final TextEditingController searchController;
-  final VoidCallback onUseCurrentLocation;
-  final bool isLocating;
-
-  const _FloatLayer({
-    required this.searchController,
-    required this.onUseCurrentLocation,
-    required this.isLocating,
+  const _LocatedHeader({
+    required this.count,
+    required this.area,
+    required this.onAreaTap,
+    required this.searchOpen,
+    required this.onToggleSearch,
   });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
+    final top = MediaQuery.paddingOf(context).top;
 
-    return PositionedDirectional(
-      top: MediaQuery.paddingOf(context).top + AgoraTokens.s16,
-      start: AgoraTokens.s16,
-      end: AgoraTokens.s16,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          // Spec 1e: search bar 46 h r14.
-          Container(
-            height: AgoraTokens.searchFieldFloating,
-            decoration: BoxDecoration(
-              color: colorScheme.surface.withOpacity(0.96),
-              borderRadius: BorderRadius.circular(AgoraTokens.r14),
-              border: Border.all(
-                color: AgoraTokens.hairlineOn(context),
-                width: AgoraTokens.hairlineWidth,
-              ),
-            ),
-            child: Row(
-              children: <Widget>[
-                const SizedBox(width: 12),
-                Icon(
-                  Icons.search_rounded,
-                  size: AgoraTokens.icon19,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: searchController,
-                    textAlignVertical: TextAlignVertical.center,
-                    cursorColor: AgoraTokens.accentOn(context),
-                    style: AgoraTokens.localized(
-                      context,
-                      AgoraTokens.body135,
-                    ).copyWith(color: colorScheme.onSurface),
-                    decoration: InputDecoration(
-                      isCollapsed: true,
-                      border: InputBorder.none,
-                      hintText: l10n.nearMeSearchHint,
-                      hintStyle: AgoraTokens.localized(
-                        context,
-                        AgoraTokens.body135,
-                      ).copyWith(color: colorScheme.onSurfaceVariant),
-                    ),
-                  ),
-                ),
-                // The one control that can turn distances on, kept inside the
-                // bar so the map itself carries no floating furniture.
-                IconButton(
-                  onPressed: isLocating ? null : onUseCurrentLocation,
-                  tooltip: l10n.useCurrentLocation,
-                  iconSize: AgoraTokens.icon19,
-                  visualDensity: VisualDensity.compact,
-                  icon: isLocating
-                      ? SizedBox(
-                          width: AgoraTokens.icon17,
-                          height: AgoraTokens.icon17,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AgoraTokens.accentOn(context),
-                          ),
-                        )
-                      : Icon(
-                          Icons.my_location_rounded,
-                          color: AgoraTokens.accentOn(context),
-                        ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AgoraTokens.s10),
-          const NearMeCategoryChips(),
-        ],
-      ),
-    );
-  }
-}
+    final subParts = <String>[
+      if (count != null) nearMeShopCount(context, l10n, count!),
+      if (area != null) l10n.nearMeV2FromArea(area!),
+    ];
+    final subStyle = AgoraTokens.localized(context, _sub)
+        .copyWith(color: AgoraTokens.metaInkOn(context));
 
-/// The ranked sheet (spec 1e: r22 top, handle 40×4).
-class _Sheet extends StatelessWidget {
-  final AsyncValue<List<NearMeStore>> storesAsync;
-  final List<NearMeStore> stores;
-  final String? selectedStoreId;
-  final String? leaderStoreId;
-  final bool hasLocationSignal;
-  final bool hasLeader;
-  final double initialSize;
-  final double minSize;
-  final double maxSize;
-  final ValueChanged<NearMeStore> onTapStore;
-  final VoidCallback onUseCurrentLocation;
-  final VoidCallback onRetry;
-
-  const _Sheet({
-    required this.storesAsync,
-    required this.stores,
-    required this.selectedStoreId,
-    required this.leaderStoreId,
-    required this.hasLocationSignal,
-    required this.hasLeader,
-    required this.initialSize,
-    required this.minSize,
-    required this.maxSize,
-    required this.onTapStore,
-    required this.onUseCurrentLocation,
-    required this.onRetry,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return DraggableScrollableSheet(
-      initialChildSize: initialSize,
-      minChildSize: minSize,
-      maxChildSize: maxSize,
-      builder: (context, controller) {
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            color: colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(AgoraTokens.sheetTopRadius),
-            ),
-            border: Border(
-              top: BorderSide(
-                color: AgoraTokens.hairlineOn(context),
-                width: AgoraTokens.hairlineWidth,
-              ),
-            ),
-          ),
-          child: ClipRRect(
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(AgoraTokens.sheetTopRadius),
-            ),
-            // One scrollable for the whole sheet, so a drag anywhere on it —
-            // the handle included — moves the sheet.
-            child: CustomScrollView(
-              controller: controller,
-              // Always scrollable, even when the rows do not fill the sheet.
-              // Without this the default physics refuse a drag whenever the
-              // content fits — which with two nearby stores, or an empty or
-              // failed load, would freeze the sheet at its resting height and
-              // take the ranked full-height view away exactly when it is the
-              // only thing left.
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: <Widget>[
-                SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
+    Widget? sub;
+    if (subParts.isNotEmpty) {
+      final text = Text(
+        subParts.join(' · '),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: subStyle,
+      );
+      sub = onAreaTap == null
+          ? Padding(padding: const EdgeInsets.only(top: 6), child: text)
+          : Semantics(
+              button: true,
+              hint: l10n.nearMeV2ChangeLocation,
+              child: InkWell(
+                onTap: onAreaTap,
+                borderRadius: BorderRadius.circular(AgoraTokens.r9),
+                child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(minHeight: nearMeHitTarget),
+                  child: Row(
                     children: <Widget>[
-                      const _Handle(),
-                      _SheetHeader(
-                        count: stores.length,
-                        hasLocationSignal: hasLocationSignal,
-                        hasLeader: hasLeader,
-                        onUseCurrentLocation: onUseCurrentLocation,
+                      Flexible(child: text),
+                      Icon(
+                        Icons.expand_more_rounded,
+                        size: 16,
+                        color: AgoraTokens.metaInkOn(context),
                       ),
-                      _SelectedActions(store: _selected()),
                     ],
                   ),
                 ),
-                ..._bodySlivers(context),
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height:
-                        MediaQuery.paddingOf(context).bottom + AgoraTokens.s18,
+              ),
+            );
+    }
+
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        top + AgoraTokens.s18,
+        // The search button's hit area overhangs its drawn box by 3 on the
+        // start side only, so its drawn edge still sits on the page inset.
+        AgoraTokens.mobilePageInset,
+        0,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Semantics(
+                  header: true,
+                  child: Text(
+                    l10n.navNearMe,
+                    style: AgoraTokens.localized(context, _titleLocated)
+                        .copyWith(color: colorScheme.onSurface),
                   ),
                 ),
+                if (sub != null) sub,
               ],
             ),
           ),
-        );
-      },
-    );
-  }
-
-  NearMeStore? _selected() {
-    if (selectedStoreId == null) return null;
-    for (final store in stores) {
-      if (store.id == selectedStoreId) return store;
-    }
-    return null;
-  }
-
-  List<Widget> _bodySlivers(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-
-    if (stores.isNotEmpty) {
-      return <Widget>[
-        NearMeStoreSliver(
-          stores: stores,
-          selectedStoreId: selectedStoreId,
-          leaderStoreId: leaderStoreId,
-          onTapStore: onTapStore,
-        ),
-      ];
-    }
-
-    final error = storesAsync.error;
-
-    return <Widget>[
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AgoraTokens.mobilePageInset,
-            vertical: AgoraTokens.s18,
-          ),
-          child: storesAsync.isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : error != null
-                  ? ErrorRetryWidget(
-                      message: ErrorMapper.mapFirebaseException(error),
-                      onRetry: onRetry,
-                    )
-                  : Text(
-                      l10n.rankedBoardEmptyBody,
-                      textAlign: TextAlign.center,
-                      style:
-                          AgoraTokens.localized(context, AgoraTokens.body135)
-                              .copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+          const SizedBox(width: 12),
+          Tooltip(
+            message:
+                searchOpen ? l10n.nearMeV2CloseSearch : l10n.nearMeV2SearchShops,
+            child: Semantics(
+              button: true,
+              label: searchOpen
+                  ? l10n.nearMeV2CloseSearch
+                  : l10n.nearMeV2SearchShops,
+              excludeSemantics: true,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onToggleSearch(!searchOpen),
+                child: SizedBox(
+                  width: nearMeHitTarget,
+                  height: nearMeHitTarget,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: AgoraTokens.controlSurfaceOn(context),
+                        borderRadius: BorderRadius.circular(AgoraTokens.r11),
+                        border: Border.all(
+                          color: AgoraTokens.ruleOn(context, 0.18),
+                        ),
+                      ),
+                      child: Icon(
+                        searchOpen
+                            ? Icons.close_rounded
+                            : Icons.search_outlined,
+                        size: 19,
+                        color: AgoraTokens.accentOn(context),
                       ),
                     ),
-        ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
-    ];
+    );
   }
 }
 
-/// Spec 1e: handle 40×4.
-class _Handle extends StatelessWidget {
-  const _Handle();
+/// The header search, opened by the search button: shop names within the
+/// nearby list.
+class _SearchField extends StatelessWidget {
+  final TextEditingController controller;
+  final VoidCallback onClose;
+
+  const _SearchField({required this.controller, required this.onClose});
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final style = AgoraTokens.localized(context, AgoraTokens.body135);
+
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AgoraTokens.s10),
-      child: Center(
-        child: Container(
-          width: AgoraTokens.sheetHandleWidth,
-          height: AgoraTokens.bar4,
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(
-                  0.35,
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.mobilePageInset,
+        14,
+        AgoraTokens.mobilePageInset,
+        0,
+      ),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: nearMeHitTarget),
+        padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: AgoraTokens.controlSurfaceOn(context),
+          borderRadius: BorderRadius.circular(AgoraTokens.r12),
+          border: Border.all(color: AgoraTokens.ruleOn(context, 0.20)),
+        ),
+        child: Row(
+          children: <Widget>[
+            Icon(
+              Icons.search_outlined,
+              size: AgoraTokens.icon17,
+              color: AgoraTokens.metaInkOn(context),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: controller,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                cursorColor: AgoraTokens.accentOn(context),
+                style: style.copyWith(color: colorScheme.onSurface),
+                decoration: InputDecoration(
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                  hintText: l10n.nearMeV2SearchHint,
+                  hintStyle:
+                      style.copyWith(color: AgoraTokens.metaInkOn(context)),
                 ),
-            borderRadius: BorderRadius.circular(AgoraTokens.bar4 / 2),
-          ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _SheetHeader extends StatelessWidget {
-  final int count;
-  final bool hasLocationSignal;
-  final bool hasLeader;
-  final VoidCallback onUseCurrentLocation;
+/// Radius 16, a `.16` border, clipped — the band at 150, or the full-height
+/// view when [height] is null. Pills sit inset 10 from the bottom corners.
+class _MapFrame extends StatelessWidget {
+  final double? height;
+  final Widget map;
+  final Widget? startPill;
+  final Widget? endPill;
 
-  const _SheetHeader({
-    required this.count,
-    required this.hasLocationSignal,
-    required this.hasLeader,
-    required this.onUseCurrentLocation,
+  const _MapFrame({
+    required this.height,
+    required this.map,
+    this.startPill,
+    this.endPill,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(16);
+
+    // The pill's 44 hit area overhangs its ~29 drawn box by about 7.5 above
+    // and below, so its box is placed 7.5 lower to keep the drawn inset at 10.
+    const double pillBottom = 10 - 7.5;
+
+    return Container(
+      height: height,
+      foregroundDecoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(color: AgoraTokens.ruleOn(context, 0.16)),
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            map,
+            if (startPill != null)
+              PositionedDirectional(
+                start: 10,
+                bottom: pillBottom,
+                child: startPill!,
+              ),
+            if (endPill != null)
+              PositionedDirectional(
+                end: 10,
+                bottom: pillBottom,
+                child: endPill!,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Full map" pill (spec 9b): padding 7×11, radius 9, the page colour at .8,
+/// a `.22` border, a 15px accent icon and a 700 11/1 label.
+class _MapPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _MapPill({
+    required this.icon,
+    required this.label,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final l10n = AppLocalizations.of(context)!;
-    final isArabic = AgoraTokens.isArabic(context);
 
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AgoraTokens.mobilePageInset,
-        0,
-        AgoraTokens.mobilePageInset,
-        AgoraTokens.s10,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  isArabic
-                      ? l10n.nearMeSheetEyebrow
-                      : l10n.nearMeSheetEyebrow.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AgoraTokens.localized(context, AgoraTokens.eyebrow11)
-                      .copyWith(color: colorScheme.onSurfaceVariant),
-                ),
-              ),
-              const SizedBox(width: AgoraTokens.s10),
-              // Flexible, not bare: at a large text scale the count is the
-              // one box in this row that could push past 320.
-              Flexible(
-                child: Text(
-                  l10n.nearMeStoreCount(count, localeInt(context, count)),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AgoraTokens.localized(context, AgoraTokens.label12)
-                      .copyWith(color: colorScheme.onSurfaceVariant),
-                ),
-              ),
-            ],
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: nearMeHitTarget,
+            minWidth: nearMeHitTarget,
           ),
-          const SizedBox(height: 4),
-          if (!hasLocationSignal)
-            // The absence of distance is stated, and the control that fixes it
-            // is right there — rather than a distance being guessed.
-            Row(
-              children: <Widget>[
-                Flexible(
-                  child: Text(
-                    l10n.nearMeNoDistances,
+          child: Center(
+            widthFactor: 1,
+            child: Container(
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 11,
+                vertical: 7,
+              ),
+              decoration: BoxDecoration(
+                color: colorScheme.surface.withOpacity(0.8),
+                borderRadius: BorderRadius.circular(AgoraTokens.r9),
+                border: Border.all(color: AgoraTokens.ruleOn(context, 0.22)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(icon, size: 15, color: AgoraTokens.accentOn(context)),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        AgoraTokens.localized(context, AgoraTokens.footnote115)
-                            .copyWith(color: colorScheme.onSurfaceVariant),
+                    style: AgoraTokens.localized(
+                      context,
+                      const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        height: 1,
+                      ),
+                    ).copyWith(color: colorScheme.onSurface),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: GestureDetector(
-                    onTap: onUseCurrentLocation,
-                    child: Text(
-                      l10n.useCurrentLocation,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style:
-                          AgoraTokens.localized(context, AgoraTokens.label115)
-                              .copyWith(color: AgoraTokens.accentOn(context)),
-                    ),
-                  ),
-                ),
-              ],
-            )
-          else if (hasLeader)
-            Text(
-              l10n.nearMeLeaderLegend,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AgoraTokens.localized(context, AgoraTokens.footnote115)
-                  .copyWith(color: colorScheme.onSurfaceVariant),
+                ],
+              ),
             ),
-        ],
+          ),
+        ),
       ),
     );
   }
 }
 
-/// What a selected store can do, as one bar at the top of the sheet rather
-/// than a control on every row — 320px of row has no space for a button, and
-/// a per-row action would push the name out.
-class _SelectedActions extends StatelessWidget {
-  final NearMeStore? store;
+/// The folded band: one 44-tall control that brings the map back.
+class _ShowMapButton extends StatelessWidget {
+  final VoidCallback onTap;
 
-  const _SelectedActions({required this.store});
+  const _ShowMapButton({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final selected = store;
-    if (selected == null) return const SizedBox.shrink();
-
-    final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
+    final accent = AgoraTokens.accentOn(context);
+    final radius = BorderRadius.circular(16);
 
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        AgoraTokens.mobilePageInset,
-        0,
-        AgoraTokens.mobilePageInset,
-        AgoraTokens.s10,
+    return Material(
+      color: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: AgoraTokens.ruleOn(context, 0.16)),
       ),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Text(
-              selected.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AgoraTokens.localized(context, AgoraTokens.title14)
-                  .copyWith(color: colorScheme.onSurface),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: nearMeHitTarget),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Icon(Icons.map_outlined, size: 17, color: accent),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    l10n.nearMeV2ShowMap,
+                    style: AgoraTokens.localized(context, AgoraTokens.label125)
+                        .copyWith(color: accent),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: AgoraTokens.s10),
-          Flexible(
-            child: TextButton(
-              onPressed: selected.profileId.isEmpty
-                  ? null
-                  : () => openStorefront(context, selected.profileId),
-              style: TextButton.styleFrom(
-                foregroundColor: AgoraTokens.accentOn(context),
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-              ),
-              child: Text(
-                l10n.storeProfile,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AgoraTokens.localized(context, AgoraTokens.label125),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
+}
+
+/// The band's stand-in: the spec's placeholder pattern — 135° stripes over
+/// `placeholder-fill` — with an uppercase caption, or nothing while loading.
+class _MapPlaceholder extends StatelessWidget {
+  final String? caption;
+
+  const _MapPlaceholder({required this.caption});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isArabic = AgoraTokens.isArabic(context);
+
+    return ColoredBox(
+      color: AgoraTokens.placeholderFillOn(context),
+      child: CustomPaint(
+        painter: _StripePainter(colorScheme.onSurface.withOpacity(0.05)),
+        child: caption == null
+            ? const SizedBox.expand()
+            : Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
+                    isArabic ? caption! : caption!.toUpperCase(),
+                    textAlign: TextAlign.center,
+                    style: AgoraTokens.localized(
+                      context,
+                      const TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w500,
+                        height: 1.4,
+                        letterSpacing: 0.57, // .06em
+                        // No monospace family: none is bundled, and one
+                        // would override Alexandria on the Arabic caption.
+                      ),
+                    ).copyWith(color: colorScheme.onSurface.withOpacity(0.42)),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class _StripePainter extends CustomPainter {
+  final Color color;
+
+  const _StripePainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      // Stroke width is measured across the line, so the 8px band is 8.
+      ..strokeWidth = 8
+      ..style = PaintingStyle.stroke;
+    // Stripes 8 wide on a 16 period, measured across the 135° diagonal.
+    const double step = 16 * 1.4142;
+    for (double x = -size.height; x < size.width; x += step) {
+      canvas.drawLine(
+        Offset(x, size.height),
+        Offset(x + size.height, 0),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StripePainter oldDelegate) => oldDelegate.color != color;
 }

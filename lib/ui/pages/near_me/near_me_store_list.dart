@@ -1,49 +1,87 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../Widgets/design_tokens.dart';
 import '../../../l10n/app_localizations.dart';
-import '../explore/components/ranked_formatting.dart';
 import '../explore/components/storefront.dart';
 import 'near_me_data.dart';
 
-/// The sheet under the map (spec 1e): stores by rank, each with its distance
-/// and its opening hours.
+/// The located list (spec 9b): shops by distance, each with the owner's hours
+/// verbatim, its distance, and a "Go" hand-off to the device's maps app.
 ///
-/// Rows carry no fixed height. The 52px thumbnail is the only fixed box; the
-/// text beside it lives in an `Expanded` and the trailing score in a box that
-/// grows with the text scale, so the row cannot overflow at 424 or at 320 —
-/// it gets taller, or it ellipsises.
+/// No row carries a fixed height. The thumbnail is the only fixed box; the
+/// text lives in an `Expanded` and wraps rather than clipping, and the
+/// trailing distance scales down inside a width that grows with the text
+/// scale — so a raised system text size makes rows taller, never clipped.
 
-/// The rows, as a sliver.
-///
-/// A sliver rather than a `ListView` so the sheet's handle and header can sit
-/// in the *same* scrollable as the rows. `DraggableScrollableSheet` only
-/// follows drags that reach the scrollable it handed its controller to, so a
-/// handle in a separate box above the list would be an affordance that does
-/// nothing when you pull it.
-class NearMeStoreSliver extends StatelessWidget {
+/// Spec 9b type. Inline rather than tokens: these are the screen's own sizes
+/// and nothing else in the app shares them.
+const TextStyle _name = TextStyle(
+  fontSize: 15,
+  fontWeight: FontWeight.w600,
+  height: 1.25,
+);
+const TextStyle _meta = TextStyle(
+  fontSize: 12,
+  fontWeight: FontWeight.w400,
+  height: 1.4,
+);
+const TextStyle _distanceNumber = TextStyle(
+  fontSize: 20,
+  fontWeight: FontWeight.w900,
+  height: 1,
+  letterSpacing: -0.7,
+);
+const TextStyle _distanceUnit = TextStyle(
+  fontSize: 11,
+  fontWeight: FontWeight.w700,
+  height: 1,
+);
+const TextStyle _goLabel = TextStyle(
+  fontSize: 11.5,
+  fontWeight: FontWeight.w600,
+  height: 1,
+);
+
+/// The accessibility floor for a tap target. `AgoraTokens.minTarget` is 38,
+/// so the spec's 44 is written out.
+const double nearMeHitTarget = 44;
+
+/// The text scale, clamped to what a fixed-width box should grow by.
+double nearMeTextScale(BuildContext context) => math.min(
+      1.6,
+      math.max(1.0, MediaQuery.textScalerOf(context).scale(14) / 14),
+    );
+
+/// Opens directions in the device's maps app. A link that will not open
+/// leaves the screen exactly as it was.
+Future<void> openNearMeDirections(Uri uri) async {
+  try {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (e) {
+    if (kDebugMode) debugPrint('near_me: directions link failed: $e');
+  }
+}
+
+/// The rows, as a sliver, with a `.10` rule between rows and none after the
+/// last.
+class NearMeShopSliver extends StatelessWidget {
   final List<NearMeStore> stores;
   final String? selectedStoreId;
-
-  /// The store whose pin is filled. Its row wears the same filled rank badge,
-  /// so the sheet and the map are visibly talking about the same shop.
-  final String? leaderStoreId;
   final ValueChanged<NearMeStore> onTapStore;
 
-  const NearMeStoreSliver({
+  const NearMeShopSliver({
     super.key,
     required this.stores,
     required this.selectedStoreId,
-    required this.leaderStoreId,
     required this.onTapStore,
   });
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-
     return SliverList(
       delegate: SliverChildBuilderDelegate(
         (context, index) {
@@ -51,22 +89,22 @@ class NearMeStoreSliver extends StatelessWidget {
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              // The rule belongs to the row below it rather than to a
-              // separator builder, because a sliver list has none.
               if (index > 0)
                 Divider(
-                  height: AgoraTokens.hairlineWidth,
-                  thickness: AgoraTokens.hairlineWidth,
-                  color: AgoraTokens.hairlineOn(context),
+                  height: 1,
+                  thickness: 1,
+                  color: AgoraTokens.ruleOn(context, 0.10),
                   indent: AgoraTokens.mobilePageInset,
                   endIndent: AgoraTokens.mobilePageInset,
                 ),
-              NearMeStoreRow(
+              NearMeShopRow(
                 store: store,
-                l10n: l10n,
                 isSelected: store.id == selectedStoreId,
-                isLeader: store.id == leaderStoreId,
                 onTap: () => onTapStore(store),
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: AgoraTokens.mobilePageInset,
+                  vertical: 16,
+                ),
               ),
             ],
           );
@@ -77,88 +115,115 @@ class NearMeStoreSliver extends StatelessWidget {
   }
 }
 
-class NearMeStoreRow extends StatelessWidget {
+/// One shop (spec 9b): thumb 60 r14 · name · "{category} · {address}" ·
+/// "Hours as written: …" · distance and "Go" at the end.
+///
+/// The row opens the store; "Go" is its only secondary action.
+class NearMeShopRow extends StatelessWidget {
   final NearMeStore store;
-  final AppLocalizations l10n;
   final bool isSelected;
-  final bool isLeader;
   final VoidCallback onTap;
+  final EdgeInsetsGeometry padding;
+  final double thumbSize;
 
-  const NearMeStoreRow({
+  const NearMeShopRow({
     super.key,
     required this.store,
-    required this.l10n,
     required this.isSelected,
-    required this.isLeader,
     required this.onTap,
+    required this.padding,
+    this.thumbSize = 60,
   });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-
-    // The trailing score is the row's only fixed-width text box, so it is the
-    // only thing that can crowd the name out. It grows with the user's text
-    // scale instead of clipping — at 320 as at 424.
-    final double scale = math.min(
-      1.6,
-      math.max(1.0, MediaQuery.textScalerOf(context).scale(14) / 14),
-    );
+    final l10n = AppLocalizations.of(context)!;
+    final meta = nearMeRowMeta(store);
+    final distance = store.distanceKm;
+    final directions = nearMeDirectionsUri(store);
+    final scale = nearMeTextScale(context);
 
     return Material(
       // Selection is a tint, not a ring: a border would change the row's
-      // height and shuffle every row below it each time the shopper taps a pin.
+      // height and shuffle every row below it each time a pin is tapped.
       color: isSelected
-          ? AgoraTokens.accent.withOpacity(0.12)
+          ? AgoraTokens.accent.withOpacity(0.08)
           : Colors.transparent,
       child: InkWell(
-        onTap: onTap,
+        onTap: store.profileId.isEmpty ? null : onTap,
         child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            AgoraTokens.mobilePageInset,
-            AgoraTokens.listRowPadSheet,
-            AgoraTokens.mobilePageInset,
-            AgoraTokens.listRowPadSheet,
-          ),
+          padding: padding,
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               ClipRRect(
                 borderRadius: BorderRadius.circular(AgoraTokens.r14),
-                child: SizedBox(
-                  width: AgoraTokens.logoTile52,
-                  height: AgoraTokens.logoTile52,
-                  child: StorefrontFrontage(
-                    imageUrl: store.photoUrl,
-                    category: store.category,
-                    iconSize: AgoraTokens.icon21,
+                child: ColoredBox(
+                  color: AgoraTokens.placeholderFillOn(context),
+                  child: SizedBox(
+                    width: thumbSize,
+                    height: thumbSize,
+                    child: StorefrontFrontage(
+                      imageUrl: store.photoUrl,
+                      category: store.category,
+                      iconSize: AgoraTokens.icon22,
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Expanded(
-                child: _Details(
-                  store: store,
-                  isLeader: isLeader,
-                  l10n: l10n,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Text(
+                      store.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AgoraTokens.localized(context, _name)
+                          .copyWith(color: colorScheme.onSurface),
+                    ),
+                    if (meta.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 5),
+                      Text(
+                        meta,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AgoraTokens.localized(context, _meta)
+                            .copyWith(color: AgoraTokens.metaInkOn(context)),
+                      ),
+                    ],
+                    const SizedBox(height: 2),
+                    // Never truncated: the owner's words are shown whole, so
+                    // "10–9, closed Fridays" cannot lose its second half.
+                    Text(
+                      nearMeHoursLine(l10n, store),
+                      style: AgoraTokens.localized(context, _meta)
+                          .copyWith(color: AgoraTokens.metaInkOn(context)),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: AgoraTokens.s10),
-              SizedBox(
-                width: 54 * scale,
-                child: Text(
-                  store.hasRating ? latinScore(store.averageRating) : '—',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.end,
-                  // Spec 1e: score 17/900. Western digits in both languages.
-                  style: AgoraTokens.numerals(AgoraTokens.numeral17).copyWith(
-                    color: store.hasRating
-                        ? AgoraTokens.accentOn(context)
-                        : colorScheme.onSurfaceVariant,
+              if (distance != null || directions != null) ...<Widget>[
+                const SizedBox(width: 12),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: 96 * scale),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      if (distance != null) NearMeDistance(km: distance),
+                      if (directions != null) ...<Widget>[
+                        // Spec margin-top 9, less the hit area's overhang.
+                        SizedBox(height: distance != null ? 2 : 0),
+                        NearMeGoButton(uri: directions, storeName: store.name),
+                      ],
+                    ],
                   ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
@@ -167,155 +232,129 @@ class NearMeStoreRow extends StatelessWidget {
   }
 }
 
-/// "Coffee · 350 m · Sat–Thu 9:00–22:00".
+/// "350 m" / "1.4 km" — the number in ink at 20/900, the unit in muted ink
+/// with a 3px gap on its start side.
 ///
-/// The place stands in for the distance when there is no location signal,
-/// so the line always carries three useful facts rather than going short.
-/// The hours segment is the owner's own string, verbatim — see
-/// [NearMeStore.hoursLabel]. Shared with the desktop rail and floating card
-/// (spec 4e), so the two compositions cannot describe a store differently.
-String nearMeMetaLine(
-  BuildContext context,
-  AppLocalizations l10n,
-  NearMeStore store,
-) {
-  final distanceKm = store.distanceKm;
-  return <String>[
-    if (store.primaryCategory.isNotEmpty) store.primaryCategory,
-    if (distanceKm != null)
-      l10n.rankedKmAway(localeDistance(context, distanceKm))
-    else if (store.place.isNotEmpty)
-      store.place,
-    if (store.hoursLabel != null) store.hoursLabel!,
-  ].join(' · ');
-}
+/// The two sit in a `Row` that follows the ambient direction, so in Arabic
+/// the number is on the right and "كم" to its left — the order the Arabic
+/// line `rankedKmAway` ("{km} كم") already renders in. Announced as one
+/// phrase with the unit spelled out.
+class NearMeDistance extends StatelessWidget {
+  final double km;
+  final double numberSize;
 
-class _Details extends StatelessWidget {
-  final NearMeStore store;
-  final bool isLeader;
-  final AppLocalizations l10n;
-
-  const _Details({
-    required this.store,
-    required this.isLeader,
-    required this.l10n,
-  });
+  const NearMeDistance({super.key, required this.km, this.numberSize = 20});
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final meta = nearMeMetaLine(context, l10n, store);
-    final atFullStrength = ratingIsAtFullStrength(store.reviewCount);
+    final l10n = AppLocalizations.of(context)!;
+    final parts = NearMeDistanceParts.of(l10n, km);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Semantics(
+      label: parts.spoken,
+      excludeSemantics: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerEnd,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
           children: <Widget>[
-            Expanded(
-              child: Text(
-                store.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AgoraTokens.localized(context, AgoraTokens.title15)
-                    .copyWith(color: colorScheme.onSurface),
+            Text(
+              parts.number,
+              maxLines: 1,
+              textDirection: TextDirection.ltr,
+              style: AgoraTokens.numerals(_distanceNumber).copyWith(
+                fontSize: numberSize,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
-            // Unranked stores get no badge at all — not a blank one.
-            if (store.rank != null) ...<Widget>[
-              const SizedBox(width: 6),
-              NearMeRankBadge(rank: store.rank!, isLeader: isLeader),
-            ],
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 3),
+              child: Text(
+                parts.unit,
+                maxLines: 1,
+                style: AgoraTokens.localized(context, _distanceUnit)
+                    .copyWith(color: AgoraTokens.metaInkOn(context)),
+              ),
+            ),
           ],
         ),
-        if (meta.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 3),
-          Text(
-            meta,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AgoraTokens.localized(context, AgoraTokens.label115)
-                .copyWith(color: colorScheme.onSurfaceVariant),
-          ),
-        ],
-        // A 2.7 off seven reviews is a true 2.7; what seven reviews does not
-        // buy is weight in the ranking, and this line says so rather than
-        // letting the score imply more than it has earned.
-        if (!atFullStrength) ...<Widget>[
-          const SizedBox(height: 4),
-          Text(
-            store.reviewCount == 0
-                ? l10n.noReviewsYet
-                : '${l10n.rankedReviewCount(store.reviewCount, localeInt(context, store.reviewCount))} · ${l10n.rankedBuildingTrust}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AgoraTokens.localized(context, AgoraTokens.eyebrow95)
-                .copyWith(color: colorScheme.onSurfaceVariant),
-          ),
-        ],
-      ],
+      ),
     );
   }
 }
 
-/// The row's echo of the map pin: filled for the leader, outlined for
-/// everyone else, at the same paddings and radii the pins are painted with.
-/// Public so the desktop rail and floating card (spec 4e) wear the same plate.
-class NearMeRankBadge extends StatelessWidget {
-  final int rank;
-  final bool isLeader;
+/// "Go" (spec 9b): drawn about 31 tall — padding 7×10, radius 9, a `.26`
+/// border — with a hit area of at least 44×44 around the drawn box.
+class NearMeGoButton extends StatelessWidget {
+  final Uri uri;
+  final String storeName;
 
-  const NearMeRankBadge({
+  const NearMeGoButton({
     super.key,
-    required this.rank,
-    required this.isLeader,
+    required this.uri,
+    required this.storeName,
   });
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final accent = AgoraTokens.accentOn(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
 
-    return ConstrainedBox(
-      // Bounded so an accessibility text scale cannot let the badge push the
-      // store's name out of its own row.
-      constraints: BoxConstraints(
-        maxWidth: 72 *
-            math.min(
-              1.6,
-              math.max(1.0, MediaQuery.textScalerOf(context).scale(14) / 14),
+    return Semantics(
+      button: true,
+      label: l10n.nearMeV2GoTo(storeName),
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => openNearMeDirections(uri),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: nearMeHitTarget,
+            minHeight: nearMeHitTarget,
+          ),
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Container(
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 10,
+                vertical: 7,
+              ),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AgoraTokens.r9),
+                border: Border.all(color: AgoraTokens.ruleOn(context, 0.26)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  // `directions` does not mirror on its own; the turn it
+                  // draws should point the way the line reads.
+                  Transform.flip(
+                    flipX: rtl,
+                    child: Icon(
+                      Icons.directions_rounded,
+                      size: 15,
+                      color: accent,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(
+                      l10n.nearMeV2Go,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AgoraTokens.localized(context, _goLabel)
+                          .copyWith(color: accent),
+                    ),
+                  ),
+                ],
+              ),
             ),
-      ),
-      child: Container(
-        padding: EdgeInsetsDirectional.symmetric(
-          horizontal: isLeader
-              ? AgoraTokens.rankPinLeaderPadH
-              : AgoraTokens.rankPinPadH,
-          vertical: isLeader
-              ? AgoraTokens.rankPinLeaderPadV
-              : AgoraTokens.rankPinPadV,
-        ),
-        decoration: BoxDecoration(
-          color: isLeader ? AgoraTokens.accent : colorScheme.surface,
-          borderRadius:
-              BorderRadius.circular(isLeader ? AgoraTokens.r10 : AgoraTokens.r9),
-          border: isLeader
-              ? null
-              : Border.all(
-                  color: AgoraTokens.hairlineOn(context),
-                  width: AgoraTokens.hairlineWidth,
-                ),
-        ),
-        child: Text(
-          '#${latinInt(rank)}',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          // A rank plate does not mirror, and does not localise its digits.
-          textDirection: TextDirection.ltr,
-          style: AgoraTokens.numerals(AgoraTokens.numeral17).copyWith(
-            fontSize: isLeader ? 13 : 12,
-            color: isLeader ? AgoraTokens.onAccent : colorScheme.onSurface,
           ),
         ),
       ),
