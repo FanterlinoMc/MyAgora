@@ -159,9 +159,17 @@ class ProductRepository {
       final results = await request.limit(limit);
       return (results as List).map((m) => ProductModel.fromMap(m)).toList();
     } catch (e) {
+      // A missing table (PGRST205) is an unmigrated database, not an outage,
+      // and still reads as "no products".
       if (_isPgrst205(e)) return [];
       AppLogger.error('Failed to fetch discovery products: $e');
-      return [];
+      // Rethrown, not turned into []: an empty list made Search say "Nothing
+      // matched" during an outage. Callers, checked 2026-09-14:
+      // `discoveryProductsStreamProvider` (streams_providers.dart) catches it,
+      // and `searchCategoryFacetsProvider` (search_providers.dart) surfaces it
+      // as an AsyncError, which the filter rail renders as
+      // `searchResultsUnavailable`.
+      rethrow;
     }
   }
 

@@ -58,6 +58,7 @@ import '../../../../Widgets/design_tokens.dart';
 import '../../../../Widgets/shimmer_loading.dart';
 import '../../../../helpers/change_notifiiers.dart';
 import '../../../../helpers/localization_helper.dart';
+import '../../../../helpers/remote_image_decode.dart';
 import '../../../../helpers/streams_providers.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../Notification/commerce_ui.dart';
@@ -869,11 +870,24 @@ class _TileMedia extends StatelessWidget {
     final resolved = url.trim();
     if (resolved.isEmpty) return placeholder;
 
-    return CachedNetworkImage(
-      imageUrl: resolved,
-      fit: BoxFit.cover,
-      placeholder: (_, __) => placeholder,
-      errorWidget: (_, __, ___) => placeholder,
+    // Decoded at the 186-high tile, not at camera size: see
+    // `remote_image_decode.dart`. The 1.04 hover zoom can draw the photo up to
+    // 4% past its decoded width, which at most softens it slightly.
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        return CachedNetworkImage(
+          imageUrl: resolved,
+          fit: BoxFit.cover,
+          memCacheWidth: coverDecodeWidth(
+            context,
+            constraints.maxWidth,
+            constraints.maxHeight,
+          ),
+          imageRenderMethodForWeb: remoteImageWebRender,
+          placeholder: (_, __) => placeholder,
+          errorWidget: (_, __, ___) => placeholder,
+        );
+      },
     );
   }
 }

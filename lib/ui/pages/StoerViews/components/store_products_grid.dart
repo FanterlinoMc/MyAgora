@@ -14,6 +14,7 @@ import '../../../../Models/product.dart';
 import '../../../../Widgets/design_tokens.dart';
 import '../../../../Widgets/empty_states.dart';
 import '../../../../helpers/localization_helper.dart';
+import '../../../../helpers/remote_image_decode.dart';
 import '../../../../helpers/streams_providers.dart';
 import '../../../../l10n/app_localizations.dart';
 import 'store_profile_data.dart';
@@ -220,11 +221,23 @@ class _ProductMedia extends StatelessWidget {
     final resolved = (url ?? '').trim();
     if (resolved.isEmpty) return placeholder;
 
-    return CachedNetworkImage(
-      imageUrl: resolved,
-      fit: BoxFit.cover,
-      placeholder: (_, __) => placeholder,
-      errorWidget: (_, __, ___) => placeholder,
+    // Decoded at the 122-high tile, not at camera size: see
+    // `remote_image_decode.dart`.
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        return CachedNetworkImage(
+          imageUrl: resolved,
+          fit: BoxFit.cover,
+          memCacheWidth: coverDecodeWidth(
+            context,
+            constraints.maxWidth,
+            constraints.maxHeight,
+          ),
+          imageRenderMethodForWeb: remoteImageWebRender,
+          placeholder: (_, __) => placeholder,
+          errorWidget: (_, __, ___) => placeholder,
+        );
+      },
     );
   }
 }

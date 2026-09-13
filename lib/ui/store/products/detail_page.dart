@@ -61,12 +61,34 @@ class DetailPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Route resolution is unchanged: `/DetailPage` arrives with the ids the
     // cache state carries, `/product/:productId` with the ids in the URL.
-    final productDetail = (productId != null && productId!.isNotEmpty)
-        ? ref.watch(getProductDetailById(ProductDetailParams(
-            productId: productId!,
-            storeId: storeId,
-          )))
-        : ref.watch(getProductDetail);
+    final id = productId?.trim() ?? '';
+
+    // No id means nothing identifies a product: `/DetailPage` with an empty
+    // cache. This used to fall back to `getProductDetail`, the first row of an
+    // unfiltered search, so the shopper saw an arbitrary product that was not
+    // the one they opened. The page says the product is missing instead.
+    if (id.isEmpty) {
+      return Scaffold(
+        backgroundColor: Theme.of(context).colorScheme.surface,
+        body: LayoutBuilder(
+          builder: (context, constraints) =>
+              constraints.maxWidth >= AgoraTokens.webBreakpoint
+                  ? const _CentredMissingState()
+                  : Center(
+                      child: ConstrainedBox(
+                        constraints:
+                            const BoxConstraints(maxWidth: _maxContentWidth),
+                        child: const _MissingState(),
+                      ),
+                    ),
+        ),
+      );
+    }
+
+    final productDetail = ref.watch(getProductDetailById(ProductDetailParams(
+      productId: id,
+      storeId: storeId,
+    )));
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,

@@ -26,6 +26,7 @@ import '../../../../config/app_config.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../pages/StoerViews/components/store_profile_data.dart';
+import '../../../pages/explore/category_theme.dart' show localizedCategoryTitle;
 import '../../../pages/explore/components/storefront.dart';
 
 /// Spec 1d: "Store card pad 14 r16 · avatar 46 r13".
@@ -161,9 +162,13 @@ class _StandingLine extends ConsumerWidget {
                 .valueOrNull ??
             0;
 
+    // The category is localised for display only; the provider keys above
+    // keep the stored spelling. Same as 2b's tiles and 4b's card.
     final board = resolved.category == null
         ? l10n.storeRankedOverallLive
-        : l10n.storeRankedInLive(resolved.category!);
+        : l10n.storeRankedInLive(
+            localizedCategoryTitle(l10n, resolved.category!),
+          );
     final spokenMovement = delta == 0
         ? ''
         : ' ${l10n.storeMovedThisMonth(delta, localeInt(context, delta.abs()))}';
