@@ -280,10 +280,13 @@ once the API is on.
 
 ## Redesign progress — 25 of 26 screens, all deployed
 
-**Deployed** (last deploy 2026-09-13 from `d7e530fb`: Search 9a, Near me
-9b/8f, paused hidden tabs, photos decoded at their box, no-cache hosting;
-live `main.dart.js` is 6,654,454 bytes and its SHA-256 matches the local
-build. It compiled in 819 s, after the idle Claude sessions were stopped at
+**Deployed** (last deploy 2026-09-13 from `40c02ba7`: Search 9a, Near me
+9b/8f, paused hidden tabs, photos decoded at their box, no-cache hosting,
+and Near me's fallback printing Ranked's rating; live `main.dart.js` is
+6,654,518 bytes and its SHA-256 matches the local build. Right after
+`firebase deploy` the CDN served the previous release for a few seconds, so
+re-check the hash rather than trusting the first download. The Search/Near me
+build itself compiled in 819 s, after the idle Claude sessions were stopped at
 0.18 GB free): mobile 1a Ranked · 1c Search ·
 1d Product detail · 1e Near me · 2a Feed · 2b Store profile · 2c Reviews ·
 2d Write a review · 2e Cart & checkout · 2f Orders · 2g You · 2h Business
