@@ -559,12 +559,13 @@ class AppLocalizations {
       'reviewQuestionStep2': 'What should other shoppers know?',
       'reviewTitleHint': 'Great fit, quick delivery',
       'reviewChangeRating': 'Change',
-      // The ±0.05 is the real bound: SentimentService feeds
-      // RealtimeRankingService.calculateRankingScore a modifier of exactly
-      // +0.05 / 0 / -0.05. The copy states that rather than implying a verdict.
+      // No production scorer applies sentiment (2026-09-14): the server's
+      // refresh_top_ranks omits it and the board's client recompute does too.
+      // So the copy says wording does not move the score. Change this with the
+      // formula if sentiment is ever added server-side.
       'reviewToneNote':
-          'At least 5 characters. Wording is read for tone in English and '
-              'Arabic, and nudges the store\'s score by up to ±0.05.',
+          'At least 5 characters. Your stars count towards the store\'s '
+              'score; your wording does not.',
       'likePost': 'Like',
       'unlikePost': 'Unlike',
       'sharePost': 'Share',
@@ -1546,7 +1547,7 @@ class AppLocalizations {
       // Screen 4g — Store reviews, desktop.
       'reviewsWhatPeopleMention': 'What people mention',
       'reviewsMentionsNote':
-          'Read from review wording in English and Arabic. It nudges the score by up to ±0.05 — a tiebreaker, not a pillar.',
+          'Read from review wording in English and Arabic. It describes what people say and does not change the score.',
       'reviewsAllStars': 'All stars',
       'reviewsStarFilterTooltip': 'Filter by stars',
 
@@ -1688,6 +1689,9 @@ class AppLocalizations {
       'notificationsYesterday': 'Yesterday',
       'notificationsUnreadOne': '1 unread',
       'notificationsUnreadOther': '{count} unread',
+      'notificationsUnreadTwo': '{count} unread',
+      'notificationsUnreadFew': '{count} unread',
+      'notificationsUnreadMany': '{count} unread',
       'notificationsAllReadNote': 'Nothing new to read.',
       'notificationsEmptyBody':
           'Orders, messages and store updates arrive here.',
@@ -1842,7 +1846,7 @@ class AppLocalizations {
       'posWallTitle': 'Kitchen board',
       'posWallNoStore': 'No store open on this device',
       'posWallNoStoreBody':
-          'The board reads the store opened from the menu or from a table QR code. Nothing is drawn until one is.',
+          'This board shows the store you scanned into, or the store this account owns. Sign in as the owner, or open a table\'s QR menu.',
       'posWallBack': 'Back to the floor',
       'posWallCaughtUp': 'All caught up',
       'posWallNoItems': 'Nothing on this order',
@@ -1954,6 +1958,57 @@ class AppLocalizations {
       'arFixBCompressingVideo': 'Compressing video...',
       'arFixBDatabaseNotSetup':
           'Database Not Setup! Please run "supabase/migrations/20260314_init_schema.sql" in your Supabase SQL Editor to enable data storage.',
+      // 2026-09-14 fix pass — MediaUploader (platform).
+      'mediaUploaderFileTooLarge':
+          'This file is over {mb} MB. Choose a smaller one.',
+      'mediaUploaderProcessingVideo': 'Preparing video...',
+      'mediaUploaderProcessingImage': 'Preparing image...',
+      'mediaUploaderFileFailed': 'Couldn\'t open this file. Try another one.',
+      'mediaUploaderVideoFailed':
+          'Couldn\'t prepare this video. Try another one.',
+      'mediaUploaderImageFailed':
+          'Couldn\'t prepare this image. Try another one.',
+      'mediaUploaderVideoSelected': 'Video added.',
+      'mediaUploaderImageSelected': 'Image added.',
+      'mediaUploaderCropCancelled': 'Cropping cancelled. No image was added.',
+      'mediaUploaderCropTitle': 'Crop image',
+      // 2026-09-14 fix pass — the Ranked board's error state (discovery).
+      'rankedBoardUnavailableBody':
+          'We couldn\'t load the ranking. Check your connection and try again.',
+      // 2026-09-14 fix pass — favourites and the profile save (accounts).
+      'favoriteAdded': 'Added to favorites',
+      'favoriteAddedNamed': 'Added {name} to favorites',
+      'favoriteRemoved': 'Removed from favorites',
+      'favoriteRemovedNamed': 'Removed {name} from favorites',
+      'favoriteUpdateFailed': 'Could not update favorites right now.',
+      'favoriteSignInToManage': 'Sign in to manage favorites.',
+      'profilePhotoUploadFailed':
+          'Your photo could not be uploaded, so nothing was saved. Try again.',
+      // 2026-09-14 fix pass — cart and checkout blocks and failures (commerce).
+      'cartBlockedStoreClosed': 'This store isn\'t taking orders right now.',
+      'cartBlockedMixedStores':
+          'Your cart has items from more than one store. Order from one store at a time.',
+      'cartBlockedProductUnavailable': 'This product is no longer available.',
+      'cartBlockedOnlyLeftOne': 'Only 1 left in stock.',
+      'cartBlockedOnlyLeftTwo': 'Only {count} left in stock.',
+      'cartBlockedOnlyLeftFew': 'Only {count} left in stock.',
+      'cartBlockedOnlyLeftMany': 'Only {count} left in stock.',
+      'cartBlockedOnlyLeftOther': 'Only {count} left in stock.',
+      'checkoutQueuedForRetry':
+          'No connection. Your order is saved on this device and will be sent when you\'re back online, so don\'t place it again.',
+      'checkoutFailedOutOfStock':
+          'Something in your order no longer has enough stock. Check your cart and try again.',
+      'checkoutFailedPriceChanged':
+          'A price changed before your order went through. Check the new total and place the order again.',
+      // 2026-09-14 fix pass — the notification test page (messaging).
+      'notificationTestNoActiveStore':
+          'This account has no active store, so there is no store to send a new-order notification to.',
+      'notificationTestNotSent':
+          'Nothing was sent: this store has no valid owner account.',
+      'notificationTestSendFailed':
+          'The notification could not be sent. Details are in the log.',
+      'notificationTestSavedToInbox':
+          '4. Each notification is saved to your inbox, so it stays after a restart',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بك في MyAgoraz',
@@ -2327,8 +2382,8 @@ class AppLocalizations {
       'reviewTitleHint': 'مقاس مضبوط وتوصيل سريع',
       'reviewChangeRating': 'تغيير',
       'reviewToneNote':
-          'خمسة أحرف على الأقل. تُقرأ صياغة الكلام لمعرفة نبرته بالعربية '
-              'والإنجليزية، وتحرّك تقييم المتجر بمقدار ±0.05 كحد أقصى.',
+          'خمسة أحرف على الأقل. نجومك تُحتسب في نتيجة المتجر، '
+              'أما صياغة كلامك فلا.',
       'navRanked': 'الترتيب',
       'navFeed': 'المنشورات',
       'navNearMe': 'بالقرب مني',
@@ -3380,7 +3435,7 @@ class AppLocalizations {
       // the wrong side of the digits.
       'reviewsWhatPeopleMention': 'ما يذكره الناس',
       'reviewsMentionsNote':
-          'مستخلصة من صياغة التقييمات بالعربية والإنجليزية. تحرّك النتيجة بما لا يتجاوز ‎±0.05‎ — عامل ترجيح، لا ركيزة.',
+          'مستخلصة من صياغة التقييمات بالعربية والإنجليزية. تصف ما يقوله الناس، ولا تغيّر النتيجة.',
       'reviewsAllStars': 'كل النجوم',
       'reviewsStarFilterTooltip': 'تصفية حسب النجوم',
 
@@ -3504,7 +3559,10 @@ class AppLocalizations {
       'notificationsToday': 'اليوم',
       'notificationsYesterday': 'أمس',
       'notificationsUnreadOne': 'إشعار واحد غير مقروء',
-      'notificationsUnreadOther': '{count} إشعارات غير مقروءة',
+      'notificationsUnreadOther': '{count} إشعار غير مقروء',
+      'notificationsUnreadTwo': 'إشعاران غير مقروءين',
+      'notificationsUnreadFew': '{count} إشعارات غير مقروءة',
+      'notificationsUnreadMany': '{count} إشعارًا غير مقروء',
       'notificationsAllReadNote': 'لا جديد لقراءته.',
       'notificationsEmptyBody': 'تصل هنا الطلبات والرسائل وتحديثات المتاجر.',
       'notificationsLoadFailed': 'تعذّر تحميل الإشعارات.',
@@ -3641,7 +3699,7 @@ class AppLocalizations {
       'posWallTitle': 'شاشة المطبخ',
       'posWallNoStore': 'لا يوجد متجر مفتوح على هذا الجهاز',
       'posWallNoStoreBody':
-          'تقرأ الشاشة المتجر المفتوح من القائمة أو من رمز QR الخاص بطاولة، ولا يُعرض شيء قبل ذلك.',
+          'تعرض هذه الشاشة المتجر الذي دخلته عبر رمز QR، أو المتجر الذي يملكه هذا الحساب. سجّل الدخول بحساب المالك، أو افتح قائمة طاولة من رمزها.',
       'posWallBack': 'العودة إلى الصالة',
       'posWallCaughtUp': 'لا شيء ينتظر',
       'posWallNoItems': 'لا شيء في هذا الطلب',
@@ -3750,6 +3808,54 @@ class AppLocalizations {
       'arFixBCompressingVideo': 'جارٍ ضغط الفيديو...',
       'arFixBDatabaseNotSetup':
           'قاعدة البيانات غير مُعدّة! شغّل "supabase/migrations/20260314_init_schema.sql" في محرر SQL في Supabase لتفعيل تخزين البيانات.',
+      // 2026-09-14 fix pass — MediaUploader (platform).
+      'mediaUploaderFileTooLarge':
+          'هذا الملف أكبر من {mb} ميجابايت. اختر ملفًا أصغر.',
+      'mediaUploaderProcessingVideo': 'جارٍ تجهيز الفيديو...',
+      'mediaUploaderProcessingImage': 'جارٍ تجهيز الصورة...',
+      'mediaUploaderFileFailed': 'تعذر فتح هذا الملف. جرّب ملفًا آخر.',
+      'mediaUploaderVideoFailed': 'تعذر تجهيز هذا الفيديو. جرّب ملفًا آخر.',
+      'mediaUploaderImageFailed': 'تعذر تجهيز هذه الصورة. جرّب صورة أخرى.',
+      'mediaUploaderVideoSelected': 'تمت إضافة الفيديو.',
+      'mediaUploaderImageSelected': 'تمت إضافة الصورة.',
+      'mediaUploaderCropCancelled': 'أُلغي القص. لم تُضف أي صورة.',
+      'mediaUploaderCropTitle': 'قص الصورة',
+      // 2026-09-14 fix pass — the Ranked board's error state (discovery).
+      'rankedBoardUnavailableBody':
+          'تعذّر تحميل الترتيب. تحقّق من اتصالك وحاول مرة أخرى.',
+      // 2026-09-14 fix pass — favourites and the profile save (accounts).
+      'favoriteAdded': 'تمت الإضافة إلى المفضلة',
+      'favoriteAddedNamed': 'تمت إضافة {name} إلى المفضلة',
+      'favoriteRemoved': 'تمت الإزالة من المفضلة',
+      'favoriteRemovedNamed': 'تمت إزالة {name} من المفضلة',
+      'favoriteUpdateFailed': 'تعذّر تحديث المفضلة الآن.',
+      'favoriteSignInToManage': 'سجّل الدخول لإدارة المفضلة.',
+      'profilePhotoUploadFailed':
+          'تعذّر رفع صورتك، لذلك لم يُحفظ شيء. حاول مرة أخرى.',
+      // 2026-09-14 fix pass — cart and checkout blocks and failures (commerce).
+      'cartBlockedStoreClosed': 'هذا المتجر لا يستقبل طلبات الآن.',
+      'cartBlockedMixedStores':
+          'سلتك فيها منتجات من أكثر من متجر. اطلب من متجر واحد في كل مرة.',
+      'cartBlockedProductUnavailable': 'هذا المنتج لم يعد متاحًا.',
+      'cartBlockedOnlyLeftOne': 'بقيت قطعة واحدة فقط في المخزون.',
+      'cartBlockedOnlyLeftTwo': 'بقيت قطعتان فقط في المخزون.',
+      'cartBlockedOnlyLeftFew': 'بقيت {count} قطع فقط في المخزون.',
+      'cartBlockedOnlyLeftMany': 'بقيت {count} قطعة فقط في المخزون.',
+      'cartBlockedOnlyLeftOther': 'بقيت {count} قطعة فقط في المخزون.',
+      'checkoutQueuedForRetry':
+          'لا يوجد اتصال. طلبك محفوظ على هذا الجهاز وسيُرسل عند عودة الاتصال، فلا تُكرر الطلب.',
+      'checkoutFailedOutOfStock':
+          'أحد المنتجات في طلبك لم يعد متوفرًا بالكمية المطلوبة. راجع سلتك وحاول مرة أخرى.',
+      'checkoutFailedPriceChanged':
+          'تغيّر سعر قبل إتمام طلبك. راجع الإجمالي الجديد وأكّد الطلب مرة أخرى.',
+      // 2026-09-14 fix pass — the notification test page (messaging).
+      'notificationTestNoActiveStore':
+          'لا يوجد متجر نشط لهذا الحساب، لذلك لا يوجد متجر يُرسل إليه إشعار الطلب الجديد.',
+      'notificationTestNotSent':
+          'لم يُرسَل شيء: ليس لهذا المتجر حساب مالك صالح.',
+      'notificationTestSendFailed': 'تعذّر إرسال الإشعار. التفاصيل في السجل.',
+      'notificationTestSavedToInbox':
+          '4. يُحفظ كل إشعار في صندوق إشعاراتك، فيبقى بعد إعادة التشغيل',
     }
   };
 
@@ -4727,6 +4833,61 @@ class AppLocalizations {
   String get feed => _translate('feed');
   String get confirmDeleteProduct => _translate('confirmDeleteProduct');
 
+  // 2026-09-14 fix pass — MediaUploader (platform).
+  String mediaUploaderFileTooLarge(String mb) =>
+      _translate('mediaUploaderFileTooLarge').replaceAll('{mb}', mb);
+  String get mediaUploaderProcessingVideo =>
+      _translate('mediaUploaderProcessingVideo');
+  String get mediaUploaderProcessingImage =>
+      _translate('mediaUploaderProcessingImage');
+  String get mediaUploaderFileFailed => _translate('mediaUploaderFileFailed');
+  String get mediaUploaderVideoFailed => _translate('mediaUploaderVideoFailed');
+  String get mediaUploaderImageFailed => _translate('mediaUploaderImageFailed');
+  String get mediaUploaderVideoSelected =>
+      _translate('mediaUploaderVideoSelected');
+  String get mediaUploaderImageSelected =>
+      _translate('mediaUploaderImageSelected');
+  String get mediaUploaderCropCancelled =>
+      _translate('mediaUploaderCropCancelled');
+  String get mediaUploaderCropTitle => _translate('mediaUploaderCropTitle');
+
+  // 2026-09-14 fix pass — the Ranked board's error state (discovery).
+  String get rankedBoardUnavailableBody =>
+      _translate('rankedBoardUnavailableBody');
+
+  // 2026-09-14 fix pass — favourites and the profile save (accounts).
+  String get favoriteAdded => _translate('favoriteAdded');
+  String favoriteAddedNamed(String name) =>
+      _translate('favoriteAddedNamed').replaceAll('{name}', name);
+  String get favoriteRemoved => _translate('favoriteRemoved');
+  String favoriteRemovedNamed(String name) =>
+      _translate('favoriteRemovedNamed').replaceAll('{name}', name);
+  String get favoriteUpdateFailed => _translate('favoriteUpdateFailed');
+  String get favoriteSignInToManage => _translate('favoriteSignInToManage');
+  String get profilePhotoUploadFailed =>
+      _translate('profilePhotoUploadFailed');
+
+  // 2026-09-14 fix pass — cart and checkout blocks and failures (commerce).
+  String get cartBlockedStoreClosed => _translate('cartBlockedStoreClosed');
+  String get cartBlockedMixedStores => _translate('cartBlockedMixedStores');
+  String get cartBlockedProductUnavailable =>
+      _translate('cartBlockedProductUnavailable');
+  String cartBlockedOnlyLeft(int count, String formattedCount) =>
+      _countPhrase('cartBlockedOnlyLeft', count, formattedCount);
+  String get checkoutQueuedForRetry => _translate('checkoutQueuedForRetry');
+  String get checkoutFailedOutOfStock => _translate('checkoutFailedOutOfStock');
+  String get checkoutFailedPriceChanged =>
+      _translate('checkoutFailedPriceChanged');
+
+  // 2026-09-14 fix pass — the notification test page (messaging).
+  String get notificationTestNoActiveStore =>
+      _translate('notificationTestNoActiveStore');
+  String get notificationTestNotSent => _translate('notificationTestNotSent');
+  String get notificationTestSendFailed =>
+      _translate('notificationTestSendFailed');
+  String get notificationTestSavedToInbox =>
+      _translate('notificationTestSavedToInbox');
+
   // Dynamic strings
   String authErrorMessage(String error) {
     return _translate('authError').replaceAll('{error}', error);
@@ -5699,10 +5860,7 @@ class AppLocalizations {
   /// the grep that checks every string carries both languages. No zero form —
   /// an inbox with nothing unread says [notificationsAllReadNote] instead.
   String notificationsUnreadCount(int count, String formattedCount) =>
-      count == 1
-          ? _translate('notificationsUnreadOne')
-          : _translate('notificationsUnreadOther')
-              .replaceAll('{count}', formattedCount);
+      _countPhrase('notificationsUnread', count, formattedCount);
 
   String get notificationsAllReadNote => _translate('notificationsAllReadNote');
   String get notificationsEmptyBody => _translate('notificationsEmptyBody');
