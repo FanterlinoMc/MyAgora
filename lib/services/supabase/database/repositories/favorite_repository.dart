@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:dartz/dartz.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../marketplace/realtime_merge.dart';
@@ -275,24 +278,111 @@ class FavoriteRepository {
     );
   }
 
+  /// The customers who favourited [storeId], newest first, for the owner's
+  /// "Saved by N" count and customer sheet.
+  ///
+  /// The rows are queried by `store_id` on the server. The old stream
+  /// subscribed to the whole table and filtered in Dart, and under
+  /// `favorites_own` that only ever returned the owner's own favourite.
+  /// `20260914_store_owner_reads_favorites.sql` lets an owner read their
+  /// store's rows. Unmigrated, the same query simply returns the owner's own
+  /// rows, as before, and does not error.
+  ///
+  /// Why not `.stream().eq('store_id', …)`: a filtered realtime subscription
+  /// matches DELETE events on the old record, which carries only the primary
+  /// key unless the table has `REPLICA IDENTITY FULL` (no migration sets it).
+  /// An un-favourite would never leave the list. So the channel stays
+  /// unfiltered, and an event triggers a re-query only when it touches this
+  /// store (insert/update) or a row already in the list (delete).
   Stream<List<Map<String, dynamic>>> observeStoreFavoriteCustomers(
     String storeId,
   ) {
-    return _dbService.client
-        .from(_favoritesTable)
-        .stream(primaryKey: const ['id'])
-        .map(
-          (rows) => RealtimeMerge.dedupeByLatest(
-            rows
-                .where(
-                  (row) =>
-                      row['store_id'] == storeId && row['type'] == 'store',
-                )
-                .map((row) => Map<String, dynamic>.from(row))
-                .toList(),
-          ),
-        )
-        .asyncMap(_hydrateStoreFavoriteCustomers);
+    final client = _dbService.client;
+    late final StreamController<List<Map<String, dynamic>>> controller;
+    RealtimeChannel? channel;
+    Set<String> currentIds = <String>{};
+    bool loading = false;
+    bool reloadQueued = false;
+
+    Future<void> load() async {
+      if (loading) {
+        reloadQueued = true;
+        return;
+      }
+      loading = true;
+      try {
+        do {
+          reloadQueued = false;
+          final rows = await client
+              .from(_favoritesTable)
+              .select()
+              .eq('store_id', storeId)
+              .eq('type', 'store');
+          final favorites = RealtimeMerge.dedupeByLatest(
+            rows.map((row) => Map<String, dynamic>.from(row)).toList(),
+          );
+          currentIds = favorites
+              .map((row) => row['id']?.toString() ?? '')
+              .where((id) => id.isNotEmpty)
+              .toSet();
+          final hydrated = await _hydrateStoreFavoriteCustomers(favorites);
+          if (!controller.isClosed) {
+            controller.add(hydrated);
+          }
+        } while (reloadQueued && !controller.isClosed);
+      } catch (error, stackTrace) {
+        AppLogger.error(
+          'Failed to load store favorites for $storeId: $error',
+          error,
+          stackTrace,
+        );
+        if (!controller.isClosed) {
+          controller.addError(error, stackTrace);
+        }
+      } finally {
+        loading = false;
+      }
+    }
+
+    controller = StreamController<List<Map<String, dynamic>>>(
+      onListen: () {
+        channel = client
+            .channel('store-favorites-$storeId-${const Uuid().v4()}')
+            .onPostgresChanges(
+              event: PostgresChangeEvent.all,
+              schema: 'public',
+              table: _favoritesTable,
+              callback: (payload) {
+                final bool touchesStore;
+                if (payload.eventType == PostgresChangeEvent.delete) {
+                  touchesStore = currentIds
+                      .contains(payload.oldRecord['id']?.toString() ?? '');
+                } else {
+                  touchesStore =
+                      payload.newRecord['store_id']?.toString() == storeId ||
+                          currentIds.contains(
+                            payload.newRecord['id']?.toString() ?? '',
+                          );
+                }
+                if (touchesStore) {
+                  load();
+                }
+              },
+            )
+            .subscribe();
+        load();
+      },
+      onCancel: () async {
+        final active = channel;
+        channel = null;
+        if (active != null) {
+          await client.removeChannel(active);
+        }
+        await controller.close();
+      },
+    );
+
+    return controller.stream;
   }
 
   Future<int> getStoreFavoriteCount(String storeId) async {
@@ -382,7 +472,10 @@ class FavoriteRepository {
         'user_id': userId,
         'store_id': favorite['store_id']?.toString() ?? '',
         'created_at': favorite['created_at'],
-        'name': name.isNotEmpty ? name : 'Customer',
+        // Null, not an English 'Customer': the owner's sheet
+        // (profile_textrow.dart) already falls back to the localised
+        // `customer` string when the name is null.
+        'name': name.isNotEmpty ? name : null,
         'email': email,
         'photo_url': photoUrl,
       };

@@ -4,18 +4,48 @@ import 'package:flutter/foundation.dart';
 ///
 /// Mobile uses a custom scheme owned by this app so users return directly to
 /// the Flutter app instead of a Supabase-hosted redirect page.
+///
+/// Web returns to the origin the user started on, when that origin is one of
+/// [knownWebOrigins] or a loopback host (development). Otherwise it returns to
+/// [webAppOrigin] (`https://myagoraz.com` unless overridden at build time).
+/// Before 2026-09-14 web always returned to [webAppOrigin], so a shopper who
+/// started on `myagoraz.web.app` ended up signed in on `myagoraz.com`, a
+/// different origin with separate storage.
+///
+/// Every origin used here must be on the Supabase Auth redirect allow-list,
+/// including the `from` query (see [webCallbackUri]). An origin that is not
+/// listed makes Supabase fall back to its Site URL.
 class AuthRedirectConfig {
   static const String mobileScheme = 'com.believers.myagoraz';
   static const String mobileCallbackHost = 'auth-callback';
   static const String webCallbackPath = '/auth/callback';
+
+  /// The query parameter that carries the in-app destination through the
+  /// OAuth round trip. The router reads it on `/auth/callback`.
+  static const String fromQueryParameter = 'from';
+
+  /// The fallback origin, for a web build served from an origin that is not
+  /// one of [knownWebOrigins].
   static const String webAppOrigin = String.fromEnvironment(
     'MYAGORAZ_WEB_APP_ORIGIN',
     defaultValue: 'https://myagoraz.com',
   );
+
+  /// No longer needed: a loopback origin is always returned to now. Kept so a
+  /// build script that still passes the define does not break.
   static const bool useLocalWebAuthRedirect = bool.fromEnvironment(
     'MYAGORAZ_USE_LOCAL_WEB_AUTH_REDIRECT',
     defaultValue: false,
   );
+
+  /// Production origins this app is served from. `myagoraz.com` is canonical
+  /// (CTO, 2026-09-14). `myagoraz.firebaseapp.com` is the second name Firebase
+  /// Hosting serves every site under by default.
+  static const Set<String> knownWebOrigins = <String>{
+    'https://myagoraz.com',
+    'https://myagoraz.web.app',
+    'https://myagoraz.firebaseapp.com',
+  };
 
   static final Uri mobileCallbackUri = Uri(
     scheme: mobileScheme,
@@ -26,32 +56,77 @@ class AuthRedirectConfig {
     return host == 'localhost' || host == '127.0.0.1' || host == '0.0.0.0';
   }
 
-  static Uri webCallbackUri({Uri? currentUri}) {
+  /// The origin sign-in should return to, given the page the user is on.
+  static Uri webReturnOrigin({Uri? currentUri}) {
     final base = currentUri ?? Uri.base;
-    final shouldUseCurrentOrigin =
-        useLocalWebAuthRedirect && _isLoopbackHost(base.host);
+    final isHttp = base.scheme == 'https' || base.scheme == 'http';
+    if (isHttp && base.host.isNotEmpty) {
+      final current = Uri(
+        scheme: base.scheme,
+        host: base.host,
+        port: base.hasPort ? base.port : null,
+      );
+      if (_isLoopbackHost(base.host) ||
+          knownWebOrigins.contains(current.toString())) {
+        return current;
+      }
+    }
+    return Uri.parse(webAppOrigin);
+  }
 
-    final origin = shouldUseCurrentOrigin
-        ? Uri(
-            scheme: base.scheme,
-            host: base.host,
-            port: base.hasPort ? base.port : null,
-          )
-        : Uri.parse(webAppOrigin);
+  /// `<origin>/auth/callback`, with `?from=<path>` when [from] is a safe
+  /// in-app path (see [safeInAppPath]). An unsafe [from] is dropped.
+  static Uri webCallbackUri({Uri? currentUri, String? from}) {
+    final origin = webReturnOrigin(currentUri: currentUri);
+    final safeFrom = safeInAppPath(from);
 
     return origin.replace(
       path: webCallbackPath,
-      queryParameters: null,
+      queryParameters: safeFrom == null
+          ? null
+          : <String, String>{fromQueryParameter: safeFrom},
       fragment: null,
     );
   }
 
-  static String googleOAuthRedirectTo({Uri? currentUri}) {
+  static String googleOAuthRedirectTo({Uri? currentUri, String? from}) {
     if (!kIsWeb) {
+      // Mobile keeps the user on the in-app `/SignInPage?from=…` route while
+      // the browser is open, and the router already honours `from` there.
       return mobileCallbackUri.toString();
     }
 
-    return webCallbackUri(currentUri: currentUri).toString();
+    return webCallbackUri(currentUri: currentUri, from: from).toString();
+  }
+
+  /// [candidate] when it is a relative path inside this app, else null.
+  ///
+  /// The value travels out to Google and Supabase and comes back in a URL
+  /// anyone can craft, so it is checked in both directions. Accepted: a single
+  /// leading `/`, no scheme, no authority, no backslash, no control
+  /// characters, and not a sign-in route (which would loop).
+  static String? safeInAppPath(String? candidate) {
+    if (candidate == null) return null;
+    final value = candidate.trim();
+    if (value.isEmpty || !value.startsWith('/')) return null;
+    if (value.startsWith('//')) return null;
+    if (value.contains('\\')) return null;
+    if (value.codeUnits.any((unit) => unit < 0x20 || unit == 0x7F)) {
+      return null;
+    }
+
+    final Uri parsed;
+    try {
+      parsed = Uri.parse(value);
+    } on FormatException {
+      return null;
+    }
+    if (parsed.hasScheme || parsed.hasAuthority) return null;
+
+    final path = parsed.path;
+    if (path == webCallbackPath || path == '/SignInPage') return null;
+
+    return value;
   }
 
   static bool isAuthCallbackUri(Uri uri) {

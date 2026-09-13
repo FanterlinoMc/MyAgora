@@ -146,11 +146,14 @@ class AuthNotifier extends StateNotifier<AsyncValue<AppAuthUser>> {
   /// The actual user ID and authentication state are set asynchronously via
   /// [onAuthStateChange] \u2014 do NOT read [currentUserIdProvider] immediately after
   /// this call returns.
-  Future<bool> signInWithGoogle() async {
+  ///
+  /// [from] is where to land after sign-in (see
+  /// `SupabaseAuthService.signInWithGoogle`).
+  Future<bool> signInWithGoogle({String? from}) async {
     // Do NOT set state to loading here \u2014 it causes the UI to rebuild and
     // hides any info snackbar shown before this call.
     try {
-      await _authService.signInWithGoogle();
+      await _authService.signInWithGoogle(from: from);
       // The OAuth flow has been launched in an external browser.
       // Auth state (including user ID) will be updated by _init()'s
       // onAuthStateChange listener once the user completes sign-in.

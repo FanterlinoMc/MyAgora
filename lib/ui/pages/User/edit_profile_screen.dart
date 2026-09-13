@@ -215,7 +215,11 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       if (mounted) {
         messenger.showSnackBar(
           _snack(
-            l10n.editProfileSaveFailed,
+            // A failed photo upload fails the whole save before anything is
+            // written, so it gets its own message rather than the generic one.
+            e is ProfilePhotoUploadException
+                ? l10n.profilePhotoUploadFailed
+                : l10n.editProfileSaveFailed,
             background: Theme.of(context).colorScheme.error,
             foreground: Theme.of(context).colorScheme.onError,
           ),

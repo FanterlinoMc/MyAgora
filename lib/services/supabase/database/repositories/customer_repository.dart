@@ -27,6 +27,41 @@ class CustomerRepository {
     }
   }
 
+  /// Create the customer row, or patch it, writing only the supplied fields.
+  ///
+  /// A null argument leaves that column as stored (or at its default on
+  /// insert). [upsertCustomer] sends every column through
+  /// `CustomerModel.toMap`, so a save without a photo blanked `photo_url`.
+  /// PostgREST's merge-duplicates upsert updates only the columns in the
+  /// payload, so the row is still created on first-run setup.
+  Future<void> upsertCustomerFields({
+    required String userId,
+    String? name,
+    String? phone,
+    String? photoUrl,
+    Map<String, dynamic>? metadata,
+  }) async {
+    if (userId.isEmpty) return;
+    try {
+      AppLogger.info('Upserting customer fields: $userId');
+      final data = <String, dynamic>{
+        'id': userId,
+        if (name != null) 'name': name,
+        if (phone != null) 'phone': phone,
+        if (photoUrl != null) 'photo_url': photoUrl,
+        if (metadata != null) 'metadata': metadata,
+        'updated_at': DateTime.now().toIso8601String(),
+      };
+
+      await Supabase.instance.client
+          .from(_table)
+          .upsert(data, onConflict: 'id');
+    } catch (e) {
+      AppLogger.error('upsertCustomerFields failed: $e');
+      rethrow;
+    }
+  }
+
   /// Get customer by ID
   Future<CustomerModel?> getCustomerById(String userId) async {
     if (userId.isEmpty) return null;

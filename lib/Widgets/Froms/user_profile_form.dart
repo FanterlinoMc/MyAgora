@@ -266,11 +266,17 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm> {
         await _navigateAfterSuccessfulSetup();
       }
     } catch (e) {
+      // A failed photo upload fails the save before anything is written
+      // (`FirestoreService.updateUserProfile`), so say so rather than showing
+      // the generic mapped error.
+      final String? photoFailure =
+          e is ProfilePhotoUploadException ? l10n.profilePhotoUploadFailed : null;
       if (mounted) {
         await ErrorHandler.showErrorDialog(
           context,
           e,
           title: l10n.customerSetupSaveFailedTitle,
+          customMessage: photoFailure,
           onRetry: () async {
             setState(() {
               _isLoading = true;
@@ -281,7 +287,7 @@ class _UserProfileFormState extends ConsumerState<UserProfileForm> {
         );
 
         setState(() {
-          _errorMessage = ErrorMapper.mapFirebaseException(e);
+          _errorMessage = photoFailure ?? ErrorMapper.mapFirebaseException(e);
         });
       }
     } finally {

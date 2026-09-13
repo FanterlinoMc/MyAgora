@@ -172,6 +172,12 @@ class _SignInPageState extends ConsumerState<SignInPage> {
   Future<void> _handleSignIn(BuildContext context, WidgetRef ref) async {
     if (_isLoading) return;
 
+    // Where the user was headed before the router sent them here
+    // (`/SignInPage?from=…`). It is carried through the OAuth round trip so
+    // web sign-in lands there instead of on `/`. Embedded in a tab there is
+    // no such destination. Read before the first `await`.
+    final String? from = widget.redirectAfterSignIn ? _routeFrom(context) : null;
+
     setState(() {
       _isLoading = true;
     });
@@ -187,7 +193,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
         );
       }
 
-      final launched = await authNotifier.signInWithGoogle();
+      final launched = await authNotifier.signInWithGoogle(from: from);
 
       if (!launched && context.mounted) {
         SnackBarHelper.error(
@@ -208,6 +214,17 @@ class _SignInPageState extends ConsumerState<SignInPage> {
           _isLoading = false;
         });
       }
+    }
+  }
+
+  /// The `from` query of the current route, or null when there is none or
+  /// this page is not under a GoRouter route. Validation happens in
+  /// `AuthRedirectConfig.safeInAppPath`, on the way out and on the way back.
+  String? _routeFrom(BuildContext context) {
+    try {
+      return GoRouterState.of(context).uri.queryParameters['from'];
+    } catch (_) {
+      return null;
     }
   }
 }

@@ -8,7 +8,6 @@ import '../services/supabase/database/repositories/follow_repository.dart';
 import '../services/supabase/storage/storage_service.dart';
 import '../services/supabase/supabase_client.dart';
 import '../Models/user.dart';
-import '../Models/customer.dart';
 import '../helpers/media_uploader.dart';
 import '../features/roles/role_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -154,8 +153,40 @@ class FirestoreService {
     Function(double)? onProgress,
     Map<String, dynamic>? metadata,
   }) async {
-    String? photoUrl;
+    // 1. METADATA. `users.metadata` is REPLACED by the update below, not
+    // patched, so the caller's keys are merged on top of what is stored.
+    //
+    // Only read and write the column when there is something to add. Edit
+    // profile passes no metadata and no completion flag, so the column is left
+    // out of the write entirely and cannot be lost.
+    //
+    // When there IS something to add and the read fails, the save fails. It
+    // used to fall back to writing the caller's keys alone over the whole
+    // column, which erased every other key (`profile_completed` among them).
+    final bool writesMetadata =
+        (metadata != null && metadata.isNotEmpty) || setProfileCompleted;
+    Map<String, dynamic>? fullMetadata;
+    if (writesMetadata) {
+      final merged = <String, dynamic>{};
+      final existing = await _userRepo.getUserById(userId);
+      final current = existing?['metadata'];
+      if (current is Map) {
+        current.forEach((key, value) {
+          merged[key.toString()] = value;
+        });
+      }
+      merged.addAll(metadata ?? const <String, dynamic>{});
+      if (setProfileCompleted) {
+        merged['profile_completed'] = true;
+      }
+      fullMetadata = merged;
+    }
 
+    // 2. PHOTO, before any row is written. A failed upload used to be swallowed
+    // and the form said "saved" without the photo. It now fails the whole save
+    // with [ProfilePhotoUploadException], so nothing is half-written and no
+    // blank photo is stored.
+    String? photoUrl;
     if (profileImage != null || profileImageBytes != null) {
       onProgress?.call(0.1);
       try {
@@ -165,50 +196,30 @@ class FirestoreService {
           imageFile: profileImage is File ? profileImage : null,
           imageBytes: profileImageBytes,
         );
-        onProgress?.call(1.0);
       } catch (e) {
         debugPrint('Failed to upload profile image: $e');
+        throw ProfilePhotoUploadException(e);
       }
+      if (photoUrl.trim().isEmpty) {
+        throw const ProfilePhotoUploadException('empty public URL');
+      }
+      onProgress?.call(1.0);
     }
 
-    // `users.metadata` is REPLACED by the update below, not patched, so a save
-    // that carries two keys used to delete every other key in the column —
-    // the You tab's "Save changes" passes no metadata at all and was writing
-    // `{}` over the whole thing, taking `profile_completed` with it. Read what
-    // is there and merge the caller's keys on top. A failed read falls back to
-    // the old behaviour rather than failing the save.
-    final fullMetadata = <String, dynamic>{};
-    try {
-      final existing = await _userRepo.getUserById(userId);
-      final current = existing?['metadata'];
-      if (current is Map) {
-        current.forEach((key, value) {
-          fullMetadata[key.toString()] = value;
-        });
-      }
-    } catch (e) {
-      debugPrint('Could not read existing metadata for $userId: $e');
-    }
-    fullMetadata.addAll(metadata ?? const <String, dynamic>{});
-    if (setProfileCompleted) {
-      fullMetadata['profile_completed'] = true;
-    }
-    // The same map goes to `customers.metadata` below. That is not a new
-    // conflation: this method is the only writer of that column in `lib/`, and
-    // it has always written the caller's map to both tables, so the two have
-    // never held different keys.
-
-    // Determine if we should also write to customers table
+    // 3. CUSTOMERS. Only the fields the caller supplied are sent. The old write
+    // went through `CustomerModel.toMap`, which sends every column, so a save
+    // without a new photo blanked `customers.photo_url` and a null name wrote
+    // ''. The row itself is always upserted: "shopper setup is done" means a
+    // `customers` row exists (role_repository.dart `hasCustomerProfile`).
+    // `customers.metadata` has always received the same map as `users`.
     final role = await _roleRepo.getUserRole(userId);
     if (role == 'customer') {
-      await _customerRepo.upsertCustomer(
-        CustomerModel(
-          id: userId,
-          name: name ?? '',
-          phone: phone,
-          photoUrl: photoUrl,
-          metadata: fullMetadata,
-        ),
+      await _customerRepo.upsertCustomerFields(
+        userId: userId,
+        name: name,
+        phone: phone,
+        photoUrl: photoUrl,
+        metadata: fullMetadata,
       );
     }
 
@@ -221,5 +232,17 @@ class FirestoreService {
       metadata: fullMetadata,
     );
   }
+}
+
+/// Thrown by [FirestoreService.updateUserProfile] when a picked profile photo
+/// could not be uploaded. Nothing has been written when it is thrown, so the
+/// caller can show a photo-specific error and let the user try again.
+class ProfilePhotoUploadException implements Exception {
+  final Object cause;
+
+  const ProfilePhotoUploadException(this.cause);
+
+  @override
+  String toString() => 'ProfilePhotoUploadException: $cause';
 }
 

@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/app_localizations.dart';
 import '../services/supabase/database/repositories/favorite_repository.dart';
+import 'language_provider.dart';
 import 'repository_providers.dart';
 import 'supabase_auth_providers.dart';
 
@@ -108,9 +110,35 @@ class FavoritesState {
 }
 
 class FavoritesController extends StateNotifier<FavoritesState> {
-  FavoritesController(this._repository) : super(FavoritesState.empty());
+  FavoritesController(
+    this._repository, {
+    AppLocalizations Function()? localizations,
+  })  : _localizations = localizations ?? (() => AppLocalizations('en')),
+        super(FavoritesState.empty());
 
   final FavoriteRepository _repository;
+
+  /// Resolved on every message, not once, so the EN/ع switch applies to the
+  /// next toggle without re-subscribing the favourites stream.
+  final AppLocalizations Function() _localizations;
+
+  /// `{name}` when a name is known, else the name-less sentence: an English
+  /// "store" or "product" noun dropped into an Arabic sentence reads badly.
+  String _addedMessage(String? name) {
+    final l10n = _localizations();
+    final trimmed = name?.trim() ?? '';
+    return trimmed.isEmpty
+        ? l10n.favoriteAdded
+        : l10n.favoriteAddedNamed(trimmed);
+  }
+
+  String _removedMessage(String? name) {
+    final l10n = _localizations();
+    final trimmed = name?.trim() ?? '';
+    return trimmed.isEmpty
+        ? l10n.favoriteRemoved
+        : l10n.favoriteRemovedNamed(trimmed);
+  }
   StreamSubscription<List<Map<String, dynamic>>>? _subscription;
 
   Future<void> bindUser(String? userId) async {
@@ -143,10 +171,10 @@ class FavoritesController extends StateNotifier<FavoritesState> {
   }
 
   FavoriteToggleResult _unauthenticatedResult() {
-    return const FavoriteToggleResult(
+    return FavoriteToggleResult(
       success: false,
       isFavorited: false,
-      message: 'Sign in to manage favorites.',
+      message: _localizations().favoriteSignInToManage,
     );
   }
 
@@ -201,8 +229,8 @@ class FavoritesController extends StateNotifier<FavoritesState> {
         success: true,
         isFavorited: shouldFavorite,
         message: shouldFavorite
-            ? 'Added ${storeName ?? 'store'} to favorites'
-            : 'Removed ${storeName ?? 'store'} from favorites',
+            ? _addedMessage(storeName)
+            : _removedMessage(storeName),
       );
     } catch (error) {
       state = state.copyWith(
@@ -211,7 +239,7 @@ class FavoritesController extends StateNotifier<FavoritesState> {
       return FavoriteToggleResult(
         success: false,
         isFavorited: !shouldFavorite,
-        message: 'Could not update favorites right now.',
+        message: _localizations().favoriteUpdateFailed,
         error: error,
       );
     }
@@ -271,8 +299,8 @@ class FavoritesController extends StateNotifier<FavoritesState> {
         success: true,
         isFavorited: shouldFavorite,
         message: shouldFavorite
-            ? 'Added ${productName ?? 'product'} to favorites'
-            : 'Removed ${productName ?? 'product'} from favorites',
+            ? _addedMessage(productName)
+            : _removedMessage(productName),
       );
     } catch (error) {
       state = state.copyWith(
@@ -281,7 +309,7 @@ class FavoritesController extends StateNotifier<FavoritesState> {
       return FavoriteToggleResult(
         success: false,
         isFavorited: !shouldFavorite,
-        message: 'Could not update favorites right now.',
+        message: _localizations().favoriteUpdateFailed,
         error: error,
       );
     }
@@ -342,6 +370,7 @@ final unifiedFavoritesProvider =
     StateNotifierProvider<FavoritesController, FavoritesState>((ref) {
   final controller = FavoritesController(
     ref.watch(favoriteRepositoryProvider),
+    localizations: () => AppLocalizations(ref.read(currentLanguageProvider)),
   );
 
   ref.listen<AsyncValue<dynamic>>(

@@ -33,10 +33,14 @@ class SupabaseAuthService {
   ///  • **Mobile** – opens an external browser; the OS routes the custom
   ///                 scheme callback (`com.believers.myagoraz://auth-callback`)
   ///                 back to the app via AndroidManifest / Info.plist.
-  Future<void> signInWithGoogle() async {
+  ///
+  /// [from] is the in-app path to land on after sign-in. On web it rides the
+  /// callback URL as `?from=` (only if it is a safe in-app path) and the
+  /// router honours it on `/auth/callback`.
+  Future<void> signInWithGoogle({String? from}) async {
     try {
       AppLogger.info('Attempting Google sign-in via OAuth...');
-      final redirectTo = AuthRedirectConfig.googleOAuthRedirectTo();
+      final redirectTo = AuthRedirectConfig.googleOAuthRedirectTo(from: from);
 
       if (kIsWeb) {
         AppLogger.info('Web OAuth: redirectTo=$redirectTo');

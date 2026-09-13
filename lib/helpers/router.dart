@@ -18,6 +18,7 @@ import '../helpers/change_notifiiers.dart';
 import '../helpers/app_logger.dart';
 import '../providers/onboarding_providers.dart';
 import '../providers/supabase_auth_providers.dart';
+import '../services/supabase/auth/auth_redirect_config.dart';
 import '../systems/In_store_cart.dart';
 import '../systems/analytics_dashboard.dart';
 import '../systems/edit_table_v2.dart';
@@ -269,7 +270,11 @@ String _resolvedAuthenticatedLocation(
   AppOnboardingStep onboarding, {
   String? from,
 }) {
-  final normalizedFrom = _trimmedOrNull(from);
+  // Only a relative in-app path is honoured. `/SignInPage?from=//evil.com`
+  // used to be accepted here and handed to `go`; both callers now get the
+  // same check the OAuth callback applies (2026-09-14).
+  final normalizedFrom =
+      AuthRedirectConfig.safeInAppPath(_trimmedOrNull(from));
   final isSafeDestination = normalizedFrom != null &&
       normalizedFrom != '/SignInPage' &&
       normalizedFrom != '/auth/callback';
@@ -573,8 +578,16 @@ final routerProvider = Provider<GoRouter>((ref) {
           scheduleRedirect(redirectTarget, 'authenticated_user_hit_sign_in');
         }
       } else if (isAuthCallback) {
+        // Web OAuth returns here with the pre-sign-in destination as `?from=`
+        // (AuthRedirectConfig.webCallbackUri). Only an in-app relative path is
+        // honoured; anything else lands on `/` as before.
         scheduleRedirect(
-          _resolvedAuthenticatedLocation(onboarding),
+          _resolvedAuthenticatedLocation(
+            onboarding,
+            from: AuthRedirectConfig.safeInAppPath(
+              state.uri.queryParameters[AuthRedirectConfig.fromQueryParameter],
+            ),
+          ),
           'auth_callback_completed',
         );
       } else {

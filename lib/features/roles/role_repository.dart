@@ -86,14 +86,37 @@ class RoleRepository {
         user?.userMetadata?['name'];
     final resolvedPhoto = user?.userMetadata?['avatar_url'] ??
         user?.userMetadata?['picture'];
+
+    // Google's name and photo only fill a gap. Every role write used to send
+    // them, so choosing a role again (or a setup form's "switch role")
+    // reverted a name the user had typed. Read the row first and send each
+    // field only when the stored value is empty or the row does not exist yet.
+    // If the read fails, send neither: a stale Google value is not worth
+    // overwriting a real one.
+    bool fillName = false;
+    bool fillPhoto = false;
+    try {
+      final existing = await _client
+          .from('users')
+          .select('name,photo_url')
+          .eq('id', userId)
+          .maybeSingle();
+      fillName = _isBlank(existing?['name']);
+      fillPhoto = _isBlank(existing?['photo_url']);
+    } catch (e, st) {
+      AppLogger.error(
+        'setUserRole: could not read users row for $userId, keeping name and photo as stored: $e',
+        e,
+        st,
+      );
+    }
+
     final userUpsert = <String, dynamic>{
       'id': userId,
       'role': role,
       if (user?.email != null) 'email': user!.email,
-      if (resolvedName != null && resolvedName.toString().isNotEmpty)
-        'name': resolvedName,
-      if (resolvedPhoto != null && resolvedPhoto.toString().isNotEmpty)
-        'photo_url': resolvedPhoto,
+      if (fillName && !_isBlank(resolvedName)) 'name': resolvedName,
+      if (fillPhoto && !_isBlank(resolvedPhoto)) 'photo_url': resolvedPhoto,
     };
 
     await Future.wait([
@@ -119,6 +142,9 @@ class RoleRepository {
         .limit(2);
     return response.cast<Map<String, dynamic>>();
   }
+
+  static bool _isBlank(Object? value) =>
+      value == null || value.toString().trim().isEmpty;
 
   String? _fallbackRoleFromUsers(
     String? role, {
