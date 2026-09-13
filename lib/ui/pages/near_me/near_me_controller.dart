@@ -6,8 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// switches and rebuilds for as long as the app runs — which is what "the map
 /// band's collapsed state persists between visits" asks for.
 ///
-/// The category filter lives here, not in `selectedCategoryProvider`. That
-/// one is shared with the Ranked tab and feeds the ranking stream, so a chip
+/// The category filter lives here, not in `rankedCategoryProvider`. That
+/// one belongs to the Ranked tab and feeds the ranking stream, so a chip
 /// tap on this screen would silently change the board and refetch; these
 /// chips narrow the shops already loaded instead.
 class NearMeState {

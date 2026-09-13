@@ -328,7 +328,7 @@ class _NearMePageState extends ConsumerState<NearMePage>
     final l10n = AppLocalizations.of(context)!;
     final state = ref.watch(nearMeProvider);
     // Every store, not the Ranked tab's category: this screen's chips narrow
-    // the shops it has, and `selectedCategoryProvider` belongs to the board.
+    // the shops it has, and `rankedCategoryProvider` belongs to the board.
     final storesAsync = ref.watch(nearMeStoresProvider('All'));
     final delivery = ref.watch(deliveryFeeNotifierProvider);
     final hasLocationSignal =

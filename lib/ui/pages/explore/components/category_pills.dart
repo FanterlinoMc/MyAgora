@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../Widgets/design_tokens.dart';
 import '../../../../l10n/app_localizations.dart';
-import '../../../../systems/providers.dart';
 import '../category_theme.dart';
+import '../discover_providers.dart';
 
 /// Spec 1a: category pills are 6×12 padding at r9, with a 7px row gap.
 ///
@@ -39,8 +39,7 @@ class CategoryPills extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    final selected =
-        normalizeDiscoverCategory(ref.watch(selectedCategoryProvider));
+    final selected = ref.watch(selectedDiscoverCategoryProvider);
     final categories = discoverCategoryThemes;
 
     return SizedBox(
@@ -75,7 +74,7 @@ class CategoryPills extends ConsumerWidget {
             child: InkWell(
               onTap: () {
                 if (!isSelected) {
-                  ref.read(selectedCategoryProvider.notifier).state =
+                  ref.read(rankedCategoryProvider.notifier).state =
                       category.key;
                 }
               },

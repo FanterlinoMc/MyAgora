@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../Models/store.dart';
+import '../../../../Widgets/design_tokens.dart';
 import '../../../../Widgets/state_builders.dart';
 import '../../../../Widgets/text_styles.dart';
 import '../../../../helpers/streams_providers.dart';
 import '../../../../helpers/text_normalizer.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../explore/category_theme.dart';
+import '../search_providers.dart';
 
 // This widget was migrated away from Firestore types. It accepts either
 // adapter snapshot-like objects or plain Map data produced by Supabase
@@ -94,7 +96,12 @@ class DiscoveryFilters extends ConsumerWidget {
 
   Widget _buildCategoryFilter(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
-    final productsAsync = ref.watch(getProducts);
+    // The same source as the desktop rail's categories. It used to subscribe
+    // to the whole `products` table (`getProducts`) just to collect names, and
+    // title-cased them, so a chip could send a spelling the repository's exact
+    // `.eq('category', ...)` never matched. Facet values are the stored
+    // spelling, already limited to active DELIVERY products.
+    final facets = ref.watch(searchCategoryFacetsProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -106,42 +113,47 @@ class DiscoveryFilters extends ConsumerWidget {
               fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
-        productsAsync.when(
-          loading: () => const Center(
-            child: Padding(
-              padding: EdgeInsets.all(8.0),
-              child: CircularProgressIndicator(),
-            ),
-          ),
-          error: (error, stack) => _buildCompactError(
-            context,
-            l.errorLoadingCategories,
-            () => ref.refresh(getProducts),
-          ),
-          data: (snap) {
-            final docs = snap.docs;
-            final Set<String> categories = {'All'};
-
-            for (var raw in docs) {
-              final data = _docData(raw);
-              final productType =
-                  (data['product_type'] ?? data['productType'])?.toString();
-              final productCategory = data['category']?.toString();
-
-              if (productType?.toUpperCase() != 'DELIVERY') {
-                continue;
+        Builder(
+          builder: (context) {
+            // `valueOrNull`, not `when`, as the rail does: the facets re-query
+            // whenever the price or city in this same sheet changes, and the
+            // chips must not flash to a spinner on every slider drag.
+            final data = facets.valueOrNull;
+            if (data == null) {
+              if (facets.hasError) {
+                return _buildCompactError(
+                  context,
+                  l.errorLoadingCategories,
+                  () => ref.invalidate(searchCategoryFacetsProvider),
+                );
               }
-
-              if (productCategory != null && productCategory.trim().isNotEmpty) {
-                final normalized = TextNormalizer.toTitleCase(productCategory);
-                if (_isValidFilter(normalized) &&
-                    !_isServiceType(normalized)) {
-                  categories.add(normalized);
-                }
-              }
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(8.0),
+                  child: CircularProgressIndicator(),
+                ),
+              );
             }
 
-            final categoryList = categories.toList()..sort();
+            // Raw values: the chip's label is localised below, its value is
+            // what the query compares. Noise and service tokens are still
+            // dropped, as this sheet always did.
+            final categoryList = <String>['All'];
+            for (final facet in data.categories) {
+              final category = facet.category;
+              if (category == 'All' || categoryList.contains(category)) {
+                continue;
+              }
+              if (_isValidFilter(category) && !_isServiceType(category)) {
+                categoryList.add(category);
+              }
+            }
+            // The chosen category keeps its chip even when the other filters
+            // leave nothing in it, so the control that undoes it stays.
+            if (selectedCategory != 'All' &&
+                !categoryList.contains(selectedCategory)) {
+              categoryList.add(selectedCategory);
+            }
             final theme = Theme.of(context);
             final cs = theme.colorScheme;
 
@@ -226,19 +238,19 @@ class DiscoveryFilters extends ConsumerWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
+            // Ambient direction and text scale; Western digits through
+            // `AgoraTokens.numerals`.
             Text(
               '${priceRange.start.round()} ${l.egp}',
-              style: bodySmall.copyWith(color: cs.onSurface),
+              style: AgoraTokens.numerals(bodySmall)
+                  .copyWith(color: cs.onSurface),
               textAlign: TextAlign.center,
-              textDirection: TextDirection.rtl,
-              textScaleFactor: 1.0,
             ),
             Text(
               '${priceRange.end.round()} ${l.egp}',
-              style: bodySmall.copyWith(color: cs.onSurface),
+              style: AgoraTokens.numerals(bodySmall)
+                  .copyWith(color: cs.onSurface),
               textAlign: TextAlign.center,
-              textDirection: TextDirection.rtl,
-              textScaleFactor: 1.0,
             ),
           ],
         ),
@@ -383,25 +395,6 @@ class DiscoveryFilters extends ConsumerWidget {
     if (trimmed.length < 2) return false;
 
     return true;
-  }
-
-  Map<String, dynamic> _docData(dynamic raw) {
-    if (raw == null) return <String, dynamic>{};
-    if (raw is Map<String, dynamic>) return raw;
-    if (raw is Map) return Map<String, dynamic>.from(raw);
-    try {
-      final dyn = raw as dynamic;
-      final data = dyn.data();
-      if (data is Map<String, dynamic>) return data;
-      if (data is Map) return Map<String, dynamic>.from(data);
-    } catch (_) {}
-    try {
-      // Some adapters expose a `toMap` or `map`-like property
-      final dyn = raw as dynamic;
-      final maybe = dyn.toMap?.call();
-      if (maybe is Map<String, dynamic>) return maybe;
-    } catch (_) {}
-    return <String, dynamic>{};
   }
 
   Widget _buildCompactError(

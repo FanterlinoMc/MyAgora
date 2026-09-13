@@ -72,6 +72,7 @@ class DiscoverStoresGrid extends ConsumerWidget {
         };
 
         final processedStores = _prepareStores(
+          l10n: l10n,
           stores: stores,
           rankingByStoreId: rankingByStoreId,
           sort: sort,
@@ -350,6 +351,7 @@ class _ProcessedStore {
 }
 
 List<_ProcessedStore> _prepareStores({
+  required AppLocalizations l10n,
   required List<Map<String, dynamic>> stores,
   required Map<String, RankedStoreWithMovement> rankingByStoreId,
   required DiscoverSortOption sort,
@@ -373,7 +375,16 @@ List<_ProcessedStore> _prepareStores({
     return _ProcessedStore(
       data: store,
       storeId: storeId,
-      profileId: _text(store['owner_id'] ?? store['ownerId'] ?? storeId),
+      // First non-empty, not `??`: `StoreModel.toMap` writes `owner_id` as ''
+      // rather than null when it is missing, so `??` never reached the store
+      // id and the card's tap did nothing. `/p/:id` accepts either: the
+      // resolver tries owners first, then the store id
+      // (`_resolveProfileStore`, `streams_providers.dart`).
+      profileId: _firstNonEmpty(<dynamic>[
+        store['owner_id'],
+        store['ownerId'],
+        storeId,
+      ]),
       name: CommerceFallbacks.storeName(
         _text(
           store['business_name'] ??
@@ -382,6 +393,7 @@ List<_ProcessedStore> _prepareStores({
               store['storeName'] ??
               store['name'],
         ),
+        localizations: l10n,
       ),
       category: _text(store['category'] ?? store['categories']),
       description: _text(
@@ -476,6 +488,10 @@ int _compareByRating(_ProcessedStore a, _ProcessedStore b) {
   return a.name.compareTo(b.name);
 }
 
+/// The favourite button's tap target: the spec's 44 floor
+/// (`AgoraTokens.minTarget` is 38, a control height, not this floor).
+const double _favoriteHitTarget = 44;
+
 class _DiscoveryStoreCard extends ConsumerWidget {
   final _ProcessedStore store;
 
@@ -565,6 +581,10 @@ class _DiscoveryStoreCard extends ConsumerWidget {
                   onPressed: isPending
                       ? null
                       : () => _toggleFavorite(context, ref, store),
+                  // The tooltip is also the button's semantic label.
+                  tooltip: isFavorite
+                      ? l10n.favouritesRemoveStore
+                      : l10n.favouritesSaveStore,
                   icon: Icon(
                     isFavorite
                         ? Icons.favorite_rounded
@@ -575,8 +595,12 @@ class _DiscoveryStoreCard extends ConsumerWidget {
                     size: compact ? 20 : 22,
                   ),
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  visualDensity: VisualDensity.compact,
+                  // The 44 × 44 hit-target floor (Design System Tokens); the
+                  // icon itself stays 20/22.
+                  constraints: const BoxConstraints(
+                    minWidth: _favoriteHitTarget,
+                    minHeight: _favoriteHitTarget,
+                  ),
                 ),
               ],
             ),
@@ -814,6 +838,14 @@ String _locationLabel(_ProcessedStore store) {
 }
 
 String _text(dynamic value) => value?.toString().trim() ?? '';
+
+String _firstNonEmpty(List<dynamic> values) {
+  for (final value in values) {
+    final text = _text(value);
+    if (text.isNotEmpty) return text;
+  }
+  return '';
+}
 
 double? _double(dynamic value) {
   if (value is num) {

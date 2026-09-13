@@ -40,7 +40,6 @@ import '../../../../Widgets/design_tokens.dart';
 import '../../../../helpers/change_notifiiers.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/realtime_ranking_providers.dart';
-import '../../../../systems/providers.dart';
 import '../category_theme.dart';
 import '../components/ranked_formatting.dart';
 import '../components/stores_grid.dart';
@@ -103,11 +102,17 @@ class RankedDesktopPage extends ConsumerWidget {
                       const SizedBox(height: AgoraTokens.s26),
                       rankingAsync.when(
                         loading: () => const _BoardSkeleton(),
+                        // Retry invalidates the stream provider itself: the
+                        // web shell keeps this tab mounted, so a failed
+                        // autoDispose member is never recreated on its own.
                         error: (_, __) => _BoardMessage(
                           title: AppLocalizations.of(context)!
                               .rankedBoardUnavailable,
                           body: AppLocalizations.of(context)!
-                              .rankedBoardEmptyBody,
+                              .rankedBoardUnavailableBody,
+                          retryLabel: AppLocalizations.of(context)!.retry,
+                          onRetry: () =>
+                              ref.invalidate(rankingStreamProvider(category)),
                         ),
                         data: (stores) {
                           if (stores.isEmpty) {
@@ -426,8 +431,7 @@ class _DesktopCategoryPills extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    final selected =
-        normalizeDiscoverCategory(ref.watch(selectedCategoryProvider));
+    final selected = ref.watch(selectedDiscoverCategoryProvider);
 
     return Wrap(
       spacing: 7,
@@ -451,7 +455,7 @@ class _DesktopCategoryPills extends ConsumerWidget {
             child: InkWell(
               onTap: selected == category.key
                   ? null
-                  : () => ref.read(selectedCategoryProvider.notifier).state =
+                  : () => ref.read(rankedCategoryProvider.notifier).state =
                       category.key,
               child: Padding(
                 padding:
@@ -513,7 +517,16 @@ class _BoardMessage extends StatelessWidget {
   final String title;
   final String body;
 
-  const _BoardMessage({required this.title, required this.body});
+  /// Both set, or both null. Null renders no button (the empty board).
+  final String? retryLabel;
+  final VoidCallback? onRetry;
+
+  const _BoardMessage({
+    required this.title,
+    required this.body,
+    this.retryLabel,
+    this.onRetry,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -521,10 +534,30 @@ class _BoardMessage extends StatelessWidget {
 
     return RankedPanel(
       title: title,
-      child: Text(
-        body,
-        style: AgoraTokens.localized(context, AgoraTokens.body135)
-            .copyWith(color: colorScheme.onSurfaceVariant),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            body,
+            style: AgoraTokens.localized(context, AgoraTokens.body135)
+                .copyWith(color: colorScheme.onSurfaceVariant),
+          ),
+          if (onRetry != null && retryLabel != null) ...<Widget>[
+            const SizedBox(height: AgoraTokens.s14),
+            OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: Text(
+                retryLabel!,
+                style: AgoraTokens.localized(context, AgoraTokens.label125),
+              ),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, AgoraTokens.searchFieldWeb),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

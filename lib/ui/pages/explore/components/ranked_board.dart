@@ -26,9 +26,14 @@ class RankedBoard extends ConsumerWidget {
 
     return rankingAsync.when(
       loading: () => const _BoardSkeleton(),
+      // Retry invalidates the stream provider itself, not anything derived
+      // from it: the shells keep this tab mounted, so an autoDispose family
+      // member that failed would otherwise never be recreated.
       error: (_, __) => _BoardMessage(
         title: l10n.rankedBoardUnavailable,
-        body: l10n.rankedBoardEmptyBody,
+        body: l10n.rankedBoardUnavailableBody,
+        retryLabel: l10n.retry,
+        onRetry: () => ref.invalidate(rankingStreamProvider(category)),
       ),
       data: (stores) {
         if (stores.isEmpty) {
@@ -64,7 +69,16 @@ class _BoardMessage extends StatelessWidget {
   final String title;
   final String body;
 
-  const _BoardMessage({required this.title, required this.body});
+  /// Both set, or both null. Null renders no button (the empty board).
+  final String? retryLabel;
+  final VoidCallback? onRetry;
+
+  const _BoardMessage({
+    required this.title,
+    required this.body,
+    this.retryLabel,
+    this.onRetry,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -97,6 +111,20 @@ class _BoardMessage extends StatelessWidget {
               style: AgoraTokens.localized(context, AgoraTokens.body135)
                   .copyWith(color: colorScheme.onSurfaceVariant),
             ),
+            if (onRetry != null && retryLabel != null) ...<Widget>[
+              const SizedBox(height: AgoraTokens.s14),
+              OutlinedButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(
+                  retryLabel!,
+                  style: AgoraTokens.localized(context, AgoraTokens.label125),
+                ),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 44),
+                ),
+              ),
+            ],
           ],
         ),
       ),

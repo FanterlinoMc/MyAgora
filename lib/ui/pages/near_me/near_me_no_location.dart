@@ -623,7 +623,9 @@ class _AddressSheetState extends ConsumerState<_AddressSheet> {
       languageCode: Localizations.localeOf(context).languageCode,
     );
     if (!mounted) return;
-    final located = delivery.customerLat != 0 || delivery.customerLng != 0;
+    // The same "located" test as the page (`near_me_page.dart`): both
+    // coordinates set. `||` let a half-set location close the sheet.
+    final located = delivery.customerLat != 0 && delivery.customerLng != 0;
     if (located && delivery.issue == null) Navigator.of(context).pop();
   }
 

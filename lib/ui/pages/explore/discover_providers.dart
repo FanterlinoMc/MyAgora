@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../providers/repository_providers.dart';
-import '../../../../systems/providers.dart';
 import 'category_theme.dart';
 
 enum DiscoverSortOption {
@@ -26,8 +25,19 @@ String _normalizeFilterValue(String? value) {
       .replaceAll('-', ' ');
 }
 
+/// The Ranked board's category, as the pills wrote it. Null means every
+/// category.
+///
+/// Written only by the board's own pills (`category_pills.dart` on the phone,
+/// `_DesktopCategoryPills` in `ranked_desktop_page.dart`). It used to be the
+/// café menu's `selectedCategoryProvider` (`systems/providers.dart`), which the
+/// business form, the category dropdown and the QR menu also write, so filling
+/// in a store's categories or opening a menu changed the board. Read it
+/// through [selectedDiscoverCategoryProvider], never raw.
+final rankedCategoryProvider = StateProvider<String?>((ref) => null);
+
 final selectedDiscoverCategoryProvider = Provider<String>((ref) {
-  final selected = ref.watch(selectedCategoryProvider);
+  final selected = ref.watch(rankedCategoryProvider);
   return normalizeDiscoverCategory(selected);
 });
 
