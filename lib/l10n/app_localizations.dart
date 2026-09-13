@@ -998,6 +998,24 @@ class AppLocalizations {
       'rankedServiceAll': 'All services',
       'rankedServiceDelivery': 'Delivery',
       'rankedServiceInStore': 'In-store',
+      // Screen 1a — the "Every store" grid under the phone board.
+      'rankedGridEveryStore': 'Every store',
+      'rankedGridEveryStoreIn': 'Every store in {category}',
+      'rankedGridEmptyTitle': 'No stores match this view',
+      'rankedGridEmptyBodyAll':
+          'Try another sort or filter to see more stores.',
+      'rankedGridEmptyBodyCategory':
+          'Try another category or remove a filter to see more stores.',
+      'rankedGridResetFilters': 'Reset filters',
+      'rankedGridErrorTitle': 'Stores unavailable',
+      'rankedGridErrorBody':
+          'We could not load stores right now. Try again in a moment.',
+      'rankedGridServiceType': 'Service type',
+      'rankedGridLocalBusiness': 'Local business',
+      // Desktop Ranked (3a): the masthead's sort and service controls sort and
+      // filter the store list under the board; the board stays in rank order.
+      'rankedDeskGridScopeNote':
+          'Sort and service type apply to this list, not to the ranked board above.',
       'rankedMovingNow': 'Moving now',
       // Deliberately not "last hour": `rankDelta` is measured against the
       // previous emission of this stream, so the only window it can honestly
@@ -1888,6 +1906,7 @@ class AppLocalizations {
       'posOrderOpenMenu': 'Open the menu',
       'posStatusPending': 'Placed',
       'posStatusReceived': 'Received',
+      'fixBStoreOrdersTitle': 'Store orders',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بك في MyAgoraz',
@@ -2832,6 +2851,22 @@ class AppLocalizations {
       'rankedServiceAll': 'كل الخدمات',
       'rankedServiceDelivery': 'التوصيل',
       'rankedServiceInStore': 'في المتجر',
+      // Screen 1a — the "Every store" grid under the phone board.
+      'rankedGridEveryStore': 'كل المتاجر',
+      'rankedGridEveryStoreIn': 'كل المتاجر في {category}',
+      'rankedGridEmptyTitle': 'لا توجد متاجر تطابق هذا العرض',
+      'rankedGridEmptyBodyAll':
+          'جرّب ترتيبًا أو تصفية أخرى لرؤية متاجر أكثر.',
+      'rankedGridEmptyBodyCategory':
+          'جرّب فئة أخرى أو أزل أحد عوامل التصفية لرؤية متاجر أكثر.',
+      'rankedGridResetFilters': 'إعادة تعيين التصفية',
+      'rankedGridErrorTitle': 'المتاجر غير متاحة',
+      'rankedGridErrorBody':
+          'تعذّر تحميل المتاجر الآن. حاول مرة أخرى بعد قليل.',
+      'rankedGridServiceType': 'نوع الخدمة',
+      'rankedGridLocalBusiness': 'متجر محلي',
+      'rankedDeskGridScopeNote':
+          'الترتيب ونوع الخدمة يسريان على هذه القائمة فقط، لا على لوحة المتاجر المرتّبة أعلاه.',
       'rankedMovingNow': 'يتحرك الآن',
       'rankedMovingNowWindow': 'في آخر تحديث',
       'rankedClimbing': 'يصعد',
@@ -3619,6 +3654,7 @@ class AppLocalizations {
       'posOrderOpenMenu': 'فتح القائمة',
       'posStatusPending': 'تم الإرسال',
       'posStatusReceived': 'تم الاستلام',
+      'fixBStoreOrdersTitle': 'طلبات المتجر',
     }
   };
 
@@ -3628,6 +3664,7 @@ class AppLocalizations {
     return langMap?[key] ?? '';
   }
 
+  String get fixBStoreOrdersTitle => _translate('fixBStoreOrdersTitle');
   String get validatingForm => _translate('validatingForm');
   String get pleaseSelectPhoto => _translate('pleaseSelectPhoto');
   String get uploadingIdentity => _translate('uploadingIdentity');
@@ -4733,6 +4770,21 @@ class AppLocalizations {
 
   String rankedSortLabel(String value) =>
       _translate('rankedSortLabel').replaceAll('{value}', value);
+
+  // Screen 1a — the "Every store" grid under the phone board.
+  String get rankedGridEveryStore => _translate('rankedGridEveryStore');
+  String rankedGridEveryStoreIn(String category) =>
+      _translate('rankedGridEveryStoreIn').replaceAll('{category}', category);
+  String get rankedGridEmptyTitle => _translate('rankedGridEmptyTitle');
+  String get rankedGridEmptyBodyAll => _translate('rankedGridEmptyBodyAll');
+  String get rankedGridEmptyBodyCategory =>
+      _translate('rankedGridEmptyBodyCategory');
+  String get rankedGridResetFilters => _translate('rankedGridResetFilters');
+  String get rankedGridErrorTitle => _translate('rankedGridErrorTitle');
+  String get rankedGridErrorBody => _translate('rankedGridErrorBody');
+  String get rankedGridServiceType => _translate('rankedGridServiceType');
+  String get rankedGridLocalBusiness => _translate('rankedGridLocalBusiness');
+  String get rankedDeskGridScopeNote => _translate('rankedDeskGridScopeNote');
 
   String rankedRankHash(String rank) =>
       _translate('rankedRankHash').replaceAll('{rank}', rank);
