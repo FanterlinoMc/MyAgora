@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../Models/store.dart';
 import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/search_text.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/delivery_fee.dart';
 import '../../../providers/realtime_ranking_providers.dart';
@@ -215,11 +216,15 @@ final nearMeStoresProvider =
 
 /// The stores whose name contains [query] (spec 9b: the header search looks
 /// for a shop by name within the nearby list, not the whole catalogue).
+///
+/// Matching is folded (`search_text.dart`): an Arabic query finds a name
+/// written with a different alef, ta marbuta or ya, with or without short
+/// vowels. `toLowerCase().contains` found none of those, which is how the
+/// founder saw Arabic search on this screen fail.
 List<NearMeStore> filterNearMeStores(List<NearMeStore> stores, String query) {
-  final needle = query.trim().toLowerCase();
-  if (needle.isEmpty) return stores;
+  if (foldForSearch(query).isEmpty) return stores;
   return stores
-      .where((store) => store.name.toLowerCase().contains(needle))
+      .where((store) => searchMatches(store.name, query))
       .toList(growable: false);
 }
 
