@@ -136,10 +136,9 @@ class _OrdersHeader extends ConsumerWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
     // A back chevron carries reading direction, so unlike the vertical rank
-    // arrows on 1a it is one of the glyphs that must mirror.
-    final backIcon = Directionality.of(context) == TextDirection.rtl
-        ? Icons.chevron_right_rounded
-        : Icons.chevron_left_rounded;
+    // arrows on 1a it is one of the glyphs that must mirror. The glyph declares
+    // `matchTextDirection`, so `Icon` mirrors it in RTL itself.
+    const backIcon = Icons.chevron_left_rounded;
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(

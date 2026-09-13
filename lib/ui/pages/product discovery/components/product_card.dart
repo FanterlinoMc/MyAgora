@@ -454,7 +454,7 @@ class _Badge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final body = _body();
+    final body = _body(context);
     if (!blur) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(AgoraTokens.r6),
@@ -470,7 +470,7 @@ class _Badge extends StatelessWidget {
     );
   }
 
-  Widget _body() {
+  Widget _body(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
@@ -490,7 +490,8 @@ class _Badge extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AgoraTokens.eyebrow10.copyWith(color: Colors.white),
+              style: AgoraTokens.localized(context, AgoraTokens.eyebrow10)
+                  .copyWith(color: Colors.white),
             ),
           ),
         ],

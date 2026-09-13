@@ -210,7 +210,7 @@ class AppLocalizations {
       'unreadNotifications': '{count} unread notifications',
       'addSomeProductsToGetStarted': 'Add some products to get started!',
       'unreadNotificationCount':
-          '{count} unread notification{count == 1 ? "" : "s"}',
+          '{count} unread notifications',
       'date': 'Date: {date}',
       'totalOrders': 'Total Orders: {count}',
       'totalMessages': 'Total Messages: {count}',
@@ -1016,6 +1016,8 @@ class AppLocalizations {
       // filter the store list under the board; the board stays in rank order.
       'rankedDeskGridScopeNote':
           'Sort and service type apply to this list, not to the ranked board above.',
+      'arFixAImageUnavailable': 'Image unavailable',
+      'arFixAOrderStatusReady': 'Ready',
       'rankedMovingNow': 'Moving now',
       // Deliberately not "last hour": `rankDelta` is measured against the
       // previous emission of this stream, so the only window it can honestly
@@ -1317,6 +1319,31 @@ class AppLocalizations {
       'searchGridItemsOther': '{count} items',
       'searchGridStoresOne': '1 store',
       'searchGridStoresOther': '{count} stores',
+      // Arabic plural forms (see `_countPhrase`). English has no dual or
+      // counted-noun cases, so these repeat the Other text for parity only.
+      'rankedReviewCountTwo': '{count} reviews',
+      'rankedReviewCountFew': '{count} reviews',
+      'rankedReviewCountMany': '{count} reviews',
+      'nearMeStoreCountTwo': '{count} stores',
+      'nearMeStoreCountFew': '{count} stores',
+      'nearMeStoreCountMany': '{count} stores',
+      'nearMeV2ShopCountTwo': '{count} shops',
+      'nearMeV2ShopCountFew': '{count} shops',
+      'nearMeV2ShopCountMany': '{count} shops',
+      'searchStoreMatchesTwo': '{count} matching products',
+      'searchStoreMatchesFew': '{count} matching products',
+      'searchStoreMatchesMany': '{count} matching products',
+      'searchGridItemsTwo': '{count} items',
+      'searchGridItemsFew': '{count} items',
+      'searchGridItemsMany': '{count} items',
+      'searchGridStoresTwo': '{count} stores',
+      'searchGridStoresFew': '{count} stores',
+      'searchGridStoresMany': '{count} stores',
+      'rankedGridStoreCountOne': '1 store',
+      'rankedGridStoreCountOther': '{count} stores',
+      'rankedGridStoreCountTwo': '{count} stores',
+      'rankedGridStoreCountFew': '{count} stores',
+      'rankedGridStoreCountMany': '{count} stores',
       'searchGridSortTitle': 'Sort by',
       'searchGridSortCheapest': 'Cheapest first',
       'searchGridSortMostExpensive': 'Most expensive',
@@ -1907,6 +1934,26 @@ class AppLocalizations {
       'posStatusPending': 'Placed',
       'posStatusReceived': 'Received',
       'fixBStoreOrdersTitle': 'Store orders',
+      'arFixBLoadingImage': 'Loading image...',
+      'arFixBFailedToLoadImage': 'Failed to load image',
+      'arFixBProfileGuidance':
+          'Help local stores find you! Keep your profile updated for faster checkouts and personalized offers.',
+      'arFixBNotProvided': 'Not provided',
+      'arFixBInvalidLocationData': 'Invalid location data',
+      'arFixBLocationCoordinatesInvalid': 'Location coordinates are invalid',
+      'arFixBLocationNavigateFailed': 'Failed to navigate to location',
+      'arFixBNoFavoriteCustomers': 'No customers have saved this store yet.',
+      'arFixBFavoriteCustomersLoadFailed':
+          'Could not load favorite customers right now.',
+      'arFixBRemoveFavorite': 'Remove favorite',
+      'arFixBAddFavorite': 'Add favorite',
+      'arFixCSavedBy': 'Saved by {count}',
+      'arFixCStoreFavoritesTitle': '{store} favorites',
+      'arFixCCustomersSavedOne': '1 customer saved this store',
+      'arFixCCustomersSavedOther': '{count} customers saved this store',
+      'arFixBCompressingVideo': 'Compressing video...',
+      'arFixBDatabaseNotSetup':
+          'Database Not Setup! Please run "supabase/migrations/20260314_init_schema.sql" in your Supabase SQL Editor to enable data storage.',
     },
     'ar': {
       'welcomeTitle': 'أهلاً بك في MyAgoraz',
@@ -2411,7 +2458,7 @@ class AppLocalizations {
       'unreadNotifications': '{count} إشعارات غير مقروءة',
       'addSomeProductsToGetStarted': 'أضف بعض المنتجات للبدء!',
       'unreadNotificationCount':
-          '{count} إشعار غير مقروء{count == 1 ? "" : "s"}',
+          '{count} إشعار غير مقروء',
       'date': 'التاريخ: {date}',
       'totalOrders': 'إجمالي الطلبات: {count}',
       'totalMessages': 'إجمالي الرسائل: {count}',
@@ -2867,6 +2914,8 @@ class AppLocalizations {
       'rankedGridLocalBusiness': 'متجر محلي',
       'rankedDeskGridScopeNote':
           'الترتيب ونوع الخدمة يسريان على هذه القائمة فقط، لا على لوحة المتاجر المرتّبة أعلاه.',
+      'arFixAImageUnavailable': 'الصورة غير متاحة',
+      'arFixAOrderStatusReady': 'جاهز',
       'rankedMovingNow': 'يتحرك الآن',
       'rankedMovingNowWindow': 'في آخر تحديث',
       'rankedClimbing': 'يصعد',
@@ -3071,6 +3120,32 @@ class AppLocalizations {
       'searchGridItemsOther': '{count} منتج',
       'searchGridStoresOne': 'متجر واحد',
       'searchGridStoresOther': '{count} متجر',
+      // Counted-noun forms (see `_countPhrase`): Two is the dual and carries
+      // no numeral, Few (3–10) the plural, Many (11–99) the accusative
+      // singular. Other stays the plain singular for 0 and 100+.
+      'rankedReviewCountTwo': 'تقييمان',
+      'rankedReviewCountFew': '{count} تقييمات',
+      'rankedReviewCountMany': '{count} تقييمًا',
+      'nearMeStoreCountTwo': 'متجران',
+      'nearMeStoreCountFew': '{count} متاجر',
+      'nearMeStoreCountMany': '{count} متجرًا',
+      'nearMeV2ShopCountTwo': 'متجران',
+      'nearMeV2ShopCountFew': '{count} متاجر',
+      'nearMeV2ShopCountMany': '{count} متجرًا',
+      'searchStoreMatchesTwo': 'منتجان مطابقان',
+      'searchStoreMatchesFew': '{count} منتجات مطابقة',
+      'searchStoreMatchesMany': '{count} منتجًا مطابقًا',
+      'searchGridItemsTwo': 'منتجان',
+      'searchGridItemsFew': '{count} منتجات',
+      'searchGridItemsMany': '{count} منتجًا',
+      'searchGridStoresTwo': 'متجران',
+      'searchGridStoresFew': '{count} متاجر',
+      'searchGridStoresMany': '{count} متجرًا',
+      'rankedGridStoreCountOne': 'متجر واحد',
+      'rankedGridStoreCountOther': '{count} متجر',
+      'rankedGridStoreCountTwo': 'متجران',
+      'rankedGridStoreCountFew': '{count} متاجر',
+      'rankedGridStoreCountMany': '{count} متجرًا',
       'searchGridSortTitle': 'ترتيب حسب',
       'searchGridSortCheapest': 'الأرخص أولاً',
       'searchGridSortMostExpensive': 'الأغلى أولاً',
@@ -3655,6 +3730,26 @@ class AppLocalizations {
       'posStatusPending': 'تم الإرسال',
       'posStatusReceived': 'تم الاستلام',
       'fixBStoreOrdersTitle': 'طلبات المتجر',
+      'arFixBLoadingImage': 'جارٍ تحميل الصورة...',
+      'arFixBFailedToLoadImage': 'تعذّر تحميل الصورة',
+      'arFixBProfileGuidance':
+          'ساعد المتاجر المحلية في الوصول إليك! حدّث ملفك الشخصي لإتمام الطلب أسرع والحصول على عروض تناسبك.',
+      'arFixBNotProvided': 'غير متوفر',
+      'arFixBInvalidLocationData': 'بيانات الموقع غير صالحة',
+      'arFixBLocationCoordinatesInvalid': 'إحداثيات الموقع غير صالحة',
+      'arFixBLocationNavigateFailed': 'تعذّر فتح الموقع',
+      'arFixBNoFavoriteCustomers': 'لم يحفظ أي عميل هذا المتجر بعد.',
+      'arFixBFavoriteCustomersLoadFailed':
+          'تعذّر تحميل العملاء الذين حفظوا المتجر الآن.',
+      'arFixBRemoveFavorite': 'إزالة من المفضلة',
+      'arFixBAddFavorite': 'إضافة إلى المفضلة',
+      'arFixCSavedBy': 'محفوظ لدى {count}',
+      'arFixCStoreFavoritesTitle': 'عملاء حفظوا {store}',
+      'arFixCCustomersSavedOne': 'عميل واحد حفظ هذا المتجر',
+      'arFixCCustomersSavedOther': 'عدد العملاء الذين حفظوا هذا المتجر: {count}',
+      'arFixBCompressingVideo': 'جارٍ ضغط الفيديو...',
+      'arFixBDatabaseNotSetup':
+          'قاعدة البيانات غير مُعدّة! شغّل "supabase/migrations/20260314_init_schema.sql" في محرر SQL في Supabase لتفعيل تخزين البيانات.',
     }
   };
 
@@ -3665,6 +3760,34 @@ class AppLocalizations {
   }
 
   String get fixBStoreOrdersTitle => _translate('fixBStoreOrdersTitle');
+  String get arFixBLoadingImage => _translate('arFixBLoadingImage');
+  String get arFixBFailedToLoadImage => _translate('arFixBFailedToLoadImage');
+  String get arFixBProfileGuidance => _translate('arFixBProfileGuidance');
+  String get arFixBNotProvided => _translate('arFixBNotProvided');
+  String get arFixBInvalidLocationData =>
+      _translate('arFixBInvalidLocationData');
+  String get arFixBLocationCoordinatesInvalid =>
+      _translate('arFixBLocationCoordinatesInvalid');
+  String get arFixBLocationNavigateFailed =>
+      _translate('arFixBLocationNavigateFailed');
+  String get arFixBNoFavoriteCustomers =>
+      _translate('arFixBNoFavoriteCustomers');
+  String get arFixBFavoriteCustomersLoadFailed =>
+      _translate('arFixBFavoriteCustomersLoadFailed');
+  String get arFixBRemoveFavorite => _translate('arFixBRemoveFavorite');
+  String get arFixBAddFavorite => _translate('arFixBAddFavorite');
+  String arFixCSavedBy(int count) =>
+      _translate('arFixCSavedBy').replaceAll('{count}', '$count');
+  String arFixCStoreFavoritesTitle(String store) =>
+      _translate('arFixCStoreFavoritesTitle').replaceAll('{store}', store);
+  // The Arabic "Other" form puts the number after a label, which reads
+  // correctly for every count without separate plural forms.
+  String arFixCCustomersSaved(int count) => count == 1
+      ? _translate('arFixCCustomersSavedOne')
+      : _translate('arFixCCustomersSavedOther')
+          .replaceAll('{count}', '$count');
+  String get arFixBCompressingVideo => _translate('arFixBCompressingVideo');
+  String get arFixBDatabaseNotSetup => _translate('arFixBDatabaseNotSetup');
   String get validatingForm => _translate('validatingForm');
   String get pleaseSelectPhoto => _translate('pleaseSelectPhoto');
   String get uploadingIdentity => _translate('uploadingIdentity');
@@ -4075,6 +4198,13 @@ class AppLocalizations {
   // Both keys existed in the en and ar maps with no getter, so nothing could
   // reach them.
   String get youAreOffline => _translate('youAreOffline');
+  String get offlineConnectMessage => _translate('offlineConnectMessage');
+  String get retryConnection => _translate('retryConnection');
+  String get backToFeed => _translate('backToFeed');
+  String get loadingOptimizedVideo => _translate('loadingOptimizedVideo');
+  String get videoFailedToPlay => _translate('videoFailedToPlay');
+  String get originalAudio => _translate('originalAudio');
+  String get follow => _translate('follow');
   String get more => _translate('more');
   String get selectARatingToContinue => _translate('selectARatingToContinue');
   String get ratingPoor => _translate('ratingPoor');
@@ -4785,6 +4915,8 @@ class AppLocalizations {
   String get rankedGridServiceType => _translate('rankedGridServiceType');
   String get rankedGridLocalBusiness => _translate('rankedGridLocalBusiness');
   String get rankedDeskGridScopeNote => _translate('rankedDeskGridScopeNote');
+  String get arFixAImageUnavailable => _translate('arFixAImageUnavailable');
+  String get arFixAOrderStatusReady => _translate('arFixAOrderStatusReady');
 
   String rankedRankHash(String rank) =>
       _translate('rankedRankHash').replaceAll('{rank}', rank);
@@ -4861,11 +4993,8 @@ class AppLocalizations {
   String rankedTopCount(String count) =>
       _translate('rankedTopCount').replaceAll('{count}', count);
 
-  String rankedReviewCount(int count, String formattedCount) {
-    if (count == 1) return _translate('rankedReviewCountOne');
-    return _translate('rankedReviewCountOther')
-        .replaceAll('{count}', formattedCount);
-  }
+  String rankedReviewCount(int count, String formattedCount) =>
+      _countPhrase('rankedReviewCount', count, formattedCount);
 
   String rankedKmAway(String km) =>
       _translate('rankedKmAway').replaceAll('{km}', km);
@@ -4885,11 +5014,8 @@ class AppLocalizations {
   String get nearMeZoomIn => _translate('nearMeZoomIn');
   String get nearMeZoomOut => _translate('nearMeZoomOut');
 
-  String nearMeStoreCount(int count, String formattedCount) {
-    if (count == 1) return _translate('nearMeStoreCountOne');
-    return _translate('nearMeStoreCountOther')
-        .replaceAll('{count}', formattedCount);
-  }
+  String nearMeStoreCount(int count, String formattedCount) =>
+      _countPhrase('nearMeStoreCount', count, formattedCount);
 
   // Screens 9b / 8f — Near me by distance, and without a location.
   String get nearMeV2SearchShops => _translate('nearMeV2SearchShops');
@@ -4929,11 +5055,8 @@ class AppLocalizations {
   String get nearMeV2AddressHint => _translate('nearMeV2AddressHint');
   String get nearMeV2AddressFind => _translate('nearMeV2AddressFind');
 
-  String nearMeV2ShopCount(int count, String formattedCount) {
-    if (count == 1) return _translate('nearMeV2ShopCountOne');
-    return _translate('nearMeV2ShopCountOther')
-        .replaceAll('{count}', formattedCount);
-  }
+  String nearMeV2ShopCount(int count, String formattedCount) =>
+      _countPhrase('nearMeV2ShopCount', count, formattedCount);
 
   String nearMeV2FromArea(String area) =>
       _translate('nearMeV2FromArea').replaceAll('{area}', area);
@@ -5013,11 +5136,8 @@ class AppLocalizations {
 
   /// [count] selects the form; [formattedCount] is the numeral to print, so
   /// the caller decides whether it follows the locale's digits.
-  String searchStoreMatches(int count, String formattedCount) {
-    if (count == 1) return _translate('searchStoreMatchesOne');
-    return _translate('searchStoreMatchesOther')
-        .replaceAll('{count}', formattedCount);
-  }
+  String searchStoreMatches(int count, String formattedCount) =>
+      _countPhrase('searchStoreMatches', count, formattedCount);
 
   String get searchStoreMatchedByName => _translate('searchStoreMatchedByName');
   String get searchStoreUnranked => _translate('searchStoreUnranked');
@@ -5050,16 +5170,45 @@ class AppLocalizations {
   // Search 9a.
   /// "{count} items". [formattedCount] is inserted as given, so the caller
   /// owns the digits (Western, with a "+" when the query hit its ceiling).
-  String searchGridItems(int count, String formattedCount) {
-    if (count == 1) return _translate('searchGridItemsOne');
-    return _translate('searchGridItemsOther')
-        .replaceAll('{count}', formattedCount);
+  String searchGridItems(int count, String formattedCount) =>
+      _countPhrase('searchGridItems', count, formattedCount);
+
+  String searchGridStores(int count, String formattedCount) =>
+      _countPhrase('searchGridStores', count, formattedCount);
+
+  /// The Ranked page's "Every store" count. Its own keys, so Ranked's wording
+  /// can change without touching Search's.
+  String rankedGridStoreCount(int count, String formattedCount) =>
+      _countPhrase('rankedGridStoreCount', count, formattedCount);
+
+  /// A counted noun, from `<base>One` / `<base>Other` plus, in Arabic only,
+  /// `<base>Two` (dual, no numeral), `<base>Few` (3–10, plural) and
+  /// `<base>Many` (11–99, accusative singular). Bands follow the last two
+  /// digits, as CLDR does, so 103 takes Few and 111 takes Many; 0, 100–102
+  /// take the singular Other. A missing Arabic form falls back to Other.
+  /// English (and any other language) sees only One/Other, as before.
+  String _countPhrase(String base, int count, String formattedCount) {
+    if (count == 1) return _translate('${base}One');
+    if (deviceLanguage == 'ar') {
+      final form = _arabicCountForm(count);
+      if (form != null) {
+        final phrase = _translate('$base$form');
+        if (phrase.isNotEmpty) {
+          return phrase.replaceAll('{count}', formattedCount);
+        }
+      }
+    }
+    return _translate('${base}Other').replaceAll('{count}', formattedCount);
   }
 
-  String searchGridStores(int count, String formattedCount) {
-    if (count == 1) return _translate('searchGridStoresOne');
-    return _translate('searchGridStoresOther')
-        .replaceAll('{count}', formattedCount);
+  /// `Two`, `Few`, `Many`, or null for the singular Other (0 and 100–102).
+  static String? _arabicCountForm(int count) {
+    final n = count.abs();
+    if (n == 2) return 'Two';
+    final lastTwo = n % 100;
+    if (lastTwo >= 3 && lastTwo <= 10) return 'Few';
+    if (lastTwo >= 11 && lastTwo <= 99) return 'Many';
+    return null;
   }
 
   String get searchGridSortTitle => _translate('searchGridSortTitle');

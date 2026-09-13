@@ -1502,9 +1502,9 @@ class _EnhancedReelsFeedScreenState
 
   /// Build exit button for web
   Widget buildExitButton() {
-    return Positioned(
+    return PositionedDirectional(
       top: 20,
-      left: 20,
+      start: 20,
       child: GestureDetector(
         onTap: () {
           handleExitReelPage();
@@ -1566,7 +1566,7 @@ class _EnhancedReelsFeedScreenState
               ),
               const SizedBox(height: 24),
               Text(
-                'You are offline',
+                ref.l((l) => l.youAreOffline),
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 24,
@@ -1575,7 +1575,7 @@ class _EnhancedReelsFeedScreenState
               ),
               const SizedBox(height: 16),
               Text(
-                'Connect to the internet to view videos',
+                ref.l((l) => l.offlineConnectMessage),
                 style: TextStyle(
                   color: Colors.white70,
                   fontSize: 16,
@@ -1589,7 +1589,7 @@ class _EnhancedReelsFeedScreenState
                   ref.invalidate(video_providers.isOnlineProvider);
                 },
                 icon: const Icon(Icons.refresh),
-                label: const Text('Retry Connection'),
+                label: Text(ref.l((l) => l.retryConnection)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.blue,
                   foregroundColor: Colors.white,
@@ -1602,9 +1602,9 @@ class _EnhancedReelsFeedScreenState
               const SizedBox(height: 16),
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text(
-                  'Back to Feed',
-                  style: TextStyle(color: Colors.white70),
+                child: Text(
+                  ref.l((l) => l.backToFeed),
+                  style: const TextStyle(color: Colors.white70),
                 ),
               ),
             ],
@@ -1737,6 +1737,10 @@ class _EnhancedReelItemState extends ConsumerState<EnhancedReelItem>
     final isPaused = ref.watch(video_providers.videoPausedProvider);
     final router = ref.read(cacheState);
     final size = MediaQuery.of(context).size;
+    // Resolved here, in build: the LayoutBuilder callback below is not this
+    // element's build, and `ref.l` watches the language provider.
+    final loadingVideoText = ref.l((l) => l.loadingOptimizedVideo);
+    final videoFailedText = ref.l((l) => l.videoFailedToPlay);
 
     return RepaintBoundary(
       child: Container(
@@ -1758,7 +1762,7 @@ class _EnhancedReelItemState extends ConsumerState<EnhancedReelItem>
                           ? widget.post.postImage
                           : null,
                       videoUrl: widget.post.postVideo,
-                      statusText: 'Loading optimized video...',
+                      statusText: loadingVideoText,
                       showThumbnail: true,
                       showProgress: true,
                     );
@@ -1766,7 +1770,7 @@ class _EnhancedReelItemState extends ConsumerState<EnhancedReelItem>
 
                   return SizedBox.expand(
                     child: widget.controller!.value.hasError
-                        ? buildErrorWidget()
+                        ? buildErrorWidget(videoFailedText)
                         : FittedBox(
                             fit: BoxFit.cover,
                             child: SizedBox(
@@ -1826,9 +1830,9 @@ class _EnhancedReelItemState extends ConsumerState<EnhancedReelItem>
                   : const SizedBox.shrink(),
             ),
 
-            // Right Side Action Buttons
-            Positioned(
-              right: 16,
+            // End-side action buttons (mirror to the left in Arabic)
+            PositionedDirectional(
+              end: 16,
               bottom: 100,
               child: Column(
                 children: [
@@ -1877,10 +1881,10 @@ class _EnhancedReelItemState extends ConsumerState<EnhancedReelItem>
             ),
 
             // Bottom Content Overlay
-            Positioned(
-              left: 16,
+            PositionedDirectional(
+              start: 16,
               bottom: 32,
-              right: 80,
+              end: 80,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1923,7 +1927,7 @@ class _EnhancedReelItemState extends ConsumerState<EnhancedReelItem>
                                 ),
                               ),
                               Text(
-                                'Follow',
+                                ref.l((l) => l.follow),
                                 style: TextStyle(
                                   color: Theme.of(context)
                                       .colorScheme
@@ -1960,7 +1964,7 @@ class _EnhancedReelItemState extends ConsumerState<EnhancedReelItem>
                           size: 16),
                       const SizedBox(width: 8),
                       Text(
-                        'Original Audio',
+                        ref.l((l) => l.originalAudio),
                         style: TextStyle(
                             color: Theme.of(context).colorScheme.onSurface,
                             fontSize: 12),
@@ -1976,7 +1980,7 @@ class _EnhancedReelItemState extends ConsumerState<EnhancedReelItem>
     );
   }
 
-  Widget buildErrorWidget() {
+  Widget buildErrorWidget(String message) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -1985,7 +1989,7 @@ class _EnhancedReelItemState extends ConsumerState<EnhancedReelItem>
               color: Theme.of(context).colorScheme.error, size: 48),
           const SizedBox(height: 8),
           Text(
-            'Video failed to play',
+            message,
             style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
           ),
         ],
@@ -2130,6 +2134,12 @@ class _ImageFullScreenViewerState extends ConsumerState<ImageFullScreenViewer> {
 
   @override
   Widget build(BuildContext context) {
+    // Resolved in build: the image's loading/error builders run inside the
+    // Image element, not this one, and `ref.l` watches the language provider.
+    final loadingImageText = ref.l((l) => l.arFixBLoadingImage);
+    final failedImageText = ref.l((l) => l.arFixBFailedToLoadImage);
+    final retryText = ref.l((l) => l.retry);
+
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
@@ -2160,9 +2170,9 @@ class _ImageFullScreenViewerState extends ConsumerState<ImageFullScreenViewer> {
                             color: Colors.white,
                           ),
                           const SizedBox(height: 16),
-                          const Text(
-                            'Loading image...',
-                            style: TextStyle(color: Colors.white),
+                          Text(
+                            loadingImageText,
+                            style: const TextStyle(color: Colors.white),
                           ),
                         ],
                       ),
@@ -2179,16 +2189,16 @@ class _ImageFullScreenViewerState extends ConsumerState<ImageFullScreenViewer> {
                             color: Colors.white,
                           ),
                           const SizedBox(height: 16),
-                          const Text(
-                            'Failed to load image',
-                            style: TextStyle(color: Colors.white),
+                          Text(
+                            failedImageText,
+                            style: const TextStyle(color: Colors.white),
                           ),
                           const SizedBox(height: 16),
                           ElevatedButton(
                             onPressed: () {
                               setState(() {});
                             },
-                            child: const Text('Retry'),
+                            child: Text(retryText),
                           ),
                         ],
                       ),

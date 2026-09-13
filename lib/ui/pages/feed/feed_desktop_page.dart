@@ -13,6 +13,7 @@ import '../../../providers/feed_providers.dart';
 import '../../../providers/notification_provider.dart';
 import '../../../providers/store_follows_provider.dart';
 import '../../categroise/views/enhanced_feed.dart';
+import '../explore/category_theme.dart' show localizedCategoryTitle;
 import '../explore/components/storefront.dart';
 import '../explore/monthly_movers_provider.dart';
 import 'feed_icon_button.dart';
@@ -519,7 +520,10 @@ class _MoverRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final onSurface = theme.colorScheme.onSurface;
-    final category = (mover.category ?? '').trim();
+    final rawCategory = (mover.category ?? '').trim();
+    final category = rawCategory.isEmpty
+        ? ''
+        : localizedCategoryTitle(AppLocalizations.of(context)!, rawCategory);
 
     return InkWell(
       onTap: mover.profileId.isEmpty
@@ -685,7 +689,12 @@ class _NewStoreRow extends ConsumerWidget {
     final theme = Theme.of(context);
     final onSurface = theme.colorScheme.onSurface;
     final profileId = store.ownerId.trim();
-    final category = store.categories.trim();
+    // `stores.categories` is a comma-separated list; only the first segment
+    // is shown, localised, and 'All' is a filter value rather than a category.
+    final firstCategory = store.categories.split(',').first.trim();
+    final category = firstCategory.isEmpty || firstCategory == 'All'
+        ? ''
+        : localizedCategoryTitle(AppLocalizations.of(context)!, firstCategory);
 
     // "Fashion · 4 reviews so far", with either half dropped when the store
     // does not carry it. `stores.review_count` is maintained by the trigger in

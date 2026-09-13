@@ -16,6 +16,7 @@ import '../../../../providers/realtime_ranking_providers.dart';
 import '../../../../providers/repository_providers.dart';
 import '../../../../providers/review_providers.dart';
 import '../../../../providers/supabase_auth_providers.dart';
+import '../../explore/category_theme.dart' show localizedCategoryTitle;
 
 /// Where a store sits on a ranking board, and which board that is.
 class StoreRankStanding {
@@ -234,9 +235,13 @@ String storePlace(StoreModel store) {
 /// until 22:00" cannot be derived from it without asserting an opening state
 /// the data does not support. Showing what the owner wrote is the honest form
 /// of the same information.
-String storeMetaLine(StoreModel store) {
+///
+/// The category is localised here, for display only: [storePrimaryCategory]
+/// keeps the stored spelling because rank and theme lookups key on it.
+String storeMetaLine(AppLocalizations l10n, StoreModel store) {
+  final category = storePrimaryCategory(store);
   final parts = <String>[
-    if (storePrimaryCategory(store).isNotEmpty) storePrimaryCategory(store),
+    if (category.isNotEmpty) localizedCategoryTitle(l10n, category),
     if (storePlace(store).isNotEmpty) storePlace(store),
     if (store.workingHours.trim().isNotEmpty) store.workingHours.trim(),
   ];

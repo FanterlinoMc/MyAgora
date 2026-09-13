@@ -48,6 +48,17 @@ bool searchMatches(String haystack, String query) {
   return foldForSearch(haystack).contains(needle);
 }
 
+/// [text] with Arabic-Indic and Extended Arabic-Indic digits made Western and
+/// every other character left as it is. For display: the app prints numbers
+/// in Western digits in both languages.
+String latinDigits(String text) {
+  final out = StringBuffer();
+  for (final rune in text.runes) {
+    out.writeCharCode(_digit(rune) ?? rune);
+  }
+  return out.toString();
+}
+
 const Map<int, int> _fold = <int, int>{
   0x0622: 0x0627, // alef with madda above  -> alef
   0x0623: 0x0627, // alef with hamza above  -> alef

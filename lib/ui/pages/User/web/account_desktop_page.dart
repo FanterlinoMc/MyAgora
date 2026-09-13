@@ -266,10 +266,9 @@ class _BackButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
-    // A back chevron carries reading direction, so it mirrors.
-    final icon = Directionality.of(context) == TextDirection.rtl
-        ? Icons.chevron_right_rounded
-        : Icons.chevron_left_rounded;
+    // A back chevron carries reading direction, so it mirrors: the glyph
+    // declares `matchTextDirection`, and `Icon` flips it in RTL itself.
+    const icon = Icons.chevron_left_rounded;
 
     return Semantics(
       button: true,

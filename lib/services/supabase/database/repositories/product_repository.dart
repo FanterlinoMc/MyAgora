@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../helpers/app_logger.dart';
+import '../../../../helpers/search_pattern.dart';
 import '../../../../Models/product.dart';
 import '../db_service.dart';
 
@@ -105,9 +106,11 @@ class ProductRepository {
       // 1. Mandatory: Only active DELIVERY products
       request = request.eq('product_type', 'DELIVERY').eq('is_active', true);
       
-      // 2. Search Query
-      if (query.isNotEmpty) {
-        request = request.or('name.ilike.%$query%,description.ilike.%$query%');
+      // 2. Search Query. Folds Arabic spelling variants server-side and
+      // quotes the value; see search_pattern.dart.
+      final match = foldedMatchOrFilter(const ['name', 'description'], query);
+      if (match != null) {
+        request = request.or(match);
       }
       
       // 3. Category Filter
@@ -176,10 +179,11 @@ class ProductRepository {
         request = request.eq('product_type', productType);
       }
       
-      if (query.isNotEmpty) {
-        request = request.or('name.ilike.%$query%,description.ilike.%$query%');
+      final match = foldedMatchOrFilter(const ['name', 'description'], query);
+      if (match != null) {
+        request = request.or(match);
       }
-      
+
       final results = await request.limit(50);
       return (results as List).map((m) => ProductModel.fromMap(m)).toList();
     } catch (e) {

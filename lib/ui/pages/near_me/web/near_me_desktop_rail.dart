@@ -402,7 +402,7 @@ class _RailCard extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final radius = BorderRadius.circular(AgoraTokens.r16);
-    final meta = nearMeRowMeta(store);
+    final meta = nearMeRowMeta(l10n, store);
     final distance = store.distanceKm;
     final directions = nearMeDirectionsUri(store);
     final scale = nearMeTextScale(context);

@@ -23,6 +23,7 @@ import '../../../../Widgets/design_tokens.dart';
 import '../../../../config/app_config.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/realtime_ranking_providers.dart';
+import '../category_theme.dart' show localizedCategoryTitle;
 import '../components/ranked_formatting.dart';
 import '../monthly_movers_provider.dart';
 import 'ranked_desktop_kit.dart';
@@ -161,7 +162,9 @@ class _MovementRow extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final climbed = store.rankDelta > 0;
     final color = movementInk(context, climbing: climbed);
-    final category = primaryCategory(store);
+    final rawCategory = primaryCategory(store);
+    final category =
+        rawCategory.isEmpty ? '' : localizedCategoryTitle(l10n, rawCategory);
 
     // `previousRank` is what the store held on the previous emission — the
     // same source as `rankDelta` and the same window the panel's eyebrow

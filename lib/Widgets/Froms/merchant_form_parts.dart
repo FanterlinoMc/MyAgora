@@ -264,11 +264,9 @@ class _MerchantFormHeader extends ConsumerWidget {
             children: <Widget>[
               if (onBack != null) ...<Widget>[
                 MerchantIconButton(
-                  // The glyph is mirrored by hand: `Icon` does not flip a
-                  // directional arrow for RTL on its own.
-                  icon: Directionality.of(context) == TextDirection.rtl
-                      ? Icons.arrow_forward_rounded
-                      : Icons.arrow_back_rounded,
+                  // `arrow_back_rounded` declares `matchTextDirection`, so
+                  // `Icon` mirrors it for RTL on its own.
+                  icon: Icons.arrow_back_rounded,
                   onPressed: onBack,
                 ),
                 const SizedBox(width: kMerchantControlGap),

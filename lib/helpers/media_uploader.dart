@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:video_compress/video_compress.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
+import '../l10n/app_localizations.dart';
 import '../services/supabase/supabase_client.dart';
 
 class MediaUploader extends StatefulWidget {
@@ -543,18 +544,21 @@ class _MediaUploaderState extends State<MediaUploader> {
             ),
           ),
         if (_isCompressing)
-          const Padding(
-            padding: EdgeInsets.all(8.0),
+          Padding(
+            padding: const EdgeInsets.all(8.0),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                SizedBox(
+                const SizedBox(
                   width: 20,
                   height: 20,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-                SizedBox(width: 8),
-                Text('Compressing video...'),
+                const SizedBox(width: 8),
+                Text(
+                  AppLocalizations.of(context)?.arFixBCompressingVideo ??
+                      'Compressing video...',
+                ),
               ],
             ),
           ),

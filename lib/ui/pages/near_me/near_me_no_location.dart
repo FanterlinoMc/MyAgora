@@ -8,6 +8,7 @@ import '../../../helpers/error_mapper.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/delivery_fee.dart';
 import '../../../providers/realtime_ranking_providers.dart';
+import '../explore/category_theme.dart' show localizedCategoryTitle;
 import '../explore/components/ranked_formatting.dart';
 import '../explore/components/storefront.dart';
 import 'near_me_store_list.dart' show nearMeHitTarget;
@@ -433,8 +434,10 @@ class _FallbackRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final lead = position == 1;
+    final category = primaryCategory(store);
     final meta = <String>[
-      if (primaryCategory(store).isNotEmpty) primaryCategory(store),
+      if (category.isNotEmpty)
+        localizedCategoryTitle(AppLocalizations.of(context)!, category),
       if (storePlace(store).isNotEmpty) storePlace(store),
     ].join(' · ');
     final radius = BorderRadius.circular(AgoraTokens.r14);

@@ -934,8 +934,8 @@ class _BackBox extends StatelessWidget {
             width: AgoraTokens.iconButton34,
             height: AgoraTokens.iconButton34,
             child: Icon(
-              // Declares `matchTextDirection`, so it mirrors in Arabic —
-              // unlike the rounded variant.
+              // Declares `matchTextDirection`, so it mirrors in Arabic on its
+              // own (the rounded variant does too); never swap it by hand.
               Icons.arrow_back,
               size: AgoraTokens.icon19,
               color: colorScheme.onSurface,

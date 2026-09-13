@@ -141,9 +141,9 @@ class _ProductCard extends ConsumerWidget {
                   // Offer Badge Overlay
                   if (document['hasOffer'] == true &&
                       (document['offerText']?.toString().isNotEmpty ?? false))
-                    Positioned(
+                    PositionedDirectional(
                       top: 6,
-                      left: 6,
+                      start: 6,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 6, vertical: 3),

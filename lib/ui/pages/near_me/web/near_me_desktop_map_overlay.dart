@@ -142,7 +142,7 @@ class NearMeFloatingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
-    final meta = nearMeRowMeta(store);
+    final meta = nearMeRowMeta(l10n, store);
     final directions = nearMeDirectionsUri(store);
     final distance = store.distanceKm;
     const metaStyle =

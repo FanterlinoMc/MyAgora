@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../helpers/app_logger.dart';
+import '../../../../helpers/search_pattern.dart';
 import '../../../../Models/store.dart';
 import '../db_service.dart';
 
@@ -295,9 +296,12 @@ class StoreRepository {
       final client = Supabase.instance.client;
       var request = client.from(_storesTable).select();
 
-      if (query.isNotEmpty) {
-        request = request
-            .or('business_name.ilike.%$query%,description.ilike.%$query%');
+      // Folds Arabic spelling variants server-side and quotes the value; see
+      // search_pattern.dart.
+      final match =
+          foldedMatchOrFilter(const ['business_name', 'description'], query);
+      if (match != null) {
+        request = request.or(match);
       }
 
       final results = await request.limit(limit);

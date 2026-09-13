@@ -213,6 +213,10 @@ class _MyAppState extends ConsumerState<MyApp> {
     // Watch for language changes
     final currentLocale = ref.watch(languageProvider);
     final themeMode = ref.watch(themeProvider);
+    // Positive tracking pulls Arabic's joined letters apart, so button labels
+    // carry none in Arabic (same rule as AgoraTokens.arabic()).
+    final buttonLetterSpacing =
+        currentLocale.languageCode == 'ar' ? 0.0 : 0.5;
 
     return GestureDetector(
       onTap: () {
@@ -252,9 +256,9 @@ class _MyAppState extends ConsumerState<MyApp> {
               ),
               padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
               minimumSize: const Size(0, 48), // Accessibility
-              textStyle: const TextStyle(
+              textStyle: TextStyle(
                 fontWeight: FontWeight.w600,
-                letterSpacing: 0.5,
+                letterSpacing: buttonLetterSpacing,
               ),
             ),
           ),
@@ -269,9 +273,9 @@ class _MyAppState extends ConsumerState<MyApp> {
                 width: 1.5,
                 color: appBarColor.withOpacity(0.3),
               ),
-              textStyle: const TextStyle(
+              textStyle: TextStyle(
                 fontWeight: FontWeight.w600,
-                letterSpacing: 0.5,
+                letterSpacing: buttonLetterSpacing,
               ),
             ),
           ),
@@ -357,9 +361,9 @@ class _MyAppState extends ConsumerState<MyApp> {
               ),
               padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
               minimumSize: const Size(0, 48),
-              textStyle: const TextStyle(
+              textStyle: TextStyle(
                 fontWeight: FontWeight.w600,
-                letterSpacing: 0.5,
+                letterSpacing: buttonLetterSpacing,
               ),
             ),
           ),
@@ -374,9 +378,9 @@ class _MyAppState extends ConsumerState<MyApp> {
                 width: 1.5,
                 color: Colors.white.withOpacity(0.3),
               ),
-              textStyle: const TextStyle(
+              textStyle: TextStyle(
                 fontWeight: FontWeight.w600,
-                letterSpacing: 0.5,
+                letterSpacing: buttonLetterSpacing,
               ),
             ),
           ),
@@ -518,7 +522,9 @@ class _MyAppState extends ConsumerState<MyApp> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Database Not Setup! Please run "supabase/migrations/20260314_init_schema.sql" in your Supabase SQL Editor to enable data storage.',
+                          AppLocalizations.of(context)
+                                  ?.arFixBDatabaseNotSetup ??
+                              'Database Not Setup! Please run "supabase/migrations/20260314_init_schema.sql" in your Supabase SQL Editor to enable data storage.',
                           style: bodyMedium.copyWith(
                               color: Colors.white, fontWeight: FontWeight.bold),
                         ),
@@ -527,8 +533,10 @@ class _MyAppState extends ConsumerState<MyApp> {
                         onPressed: () => ref
                             .read(supabaseSchemaReadyProvider.notifier)
                             .checkReadiness(),
-                        child: const Text('RETRY',
-                            style: TextStyle(color: Colors.white)),
+                        child: Text(
+                            (AppLocalizations.of(context)?.retry ?? 'Retry')
+                                .toUpperCase(),
+                            style: const TextStyle(color: Colors.white)),
                       ),
                     ],
                   ),

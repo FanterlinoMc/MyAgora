@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../models.dart';
 import '../providers.dart';
 import '../providerstable_providers.dart';
@@ -95,6 +96,8 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
 
     if (_items.isEmpty) return const SizedBox.shrink();
 
+    final l10n = AppLocalizations.of(context)!;
+
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.all(12),
@@ -113,7 +116,7 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
               child: Row(
                 children: _items.map((n) {
                   return Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsetsDirectional.only(end: 8),
                     child: ActionChip(
                       avatar: Icon(
                         n.type == _NotifType.created
@@ -123,7 +126,9 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
                                 : Icons.check_circle,
                         size: 18,
                       ),
-                      label: Text('T:${n.tableNumber} ${n.customerName}'),
+                      label: Text(
+                        '${l10n.tableLabel} ${n.tableNumber} ${n.customerName}',
+                      ),
                       onPressed: () {
                         // Navigate to order details; keep navigation consistent
                         // We'll push to the order details route if available
@@ -141,7 +146,7 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
           ),
           IconButton(
             icon: const Icon(Icons.clear_all),
-            tooltip: 'Clear',
+            tooltip: l10n.posClear,
             onPressed: _clear,
           ),
         ],

@@ -1099,7 +1099,10 @@ class _OrderDetailsSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
-    final placed = orderPlacedLabel(order.placedAt);
+    final placed = orderPlacedLabel(
+      Localizations.localeOf(context).languageCode,
+      order.placedAt,
+    );
     final money = OrderMoney.of(order);
     // The distance the fee was priced on, where the row recorded one. It is
     // the only explanation of the figure the schema actually holds, and it is
@@ -1345,6 +1348,10 @@ String orderStatusLabel(AppLocalizations l10n, String status) {
       return l10n.confirmed;
     case 'preparing':
       return l10n.ordersStatusPreparing;
+    // Allowed by the `orders.status` CHECK though nothing in the app writes it
+    // today; a row carrying it printed the raw English token.
+    case 'ready':
+      return l10n.arFixAOrderStatusReady;
     case 'out_for_delivery':
     case 'shipped':
       return l10n.ordersStatusOnTheWay;

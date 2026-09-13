@@ -68,7 +68,7 @@ class StoreDesktopCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final meta = storeMetaLine(store);
+    final meta = storeMetaLine(AppLocalizations.of(context)!, store);
     final reviewsAsync = ref.watch(storeReviewsProvider(store.id));
     final reviews = reviewsAsync.valueOrNull;
     // One pass for the whole card: the stat row and the review summary state

@@ -437,10 +437,9 @@ class _HeadRow extends StatelessWidget {
 
 /// A 40px back affordance.
 ///
-/// The glyph is chosen by writing direction rather than mirrored: "back" is
-/// leading-ward, and in Arabic that is to the right. `Icons.arrow_back` does
-/// not mirror itself, so picking the forward glyph in RTL is the fix, not a
-/// transform.
+/// "Back" is leading-ward, and in Arabic that is to the right.
+/// `Icons.arrow_back_rounded` declares `matchTextDirection`, so `Icon` mirrors
+/// it in RTL on its own.
 class _BackButton extends ConsumerWidget {
   final VoidCallback onBack;
 
@@ -448,8 +447,6 @@ class _BackButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final bool isRtl = Directionality.of(context) == TextDirection.rtl;
-
     return Semantics(
       button: true,
       label: ref.l((l) => l.back),
@@ -469,7 +466,7 @@ class _BackButton extends ConsumerWidget {
               border: Border.all(color: AgoraTokens.hairlineStrong),
             ),
             child: Icon(
-              isRtl ? Icons.arrow_forward_rounded : Icons.arrow_back_rounded,
+              Icons.arrow_back_rounded,
               size: AgoraTokens.icon19,
               color: AgoraTokens.ink,
             ),

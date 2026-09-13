@@ -34,11 +34,10 @@ const double _settingsRowPad = 13;
 /// A chevron that means "onward", which is leftward in Arabic.
 ///
 /// Unlike the rank arrows on screens 1a and 2b, this glyph carries reading
-/// direction, so it is one of the icons that must mirror.
-IconData _forwardChevron(BuildContext context) =>
-    Directionality.of(context) == TextDirection.rtl
-        ? Icons.chevron_left_rounded
-        : Icons.chevron_right_rounded;
+/// direction, so it must mirror. The glyph declares `matchTextDirection`, so
+/// `Icon` mirrors it in RTL itself; swapping it by hand as well would flip it
+/// back.
+IconData _forwardChevron(BuildContext context) => Icons.chevron_right_rounded;
 
 // ── Tile grid ───────────────────────────────────────────────────────────────
 

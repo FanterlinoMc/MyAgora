@@ -9,6 +9,7 @@ import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/media_url_resolver.dart';
 import '../../../helpers/streams_providers.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../../Models/store.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/auth_user_state.dart';
@@ -63,7 +64,7 @@ class TextProRow extends ConsumerWidget {
                       : Theme.of(context).colorScheme.primary,
                 ),
                 label: isOwnerProfile
-                    ? 'Saved by $favoriteCount'
+                    ? ref.l((l) => l.arFixCSavedBy(favoriteCount))
                     : ref.l(
                         (localizations) =>
                             localizations.favorite ?? 'Favorite',
@@ -245,13 +246,21 @@ class TextProRow extends ConsumerWidget {
 
       if (lat == null || lng == null) {
         AppLogger.debug('Invalid coordinates: lat=$lat, lng=$lng');
-        _showLocationError(context, 'Invalid location data');
+        _showLocationError(
+          context,
+          AppLocalizations.of(context)?.arFixBInvalidLocationData ??
+              'Invalid location data',
+        );
         return;
       }
 
       if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
         AppLogger.debug('Coordinates out of range: lat=$lat, lng=$lng');
-        _showLocationError(context, 'Location coordinates are invalid');
+        _showLocationError(
+          context,
+          AppLocalizations.of(context)?.arFixBLocationCoordinatesInvalid ??
+              'Location coordinates are invalid',
+        );
         return;
       }
 
@@ -267,7 +276,11 @@ class TextProRow extends ConsumerWidget {
       }
     } catch (e) {
       AppLogger.debug('Error navigating to location: $e');
-      _showLocationError(context, 'Failed to navigate to location');
+      _showLocationError(
+        context,
+        AppLocalizations.of(context)?.arFixBLocationNavigateFailed ??
+            'Failed to navigate to location',
+      );
     }
   }
 
@@ -328,7 +341,8 @@ class TextProRow extends ConsumerWidget {
           if (context.mounted) {
             showFavoriteFeedback(
               context,
-              message: 'Could not open chat right now.',
+              message: AppLocalizations.of(context)?.storeChatUnavailable ??
+                  'Could not open chat right now.',
               isError: true,
             );
           }
@@ -396,12 +410,16 @@ class TextProRow extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '$businessName favorites',
+                          ref.l(
+                            (l) => l.arFixCStoreFavoritesTitle(businessName),
+                          ),
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${customers.length} customer${customers.length == 1 ? '' : 's'} saved this store',
+                          ref.l(
+                            (l) => l.arFixCCustomersSaved(customers.length),
+                          ),
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 color: Theme.of(context)
                                     .colorScheme
@@ -413,7 +431,7 @@ class TextProRow extends ConsumerWidget {
                           Padding(
                             padding: const EdgeInsets.only(bottom: 12),
                             child: Text(
-                              'No customers have saved this store yet.',
+                              ref.l((l) => l.arFixBNoFavoriteCustomers),
                               style: Theme.of(context).textTheme.bodyMedium,
                             ),
                           )
@@ -426,7 +444,9 @@ class TextProRow extends ConsumerWidget {
                               itemBuilder: (context, index) {
                                 final customer = customers[index];
                                 final name =
-                                    (customer['name'] ?? 'Customer').toString();
+                                    (customer['name'] ??
+                                            ref.l((l) => l.customer))
+                                        .toString();
                                 final email =
                                     (customer['email'] ?? '').toString().trim();
                                 final photoUrl =
@@ -463,7 +483,7 @@ class TextProRow extends ConsumerWidget {
                   error: (_, __) => Padding(
                     padding: const EdgeInsets.symmetric(vertical: 24),
                     child: Text(
-                      'Could not load favorite customers right now.',
+                      ref.l((l) => l.arFixBFavoriteCustomersLoadFailed),
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   ),

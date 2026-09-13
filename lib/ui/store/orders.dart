@@ -154,10 +154,10 @@ class _OrderPageState extends ConsumerState<OrderPage> {
               return OrderCard(
                 orderNumber: _resolveOrderNumber(orderData),
                 status: _resolveStatus(orderData),
-                productName: _resolveProductName(orderData),
-                storeName: _resolveStoreName(orderData),
-                priceLabel: _resolvePriceLabel(orderData),
-                address: _resolveAddress(orderData),
+                productName: _resolveProductName(l10n, orderData),
+                storeName: _resolveStoreName(l10n, orderData),
+                priceLabel: _resolvePriceLabel(l10n, orderData),
+                address: _resolveAddress(l10n, orderData),
                 imageUrl: _resolveImageUrl(orderData),
                 // `OrderCard` requires a primary action. When there is no
                 // step to take — a finished or cancelled order, or an account
@@ -211,30 +211,37 @@ class _OrderPageState extends ConsumerState<OrderPage> {
         'pending';
   }
 
-  String _resolveProductName(Map<String, dynamic> orderData) {
+  String _resolveProductName(
+    AppLocalizations l10n,
+    Map<String, dynamic> orderData,
+  ) {
     final firstItem = _firstOrderItem(orderData);
     final productName = CommerceFallbacks.productName(
       orderData['name']?.toString() ??
           orderData['product_name']?.toString() ??
           firstItem?['product_name']?.toString() ??
           firstItem?['name']?.toString(),
+      localizations: l10n,
     );
     final totalQuantity = _resolveQuantity(orderData);
     final itemCount = (orderData['item_count'] as num?)?.toInt() ??
         ((orderData['items_detail'] as List?)?.length ?? 0);
     final suffix = <String>[
-      if (itemCount > 1) '+${itemCount - 1} more',
-      if (totalQuantity > 0) 'Qty $totalQuantity',
+      if (itemCount > 1) l10n.plusMoreItems(itemCount - 1),
+      if (totalQuantity > 0) l10n.qtyShort(totalQuantity),
     ].join(' • ');
     return suffix.isEmpty ? productName : '$productName • $suffix';
   }
 
-  String _resolveStoreName(Map<String, dynamic> orderData) {
+  String _resolveStoreName(
+    AppLocalizations l10n,
+    Map<String, dynamic> orderData,
+  ) {
     final customerName = orderData['customer_name']?.toString() ??
         orderData['userName']?.toString() ??
-        'Customer';
+        l10n.customer;
     final orderType = _resolveOrderType(orderData);
-    return '$customerName • ${orderType == 'delivery' ? 'Delivery' : 'Pickup'}';
+    return '$customerName • ${orderType == 'delivery' ? l10n.delivery : l10n.pickup}';
   }
 
   String _resolveImageUrl(Map<String, dynamic> orderData) {
@@ -249,25 +256,39 @@ class _OrderPageState extends ConsumerState<OrderPage> {
     );
   }
 
-  String _resolvePriceLabel(Map<String, dynamic> orderData) {
+  String _resolvePriceLabel(
+    AppLocalizations l10n,
+    Map<String, dynamic> orderData,
+  ) {
     final rawValue = orderData['total_price'] ?? orderData['price'] ?? 0;
     final price = rawValue is num
         ? rawValue.toDouble()
         : double.tryParse(rawValue.toString()) ?? 0.0;
-    return '${price.toStringAsFixed(2)} EGP';
+    return '${price.toStringAsFixed(2)} ${l10n.egp}';
   }
 
-  String _resolveAddress(Map<String, dynamic> orderData) {
+  String _resolveAddress(
+    AppLocalizations l10n,
+    Map<String, dynamic> orderData,
+  ) {
     final address = CommerceFallbacks.address(
       orderData['delivery_address']?.toString() ??
           orderData['useraddress']?.toString() ??
           orderData['userAddress']?.toString() ??
           orderData['address']?.toString(),
+      localizations: l10n,
     );
     final paymentMethod = orderData['payment_method']?.toString() ?? 'cash';
     final createdAt = _resolveCreatedAt(orderData);
+    // The stored token is English ('cash', 'card'); print it in the reader's
+    // language, and any other method as stored.
+    final paymentLabel = switch (paymentMethod.toLowerCase()) {
+      'cash' => l10n.cash,
+      'card' => l10n.card,
+      _ => paymentMethod.toUpperCase(),
+    };
     final meta = [
-      paymentMethod.toUpperCase(),
+      paymentLabel,
       if (createdAt != null) _formatOrderDate(createdAt),
     ].join(' • ');
     return meta.isEmpty ? address : '$address\n$meta';

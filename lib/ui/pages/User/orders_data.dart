@@ -19,6 +19,8 @@
 
 import 'package:intl/intl.dart';
 
+import '../../../helpers/search_text.dart' show latinDigits;
+
 /// A stage on the order track. The label is resolved at the call site, from
 /// `AppLocalizations`; this enum is the vocabulary, not the copy.
 enum OrderStage { placed, shipped, delivered, pickedUp }
@@ -294,10 +296,15 @@ String orderLocaleInt(String languageCode, int value) => _intFormats
     .format(value);
 
 /// The placed timestamp, in the format the reviews list already prints dates
-/// in. `null` when the row carries no `created_at` to print.
-String? orderPlacedLabel(DateTime? placedAt) => placedAt == null
-    ? null
-    : DateFormat.yMMMd().add_jm().format(placedAt.toLocal());
+/// in, localised to [languageCode] (month name, AM/PM marker) but printed in
+/// Western digits like every other number in the app. `null` when the row
+/// carries no `created_at` to print.
+String? orderPlacedLabel(String languageCode, DateTime? placedAt) =>
+    placedAt == null
+        ? null
+        : latinDigits(
+            DateFormat.yMMMd(languageCode).add_jm().format(placedAt.toLocal()),
+          );
 
 // ── Vocabulary ──────────────────────────────────────────────────────────────
 

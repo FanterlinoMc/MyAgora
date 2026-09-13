@@ -19,6 +19,7 @@ import '../../../../Models/store.dart';
 import '../../../../Widgets/design_tokens.dart';
 import '../../../../Widgets/follow_store_button.dart';
 import '../../../../helpers/localization_helper.dart';
+import '../../../../l10n/app_localizations.dart';
 import '../../explore/category_theme.dart';
 import '../../explore/components/storefront.dart';
 import 'store_profile_data.dart';
@@ -157,7 +158,7 @@ class StoreIdentityRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final meta = storeMetaLine(store);
+    final meta = storeMetaLine(AppLocalizations.of(context)!, store);
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(

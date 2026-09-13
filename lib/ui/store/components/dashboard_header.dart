@@ -22,6 +22,7 @@ import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../pages/StoerViews/components/store_profile_data.dart';
+import '../../pages/explore/category_theme.dart' show localizedCategoryTitle;
 import 'dashboard_data.dart';
 
 /// Spec 2h: "Navy header pad 16/18/18" — 16 above the eyebrow, 18 at the
@@ -193,7 +194,7 @@ class _IdentityRow extends ConsumerWidget {
     // The store row arrives a beat after the page. Until it does the row holds
     // its height with the tile alone rather than printing a placeholder name.
     final name = resolved == null ? '' : resolved.businessName.trim();
-    final meta = resolved == null ? '' : _headerMeta(resolved);
+    final meta = resolved == null ? '' : _headerMeta(l10n, resolved);
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -239,9 +240,10 @@ class _IdentityRow extends ConsumerWidget {
   /// shopper is asking whether the store is open; the owner already knows
   /// their own hours, and the free-text field is arbitrarily long beside a
   /// 46px tile.
-  String _headerMeta(StoreModel store) {
+  String _headerMeta(AppLocalizations l10n, StoreModel store) {
+    final category = storePrimaryCategory(store);
     return <String>[
-      if (storePrimaryCategory(store).isNotEmpty) storePrimaryCategory(store),
+      if (category.isNotEmpty) localizedCategoryTitle(l10n, category),
       if (storePlace(store).isNotEmpty) storePlace(store),
     ].join(' · ');
   }

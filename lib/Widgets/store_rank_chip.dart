@@ -68,7 +68,8 @@ class StoreRankChip extends ConsumerWidget {
             category.toUpperCase(),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AgoraTokens.eyebrow10.copyWith(
+            style: AgoraTokens.localized(context, AgoraTokens.eyebrow10)
+                .copyWith(
               color: dense ? ink : ink.withOpacity(0.7),
             ),
           );

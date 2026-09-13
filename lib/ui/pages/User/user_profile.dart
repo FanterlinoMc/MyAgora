@@ -106,6 +106,8 @@ class UserProfile extends ConsumerWidget {
 
   Widget _buildProfileContent(BuildContext context, DocumentSnapshot value,
       ThemeData theme, WidgetRef ref) {
+    final guidanceMessage = ref.l((l) => l.arFixBProfileGuidance);
+    final editProfileLabel = ref.l((l) => l.editProfile);
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -113,10 +115,9 @@ class UserProfile extends ConsumerWidget {
         return Column(
           children: [
             GuidanceBar(
-              message:
-                  'Help local stores find you! Keep your profile updated for faster checkouts and personalized offers.',
+              message: guidanceMessage,
               icon: Icons.badge_outlined,
-              actionLabel: 'Edit Profile',
+              actionLabel: editProfileLabel,
               onAction: () => context.push('/EditProfilePage'),
             ),
             Padding(
@@ -127,7 +128,7 @@ class UserProfile extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   SizedBox(height: isSmall ? 10 : 20),
-                  _buildProfileHeader(context, value, theme, isSmall),
+                  _buildProfileHeader(context, value, theme, isSmall, ref),
                   SizedBox(height: isSmall ? 16 : 32),
                   _buildActionButtons(context, ref, isSmall),
                   SizedBox(height: isSmall ? 16 : 32),
@@ -144,7 +145,7 @@ class UserProfile extends ConsumerWidget {
   }
 
   Widget _buildProfileHeader(BuildContext context, DocumentSnapshot value,
-      ThemeData theme, bool isSmall) {
+      ThemeData theme, bool isSmall, WidgetRef ref) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
 
@@ -155,8 +156,10 @@ class UserProfile extends ConsumerWidget {
       bucketCandidates: profileImageBuckets,
     );
     final rawName = (data['name'] ?? data['userName']) as String? ?? '';
-    final userName = rawName.trim().isEmpty ? 'User' : rawName;
-    final email = data['email'] as String? ?? 'Not provided';
+    final userName =
+        rawName.trim().isEmpty ? ref.l((l) => l.user) : rawName;
+    final email =
+        data['email'] as String? ?? ref.l((l) => l.arFixBNotProvided);
     final phone = data['phone'] as String? ?? '';
 
     return CloudCard(

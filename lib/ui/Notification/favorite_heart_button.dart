@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../l10n/app_localizations.dart';
+
 class FavoriteHeartButton extends StatefulWidget {
   const FavoriteHeartButton({
     super.key,
@@ -86,9 +88,13 @@ class _FavoriteHeartButtonState extends State<FavoriteHeartButton>
             ? activeColor
             : Theme.of(context).colorScheme.onSurfaceVariant);
 
+    final l10n = AppLocalizations.of(context);
+
     return Tooltip(
       message: widget.tooltip ??
-          (widget.isFavorited ? 'Remove favorite' : 'Add favorite'),
+          (widget.isFavorited
+              ? (l10n?.arFixBRemoveFavorite ?? 'Remove favorite')
+              : (l10n?.arFixBAddFavorite ?? 'Add favorite')),
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, child) {

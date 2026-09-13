@@ -28,6 +28,7 @@ import '../../../config/app_config.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../pages/StoerViews/components/store_profile_data.dart';
+import '../../pages/explore/category_theme.dart' show localizedCategoryTitle;
 import '../components/dashboard_data.dart';
 
 /// Spec 3c: "rows pad 10/11" — 10 vertical, 11 horizontal, the
@@ -211,7 +212,7 @@ class _Identity extends ConsumerWidget {
         ? ''
         : <String>[
             if (storePrimaryCategory(resolved).isNotEmpty)
-              storePrimaryCategory(resolved),
+              localizedCategoryTitle(l10n, storePrimaryCategory(resolved)),
             if (storePlace(resolved).isNotEmpty) storePlace(resolved),
           ].join(' · ');
 

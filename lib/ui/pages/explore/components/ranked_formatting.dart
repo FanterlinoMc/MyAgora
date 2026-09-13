@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/delivery_fee.dart';
 import '../../../../providers/realtime_ranking_providers.dart';
+import '../category_theme.dart' show localizedCategoryTitle;
 
 /// Derivations shared by the Ranked board's hero and its ladder.
 ///
@@ -94,14 +95,19 @@ double? storeDistanceKm(
 }
 
 /// "Fashion · Zamalek · 2.1 km", with every absent part simply missing.
+///
+/// The category is localised here, for display only; [primaryCategory] stays
+/// the stored spelling because filters and lookups compare against it.
 String storeMetaLine(
   BuildContext context,
   RankedStoreWithMovement store, {
   double? distanceKm,
 }) {
   final l10n = AppLocalizations.of(context);
+  final category = primaryCategory(store);
   final parts = <String>[
-    if (primaryCategory(store).isNotEmpty) primaryCategory(store),
+    if (category.isNotEmpty)
+      l10n == null ? category : localizedCategoryTitle(l10n, category),
     if (storePlace(store).isNotEmpty) storePlace(store),
     if (distanceKm != null && l10n != null)
       l10n.rankedKmAway(localeDistance(context, distanceKm)),

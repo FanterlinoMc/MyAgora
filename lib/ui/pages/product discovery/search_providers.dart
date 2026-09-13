@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../Models/store.dart';
 import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/search_text.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../providers/delivery_fee.dart' show calculateDistanceKm;
 import '../../../providers/repository_providers.dart';
@@ -136,7 +137,10 @@ class SearchStoreResult {
   });
 }
 
-String _fold(String value) => value.trim().toLowerCase();
+// Lower-casing alone missed Arabic spelling variants: a store saved as
+// "اورجينال" was invisible to "أورجينال". Both sides of every comparison go
+// through this, so folding one side and not the other cannot happen.
+String _fold(String value) => foldForSearch(value.trim());
 
 String _storeIdOf(Map<String, dynamic> data) =>
     data['storeId']?.toString() ?? data['store_id']?.toString() ?? '';

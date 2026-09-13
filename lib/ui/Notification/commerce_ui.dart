@@ -96,7 +96,8 @@ class AdaptiveRemoteImage extends StatelessWidget {
         child: safeUrl.isEmpty
             ? _ImageFallback(
                 icon: placeholderIcon,
-                label: 'Image unavailable',
+                label: AppLocalizations.of(context)?.arFixAImageUnavailable ??
+                    'Image unavailable',
               )
             // Decoded at the box: see `remote_image_decode.dart`.
             : LayoutBuilder(
@@ -114,7 +115,9 @@ class AdaptiveRemoteImage extends StatelessWidget {
                         const LoadingSkeleton.image(),
                     errorWidget: (context, url, error) => _ImageFallback(
                       icon: errorIcon,
-                      label: 'Image unavailable',
+                      label: AppLocalizations.of(context)
+                              ?.arFixAImageUnavailable ??
+                          'Image unavailable',
                     ),
                   );
                 },
@@ -776,8 +779,10 @@ class OrderCard extends StatelessWidget {
                 );
 
                 final content = Padding(
-                  padding: EdgeInsets.only(
-                    left: vertical ? 0 : AppSpacing.base,
+                  // Directional: in Arabic the image sits at the right, so
+                  // the gap belongs on the content's start side.
+                  padding: EdgeInsetsDirectional.only(
+                    start: vertical ? 0 : AppSpacing.base,
                     top: vertical ? AppSpacing.base : 0,
                   ),
                   child: Column(
@@ -915,13 +920,39 @@ class OrderCard extends StatelessWidget {
           icon: Icons.verified_rounded,
           color: Colors.lightBlue.shade400,
         );
+      // The rest of the ladder `order_fulfilment.dart` writes, plus the legacy
+      // tokens rows can still carry. Same words as `orderStatusLabel` in
+      // `orders_sections.dart`; duplicated rather than imported, because that
+      // file sits above this one. Until now these fell to `default` and printed
+      // the raw English token on /OrderPage.
+      case 'preparing':
+        return _StatusPresentation(
+          label: localizations.ordersStatusPreparing,
+          icon: Icons.soup_kitchen_rounded,
+          color: Colors.orange.shade400,
+        );
+      case 'ready':
+        return _StatusPresentation(
+          label: localizations.arFixAOrderStatusReady,
+          icon: Icons.check_circle_outline_rounded,
+          color: Colors.teal.shade400,
+        );
+      case 'out_for_delivery':
+      case 'shipped':
+        return _StatusPresentation(
+          label: localizations.ordersStatusOnTheWay,
+          icon: Icons.local_shipping_rounded,
+          color: Colors.indigo.shade300,
+        );
       case 'delivered':
+      case 'completed':
         return _StatusPresentation(
           label: localizations.delivered,
           icon: Icons.inventory_2_rounded,
           color: Colors.green.shade400,
         );
       case 'cancelled':
+      case 'canceled':
         return _StatusPresentation(
           label: localizations.cancelled,
           icon: Icons.cancel_rounded,

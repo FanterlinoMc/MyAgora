@@ -84,7 +84,7 @@ class DiscoverStoresGrid extends ConsumerWidget {
         // row count `browsingStoresProvider` returned before filtering.
         final header = _GridHeader(
           title: title,
-          countLabel: l10n.searchGridStores(
+          countLabel: l10n.rankedGridStoreCount(
             processedStores.length,
             localeInt(context, processedStores.length),
           ),

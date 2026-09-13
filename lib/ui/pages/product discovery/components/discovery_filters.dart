@@ -282,7 +282,9 @@ class DiscoveryFilters extends ConsumerWidget {
                 return FilterChip(
                   showCheckmark: false,
                   label: Text(
-                    location,
+                    // Only the label is localised; the chip's value stays
+                    // 'All', which is what the location filter compares.
+                    location == 'All' ? l.searchLocationAll : location,
                     style: bodySmall.copyWith(
                       color: isSelected ? cs.onPrimary : cs.onSurface,
                       fontWeight:

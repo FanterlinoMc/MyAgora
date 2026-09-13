@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../Widgets/design_tokens.dart';
 import '../../../l10n/app_localizations.dart';
+import '../explore/category_theme.dart' show localizedCategoryTitle;
 import '../explore/components/ranked_formatting.dart';
 
 /// The filter chips (spec 9b): **Nearest** first, active by default, then one
@@ -59,7 +60,9 @@ class NearMeFilterChips extends StatelessWidget {
       ),
       for (final category in categories)
         _Chip(
-          label: category,
+          // Localised for display only: the selection and the comparison
+          // below keep the stored spelling the filter matches against.
+          label: localizedCategoryTitle(l10n, category),
           count: counts?[category],
           isSelected: selected != null &&
               selected!.toLowerCase() == category.toLowerCase(),

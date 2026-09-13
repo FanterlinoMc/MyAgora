@@ -289,7 +289,10 @@ class _HeaderCard extends ConsumerWidget {
     // row id is then the only handle that exists.
     final reference = (row['order_number'] ?? '').toString().trim();
     final placedAt = DateTime.tryParse((row['created_at'] ?? '').toString());
-    final placedLabel = orderPlacedLabel(placedAt);
+    final placedLabel = orderPlacedLabel(
+      Localizations.localeOf(context).languageCode,
+      placedAt,
+    );
 
     return _Card(
       child: Column(

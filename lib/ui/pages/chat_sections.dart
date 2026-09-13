@@ -928,8 +928,6 @@ class MessagingIconButton extends StatelessWidget {
 }
 
 /// The back chevron, which unlike a vertical rank arrow is one of the glyphs
-/// that must mirror. Screen 2f's own header control.
-IconData messagingBackIcon(BuildContext context) =>
-    Directionality.of(context) == TextDirection.rtl
-        ? Icons.chevron_right_rounded
-        : Icons.chevron_left_rounded;
+/// that must mirror. Screen 2f's own header control. The glyph declares
+/// `matchTextDirection`, so `Icon` mirrors it in RTL itself.
+IconData messagingBackIcon(BuildContext context) => Icons.chevron_left_rounded;

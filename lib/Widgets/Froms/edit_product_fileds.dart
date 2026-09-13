@@ -62,6 +62,7 @@ import 'package:myagoraz/helpers/media_uploader.dart';
 
 import '../../helpers/app_logger.dart';
 import '../../helpers/localization_helper.dart';
+import '../../helpers/search_text.dart';
 import '../../helpers/snackbar_helper.dart';
 import '../../helpers/streams_providers.dart';
 import '../../l10n/app_localizations.dart';
@@ -434,9 +435,7 @@ class _CategoryProductGrid extends ConsumerWidget {
           // compared `product.productType`, which holds DELIVERY / IN_STORE
           // and therefore never matched a group name.
           final matchesGroup = group.isEmpty || product.category == group;
-          final content = product.name.toLowerCase();
-          final matchesSearch = searchQuery.isEmpty ||
-              content.contains(searchQuery.toLowerCase());
+          final matchesSearch = searchMatches(product.name, searchQuery);
           return matchesGroup && matchesSearch;
         }).toList();
 

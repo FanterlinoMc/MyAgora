@@ -7,6 +7,7 @@ import '../../../helpers/search_text.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/delivery_fee.dart';
 import '../../../providers/realtime_ranking_providers.dart';
+import '../explore/category_theme.dart' show localizedCategoryTitle;
 import '../explore/components/ranked_formatting.dart';
 import '../explore/discover_providers.dart';
 
@@ -310,8 +311,12 @@ class NearMeDistanceParts {
 }
 
 /// "{category} · {street address}", with absent parts simply missing.
-String nearMeRowMeta(NearMeStore store) => <String>[
-      if (store.primaryCategory.isNotEmpty) store.primaryCategory,
+///
+/// The category is localised for display only; [NearMeStore.primaryCategory]
+/// keeps the stored spelling that the category filter compares against.
+String nearMeRowMeta(AppLocalizations l10n, NearMeStore store) => <String>[
+      if (store.primaryCategory.isNotEmpty)
+        localizedCategoryTitle(l10n, store.primaryCategory),
       if (store.streetAddress.isNotEmpty) store.streetAddress,
     ].join(' · ');
 
