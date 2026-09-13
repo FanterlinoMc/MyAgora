@@ -369,8 +369,14 @@ class StoreManager extends ChangeNotifier {
       final effectiveLongitude =
           hasValidCoordinates ? _longitude : existing.longitude;
 
-      final updatedStore = StoreModel(
-        id: existing.id,
+      // Built on the fetched row, not a fresh `StoreModel`. A fresh model
+      // carried the constructor defaults (rating 0, review count 0) and an
+      // invented "Store located in <city>" description, and the full-row
+      // update wrote all three over the real values. The form has no
+      // description field, so the store's own description is kept as it is;
+      // rating and review count are the trigger's and `updateStore` no longer
+      // sends them. Groups, id and owner come from the row as before.
+      final updatedStore = existing.copyWith(
         ownerId: userId,
         businessName: _businessName,
         photoUrl: photoUrl ?? _photoUrl ?? existing.photoUrl,
@@ -382,12 +388,7 @@ class StoreManager extends ChangeNotifier {
         longitude: effectiveLongitude,
         workingHours: _workingHours,
         categories: _category.isNotEmpty ? _category : existing.categories,
-        description: 'Store located in $_city',
         productType: typeStr,
-        productType0: existing.productType0,
-        productType1: existing.productType1,
-        productType2: existing.productType2,
-        productType3: existing.productType3,
       );
 
       await storeRepository.updateStore(updatedStore);
@@ -404,7 +405,9 @@ class StoreManager extends ChangeNotifier {
       ownerId: userId,
       businessName: _businessName,
       categories: _category.isNotEmpty ? _category : 'General',
-      description: 'Store located in $_city',
+      // No description field exists on either form composition, so nothing
+      // is invented here: the column's own default is ''.
+      description: '',
       photoUrl: photoUrl ?? _photoUrl ?? '',
       phone: _businessPhone,
       email: _businessEmail,

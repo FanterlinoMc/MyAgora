@@ -266,7 +266,8 @@ class _Masthead extends ConsumerWidget {
               icon: Icons.add_rounded,
               label: l10n.dashboardAddProduct,
               filled: true,
-              onTap: () => context.push('/EditProduct'),
+              // The add form, as the label says; see dashboard_actions.dart.
+              onTap: () => context.push('/AddProduct'),
             ),
           ],
         ),

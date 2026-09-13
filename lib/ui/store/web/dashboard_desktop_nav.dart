@@ -26,6 +26,7 @@ import '../../../Models/store.dart';
 import '../../../Widgets/design_tokens.dart';
 import '../../../config/app_config.dart';
 import '../../../helpers/localization_helper.dart';
+import '../../../helpers/remote_image_decode.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../pages/StoerViews/components/store_profile_data.dart';
 import '../../pages/explore/category_theme.dart' show localizedCategoryTitle;
@@ -291,6 +292,10 @@ class _LogoTile extends StatelessWidget {
             : CachedNetworkImage(
                 imageUrl: url,
                 fit: BoxFit.cover,
+                // Decoded at the tile, not at camera size. See
+                // `remote_image_decode.dart`.
+                memCacheWidth: coverDecodeWidth(context, _logoTile, _logoTile),
+                imageRenderMethodForWeb: remoteImageWebRender,
                 placeholder: (_, __) => fallback,
                 errorWidget: (_, __, ___) => fallback,
               ),

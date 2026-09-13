@@ -16,6 +16,7 @@ import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../pages/StoerViews/components/store_profile_data.dart';
+import '../../pages/explore/category_theme.dart' show localizedCategoryTitle;
 import 'dashboard_data.dart';
 
 /// Spec 2h: "KPI tiles pad 12 r15 gap 9". Screen-local, like screen 2b's
@@ -172,7 +173,11 @@ class _RankKpi extends ConsumerWidget {
 
     final board = standing.category == null
         ? l10n.dashboardRankedOverall
-        : l10n.dashboardRankedIn(standing.category!);
+        // Rendered through `localizedCategoryTitle`; `standing.category`
+        // itself stays the database's spelling.
+        : l10n.dashboardRankedIn(
+            localizedCategoryTitle(l10n, standing.category!),
+          );
 
     final spokenMovement = delta == 0
         ? ''

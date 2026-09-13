@@ -14,6 +14,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../providers/realtime_ranking_providers.dart';
 import '../../pages/StoerViews/components/store_profile_data.dart';
 import '../../pages/User/orders_data.dart';
+import '../../pages/explore/category_theme.dart' show localizedCategoryTitle;
 import '../components/dashboard_data.dart';
 import '../components/order_fulfilment.dart';
 
@@ -43,7 +44,11 @@ String dashboardBoardCaption(
   StoreRankStanding standing,
   int? boardSize,
 ) {
-  final category = standing.category;
+  // The board's name as a reader sees it. `standing.category` keeps the
+  // database's spelling for the provider key (dashboardBoardSizeProvider).
+  final category = standing.category == null
+      ? null
+      : localizedCategoryTitle(l10n, standing.category);
   if (boardSize == null || boardSize < 2) {
     return category == null
         ? l10n.dashboardRankedOverall

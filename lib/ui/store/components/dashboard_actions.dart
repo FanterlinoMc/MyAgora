@@ -55,7 +55,12 @@ class DashboardActions extends ConsumerWidget {
       _Action(
         icon: Icons.add_box_outlined,
         label: l10n.dashboardAddProduct,
-        route: '/EditProduct',
+        // The label promises the add form. It opened the product manager
+        // (`/EditProduct`). `/AddProduct`'s route gate sends an owner with no
+        // store to business setup and one with no groups to `/ProductType`,
+        // and the form pushes the manager after a save, as the manager's own
+        // Add button leads back here.
+        route: '/AddProduct',
       ),
       _Action(
         icon: Icons.receipt_long_outlined,

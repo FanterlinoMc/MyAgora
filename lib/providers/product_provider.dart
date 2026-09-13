@@ -120,23 +120,31 @@ class ProductTypeManager extends ChangeNotifier {
   bool get isLoading => _isLoading;
   void _setLoading(bool v) { _isLoading = v; notifyListeners(); }
 
+  /// Writes the four catalogue groups to the owner's store.
+  ///
+  /// Completes only when the row was written, and throws otherwise. It used to
+  /// swallow every failure (signed out, no store, a failed update) and return
+  /// normally, so `/ProductType` said "saved" and left for the dashboard with
+  /// nothing saved. The screen owns the message now: it catches, shows its
+  /// localised failure and keeps what the owner typed, so the English
+  /// event-bus notices that used to fire here are gone.
   Future<void> createProductType() async {
     final userId = Supabase.instance.client.auth.currentUser?.id;
     if (userId == null) {
-      _ref.read(eventBusProvider).error('Please sign in to update categories');
-      return;
+      throw StateError('createProductType: no signed-in user');
     }
 
-    if (_isLoading) return;
+    if (_isLoading) {
+      throw StateError('createProductType: a save is already in progress');
+    }
     _setLoading(true);
 
     try {
       final storeRepo = _ref.read(storeRepositoryProvider);
       final stores = await storeRepo.getOwnerStores(userId);
-      
+
       if (stores.isEmpty) {
-        _ref.read(eventBusProvider).error('No store found for your account');
-        return;
+        throw StateError('createProductType: no store for user $userId');
       }
 
       final store = stores.first;
@@ -151,12 +159,11 @@ class ProductTypeManager extends ChangeNotifier {
       );
 
       await storeRepo.updateStore(updatedStore);
-      
+
       _ref.read(eventBusProvider).emit(StoreUpdatedEvent(storeId));
-      _ref.read(eventBusProvider).success('Store categories updated');
     } catch (e) {
       AppLogger.error('Error saving categories: $e');
-      _ref.read(eventBusProvider).error('Failed to update categories');
+      rethrow;
     } finally {
       _setLoading(false);
     }

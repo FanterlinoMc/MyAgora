@@ -134,7 +134,18 @@ class _ProductState extends ConsumerState<AddProduct> {
     return validators.isProductNameValid &&
         validators.isDescriptionValid &&
         validators.isPriceValid &&
-        validators.isQuantityValid;
+        _stockValid;
+  }
+
+  /// Stock is checked here, not by [ValidatorProvider.isQuantityValid], whose
+  /// rule is `0 < quantity <= 9999`. The CTO approved listing a product at
+  /// stock 0 (2026-09-14), which is what the editor already allows
+  /// (`edit_product_fileds.dart`, `_parsedStock`): a whole number, 0 or more.
+  /// The upper bound is the provider's 9999, kept so the add form accepts
+  /// nothing it did not accept before apart from 0.
+  bool get _stockValid {
+    final value = int.tryParse(_quantity.text.trim());
+    return value != null && value >= 0 && value <= 9999;
   }
 
   void _triggerAllValidation(ValidatorProvider validators) {
@@ -371,9 +382,14 @@ class _ProductState extends ConsumerState<AddProduct> {
                   textInputAction: TextInputAction.done,
                   onSubmitted: (_) => FocusScope.of(context).unfocus(),
                   errorText: errorFor(
-                    validators.isQuantityValid,
+                    _stockValid,
                     l10n.productStockRequired,
                   ),
+                  // `_stockValid` reads the controller, so the field repaints
+                  // its error as the owner types once Save has been pressed.
+                  onChanged: (_) {
+                    if (_submitted) setState(() {});
+                  },
                 ),
               ),
               MerchantNote(text: l10n.productStockNote),

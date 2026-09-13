@@ -348,11 +348,36 @@ class StoreRepository {
     }
   }
 
-  /// Update store details
+  /// Columns [updateStore] never sends, because the server writes them.
+  ///
+  /// * `rating`, `review_count`: recomputed from `reviews` by the
+  ///   `update_store_stats` trigger (20260317_fix_top_ranks_and_rls.sql:77-102).
+  ///   `StoreModel` defaults both to 0, so a model built without reading the
+  ///   row (the store form did exactly that) reset every store's stars and
+  ///   review count until its next review.
+  /// * `ranking_score`, `created_at`: server defaults, never the client's.
+  /// * `id`: the row is addressed by the filter, not rewritten.
+  ///
+  /// `toMap` does not emit the last three today; they are listed so a future
+  /// field on the model cannot start writing them through this method.
+  /// [updateStoreRating] still writes the rating columns on purpose.
+  static const Set<String> _serverOwnedColumns = <String>{
+    'id',
+    'rating',
+    'review_count',
+    'ranking_score',
+    'created_at',
+  };
+
+  /// Update store details.
+  ///
+  /// Sends the owner-editable columns of [store] only; see
+  /// [_serverOwnedColumns].
   Future<void> updateStore(StoreModel store) async {
     try {
       AppLogger.info('Updating store: ${store.id}');
-      final updates = store.toMap();
+      final updates = store.toMap()
+        ..removeWhere((key, _) => _serverOwnedColumns.contains(key));
 
       await _dbService.update(
         table: _storesTable,

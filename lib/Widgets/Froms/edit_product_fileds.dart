@@ -62,6 +62,7 @@ import 'package:myagoraz/helpers/media_uploader.dart';
 
 import '../../helpers/app_logger.dart';
 import '../../helpers/localization_helper.dart';
+import '../../helpers/remote_image_decode.dart';
 import '../../helpers/search_text.dart';
 import '../../helpers/snackbar_helper.dart';
 import '../../helpers/streams_providers.dart';
@@ -764,15 +765,26 @@ class _PremiumProductCardState extends ConsumerState<PremiumProductCard> {
 
     if (url.isEmpty) return placeholder;
 
-    return Image.network(
-      url,
-      fit: BoxFit.cover,
-      loadingBuilder:
-          (BuildContext context, Widget child, ImageChunkEvent? progress) {
-        if (progress == null) return child;
-        return Container(color: colorScheme.surfaceContainerHighest);
+    // Decoded at the card's media box, not at camera size. `Image.network`
+    // honours `cacheWidth` on the web as-is (see `remote_image_decode.dart`).
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        return Image.network(
+          url,
+          fit: BoxFit.cover,
+          cacheWidth: coverDecodeWidth(
+            context,
+            constraints.maxWidth,
+            constraints.maxHeight,
+          ),
+          loadingBuilder:
+              (BuildContext context, Widget child, ImageChunkEvent? progress) {
+            if (progress == null) return child;
+            return Container(color: colorScheme.surfaceContainerHighest);
+          },
+          errorBuilder: (_, __, ___) => placeholder,
+        );
       },
-      errorBuilder: (_, __, ___) => placeholder,
     );
   }
 }
