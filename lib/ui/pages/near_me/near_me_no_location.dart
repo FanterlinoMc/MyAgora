@@ -300,9 +300,15 @@ const int nearMeFallbackCount = 5;
 /// "MEANWHILE — RANKED" · "no distance", then the board's top five.
 ///
 /// The spec's eyebrow says "ranked in Cairo"; the ranking is not limited to
-/// Cairo, so the place is dropped. The score is `rankingScore` from
-/// `rankingStreamProvider('All')` — the spec names `storeRankIndexProvider`,
-/// which carries rank and category but no score. One decimal, as on Ranked.
+/// Cairo, so the place is dropped. Stores come from
+/// `rankingStreamProvider('All')` (the spec names `storeRankIndexProvider`,
+/// which carries rank and category but no score).
+///
+/// The number is the one Ranked prints, by Ranked's rule: the store's average
+/// review rating, one decimal, or an em dash when it has no reviews
+/// (`storefront.dart`, `rank_ladder.dart`). It used to be `rankingScore`, the
+/// ordering formula, so the same store read 5.0 on Ranked and 3.5 here, and a
+/// store with no reviews read "0.0" instead of "not rated".
 /// A score only: no breakdown, no movement arrow, no tier chip.
 ///
 /// Its own widget so the ranking stream is only listened to while this block
@@ -526,7 +532,9 @@ class _FallbackRow extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Text(
-                latinScore(store.rankingScore),
+                store.reviewCount > 0 && store.averageRating > 0
+                    ? latinScore(store.averageRating)
+                    : '—',
                 maxLines: 1,
                 textDirection: TextDirection.ltr,
                 style: AgoraTokens.numerals(
@@ -535,7 +543,11 @@ class _FallbackRow extends StatelessWidget {
                     fontWeight: FontWeight.w900,
                     height: 1,
                   ),
-                ).copyWith(color: AgoraTokens.accentOn(context)),
+                ).copyWith(
+                  color: store.reviewCount > 0 && store.averageRating > 0
+                      ? AgoraTokens.accentOn(context)
+                      : AgoraTokens.metaInkOn(context),
+                ),
               ),
             ],
           ),
