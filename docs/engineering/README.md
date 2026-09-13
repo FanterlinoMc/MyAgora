@@ -118,7 +118,7 @@ bash tool/team_verify.sh --team <team> --list    # just list them, e.g. to stage
 |---|---|
 | lane | A file this team does not own (fine only for a shared file its brief handed over) |
 | parse | Unbalanced brackets and other syntax errors (`dart format --output=none`) |
-| strings | A getter used on `AppLocalizations` that does not exist. Also, when `app_localizations.dart` changed: a new key in only one language, a duplicate key, a getter whose key is in neither map, and the Arabic character count before and after |
+| strings | A missing getter, wherever the file reaches `AppLocalizations` through `l10n.`, `AppLocalizations.of(context)!.`, or a variable or parameter bound or typed as `AppLocalizations` in that file. An object passed in any other way is not checked. Also, when `app_localizations.dart` changed: a new key in only one language, a duplicate key, a getter whose key is in neither map, and the Arabic character count before and after |
 | invisible | New control or bidi characters (CLAUDE.md), compared with HEAD |
 | owners | The OWNERS check |
 

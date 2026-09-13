@@ -4,7 +4,7 @@
 > every line is in `reports/<team>.md`, and each team's map carries a dated
 > "Fix pass 2026-09-14" note.
 >
-> **As of 2026-09-14** · HEAD `734f619f` (local, not pushed, not deployed) ·
+> **As of 2026-09-14** · HEAD `d96514fb` + the follow-up tooling commit (local, not pushed, not deployed) ·
 > all 11 team maps done · fix pass complete.
 
 **Verification mark.** `lead-checked` means the team lead re-read the code or
@@ -70,6 +70,25 @@ POS merge, 22 standalone assertions.
 - **Review copy:** it no longer claims wording moves the score.
 - **Delivery fee:** stays client-priced.
 - **This pass:** no deletions and no new features.
+
+## How the teams work from now on (`d96514fb`)
+
+- **Size first.** The lead does small fixes itself (up to ~3 files the map
+  locates). Otherwise it uses one team, a batch of up to four, or a read-only
+  question. Routine work (strings, restyles, map refreshes, audits) runs on a
+  cheaper model. The money path, sign-in, SQL and video work keep the stronger
+  one.
+- **A one-minute gate** (`tool/team_verify.sh`) runs before anything is
+  committed. It checks lane, parse, missing strings, Arabic parity and
+  invisible characters, and catches the error that cost the last batch a
+  13-minute analyze round trip. `flutter analyze` still runs once per batch.
+- **Teams request strings as paste-ready rows** (getter, English, Arabic, call
+  site), so the lead adds them in one pass without reading the team's code.
+- **Map freshness is measured:** `bash tool/check_team_ownership.sh --stale`.
+  All 11 maps are due a refresh today, because this fix pass moved 3 to 20
+  files under each. They drain most-moved first (discovery, accounts,
+  commerce), one cheap task each, when there is time. Until then a team trusts
+  a map's symbol names and re-checks its line numbers.
 
 ## 2. Fixed in this pass (committed, not deployed)
 

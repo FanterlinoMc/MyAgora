@@ -56,6 +56,7 @@ git ls-files -co --exclude-standard -- lib test supabase \
 if [[ "$mode" == "--stale" ]]; then
   echo
   echo "Team maps: moved since the map's stamp (commits touching the team's files / files changed / uncommitted now)"
+  echo "Not a failure. It is the refresh queue: refresh the most-moved map first, then move its stamp."
   for map in docs/engineering/teams/*.md; do
     team=$(basename "$map" .md)
     sha=$(grep -m1 -oE 'Last verified[^`]*at commit `?[0-9a-f]{7,40}' "$map" | grep -oE '[0-9a-f]{7,40}$' || true)

@@ -1,0 +1,4 @@
+# Git Bash cannot run a script checked out with CRLF (core.autocrlf is true
+# on this machine), and a fresh worktree would get CRLF. Keep tooling LF.
+*.sh  text eol=lf
+*.mjs text eol=lf
