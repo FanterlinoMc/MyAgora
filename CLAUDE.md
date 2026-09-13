@@ -77,6 +77,19 @@ tracks how many quoted phrases were in the text, which is the tell. For
 equivalent flag, so strip them instead: `$p = ($p -replace '"', '')` before the
 call. Single quotes and apostrophes pass through fine; only `"` breaks.
 
+**⚠️ Backslash-u escapes in an agent's edit can land as the raw character.**
+On 2026-09-13 a Dart string meant to hold the escapes for the bidi isolates
+(U+2066 / U+2069) reached the file as the invisible characters themselves, and
+a split marker meant as an escaped NUL became a literal U+0000 byte. The
+analyzer flags the first (`text_direction_code_point_in_literal`) but not the
+second, and a NUL byte can make git treat the file as binary. After any
+agent batch, scan the changed files for code points below U+0020 (other than
+tab, CR, LF) and for U+200B–U+200F, U+202A–U+202E and U+2066–U+2069. Build
+the scan's character set from integers (`[char]0x2066`), not escapes in the
+command text: the same decoding turns the scanner's own pattern into raw
+control characters, and the command is then refused. The four U+200E marks
+around numbers in the Arabic ranking copy are deliberate.
+
 **No `psql`, Supabase CLI or Docker.** SQL can be *parsed* (`libpg-query` via
 npm) but never executed. Migrations are applied by the user in the Supabase
 dashboard SQL editor.
@@ -267,10 +280,10 @@ once the API is on.
 
 ## Redesign progress — 25 of 26 screens, all deployed
 
-**Deployed** (last deploy 2026-09-13 from `b3fd7c53`, carrying the founder
-rulings batch; live `main.dart.js` is 6,633,958 bytes and its SHA-256 matches
-the local build. That build compiled in 1,524 s with only 0.41 GB free and
-did not die): mobile 1a Ranked · 1c Search ·
+**Deployed** (last deploy 2026-09-13 from `f41b5bfb`, the phone-shell
+speed fix on top of the founder rulings batch; live `main.dart.js` is
+6,633,579 bytes and its SHA-256 matches the local build. It compiled in 514 s
+at 0.61 GB free): mobile 1a Ranked · 1c Search ·
 1d Product detail · 1e Near me · 2a Feed · 2b Store profile · 2c Reviews ·
 2d Write a review · 2e Cart & checkout · 2f Orders · 2g You · 2h Business
 dashboard · 2i Role selection; desktop 3a Ranked · 3b Search · 3c Business
@@ -282,7 +295,25 @@ the JS-interop geocoder without complaint.
 **1b is dropped** (founder, 2026-09-12): it was an alternative Ranked
 treatment of a surface 1a already ships. Its one useful idea, the
 nine-reviews explainer, now sits on the phone board as `_WhyRankExplainer`
-in `discover_page.dart`. The redesign is complete at 25 screens. (**1f** is not a screen: it is 1a
+in `discover_page.dart`. The redesign is complete at 25 screens.
+
+**Search and Near me were replaced on 2026-09-13** by the design team's specs
+(vault `01-Departments/Design/`): Search `9a` supersedes 1c/3b, and Near me
+`9b` (located) plus `8f` (no location) supersede 1e/4e. Both apply to phone
+and desktop; colours use the new `…On(context)` roles in `design_tokens.dart`,
+which map the spec's dark names onto this file's without duplicating
+"surface" or "muted". Deliberate departures from the specs:
+
+- **Search:** rank is gone (no "Best ranked", promoted strip, standing filter
+  or rank lines) and results default to cheapest first. The discount badge
+  needs `original_price`, which no form writes. `{area}` is the store's `city`.
+- **Near me:**
+  - no "Open now" chip (hours are free text, and the spec bans "open")
+  - "RANKED IN CAIRO" became "RANKED" (the board is not Cairo-scoped)
+  - "The board gets local" became "Same location, used everywhere"
+  - "Type an address instead" is hidden on web until the Geocoding API is on
+  - the fallback score comes from `rankingStreamProvider('All')`, because
+    `storeRankIndexProvider` has no score (**1f** is not a screen: it is 1a
 rendered in Arabic, an acceptance criterion for 1a — see AGENT_BRIEF §5.)
 
 ### Screens the app has that the DESIGN NEVER COVERED
@@ -342,6 +373,47 @@ When timing Supabase from PowerShell, ignore multi-second outliers:
 `Invoke-WebRequest` opens a fresh connection per call. Read
 `x-envoy-upstream-service-time` for server time. From Egypt a round trip is
 ~250–400 ms.
+
+**Kept tabs are paused while hidden.** Keeping every visited tab mounted made
+switching instant, but on the founder's budget Android the app stuttered
+"even on still screens". A headless probe caught the hidden Near me Google Map
+fetching 16 tiles per window behind the other tabs. Both shells now wrap each
+kept tab in `TickerMode(enabled: selected)`, and `near_me_page.dart` treats a
+paused tab as `_MapSlot.none`, which releases the map. Returning to Near me
+builds the map again (~1–2 s on a throttled CPU); that is the trade.
+
+### Remote photos must be decoded at their box (2026-09-13)
+
+Store photos are stored exactly as the camera took them. `MediaUploader` does
+not resize on any platform and skips cropping on the web, so a live store photo
+is 4608 × 3456 (2.9 MB, ~64 MB decoded) and is drawn as a 40–60 px tile. Only
+profile photos are capped (512 px, `user_profile_form.dart`).
+
+- **`memCacheWidth` alone does nothing on the web.** `cached_network_image`
+  defaults to `ImageRenderMethodForWeb.HtmlImage`, whose loader ignores the
+  decode size. Pair it with `ImageRenderMethodForWeb.HttpGet`. Both live in
+  `lib/helpers/remote_image_decode.dart` (`coverDecodeWidth`,
+  `remoteImageWebRender`); use them for every remote photo.
+- Flutter's own `NetworkImage` honours `ResizeImage` on the web as-is.
+- Applied so far: `StorefrontFrontage` and `StoreLogoMark` (every store photo on
+  Ranked, Near me and Search), `AdaptiveRemoteImage`, the feed's post image and
+  avatars, and the You avatar. `media_display_widget.dart` already had
+  `memCacheWidth: 800` but was still on `HtmlImage`.
+- **Supabase image resizing is not available:** `/storage/v1/render/image/`
+  answers `FeatureNotEnabled` for this project.
+- **Open:** resize on upload in `MediaUploader`, so new store photos stop
+  arriving at camera size. Existing photos stay large until re-uploaded.
+
+**Measuring the live site.** Headless Chrome driven over CDP (Node 22 has
+`WebSocket` built in) with `Emulation.setCPUThrottlingRate` 4 reports network
+requests per tab tap, long tasks and frame gaps; scripts were in
+`%TEMP%\myagora_tabprobe\`. It cannot show GPU memory pressure (SwiftShader), so
+a clean idle/scroll result does not rule out jank on a budget phone.
+
+**Hosting cache.** `firebase.json` sends `Cache-Control: no-cache` for every
+path. Before 2026-09-13 Firebase's default `max-age=3600` let a phone keep the
+previous `main.dart.js` for up to an hour after a deploy, so "the fix didn't
+work" could mean "the phone never got it".
 
 The 4a–4f batch was built by five **in-process subagents in one working tree**
 (no DevSwarm workspaces, no worktrees): Edit-only on the shared l10n and token
