@@ -20,9 +20,10 @@ plus the non-spec screens and the café POS suite. Search is spec `9a` and Near
 me is `9b`/`8f` (vault `01-Departments/Design/`). Work now runs as fix and
 feature passes through the engineering teams.
 
-**Deploy state:** the live build is from `b77120a8` (2026-09-13). Everything
-committed after it is local only until the CTO says to deploy. What is waiting
-is listed in `docs/engineering/STATUS.md`.
+**Deploy state:** the live build is from `c2ebe34a` (2026-09-14 03:16, pushed
+to `origin/building`), which includes the whole 2026-09-14 fix pass. The build
+compiled in ~15 minutes at 0.26–0.6 GB free. What is waiting is listed in
+`docs/engineering/STATUS.md`.
 
 ## Engineering teams — start here instead of scanning the code
 
@@ -202,8 +203,8 @@ already destroyed once.
   alef, ta marbuta as ha, alef maqsura as ya, optional short vowels). In Dart,
   match through `lib/helpers/search_text.dart` (`searchMatches`,
   `foldForSearch`). Server-side, `lib/helpers/search_pattern.dart` sends a
-  folded character-class `imatch` inside `or=(...)` (committed `0ffb9e8b`, not
-  yet deployed). **Always double-quote values in `or=`**: unquoted, a comma or
+  folded character-class `imatch` inside `or=(...)` (live since the
+  2026-09-14 deploy). **Always double-quote values in `or=`**: unquoted, a comma or
   parenthesis returned PGRST100, which the repositories turned into "no
   results". Don't fetch-and-filter products in Dart: that page is capped at 200
   rows, newest first.
@@ -267,9 +268,8 @@ in sync when the ranking changes.
 
 ## Pending — user action required
 
-The live list, in order, is `docs/engineering/STATUS.md` §1. In short: deploy;
-apply the seven `20260914_*` migrations (the café-table one only after the
-deploy is live); add the Supabase Auth redirect URLs; run the read-only checks
+The live list, in order, is `docs/engineering/STATUS.md` §1. In short (the
+2026-09-14 release is live): apply the seven `20260914_*` migrations in order; add the Supabase Auth redirect URLs; run the read-only checks
 and the signed-in and device tests.
 
 **Every app change must work on an unmigrated database.** Detect a missing

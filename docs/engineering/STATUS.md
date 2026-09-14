@@ -4,8 +4,9 @@
 > every line is in `reports/<team>.md`, and each team's map carries a dated
 > "Fix pass 2026-09-14" note.
 >
-> **As of 2026-09-14** · HEAD `d96514fb` + the follow-up tooling commit (local, not pushed, not deployed) ·
-> all 11 team maps done · fix pass complete.
+> **As of 2026-09-14** · **deployed 03:16 from `c2ebe34a`** (pushed to
+> `origin/building`; live `main.dart.js` 6,657,076 bytes, SHA-256 matches on
+> myagoraz.web.app and myagoraz.com) · all 11 team maps done · fix pass complete.
 
 **Verification mark.** `lead-checked` means the team lead re-read the code or
 SQL and it holds. Nothing in this pass has been run in an app or against the
@@ -15,9 +16,9 @@ POS merge, 22 standalone assertions.
 
 ## 1. Needs you
 
-1. **Deploy, when you say.** The fixes only reach shoppers after a release
-   build and `firebase deploy`. Nothing has been pushed or deployed; the policy
-   you chose was "commit, then ask".
+1. ~~Deploy~~ **Done 2026-09-14 03:16** (`c2ebe34a`, pushed and live, hash
+   verified on both domains). The fixes are now in front of shoppers, so the
+   migrations below are next, and migration 7 no longer has to wait.
 2. **Apply the seven migrations** in the Supabase SQL editor, in this order.
    If a file's opening check stops it, stop there and tell the lead.
    1. `20260914_restrict_ranking_writes.sql`: no signed-in user can write the ranking any more
