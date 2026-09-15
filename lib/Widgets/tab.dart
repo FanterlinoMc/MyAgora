@@ -447,7 +447,11 @@ class _SearchAffordance extends ConsumerWidget {
           return const SizedBox.shrink();
         }
 
-        if (available < AgoraTokens.searchFieldWebMin) {
+        // While Search is open, the page below draws the real field (3b's
+        // header). A second field-shaped control in the bar read as two search
+        // bars, one of which could not be typed into, so the bar shows only the
+        // selected icon then.
+        if (selected || available < AgoraTokens.searchFieldWebMin) {
           return Align(
             alignment: AlignmentDirectional.centerStart,
             child: _BarIconButton(

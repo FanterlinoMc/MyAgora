@@ -920,6 +920,11 @@ class AppLocalizations {
           'This product is missing an id and cannot be added.',
       'productAlreadyInCartMessage': 'This product is already in your cart.',
       'removeFromCart': 'Remove from cart',
+      'failedToRemoveItem': 'Couldn\'t remove the item. Try again.',
+      'productCartOtherStore':
+          'Your cart has items from another store. Check out or clear it before adding from this one.',
+      'productCartQueued':
+          'No connection. This is saved on your device and will be added to your cart when you\'re back online.',
       'analyticsDashboard': 'Analytics Dashboard',
       'storeIdNotFoundPleaseLogInAgain':
           'Store ID not found. Please log in again.',
@@ -2486,6 +2491,10 @@ class AppLocalizations {
       'userNotAuthenticated': 'المستخدم غير مصرح به',
       'itemRemovedFromCart': 'تم إزالة العنصر من سلة التسوق',
       'failedToRemoveItem': 'فشل في إزالة العنصر من سلة التسوق',
+      'productCartOtherStore':
+          'سلتك فيها منتجات من متجر آخر. أكمل طلبها أو أفرغها قبل الإضافة من هذا المتجر.',
+      'productCartQueued':
+          'لا يوجد اتصال. حُفظ هذا على جهازك وسيُضاف إلى سلتك عند عودة الاتصال.',
       'cartEmpty': 'سلة التسوق فارغة',
       //'remove': 'إزالة',
       'totalItems': 'إجمالي العناصر:',
@@ -4735,6 +4744,8 @@ class AppLocalizations {
   String get checkout => _translate('checkout');
   String get itemRemovedFromCart => _translate('itemRemovedFromCart');
   String get failedToRemoveItem => _translate('failedToRemoveItem');
+  String get productCartOtherStore => _translate('productCartOtherStore');
+  String get productCartQueued => _translate('productCartQueued');
   String get noOrdersYet => _translate('noOrdersYet');
   String get visitStore => _translate('visitStore');
   String get back => _translate('back');
