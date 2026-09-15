@@ -78,11 +78,17 @@ class InStoreOrderPage extends ConsumerWidget {
     required this.orderId,
     required this.storeId,
     required this.tableId,
+    this.qrToken,
   });
 
   final String orderId;
   final String storeId;
   final String tableId;
+
+  /// The table's code from the link (`qr=`). The router does not pass it yet;
+  /// until it does, the token remembered for this table is used, so "Order
+  /// more" returns to the menu with it.
+  final String? qrToken;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -110,6 +116,21 @@ class InStoreOrderPage extends ConsumerWidget {
 
     final orderAsync = ref.watch(orderStreamProvider(orderId));
     final storeAsync = ref.watch(storeStreamProvider(storeId));
+    // The router does not pass `qr` here yet, so this page's own URL (the cart
+    // puts `qr` in it) backs up the in-memory token across a reload.
+    String? linkCode = qrToken;
+    if (linkCode == null || linkCode.trim().isEmpty) {
+      try {
+        linkCode = GoRouterState.of(context).uri.queryParameters['qr'];
+      } catch (_) {
+        linkCode = null;
+      }
+    }
+    final tableCode = posResolveQrToken(
+      ref.watch(posTableQrTokensProvider),
+      tableId,
+      linkCode,
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -124,11 +145,12 @@ class InStoreOrderPage extends ConsumerWidget {
           ),
           body: orderAsync.when(
             data: (order) {
-              if (order == null) return _buildEmptyState(context);
+              if (order == null) return _buildEmptyState(context, tableCode);
               return _OrderContent(
                 order: order,
                 storeId: storeId,
                 tableId: tableId,
+                qrToken: tableCode,
                 store: storeAsync.asData?.value,
                 isWide: isWide,
               );
@@ -148,7 +170,7 @@ class InStoreOrderPage extends ConsumerWidget {
     );
   }
 
-  Widget _buildEmptyState(BuildContext context) {
+  Widget _buildEmptyState(BuildContext context, String? tableCode) {
     final l = AppLocalizations.of(context)!;
     return Center(
       child: _PosEmptyState(
@@ -156,7 +178,8 @@ class InStoreOrderPage extends ConsumerWidget {
         title: l.thisOrderIsNoLongerAvailable,
         body: l.posOrderGoneBody,
         action: FilledButton(
-          onPressed: () => context.go(_menuUri(storeId, tableId, orderId)),
+          onPressed: () =>
+              context.go(_menuUri(storeId, tableId, orderId, tableCode)),
           child: Text(l.backToMenu),
         ),
       ),
@@ -169,6 +192,7 @@ class _OrderContent extends ConsumerWidget {
     required this.order,
     required this.storeId,
     required this.tableId,
+    required this.qrToken,
     required this.store,
     required this.isWide,
   });
@@ -176,6 +200,7 @@ class _OrderContent extends ConsumerWidget {
   final Order order;
   final String storeId;
   final String tableId;
+  final String? qrToken;
   final CoffeeShop? store;
   final bool isWide;
 
@@ -211,7 +236,7 @@ class _OrderContent extends ConsumerWidget {
         height: AgoraTokens.primaryButtonMax,
         child: FilledButton.icon(
           onPressed: () =>
-              context.go(_menuUri(storeId, tableId, order.id)),
+              context.go(_menuUri(storeId, tableId, order.id, qrToken)),
           icon: const Icon(Icons.restaurant_menu),
           label: Text(
             l.posOrderOpenMenu,
@@ -1077,12 +1102,20 @@ class _PosEmptyState extends ConsumerWidget {
 
 // ── Plain functions ─────────────────────────────────────────────────────────
 
-String _menuUri(String storeId, String tableId, String orderId) => Uri(
+String _menuUri(
+  String storeId,
+  String tableId,
+  String orderId, [
+  String? qrToken,
+]) =>
+    Uri(
       path: '/cloudehub/menu',
       queryParameters: {
         'storeId': storeId,
         'tableId': tableId,
         'orderId': orderId,
+        // The menu route reads `qr`: the table's code rides back for round 2.
+        if (qrToken != null && qrToken.trim().isNotEmpty) 'qr': qrToken.trim(),
       },
     ).toString();
 

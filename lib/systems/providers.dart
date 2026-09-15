@@ -156,6 +156,91 @@ final currentTableProvider = StateProvider<String?>((ref) => null);
 // Current active order for the customer session (optional)
 final currentOrderProvider = StateProvider<String?>((ref) => null);
 
+/// The QR token each table was opened with this session, keyed by table id.
+///
+/// Café orders require the table's code (CTO decision 2026-09-15):
+/// `pos_submit_order` takes `p_qr_token` and refuses a guest without the
+/// right one (`invalid_table_token`). The token comes from the scanned link
+/// only (`/cloudehub/menu?...&qr=`), never from the `tables` row, which a
+/// guest may not be allowed to read. Keyed by table so a second round at the
+/// same table keeps it and another table's token is never sent.
+final posTableQrTokensProvider =
+    StateProvider<Map<String, String>>((ref) => const <String, String>{});
+
+/// Marks a map entry as a token the server refused for that table
+/// (`invalid_table_token`). Tokens are UUIDs, so no real token has this prefix.
+const _posRejectedQrPrefix = 'rejected:';
+
+/// [fromLink] when the screen's own URL carried one, else the token this
+/// session remembered for [tableId], else null.
+///
+/// A token the server refused for this table is never returned, even when the
+/// URL still carries it: the guest then sees the scan notice and the pre-send
+/// guidance instead of sending the same dead code again. A different token (a
+/// freshly scanned code) is used as normal.
+String? posResolveQrToken(
+  Map<String, String> tokens,
+  String tableId, [
+  String? fromLink,
+]) {
+  final entry = tokens[tableId.trim()]?.trim() ?? '';
+  final rejected = entry.startsWith(_posRejectedQrPrefix)
+      ? entry.substring(_posRejectedQrPrefix.length)
+      : null;
+  final linked = fromLink?.trim() ?? '';
+  if (linked.isNotEmpty && linked != rejected) return linked;
+  if (rejected != null || entry.isEmpty) return null;
+  return entry;
+}
+
+/// Records [token] for [tableId] (no-op for a blank one, and for the token
+/// already refused for this table, so reopening the same link does not
+/// revive it).
+void posRememberQrToken(WidgetRef ref, String tableId, String? token) {
+  final key = tableId.trim();
+  final value = token?.trim() ?? '';
+  if (key.isEmpty || value.isEmpty) return;
+  final current = ref.read(posTableQrTokensProvider);
+  final existing = current[key] ?? '';
+  if (existing == value || existing == '$_posRejectedQrPrefix$value') return;
+  ref.read(posTableQrTokensProvider.notifier).state = {
+    ...current,
+    key: value,
+  };
+}
+
+/// After the server refused [rejectedToken] for [tableId]: remember it as
+/// refused, so [posResolveQrToken] stops returning it even from the URL. With
+/// no token given, the table's entry is simply removed.
+void posForgetQrToken(WidgetRef ref, String tableId, [String? rejectedToken]) {
+  final key = tableId.trim();
+  if (key.isEmpty) return;
+  final value = rejectedToken?.trim() ?? '';
+  final current = ref.read(posTableQrTokensProvider);
+  if (value.isNotEmpty) {
+    ref.read(posTableQrTokensProvider.notifier).state = {
+      ...current,
+      key: '$_posRejectedQrPrefix$value',
+    };
+    return;
+  }
+  if (!current.containsKey(key)) return;
+  ref.read(posTableQrTokensProvider.notifier).state = {
+    for (final entry in current.entries)
+      if (entry.key != key) entry.key: entry.value,
+  };
+}
+
+/// Whether the signed-in user owns [storeId]. The server exempts the owner
+/// from the table code, so the till may order without one. False when signed
+/// out; an error stays an error, and screens treat anything but a resolved
+/// `false` as "let the server decide".
+final posIsStoreOwnerProvider =
+    FutureProvider.autoDispose.family<bool, String>((ref, storeId) {
+  final service = ref.watch(coffeeShopServiceProvider);
+  return service.isCurrentUserStoreOwner(storeId);
+});
+
 final tablesProvider = StreamProvider.autoDispose
     .family<List<CoffeeShopTable>, String>((ref, storeId) {
   final service = ref.watch(coffeeShopServiceProvider);

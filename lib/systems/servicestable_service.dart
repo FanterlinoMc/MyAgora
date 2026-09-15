@@ -6,12 +6,45 @@ import 'package:uuid/uuid.dart';
 import 'table_models.dart';
 import '../services/supabase/database/db_service.dart';
 
+/// A table's code as the owner's editor needs it: the link to print, and
+/// whether the code is switched off.
+class TableQrState {
+  const TableQrState({required this.link, required this.disabled});
+
+  final String link;
+  final bool disabled;
+}
+
 class TableService {
   final SupabaseDBService _dbService = SupabaseDBService();
   final _client = Supabase.instance.client;
   final _uuid = const Uuid();
 
   bool _isBlank(String value) => value.trim().isEmpty;
+
+  /// The columns a guest may read about a table. `public_tables` (backend,
+  /// `20260915_pos_submit_order.sql`) exposes exactly these, with no
+  /// `metadata` and no `qr_code`, because the QR token is a secret.
+  static const _publicTableColumns =
+      'id, store_id, table_number, capacity, status, created_at, updated_at';
+
+  /// The printed link. The one place its host and shape are written (Known
+  /// issue 21: the host is hard-coded).
+  String _tableLink(String storeId, String tableId, String qrToken) =>
+      'https://myagoraz.com/cloudehub/menu?storeId=$storeId&tableId=$tableId&qr=$qrToken';
+
+  /// PostgREST cannot find the relation (PGRST205, schema cache) or Postgres
+  /// has no such table or view (42P01): the migration that adds it is not
+  /// applied yet.
+  bool _isMissingRelation(Object error, String relation) {
+    if (error is! PostgrestException) return false;
+    final code = error.code ?? '';
+    if (code == 'PGRST205' || code == '42P01') return true;
+    final text = '${error.message} ${error.details ?? ''} ${error.hint ?? ''}'
+        .toLowerCase();
+    return text.contains(relation) &&
+        (text.contains('schema cache') || text.contains('does not exist'));
+  }
 
   Future<Set<String>> _ownedStoreIds() async {
     final uid = currentUserId;
@@ -55,14 +88,45 @@ class TableService {
     });
   }
 
-  /// Get a specific table by ID
+  /// One table, as a guest may see it (`tableProvider` -> `TablePageV2`).
+  ///
+  /// A single read, not a realtime stream: once backend's migration drops
+  /// `tables_select_all`, only the owner can read `tables`, and the guest-safe
+  /// `public_tables` is a view, which realtime cannot stream. Until that view
+  /// exists (PGRST205 / 42P01) the same columns are read from `tables`, so the
+  /// guest sees the same fields on both sides of the migration and the token
+  /// never reaches a guest client. `location` and `notes` live in `metadata`
+  /// and are therefore no longer shown to guests.
   Stream<CoffeeShopTable?> getTableStream(String tableId) {
     if (_isBlank(tableId)) return const Stream.empty();
-    return _client
+    return Stream.fromFuture(getPublicTable(tableId));
+  }
+
+  /// See [getTableStream]. Errors other than a missing view propagate, so a
+  /// failed read is never shown as "table not found".
+  Future<CoffeeShopTable?> getPublicTable(String tableId) async {
+    final id = tableId.trim();
+    if (id.isEmpty) return null;
+    try {
+      final row = await _client
+          .from('public_tables')
+          .select(_publicTableColumns)
+          .eq('id', id)
+          .maybeSingle();
+      return row == null
+          ? null
+          : CoffeeShopTable.fromMap(Map<String, dynamic>.from(row));
+    } catch (error) {
+      if (!_isMissingRelation(error, 'public_tables')) rethrow;
+    }
+    final row = await _client
         .from('tables')
-        .stream(primaryKey: ['id'])
-        .eq('id', tableId)
-        .map((data) => data.isNotEmpty ? CoffeeShopTable.fromMap(data.first) : null);
+        .select(_publicTableColumns)
+        .eq('id', id)
+        .maybeSingle();
+    return row == null
+        ? null
+        : CoffeeShopTable.fromMap(Map<String, dynamic>.from(row));
   }
 
   /// Create a new table
@@ -221,8 +285,66 @@ class TableService {
       throw StateError('QR token not initialized for table $tableId.');
     }
 
-    final storeId = table['store_id'];
-    return 'https://myagoraz.com/cloudehub/menu?storeId=$storeId&tableId=$tableId&qr=$qrToken';
+    final storeId = table['store_id']?.toString() ?? '';
+    return _tableLink(storeId, tableId, qrToken);
+  }
+
+  /// The owner's table code, made if the row has none, with `qr_code` kept
+  /// equal to it.
+  ///
+  /// `pos_submit_order` refuses every guest order at a table whose
+  /// `metadata.qr.token` is missing or disabled, so the table editor calls
+  /// this when it opens a table. A missing token is minted (enabled unless the
+  /// row already says disabled). A `qr_code` that is blank, or whose `qr=` is
+  /// not the current token (a code regenerated before `regenerateTableQr`
+  /// rewrote the link), is rewritten, in the same update. Owner only: it reads
+  /// `tables`. The token is never logged.
+  Future<TableQrState> ensureTableQr(String tableId) async {
+    if (_isBlank(tableId)) throw ArgumentError('tableId must not be empty');
+
+    final table = await _dbService.selectOne(table: 'tables', id: tableId);
+    if (table == null) throw ArgumentError('Table not found');
+
+    final metadata = Map<String, dynamic>.from(table['metadata'] as Map? ?? {});
+    final qrData = Map<String, dynamic>.from(metadata['qr'] as Map? ?? {});
+    final storeId = table['store_id']?.toString() ?? '';
+    final disabled = qrData['disabled'] == true;
+
+    final updates = <String, dynamic>{};
+    var token = qrData['token']?.toString().trim() ?? '';
+    if (token.isEmpty) {
+      token = _uuid.v4();
+      qrData['token'] = token;
+      qrData['version'] = qrData['version'] is num
+          ? (qrData['version'] as num).toInt() + 1
+          : 0;
+      qrData['regenerated_at'] = DateTime.now().toIso8601String();
+      qrData['disabled'] = disabled;
+      metadata['qr'] = qrData;
+      updates['metadata'] = metadata;
+    }
+
+    final link = _tableLink(storeId, tableId, token);
+    final stored = table['qr_code']?.toString().trim() ?? '';
+    final storedToken = stored.isEmpty
+        ? ''
+        : (Uri.tryParse(stored)?.queryParameters['qr'] ?? '');
+    if (storedToken != token) updates['qr_code'] = link;
+
+    if (updates.isNotEmpty) {
+      updates['updated_at'] = DateTime.now().toIso8601String();
+      await _dbService.update(
+        table: 'tables',
+        data: updates,
+        filters: {'id': tableId},
+        returnData: false,
+      );
+    }
+
+    return TableQrState(
+      link: updates.containsKey('qr_code') ? link : stored,
+      disabled: disabled,
+    );
   }
 
   /// Get table status statistics
@@ -259,7 +381,10 @@ class TableService {
     }
   }
 
-  /// Regenerate QR code for a table
+  /// Regenerate QR code for a table: a new token, switched on, and the saved
+  /// link (`qr_code`) rewritten to carry it, in ONE update, so the row's token
+  /// and the link the owner prints never disagree. Every code printed before
+  /// this stops working (the server compares against the new token).
   Future<String> regenerateTableQr(String tableId) async {
     if (_isBlank(tableId)) throw ArgumentError('tableId must not be empty');
 
@@ -269,18 +394,23 @@ class TableService {
 
     final metadata = Map<String, dynamic>.from(table['metadata'] as Map? ?? {});
     final qrData = Map<String, dynamic>.from(metadata['qr'] as Map? ?? {});
-    
+
     qrData['token'] = newToken;
     qrData['version'] = (qrData['version'] as num? ?? 0).toInt() + 1;
     qrData['regenerated_at'] = DateTime.now().toIso8601String();
     qrData['disabled'] = false;
-    
+
     metadata['qr'] = qrData;
 
     await _dbService.update(
       table: 'tables',
       data: {
         'metadata': metadata,
+        'qr_code': _tableLink(
+          table['store_id']?.toString() ?? '',
+          tableId,
+          newToken,
+        ),
         'updated_at': DateTime.now().toIso8601String(),
       },
       filters: {'id': tableId},
@@ -311,8 +441,18 @@ class TableService {
     }
   }
 
-  /// Disable QR code for a table
-  Future<bool> disableTableQr(String tableId) async {
+  /// Disable QR code for a table. The token and the printed link are kept, so
+  /// [enableTableQr] brings the same printed code back.
+  Future<bool> disableTableQr(String tableId) =>
+      _setTableQrDisabled(tableId, true);
+
+  /// Switch a disabled code back on WITHOUT a new token (unlike
+  /// [regenerateTableQr], which would kill every printed code). Writes a
+  /// literal `false`, matching `createTable`.
+  Future<bool> enableTableQr(String tableId) =>
+      _setTableQrDisabled(tableId, false);
+
+  Future<bool> _setTableQrDisabled(String tableId, bool disabled) async {
     if (_isBlank(tableId)) return false;
 
     try {
@@ -321,8 +461,8 @@ class TableService {
 
       final metadata = Map<String, dynamic>.from(table['metadata'] as Map? ?? {});
       final qrData = Map<String, dynamic>.from(metadata['qr'] as Map? ?? {});
-      
-      qrData['disabled'] = true;
+
+      qrData['disabled'] = disabled;
       metadata['qr'] = qrData;
 
       await _dbService.update(

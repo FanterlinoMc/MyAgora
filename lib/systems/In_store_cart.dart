@@ -20,10 +20,12 @@
 // This is a till. Every data path below is the one that was here:
 //
 //   * WHERE IT WRITES. Supabase, not Firestore. `CoffeeShopService` puts cart
-//     lines in `cart_items` (table id in `metadata.table_id`), the order in
-//     `orders` (`order_type: 'in_store'`, `metadata.table_id`), a mirror in
-//     `table_orders`, links in `user_orders` / `store_orders`, and flips
-//     `tables.status` to `occupied`. `lib/systems/models.dart` still imports
+//     lines in `cart_items` (table id in `metadata.table_id`). Sending calls
+//     the server function `pos_submit_order`, which writes the order in
+//     `orders` (`order_type: 'in_store'`, `metadata.table_id`), `order_items`,
+//     `user_orders` / `store_orders` and `table_orders` in one transaction;
+//     until that function is deployed the service writes them directly, as
+//     before. Either way it then flips `tables.status` to `occupied`. `lib/systems/models.dart` still imports
 //     `cloud_firestore`, but only for `Timestamp` in its map codecs — no write
 //     on this screen reaches Firestore.
 //   * `cartStreamProvider` — same provider, same key record, still declared at
@@ -36,10 +38,13 @@
 //   * `_updateQuantity` → `updateCartItemQuantity` then the local notifier;
 //     quantity 0 still falls through to removal. `_removeItem` →
 //     `removeItemFromCart`. `_clearCart` → `saveCart(items: [])` then clear.
-//   * `_placeOrder` — unchanged in order and in arguments: the details dialog,
+//   * `_placeOrder` — same order: the details dialog,
 //     `createOrder(existingOrderId: currentOrderProvider)`, `saveCart([])`,
-//     clear, set `currentOrderProvider`, invalidate `tablesProvider`, then
-//     `context.go('/cloudehub/order', …)`.
+//     clear, set `currentOrderProvider` to the id `createOrder` returned,
+//     invalidate `tablesProvider`, then `context.go('/cloudehub/order', …)`.
+//     Since 2026-09-15 it also passes an idempotency key (`_sendKey`, kept
+//     across a transport failure) and maps the server's refusal codes
+//     (`PosOrderRejected`) to strings.
 //
 // ── WHAT THIS SCREEN IS NOW ALLOWED TO SAY ABOUT MONEY ─────────────────────
 //
@@ -70,6 +75,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 import '../Widgets/adaptive_appbar.dart';
 import '../Widgets/design_tokens.dart';
@@ -82,17 +88,23 @@ import '../ui/checkout/widgets/money_text.dart';
 import 'models.dart';
 import 'providers.dart';
 import 'providerstable_providers.dart' as table_providers;
+import 'servicescoffee_shop_service.dart' show PosOrderRejected;
 
 class CartScreenV2 extends ConsumerStatefulWidget {
   final String storeId;
   final String tableId;
   final String? orderId;
 
+  /// The table's code from the link (`qr=`). The router does not pass it yet;
+  /// until it does, the token the menu remembered for this table is used.
+  final String? qrToken;
+
   const CartScreenV2({
     super.key,
     required this.storeId,
     required this.tableId,
     this.orderId,
+    this.qrToken,
   });
 
   @override
@@ -102,10 +114,37 @@ class CartScreenV2 extends ConsumerStatefulWidget {
 class _CartScreenV2State extends ConsumerState<CartScreenV2> {
   bool _isPlacingOrder = false;
 
+  /// The idempotency key of the send in flight, for `pos_submit_order`.
+  ///
+  /// Made when a send starts and kept only when that send ends in a transport
+  /// failure (timeout, dropped connection, anything that is not an answer),
+  /// because the server may have stored the round and only the response was
+  /// lost: tapping Send again then replays the stored order instead of adding
+  /// the round a second time. Cleared on success and on a refusal
+  /// ([PosOrderRejected]: the function rolled back, so the next send is new).
+  String? _sendKey;
+
   /// The Supabase user. There is no Firebase fallback: this app signs in
   /// through Supabase only, and `cart_items.user_id` is a uuid that references
   /// `users`, so a Firebase uid could never have written a line.
   String? get _userId => Supabase.instance.client.auth.currentUser?.id;
+
+  /// The table's code from this screen's own link. The router does not hand
+  /// `qr` to this route yet, so the URL is read directly: the menu puts `qr`
+  /// in the cart link, and a reload or the sign-in round trip (which returns
+  /// to this full URL) would otherwise lose the in-memory token and tell a
+  /// guest who did scan to scan again.
+  String? get _linkQrToken {
+    final fromWidget = widget.qrToken?.trim() ?? '';
+    if (fromWidget.isNotEmpty) return fromWidget;
+    try {
+      final fromUrl =
+          GoRouterState.of(context).uri.queryParameters['qr']?.trim() ?? '';
+      return fromUrl.isEmpty ? null : fromUrl;
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   void initState() {
@@ -113,6 +152,7 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.tableId.trim().isNotEmpty) {
         ref.read(currentTableProvider.notifier).state = widget.tableId;
+        posRememberQrToken(ref, widget.tableId, _linkQrToken);
       }
       if (widget.orderId != null && widget.orderId!.trim().isNotEmpty) {
         ref.read(currentOrderProvider.notifier).state = widget.orderId;
@@ -191,6 +231,14 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
     );
     final attachedOrderId =
         _resolveAttachedOrderId(ref.watch(currentOrderProvider));
+    // Watched so `_placeOrder` can read a settled answer without awaiting an
+    // autoDispose future: is this the store's owner (exempt from the code)?
+    ref.watch(posIsStoreOwnerProvider(widget.storeId));
+    final qrToken = posResolveQrToken(
+      ref.watch(posTableQrTokensProvider),
+      widget.tableId,
+      _linkQrToken,
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -232,6 +280,7 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
                           widget.storeId,
                           widget.tableId,
                           attachedOrderId,
+                          qrToken,
                         ),
                       ),
                       icon: const Icon(Icons.restaurant_menu),
@@ -539,6 +588,27 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
       return;
     }
 
+    // Café orders require the table's code. A guest whose link carried none
+    // is told to scan before the details dialog, not after a refused send. The
+    // owner is exempt, and an unsettled owner check leaves it to the server.
+    final qrToken = posResolveQrToken(
+      ref.read(posTableQrTokensProvider),
+      widget.tableId,
+      _linkQrToken,
+    );
+    final isOwner =
+        ref.read(posIsStoreOwnerProvider(widget.storeId)).asData?.value;
+    if (qrToken == null && isOwner == false) {
+      final l10n = AppLocalizations.of(context)!;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(l10n.posOrderScanTableCode),
+          duration: const Duration(seconds: 5),
+        ),
+      );
+      return;
+    }
+
     final result = await showDialog<Map<String, String?>>(
       context: context,
       builder: (context) => _OrderCustomizationDialog(
@@ -556,6 +626,7 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
     try {
       final service = ref.read(coffeeShopServiceProvider);
       final existingOrderId = ref.read(currentOrderProvider);
+      _sendKey ??= const Uuid().v4();
       final orderId = await service.createOrder(
         storeId: widget.storeId,
         tableId: widget.tableId,
@@ -564,6 +635,8 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
         customerName: result['customerName'],
         notes: result['notes'],
         existingOrderId: existingOrderId,
+        idempotencyKey: _sendKey,
+        qrToken: qrToken,
       );
 
       await service.saveCart(
@@ -572,16 +645,28 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
         userId: _userId!,
         items: [],
       );
+      _sendKey = null;
       ref.read(cartProvider.notifier).clear();
+      // The order the round actually landed on. It differs from
+      // `existingOrderId` when that order was closed, another table's, or not
+      // this user's, and a new one was started (server or direct path alike),
+      // so "Add to order #x" follows the new id from here on.
       ref.read(currentOrderProvider.notifier).state = orderId;
       ref.invalidate(table_providers.tablesProvider);
 
       if (mounted) {
         final l10n = AppLocalizations.of(context)!;
+        final startedNew = existingOrderId != null &&
+            existingOrderId.trim().isNotEmpty &&
+            existingOrderId.trim() != orderId;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(l10n.posCartOrderSent(_shortOrderId(orderId))),
-            duration: const Duration(seconds: 3),
+            content: Text(
+              startedNew
+                  ? l10n.posCartOrderStartedNew(_shortOrderId(orderId))
+                  : l10n.posCartOrderSent(_shortOrderId(orderId)),
+            ),
+            duration: Duration(seconds: startedNew ? 5 : 3),
           ),
         );
 
@@ -591,15 +676,29 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
             'storeId': widget.storeId,
             'tableId': widget.tableId,
             'orderId': orderId,
+            // So the order page's "Order more" returns with the table's code.
+            if (qrToken != null) 'qr': qrToken,
           },
         );
         context.go(orderUri.toString());
       }
     } catch (e) {
+      // A refusal rolled back on the server: the next send is a new request.
+      // Anything else may have been stored, so the key stays for the retry.
+      if (e is PosOrderRejected) {
+        _sendKey = null;
+        // A refused code is stale (regenerated or disabled): mark THIS token
+        // as refused, so it stops resolving even though the URL still carries
+        // it. The menu then shows the scan notice and the next tap gets the
+        // guidance before sending, instead of the same refusal again.
+        if (e.code == 'invalid_table_token' && mounted) {
+          posForgetQrToken(ref, widget.tableId, qrToken);
+        }
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(_orderPlacementErrorMessage(context, e)),
+            content: Text(_orderPlacementErrorMessage(context, e, items)),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -613,9 +712,56 @@ class _CartScreenV2State extends ConsumerState<CartScreenV2> {
     }
   }
 
-  /// Same two branches as before, now localised rather than hard-coded English.
-  String _orderPlacementErrorMessage(BuildContext context, Object error) {
+  /// `pos_submit_order`'s refusals first, by code (the server's own wording is
+  /// English only), then the direct path's two branches as before.
+  String _orderPlacementErrorMessage(
+    BuildContext context,
+    Object error,
+    List<CartItem> sent,
+  ) {
     final l10n = AppLocalizations.of(context)!;
+    if (error is PosOrderRejected) {
+      switch (error.code) {
+        case 'unauthorized':
+          return l10n.posOrderErrorUnauthorized;
+        case 'empty_order':
+          return l10n.posOrderErrorEmpty;
+        case 'invalid_request':
+          return l10n.posOrderErrorInvalidRequest;
+        case 'invalid_item':
+          final index = error.index;
+          if (index != null && index >= 0 && index < sent.length) {
+            final name = sent[index].name.trim();
+            if (name.isNotEmpty) return l10n.posOrderErrorInvalidItemNamed(name);
+          }
+          return l10n.posOrderErrorInvalidItem;
+        case 'store_not_found':
+          return l10n.posOrderErrorStoreNotFound;
+        case 'store_closed':
+          return l10n.posOrderErrorStoreClosed;
+        case 'table_not_found':
+          return l10n.posOrderErrorTableNotFound;
+        case 'invalid_table_token':
+          return l10n.posOrderScanTableCode;
+        case 'product_unavailable':
+          final productId = error.productId?.trim() ?? '';
+          for (final line in sent) {
+            final name = line.name.trim();
+            if (productId.isNotEmpty &&
+                line.menuItemId.trim() == productId &&
+                name.isNotEmpty) {
+              return l10n.posOrderErrorProductUnavailableNamed(name);
+            }
+          }
+          return l10n.posOrderErrorProductUnavailable;
+        case 'pos_order_internal_failure':
+          return l10n.posOrderErrorInternal;
+        default:
+          // `idempotency_key_conflict` (the key is cleared, so Send again
+          // works) and any code this build does not know.
+          return l10n.posCartSendFailed;
+      }
+    }
     final message = error.toString().toLowerCase();
     if (message.contains('row-level security') ||
         message.contains('order_items') ||
@@ -1398,12 +1544,21 @@ class _PosStepperButton extends StatelessWidget {
 
 /// The menu for this table, carrying the attached order id when there is one —
 /// the same URI shape `menue_screens.dart` and `in_store_order_page.dart` build.
-String _menuUri(String storeId, String tableId, String? orderId) => Uri(
+String _menuUri(
+  String storeId,
+  String tableId,
+  String? orderId, [
+  String? qrToken,
+]) =>
+    Uri(
       path: '/cloudehub/menu',
       queryParameters: <String, String>{
         'storeId': storeId,
         'tableId': tableId,
         if (orderId != null && orderId.trim().isNotEmpty) 'orderId': orderId,
+        // The menu route already reads `qr`, so the table's code survives the
+        // trip back for another round.
+        if (qrToken != null && qrToken.trim().isNotEmpty) 'qr': qrToken.trim(),
       },
     ).toString();
 

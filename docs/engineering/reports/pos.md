@@ -119,3 +119,216 @@ Append-only. The newest entry is at the bottom.
 - **Needs from the CTO:** apply `20260914_scope_cafe_guest_tables.sql` last, after this commit is deployed.
 - **Files touched:** `servicescoffee_shop_service.dart`, `providerstable_providers.dart`, `providers.dart`, `menue_screens.dart`, `pos/wall_display.dart`, `pos/notification_panel.dart`, `table_management_grid.dart`, `In_store_cart.dart`, `optimize_widgets.dart`, `servicestable_service.dart`, `edit_table_v2.dart`
 - **Verified:** team parse check (11 files) and invisible-character scan clean; 22/22 merge assertions; `getOrderById` and `_enrichOrders` pass `user_id` through. **Not verified:** the missing-column and 42501 paths against a database; a signed-in till round; the panel and wall display running; visuals. Analyze runs at batch end.
+
+## 2026-09-15 — Café orders go through `pos_submit_order`, guests must send the table's QR code, guests read `public_tables`, and owners can make, replace and switch off a table's code (CTO approved)
+- **Built:**
+  1. **Sending an order now calls backend's server function.** `CoffeeShopService.createOrder` (`lib/systems/servicescoffee_shop_service.dart`) runs `ensureUserExists` first, then `_db.rpc('pos_submit_order')` with these parameters, all by name:
+     - `p_store_id`, `p_table_id`
+     - `p_items = posSubmitItemsPayload(items)`: this round's cart lines only, not pre-merged. Each is `{product_id, quantity, customizations|null}`, with no price or name.
+     - `p_order_id` (the attached order), `p_customer_name`, `p_notes` (null keeps the old notes, `''` clears them)
+     - `p_idempotency_key`, `p_qr_token`
+
+     On success it reads `data.id` (`posSubmitOrderIdFromResponse`), runs `_updateTable(occupied, activeOrderId: data.id)` and returns that id. It skips `_syncProtectedOrderArtifacts` and `_upsertTableOrder`, because the server writes `order_items`, `user_orders`, `store_orders` and `table_orders`.
+  2. **A refusal is never retried the old way.** An envelope with `success: false` throws `PosOrderRejected(code, index, productId)`, and nothing falls back. Only a `PostgrestException` PGRST202, PGRST203 or 42883 (`_isMissingFunctionSignature`, a copy of commerce's) runs `_createOrderDirect`, which is the old method body moved unchanged. So the this-table-and-still-open guard, `_mergeOrderLines` with its recorded subtotals, the artifacts and the `table_orders` mirror all still run while the function is not deployed.
+  3. **Idempotency, in `lib/systems/In_store_cart.dart`.** `_placeOrder` holds one key per send (`_sendKey`). It clears the key on success and on `PosOrderRejected`, and keeps it across any other exception, so tapping Send again after a lost response replays the stored order instead of adding the round twice.
+  4. **The "Add to order #x" UI follows the server.** `currentOrderProvider` is set to the returned id. When that id differs from the attached order, the snackbar says a new order was started (`posCartOrderStartedNew`).
+  5. **Every refusal code has its own message** in both languages (`_orderPlacementErrorMessage`, which checks codes before the old RLS text match). `invalid_item` and `product_unavailable` name the item when they can find it in the sent lines. `idempotency_key_conflict` and unknown codes use `posCartSendFailed`; the key is cleared, so sending again works.
+  6. **Table QR code (CTO decision, 2026-09-15).**
+     - **Where the token comes from:** the scanned link's `qr=` only, never the `tables` row. `MenuScreenV2.qrToken` is now used.
+     - **Kept per table for the session:** `posTableQrTokensProvider`, with `posResolveQrToken`, `posRememberQrToken` and `posForgetQrToken` in `lib/systems/providers.dart`. The menu, cart and order page record the token, and every POS link they build carries `qr`:
+       - menu -> cart (`_navigateToCart`)
+       - cart -> menu (the cart's `_menuUri`)
+       - order page "Order more" and "Back to menu" (the order page's `_menuUri`)
+
+       So round 2 at the same table sends the same token, and another table's token is never sent.
+     - **Sent as** `createOrder(qrToken:)` -> `p_qr_token`.
+     - **The owner's till sends null.** `posIsStoreOwnerProvider` -> `CoffeeShopService.isCurrentUserStoreOwner`.
+     - **A guest with no token is warned before ordering:** once the owner check has settled as "not the owner", the menu shows `_ScanTableCodeNotice` and `_placeOrder` shows the same message before the details dialog. A loading or failed owner check leaves the decision to the server.
+     - **A rejected token:** `invalid_table_token` shows that message, with no fallback. `posForgetQrToken(ref, tableId, token)` marks that exact token as refused for the table, so `posResolveQrToken` stops returning it even while the URL still carries it, and reopening the same link does not revive it. The menu notice then appears, and the next tap gets the guidance before sending. A freshly scanned code with a different token is used as normal.
+     - **End to end, and it survives a reload:**
+       - `TablePageV2` takes an optional `qrToken` and forwards `qr` (URL and `extra`) in its redirect to the menu.
+       - `CartScreenV2` and `InStoreOrderPage` take an optional `qrToken`.
+       - Until the router passes these, the table page, cart (`_linkQrToken`) and order page read `qr` from their own URL.
+       - The menu puts `qr` in the cart URL, and the cart puts it in the order URL (`_placeOrder`).
+       - So a reload, or the sign-in round trip back to the full cart URL, keeps the token.
+  7. **Guests read `public_tables`, not `tables`** (`lib/systems/servicestable_service.dart`). Backend's migration drops `tables_select_all`.
+     - `TableService.getTableStream` is now one `getPublicTable` read, because a view cannot be streamed: `select('id, store_id, table_number, capacity, status, created_at, updated_at')` from `public_tables`.
+     - On PGRST205 or 42P01 (`_isMissingRelation`) it reads the same columns from `tables`. Any other error propagates, so a failed read is not shown as "table not found".
+     - Guests therefore see the same fields before and after the migration, and the token never reaches a guest client.
+     - **Intentional reduction:** the landing card (`_TableWelcome`) no longer shows `location` or `notes`, which live in `metadata`. Both were already optional.
+     - `CoffeeShopTable.fromMap` was checked and already tolerates a row with no `metadata` and no `qr_code` (null-safe `(map['metadata'] as Map?)?[...]`), so it did not change.
+     - The owner's floor (`getTablesStream`) and every owner write stay on `tables`.
+  8. **Owners can manage a table's code** (`lib/systems/edit_table_v2.dart`, `lib/systems/servicestable_service.dart`, `lib/systems/providerstable_providers.dart`).
+     - **On open:** opening an existing table runs `TableService.ensureTableQr`. It mints a missing token (enabled, unless the row already says disabled) and rewrites `qr_code` when it is blank or its `qr=` is not the current token, in one update, then returns `TableQrState {link, disabled}`. `createTable` already minted a token for new tables.
+     - **The QR panel gains:**
+       - "New code" (confirmed): `regenerateTableQr` now writes the new token and `qr_code` in the same update, so the saved link can no longer keep a dead token.
+       - "Turn code off" (confirmed): `disableTableQr`.
+       - "Turn code on": the new `enableTableQr`, which flips `disabled` to a literal `false` and keeps the token, so printed codes work again.
+       - A note while the code is off (`EditTableFormState.qrDisabled`).
+     - **No code yet:** an existing table with no link gets "Make a code" outside the panel, because the panel only draws for a link.
+     - **One link builder:** the link shape lives in `_tableLink` (hard-coded host, Known issue 21).
+- **Fixed:** in-store orders lost their `order_items`, `user_orders` and `store_orders` rows because RLS refused those writes and `_syncProtectedOrderArtifacts` swallowed the error (Known issue 6). The client is switched; the fix takes effect when the CTO applies `20260915_pos_submit_order.sql`. Known issue 3 (the QR token was never checked) is closed on the client and waits on backend's amended function. Also fixed:
+  - **Regenerating a code kept the old link.** `regenerateTableQr` never rewrote `qr_code`, so the printed link carried a dead token. It now writes both in one update.
+  - **Saving could restore a dead token.** The table editor's edit save re-sent the `qr_code` the screen was opened with, which after a new code would have written the stale link back. It now sends the form's current link.
+  - **Guest table pages leaked the token.** Their reads used `select *`; they now fetch only the public columns.
+- **Changes to what a guest is charged or sees:**
+  - **Price:** a server-path order charges `products.price` at the moment of sending. The direct path charged the `cart_items.price` stored when the item was added. The two differ only if the store changes a price in between, and the cart total and the details dialog still show the add-time figure. No refusal or confirmation was added for a changed price; that is backend Planned 1 and needs the CTO.
+  - **Merge:** the merge key and additive subtotals match the server's line key (product | sorted customisations | unit price to 2 dp), so the direct path's `_mergeOrderLines` and the server store the same bill. They can differ only on a half-piastre price (backend's note).
+  - **Photos:** new server lines store the raw `products.photo_url`. No POS screen draws order-line photos (the cart and menu resolve through `ProductModel` and `MenuItem`), so nothing needed changing.
+  - **Notes:** Known issue 22 is unchanged (a non-blank round-2 note replaces the round-1 note).
+- **Planned:**
+  1. `check` The token lives in memory (`posTableQrTokensProvider`) and in every POS URL, and each screen reads `qr` from its own URL. It is lost only if a URL without `qr` is opened, which is correct: the guest is told to scan. Confirm on a device that `signInLocation(from:)` returns to the full cart URL, `qr` included.
+  2. `risk` Idempotency edge cases:
+     - The server stores the round, the response is lost, and the guest edits the cart before retrying: the replay clears the cart and the edited lines are not sent.
+     - The guest leaves the cart after a transport failure: the key is dropped, so sending again can add the round twice.
+     - Both need the send to be confirmed against the order, which is a later change.
+  3. `bug` Stale strings: `posCartSendFailedSync` and the cart header's "replace" history only apply to the direct path; remove them once the migration is applied.
+  4. `proposed` Show on the owner's floor (`table_management_grid.dart`) which tables have their code off or have none, so an owner does not have to open each table.
+  5. `risk` `ensureTableQr` runs whenever an owner opens a table. It writes only when the token is missing or the link is stale, but it is the first owner-side write on open.
+- **Needs from the lead:**
+  - **`lib/helpers/router.dart`, three routes.** All new parameters are optional, so today's router compiles, and all three screens already read `qr` from their own URL. These edits are belt and braces, not a release blocker. They also make `extra`-only navigation carry the token. Nothing in `lib/` produces a `/table/<id>?qr=` URL today (`deep_link_parser.dart` builds `TableDeepLink` with no token, and `DeepLinkService.generateTableLink` has no caller), so the `/table/` change is defensive.
+    1. `/table/:tableId` (`name: 'table'`). Old:
+       ```dart
+                 final storeId = state.uri.queryParameters['storeId'] ?? '';
+                 return CustomTransitionPage(
+                   key: state.pageKey,
+                   child: TablePageV2(
+                     tableId: tableId,
+                     storeId: storeId,
+                   ),
+       ```
+       New:
+       ```dart
+                 final storeId = state.uri.queryParameters['storeId'] ?? '';
+                 final qrToken = state.uri.queryParameters['qr'];
+                 return CustomTransitionPage(
+                   key: state.pageKey,
+                   child: TablePageV2(
+                     tableId: tableId,
+                     storeId: storeId,
+                     qrToken: qrToken,
+                   ),
+       ```
+    2. `/cloudehub/cart` (`name: 'cloudehub_cart'`). Old:
+       ```dart
+                 return CustomTransitionPage(
+                   key: state.pageKey,
+                   child: CartScreenV2(
+                     tableId: tableId,
+                     storeId: storeId,
+                     orderId: orderId,
+                   ),
+       ```
+       New:
+       ```dart
+                 final qrToken = state.uri.queryParameters['qr'] ??
+                     (state.extra as Map<String, dynamic>?)?['qr'] as String?;
+                 return CustomTransitionPage(
+                   key: state.pageKey,
+                   child: CartScreenV2(
+                     tableId: tableId,
+                     storeId: storeId,
+                     orderId: orderId,
+                     qrToken: qrToken,
+                   ),
+       ```
+    3. `/cloudehub/order` (`name: 'cloudehub_order'`). Old:
+       ```dart
+                 return CustomTransitionPage(
+                   key: state.pageKey,
+                   child: InStoreOrderPage(
+                     tableId: tableId,
+                     storeId: storeId,
+                     orderId: orderId,
+                   ),
+       ```
+       New:
+       ```dart
+                 final qrToken = state.uri.queryParameters['qr'] ??
+                     (state.extra as Map<String, dynamic>?)?['qr'] as String?;
+                 return CustomTransitionPage(
+                   key: state.pageKey,
+                   child: InStoreOrderPage(
+                     tableId: tableId,
+                     storeId: storeId,
+                     orderId: orderId,
+                     qrToken: qrToken,
+                   ),
+       ```
+  - **CLAUDE.md §Money and stock:** a café order goes through `pos_submit_order` (direct-write fallback only while it is not deployed), and a guest order requires the table's QR token from the link.
+  - **Strings.** `posOrderScanTableCode` is used for both a missing and a rejected token:
+
+| getter | kind | en | ar | used at |
+|---|---|---|---|---|
+| `posCartOrderStartedNew` | `(orderNumber)` | The earlier order could not take more items, so these were sent as new order #{orderNumber}. | تعذّر إضافة أصناف إلى الطلب السابق، لذا أُرسلت هذه الأصناف كطلب جديد #{orderNumber}. | In_store_cart.dart `_placeOrder` |
+| `posOrderErrorUnauthorized` | get | You are signed out. Sign in again, then send the order. | انتهت جلستك. سجّل الدخول مرة أخرى ثم أرسل الطلب. | In_store_cart.dart `_orderPlacementErrorMessage` |
+| `posOrderErrorEmpty` | get | There is nothing in this order. Add items, then send it. | لا يوجد شيء في هذا الطلب. أضف أصنافاً ثم أرسله. | same |
+| `posOrderErrorInvalidRequest` | get | This order is missing its table or items. Reopen the table and send it again. | هذا الطلب ينقصه رقم الطاولة أو الأصناف. افتح الطاولة من جديد وأرسله مرة أخرى. | same |
+| `posOrderErrorInvalidItem` | get | One of these items could not be sent. Remove it and add it again from the menu. | تعذّر إرسال أحد هذه الأصناف. احذفه وأضفه من القائمة مرة أخرى. | same |
+| `posOrderErrorInvalidItemNamed` | `(itemName)` | {itemName} could not be sent. Remove it and add it again from the menu. | تعذّر إرسال {itemName}. احذفه وأضفه من القائمة مرة أخرى. | same |
+| `posOrderErrorStoreNotFound` | get | This store no longer exists. Scan the table's QR code again. | هذا المتجر لم يعد موجوداً. امسح رمز QR الخاص بالطاولة مرة أخرى. | same |
+| `posOrderErrorStoreClosed` | get | This store is not taking orders right now. Ask the staff for help. | هذا المتجر لا يستقبل طلبات الآن. اطلب المساعدة من فريق العمل. | same |
+| `posOrderErrorTableNotFound` | get | This table is not part of this store. Scan the table's QR code again. | هذه الطاولة لا تتبع هذا المتجر. امسح رمز QR الخاص بالطاولة مرة أخرى. | same |
+| `posOrderErrorProductUnavailable` | get | An item in this order is no longer on the menu. Remove it and send the order again. | أحد أصناف هذا الطلب لم يعد في القائمة. احذفه وأرسل الطلب مرة أخرى. | same |
+| `posOrderErrorProductUnavailableNamed` | `(itemName)` | {itemName} is no longer on the menu. Remove it and send the order again. | {itemName} لم يعد في القائمة. احذفه وأرسل الطلب مرة أخرى. | same |
+| `posOrderErrorInternal` | get | The order could not be saved, and nothing was changed. Try sending it again. | تعذّر حفظ الطلب ولم يتغيّر شيء. حاول إرساله مرة أخرى. | same |
+| `posOrderScanTableCode` | get | To order, scan the QR code on your table. This link does not confirm your table. | للطلب، امسح رمز QR الموجود على طاولتك. هذا الرابط لا يؤكد طاولتك. | menue_screens.dart `_ScanTableCodeNotice`; In_store_cart.dart `_placeOrder` (before sending) and `_orderPlacementErrorMessage` (`invalid_table_token`) |
+| `tableQrRegenerateAction` | get | New code | رمز جديد | edit_table_v2.dart `_buildQrPanel` |
+| `tableQrRegenerateTitle` | get | Replace this table's code? | استبدال رمز هذه الطاولة؟ | edit_table_v2.dart `_regenerateQr` |
+| `tableQrRegenerateBody` | get | The code already printed for this table stops working at once. Guests can order again once you print the new code and put it on the table. | يتوقف الرمز المطبوع لهذه الطاولة عن العمل فوراً. يمكن للضيوف الطلب مجدداً بعد طباعة الرمز الجديد ووضعه على الطاولة. | edit_table_v2.dart `_regenerateQr` |
+| `tableQrRegenerateConfirm` | get | Replace code | استبدال الرمز | edit_table_v2.dart `_regenerateQr` |
+| `tableQrRegenerateFailed` | get | Could not make a new code | تعذّر إنشاء رمز جديد | edit_table_v2.dart `_regenerateQr` |
+| `tableQrReady` | get | Code ready. Print it and put it on the table. | الرمز جاهز. اطبعه وضعه على الطاولة. | edit_table_v2.dart `_makeQr`, `_regenerateQr` |
+| `tableQrDisableAction` | get | Turn code off | إيقاف الرمز | edit_table_v2.dart `_buildQrPanel` |
+| `tableQrDisableTitle` | get | Turn this table's code off? | إيقاف رمز هذه الطاولة؟ | edit_table_v2.dart `_setQrEnabled` |
+| `tableQrDisableBody` | get | Guests who scan it cannot order at this table until you turn it back on. You can still order for this table from your own account. | لن يتمكن من يمسحه من الطلب على هذه الطاولة حتى تعيد تشغيله. ما زال بإمكانك الطلب لهذه الطاولة من حسابك. | edit_table_v2.dart `_setQrEnabled` |
+| `tableQrDisableConfirm` | get | Turn off | إيقاف | edit_table_v2.dart `_setQrEnabled` |
+| `tableQrEnableAction` | get | Turn code on | تشغيل الرمز | edit_table_v2.dart `_buildQrPanel` |
+| `tableQrDisabledDone` | get | Code turned off | تم إيقاف الرمز | edit_table_v2.dart `_setQrEnabled` |
+| `tableQrEnabledDone` | get | Code turned on | تم تشغيل الرمز | edit_table_v2.dart `_setQrEnabled` |
+| `tableQrToggleFailed` | get | Could not change the code | تعذّر تغيير حالة الرمز | edit_table_v2.dart `_setQrEnabled` |
+| `tableQrOffNote` | get | This code is off. Guests who scan it cannot order until you turn it back on. | هذا الرمز متوقف. لا يستطيع من يمسحه الطلب حتى تعيد تشغيله. | edit_table_v2.dart `_buildQrPanel` |
+| `tableQrMissingNote` | get | This table has no code yet, so guests cannot order at it. | لا يوجد رمز لهذه الطاولة بعد، لذا لا يستطيع الضيوف الطلب عليها. | edit_table_v2.dart `build` |
+| `tableQrMakeAction` | get | Make a code | إنشاء رمز | edit_table_v2.dart `build` |
+| `tableQrPrepareFailed` | get | Could not prepare this table's code | تعذّر تجهيز رمز هذه الطاولة | edit_table_v2.dart `_prepareQr` |
+
+- **Needs from other teams:** backend -> `supabase/migrations/20260915_pos_submit_order.sql`. The client calls the amended function with exactly eight named parameters: the seven documented plus `p_qr_token text DEFAULT NULL`, sent on every call (null from the owner). Six points to confirm:
+  1. **Only the amended file is applied.** If the seven-parameter version were live, this call would get PGRST202 and silently take the direct path, which checks no token.
+  2. **`invalid_table_token` arrives as an envelope** (status `stale`), not raised, so the client does not fall back.
+  3. **The token compared is `tables.metadata.qr.token`**, the value `TableService.generateTableLink` puts in `qr=`.
+  4. **The owner exemption uses `stores.owner_id`**, which is what `isCurrentUserStoreOwner` uses.
+  5. **Deviation from backend's note.** Backend said "using `regenerateTableQr` / `disableTableQr`". Pos added `enableTableQr`, because re-enabling through `regenerateTableQr` would rotate the token and kill every printed code. It writes `metadata.qr.disabled = false` (a literal false) and leaves the token as it was.
+  6. **`public_tables` columns.** Guests read `id, store_id, table_number, capacity, status, created_at, updated_at`. Confirm the view exposes exactly these, and that PostgREST answers PGRST205 while it is missing; 42P01 is handled too.
+
+  platform -> `lib/core/deep_links/application/deep_link_parser.dart` and `link_router_provider.dart`: a `/table/<id>` app link parses no `qr` into `TableDeepLink`, and the link router sends it to the menu without one. Low reach (nothing produces such a link), but if one is ever issued it needs `qr` carried like the `/cloudehub/menu` case.
+- **Needs from the CTO:**
+  - **Apply the migrations:** backend's amended `20260915_pos_submit_order.sql`, after all seven `20260914_*` files, and **only after this pos release is deployed**. Before it, the live client reads `tables` as a guest and sends no `p_qr_token`.
+  - **Decide on price drift:** a price changed between adding an item and sending the order (backend Planned 1).
+  - **Check the tables before applying:** run backend's read-only count of tables with no token or a disabled one. Each such table refuses every guest order. The owner fixes it by opening the table in the editor, which mints a token, or with "Make a code" or "Turn code on", then reprinting if the link changed. A code printed before a regeneration is dead by design.
+- **Files touched:** `lib/systems/servicescoffee_shop_service.dart`, `lib/systems/In_store_cart.dart`, `lib/systems/menue_screens.dart`, `lib/systems/providers.dart`, `lib/systems/in_store_order_page.dart`, `lib/systems/servicestable_service.dart`, `lib/systems/providerstable_providers.dart`, `lib/systems/table_page_v2.dart`, `lib/systems/edit_table_v2.dart`, `docs/engineering/teams/pos.md`, `docs/engineering/reports/pos.md`
+- **Verified:**
+  - `bash tool/team_verify.sh --team pos` on the nine Dart files above:
+    - `ok every file is pos's`; `ok 9 Dart file(s) parse`; `ok invisible characters: 9/9 files add none`
+    - 31 `FAIL missing string getter` lines, exactly the 31 getters in the table above (13 `pos*`, 18 `tableQr*`)
+    - `ok strings: 232 uses checked against 1517 AppLocalizations members, 31 missing`; `ok l10n: app_localizations.dart unchanged from HEAD`; `ok 469 total`; overall `FAIL` (strings only).
+  - `dart run` on a standalone copy of `posSubmitItemsPayload`, `posSubmitOrderIdFromResponse`, `PosOrderRejected` and the `posResolveQrToken` / `posRememberQrToken` / `posForgetQrToken` map logic: 32/32 pass, `ALL PASS`. The checks covered:
+    - quantity serialises as a JSON integer, no price or name is sent, no line is dropped, and empty customisations become null
+    - success returns `data.id`; `invalid_item.index` and `product_unavailable.product_id` survive; a string `"true"` counts as a refusal
+    - malformed responses throw `StateError`
+    - a link token beats a remembered one, round 2 reuses it, and another table never gets it
+    - after `invalid_table_token` the same token in the URL no longer resolves, reopening that link does not revive it, a freshly scanned code is used, and forgetting without a token removes the entry
+  - `dart run` on a standalone copy of `ensureTableQr`'s decisions and `_tableLink`: 13/13 pass, `ALL PASS`. The checks covered:
+    - a healthy table is not written
+    - a missing token is minted with version 0 and a literal `disabled: false`, with `metadata` and `qr_code` in one update
+    - a blank token on a disabled table bumps the version and stays disabled, and other metadata is kept
+    - a stale, blank or unparseable link has only `qr_code` rewritten
+    - the returned link carries the store, table and token
+- **Not verified:**
+  - Nothing ran against a database: the RPC call, the PGRST202 fallback, the owner lookup, and `invalid_table_token` against backend's amended function.
+  - `flutter analyze` (types and imports).
+  - The notice and snackbars on screen, and a signed-in guest or till round.
+  - The PGRST205 fallback and the `public_tables` read against a database.
+  - `GoRouterState.of(context)` from `TablePageV2`'s redirect (after its await) and from the cart's `_linkQrToken`. Both are wrapped in try/catch, so a failure only loses the URL fallback.
+  - The owner QR actions on screen, and the new panel row width at 320 px.
+  - **Save spinner:** `EditTableFormNotifier.setQRCode` sets `isLoading: false`, so if `_prepareQr` (started from `initState`) finishes after the owner has pressed Save, it clears the Save button's spinner early. Only the spinner is affected; no write is.
+  - **Possible analyze info:** `_prepareQr(widget.existingTable!.id);` in `initState` is an unawaited Future. If `unawaited_futures` is enabled, analyze shows one new info against the 62 baseline.

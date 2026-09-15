@@ -77,6 +77,10 @@ class EditTableFormState {
   final bool showQRCode;
   final bool isLoading;
 
+  /// The table's code is switched off (`metadata.qr.disabled`), so guests
+  /// cannot order with it. Set from `TableService.ensureTableQr`.
+  final bool qrDisabled;
+
   const EditTableFormState({
     this.tableNumber = '',
     this.capacity,
@@ -87,6 +91,7 @@ class EditTableFormState {
     this.generatedTableId,
     this.showQRCode = false,
     this.isLoading = false,
+    this.qrDisabled = false,
   });
 
   EditTableFormState copyWith({
@@ -99,6 +104,7 @@ class EditTableFormState {
     String? generatedTableId,
     bool? showQRCode,
     bool? isLoading,
+    bool? qrDisabled,
   }) =>
       EditTableFormState(
         tableNumber: tableNumber ?? this.tableNumber,
@@ -110,6 +116,7 @@ class EditTableFormState {
         generatedTableId: generatedTableId ?? this.generatedTableId,
         showQRCode: showQRCode ?? this.showQRCode,
         isLoading: isLoading ?? this.isLoading,
+        qrDisabled: qrDisabled ?? this.qrDisabled,
       );
 }
 
@@ -161,7 +168,13 @@ class EditTableFormNotifier extends Notifier<EditTableFormState> {
       generatedTableId: state.generatedTableId,
       showQRCode: state.showQRCode,
       isLoading: state.isLoading,
+      qrDisabled: state.qrDisabled,
     );
+  }
+
+  /// Whether the table's code is switched off.
+  void setQrDisabled(bool disabled) {
+    state = state.copyWith(qrDisabled: disabled);
   }
 
   /// Update loading state

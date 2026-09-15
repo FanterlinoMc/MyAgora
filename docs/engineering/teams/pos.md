@@ -1,6 +1,6 @@
 # Team `pos` - In-store POS
 > Agent `eng-pos` - report `docs/engineering/reports/pos.md` - files: `bash tool/check_team_ownership.sh pos` (28 files)
-> Last verified against the code: 2026-09-14 at commit b77120a8. One of our files had uncommitted edits: `lib/systems/pos/notification_panel.dart` (l10n for the chip label and tooltip, `EdgeInsetsDirectional`; no logic change), so its line numbers are the working tree. OWNERS itself is untracked and was edited during this task (it gained `lib/Models/cart_item_model.dart`); the count above is from the checker's second run.
+> Last verified against the code: 2026-09-14 at commit b77120a8. Re-verified 2026-09-15 on top of 42c3ce9b for the money path, the table QR code, guest table reads, Data, Contracts and Known issues 3 and 6. The uncommitted work covers the `pos_submit_order` switch, QR token threading, `public_tables` and the owner QR actions in `servicescoffee_shop_service.dart`, `In_store_cart.dart`, `menue_screens.dart`, `providers.dart`, `in_store_order_page.dart`, `servicestable_service.dart`, `providerstable_providers.dart`, `table_page_v2.dart` and `edit_table_v2.dart`. Line numbers in those files have shifted, so grep the symbols.
 
 > **Ownership changes 2026-09-14** (lead's OWNERS review; this map was written while that review changed OWNERS, and the 28-file count above is the final one):
 > - **Gained:** `lib/Models/cart_item_model.dart`, from commerce. It is dead, and imported only by our dead `table_order_model.dart`.
@@ -33,10 +33,20 @@ The four guest paths are public and auth-bypassed (router.dart:236-239, 246-249)
 2. Create: `TableService.createTable` servicestable_service.dart:69 -> owner's FIRST store (`.eq owner_id .limit(1)` `:83-88`) -> insert `tables` with `status 'available'`, `capacity ?? 4`, `metadata.{location,notes,qr:{token,version,regenerated_at,disabled}}` (`:95-119`).
 3. `generateTableLink` `:188-209` -> `https://myagoraz.com/cloudehub/menu?storeId=&tableId=&qr=<token>` (hard-coded host `:208`) -> second `updateTable` writes the chosen status and `qr_code` = that link (`edit_table_v2.dart:270-279`) -> `setQRCode` (`:283`) -> `ref.refresh(tablesProvider)` (`:289`).
 4. Edit: `updateTable` re-sends the existing `qrCodeUrl` unchanged (`:229-246`), so a printed code keeps working. Merge rules: `servicestable_service.dart:142-153` (null means "leave").
-5. Show: `QrImageView` inside a `RepaintBoundary` (`edit_table_v2.dart:805,820`); download PNG `:323`; share text/image `:403-495`; delete `:916-938` -> `deleteTable` servicestable_service.dart:177.
+5. Show: `QrImageView` inside a `RepaintBoundary` (`_buildQrPlate`); download PNG; share text/image; delete -> `deleteTable`.
+6. **Table code (2026-09-15; café orders require it, and the server refuses a guest at a table with a missing or disabled token).**
+   - Opening an existing table runs `_prepareQr` -> `TableService.ensureTableQr`. That reads `tables`, mints a missing token, and rewrites `qr_code` when it is blank or its `qr=` is not the current token, all in one update. It returns `TableQrState {link, disabled}`, which feeds `setQRCode` and `setQrDisabled`.
+   - The panel adds:
+     - "New code" (`_regenerateQr`, confirmed) -> `regenerateTableQr`, which now writes the token and `qr_code` in one update
+     - "Turn code off" (`_setQrEnabled`, confirmed) -> `disableTableQr`
+     - "Turn code on" -> `enableTableQr` (flips `disabled` only; no new token)
+     - a note while the code is off
+   - An existing table with no link gets "Make a code" (`_makeQr`) outside the panel.
+   - The edit save re-sends the form's current link, not the stale one it was opened with.
+   - The link shape lives only in `_tableLink`.
 
 **2. Guest: scan -> menu -> cart -> order (round 1 and round 2)**
-1. Scan. The QR encodes `/cloudehub/menu` directly. Web: router `:1197`. App: `deep_link_parser.dart:68`. The `qr` token rides along (router.dart:1208) and is never checked (Known issue 3).
+1. Scan. The QR encodes `/cloudehub/menu` directly. Web: router `cloudehub_menu`. App: `deep_link_parser.dart` -> `link_router_provider.dart` (both keep `qr`). The menu remembers the `qr` token for the table and sends it with every order (`p_qr_token`); the server checks it once `pos_submit_order` is applied (Known issue 3).
    - Only a `/table/<id>` URL opens `TablePageV2`: `initState` sets `currentTableProvider` (`table_page_v2.dart:96`), calls `reserveOrderForTable(userId: '')` (`:104`) -> servicescoffee_shop_service.dart:685-693 (tries `tables.status='reserved'`, returns a random UUID that is never inserted), waits 500 ms, then `pushReplacement` to the menu with that id in `extra` (`:115-131`), whatever `tableProvider` returned.
 2. Menu. `MenuScreenV2.initState` resets `selectedCategoryProvider` (`menue_screens.dart:87`, again in `dispose` `:113`), then post-frame sets `currentStoreProvider` (`:96`), `currentTableProvider` (`:101`), `currentOrderProvider` from the URL (`:104`). Items: `menuItemsProvider` providers.dart:31 -> `getMenuItemsStream` servicescoffee_shop_service.dart:105 (streams all of `in_store_products`, filters by store in Dart `:107-119`, falls back to storefront's `ProductRepository.getStoreProducts(IN_STORE)` then `products` `:911-940`). Categories `:82` are product `category` values (`id == name`); a chip writes `selectedCategoryProvider` (`menue_screens.dart:235-237`).
 3. Add. Tile -> `ItemDetailsBottomSheet._add` optimize_widgets.dart:524: uid = Supabase uid, else Firebase uid (`:231-233`); none -> "sign in" snackbar and stop (`:530-535`). Builds `CartItem` with `customizations {size, milk}` that carry no price (`:538-551`). `addItemToCart` servicescoffee_shop_service.dart:153 -> `ensureUserExists` (`users` upsert, `:161`) -> reads this user+store's cart rows for the table (`_loadCartRows` `:695-706`) -> same product AND same customisations: UPDATE quantity (`:182-198`); else INSERT `cart_items {user_id, store_id, product_id, quantity, price, metadata:{table_id, customizations, source:'pos_in_store'}}` (`:201-219`). Local echo `cartProvider.addItem` (providers.dart:57, merges by product only `:58-59`), then push the cart (`menue_screens.dart:304-316`).
@@ -60,16 +70,27 @@ The four guest paths are public and auth-bypassed (router.dart:236-239, 246-249)
 - Screen: dates via `MaterialLocalizations` (`analytics_dashboard.dart:831,906`), period line `:1268-1287`, `maxOrderRows = 1000` `:1301`. No charts package.
 
 ## The money path
-`CoffeeShopService.createOrder` servicescoffee_shop_service.dart:366-485, one method for every caller (only `In_store_cart.dart:551` today):
-1. `ensureUserExists(userId)` (`:375`), accounts' `user_repository.dart:236`.
-2. **Guard** (`:391-400`): id = `existingOrderId` or new UUID; `getOrderById` (commerce, runs `_enrichOrders`); if the row's `metadata.table_id` is another table, or its status is `completed`/`cancelled`, use a fresh UUID. An id the caller cannot read (RLS) also looks new; the upsert then fails with 42501 and the cart shows the error.
+`CoffeeShopService.createOrder` in `servicescoffee_shop_service.dart`, one method for every caller (only `_placeOrder` in `In_store_cart.dart` today). Since 2026-09-15 it has two paths:
+
+**A. Server (`pos_submit_order`, backend's `20260915_pos_submit_order.sql`).**
+1. `ensureUserExists(userId)` (the RPC links `user_orders` only to a `users` row).
+2. `_db.rpc('pos_submit_order')` with `p_store_id`, `p_table_id`, `p_items` = `posSubmitItemsPayload(items)` (this round only, one entry per cart line, `{product_id, quantity, customizations|null}`, no prices or names), `p_order_id` = `existingOrderId`, `p_customer_name`, `p_notes` (null keeps, `''` clears), `p_idempotency_key` (from the cart's `_sendKey`), `p_qr_token` (the table's code from the link; null from the owner's till, whom the server exempts).
+   - **Table code (CTO decision 2026-09-15).** The token comes only from the scanned link's `qr=`, never from the `tables` row. `MenuScreenV2`, `CartScreenV2` and `InStoreOrderPage` call `posRememberQrToken` into `posTableQrTokensProvider` (per table, session-wide) and resolve it with `posResolveQrToken(tokens, tableId, widget.qrToken)`. Every POS URI they build (`_navigateToCart`, the cart's and the order page's `_menuUri`) carries `qr`. The router passes `qr` to the menu only. Without a token, and once `posIsStoreOwnerProvider` has resolved `false`, the menu shows `_ScanTableCodeNotice` and `_placeOrder` stops with the same string before the details dialog. A loading or failed owner check leaves the decision to the server. `invalid_table_token` gets that string and `posForgetQrToken`, with no fallback.
+3. The server does the guard (this store, this table, not completed/cancelled/delivered, and the caller is the order's user or the store owner; otherwise a new order plus an `order_not_attached` warning), prices new lines from `products.price`, merges into `orders.items` by product + customisations + unit price to 2 dp with additive subtotals (the same key as `_orderMergeKey`), and writes `orders`, `order_items`, `user_orders` (the order's user), `store_orders` and `table_orders` in one transaction.
+4. `posSubmitOrderIdFromResponse`: `success: true` -> `data.id`; `success: false` -> `PosOrderRejected(code, index, productId)`, never a fallback; any other shape -> `StateError`.
+5. `_updateTable(tableId, 'occupied', activeOrderId: data.id)`. `_syncProtectedOrderArtifacts` and `_upsertTableOrder` are not called.
+6. The cart (`_placeOrder`) clears `_sendKey` on success and on `PosOrderRejected`, keeps it across any other exception so a retry replays, sets `currentOrderProvider` to the returned id, and says "started new order" when it differs from the attached one. `_orderPlacementErrorMessage` maps each code to a string.
+
+**B. Direct (`_createOrderDirect`), only when the RPC answers PGRST202/PGRST203/42883** (`_isMissingFunctionSignature`, a copy of commerce's). Unchanged from before the switch:
+1. `ensureUserExists` already ran in `createOrder`.
+2. **Guard**: id = `existingOrderId` or new UUID; `getOrderById` (commerce, runs `_enrichOrders`); if the row's `metadata.table_id` is another table, or its status is `completed`/`cancelled`, use a fresh UUID. An id the caller cannot read (RLS) also looks new; the upsert then fails with 42501 and the cart shows the error.
 3. **Merge** (`:410-412`): prior lines rebuilt from `orders.items` (`_cartItemsFromOrderRow` `:1084-1128`, inverse of `_orderItemPayload` `:1162-1172`), merged with the cart by product + sorted customisations (`_mergeOrderLines` `:1136-1152`, key `:1154-1160`). A merged line is recomputed as the PRIOR unit price x total quantity (`:1145-1149`); an unmerged prior line keeps its recorded subtotal (`:1116`).
 4. **Row** (`:414-449`): `orders` upsert on `id` (`:452-457`): `user_id` = the sender (`:423`), `order_number` kept or `IN-<8>` (`:425-428`), `status` kept if open else `pending` (`:417-419`), `total_price` = sum of line totals (`:416`), `items`, `delivery_address ''`, `notes` = new or old (`:433-434`), `order_type 'in_store'`, `payment_method` kept or `cash`, `metadata {table_id, item_count, customer_name, source:'pos_in_store'}`. If the error mentions `order_items`, retry without `items` (`:458-474`).
 5. `_syncProtectedOrderArtifacts` (`:771-800`): `_replaceOrderItems` (select, delete each, `insertBatch` `order_items` `:728-769`) and `_ensureOrderLinks` (`user_orders`, `store_orders` `:802-825`). RLS errors are logged and swallowed; anything else rethrows.
 6. `_upsertTableOrder` (`:827-851`): `table_orders {id = orderId, table_id, store_id, status 'open', total_price, items, metadata}`; `created_at` is rewritten on every call (`:845`).
 7. `_updateTable` (`:853-877`): `tables.status 'occupied'`, `metadata.active_order_id`.
 
-What RLS does to each write (policies in `supabase/migrations`):
+What RLS does to each DIRECT-path write (policies in `supabase/migrations`; the RPC is SECURITY DEFINER and bypasses them):
 | Write | Policy | Guest (signed-in non-owner) | Owner |
 |---|---|---|---|
 | `orders` upsert | `orders_user_access FOR ALL USING (uid::text = user_id OR store owner)`, no WITH CHECK (20260314_init_schema.sql:522-526) | allowed with own uid | allowed |
@@ -79,7 +100,7 @@ What RLS does to each write (policies in `supabase/migrations`):
 | `tables` update | `tables_write_owner FOR ALL` (init:595-597) | UPDATE matches 0 rows, no error | allowed |
 | `cart_items` | `cart_items_own` (init:569-570); UNIQUE `(user_id, product_id)` (reliability.sql:127-128) | own rows | own rows |
 
-Consequence: **no POS order ever has `order_items`, `user_orders` or `store_orders` rows.** `orders.items` is the only copy of the lines, which is why round 2 reads it back and analytics falls back to it.
+Consequence: **no POS order written by the direct path has `order_items`, `user_orders` or `store_orders` rows** (every order until `20260915_pos_submit_order.sql` is applied). `orders.items` stays the bill on both paths: the RPC merges from it, round 2 of the direct path reads it back, and analytics falls back to it.
 
 ## Map of the code
 **Screens (live)**
@@ -119,9 +140,11 @@ Consequence: **no POS order ever has `order_items`, `user_orders` or `store_orde
 | `tableOrdersProvider`, `orderHistoryProvider` | `StreamProvider.autoDispose.family` (record key) | providers.dart:111,118 | table_management_grid.dart:1619-1624,1862-1863,1956-1958 |
 | `analyticsProvider` | `StreamProvider.autoDispose.family<AnalyticsData, String>` | providers.dart:125 | analytics_dashboard.dart:208,219,256,298,402 |
 | `orderDetailsProvider` / `orderStreamProvider` | `FutureProvider` / `StreamProvider` `.autoDispose.family` | providers.dart:131,137 | table_management_grid.dart:1865,2651 / in_store_order_page.dart:111 |
+| `posTableQrTokensProvider` (+ `posResolveQrToken`, `posRememberQrToken`, `posForgetQrToken`) | `StateProvider<Map<String,String>>` table id -> link token, session-wide | providers.dart | menue_screens.dart (`initState`, `build`, `_navigateToCart`); In_store_cart.dart (`initState`, `build`, `_placeOrder`); in_store_order_page.dart (`build`) |
+| `posIsStoreOwnerProvider` | `FutureProvider.autoDispose.family<bool, String>` -> `CoffeeShopService.isCurrentUserStoreOwner` | providers.dart | menue_screens.dart `build`; In_store_cart.dart `build` (watched), `_placeOrder` (read) |
 | `currentTableProvider`, `currentOrderProvider` | `StateProvider<String?>`, session-wide | providers.dart:144,147 | table_page_v2.dart:96; menue_screens.dart:101,104,305; In_store_cart.dart:114-127,188,550,568,631; link_router_provider.dart:51 |
 | `tablesProvider` (live) | `StreamProvider.autoDispose<List<CoffeeShopTable>>` | providerstable_providers.dart:14 | providerstable_providers.dart:297; edit_table_v2.dart:251,289,930; table_management_grid.dart:1886,1955; In_store_cart.dart:569 (prefixed) |
-| `tableProvider` | `StreamProvider.autoDispose.family<CoffeeShopTable?, String>` | providerstable_providers.dart:20 | table_page_v2.dart:160; edit_table_v2.dart |
+| `tableProvider` | `StreamProvider.autoDispose.family<CoffeeShopTable?, String>`, one emission since 2026-09-15 (`getPublicTable`, not realtime) | providerstable_providers.dart | table_page_v2.dart `build` (watch); edit_table_v2.dart `_saveTable` (refresh only) |
 | `tableStatsProvider` | `StreamProvider.autoDispose<Map<String,int>>` | providerstable_providers.dart:27 | table_management_grid.dart:209,245 |
 | `editTableFormProvider` | `NotifierProvider<EditTableFormNotifier, EditTableFormState>` | providerstable_providers.dart:116 | edit_table_v2.dart:160-532 |
 | `wallDisplayModeProvider` | `StateProvider<bool>` | providerstable_providers.dart:231 | table_management_grid.dart:201,225-230; wall_display.dart:249,258,323; notification_panel.dart:93 |
@@ -132,7 +155,8 @@ Consequence: **no POS order ever has `order_items`, `user_orders` or `store_orde
 ## Data
 | Object | Access (migration) | Touched by | Guest vs owner need |
 |---|---|---|---|
-| `tables` (init:383-393; realtime enable_full_realtime.sql:63) | select all, owner write (init:593-597) | `TableService` create `:119`, update `:164`, delete `:180`, link/QR `:194-318`, streams `:47` (whole table, filtered to owned stores) and `:61` (`.eq id`); `_updateTable` servicescoffee_shop_service.dart:853 | guest reads (landing, reserve); guest writes attempted at `:483`, `:691`, silently no-op |
+| `tables` (init:383-393; realtime enable_full_realtime.sql:63) | select all, owner write (init:593-597). After backend's `20260915_pos_submit_order.sql`: `tables_select_all` dropped, owner only | `TableService` `createTable`, `updateTable`, `deleteTable`, `generateTableLink`, `ensureTableQr`, `regenerateTableQr`, `disableTableQr`/`enableTableQr`, `getTablesStream` (owner floor); `_updateTable` in the coffee service | owner only after the migration. A guest's `_updateTable` read returns null and stops (its UPDATE already matched 0 rows) |
+| `public_tables` view (backend, same migration): id, store_id, table_number, capacity, status, created_at, updated_at; no metadata, no qr_code | SELECT for anon and authenticated | `TableService.getPublicTable` (via `getTableStream` -> `tableProvider` -> `TablePageV2`), one read. On PGRST205/42P01 the same columns are read from `tables` | guest read. Guests no longer see `location`/`notes` on the landing card (they live in `metadata`) |
 | `table_orders` (init:395-405, no `user_id`; realtime `:64`) | FOR ALL owner OR true (init:598-600) | `_upsertTableOrder` `:827` (from `createOrder` `:482`, `updateOrderStatus` `:595`). No reachable reader | guest writes one row per send |
 | `table_reservations` (init:407-420, has `contact_phone`) | FOR ALL USING (true) (init:601-602) | `TableRepository` `:134-291`, no reachable caller | none |
 | `menu_items` (init:422-434) | select all, owner write (init:603-607) | `MenuRepository`, no reachable caller | none |
@@ -144,14 +168,14 @@ Consequence: **no POS order ever has `order_items`, `user_orders` or `store_orde
 | `user_orders`, `store_orders` (init:191-203) | SELECT only (init:528-532) | `_ensureOrderLinks` `:802` | writes never succeed |
 | `users` | own insert/update | `ensureUserExists` (called `:161`, `:375`) | guest own row |
 
-No RPCs. All order status writes are direct UPDATEs. Unchecked: `tables_select_all` exposes every store's tables (and QR tokens in `metadata`) to anyone.
+One RPC: `pos_submit_order` (order send, see The money path; falls back to direct writes while undeployed). All order status writes are direct UPDATEs. Unchecked: `tables_select_all` exposes every store's tables (and QR tokens in `metadata`) to anyone.
 
 ## Contracts
 ### We depend on
 - **commerce**: `OrderRepository.getOrderById/getStoreOrders/observeStoreOrders/updateOrderStatus` (servicescoffee_shop_service.dart:10,21); `MoneyText` (money_text.dart) and `latinInt`/`latinPrice`/`localeCount` (checkout_data.dart) in 7 files; `orderPriceNumerals` (analytics_dashboard.dart:129); the `OrderDetail` route (notification_panel.dart:162).
 - **storefront**: `ProductRepository` (`getStoreProducts`, `getProductById`), `ProductModel` (servicescoffee_shop_service.dart:7,11).
 - **accounts**: `UserRepository.ensureUserExists` (`:12,24`); `/SignInPage`.
-- **backend**: `SupabaseDBService` (db_service.dart); every policy in the table above.
+- **backend**: `SupabaseDBService` (db_service.dart); every policy in the table above; `public.pos_submit_order(p_store_id, p_table_id, p_items, p_order_id, p_customer_name, p_notes, p_idempotency_key)` and its envelope and error codes (`20260915_pos_submit_order.sql`, backend report 2026-09-15).
 - **merchant**: `merchant_form_parts.dart` (edit_table_v2.dart:114); the dashboard tiles that open `/ManageTables` and `/AnalyticsDashboard`.
 - **platform**: `commerce_ui.dart` widgets (In_store_cart.dart:79, optimize_widgets.dart:58, menu_grid.dart:42), `ranked_desktop_kit.dart` (analytics_dashboard.dart:130), `adaptive_appbar`, `localization_helper`, `snackbar_helper`, `media_url_resolver`, `Widgets/card.dart`, `language_provider`, the deep-link parser and `link_router_provider.dart`.
 - **lead (shared)**: router.dart:21-28 and the seven routes, l10n keys, `AgoraTokens`.
@@ -167,9 +191,10 @@ No RPCs. All order status writes are direct UPDATEs. Unchecked: `tables_select_a
 
 ## Rules and traps
 - **Two `tablesProvider`s.** providers.dart:149 (family, unused) and providerstable_providers.dart:14 (live). The grid imports `providers.dart hide tablesProvider` (table_management_grid.dart:160); the cart prefixes (In_store_cart.dart:84). Importing both unprefixed is an ambiguous-import error.
+- **The table code comes from the link, never the table row.** Backend may restrict who reads `tables.metadata.qr`, so read `qr` from the URL and `posTableQrTokensProvider` only. Any new POS URI must carry `qr`.
 - **Two `selectedCategoryProvider`s.** Ours `String?` (providers.dart:45) vs platform's `String` 'All' (streams_providers.dart:1100). The menu writes ours to null on open and close (menue_screens.dart:87,113), which resets the Ranked board.
 - **`currentOrderProvider` is session-wide** (providers.dart:147). The this-table guard lives in `createOrder` (`:391-400`) because every money write goes through it; keep it there. The cart clears the provider when opened without `orderId` (In_store_cart.dart:118-128).
-- **`orders.items` is the bill.** `order_items` is never written. Keep `_orderItemPayload` (`:1162`) and `_cartItemsFromOrderRow` (`:1084`) exact inverses.
+- **`orders.items` is the bill.** `order_items` is written only by `pos_submit_order`. Keep `_orderItemPayload` and `_cartItemsFromOrderRow` exact inverses, and keep `_orderMergeKey` equal to the RPC's line key (product | sorted `k=v` customisations | unit price to 2 dp): orders move between the two paths across the migration.
 - **Two merge rules.** Server lines: product + customisations (`:171-180`, `:1154-1160`). `CartNotifier.addItem`: product only (providers.dart:58-59). The "this round" rail may disagree with the cart page by design (menue_screens.dart:40-48).
 - **RLS fails silently two ways.** UPDATE/DELETE with no admitting policy succeed on 0 rows (`tables` `:867`, `order_items` delete `:740`). INSERT raises 42501, swallowed only in `_syncProtectedOrderArtifacts` (`:777-800`). "No error" is not "written".
 - **Status normaliser.** `_normalizeStatus` (`:1215-1230`): `delivered` -> `completed`; anything unknown (`out_for_delivery`, `refunded`, `canceled`) -> `pending`, which `_activeStatus` (`:1232-1235`) treats as open forever. `allActiveOrdersProvider` also drops `delivering` (providerstable_providers.dart:266), which nothing writes.
@@ -193,7 +218,7 @@ Dead symbols in live files:
 - providers.dart: `tablesProvider` `:149`, `tableStatusFilterProvider` `:159`, `tableViewModeProvider` `:166`, `filteredTablePrioritiesProvider` `:171`.
 - providerstable_providers.dart: `selectedTableProvider` `:65`, `editTableProvider`/`EditTableNotifier` `:193-228`.
 - `CoffeeShopService`: `getStore` `:49`, `getCategories` `:68`, `getMenuItems` `:97` (only its dead siblings call it), `getMenuItemsByCategory` `:128`, `getCartItems` `:223`, `getOrders` `:499`, `processPayment` `:627`, `splitOrder` `:656` (stub returning null, yet wired to a button), `getTablesStream` `:658`.
-- `TableService`: `getTableStats` `:212`, `regenerateTableQr` `:246`, `validateQr` `:276`, `disableTableQr` `:298`.
+- `TableService`: `getTableStats`, `validateQr` (the server check replaces it). `regenerateTableQr` and `disableTableQr` are live since 2026-09-15 (table editor).
 - `MenuItemCardV2` (optimize_widgets.dart:73). Firestore `fromMap`/`toMap` in models.dart. `MenuRepository`/`TableRepository` have no reachable caller (see Map).
 
 ## Known issues
@@ -201,10 +226,10 @@ Dead symbols in live files:
 |---|---|---|---|
 | 1 | Wall display is still empty on the owner's path. `7641b835` gave `allActiveOrdersProvider` the owner fallback, but the screen still shows "no store open" when `currentStoreProvider` is null, and only a QR menu or deep link writes it. CLAUDE.md calls this fixed | wall_display.dart:235,254-258; providerstable_providers.dart:251-253 | open bug |
 | 2 | Notification panel never fires: returns early on a null `currentStoreProvider`, and calls `ref.listen` from `didChangeDependencies` (debug assert; the listener is closed by the next build) | notification_panel.dart:34-37 | open bug |
-| 3 | QR token never validated. `MenuScreenV2.qrToken` is unused, and `validateQr`/`regenerateTableQr`/`disableTableQr` have no caller. Anyone with a store id and table id can order into that table; "regenerating" a code cannot revoke a photo of it | menue_screens.dart:69; servicestable_service.dart:246,276,298 | open risk |
+| 3 | QR token never validated. `validateQr`/`regenerateTableQr`/`disableTableQr` have no caller. Anyone with a store id and table id can order into that table; "regenerating" a code cannot revoke a photo of it | servicestable_service.dart `validateQr`, `regenerateTableQr`, `disableTableQr` | client side done 2026-09-15: the token is carried from the link to `createOrder` (`p_qr_token`), and a guest without one is told to scan. Server check lands with backend's amended `20260915_pos_submit_order.sql`. Until it is applied, the direct path cannot check it. Still open: the cart and order routes do not pass `qr` (lead), so a full page reload on those two routes loses it until the menu is reopened from the code |
 | 4 | A second customisation of the same drink cannot be added: the insert hits UNIQUE `(user_id, product_id)` -> 23505 -> "could not add". The same applies to the same product for a second table: `_loadCartRows` filters by table (`:705`), so the dedupe never sees the other table's row | servicescoffee_shop_service.dart:201-219; reliability.sql:127-128; optimize_widgets.dart:584-592 | open bug, needs backend |
 | 5 | POS cart rows share `cart_items` with the marketplace cart (same product ids via mirrors, same unique index). Commerce's cart does not filter `metadata.source` (no reference to `pos_in_store` outside `lib/systems` and analytics), so a table line can show in `/CartPage` and be charged by `marketplace_checkout`. Traced from code and commerce's map, not reproduced | servicescoffee_shop_service.dart:201-219; 20260321_sync_product_mirrors.sql:147 | open risk, needs commerce |
-| 6 | `order_items`, `user_orders`, `store_orders` never written (SELECT-only RLS), swallowed. Also `order_items` UNIQUE `(order_id, product_id)` would reject two customisations even if allowed | servicescoffee_shop_service.dart:771-800; reliability.sql:134-135,216-230 | open, needs backend RPC |
+| 6 | `order_items`, `user_orders`, `store_orders` never written (SELECT-only RLS), swallowed. Also `order_items` UNIQUE `(order_id, product_id)` would reject two customisations even if allowed | `_syncProtectedOrderArtifacts`; reliability.sql:134-135,216-230 | client switched 2026-09-15 (`createOrder` -> `pos_submit_order`); fixed once the CTO applies `20260915_pos_submit_order.sql`, which also widens the index. Until then the direct path runs |
 | 7 | Round 2 after a price change: the new units merge into the old line at the OLD unit price. CLAUDE.md says the recorded subtotal is kept; true only for lines that do not merge | servicescoffee_shop_service.dart:1145-1149 | open bug |
 | 8 | Every send rewrites `orders.user_id` to the sender, so a till adding a round to a guest's order takes the order away from the guest (RLS visibility) | servicescoffee_shop_service.dart:423 | open risk |
 | 9 | Guest table writes silently no-op (`tables` owner-only): table stays `available` and `active_order_id` is unset. The floor compensates from live orders; `reserveOrderForTable` returns an id that is never inserted | servicescoffee_shop_service.dart:483,685-693; init:595-597; providerstable_providers.dart:369-385 | open bug |

@@ -26,9 +26,18 @@
 //   ids are `Uuid().v4()` generated client-side, not by any server.
 //
 // BEHAVIOUR PRESERVED VERBATIM. Every save path, in order:
-//   * EDIT → `updateTable` with the *existing* `qrCodeUrl` re-sent unchanged,
+//   * EDIT → `updateTable` with the table's CURRENT link re-sent (the form's
+//     `qrCodeUrl`, falling back to the one it was opened with; since
+//     2026-09-15 opening a table or "New code" can rewrite `qr_code`),
 //     then `setQRCode(qrLink ?? '', tableId)`, then `refresh(tablesProvider)`
 //     and `refresh(tableProvider(tableId))`. Failure clears loading.
+//   * QR (2026-09-15, café orders require the table's code): opening an
+//     existing table runs `TableService.ensureTableQr` (mints a missing token,
+//     keeps `qr_code` equal to it). The panel adds "New code"
+//     (`regenerateTableQr`, confirmed) and "Turn code off"
+//     (`disableTableQr`, confirmed) / "Turn code on" (`enableTableQr`), plus
+//     a note while the code is off. A table with no link gets "Make a code"
+//     outside the panel.
 //   * CREATE → `createTable` first (the service writes status 'available' and
 //     `capacity ?? 4` regardless of what the form holds), then
 //     `generateTableLink` on the returned id, then a second `updateTable` that
@@ -150,6 +159,10 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
   /// `Form.validate()` fired at exactly the same moment.
   bool _submitted = false;
 
+  /// A QR write (make, new code, off, on) is in flight. Separate from the
+  /// form's `isLoading`, which belongs to Save.
+  bool _qrBusy = false;
+
   @override
   void initState() {
     super.initState();
@@ -161,6 +174,10 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
               widget.existingTable!,
             );
         _populateControllers(widget.existingTable!);
+        // Café orders require the table's code: a table opened here with no
+        // token gets one now, and the panel shows the live link and whether
+        // the code is switched off.
+        _prepareQr(widget.existingTable!.id);
       } else {
         // Clear form for new table
         ref.read(editTableFormProvider.notifier).reset();
@@ -228,9 +245,15 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
 
       if (isEditing) {
         // EDIT: the row already exists in Supabase `tables`; reuse its id and
-        // re-send its QR link unchanged so the printed code keeps working.
+        // re-send its CURRENT QR link so the printed code keeps working. The
+        // form's link, not the one this screen was opened with: opening a
+        // table (`_prepareQr`) or "New code" may have rewritten `qr_code`, and
+        // re-sending the stale link would put a dead token back on the row.
         final tableId = widget.existingTable!.id;
-        final qrLink = widget.existingTable!.qrCodeUrl; // Keep existing QR
+        final formLink = formState.qrCodeUrl?.trim() ?? '';
+        final qrLink = formLink.isNotEmpty
+            ? formLink
+            : widget.existingTable!.qrCodeUrl; // Keep existing QR
 
         // The optional fields the owner emptied are written as null. Only on
         // edit: a new row has nothing to clear, and create keeps its defaults.
@@ -309,6 +332,170 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
   void _showSuccess(String message) {
     if (!mounted) return;
     SnackBarHelper.success(context, message);
+  }
+
+  /// The table this editor's QR actions apply to, once one exists.
+  String? get _qrTableId =>
+      widget.existingTable?.id ?? ref.read(editTableFormProvider).generatedTableId;
+
+  /// Makes sure [tableId] has a code, then shows its live link and whether it
+  /// is switched off. True when the panel now shows a working link.
+  Future<bool> _prepareQr(String tableId) async {
+    final AppLocalizations l = _l10n;
+    try {
+      final qr = await ref.read(tableServiceProvider).ensureTableQr(tableId);
+      if (!mounted) return false;
+      final notifier = ref.read(editTableFormProvider.notifier);
+      if (qr.link.trim().isNotEmpty) notifier.setQRCode(qr.link, tableId);
+      notifier.setQrDisabled(qr.disabled);
+      // The floor's copy of `qr_code` may have just changed.
+      ref.invalidate(tablesProvider);
+      return qr.link.trim().isNotEmpty;
+    } catch (e) {
+      _showErrorDetail(l.tableQrPrepareFailed, e);
+      return false;
+    }
+  }
+
+  /// "Make a code", for a table that shows none.
+  Future<void> _makeQr() async {
+    final tableId = _qrTableId;
+    if (tableId == null || _qrBusy) return;
+    final AppLocalizations l = _l10n;
+    setState(() => _qrBusy = true);
+    try {
+      if (await _prepareQr(tableId)) _showSuccess(l.tableQrReady);
+    } finally {
+      if (mounted) setState(() => _qrBusy = false);
+    }
+  }
+
+  /// "New code": a new token and link. Every printed copy stops working, so
+  /// the owner confirms first.
+  Future<void> _regenerateQr(AppLocalizations l) async {
+    final tableId = _qrTableId;
+    if (tableId == null || _qrBusy) return;
+    final confirmed = await _confirmQrChange(
+      l,
+      title: l.tableQrRegenerateTitle,
+      body: l.tableQrRegenerateBody,
+      action: l.tableQrRegenerateConfirm,
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _qrBusy = true);
+    try {
+      await ref.read(tableServiceProvider).regenerateTableQr(tableId);
+      if (!mounted) return;
+      if (await _prepareQr(tableId)) _showSuccess(l.tableQrReady);
+    } catch (e) {
+      _showErrorDetail(l.tableQrRegenerateFailed, e);
+    } finally {
+      if (mounted) setState(() => _qrBusy = false);
+    }
+  }
+
+  /// "Turn code off" (confirmed: guests stop ordering) or "Turn code on"
+  /// (the same printed code works again; no new token).
+  Future<void> _setQrEnabled(AppLocalizations l, {required bool enable}) async {
+    final tableId = _qrTableId;
+    if (tableId == null || _qrBusy) return;
+    if (!enable) {
+      final confirmed = await _confirmQrChange(
+        l,
+        title: l.tableQrDisableTitle,
+        body: l.tableQrDisableBody,
+        action: l.tableQrDisableConfirm,
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
+    setState(() => _qrBusy = true);
+    try {
+      final service = ref.read(tableServiceProvider);
+      final ok = enable
+          ? await service.enableTableQr(tableId)
+          : await service.disableTableQr(tableId);
+      if (!mounted) return;
+      if (ok) {
+        ref.read(editTableFormProvider.notifier).setQrDisabled(!enable);
+        ref.invalidate(tablesProvider);
+        _showSuccess(enable ? l.tableQrEnabledDone : l.tableQrDisabledDone);
+      } else {
+        _showError(l.tableQrToggleFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _qrBusy = false);
+    }
+  }
+
+  /// The delete dialog's shape, for the two QR changes that stop guests
+  /// ordering. Pops true on confirm.
+  Future<bool?> _confirmQrChange(
+    AppLocalizations l, {
+    required String title,
+    required String body,
+    required String action,
+  }) {
+    final ColorScheme colorScheme = Theme.of(context).colorScheme;
+    return showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          backgroundColor: colorScheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AgoraTokens.r18),
+          ),
+          title: Text(
+            title,
+            style: ref
+                .localizedStyle(AgoraTokens.title17)
+                .copyWith(color: colorScheme.onSurface),
+          ),
+          content: Text(
+            body,
+            style: ref
+                .localizedStyle(AgoraTokens.body135)
+                .copyWith(color: colorScheme.onSurfaceVariant),
+          ),
+          actionsPadding: const EdgeInsetsDirectional.fromSTEB(
+            AgoraTokens.s16,
+            0,
+            AgoraTokens.s16,
+            AgoraTokens.s16,
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(
+                l.cancel,
+                style: ref
+                    .localizedStyle(AgoraTokens.label125)
+                    .copyWith(color: colorScheme.onSurfaceVariant),
+              ),
+            ),
+            SizedBox(
+              height: AgoraTokens.secondaryButtonMax,
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: colorScheme.error,
+                  foregroundColor: colorScheme.onError,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AgoraTokens.r11),
+                  ),
+                ),
+                child: Text(
+                  action,
+                  style: ref.localizedStyle(AgoraTokens.title15),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   void _showError(String message) {
@@ -547,6 +734,10 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
         formState.showQRCode && stored != null && stored.trim().isNotEmpty
             ? stored
             : null;
+    // An existing table with no link has no QR panel, so the way to make a
+    // code has to live outside it: without a code no guest can order there.
+    final bool needsCode =
+        isEditing && (stored == null || stored.trim().isEmpty);
 
     return MerchantFormFrame(
       title: isEditing ? l.tableEditorEditTitle : l.tableEditorCreateTitle,
@@ -578,10 +769,27 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
               showRule: false,
               children: <Widget>[_buildQrPanel(l, formState, link)],
             ),
+          if (link == null && needsCode)
+            MerchantSection(
+              title: l.tableQrSection,
+              note: l.tableQrMissingNote,
+              showRule: false,
+              children: <Widget>[
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: MerchantPanelAction(
+                    label: l.tableQrMakeAction,
+                    icon: Icons.qr_code_2_rounded,
+                    isPrimary: true,
+                    onPressed: _qrBusy ? null : _makeQr,
+                  ),
+                ),
+              ],
+            ),
           MerchantSection(
             title: l.tableEditorIdentitySection,
             note: l.tableEditorIdentityNote,
-            showRule: link != null,
+            showRule: link != null || needsCode,
             children: <Widget>[
               MerchantFieldPair(
                 first: MerchantTextField(
@@ -735,6 +943,36 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
             ],
           ),
           const SizedBox(height: AgoraTokens.s16),
+          if (formState.qrDisabled) ...<Widget>[
+            Container(
+              padding: const EdgeInsetsDirectional.all(AgoraTokens.s14),
+              decoration: BoxDecoration(
+                color: colorScheme.errorContainer.withOpacity(0.45),
+                borderRadius: BorderRadius.circular(AgoraTokens.r14),
+                border: Border.all(color: colorScheme.error.withOpacity(0.35)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Icon(
+                    Icons.block_rounded,
+                    size: AgoraTokens.icon20,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: kMerchantControlGap),
+                  Expanded(
+                    child: Text(
+                      l.tableQrOffNote,
+                      style: ref
+                          .localizedStyle(AgoraTokens.label125)
+                          .copyWith(color: colorScheme.onSurface),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AgoraTokens.s16),
+          ],
           _buildQrPlate(l, link),
           const SizedBox(height: AgoraTokens.s16),
           Text(
@@ -768,6 +1006,26 @@ class _EditTableV2State extends ConsumerState<EditTableV2> {
                 icon: Icons.share_rounded,
                 onPressed: formState.isLoading ? null : _shareQRCode,
               ),
+              if (tableId != null) ...<Widget>[
+                MerchantPanelAction(
+                  label: l.tableQrRegenerateAction,
+                  icon: Icons.autorenew_rounded,
+                  onPressed: formState.isLoading || _qrBusy
+                      ? null
+                      : () => _regenerateQr(l),
+                ),
+                MerchantPanelAction(
+                  label: formState.qrDisabled
+                      ? l.tableQrEnableAction
+                      : l.tableQrDisableAction,
+                  icon: formState.qrDisabled
+                      ? Icons.qr_code_scanner_rounded
+                      : Icons.block_rounded,
+                  onPressed: formState.isLoading || _qrBusy
+                      ? null
+                      : () => _setQrEnabled(l, enable: formState.qrDisabled),
+                ),
+              ],
               // Drawn only when there is a real store id to open it against.
               if (tableId != null && storeId != null)
                 MerchantPanelAction(

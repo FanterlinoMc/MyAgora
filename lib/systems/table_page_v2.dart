@@ -69,10 +69,16 @@ class TablePageV2 extends ConsumerStatefulWidget {
   final String tableId;
   final String storeId;
 
+  /// The table's code from the link (`qr=`), forwarded to the menu. Café
+  /// orders require it. The router does not pass it yet; until it does, the
+  /// page's own URL is read at redirect time.
+  final String? qrToken;
+
   const TablePageV2({
     super.key,
     required this.tableId,
     required this.storeId,
+    this.qrToken,
   });
 
   @override
@@ -115,12 +121,26 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
       await Future.delayed(const Duration(milliseconds: 500));
 
       if (mounted) {
+        // The table's code rides to the menu: `pos_submit_order` refuses a
+        // guest order without it. Read after the await above, when the route
+        // state is available to this context.
+        var qrToken = widget.qrToken?.trim() ?? '';
+        if (qrToken.isEmpty) {
+          try {
+            qrToken =
+                GoRouterState.of(context).uri.queryParameters['qr']?.trim() ??
+                    '';
+          } catch (_) {
+            qrToken = '';
+          }
+        }
         // Use pushReplacement with full URL to preserve query parameters
         final menuUrl = Uri(
           path: '/cloudehub/menu',
           queryParameters: {
             'tableId': widget.tableId,
             'storeId': widget.storeId,
+            if (qrToken.isNotEmpty) 'qr': qrToken,
           },
         ).toString();
         // Pass reserved orderId via extras so MenuScreen can pick it up
@@ -128,6 +148,7 @@ class _TablePageV2State extends ConsumerState<TablePageV2> {
           'tableId': widget.tableId,
           'storeId': widget.storeId,
           if (reservedOrderId != null) 'orderId': reservedOrderId,
+          if (qrToken.isNotEmpty) 'qr': qrToken,
         });
       }
     }

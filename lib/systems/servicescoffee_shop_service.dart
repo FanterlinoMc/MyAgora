@@ -375,6 +375,34 @@ class CoffeeShopService {
     }
   }
 
+  /// The one money write for a table order. Returns the id of the order the
+  /// round landed on, which differs from [existingOrderId] when that order
+  /// could not take more items and a new one was started.
+  ///
+  /// [items] is THIS round's cart only. Both paths merge it with the lines
+  /// already on the order and keep each recorded subtotal.
+  ///
+  /// 1. `pos_submit_order` (backend, `20260915_pos_submit_order.sql`): one
+  ///    transaction that applies the this-table-and-still-open guard, prices
+  ///    new lines from `products.price`, merges by product + customisations +
+  ///    unit price (the same key as [_orderMergeKey]), and writes `orders`,
+  ///    `order_items`, `user_orders`, `store_orders` and `table_orders`. A
+  ///    refusal comes back as an envelope with `success: false`, which is
+  ///    thrown as [PosOrderRejected] and never falls back: the function ran
+  ///    and rolled back.
+  /// 2. Not deployed (PGRST202 / PGRST203 / 42883, raised before any body
+  ///    runs; a 42883 inside the deployed body is caught by its own EXCEPTION
+  ///    clause and returned as `pos_order_internal_failure`): today's direct
+  ///    writes, unchanged ([_createOrderDirect]).
+  ///
+  /// [idempotencyKey] is one UUID per send, reused by the caller when that
+  /// same send is retried after a transport failure, so a lost response
+  /// cannot add the round twice. The direct path ignores it.
+  ///
+  /// [qrToken] is the table's code from the scanned link (`qr=`). The server
+  /// requires it from a guest and exempts the store's owner, so the till may
+  /// pass null. A wrong or missing one is `invalid_table_token`, a refusal like
+  /// any other: no fallback. The direct path cannot check it.
   Future<String> createOrder({
     required String storeId,
     required String tableId,
@@ -383,12 +411,84 @@ class CoffeeShopService {
     String? customerName,
     dynamic notes,
     String? existingOrderId,
+    String? idempotencyKey,
+    String? qrToken,
   }) async {
+    // Before either path: `pos_submit_order` links `user_orders` only to a
+    // user that has a `users` row.
     await _users.ensureUserExists(
       userId,
       email: _client.auth.currentUser?.email,
     );
 
+    dynamic response;
+    try {
+      response = await _db.rpc(
+        functionName: 'pos_submit_order',
+        params: <String, dynamic>{
+          'p_store_id': storeId,
+          'p_table_id': tableId,
+          'p_items': posSubmitItemsPayload(items),
+          'p_order_id': _blank(existingOrderId) ? null : existingOrderId!.trim(),
+          'p_customer_name': _blank(customerName) ? null : customerName!.trim(),
+          // null keeps the order's notes, '' clears them: the same rule as the
+          // direct path's `notes?.toString().trim() ?? existing notes`.
+          'p_notes': notes?.toString().trim(),
+          'p_idempotency_key':
+              _blank(idempotencyKey) ? null : idempotencyKey!.trim(),
+          'p_qr_token': _blank(qrToken) ? null : qrToken!.trim(),
+        },
+      );
+    } catch (error) {
+      if (!_isMissingFunctionSignature(error)) rethrow;
+      debugPrint(
+        'pos_submit_order is not deployed (${(error as PostgrestException).code}); '
+        'writing in-store order directly. Apply 20260915_pos_submit_order.sql '
+        'to get order_items and the order links.',
+      );
+      return _createOrderDirect(
+        storeId: storeId,
+        tableId: tableId,
+        userId: userId,
+        items: items,
+        customerName: customerName,
+        notes: notes,
+        existingOrderId: existingOrderId,
+      );
+    }
+
+    final orderId = posSubmitOrderIdFromResponse(response);
+    await _updateTable(tableId, status: 'occupied', activeOrderId: orderId);
+    return orderId;
+  }
+
+  /// PostgREST cannot find the function (PGRST202), finds two overloads
+  /// (PGRST203), or Postgres has no such signature (42883). Same test as
+  /// commerce's `OrderRepository._isMissingFunctionSignature`.
+  bool _isMissingFunctionSignature(Object error) {
+    if (error is! PostgrestException) return false;
+    final code = error.code ?? '';
+    if (code == 'PGRST202' || code == 'PGRST203' || code == '42883') {
+      return true;
+    }
+    final text = '${error.message} ${error.hint ?? ''}'.toLowerCase();
+    return text.contains('could not find the function') ||
+        text.contains('schema cache') ||
+        (text.contains('function') && text.contains('does not exist'));
+  }
+
+  /// Today's direct writes, used only while `pos_submit_order` is not
+  /// deployed. Unchanged: the guard, the merge, the `orders` upsert, the
+  /// RLS-tolerant artifacts, the `table_orders` mirror and the table flag.
+  Future<String> _createOrderDirect({
+    required String storeId,
+    required String tableId,
+    required String userId,
+    required List<CartItem> items,
+    String? customerName,
+    dynamic notes,
+    String? existingOrderId,
+  }) async {
     // An attached order is only usable if it is THIS table's and still open.
     //
     // `currentOrderProvider` is a session-wide `StateProvider<String?>` that
@@ -575,6 +675,20 @@ class CoffeeShopService {
     return _orders.observeStoreOrders(storeId).asyncMap(
       (_) => _analytics.getStoreAnalytics(storeId),
     );
+  }
+
+  /// Whether the signed-in user owns [storeId] (`stores.owner_id`, TEXT).
+  /// `pos_submit_order` exempts the owner from the table's QR token.
+  Future<bool> isCurrentUserStoreOwner(String storeId) async {
+    final userId = _client.auth.currentUser?.id;
+    if (_blank(userId) || _blank(storeId)) return false;
+    final row = await _client
+        .from(_storesTable)
+        .select('id')
+        .eq('id', storeId.trim())
+        .eq('owner_id', userId!)
+        .maybeSingle();
+    return row != null;
   }
 
   Future<String?> getCurrentUsersPrimaryStoreId() async {
@@ -1358,4 +1472,88 @@ class CoffeeShopService {
   bool _looksLikeUuid(String value) => RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
   ).hasMatch(value);
+}
+
+/// A `pos_submit_order` envelope with `success: false`. The function ran and
+/// rolled back every write, so nothing was stored and the caller must not
+/// fall back to the direct path. [code] is the contract's error code; the
+/// server's `message`/`action` are English only, so screens map [code] to
+/// their own strings.
+class PosOrderRejected implements Exception {
+  const PosOrderRejected({
+    required this.code,
+    this.message = '',
+    this.index,
+    this.productId,
+  });
+
+  /// `unauthorized`, `invalid_request`, `empty_order`, `invalid_item`,
+  /// `idempotency_key_conflict`, `store_not_found`, `store_closed`,
+  /// `table_not_found`, `invalid_table_token`, `product_unavailable`,
+  /// `pos_order_internal_failure`.
+  final String code;
+  final String message;
+
+  /// `invalid_item`: the position of the refused line in the sent items.
+  final int? index;
+
+  /// `product_unavailable`: the refused product.
+  final String? productId;
+
+  @override
+  String toString() => 'PosOrderRejected($code): $message';
+}
+
+/// `p_items` for `pos_submit_order`: this round's lines in cart order, one
+/// entry per line, not pre-merged (the server merges with the order). Prices
+/// and names are not sent; the server reads them from `products`. Nothing is
+/// dropped, so a server `error.index` points at the same position in [items].
+List<Map<String, dynamic>> posSubmitItemsPayload(List<CartItem> items) => [
+  for (final item in items)
+    <String, dynamic>{
+      'product_id': item.menuItemId.trim(),
+      'quantity': item.quantity,
+      'customizations': (item.customizations == null ||
+              item.customizations!.isEmpty)
+          ? null
+          : Map<String, String>.from(item.customizations!),
+    },
+];
+
+/// The order id from a `pos_submit_order` response, or [PosOrderRejected]
+/// for a refusal. A success without an id, or a response that is not an
+/// envelope, is a [StateError]: the send may have been stored, so the caller
+/// keeps its idempotency key and a retry replays the stored response.
+String posSubmitOrderIdFromResponse(dynamic response) {
+  if (response is! Map) {
+    throw StateError('pos_submit_order returned ${response.runtimeType}');
+  }
+  final envelope = Map<String, dynamic>.from(response);
+  final warnings = envelope['warnings'];
+  if (warnings is List && warnings.isNotEmpty) {
+    debugPrint('pos_submit_order warnings: ${warnings.join(' | ')}');
+  }
+
+  if (envelope['success'] != true) {
+    final error = envelope['error'] is Map
+        ? Map<String, dynamic>.from(envelope['error'] as Map)
+        : const <String, dynamic>{};
+    final code = error['code']?.toString().trim() ?? '';
+    final rawIndex = error['index'];
+    throw PosOrderRejected(
+      code: code.isEmpty ? 'unknown_error' : code,
+      message: error['message']?.toString() ?? '',
+      index: rawIndex is num
+          ? rawIndex.toInt()
+          : int.tryParse(rawIndex?.toString() ?? ''),
+      productId: error['product_id']?.toString(),
+    );
+  }
+
+  final data = envelope['data'];
+  final id = data is Map ? data['id']?.toString().trim() ?? '' : '';
+  if (id.isEmpty) {
+    throw StateError('pos_submit_order succeeded without data.id');
+  }
+  return id;
 }

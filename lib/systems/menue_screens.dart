@@ -64,6 +64,46 @@ import 'models.dart';
 import 'optimize_widgets.dart' show ItemDetailsBottomSheet;
 import 'providers.dart';
 
+/// "Scan the QR code on your table": shown to a guest whose link carried no
+/// table code, because `pos_submit_order` refuses a guest order without one.
+class _ScanTableCodeNotice extends ConsumerWidget {
+  const _ScanTableCodeNotice();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+
+    return Container(
+      padding: const EdgeInsetsDirectional.all(AgoraTokens.s14),
+      decoration: BoxDecoration(
+        color: colorScheme.errorContainer.withOpacity(0.45),
+        borderRadius: BorderRadius.circular(AgoraTokens.r14),
+        border: Border.all(color: colorScheme.error.withOpacity(0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(
+            Icons.qr_code_scanner_rounded,
+            size: AgoraTokens.icon20,
+            color: colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: AgoraTokens.s10),
+          Expanded(
+            child: Text(
+              l10n.posOrderScanTableCode,
+              style: ref
+                  .localizedStyle(AgoraTokens.label125)
+                  .copyWith(color: colorScheme.onSurface),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class MenuScreenV2 extends ConsumerStatefulWidget {
   final String storeId;
   final String tableId;
@@ -101,6 +141,10 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
         }
         if (widget.tableId.trim().isNotEmpty) {
           ref.read(currentTableProvider.notifier).state = widget.tableId;
+          // The table's code from the scanned link, kept for this table so
+          // the cart and every later round can send it (`pos_submit_order`
+          // requires it from a guest).
+          posRememberQrToken(ref, widget.tableId, widget.qrToken);
           // If we have a reserved orderId passed via deep link, set it in provider
           if (widget.orderId != null && widget.orderId!.isNotEmpty) {
             ref.read(currentOrderProvider.notifier).state = widget.orderId;
@@ -133,6 +177,18 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
     // way. The breakpoint still comes from the constraints; only the reads
     // moved.
     final cart = ref.watch(cartProvider);
+    // A guest with no table code cannot order (the server refuses it), so they
+    // are told before they build a round. Only on a RESOLVED "not the owner":
+    // the owner at the till is exempt, and while that check loads or fails the
+    // server stays the judge.
+    final qrToken = posResolveQrToken(
+      ref.watch(posTableQrTokensProvider),
+      widget.tableId,
+      widget.qrToken,
+    );
+    final isOwner =
+        ref.watch(posIsStoreOwnerProvider(widget.storeId)).asData?.value;
+    final needsTableCode = qrToken == null && isOwner == false;
     final categories = ref.watch(menuCategoriesProvider(widget.storeId));
     final selectedCategory = ref.watch(posMenuCategoryProvider);
     final menuItems = ref.watch(
@@ -183,6 +239,7 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
                           categories: categories,
                           selectedCategory: selectedCategory,
                           menuItems: menuItems,
+                          needsTableCode: needsTableCode,
                         ),
                       ),
                       SizedBox(
@@ -199,6 +256,7 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
                     categories: categories,
                     selectedCategory: selectedCategory,
                     menuItems: menuItems,
+                    needsTableCode: needsTableCode,
                   ),
           ),
         );
@@ -217,6 +275,7 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
     required AsyncValue<List<MenuCategory>> categories,
     required String? selectedCategory,
     required AsyncValue<List<MenuItem>> menuItems,
+    required bool needsTableCode,
   }) {
     final l10n = AppLocalizations.of(context)!;
     final inset =
@@ -229,6 +288,16 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
 
         return CustomScrollView(
           slivers: <Widget>[
+            if (needsTableCode)
+              SliverPadding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  inset,
+                  AgoraTokens.s14,
+                  inset,
+                  0,
+                ),
+                sliver: const SliverToBoxAdapter(child: _ScanTableCodeNotice()),
+              ),
             SliverToBoxAdapter(
               child: _CategoryRail(
                 categories: categories,
@@ -305,6 +374,11 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
 
   void _navigateToCart(BuildContext context) {
     final currentOrderId = ref.read(currentOrderProvider);
+    final qrToken = posResolveQrToken(
+      ref.read(posTableQrTokensProvider),
+      widget.tableId,
+      widget.qrToken,
+    );
     final cartUri = Uri(
       path: '/cloudehub/cart',
       queryParameters: {
@@ -312,6 +386,9 @@ class _MenuScreenV2State extends ConsumerState<MenuScreenV2> {
         'tableId': widget.tableId,
         if (currentOrderId != null && currentOrderId.isNotEmpty)
           'orderId': currentOrderId,
+        // Carried in the URL too, so the sign-in round trip and a reload keep
+        // it once the router passes `qr` to the cart.
+        if (qrToken != null) 'qr': qrToken,
       },
     );
     context.push(cartUri.toString());
