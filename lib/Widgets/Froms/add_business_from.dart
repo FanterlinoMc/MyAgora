@@ -33,7 +33,10 @@
 //   · Working hours reach shoppers verbatim (`NearMeStore.hoursLabel`, and 2b
 //     for the same reason): the column is free text validated only for a
 //     minimum length. The section says that, rather than implying the app
-//     understands the hours it is given.
+//     understands the hours it is given. The weekly hours editor under it
+//     (feature 11) is the structured value, `stores.opening_hours`, which is
+//     what "open now" is computed from. It is optional, the text stays
+//     required, and neither is generated from the other (`_buildHoursField`).
 //   · The photo is the store's cover on its own page and its frontage on the
 //     board. It is required because `_handleProcess` refuses without it, not
 //     because a form ought to have an upload in it.
@@ -76,10 +79,14 @@ import 'package:myagoraz/helpers/streams_providers.dart'
     hide selectedCategoryProvider;
 import 'package:myagoraz/Models/store.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+// `show`: intl also exports a `TextDirection`, and this file uses Flutter's.
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../Models/opening_hours.dart';
 import '../../core/constants/store_categories.dart';
 import '../../core/utils/store_type_resolver.dart' as resolver;
 import '../../features/onboarding/onboarding_scaffold.dart';
@@ -91,11 +98,8 @@ import '../../l10n/app_localizations.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/validator_provider.dart';
 import '../../providers/store_porvider.dart';
-import '../button.dart';
 import '../design_tokens.dart';
-import '../drop_down.dart';
-import '../text_filed.dart';
-import '../text_styles.dart';
+import 'merchant_form_parts.dart';
 import '../../helpers/snackbar_helper.dart';
 import '../../systems/providers.dart';
 import '../../providers/auth_provider.dart';
@@ -126,6 +130,13 @@ const double _controlGap = AgoraTokens.s10;
 const double _fieldPadHorizontal = 12;
 const double _fieldPadVertical = 12;
 
+/// The longest store description either composition accepts, in characters
+/// (grapheme clusters, so an Arabic letter with its marks counts once). About
+/// three short sentences: enough to say what the store sells, short enough to
+/// sit under a store's name. `stores.description` itself has no limit, so this
+/// is the form's rule, not the column's.
+const int _descriptionMaxLength = 300;
+
 class AddBusiness extends ConsumerStatefulWidget {
   final StoreModel? storeModel;
   final DocumentSnapshot? storeInfo;
@@ -152,8 +163,51 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   final _cityController = TextEditingController();
   final _hoursController = TextEditingController();
   final _webController = TextEditingController();
+  final _descriptionController = TextEditingController();
 
   final _nameFocus = FocusNode();
+  final _descriptionFocus = FocusNode();
+
+  /// True once the description field holds the store's own value: prefilled
+  /// from the store being edited, or typed into. Until then the save sends no
+  /// description, so a form opened without the store (the onboarding step, or
+  /// a route whose store read failed) cannot blank a description it never
+  /// showed. Set without `setState`: nothing is drawn from it.
+  bool _descriptionOwned = false;
+
+  // --- Weekly hours (feature 11): `stores.opening_hours` ---
+
+  /// True while the weekly editor is open. Closed means no structured hours:
+  /// the value is null, which a save writes only when the form loaded hours
+  /// that were set (see [_openingHoursChanged]).
+  bool _hoursOn = false;
+
+  /// One set of times edited for all seven days at once.
+  bool _hoursSameEveryDay = true;
+
+  /// The draft. Every day is present, and each list is kept sorted by opening
+  /// minute, so the value the save validates is in the order the server
+  /// requires. An empty list is a closed day.
+  final Map<OpeningDay, List<OpeningRange>> _hoursDays =
+      <OpeningDay, List<OpeningRange>>{
+    for (final day in OpeningDay.values) day: <OpeningRange>[],
+  };
+
+  /// True when the form was opened with the store's own hours column: a
+  /// `StoreModel` (whose hours may be null), or a snapshot that carried valid
+  /// hours. Only then may a save write null, which clears hours. A form
+  /// opened without the store (the onboarding step, `/AddBusiness`) cannot
+  /// clear hours it never showed. The same idea as [_descriptionOwned], but
+  /// stricter, because a null here is a delete rather than a keep.
+  bool _hoursLoaded = false;
+
+  /// The hours the form was opened with, so an unchanged value is not
+  /// rewritten (and an unmigrated database is not asked on every save).
+  OpeningHours? _initialOpeningHours;
+
+  /// What the current save did with the hours. Read by the success message.
+  OpeningHoursSaveOutcome? _hoursOutcome;
+
   final _phoneFocus = FocusNode();
   final _addressFocus = FocusNode();
   final _cityFocus = FocusNode();
@@ -207,7 +261,9 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     _cityController.dispose();
     _hoursController.dispose();
     _webController.dispose();
+    _descriptionController.dispose();
     _nameFocus.dispose();
+    _descriptionFocus.dispose();
     _phoneFocus.dispose();
     _addressFocus.dispose();
     _cityFocus.dispose();
@@ -258,6 +314,9 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       _cityController.text = model.city;
       _hoursController.text = model.workingHours;
       _webController.text = model.email;
+      _descriptionController.text = model.description;
+      _descriptionOwned = true;
+      _prefillOpeningHours(model.openingHours);
       _finalMediaUrl = model.photoUrl;
       _hasMediaSelected = model.photoUrl.isNotEmpty;
     });
@@ -290,6 +349,13 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       _cityController.text = data['city'] ?? '';
       _hoursController.text = data['workingHours'] ?? '';
       _webController.text = data['email'] ?? data['businessEmail'] ?? '';
+      _descriptionController.text = (data['description'] ?? '').toString();
+      _descriptionOwned = true;
+      // Only hours that parse count as loaded. This map may be a legacy shape
+      // with no hours key at all, and a null taken from it must not clear
+      // the store's hours on save.
+      final snapshotHours = OpeningHours.tryParse(data['opening_hours']);
+      if (snapshotHours != null) _prefillOpeningHours(snapshotHours);
       _finalMediaUrl = data['photo_url'] ?? data['photoUrl'] ?? '';
       _hasMediaSelected = (_finalMediaUrl ?? '').isNotEmpty;
     });
@@ -476,6 +542,888 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         '${store.longitude.toStringAsFixed(5)}';
   }
 
+  /// The description as it is saved: trimmed.
+  String get _descriptionText => _descriptionController.text.trim();
+
+  /// Over the limit. Counted in grapheme clusters, the unit the field's
+  /// `LengthLimitingTextInputFormatter` counts in.
+  bool get _descriptionTooLong =>
+      _descriptionText.characters.length > _descriptionMaxLength;
+
+  // --- Parts shared by both compositions ---
+  //
+  // Each composition paints these in its own palette (onboarding on the fixed
+  // `ink` roles, the dashboard page on `colorScheme` through
+  // `merchant_form_parts.dart`), but what they say and decide is computed once
+  // here, so the two store forms cannot drift apart in wording or rules.
+
+  /// The two category groups, which are `deliverableCategories` and
+  /// `inStoreCategories` verbatim: the lists `resolveProductType` reads. A
+  /// selected token in neither list goes where the resolver would put it.
+  ({List<String> delivered, List<String> inStore}) _categoryGroups(
+    String selected,
+  ) {
+    final delivered = <String>[...deliverableCategories];
+    final inStore = <String>[...inStoreCategories];
+    if (selected.isNotEmpty &&
+        !delivered.contains(selected) &&
+        !inStore.contains(selected)) {
+      if (resolver.resolveProductType(selected) ==
+          resolver.ProductType.inStore) {
+        inStore.add(selected);
+      } else {
+        delivered.add(selected);
+      }
+    }
+    return (delivered: delivered, inStore: inStore);
+  }
+
+  void _chooseCategory(StoreManager store, String token) {
+    ref.read(selectedCategoryProvider.notifier).state = token;
+    store.changeCategorise(token);
+  }
+
+  /// The pin panel's sentence for the current location state.
+  String _pinBody(AppLocalizations l10n, bool hasPin) {
+    switch (_locationUiState) {
+      case _LocationUiState.loading:
+        return l10n.gettingCurrentLocation;
+      case _LocationUiState.permissionDenied:
+        return l10n.storeSetupPinDenied;
+      case _LocationUiState.permissionDeniedForever:
+        return l10n.storeSetupPinBlocked;
+      case _LocationUiState.servicesDisabled:
+        return l10n.storeSetupPinServicesOff;
+      case _LocationUiState.error:
+        // The resolver's own sentence; it says which failure this was.
+        return _locationStatusMessage.isEmpty
+            ? l10n.storeSetupPinMissing
+            : _locationStatusMessage;
+      case _LocationUiState.success:
+      case _LocationUiState.idle:
+        return hasPin ? l10n.storeSetupPinReady : l10n.storeSetupPinMissing;
+    }
+  }
+
+  /// The pin panel's primary action label.
+  String _pinActionLabel(AppLocalizations l10n, bool hasPin) {
+    if (hasPin) return l10n.storeSetupPinUpdate;
+    if (_locationUiState == _LocationUiState.servicesDisabled) {
+      return l10n.storeSetupPinEnable;
+    }
+    if (_locationUiState == _LocationUiState.permissionDenied) {
+      return l10n.storeSetupPinRetryPermission;
+    }
+    return l10n.useCurrentLocation;
+  }
+
+  /// The photo picker. The picker is platform's [MediaUploader], called
+  /// exactly as before: it caches the file, and `_handleProcess` uploads it
+  /// after the store row exists. Onboarding wraps this in `_OnDarkMaterial`;
+  /// the dashboard page, which follows the theme, does not.
+  Widget _storeMediaUploader(AppLocalizations l10n) {
+    return MediaUploader(
+      key: ValueKey('media_$_mediaUploaderKey'),
+      storageFolder: 'business',
+      pickLabel: l10n.storeSetupPhotoAdd,
+      changeLabel: l10n.storeSetupPhotoChange,
+      selectedLabel: l10n.storeSetupPhotoSelected,
+      removeTooltip: l10n.storeSetupPhotoRemove,
+      onMediaSelected: (path, name, video) => setState(() {
+        _cachedMediaPath = path;
+        _cachedFileName = name;
+        _isVideo = video;
+        _hasMediaSelected = true;
+      }),
+      // Removing the file used to leave this form believing it still had one,
+      // and pointing at a cache entry that had been cleared. The stored photo
+      // is read here rather than captured from the build above: `_uploadMedia`
+      // writes `_finalMediaUrl` without a setState, so a captured value need
+      // not be the current one.
+      onCleared: () => setState(() {
+        _cachedMediaPath = null;
+        _cachedFileName = null;
+        _isVideo = false;
+        _hasMediaSelected = (_finalMediaUrl ?? '').isNotEmpty;
+      }),
+      onUploadSuccess: (url) => _finalMediaUrl = url,
+    );
+  }
+
+  /// The description box with its counter, in either palette.
+  ///
+  /// Optional. The formatter stops typing at [_descriptionMaxLength]; the
+  /// count is drawn beside the field in Western digits rather than through
+  /// `maxLength`'s built-in counter. Rebuilt from the controller alone, so a
+  /// keystroke repaints this box and not the form.
+  Widget _buildDescriptionField({required bool onboarding}) {
+    // Read here, in the form's build, not inside the builder below: the
+    // builder also runs on its own when the controller changes.
+    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _descriptionController,
+      builder: (BuildContext context, TextEditingValue value, Widget? _) {
+        final count = value.text.characters.length;
+        final over = _descriptionTooLong;
+        final errorText =
+            _submitted && over ? l10n.storeDescriptionTooLong : null;
+        final formatters = <TextInputFormatter>[
+          LengthLimitingTextInputFormatter(_descriptionMaxLength),
+        ];
+        void onChanged(String _) => _descriptionOwned = true;
+
+        final Widget field = onboarding
+            ? _StoreSetupField(
+                controller: _descriptionController,
+                focusNode: _descriptionFocus,
+                label: l10n.storeDescriptionLabel,
+                hint: l10n.storeDescriptionHint,
+                helper: l10n.storeSetupOptional,
+                errorText: errorText,
+                keyboardType: TextInputType.multiline,
+                textInputAction: TextInputAction.newline,
+                maxLines: 4,
+                inputFormatters: formatters,
+                onChanged: onChanged,
+              )
+            : MerchantTextField(
+                controller: _descriptionController,
+                focusNode: _descriptionFocus,
+                label: l10n.storeDescriptionLabel,
+                hint: l10n.storeDescriptionHint,
+                helper: l10n.storeSetupOptional,
+                errorText: errorText,
+                keyboardType: TextInputType.multiline,
+                textInputAction: TextInputAction.newline,
+                maxLines: 4,
+                inputFormatters: formatters,
+                onChanged: onChanged,
+              );
+
+        final colorScheme = Theme.of(context).colorScheme;
+        final Color counterColor = over
+            ? (onboarding ? AgoraTokens.inkDanger : colorScheme.error)
+            : (onboarding
+                ? AgoraTokens.inkMuted
+                : colorScheme.onSurfaceVariant);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            field,
+            const SizedBox(height: 4),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(
+                '$count/$_descriptionMaxLength',
+                style: AgoraTokens.numerals(AgoraTokens.label115)
+                    .copyWith(color: counterColor),
+                textDirection: TextDirection.ltr,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Opening hours, in either palette: the free-text field, unchanged and
+  /// still required, and under it the weekly hours editor (feature 11), which
+  /// is optional.
+  ///
+  /// The two are kept independent, and the text is never generated from the
+  /// weekly hours:
+  ///   · `working_hours` is shown verbatim to every shopper, in whichever
+  ///     language they read. Generated text would be in the owner's language
+  ///     only, while storefront renders `opening_hours` in each reader's own.
+  ///   · The text carries what a weekly table cannot ("closed on Eid"), and
+  ///     regenerating it would overwrite those words.
+  ///   · It is the fallback wherever the structure is not read: a database
+  ///     without the column, a Cairo offset outside the model's known window,
+  ///     and any screen not yet moved to `opening_hours`.
+  ///   · `ValidatorProvider` requires it (4+ characters), so first-run setup
+  ///     asks exactly what it asked before.
+  Widget _buildHoursField({
+    required bool onboarding,
+    required StoreManager store,
+    required ValidatorProvider validators,
+    required String? errorText,
+  }) {
+    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
+    void onChanged(String v) {
+      store.changeWorkingHours(v);
+      validators.validateWorkingHours(v);
+    }
+
+    void onSubmitted(String _) => FocusScope.of(context).unfocus();
+
+    final Widget field = onboarding
+        ? _StoreSetupField(
+            controller: _hoursController,
+            focusNode: _hoursFocus,
+            label: l10n.operatingHours,
+            hint: l10n.enterHours,
+            textInputAction: TextInputAction.done,
+            onSubmitted: onSubmitted,
+            errorText: errorText,
+            onChanged: onChanged,
+          )
+        : MerchantTextField(
+            controller: _hoursController,
+            focusNode: _hoursFocus,
+            label: l10n.operatingHours,
+            hint: l10n.enterHours,
+            textInputAction: TextInputAction.done,
+            onSubmitted: onSubmitted,
+            errorText: errorText,
+            onChanged: onChanged,
+          );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        field,
+        const SizedBox(height: AgoraTokens.s14),
+        _buildWeeklyHoursEditor(onboarding: onboarding),
+      ],
+    );
+  }
+
+  // --- Weekly hours: state ---
+
+  /// Loads [hours] into the editor as the store's own. Called inside the
+  /// populate methods' `setState`.
+  void _prefillOpeningHours(OpeningHours? hours) {
+    _hoursLoaded = true;
+    _initialOpeningHours = hours;
+    _hoursOn = hours != null;
+    for (final day in OpeningDay.values) {
+      _hoursDays[day] = <OpeningRange>[...?hours?.days[day]];
+    }
+    _hoursSameEveryDay = hours == null || _hoursAllDaysEqual();
+  }
+
+  bool _hoursAllDaysEqual() {
+    final first = _hoursDays[OpeningDay.values.first]!;
+    return OpeningDay.values
+        .every((day) => _openingRangesEqual(_hoursDays[day]!, first));
+  }
+
+  static bool _openingRangesEqual(List<OpeningRange> a, List<OpeningRange> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  static bool _isAllDay(List<OpeningRange> ranges) =>
+      ranges.length == 1 && ranges.first == OpeningRange.allDay;
+
+  /// The value a save sends: null while the editor is closed.
+  OpeningHours? get _openingHoursValue => _hoursOn
+      ? OpeningHours(<OpeningDay, List<OpeningRange>>{
+          for (final day in OpeningDay.values) day: _hoursDays[day]!,
+        })
+      : null;
+
+  /// Whether a save writes the hours column. A value is written when it
+  /// differs from what the form was opened with. Null, which clears, only
+  /// when the form was opened with hours that were set.
+  bool get _openingHoursChanged {
+    final current = _openingHoursValue;
+    if (current == null) return _hoursLoaded && _initialOpeningHours != null;
+    return current != _initialOpeningHours;
+  }
+
+  /// The days an edit made on [day]'s row applies to.
+  Iterable<OpeningDay> _hoursTargets(OpeningDay day) =>
+      _hoursSameEveryDay ? OpeningDay.values : <OpeningDay>[day];
+
+  void _setDayRanges(OpeningDay day, List<OpeningRange> ranges) {
+    final sorted = <OpeningRange>[...ranges]
+      ..sort((a, b) => a.open.compareTo(b.open));
+    setState(() {
+      for (final target in _hoursTargets(day)) {
+        _hoursDays[target] = <OpeningRange>[...sorted];
+      }
+    });
+  }
+
+  /// Opening the editor keeps whatever draft it had (the loaded hours, or the
+  /// times set before "Remove"); a store with none starts with nothing set,
+  /// so no time is ever saved that the owner did not pick.
+  void _setWeeklyHoursOn(bool on) => setState(() => _hoursOn = on);
+
+  /// Turning "same every day" on when the days differ copies the first day
+  /// that has times to all seven, in week order from Saturday.
+  void _setSameEveryDay(bool same) {
+    setState(() {
+      if (same && !_hoursAllDaysEqual()) {
+        final source = OpeningDay.values.firstWhere(
+          (day) => _hoursDays[day]!.isNotEmpty,
+          orElse: () => OpeningDay.values.first,
+        );
+        final ranges = <OpeningRange>[..._hoursDays[source]!];
+        for (final day in OpeningDay.values) {
+          _hoursDays[day] = <OpeningRange>[...ranges];
+        }
+      }
+      _hoursSameEveryDay = same;
+    });
+  }
+
+  /// A 24-hour picker, returning minutes since midnight.
+  ///
+  /// Opened with the state's own context, so it takes the app's theme in both
+  /// compositions: under `_OnDarkMaterial` the dialog would keep a light
+  /// surface behind that wrapper's light text. Dial mode on purpose: its
+  /// portrait floor is 238 wide, inside the 288 a 320 screen leaves it, and
+  /// the dialog scrolls rather than overflows. Input mode needs 312.
+  Future<int?> _pickOpeningMinute({
+    required int initial,
+    required String helpText,
+  }) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: (initial ~/ 60) % 24, minute: initial % 60),
+      helpText: helpText,
+      builder: (BuildContext context, Widget? child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (picked == null) return null;
+    return picked.hour * 60 + picked.minute;
+  }
+
+  /// A picked close of 00:00 is midnight at the end of the day (`24:00`),
+  /// not an overnight range that ends as the next day begins. Both mean the
+  /// same to the server, but only `24:00` may be followed by another range.
+  static int _closeMinuteFromPicker(int minute) => minute == 0 ? 1440 : minute;
+
+  /// Adds a range to [day] by asking for its open, then its close. [replace]
+  /// swaps the day's ranges for the new one (from Closed or Open 24 hours).
+  /// Cancelling either picker adds nothing.
+  Future<void> _addOpeningRange(OpeningDay day, {bool replace = false}) async {
+    final l10n = _callbackL10n;
+    final current = _hoursDays[day]!;
+    // Where the dial starts, not a value: nothing is saved until picked.
+    final startAt = replace || current.isEmpty ? 9 * 60 : current.last.close;
+    final open = await _pickOpeningMinute(
+      initial: startAt,
+      helpText: l10n.storeHoursOpensAt,
+    );
+    if (open == null || !mounted) return;
+    final close = await _pickOpeningMinute(
+      initial: open,
+      helpText: l10n.storeHoursClosesAt,
+    );
+    if (close == null || !mounted) return;
+    final range = OpeningRange(open, _closeMinuteFromPicker(close));
+    final latest = _hoursDays[day]!;
+    _setDayRanges(
+      day,
+      replace ? <OpeningRange>[range] : <OpeningRange>[...latest, range],
+    );
+  }
+
+  /// Re-picks one end of the range at [index] on [day].
+  Future<void> _editOpeningRange(
+    OpeningDay day,
+    int index, {
+    required bool open,
+  }) async {
+    final l10n = _callbackL10n;
+    final before = _hoursDays[day]!;
+    if (index >= before.length) return;
+    final range = before[index];
+    final picked = await _pickOpeningMinute(
+      initial: open ? range.open : range.close,
+      helpText: open ? l10n.storeHoursOpensAt : l10n.storeHoursClosesAt,
+    );
+    if (picked == null || !mounted) return;
+    // The list may have been replaced while the dialog was up.
+    final latest = _hoursDays[day]!;
+    final at = latest.indexOf(range);
+    if (at < 0) return;
+    final next = <OpeningRange>[...latest];
+    next[at] = open
+        ? OpeningRange(picked, range.close)
+        : OpeningRange(range.open, _closeMinuteFromPicker(picked));
+    _setDayRanges(day, next);
+  }
+
+  void _removeOpeningRange(OpeningDay day, int index) {
+    final next = <OpeningRange>[..._hoursDays[day]!];
+    if (index >= next.length) return;
+    next.removeAt(index);
+    _setDayRanges(day, next);
+  }
+
+  /// The owner's words for a validation issue. Ranges are sorted on every
+  /// edit, so from the editor only a real clash, equal ends or too many
+  /// ranges can occur; an overnight range that is not last is a clash too.
+  String? _openingHoursIssueText(
+    AppLocalizations l10n,
+    OpeningHoursIssue? issue,
+  ) {
+    if (issue == null) return null;
+    if (issue == OpeningHoursIssue.rangesUnsortedOrOverlapping ||
+        issue == OpeningHoursIssue.overnightRangeNotLast) {
+      return l10n.storeHoursIssueOverlap;
+    }
+    if (issue == OpeningHoursIssue.openEqualsClose) {
+      return l10n.storeHoursIssueSameTime;
+    }
+    if (issue == OpeningHoursIssue.tooManyRanges) {
+      return l10n.storeHoursIssueTooMany;
+    }
+    return l10n.storeHoursInvalid;
+  }
+
+  /// One day's issue, shown under that day's row. The model validates a whole
+  /// week and names no day, so each day is checked on its own.
+  String? _dayOpeningHoursIssue(AppLocalizations l10n, OpeningDay day) {
+    final issue = OpeningHours(
+      <OpeningDay, List<OpeningRange>>{day: _hoursDays[day]!},
+    ).validate();
+    return _openingHoursIssueText(l10n, issue);
+  }
+
+  /// Why the weekly hours cannot be saved, or null. `closedAllWeek` is a
+  /// valid value to the server, but from this editor it only means that
+  /// "Set weekly hours" was pressed and nothing was set, and saving it would
+  /// tell every shopper the store is closed. "Remove weekly hours" is the
+  /// way to have none. Refused only when the owner changed the hours: a
+  /// closed week already stored (valid to the server, not authored here) must
+  /// not stop a save of the store's name or address.
+  String? _openingHoursBlocker(AppLocalizations l10n) {
+    final value = _openingHoursValue;
+    if (value == null) return null;
+    final issue = _openingHoursIssueText(l10n, value.validate());
+    if (issue != null) return issue;
+    if (_openingHoursNoneOpen) return l10n.storeHoursIssueNoneOpen;
+    return null;
+  }
+
+  /// A changed week with no open times: see [_openingHoursBlocker].
+  bool get _openingHoursNoneOpen =>
+      (_openingHoursValue?.closedAllWeek ?? false) && _openingHoursChanged;
+
+  /// The full weekday name in the app's language, from intl rather than seven
+  /// keys. Found by stepping from a fixed UTC date, so no device zone or
+  /// daylight-saving hour can move the day.
+  static String _openingDayName(OpeningDay day, String locale) {
+    var date = DateTime.utc(2024, 1, 1);
+    while (date.weekday != day.dateTimeWeekday) {
+      date = date.add(const Duration(days: 1));
+    }
+    return DateFormat.EEEE(locale).format(date);
+  }
+
+  // --- Weekly hours: the editor ---
+
+  /// Both palettes' colours for the editor.
+  ({
+    Color text,
+    Color muted,
+    Color danger,
+    Color accent,
+    Color hairline,
+    Color fill,
+  }) _hoursInk(bool onboarding) {
+    if (onboarding) {
+      return (
+        text: AgoraTokens.ink,
+        muted: AgoraTokens.inkMuted,
+        danger: AgoraTokens.inkDanger,
+        accent: AgoraTokens.accent,
+        hairline: AgoraTokens.hairlineStrong,
+        fill: AgoraTokens.surfaceDark,
+      );
+    }
+    final colorScheme = Theme.of(context).colorScheme;
+    return (
+      text: colorScheme.onSurface,
+      muted: colorScheme.onSurfaceVariant,
+      danger: colorScheme.error,
+      accent: AgoraTokens.accentOn(context),
+      hairline: AgoraTokens.hairlineOn(context),
+      fill: colorScheme.surfaceContainerHighest.withOpacity(0.4),
+    );
+  }
+
+  /// The weekly editor, in a panel.
+  ///
+  /// Closed, it is one sentence and "Set weekly hours", so first-run setup is
+  /// no longer for an owner who skips it. Open: "Same hours every day" (on
+  /// for a new set, and for loaded hours that match every day), then one row
+  /// for every day or seven rows in week order from Saturday, then "Remove
+  /// weekly hours". Every row is a `Wrap`, for the 240 a 320 screen leaves
+  /// inside a panel.
+  Widget _buildWeeklyHoursEditor({required bool onboarding}) {
+    final locale = ref.watch(currentLanguageProvider);
+    final l10n = AppLocalizations(locale);
+    final ink = _hoursInk(onboarding);
+    final blocked = _submitted && _openingHoursBlocker(l10n) != null;
+    final noneOpen = _submitted && _openingHoursNoneOpen;
+
+    Widget action(
+      String label,
+      IconData icon,
+      VoidCallback onPressed, {
+      bool isDanger = false,
+    }) {
+      return onboarding
+          ? _PanelAction(
+              label: label,
+              icon: icon,
+              isPrimary: false,
+              onPressed: onPressed,
+            )
+          : MerchantPanelAction(
+              label: label,
+              icon: icon,
+              isDanger: isDanger,
+              onPressed: onPressed,
+            );
+    }
+
+    final header = Row(
+      children: <Widget>[
+        Icon(
+          Icons.schedule_rounded,
+          size: AgoraTokens.icon20,
+          color: _hoursOn ? ink.accent : ink.muted,
+        ),
+        const SizedBox(width: kMerchantControlGap),
+        Expanded(
+          child: Text(
+            l10n.storeHoursWeeklyTitle,
+            style: ref
+                .localizedStyle(AgoraTokens.title15)
+                .copyWith(color: ink.text),
+          ),
+        ),
+        Text(
+          l10n.storeSetupOptional,
+          style:
+              ref.localizedStyle(AgoraTokens.label115).copyWith(color: ink.muted),
+        ),
+      ],
+    );
+
+    final List<Widget> rows;
+    if (!_hoursOn) {
+      rows = const <Widget>[];
+    } else if (_hoursSameEveryDay) {
+      rows = <Widget>[
+        _buildOpeningDayRow(
+          onboarding: onboarding,
+          day: OpeningDay.values.first,
+          label: l10n.storeHoursEveryDay,
+          l10n: l10n,
+          ink: ink,
+        ),
+      ];
+    } else {
+      rows = <Widget>[
+        for (final day in OpeningDay.values)
+          _buildOpeningDayRow(
+            onboarding: onboarding,
+            day: day,
+            label: _openingDayName(day, locale),
+            l10n: l10n,
+            ink: ink,
+          ),
+      ];
+    }
+
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        header,
+        const SizedBox(height: kMerchantControlGap),
+        Text(
+          l10n.storeHoursWeeklyNote,
+          style: ref
+              .localizedStyle(AgoraTokens.footnote115)
+              .copyWith(color: ink.muted),
+        ),
+        const SizedBox(height: AgoraTokens.s14),
+        if (!_hoursOn)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: action(
+              l10n.storeHoursSetWeekly,
+              Icons.add_rounded,
+              () => _setWeeklyHoursOn(true),
+            ),
+          )
+        else ...<Widget>[
+          _buildSameEveryDaySwitch(l10n, ink),
+          for (final row in rows) ...<Widget>[
+            Divider(
+              height: AgoraTokens.s22,
+              thickness: AgoraTokens.hairlineWidth,
+              color: ink.hairline,
+            ),
+            row,
+          ],
+          if (noneOpen) ...<Widget>[
+            const SizedBox(height: kMerchantControlGap),
+            Text(
+              l10n.storeHoursIssueNoneOpen,
+              style: ref
+                  .localizedStyle(AgoraTokens.footnote115)
+                  .copyWith(color: ink.danger),
+            ),
+          ],
+          const SizedBox(height: AgoraTokens.s16),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: action(
+              l10n.storeHoursRemoveWeekly,
+              Icons.close_rounded,
+              () => _setWeeklyHoursOn(false),
+              isDanger: true,
+            ),
+          ),
+        ],
+      ],
+    );
+
+    if (onboarding) {
+      return _Panel(
+        borderColor: blocked ? AgoraTokens.inkDanger : AgoraTokens.hairlineStrong,
+        borderWidth:
+            blocked ? AgoraTokens.focusRingWidth : AgoraTokens.hairlineWidth,
+        child: content,
+      );
+    }
+    return MerchantPanel(
+      borderColor: blocked ? ink.danger : null,
+      borderWidth: blocked ? AgoraTokens.focusRingWidth : null,
+      child: content,
+    );
+  }
+
+  Widget _buildSameEveryDaySwitch(
+    AppLocalizations l10n,
+    ({
+      Color text,
+      Color muted,
+      Color danger,
+      Color accent,
+      Color hairline,
+      Color fill,
+    }) ink,
+  ) {
+    return MergeSemantics(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _setSameEveryDay(!_hoursSameEveryDay),
+          borderRadius: BorderRadius.circular(AgoraTokens.r11),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    l10n.storeHoursSameEveryDay,
+                    style: ref
+                        .localizedStyle(AgoraTokens.body135)
+                        .copyWith(color: ink.text),
+                  ),
+                ),
+                const SizedBox(width: kMerchantControlGap),
+                Switch(
+                  value: _hoursSameEveryDay,
+                  onChanged: _setSameEveryDay,
+                  thumbColor: WidgetStateProperty.resolveWith(
+                    (states) => states.contains(WidgetState.selected)
+                        ? AgoraTokens.onAccent
+                        : ink.muted,
+                  ),
+                  trackColor: WidgetStateProperty.resolveWith(
+                    (states) => states.contains(WidgetState.selected)
+                        ? AgoraTokens.accent
+                        : ink.fill,
+                  ),
+                  trackOutlineColor: WidgetStateProperty.resolveWith(
+                    (states) => states.contains(WidgetState.selected)
+                        ? AgoraTokens.accent
+                        : ink.hairline,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// One day (or "Every day"): its name, Closed / Open 24 hours / Set times,
+  /// and for set times each range as two time buttons and a remove control,
+  /// with "until 02:00 the next day" under a range that runs past midnight.
+  /// "Closed" is not offered for every day at once: that is a week with no
+  /// open times, which the save refuses (`_openingHoursBlocker`).
+  Widget _buildOpeningDayRow({
+    required bool onboarding,
+    required OpeningDay day,
+    required String label,
+    required AppLocalizations l10n,
+    required ({
+      Color text,
+      Color muted,
+      Color danger,
+      Color accent,
+      Color hairline,
+      Color fill,
+    }) ink,
+  }) {
+    final ranges = _hoursDays[day]!;
+    final closed = ranges.isEmpty;
+    final allDay = _isAllDay(ranges);
+    final hasTimes = !closed && !allDay;
+    final issue = _dayOpeningHoursIssue(l10n, day);
+
+    Widget chip(String text, bool selected, VoidCallback onTap) {
+      return onboarding
+          ? _CategoryChip(label: text, isSelected: selected, onTap: onTap)
+          : MerchantChoiceChip(label: text, isSelected: selected, onTap: onTap);
+    }
+
+    Widget rangeRow(int index) {
+      final range = ranges[index];
+      final openText = formatOpeningMinute(range.open);
+      final closeText = formatOpeningMinute(range.close);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              _HoursTimeButton(
+                text: openText,
+                semanticLabel: '${l10n.storeHoursOpensAt} $openText',
+                foreground: ink.text,
+                border: ink.hairline,
+                fill: ink.fill,
+                onTap: () => _editOpeningRange(day, index, open: true),
+              ),
+              Text(
+                '-',
+                style: AgoraTokens.numerals(AgoraTokens.label125)
+                    .copyWith(color: ink.muted),
+              ),
+              _HoursTimeButton(
+                text: closeText,
+                semanticLabel: '${l10n.storeHoursClosesAt} $closeText',
+                foreground: ink.text,
+                border: ink.hairline,
+                fill: ink.fill,
+                onTap: () => _editOpeningRange(day, index, open: false),
+              ),
+              IconButton(
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: AgoraTokens.icon19,
+                  color: ink.muted,
+                ),
+                tooltip: l10n.remove,
+                onPressed: () => _removeOpeningRange(day, index),
+              ),
+            ],
+          ),
+          if (range.overnight) ...<Widget>[
+            const SizedBox(height: 2),
+            Text(
+              l10n.storeHoursUntilNextDay(closeText),
+              style: ref
+                  .localizedStyle(AgoraTokens.footnote115)
+                  .copyWith(color: ink.muted),
+            ),
+          ],
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          label,
+          style: ref
+              .localizedStyle(AgoraTokens.label125)
+              .copyWith(color: ink.text),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            if (!_hoursSameEveryDay)
+              chip(l10n.storeHoursClosed, closed, () {
+                if (!closed) _setDayRanges(day, const <OpeningRange>[]);
+              }),
+            chip(l10n.storeHoursOpen24h, allDay, () {
+              if (!allDay) {
+                _setDayRanges(day, const <OpeningRange>[OpeningRange.allDay]);
+              }
+            }),
+            chip(l10n.storeHoursSetTimes, hasTimes, () {
+              if (!hasTimes) _addOpeningRange(day, replace: true);
+            }),
+          ],
+        ),
+        if (hasTimes) ...<Widget>[
+          for (var i = 0; i < ranges.length; i++) ...<Widget>[
+            const SizedBox(height: 8),
+            rangeRow(i),
+          ],
+          if (ranges.length < OpeningHours.maxRangesPerDay) ...<Widget>[
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: onboarding
+                  ? _PanelAction(
+                      label: l10n.storeHoursAddTimes,
+                      icon: Icons.add_rounded,
+                      isPrimary: false,
+                      onPressed: () => _addOpeningRange(day),
+                    )
+                  : MerchantPanelAction(
+                      label: l10n.storeHoursAddTimes,
+                      icon: Icons.add_rounded,
+                      onPressed: () => _addOpeningRange(day),
+                    ),
+            ),
+          ],
+        ],
+        if (issue != null) ...<Widget>[
+          const SizedBox(height: 6),
+          Text(
+            issue,
+            style: ref
+                .localizedStyle(AgoraTokens.footnote115)
+                .copyWith(color: ink.danger),
+          ),
+        ],
+      ],
+    );
+  }
+
   // --- Form Logic ---
 
   Future<void> _handleProcess() async {
@@ -488,6 +1436,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     // 1. Final Sync & Validation
     _updateStatus(l10n.validatingForm);
     if (!_submitted && mounted) setState(() => _submitted = true);
+    _hoursOutcome = null;
     _syncControllerToStore(store);
 
     final currentValues = {
@@ -510,6 +1459,22 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
 
     if (!isBusinessValid) {
       _showErrorFeedback(_getValidationError(validators));
+      return;
+    }
+
+    // Optional, so not in `ValidatorProvider`. The field's formatter stops
+    // typing past the limit; this catches a longer description already on the
+    // store, which the formatter does not cut.
+    if (_descriptionTooLong) {
+      _showErrorFeedback(l10n.storeDescriptionTooLong);
+      return;
+    }
+
+    // Weekly hours: a clash (also shown under its day) or a week with no open
+    // times stops the save before anything is written.
+    final hoursBlocker = _openingHoursBlocker(l10n);
+    if (hoursBlocker != null) {
+      _showErrorFeedback(hoursBlocker);
       return;
     }
 
@@ -553,9 +1518,26 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         photoUrl: _cachedMediaPath == null
             ? (_finalMediaUrl ?? store.photoUrl)
             : null,
+        // Trimmed; blank is '' (the column is NOT NULL). Null keeps the stored
+        // description, see `_descriptionOwned`.
+        description: _descriptionOwned ? _descriptionText : null,
       );
       createdStoreId = saveResult.store.id;
       createdStoreInThisAttempt = saveResult.created;
+
+      // 3b. Weekly hours, only when the owner changed them
+      // (`_openingHoursChanged`), with their own write once the row exists:
+      // `saveStoreDraft` keeps the loaded row's hours as they were, and a
+      // create sends none. `saveOpeningHours` never throws, because the catch
+      // below deletes a store created in this attempt, and hours must not cost
+      // an owner their store. The outcome is told in place of the success
+      // message (`_showSuccessFeedback`).
+      if (_openingHoursChanged) {
+        _hoursOutcome = await store.saveOpeningHours(
+          storeId: saveResult.store.id,
+          hours: _openingHoursValue,
+        );
+      }
 
       // 4. Deferred Media Upload
       if (_cachedMediaPath != null && _cachedFileName != null) {
@@ -673,6 +1655,12 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
 
     // Reset media uploader state by changing key
     setState(() {
+      // Only now, after the whole save: a create that fails later is rolled
+      // back, and its retry must write the hours again.
+      if (_hoursOutcome == OpeningHoursSaveOutcome.saved) {
+        _initialOpeningHours = _openingHoursValue;
+        _hoursLoaded = true;
+      }
       _mediaUploaderKey++;
       _cachedMediaPath = null;
       _cachedFileName = null;
@@ -705,6 +1693,22 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   }
 
   void _showSuccessFeedback() {
+    // The store saved and its weekly hours did not. Said instead of the
+    // success message, which would replace it (`SnackBarHelper` hides the
+    // current snackbar), and before the page navigates away. Neither note
+    // blocks: the rest of the store is saved.
+    final AppLocalizations l10n = _callbackL10n;
+    if (_hoursOutcome == OpeningHoursSaveOutcome.notMigrated ||
+        _hoursOutcome == OpeningHoursSaveOutcome.failed) {
+      SnackBarHelper.warning(
+        context,
+        _hoursOutcome == OpeningHoursSaveOutcome.notMigrated
+            ? l10n.storeHoursNotSavedYet
+            : l10n.storeHoursSaveFailed,
+        duration: const Duration(seconds: 6),
+      );
+      return;
+    }
     SnackBarHelper.success(
       context,
       widget.isOnboarding
@@ -756,16 +1760,30 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   /// heading, the step rail and the page padding, and it scrolls [child]
   /// against a pinned [footer] — so nothing here adds a scroll view of its own.
   ///
-  /// There is no [OnboardingScaffold.onBack]. Going back means unsaying "I run
-  /// a store", which is a role write rather than a pop; the footer's
-  /// "Not a business owner?" link is that door, and it is the one the form
-  /// already had.
+  /// Going back means unsaying "I run a store", which is a role write rather
+  /// than a pop, so back is never `Navigator.pop`: it is the switch-back dialog
+  /// the footer's "Not a business owner?" link opens.
+  ///
+  /// First run (no customer profile): the step rail reads "Step 2 of 2" and
+  /// there is no back arrow; the footer link is the door. A shopper who chose
+  /// "Open a store" (feature 15) already has a customer profile, so this is not
+  /// step 2 of anything: the rail is hidden and a back arrow opens the same
+  /// dialog. The arrow is withheld while a save is running.
   Widget _buildOnboarding() {
+    final bool fromShopperAccount = ref
+            .watch(authUserStateProvider)
+            .valueOrNull
+            ?.profile
+            ?.hasCustomerProfile ??
+        false;
     return OnboardingScaffold(
       title: ref.l((l) => l.storeSetupTitle),
       subtitle: ref.l((l) => l.storeSetupSubtitle),
-      stepLabel: ref.l((l) => l.step2of2),
-      stepProgress: 1,
+      stepLabel: fromShopperAccount ? null : ref.l((l) => l.step2of2),
+      stepProgress: fromShopperAccount ? null : 1,
+      onBack: fromShopperAccount && !_isProcessing
+          ? () => _handleSwitchRole(context)
+          : null,
       footer: _buildOnboardingFooter(),
       // The frame caps the form column itself above the breakpoint; below it
       // 2i's treatment is full-width at 22 pad, which at 899 would hand this
@@ -821,7 +1839,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
               label: ref.l((l) => l.storeSetupNameLabel),
               hint: ref.l((l) => l.businessNameExample),
               textInputAction: TextInputAction.next,
-              onSubmitted: (_) => _focusNext(_addressFocus),
+              onSubmitted: (_) => _focusNext(_descriptionFocus),
               errorText: errorFor(
                 validators.isNameValid,
                 (l) => l.invalidBusinessName,
@@ -834,6 +1852,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                 validators.validateBusinessName(v);
               },
             ),
+            _buildDescriptionField(onboarding: true),
             _buildCategoryChooser(store, selectedCategory),
             _buildPhotoPanel(),
           ],
@@ -922,21 +1941,14 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                 validators.validateBusinessEmail(v);
               },
             ),
-            _StoreSetupField(
-              controller: _hoursController,
-              focusNode: _hoursFocus,
-              label: ref.l((l) => l.operatingHours),
-              hint: ref.l((l) => l.enterHours),
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => FocusScope.of(context).unfocus(),
+            _buildHoursField(
+              onboarding: true,
+              store: store,
+              validators: validators,
               errorText: errorFor(
                 validators.isHoursValid,
                 (l) => l.workingHoursFormatIncorrect,
               ),
-              onChanged: (v) {
-                store.changeWorkingHours(v);
-                validators.validateWorkingHours(v);
-              },
             ),
           ],
         ),
@@ -955,24 +1967,9 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   Widget _buildCategoryChooser(StoreManager store, String? selectedCategory) {
     final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
     final selected = selectedCategory?.trim() ?? '';
+    final groups = _categoryGroups(selected);
 
-    final delivered = <String>[...deliverableCategories];
-    final inStore = <String>[...inStoreCategories];
-    if (selected.isNotEmpty &&
-        !delivered.contains(selected) &&
-        !inStore.contains(selected)) {
-      if (resolver.resolveProductType(selected) ==
-          resolver.ProductType.inStore) {
-        inStore.add(selected);
-      } else {
-        delivered.add(selected);
-      }
-    }
-
-    void choose(String token) {
-      ref.read(selectedCategoryProvider.notifier).state = token;
-      store.changeCategorise(token);
-    }
+    void choose(String token) => _chooseCategory(store, token);
 
     Widget group(String label, List<String> tokens) {
       return Column(
@@ -1021,9 +2018,9 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
               .copyWith(color: AgoraTokens.inkMuted),
         ),
         const SizedBox(height: AgoraTokens.s14),
-        group(l10n.storeSetupCategoryDelivered, delivered),
+        group(l10n.storeSetupCategoryDelivered, groups.delivered),
         const SizedBox(height: AgoraTokens.s16),
-        group(l10n.storeSetupCategoryInStore, inStore),
+        group(l10n.storeSetupCategoryInStore, groups.inStore),
         if (missing) ...<Widget>[
           const SizedBox(height: _controlGap),
           Text(
@@ -1056,42 +2053,8 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
             ? AgoraTokens.accent
             : AgoraTokens.inkMuted;
 
-    final String body;
-    switch (_locationUiState) {
-      case _LocationUiState.loading:
-        body = l10n.gettingCurrentLocation;
-        break;
-      case _LocationUiState.permissionDenied:
-        body = l10n.storeSetupPinDenied;
-        break;
-      case _LocationUiState.permissionDeniedForever:
-        body = l10n.storeSetupPinBlocked;
-        break;
-      case _LocationUiState.servicesDisabled:
-        body = l10n.storeSetupPinServicesOff;
-        break;
-      case _LocationUiState.error:
-        // The resolver's own sentence; it says which failure this was.
-        body = _locationStatusMessage.isEmpty
-            ? l10n.storeSetupPinMissing
-            : _locationStatusMessage;
-        break;
-      case _LocationUiState.success:
-      case _LocationUiState.idle:
-        body = hasPin ? l10n.storeSetupPinReady : l10n.storeSetupPinMissing;
-        break;
-    }
-
-    final String actionLabel;
-    if (hasPin) {
-      actionLabel = l10n.storeSetupPinUpdate;
-    } else if (_locationUiState == _LocationUiState.servicesDisabled) {
-      actionLabel = l10n.storeSetupPinEnable;
-    } else if (_locationUiState == _LocationUiState.permissionDenied) {
-      actionLabel = l10n.storeSetupPinRetryPermission;
-    } else {
-      actionLabel = l10n.useCurrentLocation;
-    }
+    final String body = _pinBody(l10n, hasPin);
+    final String actionLabel = _pinActionLabel(l10n, hasPin);
 
     return _Panel(
       borderColor: isError
@@ -1265,34 +2228,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                   .copyWith(color: AgoraTokens.inkFaint),
             ),
           ],
-          _OnDarkMaterial(
-            child: MediaUploader(
-              key: ValueKey('media_$_mediaUploaderKey'),
-              storageFolder: 'business',
-              pickLabel: l10n.storeSetupPhotoAdd,
-              changeLabel: l10n.storeSetupPhotoChange,
-              selectedLabel: l10n.storeSetupPhotoSelected,
-              removeTooltip: l10n.storeSetupPhotoRemove,
-              onMediaSelected: (path, name, video) => setState(() {
-                _cachedMediaPath = path;
-                _cachedFileName = name;
-                _isVideo = video;
-                _hasMediaSelected = true;
-              }),
-              // Removing the file used to leave this form believing it still
-              // had one, and pointing at a cache entry that had been cleared.
-              // The stored photo is read here rather than captured from the
-              // build above: `_uploadMedia` writes `_finalMediaUrl` without a
-              // setState, so a captured value need not be the current one.
-              onCleared: () => setState(() {
-                _cachedMediaPath = null;
-                _cachedFileName = null;
-                _isVideo = false;
-                _hasMediaSelected = (_finalMediaUrl ?? '').isNotEmpty;
-              }),
-              onUploadSuccess: (url) => _finalMediaUrl = url,
-            ),
-          ),
+          _OnDarkMaterial(child: _storeMediaUploader(l10n)),
         ],
       ),
     );
@@ -1515,299 +2451,338 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
 
   // ── The dashboard composition ──────────────────────────────────────────────
   //
-  // This is the form as it shipped, reached with `isOnboarding: false` from the
-  // business dashboard and the profile page. Its layout is deliberately
-  // unchanged: it is a themed page inside the app's own chrome, not an
-  // onboarding step, and redesigning the dashboard's edit-store form was not
-  // this work. What changed is the strings — the hard-coded English ones are
-  // now localised, and they are the same keys the onboarding composition uses
-  // — plus two repairs called out at their sites.
+  // The same form reached with `isOnboarding: false`: `/EditStoreProfilePage`
+  // with the owner's store, and with no store from `/AddBusiness`, the
+  // add-product gate and the legacy profile page (the save then creates one).
+  // It is a themed page inside the app's own chrome, so it is drawn with the
+  // owner form parts in `merchant_form_parts.dart` (the set the product,
+  // catalogue, post and table forms use), in the onboarding composition's
+  // sections, order and wording. Fields, validation, the location state
+  // machine, the photo picker and the save are the ones above; only the paint
+  // differs.
 
   Widget _buildDashboardForm() {
-    final cs = Theme.of(context).colorScheme;
+    final bool editing =
+        widget.storeModel != null || widget.storeInfo != null;
+    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
 
-    return Scaffold(
-      backgroundColor: cs.surface,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 550),
-              child: Consumer(builder: (context, ref, _) {
-                final store = ref.watch(storeNotifer);
-                final validators = ref.watch(validatorProvider);
-
-                return Column(
-                  children: [
-                    _buildHeader(cs),
-                    const SizedBox(height: 48),
-                    _buildFormCard(store, validators, cs),
-                    const SizedBox(height: 32),
-                    _buildSubmitButton(cs),
-                  ],
-                );
-              }),
-            ),
-          ),
-        ),
+    return MerchantFormFrame(
+      title: editing ? l10n.youEditStoreAction : l10n.storeSetupTitle,
+      subtitle: l10n.storeSetupSubtitle,
+      // The page had no way out but the system back. It is pushed from the
+      // owner storefront, Settings and both dashboards, so it pops.
+      onBack: Navigator.of(context).canPop() ? () => context.pop() : null,
+      footer: _buildDashboardFooter(l10n, editing),
+      // Scoped so a keystroke rebuilds the fields and not the frame: both of
+      // these are ChangeNotifiers that fire on every character.
+      child: Consumer(
+        builder: (context, ref, _) {
+          final store = ref.watch(storeNotifer);
+          final validators = ref.watch(validatorProvider);
+          final selectedCategory = ref.watch(selectedCategoryProvider);
+          return _buildDashboardFields(store, validators, selectedCategory);
+        },
       ),
     );
   }
 
-  Widget _buildHeader(ColorScheme cs) {
+  Widget _buildDashboardFields(
+    StoreManager store,
+    ValidatorProvider validators,
+    String? selectedCategory,
+  ) {
+    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
+
+    String? errorFor(bool isValid, String message) {
+      if (!_submitted || isValid) return null;
+      return message;
+    }
+
     return Column(
-      children: [
-        Text(
-          ref.l((l) => l.updateStore),
-          // Was `Colors.white` on `cs.surface`, which is white on white in the
-          // light theme. This page follows the theme, so its type does too.
-          style: headingLarge.copyWith(
-              fontWeight: FontWeight.w900, color: cs.onSurface, fontSize: 34),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        MerchantSection(
+          title: l10n.storeSetupSectionStore,
+          note: l10n.storeSetupSectionStoreNote,
+          showRule: false,
+          children: <Widget>[
+            MerchantTextField(
+              controller: _nameController,
+              focusNode: _nameFocus,
+              label: l10n.storeSetupNameLabel,
+              hint: l10n.businessNameExample,
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _focusNext(_descriptionFocus),
+              errorText:
+                  errorFor(validators.isNameValid, l10n.invalidBusinessName),
+              onChanged: (v) {
+                if (v.isNotEmpty) {
+                  store.changeBusinessName(
+                      v[0].toUpperCase() + v.substring(1).toLowerCase());
+                }
+                validators.validateBusinessName(v);
+              },
+            ),
+            _buildDescriptionField(onboarding: false),
+            _buildDashboardCategoryChooser(store, selectedCategory),
+            _buildDashboardPhotoPanel(),
+          ],
         ),
-        const SizedBox(height: 8),
-        Text(
-          ref.l((l) => l.synchronizingUpdates),
-          style: bodyMedium.copyWith(color: cs.onSurfaceVariant),
-          textAlign: TextAlign.center,
+        MerchantSection(
+          title: l10n.storeSetupSectionPlace,
+          note: l10n.storeSetupSectionPlaceNote,
+          children: <Widget>[
+            MerchantTextField(
+              controller: _addressController,
+              focusNode: _addressFocus,
+              label: l10n.physicalLocation,
+              hint: l10n.addressHint,
+              maxLines: 2,
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _focusNext(_cityFocus),
+              errorText: errorFor(
+                validators.isAddressValid,
+                l10n.pleaseProvideFullAddress,
+              ),
+              onChanged: (v) {
+                store.cahangeBusinessAdress(v);
+                validators.validateBusinessAddress(v);
+              },
+            ),
+            MerchantTextField(
+              controller: _cityController,
+              focusNode: _cityFocus,
+              label: l10n.cityServiceArea,
+              hint: l10n.enterCity,
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _focusNext(_phoneFocus),
+              errorText:
+                  errorFor(validators.isCityValid, l10n.cityNameTooShort),
+              onChanged: (v) {
+                store.changeCity(v);
+                validators.validateBusinessCity(v);
+              },
+            ),
+            _buildDashboardPinPanel(store),
+          ],
+        ),
+        MerchantSection(
+          title: l10n.storeSetupSectionReach,
+          note: l10n.storeSetupSectionReachNote,
+          children: <Widget>[
+            MerchantTextField(
+              controller: _phoneController,
+              focusNode: _phoneFocus,
+              label: l10n.storeContact,
+              hint: l10n.storeSetupPhoneHint,
+              helper: l10n.storeSetupOptional,
+              keyboardType: TextInputType.phone,
+              // Digits read left to right in both languages, as in onboarding.
+              textDirection: TextDirection.ltr,
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _focusNext(_webFocus),
+              errorText:
+                  errorFor(validators.isPhoneValid, l10n.invalidPhoneFormat),
+              onChanged: (v) {
+                store.changeBusinessPhone(v);
+                validators.validateBusinessPhone(v);
+              },
+            ),
+            MerchantTextField(
+              controller: _webController,
+              focusNode: _webFocus,
+              label: l10n.emailWebAddress,
+              hint: l10n.storeSetupEmailHint,
+              helper: l10n.storeSetupOptional,
+              keyboardType: TextInputType.emailAddress,
+              textDirection: TextDirection.ltr,
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _focusNext(_hoursFocus),
+              errorText:
+                  errorFor(validators.isEmailValid, l10n.invalidEmailWebsite),
+              onChanged: (v) {
+                store.changeBusinessEmail(v);
+                validators.validateBusinessEmail(v);
+              },
+            ),
+            _buildHoursField(
+              onboarding: false,
+              store: store,
+              validators: validators,
+              errorText: errorFor(
+                validators.isHoursValid,
+                l10n.workingHoursFormatIncorrect,
+              ),
+            ),
+          ],
         ),
       ],
     );
   }
 
-  Widget _buildFormCard(
-      StoreManager store, ValidatorProvider validators, ColorScheme cs) {
-    return Container(
-      padding: const EdgeInsets.all(28),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: cs.outlineVariant),
-      ),
-      child: Column(
+  /// The onboarding chooser in the page's palette: the same two groups, the
+  /// same stored English token, the label through `localizedCategoryTitle`.
+  /// It replaces the dropdown this page used to draw.
+  Widget _buildDashboardCategoryChooser(
+    StoreManager store,
+    String? selectedCategory,
+  ) {
+    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
+    final colorScheme = Theme.of(context).colorScheme;
+    final selected = selectedCategory?.trim() ?? '';
+    final groups = _categoryGroups(selected);
+    final missing = _submitted && selected.isEmpty;
+
+    Widget group(String label, List<String> tokens) {
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (_isProcessing) _buildProgressBar(cs),
-          _buildField(
-            controller: _nameController,
-            focusNode: _nameFocus,
-            label: ref.l((l) => l.businessIdentity),
-            hint: ref.l((l) => l.businessNameExample),
-            icon: Icons.storefront_rounded,
-            validator: (v) => validators.validateBusinessName(v!),
-            onChanged: (v) {
-              if (v.isNotEmpty) {
-                store.changeBusinessName(
-                    v[0].toUpperCase() + v.substring(1).toLowerCase());
-              }
-              validators.validateBusinessName(v);
-            },
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            ref.eyebrow(label),
+            style: ref
+                .localizedStyle(AgoraTokens.eyebrow10)
+                .copyWith(color: colorScheme.onSurfaceVariant),
           ),
-          _buildField(
-            controller: _phoneController,
-            focusNode: _phoneFocus,
-            label: ref.l((l) => l.storeContact),
-            hint: ref.l((l) => l.storeSetupPhoneHint),
-            icon: Icons.phone_iphone_rounded,
-            type: TextInputType.phone,
-            onChanged: (v) {
-              store.changeBusinessPhone(v);
-              validators.validateBusinessPhone(v);
-            },
+          const SizedBox(height: kMerchantControlGap),
+          Wrap(
+            spacing: AgoraTokens.s10,
+            runSpacing: AgoraTokens.s10,
+            children: <Widget>[
+              for (final token in tokens)
+                MerchantChoiceChip(
+                  label: localizedCategoryTitle(l10n, token),
+                  isSelected: token == selected,
+                  onTap: () => _chooseCategory(store, token),
+                ),
+            ],
           ),
-          _buildField(
-            controller: _webController,
-            label: ref.l((l) => l.emailWebAddress),
-            hint: ref.l((l) => l.storeSetupEmailHint),
-            icon: Icons.alternate_email_rounded,
-            type: TextInputType.emailAddress,
-            onChanged: (v) {
-              store.changeBusinessEmail(v);
-              validators.validateBusinessEmail(v);
-            },
-          ),
-          _buildField(
-            controller: _addressController,
-            focusNode: _addressFocus,
-            label: ref.l((l) => l.physicalLocation),
-            hint: ref.l((l) => l.addressHint),
-            icon: Icons.map_rounded,
-            onChanged: (v) {
-              store.cahangeBusinessAdress(v);
-              validators.validateBusinessAddress(v);
-            },
-          ),
-          _buildLocationSection(store, cs),
-          const DropDown(),
-          _buildField(
-            controller: _cityController,
-            focusNode: _cityFocus,
-            label: ref.l((l) => l.cityServiceArea),
-            hint: ref.l((l) => l.enterCity),
-            icon: Icons.location_city_rounded,
-            onChanged: (v) {
-              store.changeCity(v);
-              validators.validateBusinessCity(v);
-            },
-          ),
-          _buildField(
-            controller: _hoursController,
-            focusNode: _hoursFocus,
-            label: ref.l((l) => l.operatingHours),
-            hint: ref.l((l) => l.enterHours),
-            icon: Icons.timer_rounded,
-            onChanged: (v) {
-              store.changeWorkingHours(v);
-              validators.validateWorkingHours(v);
-            },
-          ),
-          const SizedBox(height: 24),
-          _buildMediaSection(cs),
         ],
-      ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        MerchantFieldHeading(
+          label: l10n.storeSetupCategoryLabel,
+          marker: selected.isEmpty ? l10n.storeSetupRequired : null,
+          isMissing: missing,
+        ),
+        const SizedBox(height: 6),
+        MerchantNote(text: l10n.storeSetupCategoryNote),
+        const SizedBox(height: AgoraTokens.s14),
+        group(l10n.storeSetupCategoryDelivered, groups.delivered),
+        const SizedBox(height: AgoraTokens.s16),
+        group(l10n.storeSetupCategoryInStore, groups.inStore),
+        if (missing) ...<Widget>[
+          const SizedBox(height: kMerchantControlGap),
+          MerchantNote(
+            text: l10n.storeSetupCategoryMissing,
+            color: colorScheme.error,
+          ),
+        ],
+      ],
     );
   }
 
-  Widget _buildField({
-    required TextEditingController controller,
-    required String label,
-    required String hint,
-    required IconData icon,
-    FocusNode? focusNode,
-    TextInputType type = TextInputType.text,
-    String? Function(String?)? validator,
-    required Function(String) onChanged,
-  }) {
-    return MyTextfiled(
-      controller: controller,
-      focusNode: focusNode,
-      labelText: label,
-      hintText: hint,
-      prefixIcon: icon,
-      keyboardType: type,
-      validator: validator,
-      onChanged: onChanged,
-    );
-  }
-
-  Widget _buildLocationSection(StoreManager store, ColorScheme cs) {
-    final isSuccess = _locationUiState == _LocationUiState.success;
+  /// The onboarding pin panel in the page's palette. Same states, sentences
+  /// and actions (`_pinBody`, `_pinActionLabel`), same location state machine.
+  Widget _buildDashboardPinPanel(StoreManager store) {
+    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
+    final colorScheme = Theme.of(context).colorScheme;
+    final hasPin = store.hasValidCoordinates;
     final isError = _locationNeedsManualRetry;
+    final Color accent = AgoraTokens.accentOn(context);
+    final Color tint = isError
+        ? colorScheme.error
+        : hasPin
+            ? accent
+            : colorScheme.onSurfaceVariant;
 
-    final borderColor = isSuccess
-        ? Colors.green.withOpacity(0.45)
-        : isError
-            ? cs.error.withOpacity(0.35)
-            : cs.outlineVariant.withOpacity(0.5);
-
-    final backgroundColor = isSuccess
-        ? Colors.green.withOpacity(0.08)
-        : isError
-            ? cs.error.withOpacity(0.06)
-            : cs.surfaceContainerHighest.withOpacity(0.18);
-
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 10),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: borderColor),
-      ),
+    return MerchantPanel(
+      borderColor: isError
+          ? colorScheme.error
+          : hasPin
+              ? AgoraTokens.accent
+              : null,
+      borderWidth: isError || hasPin ? AgoraTokens.focusRingWidth : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
           Row(
-            children: [
+            children: <Widget>[
               if (_isResolvingLocation)
                 SizedBox(
-                  width: 18,
-                  height: 18,
+                  width: AgoraTokens.icon19,
+                  height: AgoraTokens.icon19,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: cs.primary,
+                    valueColor: AlwaysStoppedAnimation<Color>(accent),
                   ),
                 )
               else
-                Icon(
-                  _locationIcon,
-                  size: 20,
-                  color: isSuccess
-                      ? Colors.green
-                      : isError
-                          ? cs.error
-                          : cs.primary,
-                ),
-              const SizedBox(width: 10),
+                Icon(_locationIcon, size: AgoraTokens.icon20, color: tint),
+              const SizedBox(width: kMerchantControlGap),
               Expanded(
                 child: Text(
-                  ref.l((l) => l.storeLocation),
-                  style: labelLarge.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: cs.onSurface,
-                  ),
+                  l10n.storeLocation,
+                  style: ref
+                      .localizedStyle(AgoraTokens.title15)
+                      .copyWith(color: colorScheme.onSurface),
                 ),
               ),
-              // Was `if (store.hasValidCoordinates)`, i.e. the word "Required"
-              // appeared only once the requirement had been met.
-              if (!store.hasValidCoordinates)
+              if (!hasPin)
                 Text(
-                  ref.l((l) => l.storeSetupRequired),
-                  style: bodySmall.copyWith(
-                    color: cs.onSurface.withOpacity(0.6),
-                    fontWeight: FontWeight.w700,
-                  ),
+                  l10n.storeSetupRequired,
+                  style: ref.localizedStyle(AgoraTokens.label115).copyWith(
+                        color: isError
+                            ? colorScheme.error
+                            : colorScheme.onSurfaceVariant,
+                      ),
                 ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: kMerchantControlGap),
           Text(
-            _locationStatusMessage.isEmpty
-                ? ref.l((l) => l.useCurrentLocation)
-                : _locationStatusMessage,
-            style: bodyMedium.copyWith(
-              color: isError ? cs.error : cs.onSurface.withOpacity(0.78),
-              height: 1.4,
-            ),
+            _pinBody(l10n, hasPin),
+            style: ref.localizedStyle(AgoraTokens.body135).copyWith(
+                  color:
+                      isError ? colorScheme.error : colorScheme.onSurfaceVariant,
+                ),
           ),
-          if (store.hasValidCoordinates) ...[
-            const SizedBox(height: 8),
+          if (hasPin) ...<Widget>[
+            const SizedBox(height: 6),
             Text(
               _formatCoordinates(store),
-              style: bodySmall.copyWith(
-                color: cs.onSurface.withOpacity(0.6),
-                fontWeight: FontWeight.w600,
-              ),
+              style: AgoraTokens.numerals(AgoraTokens.label125)
+                  .copyWith(color: colorScheme.onSurfaceVariant),
+              textDirection: TextDirection.ltr,
             ),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: AgoraTokens.s14),
           Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              FilledButton.icon(
+            spacing: kMerchantControlGap,
+            runSpacing: kMerchantControlGap,
+            children: <Widget>[
+              MerchantPanelAction(
+                label: _pinActionLabel(l10n, hasPin),
+                icon: hasPin
+                    ? Icons.refresh_rounded
+                    : Icons.my_location_rounded,
+                isPrimary: true,
                 onPressed: _isResolvingLocation
                     ? null
                     : () => _ensureLocationReady(store, explicitRetry: true),
-                icon: Icon(
-                  isSuccess ? Icons.refresh_rounded : Icons.my_location_rounded,
-                ),
-                label: Text(
-                  isSuccess
-                      ? ref.l((l) => l.storeSetupPinUpdate)
-                      : _locationUiState == _LocationUiState.servicesDisabled
-                          ? ref.l((l) => l.storeSetupPinEnable)
-                          : _locationUiState ==
-                                  _LocationUiState.permissionDenied
-                              ? ref.l((l) => l.storeSetupPinRetryPermission)
-                              : ref.l((l) => l.useCurrentLocation),
-                ),
               ),
               if (_locationUiState == _LocationUiState.permissionDeniedForever)
-                OutlinedButton.icon(
+                MerchantPanelAction(
+                  label: l10n.storeSetupPinOpenSettings,
+                  icon: Icons.settings_rounded,
                   onPressed: _openLocationSettings,
-                  icon: const Icon(Icons.settings_rounded),
-                  label: Text(ref.l((l) => l.storeSetupPinOpenSettings)),
                 ),
             ],
           ),
@@ -1816,105 +2791,74 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     );
   }
 
-  Widget _buildProgressBar(ColorScheme cs) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 24),
+  /// The onboarding photo panel in the page's palette, around the same
+  /// [MediaUploader] (`_storeMediaUploader`), which follows the theme here.
+  Widget _buildDashboardPhotoPanel() {
+    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
+    final colorScheme = Theme.of(context).colorScheme;
+    final missing = _submitted && !_hasMediaSelected;
+    final hasStoredPhoto = (_finalMediaUrl ?? '').isNotEmpty;
+
+    return MerchantPanel(
+      borderColor: missing
+          ? colorScheme.error
+          : _hasMediaSelected
+              ? AgoraTokens.accent
+              : null,
+      borderWidth:
+          missing || _hasMediaSelected ? AgoraTokens.focusRingWidth : null,
       child: Column(
-        children: [
-          LinearProgressIndicator(
-            value: _uploadProgress > 0 ? _uploadProgress : null,
-            backgroundColor: cs.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(12),
-            minHeight: 8,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          MerchantPanelHeader(
+            icon: _hasMediaSelected
+                ? Icons.check_circle_rounded
+                : Icons.add_photo_alternate_outlined,
+            title: l10n.storefrontBanner,
+            tint: _hasMediaSelected
+                ? AgoraTokens.accentOn(context)
+                : missing
+                    ? colorScheme.error
+                    : colorScheme.onSurfaceVariant,
+            marker: _hasMediaSelected ? null : l10n.storeSetupRequired,
+            markerIsMissing: missing,
           ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(_currentStepStatus,
-                    style: labelLarge.copyWith(
-                        color: cs.primary,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5)),
-              ),
-              if (_uploadProgress > 0)
-                Text(
-                  '${(_uploadProgress * 100).toInt()}%',
-                  style: labelLarge.copyWith(
-                    color: cs.primary,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-            ],
-          ),
+          const SizedBox(height: kMerchantControlGap),
+          MerchantNote(text: l10n.storeSetupPhotoNote),
+          if (hasStoredPhoto && _cachedMediaPath == null) ...<Widget>[
+            const SizedBox(height: 6),
+            MerchantNote(text: l10n.storeSetupPhotoOnFile),
+          ],
+          _storeMediaUploader(l10n),
         ],
       ),
     );
   }
 
-  Widget _buildMediaSection(ColorScheme cs) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: cs.primary.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-            color: _hasMediaSelected
-                ? cs.primary.withOpacity(0.3)
-                : cs.outlineVariant),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Icon(_hasMediaSelected ? Icons.check_circle : Icons.add_a_photo,
-                  color:
-                      _hasMediaSelected ? Colors.green : cs.onSurfaceVariant),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(ref.l((l) => l.storefrontBanner),
-                    style: labelLarge.copyWith(fontWeight: FontWeight.w800)),
-              ),
-            ],
+  /// The pinned action, with the save's progress above it while it runs, as
+  /// the product form's footer has it.
+  Widget _buildDashboardFooter(AppLocalizations l10n, bool editing) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (_isProcessing) ...<Widget>[
+          MerchantProgressLine(
+            progress: _uploadProgress,
+            status: _currentStepStatus,
           ),
-          const SizedBox(height: 16),
-          MediaUploader(
-            key: ValueKey('media_$_mediaUploaderKey'),
-            storageFolder: 'business',
-            pickLabel: ref.l((l) => l.storeSetupPhotoAdd),
-            changeLabel: ref.l((l) => l.storeSetupPhotoChange),
-            selectedLabel: ref.l((l) => l.storeSetupPhotoSelected),
-            removeTooltip: ref.l((l) => l.storeSetupPhotoRemove),
-            onMediaSelected: (path, name, video) => setState(() {
-              _cachedMediaPath = path;
-              _cachedFileName = name;
-              _isVideo = video;
-              _hasMediaSelected = true;
-            }),
-            onCleared: () => setState(() {
-              _cachedMediaPath = null;
-              _cachedFileName = null;
-              _isVideo = false;
-              _hasMediaSelected = (_finalMediaUrl ?? '').isNotEmpty;
-            }),
-            onUploadSuccess: (url) => _finalMediaUrl = url,
-          ),
+          const SizedBox(height: AgoraTokens.s14),
         ],
-      ),
+        MerchantPrimaryButton(
+          label: editing ? l10n.storeEditSave : l10n.storeSetupSubmit,
+          isBusy: _isProcessing,
+          onPressed: _handleProcess,
+        ),
+      ],
     );
   }
 
-  Widget _buildSubmitButton(ColorScheme cs) {
-    return CloudButton(
-      name: ref.l((l) => l.saveUpdates),
-      isPrimary: true,
-      state:
-          _isProcessing ? CloudButtonState.processing : CloudButtonState.idle,
-      progress: _isProcessing ? _uploadProgress : null,
-      onPressed: _handleProcess,
-    );
-  }
 }
 
 // ── The onboarding composition's parts ──────────────────────────────────────
@@ -2003,6 +2947,7 @@ class _StoreSetupField extends ConsumerWidget {
     this.maxLines = 1,
     this.onChanged,
     this.onSubmitted,
+    this.inputFormatters,
   });
 
   final TextEditingController controller;
@@ -2023,6 +2968,9 @@ class _StoreSetupField extends ConsumerWidget {
   final int maxLines;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
+
+  /// The description's length cap. See `MerchantTextField.inputFormatters`.
+  final List<TextInputFormatter>? inputFormatters;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -2049,6 +2997,7 @@ class _StoreSetupField extends ConsumerWidget {
       textInputAction: textInputAction,
       textDirection: textDirection,
       maxLines: maxLines,
+      inputFormatters: inputFormatters,
       cursorColor: AgoraTokens.accent,
       style: ref
           .localizedStyle(AgoraTokens.body135)
@@ -2321,6 +3270,70 @@ class _PanelAction extends ConsumerWidget {
                               : foreground,
                         ),
                   ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One end of an opening range: a time in Western digits, left to right in
+/// both languages, that opens the 24-hour picker. Painted in the palette it is
+/// given, so both compositions use it.
+class _HoursTimeButton extends StatelessWidget {
+  const _HoursTimeButton({
+    required this.text,
+    required this.semanticLabel,
+    required this.foreground,
+    required this.border,
+    required this.fill,
+    required this.onTap,
+  });
+
+  /// `HH:MM`, from `formatOpeningMinute`.
+  final String text;
+
+  /// "Opens at 09:00": the button's whole announcement.
+  final String semanticLabel;
+
+  final Color foreground;
+  final Color border;
+  final Color fill;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AgoraTokens.r11);
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+            padding: const EdgeInsets.symmetric(horizontal: AgoraTokens.s14),
+            decoration: BoxDecoration(
+              color: fill,
+              borderRadius: radius,
+              border: Border.all(color: border, width: AgoraTokens.hairlineWidth),
+            ),
+            // A Row, not an alignment: `Align` would stretch the button to
+            // the whole line the `Wrap` hands it.
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  text,
+                  style: AgoraTokens.numerals(AgoraTokens.label125)
+                      .copyWith(color: foreground),
+                  textDirection: TextDirection.ltr,
                 ),
               ],
             ),

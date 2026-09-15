@@ -7,16 +7,15 @@
 //   one set of numbers.
 // HONESTY — where this departs from the drawing:
 //   · Three bars, not four. The spec's "Review wording, tiebreaker +0.03 of
-//     0.05" is the service's `sentimentModifier`, and nothing feeds it: the
-//     live board (`buildMetrics`) and this dashboard both call the ranking
-//     service without `overallSentiment`, so the term is 0 for every store and
-//     has no pending fix. A bar reading "+0.00 of 0.05" would advertise
-//     headroom nobody can claim.
-//   · The helpful-review bonus is drawn, and reads +0.00 for every store today
-//     rather than the spec's +0.11. `reviews.likes_count` is written by
-//     nothing until `20260910_wire_review_helpful.sql` is applied. The term is
-//     live in the formula and that migration is in flight, so "+0.00 of 0.30"
-//     is a true reading of a real term, not an invented one.
+//     0.05" is the `sentimentModifier`. The server's `public.ranking_score`
+//     has the term wired, but its weight is 0 (`ranking_sentiment_weight()`,
+//     `RealtimeRankingService.sentimentWeight`; ranking report 2026-09-16), so
+//     it adds nothing to any store's score. A bar reading "+0.00 of 0.05" would
+//     advertise headroom nobody can claim. Draw it only if the weight is raised.
+//   · The helpful-review bonus is drawn from `reviews.likes_count`, wired by
+//     `20260910_wire_review_helpful.sql` (applied 2026-09-12). It is a real
+//     term of the server's score, so "+0.00 of 0.30" on a store nobody has
+//     marked helpful is a true reading, not an invented one.
 //   · The rating-weight row stays on the panel at full strength, as the
 //     desktop drawing has it ("maxed at 23 reviews · full strength"). 2h drops
 //     it at that point to save a row on a phone; desktop has the row to spare.

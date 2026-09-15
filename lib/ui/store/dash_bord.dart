@@ -10,12 +10,13 @@
 //   Everything below it is on the themed page: `colorScheme` roles,
 //   `hairlineOn(context)`, `accentOn(context)`.
 // HONESTY: Nothing on this screen is a number nobody counted.
-//   · Rank comes from `rankingStreamProvider`, which derives position
-//     client-side over `ranking_score` — `top_ranks.rank` is written only by a
-//     dev-only, web-skipped writer. A store with no ranking row gets no rank
-//     tile and a panel titled "How ranking works" instead of "How to climb
-//     from #3". Per the brief's known gap, that is the ordinary case on a
-//     production web build, so nothing here promises a live-updating position.
+//   · Rank comes from the board's `top_ranks` rows (`rankingStreamProvider`),
+//     which the server writes: `public.ranking_score` rescores a store when its
+//     reviews change, and the 15-minute `refresh_top_ranks` job rebuilds every
+//     board as a backstop. The client does not recompute scores; the climb
+//     panel's `calculateExplainability` only takes a score apart. A store with
+//     no ranking row (no category, or not yet scored) gets no rank tile and a
+//     panel titled "How ranking works" instead of "How to climb from #3".
 //   · Movement is month-over-month, from `get_monthly_movers`' captured
 //     snapshot, and degrades to no arrow when that RPC is absent.
 //   · Score is the plain mean of the store's own reviews, the same number

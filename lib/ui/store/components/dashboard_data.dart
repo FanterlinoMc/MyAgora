@@ -6,12 +6,15 @@
 // caller renders an honest gap — a missing tile, not a placeholder inside one.
 //
 // The one thing this file is careful about above all others: every term of the
-// climb panel is computed with the *same* arithmetic the board itself uses.
-// `rankingStreamProvider` recomputes `ranking_score` client-side from live
-// review rows (`buildMetrics` in `realtime_ranking_providers.dart`) and
-// overwrites the stale `top_ranks` column with it, so an owner reading "+0.11
-// of 0.30" here is reading a real component of the rank shown above it — not a
-// parallel invention that happens to look similar.
+// climb panel is computed with the *same* arithmetic the server scores with.
+// Scores and ranks are written server-side by `public.ranking_score`
+// (`20260916_live_ranking_trigger.sql`: review triggers, plus the 15-minute
+// `refresh_top_ranks` job), and the board reads those `top_ranks` rows without
+// recomputing them. `RealtimeRankingService.calculateExplainability` is the
+// same formula in Dart, used only to take a score apart for a breakdown, so an
+// owner reading "+0.11 of 0.30" here is reading a real component of the score
+// behind the rank shown above it — not a parallel invention that happens to
+// look similar. Freshness counts `created_at`, as the server does.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -198,9 +201,9 @@ class DashboardStanding {
 /// already read — so the dashboard cannot disagree with the store's own public
 /// profile about how many reviews it has.
 ///
-/// `editedAt` is the freshness timestamp rather than `createdAt`, matching
-/// `buildMetrics`, which reads `updated_at ?? created_at`. `Review.fromMap`
-/// resolves `editedAt` from exactly that pair.
+/// Freshness counts a review from `createdAt`, as the server's
+/// `public.ranking_score` counts `created_at`. Editing an old review does not
+/// make it fresh again.
 final dashboardStandingProvider = Provider.autoDispose
     .family<AsyncValue<DashboardStanding>, String>((ref, storeId) {
   if (storeId.isEmpty) {
@@ -237,7 +240,7 @@ DashboardStanding dashboardStandingFrom(List<Review> reviews, DateTime now) {
   for (final review in reviews) {
     totalRating += review.rating;
     helpfulCount += review.helpfulCount;
-    final stamp = review.editedAt ?? review.createdAt;
+    final stamp = review.createdAt;
     if (stamp.isAfter(cutoff)) reviewsLast30Days++;
   }
 

@@ -4,6 +4,7 @@ import 'package:location/location.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../Models/opening_hours.dart';
 import '../Models/store.dart';
 import '../core/utils/store_type_resolver.dart' as resolver;
 import '../helpers/app_logger.dart';
@@ -35,6 +36,19 @@ class StoreLocationResolution {
   });
 
   bool get isSuccess => status == StoreLocationResolutionStatus.success;
+}
+
+/// What [StoreManager.saveOpeningHours] did with a store's weekly hours.
+enum OpeningHoursSaveOutcome {
+  /// Written (a value, or null to clear).
+  saved,
+
+  /// The database has no `stores.opening_hours` column yet (migration
+  /// `20260916_store_opening_hours.sql` not applied). Nothing was saved.
+  notMigrated,
+
+  /// Any other failure. Nothing is known to have been saved.
+  failed,
 }
 
 class StoreSaveResult {
@@ -332,7 +346,18 @@ class StoreManager extends ChangeNotifier {
     }
   }
 
-  Future<StoreSaveResult> saveStoreDraft({String? photoUrl}) async {
+  /// Creates the owner's store, or updates the one they have.
+  ///
+  /// [description] is the form's trimmed description. Null means the form did
+  /// not hold the store's description (it was never loaded or typed), so an
+  /// update keeps the stored one and a create writes the column's default `''`.
+  /// An empty string is a deliberate clear. `stores.description` is
+  /// `NOT NULL DEFAULT ''` (20260314_init_schema.sql), so blank is `''`, never
+  /// null.
+  Future<StoreSaveResult> saveStoreDraft({
+    String? photoUrl,
+    String? description,
+  }) async {
     final userId = _supabase.userId;
     if (userId == null) {
       throw Exception('User not authenticated');
@@ -372,13 +397,14 @@ class StoreManager extends ChangeNotifier {
       // Built on the fetched row, not a fresh `StoreModel`. A fresh model
       // carried the constructor defaults (rating 0, review count 0) and an
       // invented "Store located in <city>" description, and the full-row
-      // update wrote all three over the real values. The form has no
-      // description field, so the store's own description is kept as it is;
-      // rating and review count are the trigger's and `updateStore` no longer
-      // sends them. Groups, id and owner come from the row as before.
+      // update wrote all three over the real values. The description is the
+      // form's when the form held it (see [description]) and the row's
+      // otherwise; rating and review count are the trigger's and `updateStore`
+      // does not send them. Groups, id and owner come from the row as before.
       final updatedStore = existing.copyWith(
         ownerId: userId,
         businessName: _businessName,
+        description: description ?? existing.description,
         photoUrl: photoUrl ?? _photoUrl ?? existing.photoUrl,
         phone: _businessPhone,
         email: _businessEmail,
@@ -405,9 +431,9 @@ class StoreManager extends ChangeNotifier {
       ownerId: userId,
       businessName: _businessName,
       categories: _category.isNotEmpty ? _category : 'General',
-      // No description field exists on either form composition, so nothing
-      // is invented here: the column's own default is ''.
-      description: '',
+      // The owner's own words or nothing: no description is invented, and a
+      // blank one is the column's default ''.
+      description: description ?? '',
       photoUrl: photoUrl ?? _photoUrl ?? '',
       phone: _businessPhone,
       email: _businessEmail,
@@ -423,6 +449,30 @@ class StoreManager extends ChangeNotifier {
     _photoUrl = newStore.photoUrl;
     _ref.read(eventBusProvider).emit(StoreCreatedEvent(storeId));
     return StoreSaveResult(store: newStore, created: true);
+  }
+
+  /// Writes only `stores.opening_hours` for [storeId]; [hours] null clears
+  /// them (the store shows its `working_hours` text again).
+  ///
+  /// Never throws. The store form calls this after the row is saved or
+  /// created, inside a save whose failure handler deletes a store created in
+  /// the same attempt, so an hours error must not reach that handler: a
+  /// missing column, a refused value or a network error costs the owner the
+  /// hours, never the store.
+  Future<OpeningHoursSaveOutcome> saveOpeningHours({
+    required String storeId,
+    required OpeningHours? hours,
+  }) async {
+    try {
+      final written =
+          await StoreRepository().updateOpeningHours(storeId, hours);
+      if (!written) return OpeningHoursSaveOutcome.notMigrated;
+      _ref.read(eventBusProvider).emit(StoreUpdatedEvent(storeId));
+      return OpeningHoursSaveOutcome.saved;
+    } catch (e) {
+      AppLogger.error('Failed to save opening hours: $e');
+      return OpeningHoursSaveOutcome.failed;
+    }
   }
 
   Future<StoreModel> updateStorePhoto({

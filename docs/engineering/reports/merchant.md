@@ -77,3 +77,180 @@ Append-only. Newest entry at the bottom.
 - **Files touched:** `lib/ui/pages/profile/product_row.dart`
 - **Verified:** `bash tool/team_verify.sh` on the file: PASS (parse, strings, invisible characters, owners). `storeId` and `productType` are the widget's own fields.
 - **Not verified:** not run; the error state has not been seen on screen.
+
+## 2026-09-15 — Store description (feature 14), edit-store page on the owner form parts (feature 16, merged into 14), shopper back arrow on store setup, dashboard freshness from createdAt
+- **Built:**
+  - **A description on both store forms.** `_buildDescriptionField` in `lib/Widgets/Froms/add_business_from.dart` sits under the store name in "Your store", in both compositions.
+    - **Limit:** up to 300 characters (`_descriptionMaxLength`, counted in grapheme clusters), enforced by a `LengthLimitingTextInputFormatter`. A counter under the field shows how many are used, in Western digits (`AgoraTokens.numerals`).
+    - **Field:** marked "Optional", multiline, up to 4 lines. It is pre-filled from `storeModel` or from the snapshot.
+    - **Saving:** the text is trimmed and passed as `saveStoreDraft(description:)` (`lib/providers/store_porvider.dart`). An update writes `description ?? existing.description`; a create writes `description ?? ''`. The form sends null until it holds the store's own description (`_descriptionOwned`: set by the prefill or by typing). So the onboarding step, and a route whose store read failed, cannot blank a description they never showed.
+    - **Why `_descriptionOwned` exists:** `AddBusiness` can open with no `storeModel` while the owner already has a store: the onboarding step, `/AddBusiness`, `_EditStoreProfileRoute`'s error branches. `saveStoreDraft` still finds that store and takes the update branch. Without the flag, the empty box would overwrite the stored description. Do not simplify it away.
+    - **A longer description already on the store** is not cut by the formatter. Saving it is refused with `storeDescriptionTooLong`.
+  - **Column check.** `stores.description` is `TEXT NOT NULL DEFAULT ''` (`20260314_init_schema.sql:62`), so **blank is saved as `''`, not null** (see Needs from the CTO). `StoreModel` already carries it: `toMap`, `fromMap` and `copyWith` include it, and `StoreRepository._serverOwnedColumns` does not strip it. So `updateStore` and `createStore` write it with no storefront change.
+  - **The edit-store page is rebuilt on `merchant_form_parts.dart`.** `_buildDashboardForm` is now a `MerchantFormFrame` holding the onboarding composition's three sections, in the same order, with the same labels, notes and validation. It is painted with `MerchantSection`, `MerchantTextField`, `MerchantChoiceChip`, `MerchantPanel(+Header)`, `MerchantPanelAction`, `MerchantProgressLine` and `MerchantPrimaryButton`.
+    - **One copy of the shared logic** now serves both compositions, so they cannot drift: `_categoryGroups`, `_chooseCategory`, `_pinBody`, `_pinActionLabel`, `_storeMediaUploader` (the unchanged `MediaUploader` call), `_buildDescriptionField` and `_buildHoursField`.
+    - **Room for feature 11:** `_buildHoursField` is the one method both compositions call for opening hours. The weekly editor replaces it once storefront's `OpeningHours` lands. Nothing was built for it.
+  - **`MerchantTextField.inputFormatters`** (`lib/Widgets/Froms/merchant_form_parts.dart`) is a new optional named parameter, passed to the `TextField` as given. Every importer was checked: pos `systems/edit_table_v2.dart`, feed `Froms/post_from.dart`, and our `product.dart`, `edit_product_fileds.dart` and `product_type.dart`. None needs a change.
+  - **Accounts' diff** is applied verbatim in `_buildOnboarding`. `OnboardingScaffold` accepts null for all three parameters: `stepLabel` is `String?`, `stepProgress` is `double?` and `onBack` is `VoidCallback?`, and with both step values null `_hasRail` is false, so no rail is drawn. `hasCustomerProfile` is a field of `UserOnboardingProfile` (`features/roles/role_repository.dart`), which `AuthUserState.profile` carries.
+    - **Effect:** a shopper opening a store sees no "Step 2 of 2", and gets a back arrow that opens the existing switch-back dialog. The arrow is hidden while a save runs.
+    - **First run is unchanged.** The doc comment that said "There is no onBack" is rewritten.
+  - **Ranking's request** (their 2026-09-16 entry): `dashboardStandingFrom` counts freshness from `review.createdAt`, as `public.ranking_score` counts `created_at`. The stale headers in `dashboard_data.dart`, `dash_bord.dart` and `web/dashboard_desktop_climb.dart` now say the server writes scores and `calculateExplainability` is only for breakdowns. They also correct two out-of-date claims: the wording term is wired at weight 0, and the helpful term's migration is applied. The optional sentiment diff was skipped, as instructed.
+  - **Before and after, edit-store page** (`/EditStoreProfilePage`, also `/AddBusiness`, the add-product gate and the legacy profile page with no store):
+
+    | What | Before | After |
+    |---|---|---|
+    | Frame | `Scaffold` + centred scroll, 550 cap, no back affordance | `MerchantFormFrame`: header with back arrow when `canPop` (pops), 424 cap below 900 and 700 above, pinned footer |
+    | Title / subtitle | `updateStore` "Update Store" / `synchronizingUpdates` | `youEditStoreAction` "Edit store" with a store (`storeSetupTitle` without one) / `storeSetupSubtitle` |
+    | Name | `businessIdentity`, `MyTextfiled` with an icon | "Your store": `storeSetupNameLabel`; error `invalidBusinessName` after the first Save |
+    | Description | none | "Your store": new, optional, 300 characters, counter |
+    | Category | `DropDown`, alphabetical, English token value | "Your store": grouped chips (delivered / visited), same token list, same writes (`selectedCategoryProvider` + `changeCategorise`), Required marker and missing note |
+    | Photo | `MediaUploader` in a card, green tick | "Your store": same `MediaUploader` call and callbacks in a `MerchantPanel`: Required marker, photo note, "already has a photo" note |
+    | Address | single line | "Where you are": 2 lines; error `pleaseProvideFullAddress` |
+    | City | after the dropdown | "Where you are": error `cityNameTooShort` |
+    | Map pin | green or red card; `_locationStatusMessage` text; Filled/Outlined buttons | "Where you are": `MerchantPanel`, the same state machine (`_ensureLocationReady`, `_openLocationSettings`) and the same four action labels; body text from `_pinBody` (Pin ready / missing / denied / blocked / services off / the resolver's message), coordinates in Western digits |
+    | Phone | no error shown | "How customers reach you": LTR, Optional, error `invalidPhoneFormat` |
+    | Email | no focus node, no error shown | "How customers reach you": LTR, Optional, error `invalidEmailWebsite` |
+    | Hours | plain field | "How customers reach you": `_buildHoursField`; error `workingHoursFormatIncorrect` |
+    | Progress | bar + status + % at the top of the card | `MerchantProgressLine` above the pinned button |
+    | Save | `CloudButton` "SAVE UPDATES" | `MerchantPrimaryButton` `storeEditSave` "Save changes" (`storeSetupSubmit` without a store) |
+    | Save path, rollback, success and error snackbars, `onComplete` | `_handleProcess` | unchanged |
+    | Prefill | `_populateFromModel` / `_populateFromSnapshot` | unchanged, plus the description |
+
+- **Fixed:**
+  - **The edit-store page showed no field errors.** `MyTextfiled`'s `validator` needs a `Form`, and there was none. It now uses onboarding's `_submitted` gating on all six fields, plus the category and photo markers. Known issue 15 (off-system composition): rebuilt, not visually verified.
+  - **The edit-store page had no back affordance.**
+  - **A shopper opening a store was told "Step 2 of 2".** See Built.
+  - **Dashboard freshness counted an edited old review as fresh; the server does not.**
+  - **Dead files deleted (README rule 11).** Each was proven unreachable by import path: `lib/Widgets/drop_down.dart` (its only importer was this form), `lib/ui/store/products/edit_product.dart` and `lib/ui/store/products/map_dialog.dart` (no importers in `lib/` or `test/`). `MapListOption` went with `drop_down.dart`. `product_view.dart` is kept (pending a CTO decision).
+- **Planned:**
+  - **Feature 11:** the weekly hours editor in `_buildHoursField` (both compositions) and a structured value through `saveStoreDraft`, once storefront's `OpeningHours` model and backend's column land.
+  - **Still open:** Known issue 7, where the location resolver's English messages are shown verbatim in the pin panel (both compositions now).
+- **Needs from the lead:**
+  - Strings (4), not added:
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `storeDescriptionLabel` | get | Description | الوصف | add_business_from.dart `_buildDescriptionField` (both compositions) |
+    | `storeDescriptionHint` | get | What you sell, and what makes your store worth a visit | ما الذي تبيعه، وما الذي يجعل متجرك يستحق الزيارة | add_business_from.dart `_buildDescriptionField` |
+    | `storeDescriptionTooLong` | get | Keep the description to 300 characters or fewer. | اجعل الوصف في حدود 300 حرف أو أقل. | add_business_from.dart `_handleProcess` (snackbar), `_buildDescriptionField` (field error) |
+    | `storeEditSave` | get | Save changes | حفظ التغييرات | add_business_from.dart `_buildDashboardFooter` |
+
+    Reused: `storeSetupOptional`, `storeSetupTitle`, `storeSetupSubtitle`, `storeSetupSubmit`, `storeSetupSection*` and their notes, `storeSetupNameLabel`, `storeSetupCategory*`, `storeSetupPin*`, `storeSetupPhoto*`, `storeSetupRequired`, `storeLocation`, `storefrontBanner`, `youEditStoreAction`. Now unused by this form: `updateStore`, `synchronizingUpdates` (still used as a save status), `businessIdentity`, `saveUpdates`, `storeSetupCategoryPick`. Not deleted; grep before removing.
+  - OWNERS: remove the entries for the three deleted files (`lib/ui/store/products/edit_product.dart` line 144, `lib/ui/store/products/map_dialog.dart` line 145, `lib/Widgets/drop_down.dart` line 151). The owners check still passed with them in place.
+  - Router: none.
+- **Needs from other teams:**
+  - storefront → none for `Models/store.dart` or `store_repository.dart`: `description` is already written on create and update. For showing it on 2b/4b:
+    - A blank description is `''`.
+    - Stores saved before the 2026-09-14 fix may still hold the invented "Store located in <city>" (see Needs from the CTO).
+    - `teams/storefront.md` §Product detail names `edit_product` and `map_dialog`, now deleted.
+  - pos → `lib/systems/providers.dart` doc comment on `selectedCategoryProvider` lists `drop_down.dart` as a writer; that file is deleted.
+  - commerce → `teams/commerce.md` lists `map_dialog.dart` among `DeliveryFeeNotifier` importers; deleted.
+  - accounts → the diff is applied. The `notBusinessOwner` / `switchToShopper*` copy (their feature 16 proposal) is untouched pending the CTO.
+- **Needs from the CTO:**
+  - **Blank description: the brief said null.** The column is `NOT NULL DEFAULT ''`, so blank is saved as `''`. Null would need a migration and a model change, which no reader needs (search's `imatch` on `description` is safe with `''`). Recommend keeping `''`.
+  - **Confirm the 300-character limit** (the form's rule only; the column has no limit).
+  - **Optional clean-up.** Stores saved through the form before 2026-09-14 may carry the invented description "Store located in <city>". Owners now see it pre-filled and can clear it. Or backend can clear it in one statement: `UPDATE stores SET description = '' WHERE description LIKE 'Store located in %'`. Count first with a read-only `SELECT count(*)` using the same filter.
+- **Files touched:** `lib/Widgets/Froms/add_business_from.dart`, `lib/Widgets/Froms/merchant_form_parts.dart`, `lib/providers/store_porvider.dart`, `lib/ui/store/components/dashboard_data.dart`, `lib/ui/store/dash_bord.dart`, `lib/ui/store/web/dashboard_desktop_climb.dart`, `docs/engineering/teams/merchant.md`, `docs/engineering/reports/merchant.md`. Deleted: `lib/Widgets/drop_down.dart`, `lib/ui/store/products/edit_product.dart`, `lib/ui/store/products/map_dialog.dart`.
+- **Verified:** `bash tool/team_verify.sh --team merchant` on the 6 Dart files:
+  - `ok    every file is merchant's`
+  - `ok    6 Dart file(s) parse`
+  - `ok    invisible characters: 6/6 files add none`
+  - `FAIL  missing string getter` ×4: `storeDescriptionHint`, `storeDescriptionLabel`, `storeDescriptionTooLong`, `storeEditSave`. These are exactly the 4 requested above.
+  - `ok    strings: 121 uses checked against 1564 AppLocalizations members, 4 missing`
+  - `ok    l10n: keys en 1578 -> 1580, ar 1622 -> 1624; Arabic characters 30968 -> 30991 (+23); parity en-only 11 -> 11, ar-only 55 -> 55`. This is a parallel edit to `app_localizations.dart` by someone else; merchant did not touch the file.
+  - `ok    462  total` (owners). Re-run after the deletions and the map and report edits; same result. The three deleted paths still in OWNERS do not fail the check.
+  - `ref.eyebrow` / `AgoraTokens.eyebrow10` in `_buildDashboardCategoryChooser` are the same calls the onboarding chooser in this file already makes. `add_business_from.dart` has no `Scaffold(` left (`MerchantFormFrame` is the page's only Scaffold).
+  - Also checked: no identifier of the removed legacy widgets (`CloudButton`, `MyTextfiled`, `DropDown`, `text_styles` names) remains in the form, and every remaining import is used.
+- **Not verified:** nothing has been rendered; RenderFlex overflow at 320 and at 1.6 text scale is unchecked; analyze runs at batch end. The save path and the shopper back arrow have not been run signed-in.
+
+## 2026-09-16 — Weekly opening-hours editor on both store forms (feature 11, CTO approved)
+- **Built:**
+  - **The editor.** `_buildWeeklyHoursEditor` in `lib/Widgets/Froms/add_business_from.dart` sits in a panel under the free-text hours field, inside `_buildHoursField`. Both compositions use it: onboarding store setup, and edit store / `/AddBusiness`.
+    - **Closed by default** for a store with no hours. It then shows one sentence and "Set weekly hours", so first-run setup gets no longer for an owner who skips it. It opens pre-filled when the store has hours.
+    - **Open:**
+      - A "Same hours every day" switch. It is on for a new set, and for loaded hours that match on every day. Switching it on when days differ copies the first day that has times, counting from Saturday.
+      - One "Every day" row, or seven rows in `OpeningDay` order (Saturday first). Weekday names come from `DateFormat.EEEE(locale)` on a UTC reference date, so no weekday keys were added.
+      - Each row offers Closed / Open 24 hours / Set times. Closed is hidden in every-day mode, because that would be a week with no open times.
+      - Each range is two time buttons (Western digits, `AgoraTokens.numerals`, LTR) and a remove control. "Add more times" appears until there are 6 ranges.
+      - A range that runs past midnight is captioned "until 02:00 the next day".
+      - "Remove weekly hours" sets the value to null.
+    - **Pickers:** `showTimePicker` in dial mode, forced to 24h through `MediaQuery.alwaysUse24HourFormat`, opened on the app theme in both compositions.
+      - It fits at 320px. Checked in Flutter's `time_picker.dart`: the portrait dial's minimum is 238 wide, a 320 screen leaves 288, and the dialog sits in horizontal and vertical `SingleChildScrollView`s. Input mode needs 312, so it is not forced.
+      - A picked close of 00:00 is stored as 1440 (`24:00`), so "until midnight" is not an overnight range and another range may follow it.
+      - Nothing is pre-set: a day gets times only once both pickers return. The 09:00 dial start is not a value.
+    - Every row is a `Wrap`, for the 240px a 320 screen leaves inside a panel.
+  - **Validation.** Ranges are sorted by open time on every edit. Each day is validated on its own, so the issue appears under that day. `rangesUnsortedOrOverlapping` and `overnightRangeNotLast` read as "These times overlap", `openEqualsClose` as "can't be the same", and `tooManyRanges` as "Up to 6"; any other issue falls back to a generic line. `_openingHoursBlocker` stops the save with that message. It also stops a week with no open times, shown under the editor after the first Save (see Needs from the CTO).
+  - **Saving** (`_handleProcess` step 3b):
+    - The hours are written only when `_openingHoursChanged`, straight after `saveStoreDraft` returns the store id. That works for an edit and for a create.
+    - The write goes through the new `StoreManager.saveOpeningHours({storeId, hours})` in `lib/providers/store_porvider.dart`. It wraps `StoreRepository.updateOpeningHours`, returns `OpeningHoursSaveOutcome` (`saved` / `notMigrated` / `failed`), emits `StoreUpdatedEvent` when saved, and **never throws**. The form's catch block deletes a store created in the same attempt, and an hours error must not do that.
+    - `notMigrated` and `failed` show a 6-second warning in place of the success snackbar ("Store saved. Weekly hours can't be saved until…" / "…weren't. Try saving again."). Shown before the success message, the warning would be replaced, because `SnackBarHelper` hides the current snackbar. The rest of the store is saved either way.
+    - **Null clears, so it is guarded more strictly than description's `_descriptionOwned`.**
+      - `_hoursLoaded` is set by `_populateFromModel`, whose hours may be null, and by `_populateFromSnapshot` only when `OpeningHours.tryParse` returns hours.
+      - A value is written when it differs from `_initialOpeningHours`. Null is written only when the form was opened with hours that were set.
+      - So the onboarding step, `/AddBusiness` or an error branch cannot clear hours they never showed. An unchanged edit does not ask an unmigrated database on every save.
+      - `_initialOpeningHours` moves only in `_onSuccess`, so a create rolled back after a failed photo upload writes the hours again on retry.
+    - `saveStoreDraft` is unchanged. Its update branch carries the loaded row's hours through `existing.copyWith` into `updateStore`, which retries without the key on PGRST204. The create branch sends none.
+  - **Free text (`working_hours`): kept independent, never generated from the structure.**
+    1. Shoppers read it verbatim in either language. Generated text would be in the owner's language only, while storefront renders `opening_hours` in each reader's language.
+    2. It carries what a table cannot ("closed on Eid"), and regenerating it would overwrite those words.
+    3. It is the fallback wherever the structure is not read: an unmigrated database, a Cairo offset outside the model's 2023–2027 window, and screens not yet moved to `opening_hours`.
+    4. `ValidatorProvider` requires it (4+ characters). Keeping it required leaves first-run setup asking exactly what it asked before, and existing text is never touched.
+- **Fixed:** none (feature work).
+- **Planned:**
+  - Once the strings are in and migration 10 is applied, run the flow signed in: set, edit, clear, and an overnight range. Also check the unmigrated warning before applying.
+  - **Proposed, needs CTO approval:** a "Fill in from weekly hours" action that writes a summary into the text field only when the owner presses it. It would save typing the hours twice without ever overwriting the owner's words.
+- **Needs from the lead:**
+  - Strings: 18 new getters.
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `storeHoursWeeklyTitle` | get | Weekly hours | مواعيد الأسبوع | `_buildWeeklyHoursEditor` header |
+    | `storeHoursWeeklyNote` | get | Lets shoppers see whether you're open right now. The text above still shows wherever weekly hours aren't available. | تتيح للمتسوقين معرفة ما إذا كان متجرك مفتوحًا الآن. ويظل النص أعلاه ظاهرًا حيث لا تتوفر مواعيد الأسبوع. | `_buildWeeklyHoursEditor` note |
+    | `storeHoursSetWeekly` | get | Set weekly hours | تحديد مواعيد الأسبوع | `_buildWeeklyHoursEditor` (closed) |
+    | `storeHoursRemoveWeekly` | get | Remove weekly hours | إزالة مواعيد الأسبوع | `_buildWeeklyHoursEditor` (open) |
+    | `storeHoursSameEveryDay` | get | Same hours every day | المواعيد نفسها كل يوم | `_buildSameEveryDaySwitch` |
+    | `storeHoursEveryDay` | get | Every day | كل يوم | `_buildWeeklyHoursEditor` (row label, same-every-day mode) |
+    | `storeHoursSetTimes` | get | Set times | تحديد المواعيد | `_buildOpeningDayRow` chip |
+    | `storeHoursAddTimes` | get | Add more times | إضافة فترة أخرى | `_buildOpeningDayRow` |
+    | `storeHoursOpensAt` | get | Opens at | يفتح الساعة | `_addOpeningRange`, `_editOpeningRange` (picker title); open button's semantics label |
+    | `storeHoursClosesAt` | get | Closes at | يغلق الساعة | `_addOpeningRange`, `_editOpeningRange` (picker title); close button's semantics label |
+    | `storeHoursUntilNextDay` | (time) | until {time} the next day | حتى {time} من اليوم التالي | `_buildOpeningDayRow`, under an overnight range; `{time}` is `HH:MM` |
+    | `storeHoursIssueOverlap` | get | These times overlap. Change one so they don't. | هذه الفترات متداخلة. غيّر إحداها حتى لا تتداخل. | `_openingHoursIssueText` (day row error, save snackbar) |
+    | `storeHoursIssueSameTime` | get | Opening and closing times can't be the same. | لا يمكن أن يكون وقت الفتح هو نفسه وقت الإغلاق. | `_openingHoursIssueText` |
+    | `storeHoursIssueTooMany` | get | Up to 6 sets of times a day. | بحد أقصى 6 فترات في اليوم. | `_openingHoursIssueText` |
+    | `storeHoursIssueNoneOpen` | get | Set the times you're open, or remove weekly hours. | حدد مواعيد فتح متجرك، أو أزل مواعيد الأسبوع. | `_openingHoursBlocker` (save snackbar), `_buildWeeklyHoursEditor` (after Save) |
+    | `storeHoursInvalid` | get | Check the weekly hours before saving. | راجع مواعيد الأسبوع قبل الحفظ. | `_openingHoursIssueText` fallback |
+    | `storeHoursNotSavedYet` | get | Store saved. Weekly hours can't be saved until a database update is applied, so shoppers see your text hours for now. | تم حفظ المتجر. لا يمكن حفظ مواعيد الأسبوع حتى يتم تطبيق تحديث لقاعدة البيانات، لذلك يرى المتسوقون نص المواعيد الذي كتبته حاليًا. | `_showSuccessFeedback` |
+    | `storeHoursSaveFailed` | get | Store saved, but its weekly hours weren't. Try saving again. | تم حفظ المتجر، لكن لم تُحفظ مواعيد الأسبوع. حاول الحفظ مرة أخرى. | `_showSuccessFeedback` |
+
+    Reused:
+    - `storeHoursClosed` ("Closed" / مغلق) and `storeHoursOpen24h` ("Open 24 hours" / مفتوح على مدار الساعة) for the day chips. Storefront added both during this task for the shopper status line, so a rewording there also changes the chips; the meaning is the same.
+    - `remove` (tooltip on a range's remove control), `storeSetupOptional`, `operatingHours`, `enterHours`, `workingHoursFormatIncorrect`.
+    - The older `closed` getter is en-only (no `'ar'` entry), so it was not used.
+
+    Weekday names use intl's `DateFormat.EEEE`, not new keys: full names in a row label, and no short labels needed.
+  - OWNERS: none (no new file). Router, tokens: none.
+- **Needs from other teams:**
+  - **storefront** (FYI, no change needed): the editor never writes a `00:00` close (a picked midnight is `24:00`). Ranges are sorted. It never saves closed-all-week, and null means "no weekly hours". `updateOpeningHours('')` returning false would read as `notMigrated`, but the form always passes the id `saveStoreDraft` returned.
+  - **discovery / storefront** status lines: none from merchant.
+- **Needs from the CTO:**
+  - Apply migration 10 (`20260916_store_opening_hours.sql`, STATUS §1). Until then an owner who sets weekly hours gets the "can't be saved yet" warning, and the store itself saves.
+  - **Decision (made; reverse if wrong):** the editor refuses to save a week with every day closed **when the owner changed the hours** (`_openingHoursNoneOpen`). The server accepts that value, but from this editor it only happens when "Set weekly hours" is pressed and nothing is set, and it would tell every shopper the store is closed. "Remove weekly hours" is how to have none. A store closed for a while would say so in the text. A closed week already stored, which this editor never writes, does not block saving the rest of the store.
+  - Confirm the free text stays required when weekly hours are set (reasons under Built).
+- **Files touched:** `lib/Widgets/Froms/add_business_from.dart`, `lib/providers/store_porvider.dart`, `docs/engineering/teams/merchant.md`, `docs/engineering/reports/merchant.md`. Deleted: none. Rule 11: the map lists no dead files left in this area (three deleted 2026-09-15; `product_view.dart` is pending a CTO decision). `merchant_form_parts.dart` is unchanged, so no pos or feed importer is affected.
+- **Verified:** final run of `bash tool/team_verify.sh --team merchant lib/Widgets/Froms/add_business_from.dart lib/providers/store_porvider.dart docs/engineering/teams/merchant.md docs/engineering/reports/merchant.md`:
+  - `ok    every file is merchant's`
+  - `ok    2 Dart file(s) parse`
+  - `ok    invisible characters: 4/4 files add none`
+  - `FAIL  missing string getter` ×18: `storeHoursAddTimes`, `storeHoursClosesAt`, `storeHoursEveryDay`, `storeHoursInvalid`, `storeHoursIssueNoneOpen`, `storeHoursIssueOverlap`, `storeHoursIssueSameTime`, `storeHoursIssueTooMany`, `storeHoursNotSavedYet`, `storeHoursOpensAt`, `storeHoursRemoveWeekly`, `storeHoursSameEveryDay`, `storeHoursSaveFailed`, `storeHoursSetTimes`, `storeHoursSetWeekly`, `storeHoursUntilNextDay`, `storeHoursWeeklyNote`, `storeHoursWeeklyTitle`. These are exactly the 18 getters requested above. The reused `storeHoursClosed` and `storeHoursOpen24h` resolve.
+  - `ok    strings: 133 uses checked against 1579 AppLocalizations members, 18 missing`
+  - `ok    l10n: keys en 1590 -> 1595, ar 1634 -> 1639; Arabic characters 31222 -> 31269 (+47); parity en-only 11 -> 11, ar-only 55 -> 55`. This is another team's parallel edit to `app_localizations.dart`. Merchant did not touch the file, and an earlier run in this task reported it unchanged from HEAD.
+  - `ok    465  total` (owners)
+  - Also checked:
+    - `analysis_options.yaml` ignores `deprecated_member_use`, so the new `withOpacity` adds no info.
+    - intl is imported `show DateFormat`, because intl's `TextDirection` would clash with Flutter's in this file.
+    - Picker sizes were read from `C:\src\flutter\packages\flutter\lib\src\material\time_picker.dart`: `_kTimePickerMinPortraitSize` 238×326, `_kTimePickerMinInputSize` 312×196, 16px horizontal inset, and nested scroll views.
+- **Not verified:**
+  - Nothing has been rendered: the editor at 320px, in RTL and at a 1.6 text scale, the dark onboarding palette on the switch, and the time picker dialog in Arabic.
+  - `flutter analyze` has not run (the record-typed palette parameters and the `Switch` `WidgetStateProperty` arguments are parse-checked only).
+  - The save path has not been run signed in, and not against either an unmigrated or a migrated database.

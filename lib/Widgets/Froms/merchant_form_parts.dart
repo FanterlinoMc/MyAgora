@@ -41,6 +41,7 @@
 //   each, 320 stacks.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../helpers/localization_helper.dart';
@@ -435,6 +436,7 @@ class MerchantTextField extends ConsumerWidget {
     this.onChanged,
     this.onSubmitted,
     this.suffix,
+    this.inputFormatters,
   });
 
   final TextEditingController controller;
@@ -459,6 +461,13 @@ class MerchantTextField extends ConsumerWidget {
   /// A unit printed inside the field — "EGP" beside a price. It is a label,
   /// not a control, so it is never a tap target.
   final String? suffix;
+
+  /// Passed to the [TextField] as given. Optional, so existing callers (pos's
+  /// table editor, feed's post composer, the product forms) are unaffected.
+  /// Use a `LengthLimitingTextInputFormatter` for a length cap rather than
+  /// `maxLength`, whose built-in counter is not drawn through
+  /// [AgoraTokens.numerals]; draw the count beside the field instead.
+  final List<TextInputFormatter>? inputFormatters;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -485,6 +494,7 @@ class MerchantTextField extends ConsumerWidget {
       textInputAction: textInputAction,
       textDirection: textDirection,
       maxLines: maxLines,
+      inputFormatters: inputFormatters,
       cursorColor: AgoraTokens.accentOn(context),
       style: ref
           .localizedStyle(AgoraTokens.body135)
