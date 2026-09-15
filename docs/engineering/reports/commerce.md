@@ -425,3 +425,86 @@ Append-only. Newest entry at the bottom.
   - Rendering was not checked: the two fields on a 320 phone and on 4c at 900, in Arabic at a raised text scale, and the dialog's money rows.
   - No signed-in checkout was made against either signature, and 0916 is not applied.
   - That PostgREST answers PGRST202 (not PGRST204 or something else) for unknown parameter names comes from backend's contract, not a probe.
+
+## 2026-09-16 — Buy now blocks a closed store before checkout; the store ladder no longer offers a move the server refuses (STATUS §3)
+- **Built:** none
+- **Fixed:**
+  - **Buy now went all the way to Place order on a closed store.** Cause: the direct-checkout line is built from a `ProductModel` (`DirectCheckoutNotifier.setProduct`), which has no store status, so `checkoutBlockedLineProvider` never found a block there. The cart path blocks through `getCartItemsSnapshot`'s `availabilityCode`. Fix:
+    - Checkout already reads Buy now's store row for its coordinates. That read, `CartRepository.getStoreCoordinates`, is renamed `getStoreCheckoutRow` and now also selects `is_active`. The column is in the base schema (`BOOLEAN NOT NULL DEFAULT TRUE`, 20260314_init_schema.sql:76), so naming it cannot fail on an unmigrated database, and no fallback is needed.
+    - In `checkoutLinesProvider`, the direct branch watches that row. When it reads `is_active == false`, the line gets the cart's own block: `isCheckoutBlocked`, `cartBlockStoreClosed`, and a new shared constant `cartStoreClosedReason`, which the cart snapshot now uses too.
+    - Downstream nothing changed. Place order is disabled on the first build that has the row. `cartBlockedLabel` shows the cart's sentence (`cartBlockedStoreClosed`) on the totals bar, the mobile line row and the desktop summary. The RPC is never reached.
+    - This is the test both RPCs apply: `IF NOT FOUND OR v_store.is_active = FALSE` (20260912_add_order_delivery_fee.sql:641 for single product, `:266` for the cart).
+    - Only a row that says `false` blocks. While the row is loading, if the read fails, or if no row comes back, the line stays orderable. Place order then shows the server's refusal: `store_unavailable`, which `checkoutFailureLabel` already words as `cartBlockedStoreClosed`.
+    - This differs on purpose from the cart, which also blocks when it cannot find the store row.
+    - Buy now still does not pre-check stock or product availability (the brief was the store only).
+  - **The store's ladder offered "Delivered" on a `shipped` order.** Cause: `storeOrderNextStatus` treated `shipped` as an alias of `out_for_delivery`. The server's rules, from `marketplace_set_order_status`, which only 20260912_order_status_ladder.sql defines (`:78-295`; no later migration restates it):
+    - `order_status_rank` (`:59-72`) ranks pending 0, confirmed 1, preparing 2, out_for_delivery 3, delivered 4, and any other word NULL.
+    - Re-sending the current status is a no-op success (`:175-190`).
+    - A delivered or cancelled order cannot change (`:193-205`).
+    - `cancelled` is refused when the current rank is NULL or above 2 (`:207-221`).
+    - A forward move is store-owner only (`:224-236`), and is refused when the current rank is NULL or the target rank is not higher (`:238-250`).
+    - So, per status:
+      | current | server accepts | offered now |
+      |---|---|---|
+      | pending | any higher rank; cancelled | confirmed; cancel |
+      | confirmed | preparing / out_for_delivery / delivered; cancelled | preparing; cancel |
+      | preparing | out_for_delivery / delivered; cancelled | out_for_delivery (delivery) or delivered (pickup, unrecorded); cancel |
+      | out_for_delivery | delivered | delivered |
+      | delivered, cancelled | nothing | nothing |
+      | `shipped`, `ready`, `completed`, `processing`, `''`, any other | nothing (rank NULL) | nothing (was: Delivered for `shipped`; confirm + cancel for `''`) |
+
+    Fix: the `shipped` and `''` cases are removed from `storeOrderNextStatus`, and `''` from `storeOrderCanCancel`. `''` is always a literal empty string, never a coalesced NULL, because `orders.status` is `NOT NULL DEFAULT 'pending'` (init_schema.sql:177). The old comment said the two could not be told apart. The ladder still offers one step at a time; the server's longer forward jumps stay unoffered, as before. All three store surfaces take their actions from these functions:
+    - `/OrderDetail`'s `StoreOrderLadder` shows `storeOrderNoNextStep`.
+    - 3c's `StoreOrderStatusPill` (desktop dashboard) becomes the read-only pill.
+    - `/OrderPage`'s card calls `storeOrderNextStatus` directly and falls back to `ordersDetailsTitle`, which opens the order.
+    - Merchant's `_AcceptButton` replaces the pill only when `status == 'pending'` (dashboard_desktop_data.dart:130), so it cannot appear on a `shipped` order. Nothing is needed there.
+    - The `shipped` status is still displayed everywhere it was (`orderStatusLabel`, `orderTrackOf`, `_orderCardStatuses`).
+- **Planned:** none new. Still open for this area: issue 18 (store not notified of a shopper cancel) and the dead files below.
+- **Needs from the lead:**
+  - Strings: none. Both fixes reuse existing getters (`cartBlockedStoreClosed`, `storeOrderNoNextStep`, `ordersDetailsTitle`). The gate lists 0 missing.
+  - Rule 11: seven dead commerce files, re-proven dead this pass. No `import`/`export`/`part` names them by path. No same-directory import names them by bare filename (grep exit 1). The only `order.dart` import is change_notifiiers.dart:10, which is the live `providers/order.dart`. Deleting was refused twice before (2026-09-15, 2026-09-16), so it was not retried. Please delete each file with its OWNERS row:
+    - `lib/Widgets/order_status_button.dart` (OWNERS:169)
+    - `lib/Widgets/Froms/check_from.dart` (170)
+    - `lib/providers/checkout_state.dart` (172)
+    - `lib/providers/delivery_provider.dart` (174)
+    - `lib/Models/checkout_form_state.dart` (181)
+    - `lib/Models/delivery_model.dart` (182)
+    - `lib/Models/order.dart` (183)
+  - STATUS §3: both commerce rows ("Buy now does not block a closed store", "`shipped` ladder") can close once committed.
+- **Needs from other teams:**
+  - **storefront** (`lib/ui/store/products/components/product_detail_actions.dart`, `buyProductNow`), optional: checkout now blocks a closed store, but Buy now still opens `/CheckOut` first. Blocking at tap time would need the product page's store status, which storefront owns. This is not needed for correctness. The separate storefront row (Add to cart on an inactive store) is unaffected.
+- **Needs from the CTO:** none
+- **Files touched:**
+  - `lib/ui/store/components/order_fulfilment.dart`
+  - `lib/services/supabase/database/repositories/cart_repository.dart`
+  - `lib/ui/checkout/checkout_data.dart`
+  - `docs/engineering/teams/commerce.md`
+  - `docs/engineering/reports/commerce.md`
+- **Verified:**
+  - `bash tool/team_verify.sh --team commerce lib/ui/store/components/order_fulfilment.dart lib/services/supabase/database/repositories/cart_repository.dart lib/ui/checkout/checkout_data.dart`:
+    ```
+    == 3 file(s) for commerce
+    == lane
+      ok    every file is commerce's
+    == parse
+      ok    3 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 3/3 files add none
+      ok    strings: 33 uses checked against 1605 AppLocalizations members, 0 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+    == owners
+      ok    465  total
+    PASS
+    ```
+  - `getStoreCoordinates` has no remaining reference in `lib`. `getStoreCheckoutRow` and `cartStoreClosedReason` are referenced only from cart_repository.dart and checkout_data.dart.
+  - Every store-side caller of the ladder was grepped: `storeOrderNextStatus` (orders.dart:187), `StoreOrderTarget.transitions` (the pill and the ladder), `StoreOrderStatusPill` (dashboard_desktop_orders.dart:315). pos does not use these functions.
+  - `storeOrderActionLabel(` has three callers: orders.dart:203 (`nextStatus`), and the two `for (final status in transitions)` loops in order_fulfilment.dart (the pill and `StoreOrderLadder`). All three draw from the narrowed functions, so `shipped` is never passed as an action.
+  - `bash tool/team_verify.sh --team commerce --list` lists exactly the three Dart files above, so the gate run covers them all. The map and report are outside the lane. A Node scan of both, built from integer code points (below U+0020 except tab/CR/LF, U+200B–U+200F, U+202A–U+202E, U+2066–U+2069), found none in either.
+- **Not verified:**
+  - Nothing was run beyond the gate. Type errors are for the lead's `flutter analyze`.
+  - Not tested signed-in:
+    - Buy now on a store with `is_active = false`.
+    - A `shipped` order on `/OrderDetail`, `/OrderPage` and 3c.
+  - Rendering of the blocked Buy now line was not checked. It reuses the cart's existing blocked row on both compositions.
+  - Unmigrated database: `_setOrderStatusDirectly` (a plain UPDATE) would have accepted `shipped → delivered` and `'' → confirmed`. Removing those offers loses a path that only works without the ladder migration, which CLAUDE.md records as applied (all `20260912_*`).
+  - A store row could come back from the database without a `status` key. `StoreOrderTarget.fromRow` would read that as `''`, and it now gets no ladder where it used to get Confirm. Rows come from `orders` selects, which include `status`, so this was not probed.

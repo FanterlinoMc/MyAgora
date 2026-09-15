@@ -32,7 +32,8 @@ import '../../services/supabase/database/repositories/cart_repository.dart'
         cartBlockInsufficientStock,
         cartBlockMixedStores,
         cartBlockProductUnavailable,
-        cartBlockStoreClosed;
+        cartBlockStoreClosed,
+        cartStoreClosedReason;
 
 // ── Numerals ────────────────────────────────────────────────────────────────
 
@@ -113,7 +114,9 @@ class CheckoutLine {
   /// server-side. `CartPage` checks it before navigating; arriving at
   /// `/CheckOut` by URL or by 1d's "Buy now" does not pass through that check,
   /// so the screen re-checks rather than offering a button that is going to
-  /// fail.
+  /// fail. Buy now's line is built from a product, not a cart row, and only
+  /// ever carries the closed-store block (`checkoutLinesProvider`); stock and
+  /// availability there are still the server's to refuse.
   ///
   /// This field is what decides blocked (non-null) versus orderable (null),
   /// and it is English. Never print it: print [cartBlockedLabel], which words
@@ -225,9 +228,38 @@ final checkoutLinesProvider =
 
   final direct = ref.watch(directCheckoutProvider);
   if (direct != null) {
-    return AsyncValue<List<CheckoutLine>>.data(
-      <CheckoutLine>[CheckoutLine.from(direct)],
-    );
+    // Buy now's map is built from a `ProductModel`, which cannot say whether
+    // the store is taking orders. The store row this checkout already reads
+    // for its coordinates carries `is_active`, and the line is blocked with
+    // the cart's own code when that row says `false`: the test both checkout
+    // RPCs apply (`IF NOT FOUND OR v_store.is_active = FALSE`;
+    // 20260912_add_order_delivery_fee.sql:641 for Buy now, `:266` for the
+    // cart). Place order is then disabled and the cart's sentence shows
+    // before the form is filled and before any RPC.
+    //
+    // Only a row that says `false` blocks. While the row is loading, when the
+    // read fails, or when no row comes back, the line stays orderable and any
+    // refusal comes from the server (`store_unavailable`, which
+    // `checkoutFailureLabel` words with the same sentence). The cart also
+    // blocks a store row it cannot find; Buy now does not, because a row
+    // that could not be read is not a row that says closed.
+    final storeId = (direct['storeId'] ?? '').toString();
+    final store = storeId.isEmpty
+        ? null
+        : ref.watch(_directStoreRowProvider(storeId)).valueOrNull;
+    final storeClosed = store != null && store['is_active'] == false;
+    return AsyncValue<List<CheckoutLine>>.data(<CheckoutLine>[
+      CheckoutLine.from(
+        storeClosed
+            ? <String, dynamic>{
+                ...direct,
+                'isCheckoutBlocked': true,
+                'availabilityCode': cartBlockStoreClosed,
+                'availabilityReason': cartStoreClosedReason,
+              }
+            : direct,
+      ),
+    ]);
   }
 
   final userId = ref.watch(currentUserIdProvider);
@@ -240,12 +272,15 @@ final checkoutLinesProvider =
       .whenData((rows) => rows.map(CheckoutLine.from).toList());
 });
 
-/// The Buy now store's raw `latitude` / `longitude` row (null when no row
-/// has the id). See `CartRepository.getStoreCoordinates` for why raw.
+/// The Buy now store's raw `latitude` / `longitude` / `is_active` row (null
+/// when no row has the id). See `CartRepository.getStoreCheckoutRow` for why
+/// raw. Read by the coordinates ([checkoutStoreLatLngProvider],
+/// [checkoutStoreLocatingProvider]) and by the closed-store block
+/// ([checkoutLinesProvider]).
 final _directStoreRowProvider =
     FutureProvider.autoDispose.family<Map<String, dynamic>?, String>(
   (ref, storeId) =>
-      ref.watch(cartRepositoryProvider).getStoreCoordinates(storeId),
+      ref.watch(cartRepositoryProvider).getStoreCheckoutRow(storeId),
 );
 
 /// The store's coordinates, from whichever path supplied the lines.

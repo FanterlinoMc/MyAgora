@@ -73,13 +73,29 @@ OrderFulfilmentType orderFulfilmentTypeOf(Map<String, dynamic> row) {
 
 /// The one step this order can take next, or `null` when there is none.
 ///
-/// `shipped` is accepted as an alias for `out_for_delivery` for the same
-/// reason `orders_data.dart` accepts it — some rows carry it — but nothing
-/// here ever writes it.
+/// Every step offered here is one `marketplace_set_order_status` accepts
+/// (20260912_order_status_ladder.sql:78-295, the only migration that defines
+/// it). The function ranks a status with `order_status_rank` (`:59-72`:
+/// pending 0, confirmed 1, preparing 2, out_for_delivery 3, delivered 4, any
+/// other word NULL), refuses any change to a delivered or cancelled order
+/// (`:193-205`), and refuses a forward move from a NULL rank or to a rank not
+/// above the current one (`:238-250`). So:
+///   · pending → confirmed, confirmed → preparing, out_for_delivery →
+///     delivered, and preparing → out_for_delivery for a delivery or
+///     preparing → delivered otherwise (2 → 4, a forward jump it allows);
+///   · `shipped` ranks NULL, so the server refuses every move from it
+///     (`invalid_transition`). It was offered "Delivered" until 2026-09-16;
+///     now it is shown read-only, like `ready`, `completed`, `processing` and
+///     every other word outside the ladder;
+///   · `''` is a literal empty string, never a missing status:
+///     `orders.status` is `NOT NULL DEFAULT 'pending'`
+///     (20260314_init_schema.sql:177), so the server's COALESCE never turns
+///     it into `pending`. It ranks NULL and is refused, so nothing is offered.
+///
+/// The server also allows longer forward jumps; this ladder offers one step.
 String? storeOrderNextStatus(String status, OrderFulfilmentType type) {
   switch (status) {
     case orderStatusPending:
-    case '':
       return orderStatusConfirmed;
     case orderStatusConfirmed:
       return orderStatusPreparing;
@@ -88,11 +104,11 @@ String? storeOrderNextStatus(String status, OrderFulfilmentType type) {
           ? orderStatusOutForDelivery
           : orderStatusDelivered;
     case orderStatusOutForDelivery:
-    case 'shipped':
       return orderStatusDelivered;
     default:
-      // delivered · completed · cancelled · refunded · returned, and every
-      // status this file did not write. No guess is offered.
+      // shipped · delivered · completed · cancelled · refunded · returned,
+      // a literal '', and every status this file did not write. The server
+      // accepts no move from any of them, so none is offered.
       return null;
   }
 }
@@ -101,19 +117,14 @@ String? storeOrderNextStatus(String status, OrderFulfilmentType type) {
 ///
 /// The rule is the server's, not this file's: `marketplace_set_order_status`
 /// refuses `cancelled` once `order_status_rank` of the current status is above
-/// `preparing`, or is NULL (20260912_order_status_ladder.sql:207-221). So
-/// `out_for_delivery` and `shipped` are not offered: the button would only
-/// ever come back as "could not update". A failed doorstep delivery is not
-/// something this ladder can record today.
-///
-/// `''` stays cancellable. `StoreOrderTarget.fromRow` reads a NULL status as
-/// `''`, and the server coalesces NULL to `pending` (rank 0). A row whose
-/// status is a literal empty string ranks NULL there and would be refused;
-/// the two cannot be told apart from the row as it arrives.
+/// `preparing`, or is NULL (20260912_order_status_ladder.sql:207-221), and on
+/// a delivered or cancelled order (`:193-205`). So `out_for_delivery`,
+/// `shipped` and a literal `''` (rank NULL; see [storeOrderNextStatus]) are
+/// not offered: the button would only ever come back as "could not update". A
+/// failed doorstep delivery is not something this ladder can record today.
 bool storeOrderCanCancel(String status) {
   switch (status) {
     case orderStatusPending:
-    case '':
     case orderStatusConfirmed:
     case orderStatusPreparing:
       return true;

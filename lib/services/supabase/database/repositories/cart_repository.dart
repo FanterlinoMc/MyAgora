@@ -19,6 +19,12 @@ const String cartBlockProductUnavailable = 'product_unavailable';
 const String cartBlockInsufficientStock = 'insufficient_stock';
 const String cartBlockMixedStores = 'mixed_store';
 
+/// The English `availabilityReason` written beside [cartBlockStoreClosed], for
+/// logs only (screens word the code). Buy now's line uses the same sentence
+/// (checkout_data.dart `checkoutLinesProvider`), so the two cannot drift.
+const String cartStoreClosedReason =
+    'This store is not accepting orders right now.';
+
 /// Repository for cart operations with DB-confirmed writes and reconciliation.
 class CartRepository {
   CartRepository() {
@@ -147,21 +153,26 @@ class CartRepository {
     }
   }
 
-  /// The store row's own `latitude` and `longitude`, raw, or null when no row
-  /// has [storeId].
+  /// What Buy now needs from the store row: `latitude`, `longitude` and
+  /// `is_active`, raw, or null when no row has [storeId].
   ///
   /// Raw on purpose: `stores.latitude/longitude` are nullable (`DEFAULT 0.0`,
   /// 20260314_init_schema.sql:66-67), and `StoreModel.fromMap` turns a NULL
   /// into 0.0. The checkout RPCs price from `COALESCE(store, product)` field
   /// by field, which falls through on NULL only, so Buy now has to see the
   /// NULL to match them (checkout_data.dart `checkoutStoreLatLngProvider`),
-  /// the way [getCartItemsSnapshot] already does for the cart. Errors are
-  /// thrown to the caller.
-  Future<Map<String, dynamic>?> getStoreCoordinates(String storeId) async {
+  /// the way [getCartItemsSnapshot] already does for the cart.
+  ///
+  /// `is_active` is what both checkout RPCs refuse a closed store on, and Buy
+  /// now blocks on it (checkout_data.dart `checkoutLinesProvider`). It is in
+  /// the base schema (`BOOLEAN NOT NULL DEFAULT TRUE`,
+  /// 20260314_init_schema.sql:76), so naming it cannot fail on an unmigrated
+  /// database. Errors are thrown to the caller.
+  Future<Map<String, dynamic>?> getStoreCheckoutRow(String storeId) async {
     if (storeId.isEmpty) return null;
     final rows = await _dbService.select(
       table: _storesTable,
-      columns: 'latitude,longitude',
+      columns: 'latitude,longitude,is_active',
       filters: {'id': storeId},
       limit: 1,
     );
@@ -300,7 +311,7 @@ class CartRepository {
                       ? cartBlockInsufficientStock
                       : null,
           'availabilityReason': !storeOpen
-              ? 'This store is not accepting orders right now.'
+              ? cartStoreClosedReason
               : !isAvailable
                   ? 'This product is no longer available.'
                   : requestedQuantity > availableStock
