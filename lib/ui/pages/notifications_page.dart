@@ -685,6 +685,8 @@ class _TypeGlyph extends StatelessWidget {
         return Icons.chat_bubble_outline_rounded;
       case NotificationType.orderStatusUpdate:
         return Icons.local_shipping_outlined;
+      case NotificationType.orderCancelled:
+        return Icons.cancel_outlined;
       case NotificationType.dailySummary:
         return Icons.insights_outlined;
       case NotificationType.general:

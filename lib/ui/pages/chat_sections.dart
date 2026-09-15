@@ -1000,6 +1000,11 @@ String notificationTitleOf(
       return updated == null
           ? stored
           : l10n.notificationOrderStatusTitle(updated);
+    case NotificationType.orderCancelled:
+      final String? cancelled = _notificationTrimmed(notification.orderNumber);
+      return cancelled == null
+          ? stored
+          : l10n.notificationOrderCancelledTitle(cancelled);
     case NotificationType.newMessage:
       final String? sender = _notificationTrimmed(notification.senderName) ??
           _notificationTrimmed(notification.storeName);
@@ -1043,6 +1048,9 @@ String notificationBodyOf(
       // The same vocabulary 2f and 4f print. An unrecognised status comes back
       // verbatim from `orderStatusLabel`, which is what that function is for.
       return l10n.notificationOrderStatusBody(orderStatusLabel(l10n, status));
+    case NotificationType.orderCancelled:
+      // The type alone says everything the body needs; no data is required.
+      return l10n.notificationOrderCancelledBody;
     case NotificationType.newMessage:
       return l10n.notificationNewMessageBody;
     case NotificationType.test:

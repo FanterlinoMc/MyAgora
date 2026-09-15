@@ -4,6 +4,9 @@ enum NotificationType {
   newOrder,
   newMessage,
   orderStatusUpdate,
+
+  /// To the store owner, when the shopper cancelled their own order.
+  orderCancelled,
   dailySummary,
   general,
   test,
@@ -68,7 +71,8 @@ class NotificationModel {
         metadata['order_id'],
         metadata['orderId'],
         if (type == NotificationType.newOrder ||
-            type == NotificationType.orderStatusUpdate)
+            type == NotificationType.orderStatusUpdate ||
+            type == NotificationType.orderCancelled)
           relatedEntityId,
       ]);
   String? get orderNumber => _firstString([
@@ -229,7 +233,8 @@ class NotificationModel {
       mergedMetadata['orderId'],
       mergedMetadata['order_id'],
       if (resolvedType == NotificationType.newOrder ||
-          resolvedType == NotificationType.orderStatusUpdate)
+          resolvedType == NotificationType.orderStatusUpdate ||
+          resolvedType == NotificationType.orderCancelled)
         relatedEntityId,
     ]);
     final normalizedStoreId = _firstString([
@@ -424,6 +429,11 @@ class NotificationModel {
       case 'orderstatusupdate':
       case 'orderupdated':
         return NotificationType.orderStatusUpdate;
+      // The RPC lowercases `p_type`, so a stored row reads 'ordercancelled';
+      // the normalisation above makes 'orderCancelled' match it too.
+      case 'ordercancelled':
+      case 'ordercanceled':
+        return NotificationType.orderCancelled;
       case 'dailysummary':
         return NotificationType.dailySummary;
       case 'test':
@@ -512,6 +522,9 @@ class NotificationModel {
         return '/OrderDetail';
       case NotificationType.orderStatusUpdate:
         return '/UserOrders';
+      // A shopper's cancel goes to the store owner, whose order page it is.
+      case NotificationType.orderCancelled:
+        return '/OrderDetail';
       case NotificationType.newMessage:
         return '/ChatList';
       case NotificationType.dailySummary:

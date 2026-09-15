@@ -415,6 +415,74 @@ class NotificationRepository {
     );
   }
 
+  /// To the store owner, when the shopper cancelled their own order.
+  ///
+  /// Called by the shopper after the cancel has already happened, so nothing
+  /// here may read as a failed cancel:
+  /// - returns `false` when the store has no valid owner id (including a store
+  ///   id that matches no store);
+  /// - returns `false`, with a log line, when the server refuses the write
+  ///   (42501). Backend's `ordercancelled` arm raises
+  ///   `order_cancel_notification_forbidden`; a database without that arm
+  ///   falls to the function's `ELSE` and raises
+  ///   `cross_user_notification_forbidden`. Both are 42501, so the code is
+  ///   matched, not the message;
+  /// - returns `true` once the row is written;
+  /// - rethrows anything else (network, timeout), like
+  ///   [sendNewOrderNotification]. The caller guards it.
+  ///
+  /// The id is fixed per order, so a repeated send upserts one row. The stored
+  /// title and body are English; readers see `notificationTitleOf` /
+  /// `notificationBodyOf` (`chat_sections.dart`), composed from `data`.
+  Future<bool> sendOrderCancelledByShopperNotification({
+    required String storeId,
+    required String orderId,
+    required String orderNumber,
+  }) async {
+    try {
+      final store = await _storeRepository.getStoreById(storeId);
+      final ownerId = store?.ownerId.trim() ?? '';
+      if (!_isValidUuid(ownerId)) {
+        AppLogger.warning(
+          'Skipping cancel notification for order $orderId because store '
+          'owner "$ownerId" is not a valid Supabase user id.',
+        );
+        return false;
+      }
+
+      await createNotification(
+        notificationId: '${orderId}_cancelled_by_shopper',
+        userId: ownerId,
+        title: 'Order $orderNumber cancelled',
+        body: 'The shopper cancelled this order.',
+        type: NotificationType.orderCancelled.name,
+        relatedEntityId: orderId,
+        routeName: '/OrderDetail',
+        routeParams: {'extra': orderId},
+        data: {
+          'order_id': orderId,
+          'order_number': orderNumber,
+          'store_id': storeId,
+          'status': 'cancelled',
+        },
+      );
+      return true;
+    } on PostgrestException catch (e) {
+      if (e.code == '42501') {
+        AppLogger.warning(
+          'Store was not notified of the cancel of order $orderId: '
+          '${e.message}',
+        );
+        return false;
+      }
+      AppLogger.error('Failed to create order cancelled notification: $e');
+      rethrow;
+    } catch (e) {
+      AppLogger.error('Failed to create order cancelled notification: $e');
+      rethrow;
+    }
+  }
+
   List<Map<String, dynamic>> _dedupeRaw(List<Map<String, dynamic>> rows) {
     final byId = <String, Map<String, dynamic>>{};
     for (final row in rows) {

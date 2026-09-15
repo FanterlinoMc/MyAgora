@@ -82,3 +82,103 @@ Append-only. Newest entry at the bottom.
 - **Needs from the CTO:** none
 - **Files touched:** `ui/pages/chat_sections.dart`, `ui/pages/chat_screen.dart`, `ui/pages/notifications_page.dart`, `ui/pages/notification_test_page.dart`, `providers/notification_provider.dart`, `providers/messages_pro.dart`, `Models/notification_model.dart`, `Data/local_notification_service.dart`, `notification_repository.dart`, `message_repository.dart`
 - **Verified:** team parse check (10 files) and invisible-character scan clean; no references left to removed helpers; route names match `router.dart`; `db_service.select` rethrows so the name fallback runs unmigrated. **Not verified:** runtime marking against live realtime, suppression, banner language and arrow direction on a device; analyze runs at batch end.
+
+## 2026-09-15 - The store is notified when a shopper cancels (feature 4, STATUS §1.8 item 4)
+- **Built:**
+  - **`NotificationType.orderCancelled`** (`lib/Models/notification_model.dart`):
+    - `parseType` reads `'ordercancelled'` (and `'ordercanceled'`). The type is lowercased and stripped to letters first, so `'orderCancelled'` and the server's lowercased `'ordercancelled'` both match.
+    - The default route is `/OrderDetail`.
+    - The type is added to both `relatedEntityId` fallbacks for the order id (the `orderId` getter and `fromMap`), which is what lets `fromMap` put the order id into `extra` for `/OrderDetail`.
+  - **`NotificationRepository.sendOrderCancelledByShopperNotification({storeId, orderId, orderNumber})`** returns `Future<bool>`:
+    - The recipient is `stores.owner_id`, and the id is `<orderId>_cancelled_by_shopper` (UUID v5, so a repeat send upserts the same row).
+    - The data keys are `order_id`, `order_number`, `store_id` and `status: 'cancelled'`. The route is `/OrderDetail` with `extra` set to the order id.
+    - It returns **false** when the owner id isn't a UUID, and **false with a warning log** on any 42501 refusal. It returns **true** once the row is written, and rethrows anything else (network, timeout), the same as `sendNewOrderNotification`.
+  - **Every exhaustive switch now has the case:**
+    - `notificationTitleOf` / `notificationBodyOf` (`chat_sections.dart`) compose the text in the reader's language from `data`, and fall back to the stored English title only when there is no order number. They serve both the inbox and the OS/browser banner.
+    - `filteredNotificationsProvider` groups the type under the "order status updates" filter.
+    - `_fallbackTarget` sends it to the store's `OrderPage`.
+    - `_iconFor` uses `Icons.cancel_outlined`.
+    - `_channelForType` puts it on `order_notifications`.
+    - The dead tile, snackbar and overlay widgets get a fall-through case beside `orderStatusUpdate`. That keeps `flutter analyze` clean until they are deleted.
+  - `_resolveTarget` needed no change: the stored `/OrderDetail` plus a non-empty order id already lands on `OrderDetail`.
+- **Fixed:** one premise in the brief and in commerce's proposal was wrong.
+  - They said an unmigrated database returns `order_cancel_notification_forbidden`. It does not: `marketplace_create_notification` has no `ordercancelled` arm, so it falls to `ELSE` and raises 42501 **`cross_user_notification_forbidden`** (20260914_fix_notification_rpc_types.sql:217-218).
+  - The method therefore matches the code 42501, not the message.
+  - The direct-insert fallback never applies here, because the recipient is not the caller.
+- **Planned:**
+  - Once backend's `20260916_notify_store_on_shopper_cancel.sql` is written, check that its arm keeps `lower(p_type) = 'ordercancelled'` and reads `p_data->>'order_id'`, which is what this method sends.
+  - Consequence of the filter choice: a store owner who turns off the "order status updates" filter also hides cancels. A separate filter would need a field, a filter entry and a string. **proposed - needs CTO approval**, and only if asked.
+- **Needs from the lead:**
+  - Strings:
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `notificationOrderCancelledTitle` | `(order)` | Order {order} cancelled | تم إلغاء الطلب {order} | `chat_sections.dart` `notificationTitleOf` |
+    | `notificationOrderCancelledBody` | get | The shopper cancelled this order. | ألغى المتسوق هذا الطلب. | `chat_sections.dart` `notificationBodyOf` |
+
+    Getter shapes to copy: `notificationOrderStatusTitle(String order)` / `notificationOrderStatusBody`. المتسوق is the app's Arabic word for shopper (11 uses, against 3 for العميل and 2 for المشتري).
+  - **Apply commerce's diff** (in this entry's final message) to `OrderCancelAction._cancel` in `lib/ui/pages/User/orders_sections.dart`.
+  - **README rule 11 deletions** (shell deletes are refused here). All 13 are proven dead by resolving imports by path: every `.dart` file was grepped for each basename, and the only inbound edges are dead-to-dead.
+    - `lib/ui/Notification/local_notification_badge.dart`
+    - `lib/ui/Notification/notification_badge.dart`
+    - `lib/ui/Notification/notification_list_widget.dart`
+    - `lib/ui/Notification/notification_overlay.dart`
+    - `lib/ui/Notification/notification_settings_screen.dart`
+    - `lib/ui/Notification/notification_snackbar.dart`
+    - `lib/ui/Notification/notification_test_button.dart`
+    - `lib/ui/Notification/notification_tile.dart`
+    - `lib/Data/notification_triggers.dart`
+    - `lib/Data/notification_service.dart`
+    - `lib/helpers/notification_permissions.dart`
+    - `lib/Models/fcm.dart`
+    - `lib/Models/messages_model.dart`
+
+    Remove their OWNERS rows as well. Delete tile, snackbar and overlay in the same batch as this change, or keep this batch's case edits; either keeps analyze clean.
+  - **OWNERS:** `lib/ui/Notification/feed_states.dart` is already deleted in the working tree but keeps its OWNERS row. The gate's owners check also fails on `lib/Models/comment_model.dart`, `lib/Models/like_model.dart` and `lib/Models/top_rank.dart`. None of them were touched by messaging: they are other batches' deletions.
+- **Needs from other teams:**
+  - backend -> `20260916_notify_store_on_shopper_cancel.sql`: the client sends `p_type = 'orderCancelled'` (the server lowercases it) and `p_data.order_id`. Restate the function with the same six parameters (no overload).
+  - commerce -> the lead applies the diff to `orders_sections.dart`:
+    - The send is awaited after the invalidation **and after** the "Order cancelled" snackbar, so confirmation is not delayed.
+    - It still adds a store read plus one RPC before `if (!mounted) return;`. That widens the window in which realtime disposes the leaf first, so `widget.onCancelled` may not fire and the receipt sheet may stay open on the stale order.
+    - Commerce's call: move `onCancelled` above the send, or run the send unawaited. Messaging did not restructure their flow.
+- **Needs from the CTO:** apply backend's `20260916_notify_store_on_shopper_cancel.sql` once it is written. Until then, cancels are not notified: each one logs a warning, and the cancel itself still succeeds.
+- **Files touched:**
+  - `lib/Models/notification_model.dart`
+  - `lib/services/supabase/database/repositories/notification_repository.dart`
+  - `lib/ui/pages/chat_sections.dart`
+  - `lib/providers/notification_provider.dart`
+  - `lib/ui/pages/notifications_page.dart`
+  - `lib/Data/local_notification_service.dart`
+  - `lib/ui/Notification/notification_tile.dart`
+  - `lib/ui/Notification/notification_snackbar.dart`
+  - `lib/ui/Notification/notification_overlay.dart`
+  - `docs/engineering/teams/messaging.md`
+  - `docs/engineering/reports/messaging.md`
+
+  Deleted: none (requested above).
+- **Verified:**
+  - `bash tool/team_verify.sh --team messaging` on the 9 Dart files:
+    ```
+    == 9 file(s) for messaging
+      ok    every file is messaging's
+      ok    9 Dart file(s) parse
+      ok    invisible characters: 9/9 files add none
+      FAIL  missing string getter `notificationOrderCancelledBody`, used at lib/ui/pages/chat_sections.dart:1053
+      FAIL  missing string getter `notificationOrderCancelledTitle`, used at lib/ui/pages/chat_sections.dart:1007
+      ok    strings: 43 uses checked against 1552 AppLocalizations members, 2 missing
+      ok    l10n: keys en 1564 -> 1568, ar 1608 -> 1612; Arabic characters 30451 -> 30620 (+169); parity en-only 11 -> 11, ar-only 55 -> 55
+      FAIL  UNOWNED: lib/Models/comment_model.dart
+      FAIL  UNOWNED: lib/Models/like_model.dart
+      FAIL  UNOWNED: lib/Models/top_rank.dart
+    FAIL
+    ```
+  - The two string FAILs are exactly the two getters requested above.
+  - The three owners FAILs are other batches' deletions (see Needs from the lead).
+  - The l10n deltas come from the lead's uncommitted edits to `app_localizations.dart`; messaging did not touch the file.
+  - One grep for `NotificationType.orderStatusUpdate`/`orderCancelled` case lines and `NotificationType.values` across every `.dart` file returned exactly the eight Dart files edited here. So no other file switches on or iterates the enum, and in each of the eight the two case lines are paired.
+  - `_resolveTarget` handles `/OrderDetail` plus the order id.
+  - `getStoreById` returns null for a non-UUID store id and rethrows on a database error, and `db_service.rpc` rethrows `PostgrestException`, so the 42501 catch sees the server's code.
+- **Not verified:**
+  - Nothing was run; type errors wait for the lead's analyze.
+  - The live refusal path on an unmigrated database, the store owner's banner, and the tap landing on `OrderDetail`, all signed in.
+  - `test/models/notification_model_test.dart` was left alone. It was already unrunnable: it imports `cloud_firestore` and asserts `createdAt` is a `Timestamp`, but `createdAt` is a `DateTime`.
+  - An order with an empty `reference` shows the stored English title ("Order  cancelled").

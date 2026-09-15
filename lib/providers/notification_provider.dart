@@ -591,7 +591,9 @@ final filteredNotificationsProvider =
           return filters.showNewOrders;
         case NotificationType.newMessage:
           return filters.showNewMessages;
+        // A cancel is a status change, so it shares that filter.
         case NotificationType.orderStatusUpdate:
+        case NotificationType.orderCancelled:
           return filters.showOrderStatusUpdates;
         case NotificationType.dailySummary:
           return filters.showDailySummaries;
@@ -1144,6 +1146,14 @@ class NotificationNavigationCoordinator {
         return const _NotificationRouteResolution.named(
           routeKey: 'orders:customer',
           namedRoute: 'UserOrders',
+        );
+      // Always the store owner's: the RPC only sends it to the owner of the
+      // order's store. `_resolveTarget` normally lands on `OrderDetail` first,
+      // through the stored `/OrderDetail` route and the order id.
+      case NotificationType.orderCancelled:
+        return const _NotificationRouteResolution.named(
+          routeKey: 'orders:store',
+          namedRoute: 'OrderPage',
         );
       case NotificationType.dailySummary:
       case NotificationType.general:

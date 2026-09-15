@@ -213,6 +213,7 @@ class _NotificationOverlayState extends ConsumerState<NotificationOverlay>
         iconData = Icons.message;
         break;
       case NotificationType.orderStatusUpdate:
+      case NotificationType.orderCancelled:
         iconData = Icons.update;
         break;
       case NotificationType.dailySummary:
@@ -248,6 +249,7 @@ class _NotificationOverlayState extends ConsumerState<NotificationOverlay>
       case NotificationType.newMessage:
         return Theme.of(context).colorScheme.primary;
       case NotificationType.orderStatusUpdate:
+      case NotificationType.orderCancelled:
         return Theme.of(context).colorScheme.tertiary;
       case NotificationType.dailySummary:
         return Theme.of(context).colorScheme.primary;
@@ -394,6 +396,7 @@ class NotificationOverlayService {
         iconData = Icons.message;
         break;
       case NotificationType.orderStatusUpdate:
+      case NotificationType.orderCancelled:
         iconData = Icons.update;
         break;
       case NotificationType.dailySummary:
@@ -429,6 +432,7 @@ class NotificationOverlayService {
       case NotificationType.newMessage:
         return const Color(0xFF2196F3); // Blue - theme-independent
       case NotificationType.orderStatusUpdate:
+      case NotificationType.orderCancelled:
         return const Color(0xFFFF9800); // Orange - theme-independent
       case NotificationType.dailySummary:
         return const Color(0xFF9C27B0); // Purple - theme-independent

@@ -209,6 +209,7 @@ class NotificationTile extends ConsumerWidget {
       case NotificationType.newMessage:
         return Colors.blue;
       case NotificationType.orderStatusUpdate:
+      case NotificationType.orderCancelled:
         return Colors.orange;
       case NotificationType.dailySummary:
         return Colors.deepPurple;
@@ -225,6 +226,7 @@ class NotificationTile extends ConsumerWidget {
       case NotificationType.newMessage:
         return Icons.chat_bubble_rounded;
       case NotificationType.orderStatusUpdate:
+      case NotificationType.orderCancelled:
         return Icons.local_shipping_rounded;
       case NotificationType.dailySummary:
         return Icons.insights_rounded;
@@ -321,6 +323,7 @@ class NotificationTileCompact extends ConsumerWidget {
       case NotificationType.newMessage:
         return Colors.blue;
       case NotificationType.orderStatusUpdate:
+      case NotificationType.orderCancelled:
         return Colors.orange;
       case NotificationType.dailySummary:
         return Colors.deepPurple;
@@ -337,6 +340,7 @@ class NotificationTileCompact extends ConsumerWidget {
       case NotificationType.newMessage:
         return Icons.chat_bubble_rounded;
       case NotificationType.orderStatusUpdate:
+      case NotificationType.orderCancelled:
         return Icons.local_shipping_rounded;
       case NotificationType.dailySummary:
         return Icons.insights_rounded;

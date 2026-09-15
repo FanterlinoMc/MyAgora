@@ -381,6 +381,7 @@ class LocalNotificationService {
     switch (type) {
       case NotificationType.newOrder:
       case NotificationType.orderStatusUpdate:
+      case NotificationType.orderCancelled:
         return const _NotificationChannel(
           id: 'order_notifications',
           name: 'Order Notifications',
