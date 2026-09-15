@@ -5,7 +5,6 @@ import 'dart:io';
 import 'package:myagoraz/Widgets/text_styles.dart';
 import 'package:cache_manager/cache_manager.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
@@ -15,6 +14,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 import '../l10n/app_localizations.dart';
 import '../services/supabase/supabase_client.dart';
 import 'app_logger.dart';
+import 'image_resize.dart';
 
 class MediaUploader extends StatefulWidget {
   final dynamic updateUpload;
@@ -46,6 +46,13 @@ class MediaUploader extends StatefulWidget {
   final String? selectedLabel;
   final String? removeTooltip;
 
+  /// Longest edge, in pixels, a picked photo is scaled down to before it is
+  /// cached for upload (`image_resize_rules.dart`). Smaller photos are left
+  /// as they are and nothing is upscaled; videos and GIFs are never touched.
+  /// The default suits store covers, product and post photos; a logo or
+  /// avatar host would pass [kUploadMaxEdgeLogo].
+  final int maxImageEdge;
+
   const MediaUploader({
     super.key,
     required this.storageFolder,
@@ -60,6 +67,7 @@ class MediaUploader extends StatefulWidget {
     this.changeLabel,
     this.selectedLabel,
     this.removeTooltip,
+    this.maxImageEdge = kUploadMaxEdge,
   });
 
   @override
@@ -304,13 +312,23 @@ class _MediaUploaderState extends State<MediaUploader> {
         return;
       }
 
+      // Scale a camera-size photo down before it is cached, so the upload
+      // and every later decode of it are small. Null keeps the original.
+      final resized = await _resizeForWebUpload(imageBytes, fileName);
+      if (!mounted) return;
+      final uploadBytes = resized?.bytes ?? imageBytes;
+      // The name follows the bytes: an opaque PNG written as JPEG becomes
+      // `.jpg`, because storage derives the content type from the extension.
+      // Every host takes the name from `onMediaSelected`, not from the file.
+      final uploadName = resized?.fileName ?? fileName;
+
       // Store in memory for web
-      final cacheKey = 'mem_media_$fileName';
-      MediaUploaderHelper.storeWebMedia(cacheKey, imageBytes);
+      final cacheKey = 'mem_media_$uploadName';
+      MediaUploaderHelper.storeWebMedia(cacheKey, uploadBytes);
 
       setState(() {
         _selectedMediaPath = cacheKey;
-        _selectedFileName = fileName;
+        _selectedFileName = uploadName;
         _isVideo = false;
         _isProcessing = false;
         _currentOperation = '';
@@ -318,7 +336,7 @@ class _MediaUploaderState extends State<MediaUploader> {
       });
 
       // Notify parent about selected media
-      widget.onMediaSelected(cacheKey, fileName, false);
+      widget.onMediaSelected(cacheKey, uploadName, false);
 
       _showSuccess(_l10n?.mediaUploaderImageSelected ?? 'Image added.');
       // No upload here
@@ -330,9 +348,39 @@ class _MediaUploaderState extends State<MediaUploader> {
     }
   }
 
+  /// The browser resize, made safe: any failure or a stall past 20 seconds
+  /// is logged and answers null, and the caller keeps the original bytes. A
+  /// resize never costs the reader their photo.
+  Future<ResizedUploadImage?> _resizeForWebUpload(
+      Uint8List bytes, String fileName) async {
+    try {
+      final resized = await resizeImageForUpload(
+        bytes,
+        fileName,
+        maxEdge: widget.maxImageEdge,
+      ).timeout(const Duration(seconds: 20));
+      if (resized != null) {
+        AppLogger.debug('MediaUploader: resized $fileName from '
+            '${bytes.length} B to ${resized.width}x${resized.height}, '
+            '${resized.bytes.length} B (${resized.fileName})');
+      }
+      return resized;
+    } catch (e, stackTrace) {
+      AppLogger.warning(
+          'MediaUploader: resizing $fileName failed; uploading the original',
+          e,
+          stackTrace);
+      return null;
+    }
+  }
+
   Future<void> _processMobileImage(String imagePath, String fileName) async {
     try {
-      final croppedFile = await _cropImage(imagePath);
+      // The cropper re-encodes, so the name's extension must match what it
+      // writes: PNG stays PNG, anything else comes out as JPEG.
+      final cropFormat = nativeCropFormat(fileName);
+      final uploadName = uploadFileNameFor(fileName, cropFormat);
+      final croppedFile = await _cropImage(imagePath, cropFormat);
       if (croppedFile == null) {
         _showError(_l10n?.mediaUploaderCropCancelled ??
             'Cropping cancelled. No image was added.');
@@ -352,12 +400,12 @@ class _MediaUploaderState extends State<MediaUploader> {
       } else {
         cacheDir = await getTemporaryDirectory();
       }
-      final cachedPath = '${cacheDir.path}/$fileName';
+      final cachedPath = '${cacheDir.path}/$uploadName';
       await File(croppedFile.path).copy(cachedPath);
 
       setState(() {
         _selectedMediaPath = cachedPath;
-        _selectedFileName = fileName;
+        _selectedFileName = uploadName;
         _isVideo = false;
         _isProcessing = false;
         _currentOperation = '';
@@ -365,7 +413,7 @@ class _MediaUploaderState extends State<MediaUploader> {
       });
 
       // Notify parent about selected media
-      widget.onMediaSelected(cachedPath, fileName, false);
+      widget.onMediaSelected(cachedPath, uploadName, false);
 
       _showSuccess(_l10n?.mediaUploaderImageSelected ?? 'Image added.');
       // No upload here
@@ -377,7 +425,13 @@ class _MediaUploaderState extends State<MediaUploader> {
     }
   }
 
-  Future<CroppedFile?> _cropImage(String sourcePath) async {
+  /// Crops, and resizes in the same native pass: `maxWidth`/`maxHeight` reach
+  /// uCrop's `withMaxResultSize` on Android (image_cropper 8.1.0,
+  /// `ImageCropperDelegate.java`), which scales down only, keeps the aspect
+  /// ratio, and decodes with the EXIF orientation applied. The platform codec
+  /// does the work, so no Dart decode of a 12 MP photo runs.
+  Future<CroppedFile?> _cropImage(
+      String sourcePath, UploadImageFormat format) async {
     // Check for web compatibility. Unreachable: this method is called only
     // from _processMobileImage, which runs only when `kIsWeb` is false.
     if (kIsWeb) {
@@ -388,8 +442,14 @@ class _MediaUploaderState extends State<MediaUploader> {
 
     return await ImageCropper().cropImage(
       sourcePath: sourcePath,
-      compressFormat: ImageCompressFormat.jpg,
-      compressQuality: 80,
+      maxWidth: widget.maxImageEdge,
+      maxHeight: widget.maxImageEdge,
+      // PNG output keeps transparency; it was written as JPEG before, which
+      // turned transparent pixels black under a `.png` name.
+      compressFormat: format == UploadImageFormat.png
+          ? ImageCompressFormat.png
+          : ImageCompressFormat.jpg,
+      compressQuality: kUploadJpegQualityPercent,
       uiSettings: [
         AndroidUiSettings(
           toolbarTitle: _l10n?.mediaUploaderCropTitle ?? 'Crop image',
@@ -446,69 +506,6 @@ class _MediaUploaderState extends State<MediaUploader> {
     });
     widget.onCleared?.call();
   }
-
-  /// More aggressive cleanup when quota is exceeded
-  Future<void> _aggressiveCleanup() async {
-    try {
-      // Since we can't get all keys, we'll try to clear common cache patterns
-      final commonCacheKeys = [
-        'media_',
-        'flutter.media_',
-        'cached_image_',
-        'temp_media_',
-        'image_cache_',
-      ];
-
-      // Try to clear cache entries by overwriting with empty strings
-      for (final prefix in commonCacheKeys) {
-        for (int i = 0; i < 20; i++) {
-          final key =
-              '$prefix${DateTime.now().millisecondsSinceEpoch - (i * 1800000)}_cleared';
-          try {
-            await WriteCache.setString(key: key, value: '');
-          } catch (e) {
-            // Ignore errors
-          }
-        }
-      }
-
-      // Also try to clear some specific patterns that might exist
-      for (int i = 0; i < 50; i++) {
-        final timestamp = DateTime.now().millisecondsSinceEpoch - (i * 3600000);
-        final keys = [
-          'media_${timestamp}_',
-          'flutter.media_${timestamp}_',
-          'cached_${timestamp}_',
-        ];
-
-        for (final key in keys) {
-          try {
-            await WriteCache.setString(key: key, value: '');
-          } catch (e) {
-            // Ignore errors
-          }
-        }
-      }
-    } catch (e) {
-      debugPrint('Error during aggressive cleanup: $e');
-    }
-  }
-
-  /// Extract timestamp from cache key for sorting
-  int _extractTimestampFromKey(String key) {
-    try {
-      // Extract timestamp from key like 'media_1760534477760_filename.jpg'
-      final parts = key.split('_');
-      if (parts.length >= 2) {
-        return int.tryParse(parts[1]) ?? 0;
-      }
-      return 0;
-    } catch (e) {
-      return 0;
-    }
-  }
-
-  // Removed unused _uploadSelectedMedia method
 
   @override
   Widget build(BuildContext context) {
@@ -676,46 +673,9 @@ class _MediaUploaderState extends State<MediaUploader> {
       ],
     );
   }
-
-  Future<void> _pickAndCacheVideo() async {
-    try {
-      // Allow video picking on web and mobile. On web we need the bytes.
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.video,
-        withData: kIsWeb ? true : false,
-      );
-
-      if (result == null) return;
-
-      final file = result.files.first;
-      final fileSize = file.size / (1024 * 1024); // Convert to MB
-
-      // Allow larger files for videos (up to 100MB)
-      if (fileSize > 100) {
-        _showError('Video file size must be less than 100MB');
-        return;
-      }
-
-      setState(() {
-        _isProcessing = true;
-        _errorMessage = null;
-        _currentOperation = 'Processing video...';
-      });
-
-      final fileName = '${DateTime.now().millisecondsSinceEpoch}_${file.name}';
-
-      if (kIsWeb) {
-        await _processWebVideo(file.bytes!, fileName);
-      } else {
-        await _processMobileVideo(file.path!, fileName);
-      }
-    } catch (e) {
-      _showError('Error processing video: $e');
-    }
-  }
 }
 
-// Extension class to handle Firebase Storage uploads
+/// Web picks held in memory, and the Supabase upload and delete calls.
 class MediaUploaderHelper {
   // In-memory cache for web to handle large files and avoid localStorage limits
   static final Map<String, Uint8List> _webMemoryCache = {};
@@ -737,66 +697,6 @@ class MediaUploaderHelper {
 
   static void removeWebMedia(String key) {
     _webMemoryCache.remove(key);
-  }
-
-  static Future<String> uploadToFirebaseStorage({
-    required String localPath,
-    required String fileName,
-    required String storageFolder,
-    required bool isVideo,
-    Function(double)? onProgress,
-  }) async {
-    try {
-      UploadTask task;
-
-      if (kIsWeb) {
-        // For web, check memory cache first, then fall back to ReadCache
-        Uint8List? bytes = getWebMedia(localPath);
-
-        if (bytes == null) {
-          // Fallback to legacy base64 localStorage for backward compatibility
-          final base64String = await ReadCache.getString(key: localPath);
-          if (base64String == null) {
-            throw Exception('Cached media not found');
-          }
-          bytes = base64Decode(base64String);
-        }
-        task = FirebaseStorage.instance
-            .ref()
-            .child('$storageFolder/$fileName')
-            .putData(bytes);
-      } else {
-        // For mobile, upload from file
-        final file = File(localPath);
-        if (!await file.exists()) {
-          throw Exception('Local media file not found');
-        }
-        task = FirebaseStorage.instance
-            .ref()
-            .child('$storageFolder/$fileName')
-            .putFile(file);
-      }
-
-      // Listen to upload progress
-      task.snapshotEvents.listen(
-        (snapshot) {
-          final progress =
-              (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-          onProgress?.call(progress);
-        },
-        onError: (error) {
-          throw Exception('Upload failed: $error');
-        },
-      );
-
-      // Wait for upload to complete
-      final snapshot = await task;
-      final downloadUrl = await snapshot.ref.getDownloadURL();
-
-      return downloadUrl;
-    } catch (e) {
-      throw Exception('Upload failed: $e');
-    }
   }
 
   static Future<String> uploadToSupabaseStorage({

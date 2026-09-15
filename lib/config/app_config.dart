@@ -26,16 +26,10 @@ class AppConfig {
   // Feature Flags
   static bool get enableLogging => !isProduction;
   static bool get enableDebugBanner => isDevelopment;
-  // Enables the in-app SupabaseTopRanksWriter (development/testing only).
-  // Deliberately false in production: every client running this would be a
-  // competing writer to the shared `top_ranks` table. main.dart also skips it
-  // on web entirely.
-  //
-  // KNOWN GAP: because of the above, nothing writes ranking scores in a
-  // production build — the ranking is only refreshed by developer devices.
-  // The fix is a scheduled server-side job (Supabase edge/cron function) that
-  // owns ranking writes; this flag should stay dev-only regardless.
-  static bool get enableTopRanksWriter => isDevelopment;
+  // Ranking scores are written only by the server: pg_cron job
+  // `refresh_top_ranks`, every 15 minutes (CLAUDE.md, The ranking). The
+  // client writer and its `enableTopRanksWriter` switch were removed on
+  // 2026-09-15.
 
   // Show lightweight ranking debug labels in the UI (storeId, score, updatedAt)
   static bool get enableRankingDebugLabels => isDevelopment;
@@ -52,13 +46,13 @@ class AppConfig {
   // `get_monthly_movers` query runs. The code is kept intact behind the switch.
   //
   // Do not turn this on until ALL of these are true:
-  //   1. The production ranking writer is running (server-side
-  //      `refresh_top_ranks` on a schedule — `enableTopRanksWriter` is dev-only).
-  //   2. At least one full calendar month of ranking snapshots has been saved.
-  //      NOTE: `capture_monthly_ranking_snapshot()` is currently fired only by
-  //      `monthlyMoversProvider`, which this switch stops watching — so with
-  //      it off, nothing captures snapshots from the app. Capture must be
-  //      scheduled server-side first, or turning this on will show nothing.
+  //   1. The server ranking writer is alive: pg_cron job `refresh_top_ranks`
+  //      (every 15 minutes) is still stamping `top_ranks.updated_at`.
+  //   2. At least one full calendar month of ranking snapshots has been saved
+  //      by the daily pg_cron job `capture_monthly_ranking_snapshot`. Confirm
+  //      the job exists in `cron.job` first (CLAUDE.md, The ranking). The app
+  //      captures nothing while this switch is off: `monthlyMoversProvider`
+  //      is never watched.
   //   3. Every category that shows movement has at least five ranked stores.
   static bool get showMonthlyRankMovement => false;
 

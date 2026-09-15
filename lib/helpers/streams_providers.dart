@@ -638,31 +638,6 @@ final getProductDetail =
 // These provide minimal, safe defaults while full Supabase implementations are added.
 // ============================================================================
 
-// Simple posts provider (used by feed pages)
-final getPosts =
-    FutureProvider.autoDispose<List<ShoppingFeedModel>>((ref) async {
-  final eventBus = ref.watch(eventBusProvider);
-  final sub = eventBus.stream.listen((event) {
-    if (event is ProductCreatedEvent ||
-        event is ProductDeletedEvent ||
-        event is StoreCreatedEvent ||
-        event is PostCreatedEvent ||
-        event is PostUpdatedEvent ||
-        (event is GenericTableChangeEvent &&
-            (event.tableName == 'posts' || event.tableName == 'products'))) {
-      ref.invalidateSelf();
-    }
-  });
-  ref.onDispose(() => sub.cancel());
-
-  try {
-    final feedRepo = ref.watch(shoppingFeedRepositoryProvider);
-    return await feedRepo.getFeedPosts();
-  } catch (e) {
-    return [];
-  }
-});
-
 /// A named store's posts, keyed rather than resolved.
 ///
 /// [getUserPost] below answers "the posts of whichever store the profile

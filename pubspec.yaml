@@ -85,7 +85,6 @@ dependencies:
   video_compress: ^3.1.4
   path_provider: ^2.1.2
   video_player: ^2.8.3
-  chewie: ^1.7.5
 
   #flutter_meedu_videoplayer: ^4.2.24
   #video_player_web_hls: ^1.0.0+3z
