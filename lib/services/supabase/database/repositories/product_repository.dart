@@ -195,8 +195,12 @@ class ProductRepository {
       final results = await request.limit(50);
       return (results as List).map((m) => ProductModel.fromMap(m)).toList();
     } catch (e) {
+      // Same reasoning as `getDiscoveryProducts`: an unmigrated database
+      // (missing table) still reads as "no results", but a real failure must
+      // not, or a search failure is indistinguishable from an empty one.
+      if (_isPgrst205(e)) return [];
       AppLogger.error('Failed to search products: $e');
-      return [];
+      rethrow;
     }
   }
 

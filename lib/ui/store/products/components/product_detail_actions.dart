@@ -145,6 +145,9 @@ Future<void> addProductToCart(
   final l10n = AppLocalizations.of(context)!;
   final messenger = ScaffoldMessenger.of(context);
   final router = GoRouter.of(context);
+  // Captured now, not after the await: a disposed `WidgetRef` throws, but the
+  // container outlives this widget as long as the app's `ProviderScope` does.
+  final container = ProviderScope.containerOf(context, listen: false);
 
   final user = _currentUser(ref);
   if (user == null) {
@@ -198,6 +201,17 @@ Future<void> addProductToCart(
         // A cart holding another store's goods is resolved in the cart.
         action: code == 'mixed_store_cart' ? toCart() : null,
       );
+      if (code == 'out_of_stock' || code == 'product_missing') {
+        // The stock this page is showing is now stale. Invalidating the
+        // whole family, not one `ProductDetailParams` member, because this
+        // action does not know whether the page it was called from is
+        // watching `storeId: product.storeId` or `storeId: null` —
+        // `productLocation` drops an empty store id, and the legacy
+        // `/DetailPage` route can arrive with none at all. Re-fetching turns
+        // the dock's own label into "Out of stock" without sending the
+        // shopper back to reload the page.
+        container.invalidate(getProductDetailById);
+      }
       return;
     }
 

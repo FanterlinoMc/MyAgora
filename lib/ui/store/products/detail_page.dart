@@ -88,9 +88,10 @@ class DetailPage extends ConsumerWidget {
     final params = ProductDetailParams(productId: id, storeId: storeId);
     final productDetail = ref.watch(getProductDetailById(params));
 
-    // `getProductDetailById` currently turns a failed fetch into an empty
-    // list, so "not available" can also mean "could not load". Both states
-    // offer Retry, and the error branch says the load failed.
+    // Contract with platform: `getProductDetailById` surfaces a failed fetch
+    // as an `AsyncError` and keeps `[]` only for a genuinely missing row, so
+    // the two `_MissingState`s below are not the same message — `failed`
+    // picks between them. Both offer Retry.
     void retry() => ref.invalidate(getProductDetailById(params));
 
     return Scaffold(

@@ -87,8 +87,12 @@ class ProfileView extends ConsumerWidget {
     Widget resolved(Widget Function(StoreModel store) builder) {
       return storeAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
+        // The lookup itself failed — a network error, not a missing row. Said
+        // as a load failure, not "this store is not available", or a signal
+        // worth fixing reads as a store that was taken down.
         error: (_, __) => _ProfileMessage(
           showBackButton: showBackButton,
+          failed: true,
           onRetry: () => ref.invalidate(resolvedProfileStoreProvider),
         ),
         data: (store) => store == null
@@ -275,9 +279,15 @@ class _ProfileMessage extends ConsumerWidget {
   /// page with no way out but the browser. False on the owner's tab.
   final bool showBackButton;
 
+  /// The lookup failed, rather than genuinely finding no store behind the id.
+  /// A failed fetch must not claim the store "is not available" — that reads
+  /// as taken down, when a retry might well succeed.
+  final bool failed;
+
   const _ProfileMessage({
     required this.onRetry,
     required this.showBackButton,
+    this.failed = false,
   });
 
   @override
@@ -292,26 +302,31 @@ class _ProfileMessage extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Icon(
-              Icons.storefront_outlined,
+              failed ? Icons.cloud_off_rounded : Icons.storefront_outlined,
               size: 44,
               color: theme.colorScheme.onSurface.withOpacity(0.35),
             ),
             const SizedBox(height: AgoraTokens.s16),
             Text(
-              l10n.storeProfileMissingTitle,
+              failed ? l10n.somethingWentWrong : l10n.storeProfileMissingTitle,
               textAlign: TextAlign.center,
               style: ref
                   .localizedStyle(AgoraTokens.title17)
                   .copyWith(color: theme.colorScheme.onSurface),
             ),
-            const SizedBox(height: 6),
-            Text(
-              l10n.storeProfileMissingBody,
-              textAlign: TextAlign.center,
-              style: ref.localizedStyle(AgoraTokens.body135).copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-            ),
+            // A failed lookup says so and stops there, exactly as `_MissingState`
+            // does on the product page: no second sentence is true yet, since
+            // a retry might still find the store.
+            if (!failed) ...<Widget>[
+              const SizedBox(height: 6),
+              Text(
+                l10n.storeProfileMissingBody,
+                textAlign: TextAlign.center,
+                style: ref.localizedStyle(AgoraTokens.body135).copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+              ),
+            ],
             const SizedBox(height: AgoraTokens.s18),
             SizedBox(
               height: AgoraTokens.primaryButtonMin,

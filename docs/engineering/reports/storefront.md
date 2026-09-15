@@ -145,3 +145,60 @@ Append-only. The newest entry goes at the bottom.
   - Runtime behaviour of any tap.
   - The signed-in add, and the sign-in round trip back to the product.
   - Type checking: analyze was not run. The new `show User` import from `supabase_flutter` and the `ValueListenableBuilder` wrappers are unchecked beyond parsing.
+
+## 2026-09-15 - Load failures stop reading as "not available" / "No products found" (second pass)
+- **Built:** none (fixes only)
+- **Fixed:**
+  1. **A store that failed to load looked identical to a store that does not exist.** `ProfileView`'s `_ProfileMessage` (used by both 2b and 4b, since both compositions share `resolved()`) always showed `storeProfileMissingTitle/Body`. It now takes a `failed` flag: the `resolvedProfileStoreProvider` error branch passes `failed: true` and gets `somethingWentWrong` with no body (a second sentence claiming the store is unavailable would not yet be true); the genuinely-null-data branch is unchanged. Both keep Retry (invalidates `resolvedProfileStoreProvider`) and, when `showBackButton`, Back — unaffected, since that gate already existed and already covered a cold `/p/` link.
+  2. **A failed product grid said "No products found."** `StoreProductsSliver` (2b) and `StoreDesktopProductsSliver` (4b) both called `EmptyStates.noProducts` on `storeProfileProductsProvider`'s error branch — the "ready to start selling" empty-catalogue copy, on a fetch that never returned. Both now call `EmptyStates.genericEmpty` with `somethingWentWrong` / `productsLoadFailedBody` and Retry, invalidating the same `getProductsFamily((storeId, productType: ''))` the grid watches, so Retry re-runs the exact query that failed.
+  3. **Product detail (1d/4a): confirmed already correct**, not changed. `_MissingState(failed: true)` (built 2026-09-15) is reachable from `getProductDetailById`'s `AsyncError` branch on both the phone and the centred desktop composition, shows `somethingWentWrong` with Retry and no "removed" body, and the genuinely-empty-result branch keeps `productMissingTitle/Body`. Reworded a comment at `detail_page.dart` that described the old swallow-to-`[]` behaviour instead of this contract.
+  4. **`ProductRepository.searchProducts` swallowed every error into `[]`**, same class of bug as `getDiscoveryProducts` before its 2026-09-14 fix. It now rethrows (PGRST205, an unmigrated database, still returns `[]`), matching `getDiscoveryProducts`. Checked all three callers first (`getProductSuggtion`, `getProductDetail`, `getRandomProduct`, all in platform's `streams_providers.dart`): each already wraps the call in its own try/catch that returns an empty result, so this is a repository-contract fix with no caller change needed and no observable behaviour change today — none of them is a Search surface (Search runs on `getDiscoveryProducts`, already fixed). Recorded as fixed rather than as restoring a real user-facing signal.
+  5. **After an `out_of_stock` or `product_missing` cart refusal, the dock still offered Add to cart** for stock the server had just refused. `addProductToCart` now invalidates the `getProductDetailById` **family** (not one `ProductDetailParams` member) on those two codes: the action doesn't know whether the page that called it is watching `storeId: product.storeId` or `storeId: null` (`productLocation` drops an empty store id, and the legacy `/DetailPage` route can carry none at all), so invalidating a specific member could invalidate one nobody is watching. The container is captured before the first `await`, same reasoning as why `cartRepo`/`directCheckout`/`cartCheckout` already were: a disposed `WidgetRef` throws, but the `ProviderContainer` outlives the widget.
+- **Checked and correct, not changed:** `storeProfileProductsProvider`'s `whenData` passes an `AsyncError` through unchanged, so both grids' new error branches are genuinely reachable once `getProductsFamily` rethrows. `product_detail_desktop.dart`'s `_MoreFromStore` reads the same provider with `.valueOrNull` and renders `SizedBox.shrink()` on `null`, so a failed fetch there quietly hides the rail rather than showing a wrong message — no fix needed, but it also means a shopper gets no sign that "more from this store" failed to load, left as a planned item below.
+- **Planned:**
+  - `risk`: `_MoreFromStore` (product_detail_desktop.dart) drops silently on a failed `storeProfileProductsProvider` fetch instead of a load-failed row. Low priority: it is a secondary rail, not the primary content.
+  - `risk`: `searchStores` and `getStoresInBounds` still swallow errors into `[]` (store_repository.dart:309-312, :345-348), carried over from the 2026-09-13 baseline.
+  - `bug`: disable both product actions when the store row the page already loaded is inactive, instead of letting the RPC refuse the tap (carried over from 2026-09-15).
+- **Needs from the lead:**
+  - String (used in `lib/ui/pages/StoerViews/components/store_products_grid.dart:63` and `lib/ui/pages/StoerViews/web/store_profile_desktop_catalogue.dart:507`):
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `productsLoadFailedBody` | get | These products could not be loaded. | تعذّر تحميل هذه المنتجات. | `store_products_grid.dart:63`, `store_profile_desktop_catalogue.dart:507` |
+  - No routes, tokens or shell changes are needed.
+- **Needs from other teams:**
+  - `platform` -> `lib/helpers/streams_providers.dart:620-628` `getProductDetail`: still swallows `searchProducts`'s (now thrown) error into `[]`. For information only: `detail_page.dart` stopped calling it as a fallback on 2026-09-14, but merchant's `edit_product.dart:374` and our own dead `stores.dart:186` and legacy `product_row.dart:274` still invalidate/refresh it.
+  - `platform` -> confirmed no action needed: the contract items for `getProductDetailById`, `getProductsFamily` and `resolvedProfileStoreProvider` are exactly what this pass built against. If platform's rollout lands after this, our error branches were already reachable in the current code (verified `whenData` and `.when` pass `AsyncError` through), so no re-check should be needed on our side — flagging in case platform's implementation shapes the error differently than a plain rethrow.
+- **Needs from the CTO:** none
+- **Files touched:**
+  - `lib/services/supabase/database/repositories/product_repository.dart`
+  - `lib/ui/pages/StoerViews/profile_view.dart`
+  - `lib/ui/pages/StoerViews/components/store_products_grid.dart`
+  - `lib/ui/pages/StoerViews/web/store_profile_desktop_catalogue.dart`
+  - `lib/ui/store/products/components/product_detail_actions.dart`
+  - `lib/ui/store/products/detail_page.dart`
+  - `docs/engineering/teams/storefront.md`
+  - `docs/engineering/reports/storefront.md`
+- **Verified:**
+  - `bash tool/team_verify.sh --team storefront <the 6 Dart files + the map>`:
+    ```
+    == 7 file(s) for storefront
+    == lane     ok    every file is storefront's
+    == parse    ok    6 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 7/7 files add none
+      FAIL  missing string getter `productsLoadFailedBody`, used at lib/ui/pages/StoerViews/components/store_products_grid.dart:63, lib/ui/pages/StoerViews/web/store_profile_desktop_catalogue.dart:507
+      ok    strings: 40 uses checked against 1515 AppLocalizations members, 1 missing
+      ok    l10n: keys en 1529 -> 1531, ar 1573 -> 1575; Arabic characters 29217 -> 29266 (+49); parity en-only 11 -> 11, ar-only 55 -> 55
+    == owners   ok    468  total
+    ```
+    The one FAIL is exactly the requested string above.
+  - Confirmed `ProviderContainer.invalidate(Family)` invalidates every currently-instantiated member of that family (`riverpod-2.6.1/lib/src/framework/container.dart:289-306`; `pubspec.yaml` pins `flutter_riverpod: ^2.6.1`), so `container.invalidate(getProductDetailById)` is a valid call and reaches whichever `ProductDetailParams` the page is actually watching regardless of its `storeId`.
+  - Grepped every caller of `searchProducts(` in `lib/`: three, all in platform's `streams_providers.dart`, all already catching generically into an empty result.
+  - Confirmed `_MoreFromStore` (`product_detail_desktop.dart:663-664`) reads `storeProfileProductsProvider` with `.valueOrNull` and short-circuits on `null`, so it neither breaks nor gains a message from this change.
+  - Existing strings reused: `somethingWentWrong` (519/2476/4397 in the previous pass's line numbers, re-read this pass), `retry`, `back`, `storeProfileMissingTitle/Body`, `productMissingTitle/Body` all have an `en` entry, an `ar` entry and a getter.
+- **Not verified:**
+  - Rendering: icon choice (`Icons.cloud_off_rounded`), spacing when `_ProfileMessage`'s body line is omitted, and the two grids' `genericEmpty` layout against 2b's 122-tall tiles and 4b's 168-tall tiles.
+  - Runtime behaviour: no query was actually forced to fail, no cart refusal was actually triggered.
+  - Whether platform's in-parallel change to the four contract providers shapes its `AsyncError` in a way our `.when`/`.valueOrNull` handling doesn't expect.
+  - Analyze was not run.

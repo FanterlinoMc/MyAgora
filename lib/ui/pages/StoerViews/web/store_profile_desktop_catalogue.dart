@@ -495,16 +495,24 @@ class StoreDesktopProductsSliver extends ConsumerWidget {
         hasScrollBody: false,
         child: Center(child: CircularProgressIndicator()),
       ),
-      error: (_, __) => SliverFillRemaining(
-        hasScrollBody: false,
-        child: EmptyStates.noProducts(
-          context,
-          false,
-          onRetry: () => ref.invalidate(
-            getProductsFamily((storeId: storeId, productType: '')),
+      // Same reasoning as 2b's grid: a failed fetch is not a store with an
+      // empty catalogue.
+      error: (_, __) {
+        final l10n = AppLocalizations.of(context)!;
+        return SliverFillRemaining(
+          hasScrollBody: false,
+          child: EmptyStates.genericEmpty(
+            context,
+            title: l10n.somethingWentWrong,
+            message: l10n.productsLoadFailedBody,
+            icon: Icons.cloud_off_rounded,
+            actionLabel: l10n.retry,
+            onAction: () => ref.invalidate(
+              getProductsFamily((storeId: storeId, productType: '')),
+            ),
           ),
-        ),
-      ),
+        );
+      },
       data: (products) {
         if (products.isEmpty) {
           return SliverFillRemaining(
