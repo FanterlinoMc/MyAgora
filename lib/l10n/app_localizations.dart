@@ -979,6 +979,30 @@ class AppLocalizations {
           'Edit store',
       'youEditPersonalAction':
           'Edit personal details',
+      'checkoutAreaLabel':
+          'Area',
+      'checkoutAreaRequired':
+          'Please enter the area',
+      'storeDescriptionLabel':
+          'Description',
+      'storeDescriptionHint':
+          'What you sell, and what makes your store worth a visit',
+      'storeDescriptionTooLong':
+          'Keep the description to 300 characters or fewer.',
+      'storeEditSave':
+          'Save changes',
+      'postEditCaption':
+          'Edit caption',
+      'postDeleteConfirmBody':
+          'This removes the post and its photo or video from your store and the feed. It can\'t be undone.',
+      'postDeleted':
+          'Post deleted',
+      'postDeleteFailed':
+          'Couldn\'t delete the post. Try again.',
+      'postCaptionSaved':
+          'Caption saved',
+      'postCaptionSaveFailed':
+          'Couldn\'t save the caption. Try again.',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -2462,6 +2486,30 @@ class AppLocalizations {
           'تعديل المتجر',
       'youEditPersonalAction':
           'تعديل البيانات الشخصية',
+      'checkoutAreaLabel':
+          'المنطقة',
+      'checkoutAreaRequired':
+          'يرجى إدخال المنطقة',
+      'storeDescriptionLabel':
+          'الوصف',
+      'storeDescriptionHint':
+          'ما الذي تبيعه، وما الذي يجعل متجرك يستحق الزيارة',
+      'storeDescriptionTooLong':
+          'اجعل الوصف في حدود 300 حرف أو أقل.',
+      'storeEditSave':
+          'حفظ التغييرات',
+      'postEditCaption':
+          'تعديل الوصف',
+      'postDeleteConfirmBody':
+          'سيُحذف المنشور وصورته أو الفيديو الخاص به من متجرك ومن الموجز. لا يمكن التراجع عن ذلك.',
+      'postDeleted':
+          'تم حذف المنشور',
+      'postDeleteFailed':
+          'تعذّر حذف المنشور. حاول مرة أخرى.',
+      'postCaptionSaved':
+          'تم حفظ الوصف',
+      'postCaptionSaveFailed':
+          'تعذّر حفظ الوصف. حاول مرة أخرى.',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -4971,6 +5019,18 @@ class AppLocalizations {
   String get youOpenStoreConfirmBody => _translate('youOpenStoreConfirmBody');
   String get youEditStoreAction => _translate('youEditStoreAction');
   String get youEditPersonalAction => _translate('youEditPersonalAction');
+  String get checkoutAreaLabel => _translate('checkoutAreaLabel');
+  String get checkoutAreaRequired => _translate('checkoutAreaRequired');
+  String get storeDescriptionLabel => _translate('storeDescriptionLabel');
+  String get storeDescriptionHint => _translate('storeDescriptionHint');
+  String get storeDescriptionTooLong => _translate('storeDescriptionTooLong');
+  String get storeEditSave => _translate('storeEditSave');
+  String get postEditCaption => _translate('postEditCaption');
+  String get postDeleteConfirmBody => _translate('postDeleteConfirmBody');
+  String get postDeleted => _translate('postDeleted');
+  String get postDeleteFailed => _translate('postDeleteFailed');
+  String get postCaptionSaved => _translate('postCaptionSaved');
+  String get postCaptionSaveFailed => _translate('postCaptionSaveFailed');
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');
