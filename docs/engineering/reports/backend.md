@@ -314,3 +314,101 @@ Append-only. Newest entry at the bottom.
   - The opening-hours validator's accept and reject cases were reasoned, not run.
   - That a CHECK needs EXECUTE for the writing role (why PUBLIC keeps it) rests on Postgres semantics, not a probe.
   - No signed-in checkout or cancel was made.
+
+## 2026-09-17 — Derived counters guarded against client writes; storage uploads scoped to the caller's own folders (SQL only)
+- **Built:** none (security fix pass)
+- **Fixed:** two holes from STATUS §3. Both migrations are written and parsed, **not applied**.
+  1. **A post author could set `likes_count`, and more like it.** Write policies with no column list let a client PATCH counters that triggers derive. `supabase/migrations/20260917_guard_derived_counts.sql` adds a BEFORE INSERT OR UPDATE row trigger on three tables. It never raises: when the caller's role is `anon` or `authenticated`, the guarded columns are forced to empty on insert and kept at their old values on update.
+     - **How a trusted write is told apart:** by `current_user`. PostgREST and the Storage API run every client request as `anon`/`authenticated`. Every legitimate writer runs inside a SECURITY DEFINER function owned by postgres, and `current_user` there is the owner, for the triggers its statements fire too. The guards are SECURITY INVOKER so they see that role. `service_role`, cron and the SQL editor pass.
+     - **Rejected:** `pg_trigger_depth() > 1`, because it trusts every nested trigger and adds nothing (a sync function without SECURITY DEFINER is already refused by RLS). Also rejected: a transaction-local flag, which would mean restating every writer.
+     - The opening check aborts unless `sync_post_likes_count`, `sync_review_helpful_count` and `update_store_stats` are SECURITY DEFINER and not owned by a client role. Their earlier `ALTER OWNER` ran in a handler that only raised a NOTICE, so this is checked rather than assumed.
+     - **Live ranking unaffected:** `reviews_live_ranking_update` reads transition tables after the BEFORE triggers ran. A client PATCH of `likes_count` leaves old = new, so nothing is rescored. `sync_review_helpful_count` passes the guard, so a Helpful vote still rescores.
+     - **Trigger order:** `reviews_guard_derived_columns` sorts before `reviews_reject_self` and `reviews_set_verified`, so `reviews_set_verified` still recomputes `is_verified` when a PATCH names `store_id`/`user_id`. A block after the triggers reports any BEFORE ROW trigger that sorts ahead of the guard.
+     - **Repair (section 3):** runs as postgres and touches only rows that differ. It sets `posts.likes_count` = likes, `reviews.likes_count` = Helpful reactions, and `stores.rating/review_count` with `update_store_stats`'s own expressions. It clears `is_verified = true` only where no delivered order exists; it never grants a badge.
+  2. **A signed-in user could create files in another store's folder.** `supabase/migrations/20260917_scope_store_folders.sql` drops `Authenticated Upload` (init:666) and `Allow authenticated users to upload posts` (20260317_create_posts_bucket.sql:11) by name, and adds four INSERT policies `TO authenticated`: `profile_images_insert_own`, `store_images_insert_store_owner`, `post_media_insert_store_owner` and `product_images_insert_store_owner`. `review-images` and any other bucket get no client INSERT. A closing assertion aborts the whole file if any other INSERT/ALL policy would keep uploads open. The 0914 UPDATE/DELETE policies are untouched.
+
+  **Every derived counter, and how it is written:**
+  | column | derived by | client could write it via | 0917 |
+  |---|---|---|---|
+  | `posts.likes_count` | `sync_post_likes_count` (likes trigger, definer) | `posts_update_author_or_store_owner`; on INSERT, `ShoppingFeedModel.toMap` sends it | **guarded** |
+  | `reviews.likes_count` | `sync_review_helpful_count` (review_reactions trigger, definer) | `reviews_update_own` (init:546); worth up to +0.30 of the score | **guarded** |
+  | `reviews.is_verified` | `reviews_set_verified` (BEFORE INSERT OR UPDATE OF store_id, user_id) | a PATCH of `is_verified` alone skips that trigger | **guarded** |
+  | `stores.rating`, `review_count` | `update_store_stats` (reviews trigger, definer) | `stores_update_owner` (no column list). `updateStoreRating` has no caller; `updateStore` strips them | **guarded** |
+  | `stores.ranking_score` | nothing (legacy; boards read `top_ranks`) | `stores_update_owner` | **guarded** |
+  | `orders.status` | `marketplace_set_order_status`, checkout RPCs, `pos_submit_order` | `orders_user_access` FOR ALL, no WITH CHECK. **Live direct writer:** the café till (`wall_display.dart`, `table_management_grid.dart` → `CoffeeShopService.updateOrderStatus` → `OrderRepository.updateOrderStatus`) | not guarded (would break the till) |
+  | `orders.total_price`, `items`, `delivery_fee`, `delivery_distance_km` | checkout RPCs, `pos_submit_order` | same policy. The only client writer is `CoffeeShopService.createOrder`'s fallback when `pos_submit_order` is missing (it no longer is); plus INSERT via `OrderRepository.createOrder` | not guarded: money path, CTO decision below |
+  | `table_orders.total_price` | `pos_submit_order` | café mirror `_upsertTableOrder` (guest-scoped since 0914) | not guarded; not read for money |
+  | `reviews.metadata.sentiment.score` | the device (lexicon) | `reviews_update_own` | not guardable server-side; weight 0.0 |
+  | `cart_items.price` | client | `cart_items_own` | harmless: both checkouts recheck it (`price_changed`) |
+  | `top_ranks.*` | definer ranking writers | none since 20260914_restrict_ranking_writes | already closed |
+  | `posts.comments_count` / `shares_count` / `views_count` | — | — | the columns do not exist |
+
+  **Upload paths, by bucket (none breaks):**
+  | bucket | path the app writes | writer | new INSERT rule |
+  |---|---|---|---|
+  | profile-images | `<uid>/<ms>.jpg` | `SupabaseStorageService.uploadProfileImage` ← `FirestoreService.updateUserProfile` ← `user_profile_form.dart`, `edit_profile_screen.dart` | first folder = your uid |
+  | store-images | `stores/<storeId>/store_image.<ext>`, upsert | `add_business_from.dart` `_uploadMedia`; the store row is saved first (`saveStoreDraft`, then `_buildStoreImageObjectPath(saveResult.store.id)`) | `stores/<a store you own>/` |
+  | post-media | `<storeId>/<uuid>/<ms>_<name>` | `post_from.dart` `_handlePost` | `<a store you own>/` |
+  | product-images | `<ms>_<name>` at the **bucket root** | `Froms/product.dart`, `edit_product_fileds.dart` (no `objectPath`; both require the caller's store) | `<a store you own>/`, **or** a root file name if the caller owns any store |
+  | review-images | none reachable | `uploadReviewImage` has no caller | no client INSERT |
+
+  Not Supabase: `web_image_uploader.dart`, `cdn_integration_service.dart`, `video_cache_service.dart` and `video_prefetch_service.dart` import the real `package:firebase_storage`. `lib/compat/firebase_storage_adapter.dart` (bucket `media`) has no importer.
+- **Planned:**
+  - `risk` The product-images root leg: any store owner can still add a file at that bucket's root. Drop the leg once merchant uploads under a store folder (below).
+  - `proposed — needs CTO approval` Guard `orders.total_price`, `items`, `delivery_fee` and `delivery_distance_km` on UPDATE for client roles, the same way. No live client path writes them now that pos calls `pos_submit_order`.
+  - `proposed — needs CTO approval` Guard `orders.status` for the shopper, allowing only `cancelled` up to the ladder's limit. This closes baseline item 6 (a self-set `delivered` makes the next review verified). It first needs the till to write status through `marketplace_set_order_status`, or through a till-specific RPC for café statuses outside the ladder.
+  - `risk` Baseline item 13 (`users.role` self-set) is still open.
+- **Needs from the lead:**
+  - STATUS §3: move "A post author can set `likes_count`; a signed-in user can create files in another store's folder" to "fix written, awaiting migrations 13-14".
+  - Keep "Product images upload without a store folder" open for merchant.
+  - No strings, tokens, routes or OWNERS entries (`supabase/` is backend's).
+- **Needs from other teams:**
+  - **merchant** → `lib/Widgets/Froms/product.dart` (`uploadToSupabaseStorage` for `product-images`) and `lib/Widgets/Froms/edit_product_fileds.dart` → pass `objectPath: '<storeId>/<uuid>_<fileName>'`, keeping upsert off and using a new name per upload. `product_review_images_update_uploader` is uploader-only, so re-using one path would need an UPDATE rule. `edit_product_fileds.dart` also needs the store id at upload time. When this ships, tell backend to drop the root leg.
+  - **pos** → `CoffeeShopService.updateOrderStatus` writes `orders.status` directly. It is the one live client writer blocking an `orders.status` guard. For the proposal above: which café statuses does the till need beyond the ladder?
+  - **feed** → none. The composer's `likes_count` on insert is coerced silently.
+  - **storefront / merchant** → none. `updateStore` already strips `rating`, `review_count` and `ranking_score`.
+- **Needs from the CTO:** apply in this order, after migrations 1-12 (all applied 2026-09-15). The two files are independent of each other. Stop and tell the lead if an opening check or the closing assertion aborts: each file is one transaction, so nothing changes when one does.
+  13. **`20260917_guard_derived_counts.sql`**
+     - **Prerequisites:** `20260907_wire_post_likes`, `20260910_wire_review_helpful`, `20260317_fix_top_ranks_and_rls` (update_store_stats). All are applied. Safe before any client release: no app path writes these columns on purpose.
+     - **Unblocks:** a post's like count, a review's Helpful count (and its ranking boost), the verified badge and a store's star rating can no longer be set by the author or owner. Values already spoofed are repaired once.
+     - **Until applied:** all of the above stay client-writable. The cron job and live ranking still recompute `top_ranks` from `reviews.likes_count` as stored, so a spoofed count keeps counting.
+  14. **`20260917_scope_store_folders.sql`**
+     - **Prerequisites:** `20260914_scope_storage_objects` (applied; checked). `stores_select_all` must still exist (checked).
+     - **Unblocks:** a signed-in user can upload only to their own profile folder, their own store's store-images and post-media folders, and product-images (own store folder, or the root if they own a store). review-images and unknown buckets are closed to clients.
+     - **Until applied:** any signed-in user can create files anywhere (not overwrite or delete; 0914 closed those).
+     - **If a NOTICE lists extra buckets:** they lose client uploads. Tell the lead which, before anyone relies on them.
+  - **Before applying 13 (optional):** run the three "counts agree" queries at the bottom of the file to see how many rows the repair will change.
+  - **After applying:** the read-only checks at the bottom of each file:
+    - 13: three guard triggers enabled; guards `prosecdef` false, writers true with owner postgres; reviews BEFORE ROW order guard, reject_self, set_verified; three mismatch counts = 0.
+    - 14: exactly four INSERT policies on `storage.objects`; the two wide ones gone; the eight 0914 UPDATE/DELETE policies present.
+  - **Then test, signed in:**
+    - As a post author, PATCH `likes_count` and see it unchanged.
+    - As a review author, PATCH `likes_count` + `is_verified` and see both unchanged, with `top_ranks.updated_at` not moving.
+    - As an owner, PATCH `stores.rating` and see it unchanged, while a description edit still saves.
+    - Like a post and mark a review Helpful from another account: both counts move, and `top_ranks` updates within seconds.
+    - Change a store photo, publish a post with a photo, add and edit a product photo, change a profile photo, and open a new store with a photo: all save.
+    - Upload to another store's post-media or store-images folder, another uid's profile folder, or (as a shopper with no store) product-images: each is refused with 403.
+  - **Decision:** the two `orders` proposals under Planned.
+- **Files touched:**
+  - `supabase/migrations/20260917_guard_derived_counts.sql` (new)
+  - `supabase/migrations/20260917_scope_store_folders.sql` (new)
+  - `docs/engineering/teams/backend.md`
+  - `docs/engineering/reports/backend.md`
+  - No Dart. Deleted: none (this lane has no dead files).
+- **Verified:**
+  - `node %TEMP%\plpgparser\check.mjs` (`@libpg-query/parser`, function bodies included; the broken-body control was rejected), re-run after the last header edit:
+    - `PASS 20260917_guard_derived_counts.sql — SQL, 21 statements`; plpgsql function bodies parsed; DO blocks 1-2 parsed
+    - `PASS 20260917_scope_store_folders.sql — SQL, 14 statements`; DO blocks 1-2 parsed
+    - `ALL PARSED (SQL + PL/pgSQL)`
+  - `bash tool/team_verify.sh --team backend` on both migrations, `teams/backend.md` and `reports/backend.md` (final run): `ok every file is backend's`; `ok no Dart files`; `ok invisible characters: 4/4 files add none`; `ok strings: 0 uses checked against 1605 AppLocalizations members, 0 missing`; `ok l10n: app_localizations.dart unchanged from HEAD`; `ok 468 total`; `PASS`.
+  - Upload paths were read from the writers named in the table. The bucket-root product path came from `_cachedFileName` (the uploader's `<ms>_<name>`) with no `objectPath`.
+  - **Two facts checked because the new policies depend on them:**
+    - **Profile folder = auth uid.** Both callers pass `currentUserIdProvider` (`supabase_auth_providers.dart`: `supabaseUserStreamProvider.value?.id`). `user_profile_form.dart` falls back to `Supabase.instance.client.auth.currentUser?.id`.
+    - **Product file names never contain `/`.** `_cachedFileName` is `'<ms>_' + PlatformFile.name` (`MediaUploader._pickAndCacheFile`), and FilePicker gives a bare name. Images pass `uploadName = uploadFileNameFor(fileName, format)` (`image_resize_rules.dart`, mobile crop and web resize alike), which only swaps the extension. So `strpos(name, '/') = 0` holds for today's product uploads. Store row before photo: `add_business_from.dart` saves at `saveResult`, then builds the path. Firebase imports were resolved by path.
+  - Derived columns were cross-checked against every `CREATE TRIGGER` in `supabase/migrations/`. BEFORE ROW triggers on reviews: `reviews_reject_self` and `reviews_set_verified` only; posts and stores have none.
+  - Dart writers of the guarded columns: `updateStoreRating` has no caller; `updateStore` strips all three; `addReview` omits `is_verified`/`likes_count`; `updatePostCaption` sends only `content`.
+- **Not verified:**
+  - No SQL was executed.
+  - These rest on Postgres and Supabase semantics, not a probe: that `current_user` inside SECURITY INVOKER triggers fired under a SECURITY DEFINER function is the definer; that PostgREST and the Storage API run requests as `authenticated`; that a Storage upsert needs both INSERT and UPDATE policies; that `storage.foldername` of a root object yields NULL at `[1]`. The root leg uses `strpos(name, '/') = 0` so it does not depend on the last one.
+  - That the live `update_store_stats` is still owned by postgres. The opening check aborts if it is owned by a client role or is not SECURITY DEFINER.
+  - No signed-in upload or PATCH was made.
