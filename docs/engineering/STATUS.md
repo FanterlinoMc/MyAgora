@@ -3,9 +3,10 @@
 > One page, rewritten by the team lead after every batch. The detail behind
 > every line is in `reports/<team>.md`.
 >
-> **As of 2026-09-15 (feature pass)** · **live: `6ca6d2dd`** (pushed to
-> `origin/building` and deployed after 15:24; live `main.dart.js` 6,798,102
-> bytes, SHA-256 matches on myagoraz.web.app and myagoraz.com) · includes the
+> **As of 2026-09-15 (feature pass)** · **live: `8d9db025`** (deployed ~21:25:
+> the store form in three steps on phones, edit store in the same order; live
+> `main.dart.js` 6,810,372 bytes, SHA-256 matches on myagoraz.web.app and
+> myagoraz.com. Previous release `6ca6d2dd`) · includes the
 > café QR fix and every approved feature that could be built without your keys
 > (§2) · **all twelve migrations applied** (CTO, 2026-09-15; outside checks in
 > §1.2) · next: the signed-in tests (§1.5), the Crashlytics console, and the

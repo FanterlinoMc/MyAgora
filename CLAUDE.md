@@ -20,8 +20,9 @@ plus the non-spec screens and the café POS suite. Search is spec `9a` and Near
 me is `9b`/`8f` (vault `01-Departments/Design/`). Work now runs as fix and
 feature passes through the engineering teams.
 
-**Deploy state:** the live build is from `6ca6d2dd` (2026-09-15 afternoon,
-pushed to `origin/building`), the feature pass: café orders with QR codes,
+**Deploy state:** the live build is from `8d9db025` (2026-09-15 ~21:25,
+pushed to `origin/building`): the store form in three steps on phones, on top
+of `6ca6d2dd`, the feature pass: café orders with QR codes,
 live ranking, shopper cancel, server-priced checkout, paged search, opening
 hours, feed paging, owner post actions, store description, open-a-store, photo
 resize and Crashlytics (Android). The web build took ~12 minutes and the APK
