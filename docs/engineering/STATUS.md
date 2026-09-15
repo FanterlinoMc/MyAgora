@@ -57,7 +57,8 @@ SQL is parsed with libpg-query, never run.
    Settings → API → Max rows; `select relrowsecurity from pg_class where relname = 'marketplace_idempotency_keys';`
 5. **Tests only a signed-in person or a device can do** (none of this pass has been seen on screen):
    - web sign-in from a protected page returns there; other people's names on reviews; a new review's time; "Saved by N" after 6; Android video posting; following a store; a helpful vote reaching the score
-   - **new:** cancel a pending order (and the store's notification after 9); place a delivery order with street + area (before and after 11); open a store from a shopper account and back out; set weekly hours (after 10) and see "Open now" on Near me and the store page; Search load more on products and stores; delete and edit your own post, including a playing video on page 2; feed past 50 posts; upload a large photo on web and Android and check its size; café guest order from a QR link (after 8)
+   - ~~cancel a pending order~~ **passed** (CTO, 2026-09-15); still to confirm: the store's in-app notification of it (migration 9)
+   - **new:** place a delivery order with street + area (before and after 11); open a store from a shopper account and back out; set weekly hours (after 10) and see "Open now" on Near me and the store page; Search load more on products and stores; delete and edit your own post, including a playing video on page 2; feed past 50 posts; upload a large photo on web and Android and check its size; café guest order from a QR link (after 8)
 6. **Keys and consoles:**
    - enable the Geocoding API on the web Maps key; set the Android `MAPS_API_KEY`
    - **Firebase console → Crashlytics:** enable it for the Android app `com.believers.myagoraz`. The release APK build uploads its mapping file, so it needs network.
