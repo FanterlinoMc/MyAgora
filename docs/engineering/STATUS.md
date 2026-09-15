@@ -134,6 +134,8 @@ Earlier today: `0ffb9e8b` landed the uncommitted 2026-09-13 Arabic pass, and
 | Desktop product page's "More from this store" rail disappears silently when its load fails | storefront |
 | The product page lets a shopper tap Add to cart on an inactive store; the server refuses it | storefront |
 | `_notifyStore` is awaited before the order-placed dialog appears (one extra round trip on the spinner) | commerce + messaging |
+| Search's Stores segment is still built partly from the price-filtered product page: with a query and a narrowed price (set on Products), a store matching only through an out-of-range product drops out, and "N matching products" and the rail's category counts follow the hidden range. Needs an unpriced product query for the Stores half: **CTO decision** (a second query) | discovery + platform |
+| Which filter the CTO saw doing nothing is unconfirmed; the 2026-09-15 audit fixed every inert one it found. Re-test on the live site after the next deploy | CTO |
 
 ## 4. Teams
 
