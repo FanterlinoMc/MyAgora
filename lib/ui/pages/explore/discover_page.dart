@@ -206,6 +206,19 @@ class DiscoverPage extends ConsumerWidget {
                                 fontWeight: FontWeight.w900,
                               ),
                     ),
+                    const SizedBox(height: 8),
+                    // The masthead's filter icon opens this sheet over the
+                    // board, but sort and service act only on "Every store"
+                    // far below it (the board is never re-sorted). Without
+                    // this line a pick closed onto an unchanged board and
+                    // read as a control that does nothing.
+                    Text(
+                      l10n.rankedSheetScopeNote,
+                      style: AgoraTokens.localized(context, AgoraTokens.body13)
+                          .copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                     const SizedBox(height: 20),
                     Text(
                       l10n.sortBy,

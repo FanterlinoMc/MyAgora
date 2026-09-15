@@ -104,18 +104,39 @@ final effectiveSearchOrderProvider = Provider.autoDispose<SearchOrder>((ref) {
 /// The price filter's full range. Anything narrower is a set filter.
 const RangeValues kSearchPriceFullRange = RangeValues(0, 5000);
 
+/// True while the price filter is offered: on the Products half only.
+///
+/// A store has no price, so on the Stores half a narrowed price changed
+/// nothing the shopper could see ("nothing changes"). The control is hidden
+/// there instead of left inert (the sheet and the rail both read this). The
+/// stored range is kept and applies again on returning to Products.
+bool searchPriceFilterApplies(SearchSegment segment) =>
+    segment != SearchSegment.stores;
+
 /// True when any filter is applied — drives the filter button's dot, the
 /// rail's "Clear all", and the "no results because of filters" state.
+///
+/// On the Stores half the price is not counted: its control is hidden there,
+/// and a dot or a "Clear filters" for a filter the shopper cannot see would
+/// point at nothing.
 final searchFiltersSetProvider = Provider.autoDispose<bool>((ref) {
-  return ref.watch(discoveryPriceRangeProvider) != kSearchPriceFullRange ||
+  final priceApplies =
+      searchPriceFilterApplies(ref.watch(searchSegmentProvider));
+  return (priceApplies &&
+          ref.watch(discoveryPriceRangeProvider) != kSearchPriceFullRange) ||
       ref.watch(discoveryCategoryProvider) != 'All' ||
       ref.watch(discoveryLocationProvider) != 'All';
 });
 
-/// Resets every filter. The order is deliberately untouched: how results are
-/// sorted is not a claim about which results there are.
+/// Resets every filter the current half shows. The order is deliberately
+/// untouched: how results are sorted is not a claim about which results there
+/// are. On the Stores half the hidden price is left as it is, so "Clear all"
+/// never changes a filter the shopper cannot see.
 void clearSearchFilters(WidgetRef ref) {
-  ref.read(discoveryPriceRangeProvider.notifier).state = kSearchPriceFullRange;
+  if (searchPriceFilterApplies(ref.read(searchSegmentProvider))) {
+    ref.read(discoveryPriceRangeProvider.notifier).state =
+        kSearchPriceFullRange;
+  }
   ref.read(discoveryCategoryProvider.notifier).state = 'All';
   ref.read(discoveryLocationProvider.notifier).state = 'All';
 }

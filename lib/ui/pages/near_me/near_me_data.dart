@@ -7,7 +7,8 @@ import '../../../helpers/search_text.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/delivery_fee.dart';
 import '../../../providers/realtime_ranking_providers.dart';
-import '../explore/category_theme.dart' show localizedCategoryTitle;
+import '../explore/category_theme.dart'
+    show localizedCategoryTitle, normalizeDiscoverCategory;
 import '../explore/components/ranked_formatting.dart';
 import '../explore/discover_providers.dart';
 
@@ -229,28 +230,37 @@ List<NearMeStore> filterNearMeStores(List<NearMeStore> stores, String query) {
       .toList(growable: false);
 }
 
+/// The key two category spellings are the same chip under: aliases folded as
+/// the Ranked board folds them ("Beauty & Spas" is "Beauty & Spa"), then case.
+///
+/// Only case used to be folded, so alias spellings made two chips with one
+/// localised label, each listing only the shops that used its spelling.
+String nearMeCategoryKey(String value) =>
+    normalizeDiscoverCategory(value).toLowerCase();
+
 /// The stores listing [category], or all of them for null ("Nearest").
 List<NearMeStore> filterNearMeByCategory(
   List<NearMeStore> stores,
   String? category,
 ) {
   if (category == null) return stores;
-  final wanted = category.toLowerCase();
+  final wanted = nearMeCategoryKey(category);
   return stores
       .where((store) =>
-          store.categories.any((value) => value.toLowerCase() == wanted))
+          store.categories.any((value) => nearMeCategoryKey(value) == wanted))
       .toList(growable: false);
 }
 
 /// The categories the shops in [stores] actually list, in the order they
-/// first appear (so the nearest shop's category leads), de-duplicated without
-/// regard to case. Spec 9b: chips are "built from the shops actually present".
+/// first appear (so the nearest shop's category leads), de-duplicated by
+/// [nearMeCategoryKey]. Spec 9b: chips are "built from the shops actually
+/// present".
 List<String> nearMeCategoriesPresent(List<NearMeStore> stores) {
   final seen = <String>{};
   final out = <String>[];
   for (final store in stores) {
     for (final value in store.categories) {
-      if (seen.add(value.toLowerCase())) out.add(value);
+      if (seen.add(nearMeCategoryKey(value))) out.add(value);
     }
   }
   return out;

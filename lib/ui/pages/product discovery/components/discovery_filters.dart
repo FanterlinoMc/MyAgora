@@ -39,10 +39,12 @@ class DiscoveryFilters extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
+    // Hidden on the Stores half, where a store has no price to filter.
+    final showPrice =
+        searchPriceFilterApplies(ref.watch(searchSegmentProvider));
     final hasActiveFilters = selectedCategory != 'All' ||
         selectedLocation != 'All' ||
-        priceRange.start > 0 ||
-        priceRange.end < 5000;
+        (showPrice && priceRange != kSearchPriceFullRange);
 
     return Container(
       constraints: BoxConstraints(
@@ -69,7 +71,10 @@ class DiscoveryFilters extends ConsumerWidget {
                       onPressed: () {
                         onCategoryChanged('All');
                         onLocationChanged('All');
-                        onPriceRangeChanged(const RangeValues(0, 5000));
+                        // The hidden price is kept on the Stores half.
+                        if (showPrice) {
+                          onPriceRangeChanged(kSearchPriceFullRange);
+                        }
                       },
                       icon: const Icon(Icons.restart_alt_rounded, size: 18),
                       label: Text(l.reset),
@@ -81,9 +86,11 @@ class DiscoveryFilters extends ConsumerWidget {
               _buildCategoryFilter(context, ref),
               const SizedBox(height: 16),
 
-              // Price Range Filter
-              _buildPriceRangeFilter(context),
-              const SizedBox(height: 16),
+              // Price Range Filter (Products half only)
+              if (showPrice) ...[
+                _buildPriceRangeFilter(context),
+                const SizedBox(height: 16),
+              ],
 
               // Location Filter
               _buildLocationFilter(context, ref),
@@ -220,39 +227,13 @@ class DiscoveryFilters extends ConsumerWidget {
               fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
-        Builder(builder: (context) {
-          return RangeSlider(
-            values: priceRange,
-            min: 0,
-            max: 5000,
-            divisions: 50,
-            labels: RangeLabels(
-              '${priceRange.start.round()} ${l.egp}',
-              '${priceRange.end.round()} ${l.egp}',
-            ),
-            onChanged: onPriceRangeChanged,
-            activeColor: cs.primary,
-            inactiveColor: cs.outline,
-          );
-        }),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            // Ambient direction and text scale; Western digits through
-            // `AgoraTokens.numerals`.
-            Text(
-              '${priceRange.start.round()} ${l.egp}',
-              style: AgoraTokens.numerals(bodySmall)
-                  .copyWith(color: cs.onSurface),
-              textAlign: TextAlign.center,
-            ),
-            Text(
-              '${priceRange.end.round()} ${l.egp}',
-              style: AgoraTokens.numerals(bodySmall)
-                  .copyWith(color: cs.onSurface),
-              textAlign: TextAlign.center,
-            ),
-          ],
+        _PriceRangeControl(
+          committed: priceRange,
+          onCommit: onPriceRangeChanged,
+          egp: l.egp,
+          activeColor: cs.primary,
+          inactiveColor: cs.outline,
+          textColor: cs.onSurface,
         ),
       ],
     );
@@ -290,7 +271,12 @@ class DiscoveryFilters extends ConsumerWidget {
               spacing: 8,
               runSpacing: 8,
               children: locationList.map((location) {
-                final isSelected = selectedLocation == location;
+                // Case-blind, as the filter itself is: the desktop rail
+                // writes the city as the store spells it, and this chip is
+                // title-cased, so an exact compare left no chip ticked.
+                final isSelected =
+                    selectedLocation.trim().toLowerCase() ==
+                        location.trim().toLowerCase();
                 return FilterChip(
                   showCheckmark: false,
                   label: Text(
@@ -308,7 +294,7 @@ class DiscoveryFilters extends ConsumerWidget {
                       : null,
                   selected: isSelected,
                   onSelected: (selected) {
-                    if (selected) onLocationChanged(location);
+                    if (selected && !isSelected) onLocationChanged(location);
                   },
                   backgroundColor: cs.surface,
                   selectedColor: cs.primary,
@@ -432,6 +418,86 @@ class DiscoveryFilters extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The phone sheet's price slider, committed on release.
+///
+/// It used to write `discoveryPriceRangeProvider` from `onChanged`, once per
+/// drag frame. Two network queries watch that provider (the grid and the
+/// category facets), so a drag fired a query per frame and the grid kept
+/// restarting until the finger lifted. The desktop rail already commits on
+/// release (`_PriceSectionState`); this is the same rule.
+class _PriceRangeControl extends StatefulWidget {
+  final RangeValues committed;
+  final ValueChanged<RangeValues> onCommit;
+  final String egp;
+  final Color activeColor;
+  final Color inactiveColor;
+  final Color textColor;
+
+  const _PriceRangeControl({
+    required this.committed,
+    required this.onCommit,
+    required this.egp,
+    required this.activeColor,
+    required this.inactiveColor,
+    required this.textColor,
+  });
+
+  @override
+  State<_PriceRangeControl> createState() => _PriceRangeControlState();
+}
+
+class _PriceRangeControlState extends State<_PriceRangeControl> {
+  /// The handles' position while a drag is in flight.
+  RangeValues? _dragging;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = _dragging ?? widget.committed;
+    final style =
+        AgoraTokens.numerals(bodySmall).copyWith(color: widget.textColor);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RangeSlider(
+          values: shown,
+          min: kSearchPriceFullRange.start,
+          max: kSearchPriceFullRange.end,
+          divisions: 50,
+          labels: RangeLabels(
+            '${shown.start.round()} ${widget.egp}',
+            '${shown.end.round()} ${widget.egp}',
+          ),
+          onChanged: (values) => setState(() => _dragging = values),
+          onChangeEnd: (values) {
+            setState(() => _dragging = null);
+            widget.onCommit(values);
+          },
+          activeColor: widget.activeColor,
+          inactiveColor: widget.inactiveColor,
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            // Ambient direction and text scale; Western digits through
+            // `AgoraTokens.numerals`.
+            Text(
+              '${shown.start.round()} ${widget.egp}',
+              style: style,
+              textAlign: TextAlign.center,
+            ),
+            Text(
+              '${shown.end.round()} ${widget.egp}',
+              style: style,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

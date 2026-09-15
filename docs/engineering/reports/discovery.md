@@ -155,3 +155,99 @@ Append-only. The newest entry is at the bottom.
   - Read `router.dart`'s `isPublicAppPath`/`isAuthBypassLinkPath`/`signInLocation`/`AuthRedirectConfig.safeInAppPath` and confirmed `/FavoritePage` is on neither exemption list, and that `safeInAppPath` accepts both `/FavoritePage` and `/SearchScreen` (single leading slash, no scheme/authority, not `/SignInPage` or `/auth/callback`).
   - Confirmed the five reused l10n keys plus `searchAddToCartFailed` each appear exactly 3 times as a quoted string in `app_localizations.dart` (en map, ar map, `_translate` argument) — the healthy count for a key with both languages.
 - **Not verified:** no analyze, build, test or app render. The `isProductInCart`-throw and refusal-wording paths are reasoned from the code and from storefront's own documented behaviour, not reproduced against a running app or a live RPC refusal. Platform's `streams_providers.dart` changes (known issues #2, #3) were read as an uncommitted, in-progress diff, not as landed code.
+
+## 2026-09-15 — Filter audit: Ranked "Newest" sorted like "Rating", the phone Ranked sheet's controls looked inert
+- **Built:** none
+- **Fixed:** traced every filter control on Search, Ranked and Near me, at both widths. The list runs from what a shopper notices most to least:
+  1. **Ranked "Every store": Newest showed the same list as Rating** (phone sheet and desktop masthead). `browsingStoresProvider` returned `StoreModel.toMap()`, and that map never includes `created_at`. It is the repository's write map (`store_repository.dart` inserts and updates with it). `_prepareStores` therefore read a null date for every store, `_compareStores`'s `newest` case compared epoch with epoch and fell through to `_compareByRating`. Fix (`discover_providers.dart`): the rows are built by `_browsingRow`, which adds `created_at` from the parsed model. `toMap` itself is unchanged on purpose, so writes do not start sending `created_at`.
+  2. **Ranked phone: sort and service seemed to do nothing.** The masthead's filter icon opens `_showDiscoveryControls` over the board. Both controls act only on "Every store", far below, and the board is never re-sorted. Desktop says this in `rankedDeskGridScopeNote`; the phone said nothing. Fix (`discover_page.dart`): a scope line under the sheet title, using the requested string `rankedSheetScopeNote`.
+  3. **Search, Stores segment: a narrowed price changes nothing. Not fixed.** With no query, every store passes `_storeMatches`' word gate, and a store has no price, so the price never reaches this half. The filter dot comes on and the list stays the same. A gate (price set: a store enters only by selling a listed product) was written and then reverted. It would invent new behaviour, and it would silently drop stores whose in-range products fall outside the 200-row page. `search_providers.dart` is back to HEAD. See Planned.
+  4. **Ranked grid under a category missed stores the board lists.** `browsingStoresProvider` compared categories without the alias table, while `rankingStreamProvider` folds aliases. Under "Local & Flavor" the board showed a "Restaurants" store and the grid did not. Fix: `_categoryKey` = `normalizeDiscoverCategory`, then lowercase and fold `_`/`-`, on both sides.
+  5. **Near me: alias spellings made duplicate chips.** "Beauty & Spas" and "Beauty & Spa" became two chips with the same localised label, each listing only its own spelling. Fix: `nearMeCategoryKey` (`near_me_data.dart`), used by `nearMeCategoriesPresent`, `filterNearMeByCategory`, `_presentCategory` (`near_me_page.dart`) and the chip's selected state (`near_me_category_chips.dart`). The chip's value stays the stored spelling.
+  6. **Search phone price slider fired a query per drag frame** (`onChanged` wrote `discoveryPriceRangeProvider`, which two queries watch). Fix (`discovery_filters.dart`): `_PriceRangeControl` commits on `onChangeEnd`, as the desktop rail does.
+  7. **Minor.** The phone city chip's tick is now case-blind: the rail writes the raw spelling and the chip is title-cased, so no chip showed as ticked. The grid's service filter now folds `-` and spaces to `_` before comparing `IN_STORE`/`DELIVERY`, matching the server's `upper(replace(product_type,'-','_'))`.
+
+  | control | writes | read by | works? | fix |
+  |---|---|---|---|---|
+  | Search phone sheet: category chips | `discoveryCategoryProvider` = raw facet value | `discoveryProductsStreamProvider` (`.eq category`), `_storeMatches` (folded), `searchFiltersSetProvider` | yes | none |
+  | Search phone sheet: price `RangeSlider` | `discoveryPriceRangeProvider` (was every frame) | products query via `discoveryMaxPriceFor`, `searchCategoryFacetsProvider` | products yes; the Stores half cannot be priced (see Planned) | #6 |
+  | Search phone sheet: city chips | `discoveryLocationProvider` = title-cased city | `enrichDiscoveryProducts` (lowercased), `_storeMatches` (folded) | yes; tick could be lost | #7 |
+  | Search phone sheet: Reset | all three to defaults | same | yes | none |
+  | Search desktop rail: price (on release) | `discoveryPriceRangeProvider` | as above | products yes; the Stores half cannot be priced (see Planned) | none |
+  | Search desktop rail: category facets | `discoveryCategoryProvider` = raw | as above | yes | none |
+  | Search desktop rail: service | nothing (a sentence, products are DELIVERY-only) | n/a | honest note, not a control | none |
+  | Search desktop rail: city radios | `discoveryLocationProvider` = raw trimmed | as above | yes | none |
+  | Search rail Clear all / grid Clear filters | `clearSearchFilters` | as above | yes | none |
+  | Search sort chip (`openSearchSortOptions`, sheet or menu) | `setSearchOrder`: `searchOrderProvider` + `discoverySortProvider` | `effectiveSearchOrderProvider` -> `searchProductResultsProvider` (Dart sort) + repository order | yes (Closest only with location) | none |
+  | Search segments | `searchSegmentProvider` | `DiscoveryPage` (watch) | yes | none |
+  | Ranked category pills (phone `CategoryPills`, desktop `_DesktopCategoryPills`) | `rankedCategoryProvider` = `category.key` | `selectedDiscoverCategoryProvider` -> `rankingStreamProvider` (aliases folded), `browsingStoresProvider` (no aliases) | board yes; grid missed alias spellings | #4 |
+  | Ranked sort (phone sheet, desktop `_BoardControls`) | `discoverSortOptionProvider` | `DiscoverStoresGrid` -> `_compareStores` | Popularity, Rating, Nearest yes; **Newest = Rating** | #1 |
+  | Ranked service (phone sheet, desktop `_BoardControls`) | `discoverServiceFilterProvider` | `_prepareStores`, `_ActiveControlsRow` | yes (exact `IN_STORE` only) | #7 |
+  | Ranked phone sheet as a whole | the two above | grid only | works, but reads as inert over the board | #2 |
+  | Ranked sheet Reset / grid "Reset filters" | both to defaults | grid | yes | none |
+  | `discoverOpenNowFilterProvider` | nothing writes it | nothing reads it | no control exists (hours are free text) | none |
+  | Near me "Nearest" chip | `nearMeProvider.setCategory(null)` | `NearMePage` -> `filterNearMeByCategory` -> list, map, desktop rail | yes (clears the category; the list is always distance-ordered, spec 9b's label) | none |
+  | Near me category chips (phone strip, desktop wrap with counts) | `nearMeProvider.categoryFilter` = stored spelling | same | yes; alias spellings split | #5 |
+
+  Stale map entries corrected: known issues #2 (5000 EGP ceiling) and #3 (failed products shown as empty) are fixed at `c18e4010`. #4 (title-cased phone chips) is fixed.
+- **Planned:**
+  - **proposed — needs CTO approval:** on Search's Stores segment, the price filter cannot apply, because a store has no price. The honest option is the house pattern for a filter the data cannot answer (the rail's `_ServiceSection` / `searchServiceDeliveryOnly`): a note, shown with the price control while Stores is selected, saying that the price applies to products only. The other option is a product-sourced-only rule, but it drops stores whose matching products fall outside the 200-row page. Either needs a string, so nothing is built.
+  - Unchanged: the Search stores half still matches in Dart over the uncapped `stores` stream (map known issue #8).
+- **Needs from the lead:**
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | `rankedSheetScopeNote` | get | Sort and service type apply to the Every store list below the board, not to the ranked board itself. | الترتيب ونوع الخدمة يسريان على قائمة «كل المتاجر» أسفل اللوحة، لا على لوحة المتاجر المرتّبة نفسها. | `lib/ui/pages/explore/discover_page.dart` `_showDiscoveryControls` |
+- **Needs from other teams:** none required. For storefront (`lib/Models/store.dart`), information only: `toMap` omits `created_at`, and it must stay that way, because inserts and updates use it. Readers that need the date should take it from the model, as `_browsingRow` does. Platform's `streams_providers.dart` needed no change.
+- **Needs from the CTO:** none
+- **Files touched:**
+  - `lib/ui/pages/explore/discover_providers.dart`
+  - `lib/ui/pages/explore/discover_page.dart`
+  - `lib/ui/pages/explore/components/stores_grid.dart`
+  - `lib/ui/pages/product discovery/components/discovery_filters.dart`
+  - `lib/ui/pages/near_me/near_me_data.dart`
+  - `lib/ui/pages/near_me/near_me_category_chips.dart`
+  - `lib/ui/pages/near_me_page.dart`
+  - `docs/engineering/teams/discovery.md`
+  - `docs/engineering/reports/discovery.md`
+- **Verified:** `bash tool/team_verify.sh --team discovery`, run after the revert on the 7 changed code files plus `search_providers.dart` (which `git diff` shows identical to HEAD):
+  ```
+  ok    every file is discovery's
+  ok    8 Dart file(s) parse
+  ok    invisible characters: 8/8 files add none
+  FAIL  missing string getter `rankedSheetScopeNote`, used at lib/ui/pages/explore/discover_page.dart:216
+  ok    strings: 60 uses checked against 1516 AppLocalizations members, 1 missing
+  ok    l10n: app_localizations.dart unchanged from HEAD
+  ok    468  total
+  ```
+  The one FAIL is the string requested above. Also read in code:
+  - `stores.created_at` exists (`20260314_init_schema.sql`, the `stores` table: `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`), and `searchStores` selects every column.
+  - `StoreModel.toMap` has no `created_at`, while `fromMap` parses it.
+  - `store_repository.dart` uses `toMap` for its insert and its update.
+  - Every other key `_prepareStores` reads for sorting or filtering (`product_type`, `rating`, `review_count`, `latitude`, `longitude`) is in `toMap`.
+  - `nearMeStoresProvider`'s `StoreModel.fromMap(map)` accepts the added ISO `created_at`, or skips it when null.
+  - `rankingStreamProvider`'s `boardCategoryKey` is `normalizeDiscoverCategory(...).toLowerCase()`, the rule the grid and Near me now share.
+- **Not verified:** no analyze, build or render. Which filter the CTO actually tried is unknown. #4, #5 and #7 depend on live data that has alias, case or hyphen variants, which was not checked. The sheet note's layout at large text scale is unchecked.
+
+### Addendum (2026-09-15, lead follow-up on item 3): price hidden on the Stores segment
+- **Fixed:** item 3 is now fixed by the house rule: a control that cannot work is hidden, not left inert. `search_providers.dart` gains `searchPriceFilterApplies(SearchSegment)`, which is false on Stores. While Stores is selected:
+  - The price section is hidden on the phone sheet (`DiscoveryFilters`: the slider and its gap) and on the desktop rail (`SearchFilterRail`: `_PriceSection` and its gap).
+  - `searchFiltersSetProvider` ignores the price, so the filter dot, the rail's "Clear all" and the empty state's "Clear filters" no longer report it. The provider is ours; no signature change and no platform edit.
+  - `clearSearchFilters` and the sheet's Reset leave the price untouched.
+  - The stored `discoveryPriceRangeProvider` range is never written on Stores, so it applies again on returning to Products. Planned's proposal for item 3 is superseded. No new string.
+- **Residual, not fixed:**
+  - The Stores half is still built partly from the price-filtered product page (`_storeMatches`' `sellsMatch` and "N matching products"). With a query and a stored narrowed price, a store that matches only through an out-of-range product is left out, and its product count reflects the hidden range.
+  - The rail's category facet counts on Stores are also price-filtered.
+  - Removing both would need an unpriced product page for the Stores half. That is a second query in platform's `streams_providers.dart`. It is not requested, and the CTO can decide whether it is worth it.
+- **Files touched:** `lib/ui/pages/product discovery/search_providers.dart`, `lib/ui/pages/product discovery/components/discovery_filters.dart`, `lib/ui/pages/product discovery/components/search_filter_rail.dart`, `docs/engineering/teams/discovery.md`, this report.
+- **Verified:** `bash tool/team_verify.sh --team discovery` on all 9 changed code files of this entry, after the lead added `rankedSheetScopeNote`:
+  ```
+  ok    every file is discovery's
+  ok    9 Dart file(s) parse
+  ok    invisible characters: 9/9 files add none
+  ok    strings: 71 uses checked against 1517 AppLocalizations members, 0 missing
+  ok    l10n: keys en 1532 -> 1533, ar 1576 -> 1577; Arabic characters 29287 -> 29367 (+80); parity en-only 11 -> 11, ar-only 55 -> 55
+  ok    468  total
+  PASS
+  ```
+  Also read: `searchSegmentProvider` is declared above `searchFiltersSetProvider` in the same file, and `DiscoveryPage` watches it, so it stays alive while the modal sheet reads it. `SearchFilterButton` and `_SearchView.filtersSet` both read `searchFiltersSetProvider`, so the dot and the empty state follow without edits.
+- **Not verified:** no analyze, build or render. The rail and sheet were not seen switching segments.

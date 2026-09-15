@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../providers/repository_providers.dart';
+import '../../../Models/store.dart';
 import 'category_theme.dart';
 
 enum DiscoverSortOption {
@@ -75,6 +76,28 @@ final getTopRanksByCategoryProvider =
   });
 });
 
+/// A store row as the "Every store" grid and Near me read it.
+///
+/// `StoreModel.toMap` is the *write* map (the repository inserts and updates
+/// with it), so it carries no `created_at` and stamps `updated_at` with now.
+/// Without `created_at` the grid's "Newest" sort saw every store as equally
+/// old and fell through to its rating tie-break: Newest and Rating rendered
+/// the same list. The model does parse the column, so it is put back here,
+/// on the read side, rather than into the write map.
+Map<String, dynamic> _browsingRow(StoreModel store) => <String, dynamic>{
+      ...store.toMap(),
+      'created_at': store.createdAt?.toIso8601String(),
+    };
+
+/// The key a category is compared on: aliases folded the way the ranking
+/// board folds them (`normalizeDiscoverCategory`), then case, `_` and `-`.
+///
+/// The board already merged aliases, so under "Local & Flavor" it listed a
+/// store saved as "Restaurants" while this grid, comparing without aliases,
+/// left the same store out.
+String _categoryKey(String? value) =>
+    _normalizeFilterValue(normalizeDiscoverCategory(value));
+
 final browsingStoresProvider =
     FutureProvider.family<List<Map<String, dynamic>>, String?>(
         (ref, category) async {
@@ -83,18 +106,18 @@ final browsingStoresProvider =
   final stores = await storeRepo.searchStores('');
 
   if (normalizedCategory != 'All') {
-    final requestedCategory = _normalizeFilterValue(normalizedCategory);
+    final requestedCategory = _categoryKey(normalizedCategory);
     return stores
         .where((store) {
           final categories = (store.categories)
               .split(',')
-              .map(_normalizeFilterValue)
-              .where((value) => value.isNotEmpty);
+              .where((value) => value.trim().isNotEmpty)
+              .map(_categoryKey);
           return categories.contains(requestedCategory);
         })
-        .map((store) => store.toMap())
+        .map(_browsingRow)
         .toList(growable: false);
   }
 
-  return stores.map((store) => store.toMap()).toList(growable: false);
+  return stores.map(_browsingRow).toList(growable: false);
 });

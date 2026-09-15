@@ -80,8 +80,15 @@ class SearchFilterRail extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: _sectionGap),
-              const _PriceSection(),
-              const SizedBox(height: _sectionGap),
+              // Products half only: a store has no price, so on the Stores
+              // half this section was a control that changed nothing. The
+              // stored range is kept for the return to Products.
+              if (searchPriceFilterApplies(
+                ref.watch(searchSegmentProvider),
+              )) ...<Widget>[
+                const _PriceSection(),
+                const SizedBox(height: _sectionGap),
+              ],
               const _CategorySection(),
               const SizedBox(height: _sectionGap),
               const _ServiceSection(),

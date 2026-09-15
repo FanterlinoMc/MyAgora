@@ -514,9 +514,9 @@ class _NearMePageState extends ConsumerState<NearMePage>
   /// when the remembered category is no longer present.
   static String? _presentCategory(List<String> categories, String? wanted) {
     if (wanted == null) return null;
-    final key = wanted.toLowerCase();
+    final key = nearMeCategoryKey(wanted);
     for (final category in categories) {
-      if (category.toLowerCase() == key) return category;
+      if (nearMeCategoryKey(category) == key) return category;
     }
     return null;
   }

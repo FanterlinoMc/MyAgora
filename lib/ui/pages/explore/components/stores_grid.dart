@@ -427,11 +427,19 @@ List<_ProcessedStore> _prepareStores({
       ranking: ranking,
     );
   }).where((store) {
+    // Folded the way the server's product-mirror trigger folds it
+    // (`upper(replace(product_type, '-', '_'))`), so an "in-store" or
+    // "In Store" row is not dropped by both service choices.
+    final type = store.productType
+        .trim()
+        .toUpperCase()
+        .replaceAll('-', '_')
+        .replaceAll(' ', '_');
     switch (serviceFilter) {
       case DiscoverServiceFilter.delivery:
-        return store.productType.toUpperCase() == 'DELIVERY';
+        return type == 'DELIVERY';
       case DiscoverServiceFilter.inStore:
-        return store.productType.toUpperCase() == 'IN_STORE';
+        return type == 'IN_STORE';
       case DiscoverServiceFilter.all:
         return true;
     }

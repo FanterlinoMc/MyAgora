@@ -4,6 +4,7 @@ import '../../../Widgets/design_tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../explore/category_theme.dart' show localizedCategoryTitle;
 import '../explore/components/ranked_formatting.dart';
+import 'near_me_data.dart' show nearMeCategoryKey;
 
 /// The filter chips (spec 9b): **Nearest** first, active by default, then one
 /// chip per category the loaded shops actually list.
@@ -65,7 +66,7 @@ class NearMeFilterChips extends StatelessWidget {
           label: localizedCategoryTitle(l10n, category),
           count: counts?[category],
           isSelected: selected != null &&
-              selected!.toLowerCase() == category.toLowerCase(),
+              nearMeCategoryKey(selected!) == nearMeCategoryKey(category),
           onTap: () => onSelected(category),
         ),
     ];
