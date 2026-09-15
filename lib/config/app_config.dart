@@ -21,7 +21,10 @@ class AppConfig {
 
   // Firebase Configuration
   static bool get enableAnalytics => isProduction;
-  static bool get enableCrashlytics => isProduction;
+  // Crashlytics collection (Android and iOS; there is none on the web). Read
+  // by CrashReporting.init, which passes it to
+  // setCrashlyticsCollectionEnabled. Off in debug, on in profile and release.
+  static bool get enableCrashlytics => !kDebugMode;
 
   // Feature Flags
   static bool get enableLogging => !isProduction;

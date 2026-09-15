@@ -295,3 +295,153 @@ Append-only. Newest entry at the bottom.
   - uCrop's aspect-preserving, scale-down-only behaviour was taken from its known source, not read here (only the plugin's forwarding was read).
   - iOS.
   - Nothing was visually or device tested.
+
+## 2026-09-15 — Crash reporting with Firebase Crashlytics on Android and iOS (feature 17)
+- **Built:**
+  - **What it does.** Android now reports every uncaught error to Crashlytics, and so would iOS once it is built. Uncaught errors from `FlutterError.onError` and `PlatformDispatcher.onError` (plus main's zone, which reaches them through `FlutterError.reportError`) are sent as **fatal**. Everything logged through `AppLogger.error` or `AppLogger.wtf` is sent as **non-fatal**, with its stack. The app's behaviour does not change: `PlatformDispatcher.onError` still returns `true`.
+  - **Where.** Setup lives in one new service, `lib/services/crash_reporting.dart`, which conditionally exports one of two files:
+    - `crash_reporting_native.dart` on `dart.library.io`, which also checks at run time for `defaultTargetPlatform` Android/iOS and `!kIsWeb`
+    - `crash_reporting_stub.dart` everywhere else, where every method is a no-op
+  - **API.** Both files expose the same one: `CrashReporting.init()`, `recordFlutterError(details, {fatal})`, `recordError(error, stack, {reason, fatal})`, `recordLoggedError(message, [error, stack])`, `attachRouter(GoRouter)`, `isEnabled`. Every method does nothing before `init()`, in debug, on desktop, or if Firebase failed to start. A failing plugin call is swallowed, so reporting an error can never raise a second one.
+  - **Collection.** `init()` calls `setCrashlyticsCollectionEnabled(AppConfig.enableCrashlytics)`, and that flag is now `!kDebugMode`. Debug is off; profile and release are on. This gives the flag its first reader, and its meaning changed from `kReleaseMode`, so profile builds now report too.
+  - **Framework errors** go through the plugin's `recordError`, not its `recordFlutterError`. The latter also calls `FlutterError.presentError`, and release builds have never printed framework errors to the console. The exception text, context and information lines are all sent.
+  - **Web.** A conditional import, not only a `kIsWeb` guard. `firebase_crashlytics` 5.0.8 declares only `android` and `ios` plugin platforms, so a runtime guard alone would still compile its Dart code and platform interface into `main.dart.js`, with method-channel calls that could only throw. With the export, `flutter build web` compiles the stub and never imports the package. The condition is `dart.library.io`, the opposite of `image_resize.dart`'s `dart.library.js_interop`, because here the native file is the special case.
+  - **Personal data.** None is sent on purpose.
+    - **User identifier.** Only the **Supabase auth uuid**, set from `Supabase.instance.client.auth.currentUser` and kept current by `onAuthStateChange`. `crashUserIdentifier` sends the id only if it matches the uuid pattern, and clears it on sign-out. No email, name or phone is ever set.
+    - **Custom keys.** One, `route`: GoRouter's `routerDelegate.currentConfiguration.fullPath`, which is the route **template** (`/product/:id`), never the location. No ids, and no table `qr=` token, reach a report. I did not use `RoutingNavigatorObserver._routeLabel`, because it falls back to `route.toString()` and it lives in the lead-held `router.dart`.
+    - **Scrubbing.** Every exception, reason and information line passes through `scrubForCrashReport` (`crash_reporting_rules.dart`), which masks emails, runs of 10+ digits (Egyptian mobiles, `+20 1xx xxx xxxx`; UUID groups are kept), JWTs, `Bearer` tokens and `access_token=`/`refresh_token=`/`token=`/`apikey=`/`qr=`/`code=`/`password=` values, then truncates to 4000 characters.
+    - **Device info.** Model, OS, orientation and free memory are what Crashlytics collects by itself. Nothing is added.
+  - **Volume.** `AppLogger.error` has 71 importers, so non-fatals go through `NonFatalBudget`: each distinct (exception, reason) pair is sent once per session, and at most 25 in all. When the log gave an error, the error is the exception and the message is the reason. A message logged alone is the exception, and its stack is taken inside `recordLoggedError`, so the top frames show the logging line.
+  - **No double reports.** New `AppLogger.errorLocal(message, [error, stack])` logs without reporting. `ErrorHandler`'s two handlers use it, because they report the error themselves as fatal. The same swap is needed in main's zone handler (Needs from the lead).
+- **Fixed:**
+  - Map Known issue 12 / Rule 11: uncaught release errors were logged and dropped, and nothing reported them. They now reach Crashlytics on Android and iOS. The web is unchanged.
+  - `AppConfig.enableCrashlytics` had no reader. It now has one, `CrashReporting.init`.
+- **Planned:**
+  - If the lead later obfuscates Dart (`--obfuscate --split-debug-info`), add `flutterfire upload-crashlytics-symbols` to the APK runbook. Without obfuscation, Dart frames need no symbol upload.
+  - Once the first reports arrive, look at the non-fatal mix. If expected failures (offline fetches) dominate, move those call sites to `AppLogger.warning`, which is not reported. That change belongs to the owning teams.
+  - Web crash reporting would need another product (for example Sentry): **proposed — needs CTO approval**, not scoped here.
+- **Needs from the lead:**
+  - **`pubspec.yaml`: already edited** (line 49, after `firebase_messaging`): `  firebase_crashlytics: 5.0.8`. Run pub get; **it needs network**, because neither `firebase_crashlytics` nor `firebase_crashlytics_platform_interface` is in the pub cache. The resolution should leave `firebase_core` at 4.5.0 and `firebase_core_platform_interface` at 6.0.2 (5.0.8 needs `^4.5.0` / `^6.0.2`; `stack_trace ^1.10.0` is already locked at 1.12.1). Expected lock delta: two new entries, `firebase_crashlytics` 5.0.8 and a transitive `firebase_crashlytics_platform_interface` (3.8.18 or a later 3.x), and no other Firebase version moves. If `firebase_core` moves, the pin did not hold; stop and report it.
+  - **`lib/main.dart` (lead-held):**
+    ```diff
+    @@ imports
+     import 'scroll_behavior.dart';
+     import 'ui/Notification/global_event_overlay.dart';
+    +import 'services/crash_reporting.dart';
+     import 'services/firebase_service.dart';
+    @@ main(), after the parallel init (Firebase.initializeApp runs inside FirebaseService.initialize)
+           await Future.wait<void>(
+             [
+               FirebaseService.initialize(),
+               MobileNetworkHelper().initialize(),
+               NetworkHandlingService().initialize(),
+               LocalNotificationService().initialize(),
+             ],
+             eagerError: false,
+           );
+    +      // Crashlytics needs Firebase.initializeApp (above). A no-op on the web.
+    +      await CrashReporting.init();
+           AppLogger.info(
+             'Initialization completed. Firebase: ${FirebaseService.isInitialized}',
+           );
+    @@ runZonedGuarded onError
+         (error, stack) {
+           // Global error handler for uncaught async errors
+    -      AppLogger.error('Uncaught error: $error', error, stack);
+    +      // errorLocal: FlutterError.reportError below reports it as fatal.
+    +      AppLogger.errorLocal('Uncaught error: $error', error, stack);
+           FlutterError.reportError(
+    @@ _MyAppState.initState, post-frame callback, with the other microtasks
+           Future.microtask(() => ref.read(deepLinkServiceProvider));
+    +      // Keeps Crashlytics' `route` key on the route template. No-op on the web.
+    +      Future.microtask(
+    +        () => CrashReporting.attachRouter(ref.read(routerProvider)),
+    +      );
+         });
+    ```
+    `routerConfig: ref.watch(routerProvider)` is unchanged. If `routerProvider` ever builds a new `GoRouter` (it watches `routerRefreshListenableProvider`), the key follows the first router until the next launch. `attachRouter` accepts a second call and swaps listeners, so a later caller can fix that.
+    `ErrorHandler.initialize()` stays where it is, before Supabase and Firebase. Its handlers do nothing on Crashlytics until `init()` has run, so an error raised during startup is logged but not reported. Without the `errorLocal` swap, every uncaught zone error is sent twice: once as non-fatal from `AppLogger.error`, and once as fatal.
+  - **Delete 2 dead files** (my `rm` was refused). Both have zero importers: grep for `logger_service.dart` and `async_error_handler.dart` across `lib/` and `test/` finds nothing, because their last importers (`top_ranks_writer.dart`, the two feed video files) were deleted.
+    - `lib/services/logger_service.dart`
+    - `lib/helpers/async_error_handler.dart`
+
+    No OWNERS entry names either.
+  - **OWNERS: no change needed.** The four new files resolve to platform through the existing `lib/services/  platform` directory line, which is the longest match. `bash tool/check_team_ownership.sh platform` lists all four.
+  - **`tool/team_verify.sh:87` has a false-positive parse FAIL.** It greps `dart format` output for `error` case-insensitively, so `Changed lib/helpers/error_handler.dart` (a file already unformatted at HEAD) matches on the filename. **This is not new with this batch:** any batch that touches an unformatted file with "error" in its path (`error_handler.dart`, `error_mapper.dart`, `error_action_mapper.dart`) trips it. Suggested: grep `could not format` only, or match `error` only at the start of a line.
+  - **Strings:** none.
+- **Needs from other teams:** none required. FYI, all teams: `AppLogger.error`/`wtf` keep their signatures (71 importers, no call-site change) but now also send a non-fatal report on Android/iOS outside debug. Use `AppLogger.warning` for expected, handled failures you do not want reported, and never interpolate an email, name or phone into a log message. Scrubbing is a backstop, not a licence.
+- **Needs from the CTO:**
+  - **Firebase console, project `myagoraz`:** open Crashlytics and enable it for the Android app `com.believers.myagoraz` (`1:729176181120:android:2a33004c1a82531d175965`). The dashboard finishes onboarding only after the first report from a release APK, so after installing it, force one error, or just wait for real ones. **`google-services.json` does not need re-downloading:** Crashlytics adds no keys to it.
+  - The first release APK build uploads the R8 mapping file, so the build machine needs network during that build.
+  - iOS, later: Crashlytics for the iOS app in the same console, plus the Xcode work under Not verified / map Release iOS.
+- **Files touched:**
+  - **new:** `lib/services/crash_reporting.dart`, `lib/services/crash_reporting_native.dart`, `lib/services/crash_reporting_stub.dart`, `lib/services/crash_reporting_rules.dart`
+  - **changed:** `lib/helpers/app_logger.dart` (`error`/`wtf` forward; new `errorLocal`), `lib/helpers/error_handler.dart` (`initialize` handlers), `lib/config/app_config.dart` (`enableCrashlytics`), `pubspec.yaml`, `android/settings.gradle.kts`, `android/app/build.gradle.kts`, `android/app/proguard-rules.pro`, `docs/engineering/teams/platform.md`, `docs/engineering/reports/platform.md`
+  - **deleted:** none (2 requested above)
+- **Gradle, with versions and why they fit:**
+  ```diff
+  --- android/settings.gradle.kts
+       // START: FlutterFire Configuration
+  -    id("com.google.gms.google-services") version "4.4.0" apply false
+  +    // 4.4.2, not 4.4.0: the Crashlytics Gradle plugin v3 needs 4.4.1+.
+  +    id("com.google.gms.google-services") version "4.4.2" apply false
+  +    // Crashlytics 3.x needs Gradle 8+, AGP 8.1+ and a JDK 17+ Gradle JVM.
+  +    id("com.google.firebase.crashlytics") version "3.0.8" apply false
+       // END: FlutterFire Configuration
+  --- android/app/build.gradle.kts
+       id("com.google.gms.google-services")
+  +    // Uploads the R8 mapping file for minified release builds, so Java and
+  +    // Kotlin frames in Crashlytics reports are readable.
+  +    id("com.google.firebase.crashlytics")
+   }
+  --- android/app/proguard-rules.pro
+   -keepattributes *Annotation*
+  +# Crashlytics: keep file names and line numbers in native stack traces, and
+  +# custom exception class names (Firebase's recommended rules).
+  +-keepattributes SourceFile,LineNumberTable
+  +-keep public class * extends java.lang.Exception
+  ```
+  - **Plugin 3.0.8** is the newest on Google Maven (metadata updated 2026-08-19). Firebase's v3.0.0 release note sets the minimums at Gradle 8, AGP 8.1 and google-services 4.4.1. This project has Gradle 8.11.1 and AGP 8.9.1, and google-services is now 4.4.2, whose release note says its Crashlytics integration "is now aware of variants". 4.5.0 exists but is newer than anything this project has run.
+  - Its Gradle module metadata says `org.gradle.jvm.version: 17`. That is the JVM Gradle runs on (OpenJDK 21 here), not the app's `JavaVersion.VERSION_11`, so nothing else changes.
+  - It needs `kotlin-stdlib 2.1.21` on the **build-script** classpath. Gradle resolves the higher stdlib there, and it does not move the project's Kotlin plugin (2.1.10), which already puts a 2.1.x stdlib on that classpath.
+  - No `AndroidManifest.xml` change: collection is set in code, so the `firebase_crashlytics_collection_enabled` meta-data would be redundant. The existing `-keep class com.google.firebase.** { *; }` already covers the SDK.
+- **Verified:**
+  - Gate: `bash tool/team_verify.sh --team platform` on the seven Dart files:
+    ```
+    == 7 file(s) for platform
+    == lane
+      ok    every file is platform's
+    == parse
+      Changed lib/helpers/error_handler.dart
+      Formatted 7 files (3 changed) in 0.10 seconds.
+      FAIL  parse errors above
+    == strings and invisible characters
+      ok    invisible characters: 7/7 files add none
+      ok    strings: 7 uses checked against 1574 AppLocalizations members, 0 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+    == owners
+      ok    464  total
+    FAIL
+    ```
+    **The one FAIL is the gate's filename false positive (Needs from the lead), not a parse error.** The same `dart format --output=none` over the seven files printed only `Changed ...` lines for three files, with **no `Could not format`, and exited 0**. `git show HEAD:lib/helpers/error_handler.dart` run through `dart format --output=none` also reports `Changed`, so that file was unformatted before this batch. My attempt to rerun the gate without `error_handler.dart` was refused by the permission classifier, so no clean PASS line exists for this batch.
+  - **Versions, from primary sources:**
+    - pub.dev API: `firebase_crashlytics` 5.0.8 (2026-03-02) needs `firebase_core ^4.5.0` and `firebase_crashlytics_platform_interface ^3.8.18`, while 5.1.0 needs `firebase_core ^4.6.0`. The 5.0.8 tarball's pubspec also needs `firebase_core_platform_interface ^6.0.2` and `stack_trace ^1.10.0`, and declares `android` and `ios` only.
+    - `pubspec.lock`: firebase_core 4.5.0, firebase_core_platform_interface 6.0.2, stack_trace 1.12.1, go_router 14.8.1, supabase_flutter 2.12.0. firebase_core 4.5.0's Android BoM is 34.9.0.
+    - go_router 14.8.1: `RouteMatchList.fullPath` (`match.dart:526`) and `routerDelegate.currentConfiguration` exist.
+    - Plugin 5.0.8 `recordError` short-circuits nothing on the collection flag, so the `_enabled` gate in `CrashReporting` is what keeps debug silent. `recordFlutterError` calls `presentError`, which is why it is not used.
+    - `android/app/google-services.json` exists: `project_id` `myagoraz`, package `com.believers.myagoraz`.
+  - **Scrub and identity rules:** `crash_reporting_rules.dart` copied to a temp dir and run with `dart run`. **29 assertions, 0 failed:**
+    - masked: emails (including `+` tags and `co.uk`), `01012345678`, `+20 101 234 5678`, `010-1234-5678`, `Bearer`, JWT, `qr=` and `access_token=`/`refresh_token=`
+    - kept: UUIDs and short numbers (`404`, `250 ms`, `42883`)
+    - truncation at 4000; the uuid identifier kept, trimmed, and an email, `null` and a non-uuid all refused
+    - route template kept, the null or blank route gives `(none)`, the query stripped, capped at 200
+    - budget: duplicate refused, cap refused, default 25
+  - **Personal data in log text:** grep for `AppLogger.(error|wtf)(` with `email|phone|.name|userName|fullName|full_name|address` in `lib/` finds one hit, `user_repository.dart:79` `'getUserByEmail failed: $e'`. It names the operation and does not interpolate the address.
+  - `lib/services/` resolves to platform, and `check_team_ownership.sh platform` lists the four new files.
+- **Not verified:**
+  - `flutter analyze`, pub get, the web build and the APK build (the lead's). The build must confirm that Gradle resolves plugin 3.0.8 with AGP 8.9.1 under `android.newDsl=false` / `android.builtInKotlin=false`. A mapping upload with no network may fail the release build; if it does, set `mappingFileUploadEnabled = false` for that build through the Crashlytics extension.
+  - Import graph: `app_logger.dart` now imports `services/crash_reporting.dart`, whose native branch imports `supabase_flutter`, `go_router`, `firebase_core`, `firebase_crashlytics` and `config/app_config.dart`. `supabase_client.dart` imports `app_logger.dart`, so there is now a cycle through packages. Dart allows it, but only `flutter analyze` confirms no diagnostic. The stub imports `go_router` for the `attachRouter` signature only.
+  - That the web build contains no `firebase_crashlytics` code. This follows from the conditional export, but only a grep of the built `main.dart.js` proves it.
+  - That reports reach the console: no device run, no forced crash.
+  - Log message text is written by developers and libraries. It was grepped, not audited, and the scrub masks patterns; it cannot catch a bare name.
+  - iOS, which has never been built here: no Podfile, a deployment target of 11.0 against Firebase iOS SDK 12's iOS 15 minimum, and no dSYM phase. `ios/` was not changed.

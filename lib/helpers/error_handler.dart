@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import '../services/crash_reporting.dart';
 import 'app_logger.dart';
 import 'error_mapper.dart';
 import '../l10n/app_localizations.dart';
@@ -24,22 +25,26 @@ class ErrorHandler {
         // In debug mode, use default behavior
         FlutterError.presentError(details);
       } else {
-        // In production, log the error and continue
-        AppLogger.error(
+        // In production, log the error, report it (Android/iOS only; a
+        // no-op on the web and before CrashReporting.init), and continue.
+        AppLogger.errorLocal(
           'Flutter Error: ${details.exception}',
           details.exception,
           details.stack,
         );
+        CrashReporting.recordFlutterError(details, fatal: true);
       }
     };
 
-    // Handle errors that occur outside of the Flutter framework
+    // Handle errors that occur outside of the Flutter framework. Also reached
+    // by main's runZonedGuarded handler, through FlutterError.reportError.
     PlatformDispatcher.instance.onError = (error, stack) {
-      AppLogger.error(
+      AppLogger.errorLocal(
         'Platform Error: $error',
         error,
         stack,
       );
+      CrashReporting.recordError(error, stack, fatal: true);
       return true; // Prevent the error from being handled by the system
     };
   }

@@ -2,6 +2,10 @@
 # Keep essential attributes used by Firebase and Kotlin
 -keepattributes Signature
 -keepattributes *Annotation*
+# Crashlytics: keep file names and line numbers in native stack traces, and
+# custom exception class names (Firebase's recommended rules).
+-keepattributes SourceFile,LineNumberTable
+-keep public class * extends java.lang.Exception
 
 # Keep classes used by Firebase SDKs that rely on reflection or Android components
 -keep class com.google.firebase.** { *; }

@@ -43,6 +43,10 @@ dependencies:
 
   cloud_firestore: ^6.1.3
   firebase_messaging: ^16.1.2
+  # Exact pin: 5.0.8 is the last release that needs only firebase_core ^4.5.0
+  # (locked 4.5.0). 5.1.0+ need firebase_core ^4.6.0+ and would move the
+  # whole Firebase family. Android/iOS only; the web imports a stub.
+  firebase_crashlytics: 5.0.8
   flutter_local_notifications: ^20.1.0
   url_strategy: ^0.3.0
 

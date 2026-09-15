@@ -1,6 +1,6 @@
 # Team `platform` — Platform & Release
 > Agent `eng-platform` · report `docs/engineering/reports/platform.md` · files: `bash tool/check_team_ownership.sh platform` (90 files, 12,134 lines) + android/ ios/ web/ firebase.json pubspec.yaml
-> Last verified against the code: 2026-09-15 at commit d86f3b86, plus the uncommitted resize-on-upload batch (`media_uploader.dart`, new `image_resize*.dart`, `app_config.dart`, `streams_providers.dart`; see `reports/platform.md`). The upload sections (Rules 5 and 9, Contracts, Dead code, Known issues 7 and 9) were refreshed in that batch; the rest of the body is as of 2026-09-14 (b77120a8).
+> Last verified against the code: 2026-09-15 at commit d86f3b86, plus the uncommitted resize-on-upload batch (`media_uploader.dart`, new `image_resize*.dart`, `app_config.dart`, `streams_providers.dart`; see `reports/platform.md`) and the uncommitted Crashlytics batch (new `services/crash_reporting*.dart`, `app_logger.dart`, `error_handler.dart`, `app_config.dart`, `pubspec.yaml`, Android Gradle and ProGuard; refreshed: App startup 3 and 5a, the AppLogger row, Services, Legacy Firebase packages, Release Android and iOS, Rule 11, Known issue 12, Dead code). The upload sections (Rules 5 and 9, Contracts, Dead code, Known issues 7 and 9) were refreshed in that batch; the rest of the body is as of 2026-09-14 (b77120a8).
 
 > **Ownership changes 2026-09-14** (lead's OWNERS review; the file count above predates them, run the checker for today's):
 > - **Gained:**
@@ -27,9 +27,10 @@ Own the foundation every screen stands on: generic widgets (`lib/Widgets/` minus
 ## App startup (shared, held by the lead: `lib/main.dart`)
 1. `:41-73` FCM background handler (top-level, `@pragma('vm:entry-point')`): `FirebaseService.initialize()`, then `LocalNotificationService` (messaging).
 2. `:78` everything runs in one `runZonedGuarded` zone (web zone-mismatch guard). `:81` binding, `:82` `FirebaseMessaging.onBackgroundMessage`, `:85` `setPathUrlStrategy()`, `:88` status bar style.
-3. `:96` `ErrorHandler.initialize()`: `FlutterError.onError`, plus `PlatformDispatcher.onError` that logs and returns `true` (error_handler.dart:37-44).
+3. `ErrorHandler.initialize()`: `FlutterError.onError` (debug: `presentError`; release: `AppLogger.errorLocal` plus `CrashReporting.recordFlutterError(fatal: true)`), and `PlatformDispatcher.onError` (`errorLocal` plus `CrashReporting.recordError(fatal: true)`, returns `true`). Both no-op on Crashlytics until `CrashReporting.init()`. The `runZonedGuarded` handler reaches them through `FlutterError.reportError`.
 4. `:101-108` `SupabaseClientManager.initialize` is awaited, and failure is only logged.
 5. `:111-119` in parallel, with `eagerError: false`: `FirebaseService.initialize()`, `MobileNetworkHelper().initialize()` (30 s google.com probe, native only), `NetworkHandlingService().initialize()`, `LocalNotificationService().initialize()`.
+5a. **Pending the lead's `main.dart` edit (reports/platform.md, 2026-09-15 Crashlytics):** `await CrashReporting.init()` right after that `Future.wait` (Crashlytics needs `Firebase.initializeApp`), and `CrashReporting.attachRouter(ref.read(routerProvider))` as a microtask in `MyApp`'s post-frame callback. Until then the Crashlytics code is compiled but never enabled.
 6. `:125` `runApp(KeyboardVisibilityProvider(ProviderScope(MyApp)))`. `:131-145` on web, `LocalNotificationService().initialize()` is called again 500 ms after the first frame (idempotence not checked).
 7. `MyApp` post-frame, `:183-201`: realtime bridge (backend); dev-only top-ranks writer, skipped on web; microtasks for `cacheState.loadRouteSates`, notification center and bridges, `initializeRankingsProvider`, `deepLinkServiceProvider`.
 8. `build`: `languageProvider` `:214`, `themeProvider` `:215`, font family per locale `:244`/`:350`, `routerProvider` `:459`, locales en/ar `:466`, `ResponsiveBreakpoints` 450/800/1920 `:477-485` (not the 900 breakpoint screens use), offline banner from feed's `video_providers.isOnlineProvider` `:488`, schema banner `:513-543`, `GlobalEventOverlay` `:545`.
@@ -43,7 +44,7 @@ Fan-in is resolved by path from every `import`/`export`/conditional directive in
 | file: API | does | ext / live | by team (ext) |
 |---|---|---|---|
 | `helpers/localization_helper.dart`: `WidgetRef.l()`, `.lf()`, `.isArabic`, `.localizedStyle()`, `.eyebrow()`; `LocalizationHelper` | locale-aware strings; Arabic type via `AgoraTokens.arabic` | 120 / 105 | storefront 25, merchant 20, commerce 15, accounts 13, messaging 12, pos 10, discovery 8, feed 8, ranking 7, shared 2 |
-| `helpers/app_logger.dart`: `AppLogger.debug/info/warning/error/wtf` | `logger` wrapper, debug-only `debug` | 71 / 63 | feed 18, accounts 9, commerce 9, messaging 7, ranking 7, merchant 6, backend 5, storefront 5, pos 3, shared 2 |
+| `helpers/app_logger.dart`: `AppLogger.debug/info/warning/error/wtf`, `errorLocal` | `logger` wrapper, debug-only `debug`. `error` and `wtf` also send a non-fatal Crashlytics report on Android/iOS outside debug (scrubbed, one per distinct report, 25 per session); `errorLocal` logs without reporting, for the global handlers | 71 / 63 | feed 18, accounts 9, commerce 9, messaging 7, ranking 7, merchant 6, backend 5, storefront 5, pos 3, shared 2 |
 | `helpers/streams_providers.dart`: ~70 providers (`getUserOrders`, `getStoreOrders`, `getProductDetail`, `getStorePostsFamily`, `resolvedProfileStoreProvider`, `discovery*Provider`, `selectedCategoryProvider`, `authStateStraem`...) | legacy domain providers over repositories | 59 / 50 | storefront 20, commerce 10, messaging 7, discovery 6, merchant 6, accounts 5, feed 2, shared 2, ranking 1 |
 | `helpers/media_url_resolver.dart`: `resolveMediaUrl(value, bucketCandidates:)`, bucket lists | storage path or URL to public URL | 25 / 22 | accounts 6, commerce 6, storefront 5, discovery 3, feed 2, messaging 1, pos 1, ranking 1 |
 | `Widgets/text_styles.dart`: `appBarColor`, `primaryColor`, `bodyLarge`... , `getLocalizedStyle` | pre-redesign colours and type | 15 / 10 | storefront 6, merchant 4, commerce 2, accounts 1, discovery 1, shared 1 (main) |
@@ -77,7 +78,8 @@ Fan-in is resolved by path from every `import`/`export`/conditional directive in
 - **Providers:**
   - Live: `language_provider`, `theme_provider` (SharedPreferences `theme_mode`), `system_provider` (`supabaseSchemaReadyProvider`), `cache_provider` (`CacheProvider` route/filter bag, SharedPreferences via cache_manager), `deep_link` (`ClowdLink` legacy share-link adapter), `validator_provider` (`ValidatorProvider` form state).
   - Dead: `error_state_provider`, `features_provider` (favourites, notifications, chat, tables, likes, leaderboard: all superseded), `navigation_state_provider`.
-- **Services:** `event_bus/app_event_bus`, `firebase_service` (idempotent `Firebase.initializeApp`), `network_handling_service`, `user_interaction_service` (web autoplay gate, marked from `main.dart:224-229`), `logger_service` (dead duplicate `AppLogger`).
+- **Services:** `event_bus/app_event_bus`, `firebase_service` (idempotent `Firebase.initializeApp`), `network_handling_service`, `user_interaction_service` (web autoplay gate, marked from `main.dart:224-229`), `logger_service` (dead duplicate `AppLogger`; zero importers, deletion requested).
+- **Crash reporting** (`services/crash_reporting.dart`): conditional export of `crash_reporting_stub.dart` (web: every method a no-op) or `crash_reporting_native.dart` on `dart.library.io` (Firebase Crashlytics, and only on Android/iOS at run time). API: `init()`, `recordFlutterError`, `recordError`, `recordLoggedError`, `attachRouter(GoRouter)`, `isEnabled`. Collection follows `AppConfig.enableCrashlytics`, which is now `!kDebugMode`, not `kReleaseMode`: profile builds report too. Custom key `route` = GoRouter `currentConfiguration.fullPath` (the template, e.g. `/product/:id`). User identifier = the Supabase auth uuid, or empty. The pure `crash_reporting_rules.dart` holds `scrubForCrashReport` (masks emails, 10+ digit runs, JWTs, bearer tokens, `qr=`/`token=`-style parameters), `crashUserIdentifier`, `crashRouteKey`, `NonFatalBudget`. The native file must not import `app_logger.dart` (AppLogger calls it).
 - **Deep links** (`lib/core/deep_links/`):
   - `domain/models/deep_link.dart`: product / profile / store / table / unsupported.
   - `application/deep_link_parser.dart`: `/product/:id`, `/p/:id`, `/profile/:id`, `/store/:id`, `/table/:id?storeId`, `/cloudehub/menu?storeId&tableId&qr`, legacy `?ProductId&docsId`. Auth callbacks are passed through.
@@ -92,7 +94,8 @@ Fan-in is resolved by path from every `import`/`export`/conditional directive in
 - **Other:** `ui/Notification/language_selector.dart` (`LanguageSelector`, `LanguageToggleButton`) is dead.
 
 ## Legacy Firebase
-Packages (pubspec.lock): firebase_core 4.5.0 (web 3.5.0), firebase_auth 6.2.0, cloud_firestore 6.1.3, firebase_storage 13.1.0, firebase_messaging 16.1.2 (cloud_functions 6.0.7 removed 2026-09-15).
+Packages (pubspec.lock): firebase_core 4.5.0 (web 3.5.0), firebase_auth 6.2.0, cloud_firestore 6.1.3, firebase_storage 13.1.0, firebase_messaging 16.1.2 (cloud_functions 6.0.7 removed 2026-09-15). `firebase_crashlytics: 5.0.8` was added to `pubspec.yaml` on 2026-09-15 (CTO feature 17), pinned exactly: it is the last release on `firebase_core ^4.5.0`, and 5.1.0+ need `^4.6.0`+. It is not in the lock until the lead's pub get.
+- **firebase_crashlytics:** live on Android/iOS through `services/crash_reporting.dart` only. Never import it anywhere else, or the web build pulls it in.
 - **firebase_core:** live. `FirebaseService.initialize()` at `main.dart:113` and in the FCM background handler.
 - **firebase_messaging:** live, and the only real Firebase product in use. Imported by `main.dart:3,82` and messaging's `providers/notification_provider.dart:1419-1438`. `helpers/notification_permissions.dart` is unreachable.
 - **cloud_firestore:** 6 live importers, but every live use is a type, never a query: `DocumentSnapshot` (feed `video_prefetch_service.dart`, storefront `firestore_utils.dart`), `Timestamp` (pos `systems/models.dart`, ranking `Models/review.dart`), `FirebaseException` (ours `error_mapper.dart:1,883`; storefront `product_row.dart`). Every file that calls `FirebaseFirestore.instance` is unreachable (admin, `firebase_providers.dart`, `user_data_provider.dart`, `top_ranks_writer.dart`, `discover_top_ranks_provider.dart`, `top_stores_repository.dart`).
@@ -128,7 +131,7 @@ Packages (pubspec.lock): firebase_core 4.5.0 (web 3.5.0), firebase_auth 6.2.0, c
 - `web/manifest.json`: standalone, portrait, colours `#66b6d2`.
 
 **Android APK.** `flutter build apk --release`, detached. Never build it while a web build is running (memory).
-- **Plugins** (`android/settings.gradle.kts`): AGP 8.9.1 `:21`, google-services 4.4.0 `:23`, Kotlin 2.1.10 `:26`.
+- **Plugins** (`android/settings.gradle.kts`): AGP 8.9.1, google-services 4.4.2 (was 4.4.0; Crashlytics plugin v3 needs 4.4.1+), `com.google.firebase.crashlytics` 3.0.8 (needs Gradle 8+, AGP 8.1+, a JDK 17+ Gradle JVM), Kotlin 2.1.10. `app/build.gradle.kts` applies google-services and then crashlytics. For minified release builds the Crashlytics plugin uploads the R8 mapping file during the build, so that build needs network. `proguard-rules.pro` keeps `SourceFile,LineNumberTable` and `Exception` subclasses for readable traces.
 - **Gradle:** 8.11.1 (`gradle/wrapper/gradle-wrapper.properties:3`). `gradle.properties:1` sets `-Xmx4G`; also jetifier on, R8 on, `android.newDsl=false`, `android.builtInKotlin=false` (uncommitted).
 - **JDK:** Microsoft OpenJDK 21, set in `%APPDATA%\.flutter_settings` (`jdk-dir`, verified). Android Studio's bundled Java 25 cannot run Gradle 8.11.1 (CLAUDE.md).
 - **`app/build.gradle.kts`:**
@@ -146,7 +149,7 @@ Packages (pubspec.lock): firebase_core 4.5.0 (web 3.5.0), firebase_auth 6.2.0, c
   - custom scheme `com.believers.myagoraz` `:66-72`, OAuth `auth-callback` `:74-80`
   - uCrop activity; FCM service and channel `high_importance_channel`
 
-**iOS.** Never built from this checkout: there is no `ios/Podfile`. Bundle id `com.believers.myagoraz` (`project.pbxproj:300`). `IPHONEOS_DEPLOYMENT_TARGET = 11.0` (`project.pbxproj:277,355,404`) and `Flutter/AppFrameworkInfo.plist` MinimumOSVersion 11.0. `Runner.entitlements:7` `applinks:myagoraz.com`; URL scheme at `Info.plist:57-59`; `GoogleService-Info.plist` present.
+**iOS.** Never built from this checkout: there is no `ios/Podfile`. Bundle id `com.believers.myagoraz` (`project.pbxproj:300`). `IPHONEOS_DEPLOYMENT_TARGET = 11.0` (`project.pbxproj:277,355,404`) and `Flutter/AppFrameworkInfo.plist` MinimumOSVersion 11.0. `Runner.entitlements:7` `applinks:myagoraz.com`; URL scheme at `Info.plist:57-59`; `GoogleService-Info.plist` present. **Crashlytics on iOS, not yet done:** a Podfile with `platform :ios, '15.0'` (Firebase iOS SDK 12.x needs iOS 15, so the 11.0 target is already too low for `firebase_core` 4.5.0), `DEBUG_INFORMATION_FORMAT = dwarf-with-dsym` for Release, and the Runner run-script phase `"${PODS_ROOT}/FirebaseCrashlytics/run"` with input files `${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${TARGET_NAME}` and `$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)` (`flutterfire configure` adds it).
 
 ## Contracts
 ### We depend on
@@ -196,7 +199,7 @@ Packages (pubspec.lock): firebase_core 4.5.0 (web 3.5.0), firebase_auth 6.2.0, c
 8. **Android SDK levels float with Flutter** (`build.gradle.kts:29,46-47`): a Flutter upgrade changes min/target/compile SDK with no diff here.
 9. **Uploads only go to Supabase.** `uploadToFirebaseStorage` was removed (2026-09-15); do not bring it back: nothing is signed into Firebase, and the bucket is not the app's.
 10. **`dart:html`** in `web_deep_link_repository_browser.dart:2` (live) and `network_status_web.dart` (dead) blocks a future `--wasm` build.
-11. **`ErrorHandler.initialize` swallows uncaught platform errors in release** (`error_handler.dart:37-44` returns `true`). There is no crash reporting, and `AppConfig.enableCrashlytics` (`app_config.dart:24`) has no reader.
+11. **Crash reporting is Android/iOS only, and only after `CrashReporting.init()`.** `PlatformDispatcher.onError` still returns `true` (the app keeps running), but uncaught errors are now sent to Crashlytics as fatal and `AppLogger.error`/`wtf` as non-fatal. The web has none. Rules: import only `services/crash_reporting.dart`; send no personal data (text goes through `scrubForCrashReport`, the user identifier is the Supabase uuid only, the route key is the template); a global handler logs with `AppLogger.errorLocal`, or the error is reported twice.
 12. **Locale and theme start at defaults** (`language_provider.dart:10` 'en', `theme_provider.dart:8` system) and switch after SharedPreferences loads. An Arabic user's first frame can be English.
 13. **Ranking writes are server-only.** `enableTopRanksWriter` was removed from `app_config.dart` on 2026-09-15 (its writer files were deleted by ranking), and the file's comments now point at the pg_cron jobs `refresh_top_ranks` and `capture_monthly_ranking_snapshot`.
 14. **Deep links on native do not go through our service.** `MobileDeepLinkRepository` returns null and an empty stream (`mobile_deep_link_repository.dart:19-30`, `useAppLinks = false` at `use_app_links.dart:7`). Inbound Android links reach GoRouter through `flutter_deeplinking_enabled` (`AndroidManifest.xml:48`). `app_links` 6.4.1 is in `pubspec.lock` only transitively.
@@ -216,10 +219,9 @@ Packages (pubspec.lock): firebase_core 4.5.0 (web 3.5.0), firebase_auth 6.2.0, c
 - the other 8 `admin/` files (`data/firestore_stats_repository`, `providers/date_filter`, `order_stats`, `user_stats`, `widgets/bar_chart`, `export_buttons`, `kpi_card`, `time_filter_bar`), imported only by each other. No route in `router.dart` opens `AdminDashboardPage`, so all 12 admin files are unreachable, and `fl_chart`, `csv`, `pdf` and `printing` have no other importer. That matches CLAUDE.md's "fl_chart is now imported by no reachable screen".
 - `core/providers/firebase_providers.dart` (storefront `product_repository_provider.dart`, unreachable)
 - `features/sharing/application/qr_code_service.dart` (`share_button`)
-- `helpers/async_error_handler.dart` (two unreachable feed video files)
+- `helpers/async_error_handler.dart` and `services/logger_service.dart`: **zero importers since 2026-09-15** (their importers were deleted); deletion requested from the lead, whose shell may run it
 - `helpers/network_status_stub.dart`, `network_status_web.dart`
 - `helpers/responive.dart` (`profile/info_cloumn.dart`, unreachable)
-- `services/logger_service.dart` (`services/top_ranks_writer.dart`, unreachable)
 
 **Dead members in live files:**
 - `media_uploader.dart`: the widget fields `storageFolder` and `updateUpload` are never read (`storageFolder` is `required`, so removing it needs merchant and feed call-site edits). `uploadToFirebaseStorage`, `_pickAndCacheVideo`, `_aggressiveCleanup` and `_extractTimestampFromKey` were removed on 2026-09-15.
@@ -246,7 +248,7 @@ Packages (pubspec.lock): firebase_core 4.5.0 (web 3.5.0), firebase_auth 6.2.0, c
 | 9 | Web picks stay in `_webMemoryCache` for the session unless a caller runs `clearCache`. Only `add_business_from.dart:668` and `post_from.dart:408` do, not the product forms. Up to 100 MB per video; a photo is now its resized bytes (typically well under 1 MB), or the original of up to 20 MB when resizing failed or was skipped. | `media_uploader.dart` `MediaUploaderHelper` | risk (memory) | open, reduced 2026-09-15 |
 | 10 | `MediaUploader` feedback is English-only snackbars and labels (`:131,139,172,192,205,228,297,317,328,369,379`) | `media_uploader.dart` | bug (l10n) | open |
 | 11 | `product-images` keys have no store or product prefix, which blocks a path-scoped storage policy (backend Known issue 4) | `edit_product_fileds.dart:1420`, `product.dart:757` (merchant) | risk (security) | open |
-| 12 | Uncaught errors are swallowed in release, with no crash reporting | `error_handler.dart:37-44` | risk | open |
+| 12 | Uncaught errors were swallowed in release, with no crash reporting | `error_handler.dart` `initialize` | risk | built 2026-09-15 for Android/iOS (Rule 11); live once the lead applies the `main.dart` diff, runs pub get and builds the APK. The web stays without crash reporting |
 | 13 | `firestore_adapter` ignores `orderBy` and `limit` (unbounded reads for 5 live callers) | `compat/firestore_adapter.dart:86-90` | risk | open |
 | 14 | `error_mapper.dart` keeps `cloud_firestore` and `firebase_auth` on the live path for two type checks | `error_mapper.dart:1-2,883-889` | risk (bundle) | open |
 | 15 | iOS target 11.0 and no Podfile; iOS has never been built here | `ios/Runner.xcodeproj/project.pbxproj:277` | risk | open |

@@ -19,6 +19,9 @@ plugins {
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
     id("com.google.gms.google-services")
+    // Uploads the R8 mapping file for minified release builds, so Java and
+    // Kotlin frames in Crashlytics reports are readable.
+    id("com.google.firebase.crashlytics")
 }
 
 

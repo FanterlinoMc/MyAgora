@@ -28,6 +28,7 @@ import 'providers/theme_provider.dart';
 import 'providers/video_optimization_providers.dart' as video_providers;
 import 'scroll_behavior.dart';
 import 'ui/Notification/global_event_overlay.dart';
+import 'services/crash_reporting.dart';
 import 'services/firebase_service.dart';
 import 'services/network_handling_service.dart';
 import 'services/supabase/supabase_client.dart';
@@ -113,6 +114,8 @@ void main() {
         ],
         eagerError: false,
       );
+      // Crashlytics needs Firebase.initializeApp (above). A no-op on the web.
+      await CrashReporting.init();
       AppLogger.info(
         'Initialization completed. Firebase: ${FirebaseService.isInitialized}',
       );
@@ -144,7 +147,8 @@ void main() {
     },
     (error, stack) {
       // Global error handler for uncaught async errors
-      AppLogger.error('Uncaught error: $error', error, stack);
+      // errorLocal: FlutterError.reportError below reports it as fatal.
+      AppLogger.errorLocal('Uncaught error: $error', error, stack);
       FlutterError.reportError(
         FlutterErrorDetails(
           exception: error,
@@ -185,6 +189,10 @@ class _MyAppState extends ConsumerState<MyApp> {
       Future.microtask(() => ref.read(notificationForegroundBridgeProvider));
       Future.microtask(() => ref.read(localNotificationTapBridgeProvider));
       Future.microtask(() => ref.read(deepLinkServiceProvider));
+      // Keeps Crashlytics' `route` key on the route template. No-op on the web.
+      Future.microtask(
+        () => CrashReporting.attachRouter(ref.read(routerProvider)),
+      );
     });
   }
 
