@@ -20,11 +20,12 @@ plus the non-spec screens and the café POS suite. Search is spec `9a` and Near
 me is `9b`/`8f` (vault `01-Departments/Design/`). Work now runs as fix and
 feature passes through the engineering teams.
 
-**Deploy state:** the live build is from `de0cec5d` (2026-09-15 05:33, pushed
-to `origin/building`), which includes the 2026-09-14 fix pass and the three
-2026-09-15 passes (cart, checkout and product-page feedback; open items;
-filters and phone category tabs). The build compiled in ~10 minutes at
-0.5–1 GB free. What is waiting is listed in `docs/engineering/STATUS.md`.
+**Deploy state:** the live build is from `6ca6d2dd` (2026-09-15 afternoon,
+pushed to `origin/building`), the feature pass: café orders with QR codes,
+live ranking, shopper cancel, server-priced checkout, paged search, opening
+hours, feed paging, owner post actions, store description, open-a-store, photo
+resize and Crashlytics (Android). The web build took ~12 minutes and the APK
+56 minutes (R8). What is waiting is listed in `docs/engineering/STATUS.md`.
 
 ## Engineering teams — start here instead of scanning the code
 

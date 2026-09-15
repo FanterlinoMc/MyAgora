@@ -3,10 +3,11 @@
 > One page, rewritten by the team lead after every batch. The detail behind
 > every line is in `reports/<team>.md`.
 >
-> **As of 2026-09-15 (feature pass)** · **live: `de0cec5d`** (deployed 05:33,
-> hash verified on myagoraz.web.app and myagoraz.com) · **committed since, not
-> pushed or deployed:** the café QR fix and every approved feature that could
-> be built without your keys (§2) · **no migration confirmed applied.**
+> **As of 2026-09-15 (feature pass)** · **live: `6ca6d2dd`** (pushed to
+> `origin/building` and deployed after 15:24; live `main.dart.js` 6,798,102
+> bytes, SHA-256 matches on myagoraz.web.app and myagoraz.com) · includes the
+> café QR fix and every approved feature that could be built without your keys
+> (§2) · **no migration confirmed applied: apply 1–12 now, in order (§1.2).**
 
 **Verification mark.** Everything below is checked by review, parse checks,
 standalone `dart run` assertions where logic is pure, and one full
@@ -19,9 +20,8 @@ SQL is parsed with libpg-query, never run.
 
 ## 1. Needs you
 
-1. **Confirm push and deploy of this release.** It has to be live **before**
-   migrations 8 and 11 (the café QR client and the checkout client that sends
-   coordinates are in it). The lead builds web and APK, then asks.
+1. ~~Push and deploy this release~~ **Done 2026-09-15** (`6ca6d2dd`, hash
+   verified on both domains). Migrations 8 and 11 may now go in, in order.
 2. **Apply the migrations** in the Supabase SQL editor, in this order. If a
    file's opening check stops it, stop there and tell the lead. Read-only
    checks sit at the bottom of each file.
