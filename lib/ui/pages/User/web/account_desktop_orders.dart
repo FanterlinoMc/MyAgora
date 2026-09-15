@@ -58,6 +58,7 @@ import '../../chat_screen.dart';
 import '../orders_data.dart';
 import '../orders_sections.dart'
     show
+        OrderCancelAction,
         OrderMoney,
         eyebrowStyle,
         eyebrowText,
@@ -1066,15 +1067,34 @@ class AccountOrderActions extends ConsumerWidget {
     );
 
     if (expand) {
-      if (leading == null) return details;
-      return Row(
+      final Widget pair = leading == null
+          ? details
+          : Row(
+              children: <Widget>[
+                Expanded(child: leading),
+                const SizedBox(width: AgoraTokens.s10),
+                Expanded(child: details),
+              ],
+            );
+      if (!order.canShopperCancel) return pair;
+      // 2f's placement: Cancel on its own full-width line under the pair.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Expanded(child: leading),
-          const SizedBox(width: AgoraTokens.s10),
-          Expanded(child: details),
+          pair,
+          const SizedBox(height: AgoraTokens.s10),
+          OrderCancelAction(
+            key: ValueKey<String>('orderCancel:${order.id}'),
+            order: order,
+          ),
         ],
       );
     }
+
+    // The one-line form is only drawn by `AccountCompactOrderRow`, which lists
+    // the Completed tab: settled orders, none of which `canShopperCancel`
+    // admits. So Cancel is not offered here.
 
     return Row(
       mainAxisSize: MainAxisSize.min,

@@ -225,6 +225,15 @@ class ShopperOrder {
   /// does not qualify: nothing was received to review.
   bool get canReview => hasStore && _deliveredStatuses.contains(status);
 
+  /// True while the shopper may still call the order off from 2f / 4f.
+  ///
+  /// `pending` or `confirmed` only (STATUS §1.8 item 4). The server would also
+  /// accept `preparing` (20260912_order_status_ladder.sql:207-221); the
+  /// narrower gate is the product rule, not a server limit. `''` is left out on
+  /// purpose, unlike the store's `storeOrderCanCancel`: a literal empty status
+  /// ranks NULL there and the cancel would only ever be refused.
+  bool get canShopperCancel => _shopperCancellableStatuses.contains(status);
+
   /// The track, or `null` when there is nothing honest to draw.
   OrderProgress? get progress {
     if (_closedWithoutDelivery.contains(status)) return null;
@@ -342,6 +351,13 @@ bool orderIsSettled(Map<String, dynamic> data) =>
 
 /// Statuses that mean the goods reached the shopper.
 const Set<String> _deliveredStatuses = <String>{'delivered', 'completed'};
+
+/// Statuses at which the shopper is offered "Cancel order". See
+/// [ShopperOrder.canShopperCancel].
+const Set<String> _shopperCancellableStatuses = <String>{
+  'pending',
+  'confirmed',
+};
 
 /// Settled statuses that did *not* end in a delivery, and so have no track.
 const Set<String> _closedWithoutDelivery = <String>{

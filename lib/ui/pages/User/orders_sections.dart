@@ -35,6 +35,10 @@
 //     apologetic — and "Write a review" also disappears on the store this
 //     account owns, the one review the `reviews_reject_self` trigger refuses
 //     (2c's rule, failing open when either id is unknown).
+//   · "Cancel order" ([OrderCancelAction]) appears only while the order is
+//     `pending` or `confirmed`, on the card, on 4f's timeline block and in the
+//     receipt sheet. It sends no notification: the notification function
+//     does not let a shopper write to a store owner (see the class).
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -49,6 +53,7 @@ import '../../../helpers/media_url_resolver.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../providers/repository_providers.dart';
 import '../../reviews/write_review_sheet.dart';
 import '../chat_screen.dart';
 import 'orders_data.dart';
@@ -919,13 +924,31 @@ class _CardActions extends ConsumerWidget {
 
     // A row with no store behind it is Details alone, full width — not a
     // disabled button and not one that apologises when tapped.
-    if (leading == null) return details;
+    final Widget pair = leading == null
+        ? details
+        : Row(
+            children: <Widget>[
+              Expanded(child: leading),
+              const SizedBox(width: _actionGap),
+              Expanded(child: details),
+            ],
+          );
 
-    return Row(
+    if (!order.canShopperCancel) return pair;
+
+    // Its own full-width line under the pair, not a third button in the row:
+    // at 320 the card's inner width is ~256, and three 40h buttons would leave
+    // each about 79 for an icon and an Arabic label.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Expanded(child: leading),
-        const SizedBox(width: _actionGap),
-        Expanded(child: details),
+        pair,
+        const SizedBox(height: _actionGap),
+        OrderCancelAction(
+          key: ValueKey<String>('orderCancel:${order.id}'),
+          order: order,
+        ),
       ],
     );
   }
@@ -986,6 +1009,266 @@ class _CardActions extends ConsumerWidget {
         ),
       );
     }
+  }
+}
+
+// ── Cancel ──────────────────────────────────────────────────────────────────
+
+/// The shopper's "Cancel order", shared by 2f's card, 4f's timeline block and
+/// the receipt sheet, so the three cannot disagree about when it shows or what
+/// it does. Callers show it only when [ShopperOrder.canShopperCancel].
+///
+/// The write is `OrderRepository.setOrderStatus(status: 'cancelled')`, the
+/// verb the store's ladder uses. `marketplace_set_order_status` admits the
+/// order's own shopper (20260912_order_status_ladder.sql:152, :160-172) and
+/// refuses a cancel once the order is past `preparing` (`:207-221`). On an
+/// un-migrated database the repository falls back to a direct UPDATE, which
+/// `orders_user_access` admits for the shopper. That path has no rank check, so
+/// the `pending`/`confirmed` gate is the only guard there.
+///
+/// Stock: nothing to restore. No migration decrements `products` at checkout,
+/// and the status function does not touch it.
+///
+/// No notification is sent. `marketplace_create_notification` admits an
+/// `orderstatusupdate` row only from the store owner to the shopper
+/// (20260914_fix_notification_rpc_types.sql:198, :212), and no trigger on
+/// `orders` writes one. The store sees the cancellation in its realtime order
+/// queue until that function gains a shopper-to-store branch.
+///
+/// Stateful for the busy flag: a second tap while the first call is in flight
+/// does nothing, and the button shows that it is working.
+class OrderCancelAction extends ConsumerStatefulWidget {
+  final ShopperOrder order;
+
+  /// Called after a successful cancel while this widget is still mounted. The
+  /// receipt sheet closes itself, because it renders a snapshot of the order
+  /// that is no longer true.
+  final VoidCallback? onCancelled;
+
+  const OrderCancelAction({super.key, required this.order, this.onCancelled});
+
+  @override
+  ConsumerState<OrderCancelAction> createState() => _OrderCancelActionState();
+}
+
+class _OrderCancelActionState extends ConsumerState<OrderCancelAction> {
+  /// True while the status call is in flight. Drawn as a spinner.
+  bool _busy = false;
+
+  /// True while the confirm dialog is open, so a double tap cannot stack two
+  /// dialogs. Not drawn: the dialog's barrier already covers the button.
+  bool _asking = false;
+
+  Future<void> _cancel() async {
+    if (_busy || _asking) return;
+    final order = widget.order;
+    if (order.id.isEmpty) return;
+
+    // Everything used after an await is taken now. Realtime can move the row
+    // to the Completed tab, disposing this widget, the moment the write lands,
+    // and a `ref` used after dispose throws.
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final repository = ref.read(orderRepositoryProvider);
+
+    _asking = true;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => const _ShopperCancelDialog(),
+    );
+    _asking = false;
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _busy = true);
+
+    String? failure;
+    try {
+      final result = await repository.setOrderStatus(
+        orderId: order.id,
+        status: 'cancelled',
+      );
+      if (!result.success) {
+        final code = result.error?.code ?? '';
+        AppLogger.warning(
+          'Cancel refused for order ${order.id}: $code '
+          '${result.error?.message ?? ''}',
+        );
+        failure = code == 'order_already_shipped' || code == 'order_finalized'
+            ? l10n.ordersCancelTooLate
+            : l10n.ordersCancelFailed;
+      }
+    } catch (error, stackTrace) {
+      // `setOrderStatus` promises not to throw; this is the guard in case it
+      // ever does, so the button never sticks on its spinner in silence.
+      AppLogger.error(
+        'Could not cancel order ${order.id}: $error',
+        error,
+        stackTrace,
+      );
+      failure = l10n.ordersCancelFailed;
+    }
+
+    if (failure != null) {
+      if (mounted) setState(() => _busy = false);
+      messenger.showSnackBar(
+        SnackBar(content: Text(failure), behavior: SnackBarBehavior.floating),
+      );
+      return;
+    }
+
+    // The source stream, not a Provider derived from it: invalidating
+    // `youActiveOrderCountProvider` or `accountOrderTotalProvider` would only
+    // re-map the cached snapshot. Realtime normally carries the new status by
+    // itself; this covers a session whose channel has dropped.
+    container.invalidate(getUserOrders);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l10n.ordersCancelDone),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+
+    // The cancel has already happened. Telling the store is best effort and
+    // deliberately not awaited, so closing the sheet never waits on a store
+    // read and an RPC: a failure is logged, never shown, and never reads as a
+    // failed cancel. Read through the container, which outlives this widget.
+    container
+        .read(notificationRepositoryProvider)
+        .sendOrderCancelledByShopperNotification(
+          storeId: order.storeId,
+          orderId: order.id,
+          orderNumber: order.reference,
+        )
+        .then((notified) {
+      if (!notified) {
+        AppLogger.warning(
+          'Store was not notified of the cancel of order ${order.id}.',
+        );
+      }
+    }).catchError((Object error, StackTrace stackTrace) {
+      AppLogger.error(
+        'Could not notify the store of the cancel of order ${order.id}: '
+        '$error',
+        error,
+        stackTrace,
+      );
+    });
+
+    if (!mounted) return;
+    setState(() => _busy = false);
+    widget.onCancelled?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final color = Theme.of(context).colorScheme.error;
+    final label = l10n.storeOrderCancelAction;
+
+    return Semantics(
+      button: true,
+      enabled: !_busy,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AgoraTokens.r11),
+        child: InkWell(
+          onTap: _busy ? null : _cancel,
+          borderRadius: BorderRadius.circular(AgoraTokens.r11),
+          child: Container(
+            height: AgoraTokens.secondaryButtonMin,
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: AgoraTokens.s10,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AgoraTokens.r11),
+              border: Border.all(
+                color: color,
+                width: AgoraTokens.hairlineWidth,
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                if (_busy)
+                  SizedBox.square(
+                    dimension: AgoraTokens.icon15,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: color,
+                    ),
+                  )
+                else
+                  Icon(
+                    Icons.close_rounded,
+                    size: AgoraTokens.icon15,
+                    color: color,
+                  ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: ref
+                        .localizedStyle(AgoraTokens.title14)
+                        .copyWith(color: color),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Asks before the one step with no way back. The title and the two buttons
+/// are the store dialog's words, which read the same from either side; the
+/// body is the shopper's own, because the store's says "the shopper is told".
+class _ShopperCancelDialog extends ConsumerWidget {
+  const _ShopperCancelDialog();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+
+    return AlertDialog(
+      title: Text(
+        l10n.storeOrderCancelTitle,
+        style: ref
+            .localizedStyle(AgoraTokens.title17)
+            .copyWith(color: theme.colorScheme.onSurface),
+      ),
+      content: Text(
+        l10n.ordersCancelBody,
+        style: ref
+            .localizedStyle(AgoraTokens.body135)
+            .copyWith(color: theme.colorScheme.onSurfaceVariant),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(
+            l10n.storeOrderKeepOrder,
+            style: ref.localizedStyle(AgoraTokens.label125),
+          ),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+          child: Text(
+            l10n.storeOrderCancelAction,
+            style: ref.localizedStyle(AgoraTokens.label125),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -1207,6 +1490,16 @@ class _OrderDetailsSheet extends ConsumerWidget {
                   // thing differently.
                   caption: money.isGoodsOnly ? l10n.dashboardGoodsOnly : null,
                 ),
+              if (order.canShopperCancel) ...<Widget>[
+                const SizedBox(height: AgoraTokens.s18),
+                OrderCancelAction(
+                  key: ValueKey<String>('orderCancel:${order.id}'),
+                  order: order,
+                  // The sheet is a snapshot and does not re-read the order, so
+                  // it closes rather than go on saying "Confirmed".
+                  onCancelled: () => Navigator.of(context).maybePop(),
+                ),
+              ],
             ],
           ),
         ),
