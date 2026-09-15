@@ -4,9 +4,10 @@
 > every line is in `reports/<team>.md`, and each team's map carries a dated
 > "Fix pass 2026-09-14" note.
 >
-> **As of 2026-09-14** · **deployed 03:16 from `c2ebe34a`** (pushed to
-> `origin/building`; live `main.dart.js` 6,657,076 bytes, SHA-256 matches on
-> myagoraz.web.app and myagoraz.com) · all 11 team maps done · fix pass complete.
+> **As of 2026-09-15** · **deployed 05:33 from `de0cec5d`** (pushed to
+> `origin/building`; live `main.dart.js` 6,673,616 bytes, SHA-256 matches on
+> myagoraz.web.app and myagoraz.com) · includes the 2026-09-14 fix pass and
+> the three 2026-09-15 passes · migrations below not yet confirmed applied.
 
 **Verification mark.** `lead-checked` means the team lead re-read the code or
 SQL and it holds. Nothing in this pass has been run in an app or against the

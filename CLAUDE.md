@@ -20,10 +20,11 @@ plus the non-spec screens and the café POS suite. Search is spec `9a` and Near
 me is `9b`/`8f` (vault `01-Departments/Design/`). Work now runs as fix and
 feature passes through the engineering teams.
 
-**Deploy state:** the live build is from `c2ebe34a` (2026-09-14 03:16, pushed
-to `origin/building`), which includes the whole 2026-09-14 fix pass. The build
-compiled in ~15 minutes at 0.26–0.6 GB free. What is waiting is listed in
-`docs/engineering/STATUS.md`.
+**Deploy state:** the live build is from `de0cec5d` (2026-09-15 05:33, pushed
+to `origin/building`), which includes the 2026-09-14 fix pass and the three
+2026-09-15 passes (cart, checkout and product-page feedback; open items;
+filters and phone category tabs). The build compiled in ~10 minutes at
+0.5–1 GB free. What is waiting is listed in `docs/engineering/STATUS.md`.
 
 ## Engineering teams — start here instead of scanning the code
 
