@@ -11,7 +11,10 @@
 **Verification mark.** Everything below is checked by review, parse checks,
 standalone `dart run` assertions where logic is pure, and one full
 `flutter analyze lib/` on the final tree: **0 errors, 0 warnings, 54 infos**
-(baseline was 62; no new infos). SQL is parsed with libpg-query, never run.
+(baseline was 62; no new infos). **Both release builds pass** on the final
+tree: web (`main.dart.js` 6,798,102 bytes; no native crash-reporting code in
+it) and Android (`app-release.apk` 32 MB, debug-signed, 56 min with R8).
+SQL is parsed with libpg-query, never run.
 **Nothing has been run in a browser, on a device or against the database.**
 
 ## 1. Needs you
@@ -140,6 +143,7 @@ as 31180; the true count after it was 31222.
 | Desktop product page's "More from this store" rail disappears silently when its load fails | storefront |
 | The product page lets a shopper tap Add to cart on an inactive store; the server refuses it | storefront |
 | Which filter the CTO saw doing nothing is unconfirmed; re-test after the next deploy | CTO |
+| The web build warns the CupertinoIcons font is referenced but missing (`cupertino_icons` was removed as unused). Nothing in the app, its packages or Flutter's Material widgets draws a Cupertino icon (only the unreachable admin's `printing` names the font), so no icon should go blank. If an iPhone check shows an empty square where an icon belongs, re-add `cupertino_icons` | platform (iPhone check) |
 
 ## 4. Teams
 
