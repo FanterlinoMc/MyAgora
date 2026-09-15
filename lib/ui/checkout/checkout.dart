@@ -136,6 +136,16 @@ class _CheckOutState extends ConsumerState<CheckOut> {
   bool _isEditingContact = false;
 
   bool _isPlacingOrder = false;
+
+  /// True once this checkout came back `checkout_queued`: the repository saved
+  /// the order on this device, under its idempotency key, to be sent when the
+  /// connection returns. Place order is held from then on and says the order
+  /// is saved, so a second tap cannot place a second order once the network
+  /// is back. Local to this State on purpose: leaving checkout clears it,
+  /// which is the scope the hold is meant to have. Nothing about the queued
+  /// write, its key or what it charges is touched here.
+  bool _isQueued = false;
+
   bool _isLocating = false;
 
   String? _contactError;
@@ -285,7 +295,7 @@ class _CheckOutState extends ConsumerState<CheckOut> {
   // ── Placing the order ─────────────────────────────────────────────────────
 
   Future<void> _placeOrder() async {
-    if (_isPlacingOrder) return;
+    if (_isPlacingOrder || _isQueued) return;
 
     final l10n = AppLocalizations.of(context)!;
     final lines =
@@ -394,6 +404,10 @@ class _CheckOutState extends ConsumerState<CheckOut> {
         // retry and the sentence tells the shopper not to place it again. A
         // red error snackbar under that sentence read as "try again".
         if (code == 'checkout_queued') {
+          // Held for the rest of this visit; see [_isQueued]. Set before the
+          // `finally` clears `_isPlacingOrder`, so the button never flashes
+          // back to a live Place order in between.
+          _isQueued = true;
           SnackBarHelper.warning(
             context,
             message,
@@ -414,6 +428,8 @@ class _CheckOutState extends ConsumerState<CheckOut> {
       // and its realtime `.eq('user_id')` stream never receives the server's
       // DELETEs — a filtered subscription cannot match a deleted row — so
       // without this the badge kept counting the items just ordered.
+      // `observeCart` now also listens for those DELETEs on an unfiltered
+      // channel, but that is not verified live, so this re-read stays.
       // `getUserOrders` is re-read so the order is there when the shopper
       // opens their orders from the confirmation, without waiting on realtime.
       ref.read(cartCheckoutProvider.notifier).clearLocalState();
@@ -566,9 +582,10 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     // Disabled outright when the repository says these items cannot be
     // ordered — `marketplace_checkout` would reject it anyway, and a button
     // that only fails at the server is a button that lied. One expression,
-    // read by both compositions.
+    // read by both compositions. A checkout already saved for retry is held
+    // too, and the button says why (see [_isQueued]).
     final VoidCallback? onPlaceOrder =
-        blockedReason == null ? _placeOrder : null;
+        blockedReason == null && !_isQueued ? _placeOrder : null;
 
     // Chosen from the width this page was actually given. `/CheckOut` is a
     // full-width route outside the tab shell, so this is the window; 900 moves
@@ -650,6 +667,7 @@ class _CheckOutState extends ConsumerState<CheckOut> {
           ? null
           : ShowOrderSummary(
               isPlacing: _isPlacingOrder,
+              isQueued: _isQueued,
               blockedReason: blockedReason,
               onPlaceOrder: onPlaceOrder,
             ),
@@ -691,6 +709,7 @@ class _CheckOutState extends ConsumerState<CheckOut> {
                 lines: lines,
                 steps: _steps(money, gap: _stepGapDesktop),
                 isPlacing: _isPlacingOrder,
+                isQueued: _isQueued,
                 blockedReason: blockedReason,
                 onPlaceOrder: onPlaceOrder,
                 onBack: _onBack,
@@ -790,9 +809,9 @@ class _CheckOutState extends ConsumerState<CheckOut> {
 
 /// Back out of checkout, from either composition.
 ///
-/// Reached by `Navigator.push` from the cart and by `context.push` from 1d's
-/// Buy now, so the Navigator is the thing to ask. Nothing to pop means
-/// someone typed the URL.
+/// Reached by `context.push('/CheckOut')` from both the cart and 1d's Buy now,
+/// a page on the same Navigator, so the Navigator is the thing to ask. Nothing
+/// to pop means someone typed the URL.
 void _leaveCheckout(BuildContext context) {
   final navigator = Navigator.of(context);
   if (navigator.canPop()) {

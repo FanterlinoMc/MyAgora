@@ -118,6 +118,7 @@ class CheckoutDesktop extends StatelessWidget {
     required this.blockedReason,
     required this.onPlaceOrder,
     required this.onBack,
+    this.isQueued = false,
   });
 
   /// Never empty: the page shows its empty state instead of this.
@@ -127,6 +128,9 @@ class CheckoutDesktop extends StatelessWidget {
   final List<Widget> steps;
 
   final bool isPlacing;
+
+  /// This checkout was saved for retry; Place order shows the saved state.
+  final bool isQueued;
   final String? blockedReason;
 
   /// Null disables Place order.
@@ -189,6 +193,7 @@ class CheckoutDesktop extends StatelessWidget {
                       child: _Summary(
                         lines: lines,
                         isPlacing: isPlacing,
+                        isQueued: isQueued,
                         blockedReason: blockedReason,
                         onPlaceOrder: onPlaceOrder,
                       ),
@@ -331,12 +336,14 @@ class _Summary extends ConsumerWidget {
   const _Summary({
     required this.lines,
     required this.isPlacing,
+    required this.isQueued,
     required this.blockedReason,
     required this.onPlaceOrder,
   });
 
   final List<CheckoutLine> lines;
   final bool isPlacing;
+  final bool isQueued;
   final String? blockedReason;
   final VoidCallback? onPlaceOrder;
 
@@ -372,6 +379,7 @@ class _Summary extends ConsumerWidget {
       CheckoutTotals(
         onPlaceOrder: onPlaceOrder,
         isPlacing: isPlacing,
+        isQueued: isQueued,
         blockedReason: blockedReason,
         subtotalLabel: l10n.checkoutSubtotalItems(
           l10n.checkoutItemCount(itemCount, localeCount(context, itemCount)),

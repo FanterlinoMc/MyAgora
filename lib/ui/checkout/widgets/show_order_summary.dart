@@ -53,6 +53,7 @@ class ShowOrderSummary extends ConsumerWidget {
     required this.onPlaceOrder,
     required this.isPlacing,
     required this.blockedReason,
+    this.isQueued = false,
   });
 
   /// Null disables the button — the page passes null while an order is in
@@ -60,6 +61,9 @@ class ShowOrderSummary extends ConsumerWidget {
   final VoidCallback? onPlaceOrder;
 
   final bool isPlacing;
+
+  /// This checkout was saved for retry; see [CheckoutPlaceOrderButton.isQueued].
+  final bool isQueued;
 
   /// The repository's reason this cart cannot be checked out, if any.
   final String? blockedReason;
@@ -109,6 +113,7 @@ class ShowOrderSummary extends ConsumerWidget {
               child: CheckoutTotals(
                 onPlaceOrder: onPlaceOrder,
                 isPlacing: isPlacing,
+                isQueued: isQueued,
                 blockedReason: blockedReason,
               ),
             ),
@@ -132,6 +137,7 @@ class CheckoutTotals extends ConsumerWidget {
     required this.onPlaceOrder,
     required this.isPlacing,
     required this.blockedReason,
+    this.isQueued = false,
     this.subtotalLabel,
     this.rowGap = _rowGap,
     this.totalNumeralStyle = AgoraTokens.numeral22,
@@ -142,6 +148,9 @@ class CheckoutTotals extends ConsumerWidget {
   final VoidCallback? onPlaceOrder;
   final bool isPlacing;
   final String? blockedReason;
+
+  /// This checkout was saved for retry; see [CheckoutPlaceOrderButton.isQueued].
+  final bool isQueued;
 
   /// Replaces "Subtotal" — 4c's "Subtotal, 2 items".
   final String? subtotalLabel;
@@ -221,6 +230,7 @@ class CheckoutTotals extends ConsumerWidget {
         CheckoutPlaceOrderButton(
           onPressed: onPlaceOrder,
           isPlacing: isPlacing,
+          isQueued: isQueued,
           height: buttonHeight,
         ),
         if (money.needsDelivery) ...<Widget>[
@@ -385,23 +395,33 @@ class CheckoutPlaceOrderButton extends ConsumerWidget {
     super.key,
     required this.onPressed,
     required this.isPlacing,
+    this.isQueued = false,
     this.height = AgoraTokens.dockedActionHeight,
   });
 
   final VoidCallback? onPressed;
   final bool isPlacing;
+
+  /// The order was saved on this device for retry (`checkout_queued`). The
+  /// button is not tappable and says the order is saved instead of offering
+  /// to place it again; the page also passes a null [onPressed]. Held until
+  /// the shopper leaves checkout.
+  final bool isQueued;
+
   final double height;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final enabled = onPressed != null && !isPlacing;
+    final enabled = onPressed != null && !isPlacing && !isQueued;
+    final label =
+        isQueued ? l10n.checkoutPlaceOrderQueued : l10n.checkoutPlaceOrder;
 
     return Semantics(
       button: true,
       enabled: enabled,
-      label: l10n.checkoutPlaceOrder,
+      label: label,
       child: SizedBox(
         height: height,
         child: Material(
@@ -436,17 +456,35 @@ class CheckoutPlaceOrderButton extends ConsumerWidget {
                       // rating row on 2d and the stat plates on 2b.
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(
-                          l10n.checkoutPlaceOrder,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style:
-                              ref.localizedStyle(AgoraTokens.title15).copyWith(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            // A saved order reads as a state, not as a greyed
+                            // Place order: the glyph says "waiting", the
+                            // label says it is saved.
+                            if (isQueued) ...<Widget>[
+                              Icon(
+                                Icons.schedule_rounded,
+                                size: AgoraTokens.icon17,
+                                color: theme.colorScheme.onSurface
+                                    .withOpacity(0.7),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: ref
+                                  .localizedStyle(AgoraTokens.title15)
+                                  .copyWith(
                                     color: enabled
                                         ? AgoraTokens.onAccent
                                         : theme.colorScheme.onSurface
-                                            .withOpacity(0.5),
+                                            .withOpacity(isQueued ? 0.7 : 0.5),
                                   ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

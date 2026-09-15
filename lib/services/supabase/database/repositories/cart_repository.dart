@@ -340,15 +340,161 @@ class CartRepository {
     return result.data ?? const <Map<String, dynamic>>[];
   }
 
+  /// The reconciled cart, re-read whenever the cart changes.
+  ///
+  /// TWO SOURCES OF "THE CART CHANGED". The realtime `.stream().eq('user_id')`
+  /// hears INSERTs and UPDATEs, but Supabase does not deliver a DELETE to a
+  /// filtered subscription: the old record of a delete carries only the
+  /// primary key (RLS is on, so `REPLICA IDENTITY FULL` would not add
+  /// `user_id` either), and the filter has nothing to match. A line removed on
+  /// another device, or deleted by `marketplace_checkout` on the server, used
+  /// to stay on screen until some other cart event arrived.
+  ///
+  /// So a second, UNFILTERED channel listens for DELETEs on `cart_items`, and
+  /// re-reads only when the deleted `id` is one of the rows this cart last
+  /// emitted ([heldIds]). Every other user's deletes reach that callback too
+  /// (as bare ids) and are ignored without a read. `id` is the key because it
+  /// is what `toQuerySnapshotAdapter` makes `doc.id`, the id the cart page
+  /// addresses rows by.
+  ///
+  /// The channel is purely additive. If it cannot subscribe, or realtime DELETE
+  /// is not delivered on this project, the stream behaves exactly as it did
+  /// before: the cart page and checkout still invalidate `getCart` after their
+  /// own deletes.
+  ///
+  /// Reads are serialised. `asyncMap` used to do that, and it matters:
+  /// `getCartItemsSnapshot` WRITES (price refresh, deleted-product removal).
+  /// A change that lands while a read is in flight asks for one more read after
+  /// it instead of a concurrent one.
+  ///
+  /// The public shape is unchanged: one list of reconciled rows per read,
+  /// errors from the realtime stream forwarded, done when it is done. The
+  /// channel lives exactly as long as the listener: created on listen, removed
+  /// on cancel or when the underlying stream ends.
   Stream<List<Map<String, dynamic>>> observeCart(String userId) {
-    return _dbService.client
-        .from(_cartTable)
-        .stream(primaryKey: const ['id'])
-        .eq('user_id', userId)
-        .asyncMap((_) async {
+    final client = _dbService.client;
+
+    // `cart_items.id`s in the last successful snapshot.
+    final heldIds = <String>{};
+
+    // Deleted ids that were NOT held when they arrived, recorded only while a
+    // read is in flight: that read may have selected the row just before the
+    // delete committed, and would then emit it. Checked once the read lands.
+    final deletedWhileReading = <String>{};
+
+    StreamSubscription<List<Map<String, dynamic>>>? rows;
+    RealtimeChannel? deletes;
+    var reading = false;
+    var readAgain = false;
+    var closed = false;
+
+    late final StreamController<List<Map<String, dynamic>>> output;
+
+    Future<void> read() async {
+      if (closed) return;
+      if (reading) {
+        readAgain = true;
+        return;
+      }
+      reading = true;
+      try {
+        do {
+          readAgain = false;
+          deletedWhileReading.clear();
           final snapshot = await getCartItemsSnapshot(userId);
-          return snapshot.data ?? const <Map<String, dynamic>>[];
-        });
+          if (closed) return;
+          final data = snapshot.data ?? const <Map<String, dynamic>>[];
+          if (snapshot.success) {
+            heldIds
+              ..clear()
+              ..addAll(
+                data
+                    .map((row) => row['id']?.toString() ?? '')
+                    .where((id) => id.isNotEmpty),
+              );
+          }
+          output.add(data);
+          if (deletedWhileReading.any(heldIds.contains)) readAgain = true;
+        } while (readAgain && !closed);
+      } finally {
+        reading = false;
+      }
+    }
+
+    Future<void> cleanUp() async {
+      if (closed) return;
+      closed = true;
+      final subscription = rows;
+      rows = null;
+      final channel = deletes;
+      deletes = null;
+      await subscription?.cancel();
+      if (channel != null) {
+        try {
+          await client.removeChannel(channel);
+        } catch (error) {
+          AppLogger.warning('Cart delete listener could not be removed: $error');
+        }
+      }
+    }
+
+    void onDelete(PostgresChangePayload payload) {
+      if (closed) return;
+      final id = payload.oldRecord['id']?.toString() ?? '';
+      if (id.isEmpty) return;
+      if (heldIds.contains(id)) {
+        unawaited(read());
+      } else if (reading) {
+        deletedWhileReading.add(id);
+      }
+      // Otherwise dropped on purpose: not held and no read in flight means the
+      // row is not on screen (another user's, or one of ours inserted and
+      // deleted between reads). Re-reading for it would be the read on every
+      // stranger's delete this filter exists to avoid.
+    }
+
+    output = StreamController<List<Map<String, dynamic>>>(
+      onListen: () {
+        rows = client
+            .from(_cartTable)
+            .stream(primaryKey: const ['id'])
+            .eq('user_id', userId)
+            .listen(
+              (_) => unawaited(read()),
+              onError: (Object error, StackTrace stackTrace) {
+                if (!closed) output.addError(error, stackTrace);
+              },
+              onDone: () async {
+                await cleanUp();
+                await output.close();
+              },
+            );
+
+        try {
+          deletes = client
+              .channel('cart_items_deletes:${const Uuid().v4()}')
+              .onPostgresChanges(
+                event: PostgresChangeEvent.delete,
+                schema: 'public',
+                table: _cartTable,
+                callback: onDelete,
+              )
+              .subscribe((status, error) {
+            if (status == RealtimeSubscribeStatus.channelError ||
+                status == RealtimeSubscribeStatus.timedOut) {
+              AppLogger.warning(
+                'Cart delete listener unavailable ($status): $error',
+              );
+            }
+          });
+        } catch (error) {
+          AppLogger.warning('Cart delete listener not started: $error');
+        }
+      },
+      onCancel: cleanUp,
+    );
+
+    return output.stream;
   }
 
   Future<void> updateCartItemQuantity({

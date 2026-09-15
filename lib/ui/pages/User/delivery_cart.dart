@@ -91,7 +91,6 @@ import '../../../providers/order_cart_provider.dart'
 import '../../../providers/repository_providers.dart';
 import '../../../services/supabase/supabase_client.dart';
 import '../../Notification/commerce_ui.dart';
-import '../../checkout/checkout.dart';
 import '../../checkout/checkout_data.dart';
 import '../../checkout/widgets/money_text.dart';
 import '../../checkout/widgets/show_order_summary.dart';
@@ -245,8 +244,13 @@ class _CartPageState extends ConsumerState<CartPage> {
   /// other cart event arrived. INSERTs carry the whole row, which is why adds
   /// always appeared and only removals looked stuck.
   ///
-  /// So a successful delete now does two things: it hides the row here at
-  /// once, and it invalidates `getCart` so the stream re-subscribes and re-reads.
+  /// Since the second 2026-09-15 pass `observeCart` also listens for DELETEs
+  /// on an unfiltered channel and re-reads when a deleted id is one of its
+  /// rows, so deletes from another device or from `marketplace_checkout` reach
+  /// the stream too. That channel is additive and unverified on this project,
+  /// so a delete made HERE still does both of the following. It hides the row
+  /// here at once, and it invalidates `getCart` so the stream re-subscribes and
+  /// re-reads even if realtime never delivers the DELETE.
   /// Hiding is not staging a guess: the server has already confirmed the row
   /// is gone, so a cart without it is the cart `marketplace_checkout` will
   /// walk. An entry is dropped as soon as a delivered snapshot no longer holds
@@ -275,6 +279,8 @@ class _CartPageState extends ConsumerState<CartPage> {
       await ref.read(cartRepositoryProvider).removeFromCart(docId);
       if (!mounted) return;
       _removed.add(docId);
+      // Kept although `observeCart`'s delete channel should now hear this
+      // delete: the channel is not verified live, and this re-read is.
       // The stream provider itself, not a derived one: the shell's cart badge
       // and the You tab's cart tile are `youCartItemCountProvider`, which is
       // derived from `getCart` — invalidating only a derived provider would
@@ -366,10 +372,17 @@ class _CartPageState extends ConsumerState<CartPage> {
     return unconfirmed;
   }
 
-  /// Preserved verbatim, including the order of the two provider calls and the
-  /// `MaterialPageRoute` push. `checkout_data.dart`'s `checkoutLinesProvider`
-  /// reads `cartCheckoutProvider` FIRST, so this staging IS the checkout's
-  /// input; the maps handed over are the ones the stream delivered, untouched.
+  /// Preserved verbatim, including the order of the two provider calls.
+  /// `checkout_data.dart`'s `checkoutLinesProvider` reads
+  /// `cartCheckoutProvider` FIRST, so this staging IS the checkout's input; the
+  /// maps handed over are the ones the stream delivered, untouched.
+  ///
+  /// Checkout opens through the `/CheckOut` route, the way 1d's Buy now does,
+  /// not a `MaterialPageRoute`. The pageless route left the web URL at
+  /// `/CartPage`, so browser back from checkout skipped the cart. The route
+  /// builds the same `const CheckOut()`, and the staging survives the push:
+  /// `cartCheckoutProvider` and `directCheckoutProvider` are plain
+  /// `StateNotifierProvider`s, not autoDispose.
   ///
   /// The blocked check stays even though the button is disabled when it would
   /// fire. It is the same belt-and-braces 2e keeps on its own Place order —
@@ -395,9 +408,7 @@ class _CartPageState extends ConsumerState<CartPage> {
         .setCartItems(lines.map((row) => row.raw).toList());
     ref.read(directCheckoutProvider.notifier).clear();
 
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (context) => const CheckOut()),
-    );
+    context.push('/CheckOut');
   }
 
   // ── Reading the cart ──────────────────────────────────────────────────────

@@ -116,3 +116,57 @@ Append-only. Newest entry at the bottom.
   - Runtime and rendering: the two-button dialog in Arabic at a raised text scale, and the desktop unavailable header at 1440.
   - That go_router 14.8.1 applies `push('/UserOrders')` correctly straight after an imperative `popUntil`.
   - That Supabase really drops these DELETEs on this project: inferred from the documented filtered-subscription behaviour and the symptom, not observed.
+
+## 2026-09-15 — Second pass: Place order held after a queued checkout; cart hears deletes from elsewhere; cart opens /CheckOut by route
+- **Built:** none. Item 1 was approved by the CTO ("fix what's open"); items 2 and 3 are bug fixes.
+- **Fixed:**
+  1. **Place order stayed live after `checkout_queued`** (map issue 17). After "No connection, your order is saved", a second tap could place a second order once the network came back. `_CheckOutState` now has `_isQueued`, set in the `checkout_queued` branch of `_placeOrder` before `finally` clears `_isPlacingOrder`, so the button never flashes live. While `_isQueued` is set, `onPlaceOrder` is null and `_placeOrder` returns at its guard. `CheckoutPlaceOrderButton` gains an optional `isQueued` (default false), threaded `ShowOrderSummary` / `CheckoutDesktop` → `_Summary` → `CheckoutTotals` → button, so 2e and 4c both show it. The queued button is disabled and shows a clock glyph plus `checkoutPlaceOrderQueued` as both its text and its semantics label. The flag is State-local, so it clears when the shopper leaves checkout. The warning snackbar stays. What is charged, stored, validated or queued is unchanged, and so is the idempotency key. The cart's own button is untouched.
+  2. **Deletes from elsewhere never reached the cart** (map issue 15, the remaining half). `CartRepository.observeCart` is now a per-listener `StreamController`. `onListen` does two things:
+     - It listens to the existing `.stream().eq('user_id')`.
+     - It opens an **unfiltered** channel, `cart_items_deletes:<uuid>`, with `onPostgresChanges(event: delete, schema: 'public', table: 'cart_items')`. The callback reads `payload.oldRecord['id']` and triggers a re-read only if that id is in `heldIds`, the `id`s of the last successful snapshot. `id` is the key because `toQuerySnapshotAdapter` makes `map['id']` the `doc.id` the cart page uses. Other users' deletes cause no read.
+
+     A delete that arrives while a read is in flight and is not held is remembered for that read only. If the read returns that row, one more read follows, which closes the race where the SELECT ran just before the delete committed. Reads are serialised: a trigger during a read asks for one more read afterwards. Before, `asyncMap` serialised them, and `getCartItemsSnapshot` writes. The channel is additive. A `channelError` / `timedOut` status, or a throw while creating it, is logged and the stream behaves as before. `onCancel`, and the inner stream ending, cancel the inner subscription and `removeChannel` the channel. Nothing is added after close. The public shape is unchanged: `Stream<List<Map<String, dynamic>>>`, one list per read, errors forwarded, and done when the inner stream is done. `getCart` and its readers are untouched. `_removed` in delivery_cart.dart stays consistent: the channel only makes snapshots drop deleted rows sooner, which is what its pruning assumes. The `ref.invalidate(getCart)` calls in `_removeFromCart` and `_placeOrder` are **kept** (comments updated), because the channel is not verified live.
+  3. **Browser back from checkout likely skipped the cart** (map issue 16). `_proceedToCheckout` now calls `context.push('/CheckOut')` instead of pushing a `MaterialPageRoute`, the same way Buy now does. Confirmed by reading:
+     - router.dart `/CheckOut` builds `const CheckOut()` in a `CustomTransitionPage`.
+     - `cartCheckoutProvider` (streams_providers.dart) and `directCheckoutProvider` (direct_checkout_provider.dart) are plain `StateNotifierProvider`s, so the staging survives the push.
+     - Every live opener of `/CartPage` uses `context.push` / `router.push`, so checkout lands on a page stack, not above a pageless route.
+
+     The now-unused `checkout.dart` import in delivery_cart.dart is removed. The `_leaveCheckout` and `_proceedToCheckout` docs are corrected. `_showPlacedDialog`'s `popUntil(isFirst)` now runs for a cart order on the same stack shape it already ran on for Buy now. No router change.
+- **Planned:**
+  - `verify`: a signed-in device check of the delete channel. Remove a line on a second device, then place an order from the cart, and watch the badge drop without the invalidations. If it works, the `getCart` invalidations can go.
+  - `perf`, carried over: `_notifyStore` is awaited before the dialog.
+- **Needs from the lead:**
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | `checkoutPlaceOrderQueued` | get | Order saved, sends when online | الطلب محفوظ، يُرسل عند الاتصال | show_order_summary.dart `CheckoutPlaceOrderButton.build` |
+
+  Route: none. Router: no change needed.
+- **Needs from other teams:**
+  - platform → none required. `getCart` (streams_providers.dart) is unchanged, and the cure now lives in `observeCart`. This supersedes the 2026-09-15 request.
+  - backend → drop the `REPLICA IDENTITY FULL` ask from the last entry. Please confirm `cart_items` is in the `supabase_realtime` publication (the filtered stream suggests so), because the delete channel depends on it.
+- **Needs from the CTO:** none
+- **Files touched:** `lib/ui/checkout/checkout.dart`, `lib/ui/checkout/widgets/show_order_summary.dart`, `lib/ui/checkout/web/checkout_desktop.dart`, `lib/services/supabase/database/repositories/cart_repository.dart`, `lib/ui/pages/User/delivery_cart.dart`, `docs/engineering/teams/commerce.md`, `docs/engineering/reports/commerce.md`
+- **Verified:**
+  - `bash tool/team_verify.sh --team commerce lib/services/supabase/database/repositories/cart_repository.dart lib/ui/checkout/checkout.dart lib/ui/checkout/widgets/show_order_summary.dart lib/ui/checkout/web/checkout_desktop.dart lib/ui/pages/User/delivery_cart.dart`:
+    ```
+    == 5 file(s) for commerce
+      ok    every file is commerce's
+      ok    5 Dart file(s) parse
+      ok    invisible characters: 5/5 files add none
+      FAIL  missing string getter `checkoutPlaceOrderQueued`, used at lib/ui/checkout/widgets/show_order_summary.dart:419
+      ok    strings: 72 uses checked against 1514 AppLocalizations members, 1 missing
+      ok    l10n: keys en 1529 -> 1530, ar 1573 -> 1574; Arabic characters 29217 -> 29240 (+23); parity en-only 11 -> 11, ar-only 55 -> 55
+      ok    468  total
+    FAIL
+    ```
+    The one FAIL is the string requested above; the gate was re-run after a final comment-only edit to cart_repository.dart, with the same result. **The l10n line is not ours:** `git diff HEAD -- lib/l10n/app_localizations.dart` shows only `readyToStartSelling` added to both maps, uncommitted, not by this team. `checkoutPlaceOrderQueued` does not exist under that or any similar name.
+  - Address edits after a queue keep the hold: `_onAddressChanged` and `_useMyLocation` call `setState` but never touch `_isQueued`, and `onPlaceOrder` is recomputed from it on every build, so a rebuilt checkout still shows the saved state.
+  - A DELETE that is neither held nor seen during a read is dropped by design; this is commented in `observeCart` so it is not "fixed" later.
+  - The channel API was read from the pub cache: realtime_client 2.7.0 (`RealtimeChannel.onPostgresChanges`, `subscribe` callback `RealtimeSubscribeStatus {subscribed, channelError, closed, timedOut}`, `PostgresChangePayload.oldRecord`, `RealtimeClient.channel` prefixes `realtime:`). Also read: supabase 2.10.2 (`SupabaseClient.removeChannel`; the stream builder's own channel and topic `schema:table:n`, so our uuid topic cannot collide), and that `supabase_flutter` re-exports realtime_client.
+  - `toQuerySnapshotAdapter` keys `doc.id` off `map['id']`. `failedToRemoveItem` now has its `'en'` entry.
+- **Not verified:**
+  - Nothing was run. Type errors are unchecked; `flutter analyze` is the lead's.
+  - **That an unfiltered DELETE subscription delivers this user's deletes on this project.** It rests on Supabase's documented behaviour (RLS is not applied to DELETE payloads, which carry the primary key). Not observed, so this entry does not claim the stale-line bug is fixed on a device.
+  - Rendering: the queued label with its glyph in Arabic at a raised text scale (the `FittedBox` scales it down) on the 50h and 52h buttons.
+  - Browser back from checkout to the cart on the web build.
+  - Realtime cost: each open cart adds one channel that receives every user's `cart_items` DELETE ids.
