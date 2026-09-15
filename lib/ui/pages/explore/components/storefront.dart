@@ -31,8 +31,19 @@ import 'ranked_formatting.dart';
 /// Opens a store. The app reaches a storefront through `profile_direct`, keyed
 /// on the owner's profile — `/DetailPage` is the product route and would land
 /// the shopper on the wrong screen entirely.
+///
+/// A row with no id (a store record missing `owner_id`) used to be a dead
+/// tap: nothing happened, and nothing said why. It now says so.
 void openStorefront(BuildContext context, String profileId) {
-  if (profileId.isEmpty) return;
+  if (profileId.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppLocalizations.of(context)!.storeUnavailable),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+    return;
+  }
   context.pushNamed(
     'profile_direct',
     pathParameters: <String, String>{'userId': profileId},

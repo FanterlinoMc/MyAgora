@@ -79,3 +79,39 @@ Append-only. The newest entry is at the bottom.
 - **Needs from the CTO:** none
 - **Files touched:** `discover_providers.dart`, `components/category_pills.dart`, `web/ranked_desktop_page.dart`, `components/ranked_board.dart`, `components/stores_grid.dart`, `product discovery/components/discovery_filters.dart`, `near_me/near_me_no_location.dart`, `near_me/near_me_controller.dart` (comment), `near_me_page.dart` (comment)
 - **Verified:** team parse check and invisible-character scan clean; greps confirm no board reader of `selectedCategoryProvider`. **Not verified:** the 44px target in the compact card, Retry rendering, price-label bidi in Arabic; analyze runs at batch end.
+
+## 2026-09-15 - Navigation and feedback audit: Ranked into a product or store, and Search
+- **Built:** none
+- **Fixed:**
+  - **`handleAddToCart` could write a product to the cart twice.** Its duplicate check (`cartRepository.isProductInCart`) is awaited, so two taps on the same `_AddToCartButton` before the first tap's check returned both read "not in cart yet" and both wrote. A module-level pending-id set (`_pendingAddToCart`, `product_grid.dart`) is claimed synchronously before the first `await` and released once the whole attempt finishes (success, failure, missing id, or already-in-cart), so a second tap for the same product while one is in flight is refused before it reaches the network. The write itself (`cartRepository.addToCart`, the `cartNotifer` sync) is unchanged.
+  - **Its snackbars could stack.** `notify()` now calls `ScaffoldMessenger.clearSnackBars()` before showing, so "shown once" holds even without the guard above (e.g. two different products added back to back).
+  - **The post-add action was labelled "Checkout" but opens `/CartPage`.** Changed to `l10n.cart` ("Cart"/"السلة"), which already existed — no new string needed.
+  - **A search result or board entry with no id was a silent dead tap.** `openStorefront` (`explore/components/storefront.dart`) and `DiscoverStoresGrid`'s own copy, `_openStore` (`explore/components/stores_grid.dart`), both did nothing when `profileId` was empty. Both now show `l10n.storeUnavailable` ("Store unavailable"/"المتجر غير متاح"), also an existing string. This is the case the 2026-09-14 pass's "empty `owner_id` dead tap" fix did not cover: that pass made the grid's `profileId` fall back to the store id when `owner_id` is blank, which resolves the common case, not the rarer one where both `owner_id` and `id` are blank.
+  - Corrected two stale "Known issues" entries in the team map (both already fixed in the 2026-09-14 pass, confirmed against current code): #1 (Ranked category sharing the POS provider) and #6 (a failed ranking subscription never reaching the board).
+- **Planned:** none beyond what is already listed under Known issues in the map.
+- **Needs from the lead:** none. No strings, tokens or routes needed — both reused getters (`l10n.cart`, `l10n.storeUnavailable`) already exist in both languages.
+- **Needs from other teams:**
+  - platform -> `helpers/streams_providers.dart`: Known issue #2 is still open — the default `RangeValues(0, 5000)` is always sent as `maxPrice` (`:926-927,1038`), so nothing priced over 5000 EGP can be found and the filter dot shows no filter is set. Ask: stop sending `maxPrice` while the range sits at its untouched default. This is the same defect the 2026-09-13 baseline report already asked for; it is still unfixed.
+  - platform -> `helpers/streams_providers.dart` (`discoveryProductsStreamProvider:1054-1056`) and storefront -> `product_repository.dart` (`getDiscoveryProducts:161-165`): Known issue #3 is still open — a failed product query is turned into `[]` twice over, so it renders as "Nothing matched "{query}"" instead of the offline state (`discovery_page.dart`'s `view.failed`, which only ever trips from the `stores` half). Ask: let the products stream surface its error like the stores stream already does, so `DiscoveryPage` can tell "no results" from "the search failed" the way its own UI already knows how to (`_message` with the `searchGridOfflineTitle` / Try again action is already wired, it just never receives this error).
+  - Both of the above were already asked for in the 2026-09-13 baseline entry; repeated here because they are exactly what a shopper would notice on the path this audit covers, and remain unfixed.
+- **Needs from the CTO:** none
+- **Files touched:** `lib/ui/pages/product discovery/components/product_grid.dart`, `lib/ui/pages/explore/components/storefront.dart`, `lib/ui/pages/explore/components/stores_grid.dart`, `docs/engineering/teams/discovery.md`, `docs/engineering/reports/discovery.md`
+- **Verified:**
+  - `bash tool/team_verify.sh --team discovery "lib/ui/pages/product discovery/components/product_grid.dart" "lib/ui/pages/explore/components/storefront.dart" "lib/ui/pages/explore/components/stores_grid.dart"`:
+    ```
+    == 3 file(s) for discovery
+    == lane
+      ok    every file is discovery's
+    == parse
+      ok    3 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 3/3 files add none
+      ok    strings: 37 uses checked against 1512 AppLocalizations members, 0 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+    == owners
+      ok    468  total
+    PASS
+    ```
+  - Read-only audit, confirmed in code rather than assumed: the phone `/SearchScreen` back arrow goes home when there is nothing to pop (`product discovery/discovery_page.dart`'s `_QueryRow`, already unconditional — no change needed). Search result and board taps resolve to the right route (`openSearchProduct` -> `/DetailPage` via `cacheState`; `openStorefront`/`_openStore`/`StoreResultRow` -> `profile_direct` with `owner_id`). Back from a product or store page preserves Search: `/SearchScreen` and `/DetailPage` are sibling top-level `GoRoute`s sharing one `Navigator`, `CustomTransitionPage` defaults to `maintainState: true`, so `DiscoveryPage` stays mounted underneath (not disposed) while a product or store is open — its `StateProvider`s (`discoverySearchQueryProvider`, `discoveryCategoryProvider`, `discoveryPriceRangeProvider`, `discoveryLocationProvider`, all non-autoDispose, in platform's `streams_providers.dart`), its `.autoDispose` providers (still watched, so not disposed) and its `ScrollPosition` (owned by the still-mounted `_DiscoveryPageState`) all survive the round trip. Checked storefront's own back arrows for the CLAUDE.md "back arrow whose fallback does nothing at a shell" trap: `lib/ui/store/products/detail_page.dart:540-543`, `components/product_detail_media.dart:178-181` and `web/product_detail_desktop.dart:191-194` all check `Navigator.of(context).canPop()` before falling back to `context.go('/')`, so none of them can destroy the Search route instead of popping it.
+  - Confirmed known issue #1 fixed by reading `discover_providers.dart` directly (`rankedCategoryProvider`, no import of `systems/providers.dart`). Confirmed known issue #6 fixed by reading `realtime_ranking_providers.dart:496-501` (`onError` -> `controller.addError`) and both boards' Retry wiring (`ranked_board.dart`, `ranked_desktop_page.dart`).
+- **Not verified:** no analyze, build, test or app render. The double-write race and the dead-tap snackbars are reasoned from the code, not reproduced against a running app. Known issues #2, #3, #4, #7 (a11y), #11 (i18n) and #13 remain as the map and the 2026-09-13 baseline describe them — out of this audit's file set (platform/storefront-owned) or already tracked.

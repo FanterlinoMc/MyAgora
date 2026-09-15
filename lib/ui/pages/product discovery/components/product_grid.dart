@@ -121,6 +121,16 @@ class SearchProductGrid extends ConsumerWidget {
   }
 }
 
+/// Products currently being added, keyed by product id.
+///
+/// A tap calls [handleAddToCart] synchronously; the actual duplicate check
+/// (`isProductInCart`) is async, so two taps on the same card before the
+/// first `await` resolves both see "not in cart yet" and both write. This set
+/// is claimed before that first `await` and released in every exit path, so a
+/// second tap for the same product while one is in flight is refused before
+/// it reaches the network at all — no change to what the first call writes.
+final Set<String> _pendingAddToCart = <String>{};
+
 /// Adds a product to the cart, or says plainly why it could not.
 ///
 /// Moved here from `ProductGrid` unchanged in behaviour: it still checks the
@@ -140,8 +150,19 @@ void handleAddToCart(
   final authState = ref.read(authStateStraem);
   final addTOCart = ref.read(cartNotifer);
 
+  final productId = doc['productId']?.toString() ?? '';
+  if (productId.isNotEmpty) {
+    if (_pendingAddToCart.contains(productId)) return;
+    _pendingAddToCart.add(productId);
+  }
+
   void notify(String message, {Color? background, SnackBarAction? action}) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    // "Shown once": a queued snackbar from an earlier tap (a different
+    // product, or this one before the guard above existed) must not stack
+    // behind this one.
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
       SnackBar(
         content: Text(message),
         backgroundColor: background,
@@ -155,7 +176,10 @@ void handleAddToCart(
     );
   }
 
-  authState.when(
+  Future<void> run() async {
+    // Typed, because the data branch is async and the other two were not:
+    // `when` then inferred void, and awaiting it did not wait for the add.
+    await authState.when<Future<void>>(
     data: (user) async {
       if (user == null) {
         showDialog<void>(
@@ -185,7 +209,6 @@ void handleAddToCart(
         return;
       }
 
-      final productId = doc['productId']?.toString() ?? '';
       if (productId.isEmpty) {
         notify(
           l10n.productMissingIdCannotBeAdded,
@@ -261,18 +284,28 @@ void handleAddToCart(
       if (!context.mounted) return;
       notify(
         l10n.addedToCart,
+        // `cart`, not `checkout`: the action opens `/CartPage`, and a label
+        // naming the far side of a screen it does not open is its own
+        // feedback bug.
         action: SnackBarAction(
-          label: l10n.checkout,
+          label: l10n.cart,
           onPressed: () {
             if (context.mounted) context.push('/CartPage');
           },
         ),
       );
     },
-    loading: () => notify(l10n.searchAddToCartPending),
-    error: (_, __) => notify(
-      l10n.searchAddToCartFailed,
-      background: Theme.of(context).colorScheme.error,
-    ),
-  );
+      loading: () async {
+        notify(l10n.searchAddToCartPending);
+      },
+      error: (_, __) async {
+        notify(
+          l10n.searchAddToCartFailed,
+          background: Theme.of(context).colorScheme.error,
+        );
+      },
+    );
+  }
+
+  run().whenComplete(() => _pendingAddToCart.remove(productId));
 }

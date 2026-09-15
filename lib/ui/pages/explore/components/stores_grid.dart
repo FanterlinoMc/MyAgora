@@ -802,6 +802,16 @@ class _StoresLoadingState extends StatelessWidget {
 
 void _openStore(BuildContext context, String profileId) {
   if (profileId.isEmpty) {
+    // A card with no id at all (both `owner_id` and `id` missing) used to be
+    // a silent dead tap. `openStorefront` (`storefront.dart`) faced the same
+    // gap and now says so; this grid keeps its own copy of the open call
+    // (see the known-issues note on the duplication) so it needs the same fix.
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppLocalizations.of(context)!.storeUnavailable),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
     return;
   }
 
