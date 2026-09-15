@@ -20,7 +20,7 @@ POS merge, 22 standalone assertions.
 1. ~~Deploy~~ **Done 2026-09-14 03:16** (`c2ebe34a`, pushed and live, hash
    verified on both domains). The fixes are now in front of shoppers, so the
    migrations below are next, and migration 7 no longer has to wait.
-2. **Apply the seven migrations** in the Supabase SQL editor, in this order.
+2. **Apply the eight migrations** in the Supabase SQL editor, in this order.
    If a file's opening check stops it, stop there and tell the lead.
    1. `20260914_restrict_ranking_writes.sql`: no signed-in user can write the ranking any more
    2. `20260914_protect_idempotency_keys.sql`
@@ -28,7 +28,8 @@ POS merge, 22 standalone assertions.
    4. `20260914_scope_post_writes.sql`
    5. `20260914_scope_storage_objects.sql`
    6. `20260914_store_owner_reads_favorites.sql`: "Saved by N" starts counting
-   7. `20260914_scope_cafe_guest_tables.sql`: **only after the release in item 1 is live**, because the café client must already send `user_id`
+   7. `20260914_scope_cafe_guest_tables.sql`: the café client that sends `user_id` is live, so it can go in now
+   8. `20260915_pos_submit_order.sql`: the server function for café orders (feature 1), with the QR-code check, and `tables` made owner-only behind a `public_tables` view. **Apply only after 7 AND after the pos release that sends the QR token and reads `public_tables` is live.** Applied early, guests see "Table not found" and old clients send no token. Before applying, run backend's count of tables with no token or a disabled code (every guest order there would be refused); after applying, run its read-only checks (reports/backend.md, 2026-09-15).
 3. **Supabase Auth → URL Configuration → Redirect URLs.** Add these, including
    the `?**` forms, or web sign-in can fall back to the Site URL:
    `https://myagoraz.com/auth/callback`, `https://myagoraz.com/auth/callback?**`,
@@ -50,13 +51,33 @@ POS merge, 22 standalone assertions.
 6. **Keys (still outstanding):** enable the Geocoding API on the web Maps
    key; set the Android `MAPS_API_KEY`.
 7. **Decisions still open:**
-   - a Google Analytics ID, or removing the placeholder snippet
-   - whether native Android/iOS release is in scope
-   - the owner's "Edit": person or storefront
-   - QR-token enforcement for café tables
+   - ~~a Google Analytics ID, or removing the placeholder snippet~~ **Decided 2026-09-15: real analytics.** Platform wires Google Analytics for the website and records screens plus key events (search, add to cart, checkout started, order placed), with a short privacy note. Queued after the approved features. **Needs the CTO:** a Google Analytics property and its Measurement ID (`G-…`).
+   - ~~whether native Android/iOS release is in scope~~ **Decided 2026-09-15: Android and iPhone.** This keeps features 10 (app links) and 17 (Crashlytics) worth building. **Needs the CTO:** an Android release signing key and a Google Play developer account; the Android `MAPS_API_KEY`; an Apple Developer account (its team ID for feature 10); and a Mac or a cloud build service for iPhone builds (this machine is Windows).
+   - ~~the owner's "Edit": person or storefront~~ **Decided 2026-09-15: both, labelled.** Owners see "Edit store" and "Edit personal details" everywhere (2g chip, 4f card, Settings). Queued as a small accounts batch after the approved features.
+   - ~~QR-token enforcement for café tables~~ **Decided 2026-09-15: require it.** A guest's café order needs the table's current QR token (the owner at the till is exempt), and the token is hidden from public reads. It is being built into the café order function (feature 1).
    - the café cart design (a separate POS cart, or a wider shared key)
-   - the ~90 dead files the maps list: delete or keep
-8. **Proposed features waiting for approval:**
+   - ~~the ~90 dead files the maps list: delete or keep~~ **Decided 2026-09-15: delete as teams go.** A team that works in an area deletes that area's dead files in the same batch (README rule 11).
+8. **Approved features, built one at a time in this order** (CTO, 2026-09-15):
+   1. **Café orders through one server function** (backend + pos). In progress: backend first verifies that the POS writes are refused, then writes the function; pos switches the client after.
+   1b. **Remove unused packages: runs next, before 2** (CTO: "do it early", so every later build is faster). Platform removes the 19 packages nothing imports, keeps `firebase_core` and `firebase_messaging`, makes room for Crashlytics (item 17), and removes `cloud_firestore`, `firebase_auth` and `firebase_storage` once their last legacy uses are gone. Proven by a full web release build and an APK build, run one at a time.
+   2. **Resize store and product photos on upload** (platform + merchant). New uploads only.
+   3. **Ranked reads the server's scores, and movement stays live** (backend + ranking). The CTO's condition: no 15-minute delay. A trigger recomputes a store's score and rank when its reviews, ratings or helpful votes change, and the board streams `top_ranks` with no per-store fan-out. **Includes feature 19** (folded in by the CTO): the server score adds the ±0.05 wording term from `reviews.metadata.sentiment` (reviews since 2026-09-07; older rows count 0). Before it ships, check the English/Arabic wording score on real reviews, and change `reviewToneNote`, `reviewsMentionsNote` and MARKETING_BRIEF.md to say wording counts (lead strings, ranking, CTO sign-off on the copy).
+   4. **Shopper-side cancel** (commerce + messaging). A Cancel order button on 2f/4f while the order is pending or confirmed, with a confirm dialog and the store notified. No migration; `marketplace_set_order_status` already allows it.
+   5. **Real push notifications** (messaging + backend + platform, about two batches). Device token table (migration), a sender on new notification rows (Edge Function or database webhook), the web service worker and the Android channel. **Needs the CTO:** a Firebase service-account key as a Supabase secret, and creating the Edge Function in the dashboard (no Supabase CLI here). iPhone web push only after Add to Home Screen. **Includes feature 23** (folded in by the CTO): a preferences table (in the same migration), a Settings page with per-type switches (owners: new orders, messages; shoppers: order status, messages) in both languages, and the sender skipping anything switched off. In-app notifications unchanged.
+   6. **The server calculates the delivery fee** (commerce + backend). Checkout sends the shopper's coordinates, and `marketplace_checkout` computes distance and fee with the same 5 EGP/km formula (migration drops the old signature first). The coordinates still come from the device.
+   7. **Split the delivery address, stored in two columns** (commerce + backend). Checkout gets street/building and area fields; `orders` gains two columns (one migration, RPCs extended with the old signatures dropped first), and the app still works unmigrated.
+   8. **Server-side store search, and load more** (discovery + storefront + platform, one to two batches). Stores searched on the server with the folded `imatch` pattern; products and stores page with "load more" instead of stopping at 200. No migration. Includes feature 12 (folded in by the CTO): an unpriced product query for the Stores list, so a price set on Products no longer narrows stores or their "N matching products" count.
+   9. **Server-built share previews for store and product links** (platform + storefront, one to two batches). A Firebase Hosting function answers link crawlers with the store's or product's title, photo and description, then serves the app; also fix the missing share-card image. **Needs the CTO:** the Firebase Blaze plan, and approving the Functions deploy.
+   10. **Links that open the native app** (platform, one batch). `assetlinks.json` and the iPhone AASA file served from myagoraz.com; drop the dead `myagoraz.page.link` filter. **Needs the CTO:** a real Android release signing key (`android/key.properties`; today release is debug-signed) and an Apple Developer team ID for iPhone.
+   11. **Structured opening hours and "Open now"** (merchant + backend + discovery + storefront, about two batches). A weekly hours editor on the store form, a structured column (one migration), an "Open now" chip on Near me, and "Open · closes …" / "Closed · opens …" in Cairo time. Stores without structured hours keep their text and never claim to be open. This lifts the earlier "no Open now" departure from spec 9b.
+   12. **Feed loads beyond the newest 50** (feed, one batch). Pages load as the shopper nears the end of For you and Following, with a loading row and an end-of-feed state; videos keep the play-when-visible rules. No migration.
+   13. **Owners delete and edit their own posts** (feed, one batch). A menu on the owner's own posts: Delete (confirm, and the photo or video file removed) and Edit caption. **Works only after migrations 4 and 5** (`scope_post_writes`, `scope_storage_objects`) are applied.
+   14. **A description on the store form** (merchant + storefront, one batch). A description box on the setup and edit store forms (length limit), shown under the store's name on 2b and 4b. No migration; `stores.description` exists. **Includes feature 16** (merged by the CTO): the edit-store page is rebuilt on the shared owner form parts in the same batch, so the form is only rebuilt once.
+   15. **A shopper can open a store later** (accounts + merchant, one batch). "Open a store" on the You page and in Settings runs the store setup, then makes the account a store owner, keeping orders, favourites and profile. No migration.
+   16. **Refresh the sign-in and role-selection copy** (accounts, small batch). Check every sentence against what is live and against MARKETING_BRIEF.md, then bring the CTO the proposed English and Arabic wording **to approve before it ships**.
+   17. **Crash reporting with Firebase Crashlytics** (platform, one batch). The CTO's choice. Release errors that `ErrorHandler` swallows today are reported with the screen and device. **Limit:** Crashlytics does not support the web, where the app is live today, so web errors stay unreported until a web reporter is added; it covers the Android (and later iPhone) builds.
+   18. **Retire the old `/Profile` page** (storefront, small batch). Remove the route and its five files; `/Profile` redirects to the owner's store tab, or home for a shopper. No migration.
+9. **Proposed features waiting for approval:**
    - commerce: shopper-side cancel; server-side delivery fee
    - discovery: server-side store search with pagination; structured opening hours
    - backend + pos: one server function for café orders

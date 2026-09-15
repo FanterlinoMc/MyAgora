@@ -231,6 +231,12 @@ wrong code and scans for the right one.
    fixes, and screens already in the spec, do not need approval.
 10. **Arabic is not optional.** Every visible string ships in both maps. Arrows
     use `matchTextDirection`, and plurals go through `_countPhrase`.
+11. **Delete your area's dead files as you go** (CTO, 2026-09-15). When a task
+    touches an area, delete the dead files your map lists for it in the same
+    batch. First prove each is dead: resolve imports by path, not basename,
+    because dead and live files share names. Remove its `OWNERS` entry if one
+    names it, and list every deleted path under **Files touched**. Never
+    delete a file another team owns; report it instead.
 
 ## Docs a team may trust
 
