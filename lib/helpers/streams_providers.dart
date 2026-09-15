@@ -5,7 +5,6 @@ export 'package:myagoraz/compat/firestore_adapter.dart';
 import 'package:myagoraz/compat/firestore_adapter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:myagoraz/providers/cart_checkout_provider.dart';
-import 'package:myagoraz/providers/store_porvider.dart';
 import 'package:myagoraz/Models/store.dart';
 import 'package:myagoraz/Models/product.dart';
 import 'package:myagoraz/Models/shopping_feed_model.dart';
@@ -25,9 +24,6 @@ import 'text_normalizer.dart';
 // All data access goes through the repository pattern
 // ============================================================================
 
-// DEPRECATED: Use storeManagerProvider from providers/store_porvider.dart
-final storeProvider = Provider((ref) => storeManagerProvider);
-
 // Supabase Provider
 final supabaseProvider = Provider((ref) {
   return SupabaseClientManager();
@@ -43,29 +39,17 @@ extension SupabaseUserCompat on User {
   String get uid => id;
 }
 
-final getUserInfo = FutureProvider.autoDispose((ref) async {
-  final clientManager = ref.watch(supabaseProvider);
-  final userId = clientManager.userId;
-  if (userId == null) return null;
-
-  final userRepo = ref.watch(userRepositoryProvider);
-  return await userRepo.getUserById(userId);
-});
-
-final getchangeUser = FutureProvider.autoDispose((ref) async {
-  final clientManager = ref.watch(supabaseProvider);
-  final userId = clientManager.userId;
-  if (userId == null) return null;
-
-  final userRepo = ref.watch(userRepositoryProvider);
-  return await userRepo.getUserById(userId);
-});
-
 // ============================================================================
 // Store Providers
 // ============================================================================
 
-// Get products for the current user's store
+/// The signed-in owner's products, from their first store.
+///
+/// Signed out, or an owner with no store, is `[]`: there is nothing to list.
+/// A failed fetch is an `AsyncError` (2026-09-15). All three readers draw it:
+/// merchant's `product.dart` (`_failed`), `edit_product_fileds.dart`
+/// (`_CategoryProductGrid`'s error note) and `profile/product_row.dart`
+/// (`ErrorRetryWidget`).
 final productRow = FutureProvider.autoDispose<List<ProductModel>>((ref) async {
   final userId = ref.watch(supabaseProvider).userId;
   if (userId == null) return [];
@@ -89,22 +73,11 @@ final productRow = FutureProvider.autoDispose<List<ProductModel>>((ref) async {
 
     final productRepo = ref.watch(productRepositoryProvider);
     return await productRepo.getStoreProducts(storeId: stores.first.id);
-  } catch (e) {
-    AppLogger.error('Error in productRow provider: $e');
-    return [];
-  }
-});
-
-// Product suggestions
-final getProductSuggtion =
-    FutureProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>(
-        (ref) async {
-  try {
-    final productRepo = ref.watch(productRepositoryProvider);
-    final data = await productRepo.searchProducts('');
-    return toQuerySnapshotAdapter(data.map((e) => e.toMap()).toList());
-  } catch (e) {
-    return QuerySnapshot([]);
+  } catch (e, stackTrace) {
+    // Rethrown, not turned into []: the product manager said "No products
+    // found" to an owner whose products failed to load.
+    AppLogger.error('Error in productRow provider: $e', e, stackTrace);
+    rethrow;
   }
 });
 
@@ -153,20 +126,10 @@ final resolvedProfileStoreProvider =
     // profile said so during an outage. The repositories already answer an
     // empty or non-UUID id, and a missing row, with []/null, so only a real
     // failure reaches here. `profile_view.dart` renders the AsyncError with
-    // Retry. The in-file readers (`getStoreView`, `productRowView`,
-    // `getStoreOrders`, `getUserPost`) still catch it and return empty.
+    // Retry. `getStoreOrders` passes it on as its own error (2026-09-15);
+    // `getUserPost` still catches it and returns empty (see there).
     AppLogger.error('Error resolving profile store: $e', e, stackTrace);
     rethrow;
-  }
-});
-
-final getStoreView = FutureProvider.autoDispose<List<StoreModel>>((ref) async {
-  try {
-    final store = await ref.watch(resolvedProfileStoreProvider.future);
-    return store == null ? [] : [store];
-  } catch (e) {
-    AppLogger.error('Error in getStoreView: $e');
-    return [];
   }
 });
 
@@ -187,160 +150,14 @@ final getStore = FutureProvider.autoDispose
     // Many UIs call this with the owner's UID expecting their specific store
     return await storeRepo.getOwnerStores(ownerId);
   } catch (e) {
+    // STILL SWALLOWED, on purpose until two readers change (platform report,
+    // 2026-09-15): the lead's `router.dart` gates route an error to the
+    // create-a-store form, and merchant's `product.dart` reads `.value`, which
+    // throws on an `AsyncError` in Riverpod 2. Rethrow once both have landed.
     AppLogger.error('Error fetching store by owner: $e');
     return [];
   }
 });
-
-final storeMap = FutureProvider.autoDispose<List<StoreModel>>((ref) async {
-  try {
-    final storeRepo = ref.watch(storeRepositoryProvider);
-    return await storeRepo.searchStores('');
-  } catch (e) {
-    return <StoreModel>[];
-  }
-});
-
-// Parameters for bounding box queries
-class MapBounds {
-  final double north;
-  final double south;
-  final double east;
-  final double west;
-  final String? category;
-
-  MapBounds({
-    required this.north,
-    required this.south,
-    required this.east,
-    required this.west,
-    this.category,
-  });
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is MapBounds &&
-          runtimeType == other.runtimeType &&
-          north == other.north &&
-          south == other.south &&
-          east == other.east &&
-          west == other.west &&
-          category == other.category;
-
-  @override
-  int get hashCode =>
-      north.hashCode ^
-      south.hashCode ^
-      east.hashCode ^
-      west.hashCode ^
-      category.hashCode;
-}
-
-class NearbyStoreQuery {
-  final double latitude;
-  final double longitude;
-  final double radiusKm;
-  final String? category;
-
-  const NearbyStoreQuery({
-    required this.latitude,
-    required this.longitude,
-    required this.radiusKm,
-    this.category,
-  });
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is NearbyStoreQuery &&
-          runtimeType == other.runtimeType &&
-          latitude == other.latitude &&
-          longitude == other.longitude &&
-          radiusKm == other.radiusKm &&
-          category == other.category;
-
-  @override
-  int get hashCode =>
-      latitude.hashCode ^
-      longitude.hashCode ^
-      radiusKm.hashCode ^
-      category.hashCode;
-}
-
-final storeSearchProvider = FutureProvider.autoDispose
-    .family<List<StoreModel>, String>((ref, query) async {
-  if (query.isEmpty) return [];
-
-  final eventBus = ref.watch(eventBusProvider);
-  final subscription = eventBus.stream.listen((event) {
-    if (event is StoreCreatedEvent || event is StoreUpdatedEvent) {
-      ref.invalidateSelf();
-    }
-  });
-  ref.onDispose(() => subscription.cancel());
-
-  try {
-    final storeRepo = ref.watch(storeRepositoryProvider);
-    return await storeRepo.searchStores(query);
-  } catch (e) {
-    AppLogger.error('Error in storeSearchProvider: $e');
-    return [];
-  }
-});
-
-final storeMapFiltered = FutureProvider.autoDispose
-    .family<List<StoreModel>, MapBounds>((ref, bounds) async {
-  final eventBus = ref.watch(eventBusProvider);
-  final subscription = eventBus.stream.listen((event) {
-    if (event is StoreCreatedEvent || event is StoreUpdatedEvent) {
-      ref.invalidateSelf();
-    }
-  });
-  ref.onDispose(() => subscription.cancel());
-
-  try {
-    final storeRepo = ref.watch(storeRepositoryProvider);
-    return await storeRepo.getStoresInBounds(
-      north: bounds.north,
-      south: bounds.south,
-      east: bounds.east,
-      west: bounds.west,
-      category: bounds.category,
-    );
-  } catch (e) {
-    AppLogger.error('Error in storeMapFiltered: $e');
-    return [];
-  }
-});
-
-final nearbyStoresMapProvider = FutureProvider.autoDispose
-    .family<List<StoreModel>, NearbyStoreQuery>((ref, query) async {
-  final eventBus = ref.watch(eventBusProvider);
-  final subscription = eventBus.stream.listen((event) {
-    if (event is StoreCreatedEvent || event is StoreUpdatedEvent) {
-      ref.invalidateSelf();
-    }
-  });
-  ref.onDispose(() => subscription.cancel());
-
-  try {
-    final storeRepo = ref.watch(storeRepositoryProvider);
-    return await storeRepo.getStoresNearby(
-      latitude: query.latitude,
-      longitude: query.longitude,
-      radiusKm: query.radiusKm,
-      category: query.category,
-    );
-  } catch (e) {
-    AppLogger.error('Error in nearbyStoresMapProvider: $e');
-    return [];
-  }
-});
-
-// Legacy alias for compatibility during migration (returns empty to prevent crashes)
-final storeMapFilteredLegacy =
-    Provider((ref) => const AsyncValue.data(<StoreModel>[]));
 
 final selectedStoreIdProvider = StateProvider<String?>((ref) => null);
 
@@ -360,6 +177,12 @@ final selectedStoreStream =
     final storeRepo = ref.watch(storeRepositoryProvider);
     return await storeRepo.getStoreById(id);
   } catch (e) {
+    // KEPT (2026-09-15): null here is documented as "unknown", not "no such
+    // store". Commerce's `productStoreRefusesOrders` (product_detail_dock.dart)
+    // treats it that way and lets the server decide, and the other readers
+    // (`detail_page.dart`, `product_detail_desktop.dart`,
+    // `store_reviews_page.dart`) use `.valueOrNull`, so a rethrow would draw
+    // nothing different. `getStoreById` has already logged the failure.
     return null;
   }
 });
@@ -367,20 +190,6 @@ final selectedStoreStream =
 // ============================================================================
 // Product Providers
 // ============================================================================
-
-final productRowView =
-    FutureProvider.autoDispose<List<ProductModel>>((ref) async {
-  try {
-    final store = await ref.watch(resolvedProfileStoreProvider.future);
-    if (store == null) return [];
-
-    final productRepo = ref.watch(productRepositoryProvider);
-    return await productRepo.getStoreProducts(storeId: store.id);
-  } catch (e) {
-    AppLogger.error('Error in productRowView: $e');
-    return [];
-  }
-});
 
 final getUserOrders =
     StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
@@ -394,52 +203,38 @@ final getUserOrders =
   return orderRepo.observeUserOrders(userId).map(toQuerySnapshotAdapter);
 });
 
+/// The orders of the store `resolvedProfileStoreProvider` resolves to.
+///
+/// No store is an honest empty list. A failed store lookup is an `AsyncError`
+/// (2026-09-15); the old `catch` turned it into "No orders yet". Errors from
+/// the order stream always reached the watcher: `yield*` forwards them to the
+/// output stream, and a `try` around it does not see them. The one watcher,
+/// commerce's `ui/store/orders.dart`, draws `unableToLoadOrders` with Try
+/// again.
 final getStoreOrders =
     StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>(
         (ref) async* {
-  try {
-    final store = await ref.watch(resolvedProfileStoreProvider.future);
-    if (store == null || store.id.isEmpty) {
-      yield QuerySnapshot([]);
-      return;
-    }
-
-    final orderRepo = ref.watch(orderRepositoryProvider);
-    yield* orderRepo.observeStoreOrders(store.id).map(toQuerySnapshotAdapter);
-  } catch (e) {
+  final store = await ref.watch(resolvedProfileStoreProvider.future);
+  if (store == null || store.id.isEmpty) {
     yield QuerySnapshot([]);
+    return;
   }
+
+  final orderRepo = ref.watch(orderRepositoryProvider);
+  yield* orderRepo.observeStoreOrders(store.id).map(toQuerySnapshotAdapter);
 });
 
+/// One order, as a one-row list; `[]` when no such order exists.
+///
+/// A failed fetch is an `AsyncError` (2026-09-15). It used to be `[]`, so
+/// commerce's `order_detail.dart` told the owner "This order is no longer
+/// available" during an outage; its error branch draws
+/// `couldNotLoadThisOrder`. `getOrderById` logs the failure itself.
 final orderDetailProvider =
     FutureProvider.autoDispose.family((ref, String orderNumber) async {
-  try {
-    final orderRepo = ref.watch(orderRepositoryProvider);
-    final order = await orderRepo.getOrderById(orderNumber);
-    return order != null ? [order] : [];
-  } catch (e) {
-    return <Map<String, dynamic>>[];
-  }
-});
-
-final storeOrdersForStoreProvider =
-    FutureProvider.autoDispose.family((ref, String storeId) async {
-  try {
-    final orderRepo = ref.watch(orderRepositoryProvider);
-    return await orderRepo.getStoreOrders(storeId: storeId);
-  } catch (e) {
-    return <Map<String, dynamic>>[];
-  }
-});
-
-// ============================================================================
-// Category Providers
-// ============================================================================
-
-final getCategroise = FutureProvider.autoDispose((ref) async {
-  // Category provider requires a storeId - returning empty for now
-  // UI should call with specific store ID when available
-  return <String>[];
+  final orderRepo = ref.watch(orderRepositoryProvider);
+  final order = await orderRepo.getOrderById(orderNumber);
+  return order != null ? [order] : [];
 });
 
 // ============================================================================
@@ -544,6 +339,11 @@ final messageList =
               userId: userId,
             );
 
+      // 'Store unavailable', 'Customer' and 'Started a conversation' are wire
+      // values, not copy: messaging's `chat_sections.dart`
+      // (`_conversationNamePlaceholders`, `conversationNameLabel`,
+      // `conversationPreviewLabel`) matches these exact strings and draws the
+      // reader's localised text. Change them only together with that file.
       final counterpartName = isCustomerView
           ? (store?.businessName ?? 'Store unavailable')
           : (customer?['name']?.toString().trim().isNotEmpty == true
@@ -617,20 +417,6 @@ final getCart =
 
   final cartRepo = ref.watch(cartRepositoryProvider);
   return cartRepo.observeCart(userId).map(toQuerySnapshotAdapter);
-});
-
-// ============================================================================
-// Product Detail Providers
-// ============================================================================
-
-final getProductDetail =
-    FutureProvider.autoDispose<List<ProductModel>>((ref) async {
-  try {
-    final productRepo = ref.watch(productRepositoryProvider);
-    return await productRepo.searchProducts('');
-  } catch (e) {
-    return <ProductModel>[];
-  }
 });
 
 // ============================================================================
@@ -744,13 +530,14 @@ final getUserPost =
     final feedRepo = ref.watch(shoppingFeedRepositoryProvider);
     return await feedRepo.getFeedPosts(storeId: store.id);
   } catch (e) {
+    // STILL SWALLOWED until merchant's `profile/profile_feed.dart` stops
+    // drawing its error branch as "no posts" (platform report, 2026-09-15).
+    // Its only other reader is the dead `profile/post.dart`; feed's
+    // `shoppingfeed_pro.dart` only invalidates it.
     AppLogger.error('Error in getUserPost: $e');
     return [];
   }
 });
-
-// Alias for getUserPost used in legacy/different parts of UI
-final getUserPostView = getUserPost;
 
 class ProductDetailParams {
   final String productId;
@@ -843,30 +630,6 @@ final getProductsFamily = FutureProvider.autoDispose
   }
 });
 
-// ============================================================================
-// Message Providers
-// ============================================================================
-
-final getMessages =
-    StreamProvider.autoDispose<List<Map<String, dynamic>>>((ref) {
-  final route = ref.watch(cacheState);
-  final roomId = route.roomId;
-  if (roomId == null || roomId.isEmpty) return Stream.value([]);
-
-  final userId = ref.watch(supabaseProvider).userId;
-
-  final repo = ref.watch(messageRepositoryProvider);
-  return repo.onConversationMessagesChange(roomId).map(
-        (data) => data
-            .map((m) => {
-                  'message': m['content'],
-                  'isMe': m['sender_id'] == userId,
-                  'newMassage': m['created_at'],
-                })
-            .toList(),
-      );
-});
-
 final getStoreProductCategories =
     FutureProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>(
         (ref) async {
@@ -878,19 +641,14 @@ final getStoreProductCategories =
     final stores = await storeRepo.getOwnerStores(userId);
     return toQuerySnapshotAdapter(stores.map((e) => e.toMap()).toList());
   } catch (e) {
+    // STILL SWALLOWED until merchant's forms handle the error
+    // (platform report, 2026-09-15): `edit_product_fileds.dart` hides its
+    // group chips on error, and `product_type.dart` acts only on `hasValue`,
+    // so an owner would see an empty form over groups they already named.
+    // Signed out stays an honest empty snapshot (above).
+    AppLogger.error('Error in getStoreProductCategories: $e');
     return QuerySnapshot([]);
   }
-});
-
-final reviewstream = FutureProvider.autoDispose((ref) async {
-  return <Map<String, dynamic>>[];
-});
-
-final getCheckOut =
-    FutureProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>(
-        (ref) async {
-  // Returning an adapter to mimic Firestore QuerySnapshot for legacy UI
-  return toQuerySnapshotAdapter(<Map<String, dynamic>>[]);
 });
 
 final cartCheckoutProvider =
@@ -902,10 +660,6 @@ final cartCheckoutProvider =
 // ============================================================================
 // Like & Favorite Providers
 // ============================================================================
-
-final getLikes = FutureProvider.autoDispose((ref) async {
-  return <Map<String, dynamic>>[];
-});
 
 final getFavorites =
     StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
@@ -964,19 +718,6 @@ final getFavoriteStores =
 });
 
 // ============================================================================
-// Offer Providers
-// ============================================================================
-
-final offersForMyStoreProvider = FutureProvider.autoDispose((ref) async {
-  return <Map<String, dynamic>>[];
-});
-
-final offersByProductProvider =
-    FutureProvider.autoDispose.family((ref, String productId) async {
-  return <Map<String, dynamic>>[];
-});
-
-// ============================================================================
 // Discovery Filter Providers
 // ============================================================================
 
@@ -1022,21 +763,22 @@ final discoverySortProvider = StateProvider<String>((ref) => 'newest');
 
 /// How many discovery products a single query may return.
 ///
-/// `getDiscoveryProducts` defaults to 50 and this provider used to accept that
-/// silently, which made screen 1c's live "Products N" count top out at 50 and
+/// `getDiscoveryProducts` defaults to 50 and discovery's queries used to
+/// accept that silently, which made screen 1c's live "Products N" count top out at 50 and
 /// quietly stop being true. 200 clears the real dataset by a wide margin; the
 /// screen still renders "200+" rather than a flat number when a result set
 /// reaches it, because a capped count that does not say it is capped is the
 /// ambiguity that screen exists to remove.
 ///
-/// This is a ceiling, not a fix: the filtering and sorting below still happen
-/// client-side, and none of it scales past a few hundred products.
+/// This is a ceiling, not a fix: the location pass in
+/// [enrichDiscoveryProducts] still happens client-side, and none of it scales
+/// past a few hundred products.
 const int kDiscoveryProductLimit = 200;
 
 /// A page of discovery products, and whether there were more.
 ///
 /// [truncated] is measured against what the *repository* returned, before the
-/// client-side location pass below drops anything. Inferring it from the final
+/// client-side location pass in [enrichDiscoveryProducts] drops anything. Inferring it from the final
 /// list length would hide the cap the moment any filter is set: 200 rows in,
 /// one dropped, 199 out, and the "200+" that says the count is incomplete
 /// never appears.
@@ -1093,95 +835,19 @@ List<Map<String, dynamic>> enrichDiscoveryProducts({
   }).toList();
 }
 
-final discoveryProductsStreamProvider =
-    FutureProvider.autoDispose<DiscoveryProducts>((ref) async {
-  final query = ref.watch(discoverySearchQueryProvider);
-  final category = ref.watch(discoveryCategoryProvider);
-  final priceRange = ref.watch(discoveryPriceRangeProvider);
-  final location = ref.watch(discoveryLocationProvider);
-  final sort = ref.watch(discoverySortProvider);
-
-  final eventBus = ref.watch(eventBusProvider);
-  final sub = eventBus.stream.listen((event) {
-    if (event is ProductCreatedEvent ||
-        event is ProductUpdatedEvent ||
-        event is ProductDeletedEvent ||
-        (event is GenericTableChangeEvent && event.tableName == 'products')) {
-      ref.invalidateSelf();
-    }
-  });
-  ref.onDispose(() => sub.cancel());
-
-  try {
-    final productRepo = ref.watch(productRepositoryProvider);
-    final stores = await ref.watch(getStores.future);
-    final storesById = {
-      for (final store in stores)
-        if (store.id.isNotEmpty) store.id: store,
-    };
-
-    final products = await productRepo.getDiscoveryProducts(
-      query: query,
-      category: category,
-      // Product rows do not reliably carry city; apply location after
-      // enriching with the source-of-truth store record.
-      location: 'All',
-      minPrice: priceRange.start,
-      maxPrice: discoveryMaxPriceFor(priceRange),
-      sort: sort,
-      limit: kDiscoveryProductLimit,
-    );
-
-    // Measured here, against the repository's own page, not against what
-    // survives the filters below.
-    final truncated = products.length >= kDiscoveryProductLimit;
-
-    final items = enrichDiscoveryProducts(
-      products: products,
-      storesById: storesById,
-      location: location,
-    );
-
-    return DiscoveryProducts(items: items, truncated: truncated);
-  } catch (e, stackTrace) {
-    // Rethrown, not turned into `DiscoveryProducts.empty`: an empty page made
-    // Search print "Nothing matched" during an outage. As an AsyncError it
-    // reaches Search's `failed` state (discovery_page.dart), which offers a
-    // retry. `getDiscoveryProducts` still answers an unmigrated database
-    // (PGRST205) with no rows, so that case stays an honest empty result.
-    AppLogger.error('Error in discoveryProductsProvider: $e', e, stackTrace);
-    rethrow;
-  }
-});
-
-final getRandomProduct =
-    FutureProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>(
-        (ref) async {
-  try {
-    final productRepo = ref.watch(productRepositoryProvider);
-    final data = await productRepo.searchProducts('');
-    final deliveryOnly =
-        data.where((p) => p.productType.toUpperCase() == 'DELIVERY').toList();
-    return toQuerySnapshotAdapter(deliveryOnly.map((e) => e.toMap()).toList());
-  } catch (e) {
-    return QuerySnapshot([]);
-  }
-});
-
+/// Every delivery product, live. Stream errors reach the one watcher,
+/// merchant's `product_view.dart`, whose `error:` branch draws them. The old
+/// `try` wrapped only building the stream, so it never saw a fetch failure.
 final allProductsStreamProvider =
     StreamProvider.autoDispose<QuerySnapshot<Map<String, dynamic>>>((ref) {
-  try {
-    return Supabase.instance.client
-        .from('products')
-        .stream(primaryKey: ['id']).map((data) {
-      final deliveryOnly = data
-          .where((m) => (m['product_type'] ?? '').toUpperCase() == 'DELIVERY')
-          .toList();
-      return toQuerySnapshotAdapter(deliveryOnly);
-    });
-  } catch (e) {
-    return Stream.value(QuerySnapshot([]));
-  }
+  return Supabase.instance.client
+      .from('products')
+      .stream(primaryKey: ['id']).map((data) {
+    final deliveryOnly = data
+        .where((m) => (m['product_type'] ?? '').toUpperCase() == 'DELIVERY')
+        .toList();
+    return toQuerySnapshotAdapter(deliveryOnly);
+  });
 });
 
 final getProducts = allProductsStreamProvider;

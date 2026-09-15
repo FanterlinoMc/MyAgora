@@ -183,7 +183,6 @@ class _StoreCard extends ConsumerWidget {
     if (context.mounted) {
       context.push(profileLocation(store.ownerId));
     }
-    ref.refresh(getProductDetail);
   }
 }
 

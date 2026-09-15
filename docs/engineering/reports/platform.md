@@ -445,3 +445,265 @@ Append-only. Newest entry at the bottom.
   - That reports reach the console: no device run, no forced crash.
   - Log message text is written by developers and libraries. It was grepped, not audited, and the scrub masks patterns; it cannot catch a bare name.
   - iOS, which has never been built here: no Podfile, a deployment target of 11.0 against Firebase iOS SDK 12's iOS 15 minimum, and no dSYM phase. `ios/` was not changed.
+
+## 2026-09-15 — streams_providers: providers stop turning failures into empty (STATUS §3)
+- **Built:** none
+- **Fixed:**
+  - **A failed request read as "no data" on screen.** The catches in `lib/helpers/streams_providers.dart` returned `[]`/null, so the watchers' error branches never ran. Four providers now log and rethrow, or no longer catch, so their errors reach the screen as an `AsyncError`:
+    - `orderDetailProvider`: an owner was told "This order is no longer available" during an outage.
+    - `getStoreOrders`: the store orders page said "No orders yet" when the store lookup failed. Errors from the order stream itself already reached the page, because `yield*` forwards them past a surrounding `try` (checked with `dart run`, see Verified).
+    - `productRow`: the product manager said "No products found".
+    - `allProductsStreamProvider`: behaviour is unchanged. Its `try` wrapped only building the stream, never a fetch.
+
+    "Not found", signed out and "owner has no store" still answer empty.
+  - **Deleted 23 unread providers** (README rule 11), with `MapBounds` and `NearbyStoreQuery`. Each was proven unread by a word-boundary grep over `lib/` and `test/`, and no import resolves anything else to these names. The list:
+    - From the brief: `storeSearchProvider`, `storeMapFiltered`, `storeMap`, `storeMapFilteredLegacy`, `getProductSuggtion`, `getRandomProduct`, `getProductDetail` (only a `refresh` and an `invalidate` elsewhere) and `discoveryProductsStreamProvider`.
+    - Also: `getStoreView`, `productRowView`, `nearbyStoresMapProvider`, `storeOrdersForStoreProvider` and `getUserPostView`.
+    - Unread stubs that returned a made-up empty: `getCategroise`, `reviewstream`, `getCheckOut`, `getLikes`, `offersForMyStoreProvider` and `offersByProductProvider`.
+    - Unread, from the map's dead list: `storeProvider` (and its `store_porvider.dart` import), `getUserInfo`, `getchangeUser` and `getMessages`.
+
+    Discovery's helpers (`DiscoveryProducts`, `enrichDiscoveryProducts`, `kDiscoveryProductLimit`, the five filter providers) stay: `search_providers.dart` uses them.
+  - **The `'Store unavailable'` fallback no longer reaches a screen in English.** Messaging's `chat_sections.dart` matches it exactly (`_conversationNamePlaceholders`) and draws `l10n.storeUnavailable` at all three render sites: `chat_list.dart:345`, `chat_sections.dart:422` and `chat_screen.dart:496`. The row's `storeName` key has no reader in `lib/ui`. Translating the value in the provider would break that match. It is left as a wire value, with a comment naming the file that depends on it. No string needed.
+  - **Three providers still swallow, on purpose, until their watchers change** (diffs below). Each catch now says so in a comment.
+
+  | provider | watchers (file:line, team) | action taken | why |
+  |---|---|---|---|
+  | `productRow` | `Widgets/Froms/product.dart:191,220` merchant; `Widgets/Froms/edit_product_fileds.dart:396,507` merchant; `ui/pages/profile/product_row.dart:131,241` merchant (`/Profile` legacy) | log + rethrow; signed out / no store stays `[]` | all three have an error branch (`_failed`, error `MerchantNote`, `ErrorRetryWidget`) and none reads `.value` |
+  | `getStoreOrders` | `ui/store/orders.dart:92` (listen, `whenData`), `:107` watch with error + Try again `:218-223` commerce; invalidated by `Widgets/order_status_button.dart:26,35,44` commerce, `ui/store/components/order_fulfilment.dart:291` commerce | try/catch removed; no store stays `QuerySnapshot([])` | the one watcher draws `unableToLoadOrders` with retry; `resolvedProfileStoreProvider` already logs its failure |
+  | `orderDetailProvider` (the `streams_providers.dart` one; both call sites import it, neither imports `order_cart_provider.dart`) | `ui/store/order_detail.dart:135,147` commerce; invalidated by `order_fulfilment.dart:290` commerce | try/catch removed; a missing order stays `[]` | the watcher separates error (`couldNotLoadThisOrder`) from empty (`thisOrderIsNoLongerAvailable`); `getOrderById` logs and rethrows |
+  | `allProductsStreamProvider` / `getProducts` | `ui/store/products/product_view.dart:19,71` merchant | try/catch removed | the catch never ran (it wrapped only building the stream); the watcher has an `error:` branch |
+  | `getStore` | `helpers/router.dart:356,361` and `:404,409` lead (shared); `Widgets/Froms/product.dart:196` listen (fine), `:521` `.value` in build, `:713`, `:758` `.value` merchant; `ui/pages/profile/profile_radio.dart:19,23` merchant | unchanged; comment added | router's error branches open the product form and the create-a-store form, and `.value` throws on `AsyncError` in Riverpod 2.6.1 (`common.dart:493`), which would be a red screen in `_buildFulfilmentNote`. `profile_radio` has no error branch. **Rethrow after lead lands diff A and merchant lands B and C** |
+  | `getStoreProductCategories` | `Widgets/Froms/product.dart:428,437` merchant (error note, fine); `Widgets/Froms/edit_product_fileds.dart:328,342` merchant (error → `SizedBox.shrink`); `Widgets/Froms/product_type.dart:98,173` merchant (acts only on `hasValue`), `:364` invalidate | unchanged apart from logging the failure once; signed out stays empty | the chips vanish on error, and ProductType shows an empty form over saved groups that Save would overwrite. **Rethrow after merchant lands D and E** |
+  | `getUserPost` | `ui/pages/profile/profile_feed.dart:18,59` merchant (`/Profile` legacy); `ui/pages/profile/post.dart:70` merchant (dead); invalidated by `providers/shoppingfeed_pro.dart:232` feed | unchanged; comment added | `profile_feed`'s error branch draws `EmptyStates.noFeedPosts`, which is error drawn as empty. **Rethrow after merchant lands F**, or delete when `/Profile` retires, since it is then unwatched |
+  | `selectedStoreStream` | `Widgets/Froms/edit_product_fileds.dart:1178,1186` merchant (error note); `ui/store/products/detail_page.dart:197`, `ui/store/products/web/product_detail_desktop.dart:102` storefront (`.valueOrNull`); `ui/reviews/store_reviews_page.dart:49` ranking (`.valueOrNull`) | **catch kept**; comment added | null is documented as "unknown", not "no store": commerce's `productStoreRefusesOrders` (`product_detail_dock.dart`) lets the server decide on it. The `.valueOrNull` readers would draw the same thing after a rethrow, and `getStoreById` already logs |
+  | `_publicProfileById` (inside `messageList`) | `messageList` → `chat_sections.dart:375`, `unreadMessagesCountProvider` → `chat_list.dart:245,380`, `user_profile.dart:341`, `you_data.dart:91` | **catch kept** | the view read failing is what an unmigrated database (no `public_profiles`) does; it falls back to `users`, and only a second failure gives null |
+  | `getUserOrders`, `getCart`, `getFavorites`, `getFavoriteStores` | (not changed) | none | no catch; signed out is a documented empty stream |
+  | `getStorePostsFamily`, `getProductDetailById`, `getProductsFamily`, `resolvedProfileStoreProvider` | (not changed) | none | already rethrow (earlier passes) |
+  | `getProductDetail` | `ui/pages/StoerViews/stores.dart:186` `ref.refresh` storefront (dead file); `ui/pages/profile/product_row.dart:274` `ref.invalidate` merchant | **deleted** | no reader; diffs G and H must land in the same commit |
+  | `storeSearchProvider`, `storeMapFiltered`, `storeMap`, `storeMapFilteredLegacy`, `nearbyStoresMapProvider`, `getProductSuggtion`, `getRandomProduct`, `getStoreView`, `productRowView`, `storeOrdersForStoreProvider`, `discoveryProductsStreamProvider` | none | **deleted** | unwatched and unread; the ones that caught returned `[]` on failure |
+  | `getCategroise`, `reviewstream`, `getCheckOut`, `getLikes`, `offersForMyStoreProvider`, `offersByProductProvider`, `getUserPostView`, `storeProvider`, `getUserInfo`, `getchangeUser`, `getMessages` | none | **deleted** | unread; the first six always returned an empty value whatever the data |
+- **Planned:** once A–F land, turn the three pending catches into log plus `rethrow` (a three-line change each), and update the map's failure contract.
+- **Needs from the lead:**
+  - **Land G and H in the same commit as `streams_providers.dart`.** Without them `stores.dart` and `product_row.dart` name a deleted provider, which is an analyze error. Neither is reachable from `main.dart` today: `router.dart` no longer imports `profile_page.dart`, and its only importer, `web_Profile.dart`, has none. So it would not break the build, but it would break the analyze baseline.
+  - **Diff A, `lib/helpers/router.dart`** (shared). The `getStore` error branches send an owner to the product form or the create-a-store form during an outage. It uses existing strings only, and `router.dart` already imports `app_localizations.dart`:
+    ```diff
+    @@ class _AddProductRouteGate … build
+             final storeAsync = ref.watch(getStore(user.uid));
+             return storeAsync.when(
+               loading: () => const Scaffold(
+                 body: Center(child: CircularProgressIndicator()),
+               ),
+    -          error: (_, __) => const AddProduct(),
+    +          error: (_, __) => _OwnerStoreLoadFailed(
+    +            onRetry: () => ref.invalidate(getStore(user.uid)),
+    +          ),
+               data: (stores) {
+                 if (stores.isEmpty) {
+    @@ class _EditStoreProfileRoute … build
+             final storeAsync = ref.watch(getStore(user.uid));
+             return storeAsync.when(
+               loading: () => const Scaffold(
+                 body: Center(child: CircularProgressIndicator()),
+               ),
+    -          error: (_, __) => const AddBusiness(),
+    +          error: (_, __) => _OwnerStoreLoadFailed(
+    +            onRetry: () => ref.invalidate(getStore(user.uid)),
+    +          ),
+               data: (stores) {
+                 final existingStore = stores.isNotEmpty ? stores.first : null;
+    @@ after class _EditStoreProfileRoute
+    +/// The owner's store could not be read. Not the product form and not the
+    +/// create-a-store form: either would act on "no store" when that is unknown.
+    +class _OwnerStoreLoadFailed extends StatelessWidget {
+    +  const _OwnerStoreLoadFailed({required this.onRetry});
+    +
+    +  final VoidCallback onRetry;
+    +
+    +  @override
+    +  Widget build(BuildContext context) {
+    +    final l10n = AppLocalizations.of(context)!;
+    +    return Scaffold(
+    +      appBar: AppBar(),
+    +      body: Center(
+    +        child: Padding(
+    +          padding: const EdgeInsets.all(24),
+    +          child: Column(
+    +            mainAxisSize: MainAxisSize.min,
+    +            children: <Widget>[
+    +              Text(l10n.somethingWentWrong, textAlign: TextAlign.center),
+    +              const SizedBox(height: 12),
+    +              FilledButton(onPressed: onRetry, child: Text(l10n.retry)),
+    +            ],
+    +          ),
+    +        ),
+    +      ),
+    +    );
+    +  }
+    +}
+    ```
+    The `authAsync` error branches (`AddProduct()` at `:350`, `AddBusiness()` at `:398`) have the same shape but read a different provider, and are outside this brief.
+  - Close the STATUS §3 item. `'Store unavailable'` is localised at render (see Fixed), so no string is needed.
+  - Strings: none.
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | none | | | | every diff reuses `somethingWentWrong`, `retry`, `errorLoadingCategories`, `couldNotLoadPostsMessage` |
+- **Needs from other teams:**
+  - **merchant → `lib/Widgets/Froms/product.dart`** (B). `.value` throws on an `AsyncError` in Riverpod 2.6.1:
+    ```diff
+    @@ _buildFulfilmentNote
+    -    final stores = ref.watch(getStore(user?.uid ?? '')).value;
+    +    final stores = ref.watch(getStore(user?.uid ?? '')).valueOrNull;
+    @@ _onSave
+    -    final snap = ref.read(getStore(user?.uid ?? '')).value;
+    +    final snap = ref.read(getStore(user?.uid ?? '')).valueOrNull;
+    @@ _handleSubmit
+    -    final stores = ref.read(getStore(user.uid)).value;
+    +    final storeState = ref.read(getStore(user.uid));
+    +    // A failed read is not "no store": don't tell the owner to set one up.
+    +    if (storeState.hasError && !storeState.hasValue) {
+    +      throw Exception(_callbackL10n.somethingWentWrong);
+    +    }
+    +    final stores = storeState.valueOrNull;
+         if (stores == null || stores.isEmpty) {
+    ```
+    `_onSave` already catches, strips `Exception: ` and shows the text.
+  - **merchant → `lib/ui/pages/profile/profile_radio.dart`** (C):
+    ```diff
+    @@ build
+    +      error: (_, __) => FloatingActionButton(
+    +        onPressed: () => ref.invalidate(getStore(user?.uid ?? '')),
+    +        tooltip: ref.l((localizations) => localizations.retry),
+    +        child: const Icon(Icons.refresh_rounded),
+    +      ),
+           orElse: () => const SizedBox.shrink(),
+    ```
+    Or delete the file with `/Profile` (storefront feature 18).
+  - **merchant → `lib/Widgets/Froms/edit_product_fileds.dart`** `_buildGroupChips` (D):
+    ```diff
+    -      error: (Object e, StackTrace s) => const SizedBox.shrink(),
+    +      error: (Object e, StackTrace s) => Column(
+    +        crossAxisAlignment: CrossAxisAlignment.start,
+    +        mainAxisSize: MainAxisSize.min,
+    +        children: <Widget>[
+    +          MerchantNote(
+    +            text: l10n.errorLoadingCategories,
+    +            color: Theme.of(context).colorScheme.error,
+    +          ),
+    +          const SizedBox(height: kMerchantControlGap),
+    +          MerchantPanelAction(
+    +            label: l10n.retry,
+    +            icon: Icons.refresh_rounded,
+    +            onPressed: () => ref.invalidate(getStoreProductCategories),
+    +          ),
+    +        ],
+    +      ),
+    ```
+  - **merchant → `lib/Widgets/Froms/product_type.dart`** (E). Show the failure, and refuse a save that would overwrite groups the form could not read:
+    ```diff
+    @@ build, after the ref.listen(getStoreProductCategories, …) block
+    +    final bool categoriesFailed =
+    +        !_loaded && ref.watch(getStoreProductCategories).hasError;
+    @@ MerchantSection(title: l10n.productTypesSection, … children: <Widget>[
+    +              if (categoriesFailed) ...<Widget>[
+    +                MerchantNote(
+    +                  text: l10n.errorLoadingCategories,
+    +                  color: Theme.of(context).colorScheme.error,
+    +                ),
+    +                MerchantPanelAction(
+    +                  label: l10n.retry,
+    +                  icon: Icons.refresh_rounded,
+    +                  onPressed: () => ref.invalidate(getStoreProductCategories),
+    +                ),
+    +              ],
+                   MerchantTextField(
+                     controller: _productTypeController0,
+    @@ _onSave
+         if (_isLoading) return;
+    +    if (!_loaded && ref.read(getStoreProductCategories).hasError) {
+    +      _showFeedback(context, l10n.errorLoadingCategories, false);
+    +      return;
+    +    }
+    ```
+    After a successful retry, the existing `ref.listen` loads the fields.
+  - **merchant → `lib/ui/pages/profile/profile_feed.dart`** (F):
+    ```diff
+    -      error: (error, stack) => SliverToBoxAdapter(
+    -        child: Padding(
+    -          padding: const EdgeInsets.all(16.0),
+    -          child: EmptyStates.noFeedPosts(context),
+    -        ),
+    -      ),
+    +      error: (error, stack) => SliverToBoxAdapter(
+    +        child: Padding(
+    +          padding: const EdgeInsets.all(32.0),
+    +          child: Column(
+    +            mainAxisSize: MainAxisSize.min,
+    +            children: <Widget>[
+    +              Text(
+    +                ref.l((localizations) => localizations.couldNotLoadPostsMessage),
+    +                textAlign: TextAlign.center,
+    +                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+    +                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    +                    ),
+    +              ),
+    +              const SizedBox(height: 12),
+    +              TextButton(
+    +                onPressed: () => ref.invalidate(getUserPost),
+    +                child: Text(ref.l((localizations) => localizations.retry)),
+    +              ),
+    +            ],
+    +          ),
+    +        ),
+    +      ),
+    ```
+  - **storefront → `lib/ui/pages/StoerViews/stores.dart`** `_handleStoreTap` (G, same commit):
+    ```diff
+         if (context.mounted) {
+           context.push(profileLocation(store.ownerId));
+         }
+    -    ref.refresh(getProductDetail);
+       }
+    ```
+  - **merchant → `lib/ui/pages/profile/product_row.dart`** `_ProductTypeGrid` (H, same commit):
+    ```diff
+                     router.routeSates();
+    -                ref.invalidate(getProductDetail);
+                     if (context.mounted) {
+    ```
+  - **storefront → repositories, no rush:**
+    - `StoreRepository.getStoresInBounds` and `ProductRepository.searchProducts` now have no caller in `lib/`. Their only callers were the deleted providers.
+    - `product_repository.dart:169` has a comment naming the deleted `discoveryProductsStreamProvider`.
+  - **discovery → `components/product_grid.dart:23`:** its comment names the deleted `discoveryProductsStreamProvider` (comment only).
+- **Needs from the CTO:** none
+- **Files touched:** `lib/helpers/streams_providers.dart`, `docs/engineering/teams/platform.md`, `docs/engineering/reports/platform.md`
+- **Verified:**
+  - Gate: `bash tool/team_verify.sh --team platform lib/helpers/streams_providers.dart`
+    ```
+    == 1 file(s) for platform
+    == lane
+      ok    every file is platform's
+    == parse
+      ok    1 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 1/1 files add none
+      ok    strings: 0 uses checked against 1605 AppLocalizations members, 0 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+    == owners
+      ok    468  total
+    PASS
+    ```
+  - A word-boundary grep for all 25 deleted names over `lib/` and `test/` leaves only these:
+    - the two `getProductDetail` lines (G, H)
+    - three comments (`detail_page.dart:68`, `product_grid.dart:23`, `product_repository.dart:169`)
+    - a local variable `storeMap` in `profile_page.dart:106`
+  - `AsyncValue.value` rethrowing on `AsyncError` was read in `riverpod-2.6.1/lib/src/common.dart:493`. `pubspec.lock` has flutter_riverpod 2.6.1.
+  - `async*` error behaviour, tested with a standalone `dart run` in a temp dir. The test wraps `yield* Stream<int>.error(StateError('x'))` in a `try` inside `async*`. It printed only `outer: Bad state: x`: the inner `catch` never ran, and the error reached the consumer.
+  - The gate with no file arguments (`bash tool/team_verify.sh --team platform`, run after the edits) also lists 1 file, `streams_providers.dart`, and PASSes. The map and this report are Markdown, which the gate does not check.
+  - The strings the diffs use exist in both maps: `somethingWentWrong`, `retry`, `errorLoadingCategories` and `couldNotLoadPostsMessage`. Diffs D and E match the constructors in `merchant_form_parts.dart`: `MerchantNote({text, color})` and `MerchantPanelAction({label, onPressed, icon})`.
+  - `getOwnerStores` and `getStoreById` answer an empty or non-UUID id with `[]`/null, and `getOrderById` answers a missing row with null. So the rethrowing providers still show "not found" as empty.
+- **Not verified:**
+  - `flutter analyze`. The gate does not see type errors or undefined names. Unused imports are silenced by `analysis_options.yaml`, and `text_normalizer.dart` and `foundation.dart` were already unused before this batch. The one known analyze exposure is the two `getProductDetail` references (G, H). The inferred type of `orderDetailProvider` should be unchanged (`List<dynamic>` before and after), but only analyze confirms it.
+  - Diffs A–H were not applied or parsed.
+  - Whether diffs C and F matter today: `profile_radio.dart` and `profile_feed.dart` sit under `profile_page.dart`, which nothing reachable imports. They guard the watchers only in case `/Profile` comes back.
+  - Nothing is visually verified, including the new error states.

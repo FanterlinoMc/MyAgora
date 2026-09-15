@@ -271,7 +271,6 @@ class _ProductTypeGrid extends ConsumerWidget {
                 router.chanageCollectionName(product.storeId);
                 router.chanageDocId(product.id);
                 router.routeSates();
-                ref.invalidate(getProductDetail);
                 if (context.mounted) {
                   context.push('/EditProduct');
                 }
