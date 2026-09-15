@@ -388,10 +388,20 @@ class _CheckOutState extends ConsumerState<CheckOut> {
         AppLogger.warning(
           'Checkout refused (${result.error?.code}): ${result.error?.message}',
         );
-        SnackBarHelper.error(
-          context,
-          checkoutFailureLabel(l10n, result.error?.code),
-        );
+        final code = result.error?.code;
+        final message = checkoutFailureLabel(l10n, code);
+        // A queued checkout is not a failure: the repository saved it for
+        // retry and the sentence tells the shopper not to place it again. A
+        // red error snackbar under that sentence read as "try again".
+        if (code == 'checkout_queued') {
+          SnackBarHelper.warning(
+            context,
+            message,
+            duration: const Duration(seconds: 6),
+          );
+        } else {
+          SnackBarHelper.error(context, message);
+        }
         return;
       }
 
@@ -399,10 +409,17 @@ class _CheckOutState extends ConsumerState<CheckOut> {
 
       // `marketplace_checkout` deletes the cart rows itself, so this clears
       // the in-memory staging copy and re-reads the ones other surfaces
-      // cache. Without the invalidations the You tab's cart tile keeps
-      // claiming the items that were just ordered.
+      // cache. `getCart` is the one that matters most: the shell's cart badge
+      // and the You tab's cart tile derive from it (`youCartItemCountProvider`),
+      // and its realtime `.eq('user_id')` stream never receives the server's
+      // DELETEs — a filtered subscription cannot match a deleted row — so
+      // without this the badge kept counting the items just ordered.
+      // `getUserOrders` is re-read so the order is there when the shopper
+      // opens their orders from the confirmation, without waiting on realtime.
       ref.read(cartCheckoutProvider.notifier).clearLocalState();
       ref.read(directCheckoutProvider.notifier).clear();
+      ref.invalidate(getCart);
+      ref.invalidate(getUserOrders);
       ref.invalidate(cartItemsProvider(userId));
       ref.invalidate(cartTotalProvider(userId));
       ref.invalidate(cartItemCountProvider(userId));
@@ -447,36 +464,68 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     final l10n = AppLocalizations.of(context)!;
     final orderNumber = order['order_number']?.toString() ?? '';
 
+    // Captured now: once the routes under the dialog are popped this State's
+    // context is on its way out, and the router is what opens the orders.
+    final router = GoRouter.of(context);
+    final navigator = Navigator.of(context);
+
+    // Leaves checkout, and the cart under it, for where the shopper started —
+    // or for their orders, where the one just placed is listed with its
+    // status. Reached cold (`/CheckOut` typed, or Buy now as the first route)
+    // there is nothing under this page to return to, and `popUntil(isFirst)`
+    // used to leave the shopper on a checkout that had just emptied itself.
+    void leave(BuildContext dialogContext, {required bool toOrders}) {
+      Navigator.of(dialogContext).pop();
+      if (navigator.canPop()) {
+        navigator.popUntil((route) => route.isFirst);
+        if (toOrders) router.push('/UserOrders');
+      } else {
+        router.go(toOrders ? '/UserOrders' : '/');
+      }
+    }
+
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AgoraTokens.r16),
-        ),
-        title: Text(
-          l10n.orderPlacedSuccessfully,
-          style: ref.localizedStyle(AgoraTokens.title17),
-        ),
-        content: Text(
-          // The order number, and nothing about money. What the shopper hands
-          // over is on the totals bar they just read; what the `orders` row
-          // holds is the subtotal alone, and printing either here would be
-          // presenting one of them as the whole truth.
-          orderNumber.isEmpty
-              ? l10n.checkoutOrderPlacedBodyNoNumber
-              : l10n.checkoutOrderPlacedBody(orderNumber),
-          style: ref.localizedStyle(AgoraTokens.body135),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () {
-              Navigator.of(dialogContext).pop();
-              Navigator.of(context).popUntil((route) => route.isFirst);
-            },
-            child: Text(l10n.ok),
+      builder: (dialogContext) => PopScope(
+        // The system back button used to dismiss the dialog alone, dropping
+        // the shopper onto the emptied checkout behind it. Back now means
+        // what OK means.
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) leave(dialogContext, toOrders: false);
+        },
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AgoraTokens.r16),
           ),
-        ],
+          title: Text(
+            l10n.orderPlacedSuccessfully,
+            style: ref.localizedStyle(AgoraTokens.title17),
+          ),
+          content: Text(
+            // The order number, and nothing about money. What the shopper
+            // hands over is on the totals bar they just read; what the
+            // `orders` row holds is the subtotal alone, and printing either
+            // here would be presenting one of them as the whole truth.
+            orderNumber.isEmpty
+                ? l10n.checkoutOrderPlacedBodyNoNumber
+                : l10n.checkoutOrderPlacedBody(orderNumber),
+            style: ref.localizedStyle(AgoraTokens.body135),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => leave(dialogContext, toOrders: false),
+              child: Text(l10n.ok),
+            ),
+            // Where the order just placed can be found. Its status is on that
+            // page (2f / 4f); there is no tracking, and nothing here says so.
+            FilledButton(
+              onPressed: () => leave(dialogContext, toOrders: true),
+              child: Text(l10n.myOrders),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -525,10 +574,28 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     // full-width route outside the tab shell, so this is the window; 900 moves
     // tablet landscape to the desktop composition too, which is the project's
     // breakpoint and is followed rather than second-guessed here.
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        if (constraints.maxWidth >= AgoraTokens.webBreakpoint) {
-          return _desktopScaffold(
+    //
+    // No leaving while Place order is in flight. The order is committed
+    // server-side whatever this page does, but everything after the RPC —
+    // clearing the staged cart, re-reading the cart and orders, the
+    // confirmation — needs this State alive; a shopper who backed out
+    // mid-flight got no confirmation and a cart that still listed what they
+    // had just ordered. The spinner on the button says why back is held.
+    return PopScope(
+      canPop: !_isPlacingOrder,
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          if (constraints.maxWidth >= AgoraTokens.webBreakpoint) {
+            return _desktopScaffold(
+              theme: theme,
+              linesAsync: linesAsync,
+              lines: lines,
+              money: money,
+              blockedReason: blockedReason,
+              onPlaceOrder: onPlaceOrder,
+            );
+          }
+          return _mobileScaffold(
             theme: theme,
             linesAsync: linesAsync,
             lines: lines,
@@ -536,17 +603,16 @@ class _CheckOutState extends ConsumerState<CheckOut> {
             blockedReason: blockedReason,
             onPlaceOrder: onPlaceOrder,
           );
-        }
-        return _mobileScaffold(
-          theme: theme,
-          linesAsync: linesAsync,
-          lines: lines,
-          money: money,
-          blockedReason: blockedReason,
-          onPlaceOrder: onPlaceOrder,
-        );
-      },
+        },
+      ),
     );
+  }
+
+  /// The back control on either composition. Held while an order is being
+  /// placed, for the reason given where `build` installs its `PopScope`.
+  void _onBack() {
+    if (_isPlacingOrder) return;
+    _leaveCheckout(context);
   }
 
   /// Spec 2e, unchanged.
@@ -570,7 +636,7 @@ class _CheckOutState extends ConsumerState<CheckOut> {
             width: AgoraTokens.mobileFrame.width,
             child: Column(
               children: <Widget>[
-                _CheckoutHeader(itemCount: money.itemCount),
+                _CheckoutHeader(itemCount: money.itemCount, onBack: _onBack),
                 Expanded(child: _body(linesAsync, money)),
               ],
             ),
@@ -600,6 +666,8 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     required String? blockedReason,
     required VoidCallback? onPlaceOrder,
   }) {
+    final unavailable = _unavailable(linesAsync);
+
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
       body: SafeArea(
@@ -607,15 +675,26 @@ class _CheckOutState extends ConsumerState<CheckOut> {
         // as on mobile — and like mobile's bar, the summary and its Place
         // order button are simply not built for them. Only a cart with lines
         // in it gets a button.
-        child: _unavailable(linesAsync) ??
-            CheckoutDesktop(
-              lines: lines,
-              steps: _steps(money, gap: _stepGapDesktop),
-              isPlacing: _isPlacingOrder,
-              blockedReason: blockedReason,
-              onPlaceOrder: onPlaceOrder,
-              onBack: () => _leaveCheckout(context),
-            ),
+        //
+        // They keep a way back, though. 4c's back control lives inside
+        // `CheckoutDesktop`'s heading, so an empty or failed checkout at 900
+        // and up used to be a routed page with nothing to leave by — the
+        // state 2e's header already covers on a phone.
+        child: unavailable != null
+            ? Column(
+                children: <Widget>[
+                  _CheckoutHeader(itemCount: money.itemCount, onBack: _onBack),
+                  Expanded(child: unavailable),
+                ],
+              )
+            : CheckoutDesktop(
+                lines: lines,
+                steps: _steps(money, gap: _stepGapDesktop),
+                isPlacing: _isPlacingOrder,
+                blockedReason: blockedReason,
+                onPlaceOrder: onPlaceOrder,
+                onBack: _onBack,
+              ),
       ),
     );
   }
@@ -725,9 +804,12 @@ void _leaveCheckout(BuildContext context) {
 
 /// "← Checkout ⋯ 2 items".
 class _CheckoutHeader extends ConsumerWidget {
-  const _CheckoutHeader({required this.itemCount});
+  const _CheckoutHeader({required this.itemCount, required this.onBack});
 
   final int itemCount;
+
+  /// The State's `_onBack`, which holds while an order is being placed.
+  final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -753,7 +835,7 @@ class _CheckoutHeader extends ConsumerWidget {
               ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
-                onTap: () => _leaveCheckout(context),
+                onTap: onBack,
                 child: SizedBox(
                   width: AgoraTokens.iconButton34,
                   height: AgoraTokens.iconButton34,

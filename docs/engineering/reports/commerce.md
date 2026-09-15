@@ -67,3 +67,52 @@ Append-only. Newest entry at the bottom.
 - **Needs from the CTO:** none
 - **Files touched:** `order_repository.dart`, `cart_repository.dart`, `checkout/checkout_data.dart`, `checkout/checkout.dart`, `checkout/web/checkout_desktop.dart`, `checkout/widgets/product_widget.dart`, `checkout/widgets/show_order_summary.dart`, `User/delivery_cart.dart`, `User/orders_sections.dart`, `User/web/account_desktop_orders.dart`, `store/orders.dart`, `store/order_detail.dart`, `store/components/order_fulfilment.dart`
 - **Verified:** team parse check (13 files) and invisible-character scan clean; server rules re-read for store closed, stock, cancel rank and phone access; every reader of the changed row keys checked. **Not verified:** runtime, rendering (the `/OrderPage` price label is longer), the live `users` policy returning `phone`.
+
+## 2026-09-15 — Cart removals now leave the screen; navigation and feedback from cart to order
+- **Built:** none. The success dialog's new **My orders** action uses the existing `/UserOrders` route and the existing `myOrders` string.
+- **Fixed** (ranked by what a shopper notices):
+  1. **Removed items stayed on screen.** Confirmed by reading the code. `getCart` (streams_providers.dart) is `CartRepository.observeCart`, a realtime `.stream(primaryKey: ['id']).eq('user_id', …)`, and `removeFromCart` is a plain DELETE. Supabase does not deliver a DELETE to a filtered subscription, so the `asyncMap` re-read never ran: "Item removed" showed and the line stayed. INSERTs carry the whole row, which is why adds appeared and only removals looked stuck. The fix is in `_CartPageState._removeFromCart` (delivery_cart.dart). After a successful delete it invalidates `getCart`, which re-subscribes the stream and re-reads the cart with a fresh SELECT, plus `cartItemsProvider`, `cartTotalProvider` and `cartItemCountProvider`. **The invalidation is the fix.** A new `_removed` set only guards against flicker: it hides the confirmed-deleted row during the frames before the re-read lands, and `_lines` drops the entry once a snapshot arrives without the row. One edge: if the re-read fails and the stream keeps its old value, the row stays hidden until the next successful cart event. That is harmless, because the row really is gone. `_pending` and `_awaiting` are unchanged. Hiding a row the server has confirmed deleted matches the cart `marketplace_checkout` walks, so no staged map is rebuilt. The stream itself is still blind to deletes; see Needs from other teams.
+  2. **The shell's cart badge and the You tile kept counting items after an order was placed.** The brief expected checkout's invalidations to drop the badge, but they do not. `_CartButton` (tab.dart) watches `youCartItemCountProvider` (you_data.dart), which is derived from **`getCart`**, not `cartItemCountProvider`. `marketplace_checkout` deletes the cart server-side, and those DELETEs never reach that stream. `_placeOrder` now also invalidates `getCart` (the stream provider, per CLAUDE.md "Invalidating a derived Provider refreshes nothing") and `getUserOrders`, so the new order is listed without waiting on realtime.
+  3. **After ordering, the shopper could not find the order.** `_showPlacedDialog` had one action, OK, which ran `popUntil(isFirst)` and left the shopper on whatever shell tab they started from, with no route to the order. From a cold `/CheckOut` (a typed URL, or Buy now as the first route) it popped nothing and left them on a checkout that had just emptied itself. The dialog now offers **OK**, which leaves checkout as before, and **My orders**, which runs `popUntil(isFirst)` and then `push('/UserOrders')`. With nothing to pop, the two actions use `go('/')` and `go('/UserOrders')` instead. That page (2f, or 4f at >=900) shows order *status*, with no tracking copy (M-16). Android back on the dialog used to close only the dialog and reveal the empty checkout; a `PopScope` now treats back as OK.
+  4. **Desktop dead ends: empty, failed or loading cart and checkout had no way back at >=900.** Both desktop back controls live inside the composed body (`_CartDesktopHeading`, `CheckoutDesktop._Heading`), and both pages replaced that body with the unavailable state. Both now put their mobile header (`_CartHeader` / `_CheckoutHeader`, with the back box) above that state.
+  5. **Leaving while Place order runs lost the confirmation.** The back arrow stayed live during the RPC. Leaving mid-flight hit `if (!mounted) return`, so the order was placed with no dialog, the staged cart was not cleared, and the cart still listed the ordered lines. The page now sets `PopScope(canPop: !_isPlacingOrder)`, and both back boxes go through `_onBack`, which does nothing while placing. Browser back on the web cannot be held this way.
+  6. **"Saved, don't place it again" showed as a red error.** A `checkout_queued` result is now `SnackBarHelper.warning`, shown for 6 s. The queued payload and the button state are unchanged.
+  7. **Remove failures printed the raw exception** (`'${l10n.error}: $error'`). The page now shows `l10n.failedToRemoveItem` and logs the error. **That key has an `ar` entry but no `en` entry**, so English shows a blank until the lead adds it (table below). The gate cannot see this, because `app_localizations.dart` is unchanged.
+  - **Checked and found fine:** double submit is covered: `CheckoutPlaceOrderButton` disables and spins on `isPlacing`, and both compositions pass it. Snackbars do not stack: `SnackBarHelper.show` hides the current one first. A blocked checkout disables the button and states the reason above it on the cart, 2e and 4c. Quantity 0 never reaches `removeFromCart` from the cart: `_setQuantity` refuses values below 1 and minus is disabled at 1. `removeFromCartProvider`, `clearCartProvider` and `updateCartQuantityProvider` (order_cart_provider.dart) have no live callers and were left as they are.
+- **Planned:**
+  - `bug`, needs a device check: cart to checkout is a `MaterialPageRoute` (`_proceedToCheckout`), so the web URL stays `/CartPage`. Browser back from checkout probably skips the cart. The fix would be `context.push('/CheckOut')`, which is safe because the staged state lives in a non-autoDispose provider. It is not changed yet because the effect is unverified. (Map issue 16.)
+  - `risk`: after `checkout_queued`, Place order stays live. For a cart order a retap is refused once the queue drains, because the cart is empty by then. Holding the button would be a money-path behaviour change, **proposed — needs CTO approval**. (Map issue 17.)
+  - `perf`: `_notifyStore` is awaited before the dialog appears, which adds one round trip to the spinner. Running it unawaited might be safe, but that is not verified: `sendNewOrderNotification` (messaging) was not read.
+- **Needs from the lead:**
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | `failedToRemoveItem` | get | Couldn't remove the item. Try again. | (already present: فشل في إزالة العنصر من سلة التسوق) | delivery_cart.dart `_CartPageState._removeFromCart` |
+
+  Only the `'en'` map entry is missing. The getter (app_localizations.dart ~:4737) and the `'ar'` entry (~:2488) exist.
+- **Needs from other teams:**
+  - platform → `lib/helpers/streams_providers.dart` `getCart` / commerce `observeCart`: the filtered stream cannot see DELETEs. The invalidations are a workaround. A cure is an unfiltered channel on DELETE that refetches, or relying on RLS instead of `.eq`. Tell us before changing it, because the cart page's `_removed` pruning assumes snapshots eventually drop deleted rows.
+  - backend → `cart_items` `REPLICA IDENTITY FULL` would let DELETE payloads carry `user_id`. Weigh it against realtime RLS cost.
+  - storefront → `product_detail_actions.dart` `addProductToCart` still shows `result.error?.message` (English) and uses a raw `SnackBar`. Carried over from 2026-09-14.
+- **Needs from the CTO:** none
+- **Files touched:** `lib/ui/pages/User/delivery_cart.dart`, `lib/ui/checkout/checkout.dart`, `docs/engineering/teams/commerce.md`, `docs/engineering/reports/commerce.md`
+- **Verified:**
+  - `bash tool/team_verify.sh --team commerce lib/ui/pages/User/delivery_cart.dart lib/ui/checkout/checkout.dart`:
+    ```
+    == 2 file(s) for commerce
+    ok    every file is commerce's
+    ok    2 Dart file(s) parse
+    ok    invisible characters: 2/2 files add none
+    ok    strings: 50 uses checked against 1512 AppLocalizations members, 0 missing
+    ok    l10n: app_localizations.dart unchanged from HEAD
+    ok    468  total
+    PASS
+    ```
+  - Read the chain `_CartButton` → `youCartItemCountProvider` → `getCart` → `observeCart`.
+  - Read the queued result (order_repository.dart `failure(code: 'checkout_queued')`).
+  - `myOrders`, `ok` and `failedToRemoveItem` getters exist; `myOrders` and `ok` are in both maps.
+  - Flutter is 3.44.6, so `onPopInvokedWithResult` is used, not the deprecated `onPopInvoked`.
+- **Not verified:**
+  - Nothing was run. Type errors are unchecked; `flutter analyze` is the lead's.
+  - Runtime and rendering: the two-button dialog in Arabic at a raised text scale, and the desktop unavailable header at 1440.
+  - That go_router 14.8.1 applies `push('/UserOrders')` correctly straight after an imperative `popUntil`.
+  - That Supabase really drops these DELETEs on this project: inferred from the documented filtered-subscription behaviour and the symptom, not observed.

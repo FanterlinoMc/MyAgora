@@ -80,11 +80,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../../Widgets/design_tokens.dart';
 import '../../../compat/firestore_adapter.dart';
+import '../../../helpers/app_logger.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/snackbar_helper.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/direct_checkout_provider.dart';
+import '../../../providers/order_cart_provider.dart'
+    show cartItemCountProvider, cartItemsProvider, cartTotalProvider;
 import '../../../providers/repository_providers.dart';
 import '../../../services/supabase/supabase_client.dart';
 import '../../Notification/commerce_ui.dart';
@@ -231,11 +234,31 @@ class _CartPageState extends ConsumerState<CartPage> {
   /// write to one row replaces its entry.
   final Map<String, int> _awaiting = <String, int>{};
 
+  /// The `cart_items.id`s this page deleted and the cart has not yet stopped
+  /// delivering.
+  ///
+  /// THE BUG THIS FIXES (2026-09-15, "removed items stay on screen"). `getCart`
+  /// is `observeCart`, a realtime `.stream().eq('user_id', …)`. Supabase does
+  /// not deliver a DELETE to a filtered subscription — the old row carries only
+  /// the primary key, so the filter cannot match it — and the `asyncMap`
+  /// re-read never ran. "Item removed" showed and the line stayed until some
+  /// other cart event arrived. INSERTs carry the whole row, which is why adds
+  /// always appeared and only removals looked stuck.
+  ///
+  /// So a successful delete now does two things: it hides the row here at
+  /// once, and it invalidates `getCart` so the stream re-subscribes and re-reads.
+  /// Hiding is not staging a guess: the server has already confirmed the row
+  /// is gone, so a cart without it is the cart `marketplace_checkout` will
+  /// walk. An entry is dropped as soon as a delivered snapshot no longer holds
+  /// the row (see [_lines]); until then the stale copy the reconnecting stream
+  /// still carries is filtered out.
+  final Set<String> _removed = <String>{};
+
   // ── Writes ────────────────────────────────────────────────────────────────
 
-  /// Unchanged from the screen this replaces, down to the messages: the
-  /// signed-out guard, `cartRepo.removeFromCart(docId)`, and the two
-  /// snackbars.
+  /// The signed-out guard and `cartRepo.removeFromCart(docId)` as before. On
+  /// success the row is hidden and the cart re-read (see [_removed]); a failure
+  /// is worded in the reader's language instead of printing the exception.
   Future<void> _removeFromCart(String docId) async {
     if (_pending.contains(docId)) return;
 
@@ -251,10 +274,21 @@ class _CartPageState extends ConsumerState<CartPage> {
     try {
       await ref.read(cartRepositoryProvider).removeFromCart(docId);
       if (!mounted) return;
+      _removed.add(docId);
+      // The stream provider itself, not a derived one: the shell's cart badge
+      // and the You tab's cart tile are `youCartItemCountProvider`, which is
+      // derived from `getCart` — invalidating only a derived provider would
+      // re-map the same stale snapshot. The Future providers are the ones
+      // checkout falls back to when nothing is staged.
+      ref.invalidate(getCart);
+      ref.invalidate(cartItemsProvider(userId));
+      ref.invalidate(cartTotalProvider(userId));
+      ref.invalidate(cartItemCountProvider(userId));
       SnackBarHelper.success(context, l10n.itemRemovedFromCart);
     } catch (error) {
+      AppLogger.warning('Cart line $docId could not be removed: $error');
       if (!mounted) return;
-      SnackBarHelper.error(context, '${l10n.error}: $error');
+      SnackBarHelper.error(context, l10n.failedToRemoveItem);
     } finally {
       if (mounted) setState(() => _pending.remove(docId));
     }
@@ -381,8 +415,18 @@ class _CartPageState extends ConsumerState<CartPage> {
   List<_CartLine> _lines(QuerySnapshot<Map<String, dynamic>>? snapshot) {
     if (snapshot == null) return const <_CartLine>[];
 
+    // A removed row stays hidden only while a snapshot still carries it; once
+    // one arrives without it, the entry has done its job. Mutated without a
+    // rebuild for the reason [_hasUnconfirmedWrite] gives: dropping a satisfied
+    // entry cannot change what is drawn.
+    if (_removed.isNotEmpty) {
+      final delivered = <String>{for (final doc in snapshot.docs) doc.id};
+      _removed.removeWhere((docId) => !delivered.contains(docId));
+    }
+
     final rows = <_CartLine>[];
     for (final doc in snapshot.docs) {
+      if (_removed.contains(doc.id)) continue;
       final raw = doc.data();
       rows.add(
         _CartLine(
@@ -528,8 +572,18 @@ class _CartPageState extends ConsumerState<CartPage> {
             // bar below, so the body must not claim it twice.
             bottom: isWide,
             child: isWide
-                ? (unavailable ??
-                    _desktopBody(
+                // An empty, failed or loading cart still needs its way back:
+                // the desktop back control lives inside `_desktopBody`'s
+                // heading, so without this header the state stood alone on a
+                // routed page with nothing to leave by.
+                ? (unavailable != null
+                    ? Column(
+                        children: <Widget>[
+                          _CartHeader(itemCount: money.itemCount),
+                          Expanded(child: unavailable),
+                        ],
+                      )
+                    : _desktopBody(
                       lines: lines,
                       money: money,
                       blockedReason: blockedReason,
