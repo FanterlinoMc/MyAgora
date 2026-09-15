@@ -517,3 +517,129 @@ Append-only. The newest entry goes at the bottom.
     - Nothing was rendered, so overflow of the card with a long description, the 96-wide day column at large text scale, and the Arabic line are unchecked.
     - intl's `ar` weekday names were not printed (needs Flutter's intl).
     - The router redirect was not exercised.
+
+## 2026-09-15 — Fix pass: store searches rethrow, inactive-store ordering, 4a rail failure, post rows keyed
+- **Built:** none (bug fixes only).
+- **Fixed:**
+  - **`searchStores` and `getStoresInBounds` turned every error into `[]`**, so a failed request read as "no stores". Both now rethrow. PGRST205 (no `stores` table: an unmigrated database) still returns `[]`, as the paged methods do (`store_repository.dart`). `searchProducts` already rethrew (fixed earlier the same day; `product_repository.dart` unchanged).
+    - **Caller audit** (grep over `lib/`). No caller is in storefront's files, and none now crashes or spins:
+      - **platform** `storeMap`, `storeSearchProvider`, `storeMapFiltered` (`streams_providers.dart`) still catch into `[]` and have no watchers. Nothing observable changes; an optional diff is below.
+      - **platform** `getProductSuggtion`, `getProductDetail`, `getRandomProduct` (the `searchProducts` callers) catch into empty. None is watched; `getProductDetail` is only invalidated, by merchant's legacy `product_row.dart` and our dead `stores.dart`.
+      - **ranking** `searchStoresProvider` (`store_review_provider.dart`) has no catch, so it becomes an `AsyncError`. It has no watchers, so nothing is needed.
+      - **discovery** `browsingStoresProvider` (`discover_providers.dart`) has no catch. It is the only provider that newly surfaces an error to a screen, and **both readers already handle `AsyncError`**:
+        - `stores_grid.dart` shows `rankedGridErrorTitle` / `rankedGridErrorBody` with `retry`, which refreshes the provider.
+        - `near_me_data.dart` returns the error when the ranking source is empty too, and `near_me_page.dart` renders it as `ErrorRetryWidget`. When ranking loaded but browsing failed, Near me shows the ranked stores only, the same list it showed before, when the failure arrived as `[]`.
+      - dead `stores_providers.dart`.
+  - **Product detail let a shopper tap Add to cart / Buy now on an inactive store**, which the server refuses. The page could not tell: `StoreModel` had no `is_active`.
+    - **Model:** `StoreModel.isActive` now reads `is_active != false` (missing or null reads as true).
+      - `toMap` never writes it. `updateStore` sends `toMap()`, and a model built without reading the row would otherwise switch the store off.
+      - `copyWith(isActive:)` was added.
+    - **Gate:** `productStoreRefusesOrders(store)` (`product_detail_dock.dart`) is true only for a loaded `StoreModel` with `isActive == false`. That matches commerce's cart rule exactly:
+      - `marketplace_add_to_cart` (`20260318_marketplace_reliability.sql`, `IF NOT FOUND OR v_store.is_active = FALSE` → `store_unavailable`)
+      - `marketplace_checkout_single_product` (`20260320_add_direct_product_checkout.sql`, same test)
+      - `CartRepository.getCartItemsSnapshot` (`store['is_active'] != false` → `cartBlockStoreClosed`)
+    - **Not gated:**
+      - Opening hours. None of those three reads `opening_hours` or `working_hours`, so the server accepts orders at a store closed by its hours.
+      - A null store. `selectedStoreStream` turns a failed lookup into null, and gating on null would block ordering during an outage.
+    - **UI:**
+      - 1d's `ProductActionDock` gained a `note` parameter.
+      - 1d and 4a's `_BuyColumn` pass null callbacks for both actions and show `ProductOrderingNote` with `cartBlockedStoreClosed`, the sentence the cart and checkout already use for this condition.
+      - A sold-out product at an inactive store still labels its button "Out of stock", with the note above it.
+  - **4a's "More from this store" rail disappeared silently when its load failed.**
+    - `_MoreFromStore` now watches the source `getProductsFamily((storeId, ''))` for the failure and loading flags, and `storeProfileProductsProvider` for the tiles. On a source error it keeps its heading over `_MoreFromStoreFailed`: a hairline box with `productsLoadFailedBody` and Retry.
+    - Retry invalidates the source family, not the derived provider, and shows a spinner while the retry is in flight. The flags come from the `FutureProvider` itself, whose reload keeps the previous error; the `whenData`-derived provider is not relied on to carry them.
+    - The rail is still absent while loading, with no store id, and when the store has no other active product.
+    - The failed state drops the "All N products" link, because there is no count.
+  - **Storefront post rows were matched by position**, so after a delete the rows below were handed the next post and their videos restarted. Both lists now follow feed's `feed_post_list.dart`:
+    - `profile_feed_view.dart` keys the `EnhancedFeedPost` itself, which is the row's outermost widget.
+    - `store_profile_desktop_catalogue.dart` (`StoreDesktopFeedSliver`) keys the outer `Padding`.
+    - Both delegates got `findChildIndexCallback` over an id-to-index map.
+    - The third list, `lib/ui/pages/profile/profile_feed.dart`, is merchant's (since 2026-09-14) and reachable only through the retiring `/Profile`. Its diff is under Needs from other teams.
+- **Planned:**
+  - A product that is itself `is_active = false` (reachable by a direct link) still enables both actions, and the server answers `product_missing`. It needs the same gate with `cartBlockedProductUnavailable`. That is a bug fix, outside this brief.
+  - `getStoreById` / `searchStores` still do not filter `is_active` for shoppers (map, Known issues).
+- **Needs from the lead:**
+  - Strings: **none**. Every string is an existing getter: `cartBlockedStoreClosed`, `productMoreFromStore`, `productsLoadFailedBody`, `retry`.
+  - Rule 11, dead files to delete, with their OWNERS lines. Re-proven today: grep by path over `lib/`, `test/` and `web/` finds no import, and the two that call `searchStores` / `getProductDetail` were rechecked by name. No delete was attempted, because the shell has refused them before.
+    - `lib/Models/business_model.dart`
+    - `lib/features/product/data/product_repository.dart`
+    - `lib/features/product/providers/product_repository_provider.dart`
+    - `lib/helpers/seo_meta_web.dart`
+    - `lib/providers/stores_providers.dart`
+    - `lib/ui/Notification/store_layouts.dart`
+    - `lib/ui/Notification/store_widgets.dart`
+    - `lib/ui/WebUI/web_Profile.dart`
+    - `lib/ui/pages/StoerViews/product_row_view.dart`
+    - `lib/ui/pages/StoerViews/product_text_view.dart`
+    - `lib/ui/pages/StoerViews/stores.dart`
+- **Needs from other teams:**
+  - **Contract note, all readers of `StoreModel`:** a new optional named field, `isActive` (default true). It is read-only: `toMap` does not include it, so no write payload changed and no existing call breaks.
+  - **merchant** → `lib/ui/pages/profile/profile_feed.dart` → key the post rows by id. Only needed if the file outlives the `/Profile` retirement; it is on merchant's delete list.
+    ```diff
+             return SliverList(
+               delegate: SliverChildBuilderDelegate(
+                 (context, index) => EnhancedFeedPost(
+    +              key: ValueKey<String>(posts[index].id),
+                   post: posts[index],
+                   allPosts: posts,
+                   currentIndex: index,
+                 ),
+                 childCount: posts.length,
+    +            findChildIndexCallback: (key) {
+    +              if (key is! ValueKey<String>) return null;
+    +              final i = posts.indexWhere((p) => p.id == key.value);
+    +              return i < 0 ? null : i;
+    +            },
+               ),
+             );
+    ```
+  - **platform** → `lib/helpers/streams_providers.dart` → optional, low priority. Nothing watches these providers today; the change only stops a future watcher from reading an outage as "no stores".
+    - Stop catching in `storeSearchProvider`, as below, and the same way in `storeMapFiltered` (`getStoresInBounds`) and `storeMap` (`searchStores('')`).
+    - Or, if they are confirmed unused, delete all three and `storeMapFilteredLegacy`.
+    ```diff
+    -  try {
+    -    final storeRepo = ref.watch(storeRepositoryProvider);
+    -    return await storeRepo.searchStores(query);
+    -  } catch (e) {
+    -    AppLogger.error('Error in storeSearchProvider: $e');
+    -    return [];
+    -  }
+    +  final storeRepo = ref.watch(storeRepositoryProvider);
+    +  return storeRepo.searchStores(query);
+    ```
+  - **discovery**, **ranking:** nothing. Their callers already handle `AsyncError` or have no watcher (above).
+  - **commerce:** nothing. If the cart rule ever refuses on opening hours, `productStoreRefusesOrders` must follow.
+- **Needs from the CTO:** none.
+- **Files touched:**
+  - `lib/Models/store.dart`
+  - `lib/services/supabase/database/repositories/store_repository.dart`
+  - `lib/ui/pages/StoerViews/profile_feed_view.dart`
+  - `lib/ui/pages/StoerViews/web/store_profile_desktop_catalogue.dart`
+  - `lib/ui/store/products/components/product_detail_dock.dart`
+  - `lib/ui/store/products/detail_page.dart`
+  - `lib/ui/store/products/web/product_detail_desktop.dart`
+  - `docs/engineering/teams/storefront.md`
+  - `docs/engineering/reports/storefront.md`
+  - Deleted: none (listed above).
+- **Verified:**
+  - Gate, `bash tool/team_verify.sh --team storefront` on the 7 Dart files, re-run after the rail's flags were moved to the source family:
+    ```
+    == 7 file(s) for storefront
+    == lane
+      ok    every file is storefront's
+    == parse
+      ok    7 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 7/7 files add none
+      ok    strings: 29 uses checked against 1605 AppLocalizations members, 0 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+    == owners
+      ok    468  total
+    PASS
+    ```
+    (The owners total was 465 on the first run; other teams added files in between.)
+  - The caller audit above was done by grep. The server rule was read in the migrations cited.
+- **Not verified:**
+  - `flutter analyze` was not run. `PostgrestException` is assumed to come through `supabase_flutter`, which `store_repository.dart` already imports. (`ShoppingFeedModel.id` was checked: `final String id`, so `ValueKey<String>` is sound.)
+  - Nothing was rendered. Unchecked: the dock's height with the note at a large Arabic text scale, and the failed rail at 900 px.
+  - An inactive store was not tested against the live database.

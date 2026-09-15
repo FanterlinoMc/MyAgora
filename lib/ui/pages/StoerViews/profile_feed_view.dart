@@ -55,9 +55,20 @@ class ProfileFeedSliver extends ConsumerWidget {
           );
         }
 
+        // Every row is keyed by post id, and this maps a key back to its row,
+        // as feed's `feed_post_list.dart` does. After a delete, the rows below
+        // keep their elements (and their video players) instead of being
+        // handed the next post by position and restarting.
+        final indexById = <String, int>{
+          for (var i = 0; i < posts.length; i++) posts[i].id: i,
+        };
+
         return SliverList(
           delegate: SliverChildBuilderDelegate(
             (context, index) => EnhancedFeedPost(
+              // On the outermost widget of the row: keyed any deeper, the row
+              // would still be matched by position.
+              key: ValueKey<String>(posts[index].id),
               post: posts[index],
               allPosts: posts,
               currentIndex: index,
@@ -65,6 +76,8 @@ class ProfileFeedSliver extends ConsumerWidget {
               showDivider: index < posts.length - 1,
             ),
             childCount: posts.length,
+            findChildIndexCallback: (key) =>
+                key is ValueKey<String> ? indexById[key.value] : null,
           ),
         );
       },

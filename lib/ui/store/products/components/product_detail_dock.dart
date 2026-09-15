@@ -9,6 +9,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../Models/store.dart';
 import '../../../../Widgets/design_tokens.dart';
 import '../../../../helpers/localization_helper.dart';
 
@@ -25,12 +26,18 @@ class ProductActionDock extends ConsumerWidget {
   /// ignores taps, so it cannot be tapped into a second write.
   final bool busy;
 
+  /// A sentence shown above the buttons, or null. Used when the store is not
+  /// taking orders: the caller passes null callbacks too, so the note says
+  /// why the buttons do nothing.
+  final String? note;
+
   const ProductActionDock({
     super.key,
     required this.onAddToCart,
     required this.onBuyNow,
     required this.soldOut,
     this.busy = false,
+    this.note,
   });
 
   @override
@@ -59,23 +66,72 @@ class ProductActionDock extends ConsumerWidget {
         AgoraTokens.mobilePageInset,
         AgoraTokens.s14 + bottomInset,
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Expanded(
-            child: _DockButton(
-              label: ref.l((l) => soldOut ? l.outOfStock : l.addToCart),
-              onTap: onAddToCart,
-              filled: true,
-              busy: busy,
+          if (note != null) ...<Widget>[
+            ProductOrderingNote(text: note!),
+            const SizedBox(height: AgoraTokens.s10),
+          ],
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _DockButton(
+                  label: ref.l((l) => soldOut ? l.outOfStock : l.addToCart),
+                  onTap: onAddToCart,
+                  filled: true,
+                  busy: busy,
+                ),
+              ),
+              const SizedBox(width: AgoraTokens.s14),
+              SizedBox(
+                width: AgoraTokens.dockedSecondaryWidth,
+                child: _DockButton(
+                  label: ref.l((l) => l.productBuyNow),
+                  onTap: onBuyNow,
+                  filled: false,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Why the actions under it are disabled, in one quiet line with an icon.
+/// Shared by 1d's dock and 4a's buy column.
+class ProductOrderingNote extends ConsumerWidget {
+  final String text;
+
+  const ProductOrderingNote({super.key, required this.text});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colour = Theme.of(context).colorScheme.onSurfaceVariant;
+
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsetsDirectional.only(top: 1),
+            child: Icon(
+              Icons.storefront_outlined,
+              size: AgoraTokens.icon17,
+              color: colour,
             ),
           ),
-          const SizedBox(width: AgoraTokens.s14),
-          SizedBox(
-            width: AgoraTokens.dockedSecondaryWidth,
-            child: _DockButton(
-              label: ref.l((l) => l.productBuyNow),
-              onTap: onBuyNow,
-              filled: false,
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: ref
+                  .localizedStyle(AgoraTokens.label13)
+                  .copyWith(color: colour),
             ),
           ),
         ],
@@ -83,6 +139,19 @@ class ProductActionDock extends ConsumerWidget {
     );
   }
 }
+
+/// Whether [store] is known to be refusing orders.
+///
+/// Commerce's rule, and only that: `marketplace_add_to_cart`
+/// (20260318_marketplace_reliability.sql, `IF NOT FOUND OR
+/// v_store.is_active = FALSE` → `store_unavailable`),
+/// `marketplace_checkout_single_product` (20260320, same test) and
+/// `CartRepository.getCartItemsSnapshot` (`store['is_active'] != false`).
+/// None of them reads opening hours, so a store closed by its hours is not
+/// treated as refusing. A null store is unknown (`selectedStoreStream` turns a
+/// failed lookup into null), never inactive: the server still decides.
+bool productStoreRefusesOrders(Object? store) =>
+    store is StoreModel && !store.isActive;
 
 /// One docked action: 50 high, r13.
 ///

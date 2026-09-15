@@ -770,6 +770,13 @@ class StoreDesktopFeedSliver extends ConsumerWidget {
           );
         }
 
+        // Rows keyed by post id with a key-to-index map, as 2b's
+        // `ProfileFeedSliver` and feed's `feed_post_list.dart`: after a delete
+        // the rows below keep their video players instead of restarting.
+        final indexById = <String, int>{
+          for (var i = 0; i < posts.length; i++) posts[i].id: i,
+        };
+
         return SliverPadding(
           padding: const EdgeInsetsDirectional.only(
             top: AgoraTokens.s18,
@@ -778,6 +785,8 @@ class StoreDesktopFeedSliver extends ConsumerWidget {
           sliver: SliverList(
             delegate: SliverChildBuilderDelegate(
               (context, index) => Padding(
+                // The row's outermost widget carries the key.
+                key: ValueKey<String>(posts[index].id),
                 padding: EdgeInsetsDirectional.only(
                   top: index == 0 ? 0 : AgoraTokens.s18,
                 ),
@@ -810,6 +819,8 @@ class StoreDesktopFeedSliver extends ConsumerWidget {
                 ),
               ),
               childCount: posts.length,
+              findChildIndexCallback: (key) =>
+                  key is ValueKey<String> ? indexById[key.value] : null,
             ),
           ),
         );

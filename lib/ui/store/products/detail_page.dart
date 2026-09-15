@@ -17,7 +17,8 @@
 //   so a description of any length cannot push the actions off the page.
 // HONESTY: An unranked store gets no rank, never "#—". A shopper with no
 //   location signal gets the store's city, not a fabricated distance. Sold out
-//   disables both actions for real. The spec's page dots and its "2–4 days"
+//   disables both actions for real, and so does a store known to be inactive,
+//   with the cart's own sentence above them. The spec's page dots and its "2–4 days"
 //   delivery estimate have nothing behind them in this schema and are absent.
 // DESKTOP: from 900 up the body is screen 4a, `web/product_detail_desktop.dart`.
 //   Both compositions call the same actions (`product_detail_actions.dart`)
@@ -197,6 +198,10 @@ class _ProductDetailView extends ConsumerWidget {
     final store = storeValue is StoreModel ? storeValue : null;
 
     final soldOut = productIsSoldOut(product);
+    // A store known to be inactive refuses both actions on the server; see
+    // `productStoreRefusesOrders` for the rule and where commerce applies it.
+    final storeRefuses = productStoreRefusesOrders(store);
+    final canOrder = !soldOut && !storeRefuses;
     final distanceKm = productDistanceKm(
       product,
       store,
@@ -256,10 +261,14 @@ class _ProductDetailView extends ConsumerWidget {
           builder: (_, inFlight, __) => ProductActionDock(
             soldOut: soldOut,
             busy: inFlight.contains(product.id),
-            // Sold out is not a styling state: the taps genuinely do nothing,
-            // because there is nothing to add and nothing to buy.
-            onAddToCart: soldOut ? null : () => _addToCart(context, ref),
-            onBuyNow: soldOut ? null : () => _buyNow(context, ref),
+            // The same sentence the cart and checkout show for this store.
+            note: storeRefuses
+                ? AppLocalizations.of(context)!.cartBlockedStoreClosed
+                : null,
+            // Sold out, or a store not taking orders, is not a styling state:
+            // the taps genuinely do nothing, because the server would refuse.
+            onAddToCart: canOrder ? () => _addToCart(context, ref) : null,
+            onBuyNow: canOrder ? () => _buyNow(context, ref) : null,
           ),
         ),
       ],

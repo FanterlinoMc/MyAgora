@@ -33,6 +33,14 @@ class StoreModel {
   /// [workingHours].
   final OpeningHours? openingHours;
 
+  /// `stores.is_active`. **Read-only: [toMap] never sends it.** `updateStore`
+  /// writes `toMap()`, and a model built without reading the row would
+  /// otherwise switch the store off (the same shape as the old `rating`
+  /// reset). Missing or null in the map reads as true, so a round-trip
+  /// through [toMap] never makes a store look inactive. False is what
+  /// `marketplace_add_to_cart` and both checkout functions refuse.
+  final bool isActive;
+
   StoreModel({
     required this.id,
     required this.ownerId,
@@ -57,6 +65,7 @@ class StoreModel {
     this.productType2 = '',
     this.productType3 = '',
     this.openingHours,
+    this.isActive = true,
   });
 
   /// `opening_hours` is written only when [openingHours] is set, for two
@@ -119,6 +128,7 @@ class StoreModel {
       productType3: map['productType3'] ?? '',
       // Never throws: a missing key, null or malformed value reads as null.
       openingHours: OpeningHours.tryParse(map['opening_hours']),
+      isActive: map['is_active'] != false,
       createdAt: map['created_at'] != null ? DateTime.parse(map['created_at']) : null,
       updatedAt: map['updated_at'] != null ? DateTime.parse(map['updated_at']) : null,
     );
@@ -151,6 +161,7 @@ class StoreModel {
     String? productType3,
     OpeningHours? openingHours,
     bool clearOpeningHours = false,
+    bool? isActive,
   }) {
     return StoreModel(
       id: id ?? this.id,
@@ -177,6 +188,7 @@ class StoreModel {
       productType3: productType3 ?? this.productType3,
       openingHours:
           clearOpeningHours ? null : (openingHours ?? this.openingHours),
+      isActive: isActive ?? this.isActive,
     );
   }
 

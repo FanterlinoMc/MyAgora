@@ -67,6 +67,8 @@ import '../../../pages/StoerViews/components/store_products_grid.dart';
 import '../../../pages/StoerViews/components/store_profile_data.dart';
 import '../components/product_detail_actions.dart';
 import '../components/product_detail_data.dart';
+import '../components/product_detail_dock.dart'
+    show ProductOrderingNote, productStoreRefusesOrders;
 import '../components/product_detail_facts.dart';
 import '../components/product_detail_media.dart';
 import '../components/product_detail_standing.dart';
@@ -301,6 +303,10 @@ class _BuyColumn extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final soldOut = productIsSoldOut(product);
+    // 1d's rule (`productStoreRefusesOrders`): an inactive store refuses both
+    // actions on the server, so they are disabled here with the reason above.
+    final storeRefuses = productStoreRefusesOrders(store);
+    final canOrder = !soldOut && !storeRefuses;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -323,6 +329,12 @@ class _BuyColumn extends ConsumerWidget {
           distanceKm: distanceKm,
         ),
         const SizedBox(height: AgoraTokens.s22),
+        if (storeRefuses) ...<Widget>[
+          ProductOrderingNote(
+            text: AppLocalizations.of(context)!.cartBlockedStoreClosed,
+          ),
+          const SizedBox(height: AgoraTokens.s10),
+        ],
         Row(
           children: <Widget>[
             Expanded(
@@ -335,12 +347,12 @@ class _BuyColumn extends ConsumerWidget {
                   icon: soldOut ? null : Icons.add_shopping_cart_rounded,
                   filled: true,
                   busy: inFlight.contains(product.id),
-                  // Sold out is not a styling state: the taps genuinely do
-                  // nothing, because there is nothing to add and nothing to
-                  // buy.
-                  onTap: soldOut
-                      ? null
-                      : () => addProductToCart(context, ref, product),
+                  // Sold out, or a store not taking orders, is not a styling
+                  // state: the taps genuinely do nothing, because the server
+                  // would refuse them.
+                  onTap: canOrder
+                      ? () => addProductToCart(context, ref, product)
+                      : null,
                 ),
               ),
             ),
@@ -352,7 +364,9 @@ class _BuyColumn extends ConsumerWidget {
                 // "Buy now" takes — this product alone, bypassing the cart.
                 label: ref.l((l) => l.checkout),
                 filled: false,
-                onTap: soldOut ? null : () => buyProductNow(context, ref, product),
+                onTap: canOrder
+                    ? () => buyProductNow(context, ref, product)
+                    : null,
               ),
             ),
           ],
@@ -647,10 +661,12 @@ class _Description extends ConsumerWidget {
 /// "More from this store · All 34 products", then up to four of the store's
 /// other active products.
 ///
-/// Absent — not an empty row — until the list has loaded, when it fails, and
-/// when this is the store's only product. The count is the length of the same
-/// list screen 2b's grid renders, so the link promises exactly what the store
-/// page shows.
+/// Absent — not an empty row — while the list loads, when the product has no
+/// store, and when this is the store's only product. When the load fails the
+/// rail keeps its heading and says so in one compact line with Retry
+/// (`_MoreFromStoreFailed`), so a failure cannot read as a store with nothing
+/// else. The count is the length of the same list screen 2b's grid renders,
+/// so the link promises exactly what the store page shows.
 class _MoreFromStore extends ConsumerWidget {
   final ProductModel product;
 
@@ -659,8 +675,46 @@ class _MoreFromStore extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
-    final all =
-        ref.watch(storeProfileProductsProvider(product.storeId)).valueOrNull;
+    // The tiles come from the filtered list; the failure and retry flags come
+    // from the source family. `storeProfileProductsProvider` is derived with
+    // `whenData`, so it is not relied on to carry an error across a reload.
+    final sourceKey = (storeId: product.storeId, productType: '');
+    final source = ref.watch(getProductsFamily(sourceKey));
+    final async = ref.watch(storeProfileProductsProvider(product.storeId));
+    final heading = ref.l((l) => l.productMoreFromStore);
+    final headingText = Text(
+      AgoraTokens.isArabic(context) ? heading : heading.toUpperCase(),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: ref
+          .localizedStyle(AgoraTokens.eyebrow11)
+          .copyWith(color: colorScheme.onSurfaceVariant),
+    );
+
+    // On `getProductsFamily` (a `FutureProvider`), a reload after a failure
+    // keeps the previous error, so `hasError` stays true while the retry is
+    // in flight: the line does not vanish and come back, and its button
+    // shows progress instead.
+    if (source.hasError && product.storeId.isNotEmpty) {
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(top: AgoraTokens.s26 * 2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            headingText,
+            const SizedBox(height: AgoraTokens.s14),
+            _MoreFromStoreFailed(
+              retrying: source.isLoading,
+              // The source family, not the derived provider: invalidating
+              // `storeProfileProductsProvider` would re-map the cached error.
+              onRetry: () => ref.invalidate(getProductsFamily(sourceKey)),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final all = async.valueOrNull;
     if (all == null) return const SizedBox.shrink();
 
     final others = all
@@ -669,8 +723,6 @@ class _MoreFromStore extends ConsumerWidget {
         .toList(growable: false);
     if (others.isEmpty) return const SizedBox.shrink();
 
-    final heading = ref.l((l) => l.productMoreFromStore);
-
     return Padding(
       padding: const EdgeInsetsDirectional.only(top: AgoraTokens.s26 * 2),
       child: Column(
@@ -678,18 +730,7 @@ class _MoreFromStore extends ConsumerWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Expanded(
-                child: Text(
-                  AgoraTokens.isArabic(context)
-                      ? heading
-                      : heading.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ref
-                      .localizedStyle(AgoraTokens.eyebrow11)
-                      .copyWith(color: colorScheme.onSurfaceVariant),
-                ),
-              ),
+              Expanded(child: headingText),
               const SizedBox(width: AgoraTokens.s14),
               Flexible(
                 child: _AllProductsLink(
@@ -720,6 +761,69 @@ class _MoreFromStore extends ConsumerWidget {
                 ),
               ],
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The rail's failed load, in the rail's own space: one hairline box with the
+/// reason on the start side and Retry on the end, not a full-page empty state.
+class _MoreFromStoreFailed extends ConsumerWidget {
+  final bool retrying;
+  final VoidCallback onRetry;
+
+  const _MoreFromStoreFailed({required this.retrying, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        AgoraTokens.s16,
+        AgoraTokens.s10,
+        AgoraTokens.s10,
+        AgoraTokens.s10,
+      ),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AgoraTokens.r16),
+        border: Border.all(
+          color: AgoraTokens.hairlineOn(context),
+          width: AgoraTokens.hairlineWidth,
+        ),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(
+            Icons.cloud_off_rounded,
+            size: AgoraTokens.icon18,
+            color: colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: AgoraTokens.s10),
+          Expanded(
+            child: Text(
+              l10n.productsLoadFailedBody,
+              style: ref
+                  .localizedStyle(AgoraTokens.label13)
+                  .copyWith(color: colorScheme.onSurface),
+            ),
+          ),
+          const SizedBox(width: AgoraTokens.s10),
+          SizedBox(
+            height: AgoraTokens.minTarget,
+            child: TextButton(
+              onPressed: retrying ? null : onRetry,
+              child: retrying
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(l10n.retry),
+            ),
           ),
         ],
       ),

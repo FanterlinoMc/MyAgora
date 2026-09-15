@@ -344,8 +344,12 @@ class StoreRepository {
       final results = await request.limit(limit);
       return (results as List).map((m) => StoreModel.fromMap(m)).toList();
     } catch (e) {
+      // Rethrown (2026-09-15), as `searchStoresPage` does: returning [] made a
+      // failed request read as "no stores". A database without the `stores`
+      // table (PGRST205) is unmigrated, not failing, and stays empty.
+      if (e is PostgrestException && e.code == 'PGRST205') return [];
       AppLogger.error('Failed to search stores: $e');
-      return [];
+      rethrow;
     }
   }
 
@@ -381,7 +385,7 @@ class StoreRepository {
   /// [SearchPage.partial] is true. Pass `StoreProductMatchCounts.storeIdsByCount`
   /// (most matches first) so the cut drops the stores with the fewest matches.
   ///
-  /// Errors are rethrown (unlike [searchStores]); a database without the
+  /// Errors are rethrown (as in [searchStores]); a database without the
   /// `stores` table (PGRST205) returns an empty page.
   Future<SearchPage<StoreModel>> searchStoresPage({
     String query = '',
@@ -510,8 +514,10 @@ class StoreRepository {
           .map(StoreModel.fromMap)
           .toList();
     } catch (e) {
+      // Rethrown (2026-09-15), for the reason given in `searchStores`.
+      if (e is PostgrestException && e.code == 'PGRST205') return [];
       AppLogger.error('Failed to fetch stores in bounds: $e');
-      return [];
+      rethrow;
     }
   }
 
