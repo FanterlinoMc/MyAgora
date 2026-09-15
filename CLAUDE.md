@@ -242,13 +242,22 @@ freshnessBoost   = min(0.2, reviewsLast30Days ÷ reviewCount)
 sentimentModifier= ±0.05
 ```
 
-**⚠️ No production scorer applies `sentimentModifier`.** The board's own
-recomputation calls `calculateRankingScore` without it, and the server SQL leaves
-it out. The review strings stopped claiming that wording moves the score in
-`bfff7480`. Adding sentiment to the SQL would be a CTO decision.
+The formula lives in SQL as `public.ranking_score`
+(`20260916_live_ranking_trigger.sql`), used by both server writers, and in Dart
+as `RealtimeRankingService.calculateExplainability` (breakdown screens only).
+Keep them identical.
 
-- **Scores are written server-side by `pg_cron`**: job `refresh_top_ranks`,
-  `*/15 * * * *`, `SELECT public.refresh_top_ranks();`. `updated_at` is stamped
+**⚠️ The wording term is wired but weighted 0.** `sentimentModifier` = ±w when a
+store's mean stored `reviews.metadata.sentiment.score` is beyond ±0.1;
+w = `public.ranking_sentiment_weight()` = `RealtimeRankingService.sentimentWeight`
+= 0.0, because the lexicon under-reads Arabic (ranking report 2026-09-16). No
+copy may say wording counts while w is 0.
+
+- **Scores are written server-side.** Once migration 12 is applied, statement-level
+  triggers on `reviews` rescore the touched store and re-rank its categories in
+  the review's transaction (helpful votes arrive via `likes_count`). The `pg_cron`
+  job `refresh_top_ranks`, `*/15 * * * *`, `SELECT public.refresh_top_ranks();`,
+  is the backstop. `updated_at` is stamped
   every run and `rank_updated_at` only when a rank changes, so watch `updated_at`
   to tell whether the job is alive. The dev-only client writer is retired.
 - **Monthly snapshots** need their own job: `capture_monthly_ranking_snapshot`,
@@ -256,9 +265,8 @@ it out. The review strings stopped claiming that wording moves the score in
   history.
 - `helpfulnessBoost` is wired (`20260910_wire_review_helpful.sql`). That a vote
   actually counts has not been tested signed-in.
-- The board still recomputes scores for the stores it shows, which is now
-  redundant with the server. Cutting that fan-out is the next speed fix, and a
-  proposed feature.
+- The board reads `top_ranks` rows directly and does no per-store work (since
+  `23f08a5f`); order is score desc, then store id.
 - **Do not trust `ENHANCED_RANKING_SYSTEM.md`**: it documents a file that does
   not exist. Nor the ~160 other root `*.md` reports.
 
@@ -327,7 +335,8 @@ size (4608 × 3456, ~64 MB decoded) and drawn as 40–60 px tiles. Use
   `HttpGet`.
 - Flutter's own `NetworkImage` honours `ResizeImage` on the web as-is.
 - Supabase image resizing is not enabled (`FeatureNotEnabled`).
-- Open: resize on upload in `MediaUploader`.
+- New uploads are scaled to 1600 px by `MediaUploader` (`image_resize*.dart`,
+  since `9b902506`); photos stored before that are still camera size.
 
 **⚠️ `web/index.html` must stay `<html dir="ltr">`, in Arabic too.** Flutter
 draws RTL itself. The document direction reaches only platform views (Google Map,
@@ -356,7 +365,10 @@ against the source stream's cached value. Invalidate the *stream* provider
   (commerce + backend). Both product forms write `quantity` and `stock_count`
   from one field.
 - `orders.total_price` is **goods only**. The delivery fee is
-  `orders.delivery_fee`, and is client-priced (5 EGP per straight-line km).
+  `orders.delivery_fee` (5 EGP per straight-line km). Checkout sends the
+  shopper's coordinates; once `20260916_checkout_server_fee_and_address.sql` is
+  applied the server prices it, and before that the client's figure is used
+  (parameter sets walked newest first on PGRST202/PGRST203/42883).
 - There is one location store: `deliveryFeeNotifierProvider` is an alias of
   `deliveryFeeProvider`.
 - A café order's second round merges with the lines already on the order and
@@ -372,8 +384,8 @@ against the source stream's cached value. Invalidate the *stream* provider
   migration is applied.
 
 **Dead code exists and is marked in its headers**, e.g.
-`integrated_content_main_screen.dart`, `viedo_reels.dart`, `profile/post.dart`,
-`media_display_widget.dart`, `notification_settings_screen.dart`. Don't wire it.
+`lib/admin/`, `profile/post.dart`, `notification_settings_screen.dart` (all
+awaiting deletion, STATUS §1.8). Don't wire it.
 When checking referrers, resolve imports by path, not basename: dead and live
 files have shared names (role selection did).
 
@@ -405,8 +417,9 @@ Recorded in the vault decision log as M-15 and M-16. Code follows them:
    head row and role selection's `_RailAndLanguageRow`).
 6. **1b is dropped.** Its nine-reviews explainer lives on the phone board as
    `_WhyRankExplainer`.
-7. Search shows no rank (results default to cheapest first). Near me has no
-   "Open now" (hours are free text) and its board is not city-scoped.
+7. Search shows no rank (results default to cheapest first). Near me's board
+   is not city-scoped. ("No Open now" was lifted by feature 11: structured
+   `stores.opening_hours`, Cairo time; free-text hours remain the fallback.)
 
 ---
 
