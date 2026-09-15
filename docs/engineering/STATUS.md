@@ -20,7 +20,7 @@ POS merge, 22 standalone assertions.
 1. ~~Deploy~~ **Done 2026-09-14 03:16** (`c2ebe34a`, pushed and live, hash
    verified on both domains). The fixes are now in front of shoppers, so the
    migrations below are next, and migration 7 no longer has to wait.
-2. **Apply the eight migrations** in the Supabase SQL editor, in this order.
+2. **Apply the migrations** in the Supabase SQL editor, in this order.
    If a file's opening check stops it, stop there and tell the lead.
    1. `20260914_restrict_ranking_writes.sql`: no signed-in user can write the ranking any more
    2. `20260914_protect_idempotency_keys.sql`
@@ -30,6 +30,10 @@ POS merge, 22 standalone assertions.
    6. `20260914_store_owner_reads_favorites.sql`: "Saved by N" starts counting
    7. `20260914_scope_cafe_guest_tables.sql`: the café client that sends `user_id` is live, so it can go in now
    8. `20260915_pos_submit_order.sql`: the server function for café orders (feature 1), with the QR-code check, and `tables` made owner-only behind a `public_tables` view. **Apply only after 7 AND after the pos release that sends the QR token and reads `public_tables` is live.** Applied early, guests see "Table not found" and old clients send no token. Before applying, run backend's count of tables with no token or a disabled code (every guest order there would be refused); after applying, run its read-only checks (reports/backend.md, 2026-09-15).
+   9. `20260916_notify_store_on_shopper_cancel.sql`: the store gets an in-app notification when a shopper cancels (feature 4). **After 3** (applying 3 again later would remove this). Until applied, the cancel still works and the store is not notified.
+   10. `20260916_store_opening_hours.sql`: `stores.opening_hours` for structured hours (feature 11). No prerequisite. Until applied, stores keep showing their free-text hours.
+   11. `20260916_checkout_server_fee_and_address.sql`: the server prices the delivery fee and stores the address in two parts (features 6 + 7). **Only after the commerce release that sends the shopper's coordinates is live**; applied earlier, the current app's delivery orders are recorded with no fee. Until applied, the new app falls back to today's app-priced fee.
+   Read-only checks for 9–11 are at the bottom of each file (reports/backend.md, 2026-09-16).
 3. **Supabase Auth → URL Configuration → Redirect URLs.** Add these, including
    the `?**` forms, or web sign-in can fall back to the Site URL:
    `https://myagoraz.com/auth/callback`, `https://myagoraz.com/auth/callback?**`,
