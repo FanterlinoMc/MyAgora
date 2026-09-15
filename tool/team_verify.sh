@@ -84,8 +84,10 @@ done
 echo "== parse"
 if [[ ${#dart_files[@]} -gt 0 ]]; then
   out=$("$DART" format --output=none "${dart_files[@]}" 2>&1)
-  if grep -qiE 'could not format|error' <<<"$out"; then
-    grep -iE -A4 'could not format|error' <<<"$out" | sed 's/^/  /'
+  # Only a real parse failure: a file path containing "error" in dart format's
+  # "Changed ..." lines must not fail the gate.
+  if grep -qiE 'could not format' <<<"$out"; then
+    grep -iE -A4 'could not format' <<<"$out" | sed 's/^/  /'
     echo "  FAIL  parse errors above"
     failed=1
   else
