@@ -254,3 +254,119 @@ Append-only. Newest entry at the bottom.
   - Nothing has been rendered: the editor at 320px, in RTL and at a 1.6 text scale, the dark onboarding palette on the switch, and the time picker dialog in Arabic.
   - `flutter analyze` has not run (the record-typed palette parameters and the `Switch` `WidgetStateProperty` arguments are parse-checked only).
   - The save path has not been run signed in, and not against either an unmigrated or a migrated database.
+
+## 2026-09-15 — Store form: short steps to create a store, one ordered page to edit it
+- **Built:**
+  - **One set of fields, arranged two ways, in both palettes** (`lib/Widgets/Froms/add_business_from.dart`). Each field and panel is now built once (`_buildNameField`, `_buildAddressField`, `_buildCityField`, `_buildPhoneField`, `_buildEmailField`, `_buildHoursField`, `_buildDescriptionField`, `_buildCategoryChooser`, `_buildPinPanel`, `_buildPhotoPanel`, all taking a `_FormPass`). They used to exist twice, once per composition. `_buildFormBody` arranges them:
+    - **Steps**: creating a store below 900 px (onboarding, and `/AddBusiness` or `/EditStoreProfilePage` with no store).
+    - **One page**: editing on any width, and creating at 900 px and up.
+  - **Order and grouping (every arrangement):**
+    - **Your store:** name, category, photo, then a collapsed **More details** group holding the description.
+    - **Where you are:** address, city, pin.
+    - **Hours & contact:** free-text hours, the weekly editor (collapsed as before), then **More details** with phone and e-mail.
+    - A More details group opens by itself when it already holds text (an edit never hides a stored phone number). It also opens when a refusal points into it. While a field inside it is wrong, its row is drawn in the danger colour.
+  - **Step 2 order: address, city, then the pin.** Nothing reverse-geocodes, so the pin fills neither field and there is no data dependency. The typing costs nothing. The pin can raise a permission prompt that fails and needs a retry or Settings, and its panel explains why it matters right above its button. On a phone, city's keyboard Next validates the step; with no pin it scrolls to the pin panel and puts the keyboard away, one tap from "Use my location".
+  - **Step bar** (`_buildSectionNav(current:)`, private `_SectionSegment`):
+    - Three tappable segments, each a glyph and a bar over the section's name: tick for done, filled ring for current, empty ring for to-do.
+    - Done is read live from the same rules the save uses, so a mark comes and goes as fields change.
+    - Going back is always allowed. Going forward checks each step in between and stops on the first that is not ready, showing that step's errors.
+    - Semantics: "Step 2 of 3, Where you are, Done".
+  - **Step footer** (`_buildStepFooter`, `_StepButton`):
+    - Back takes 2/5 of the row and Next 3/5; on step 3, Next reads "Create my store".
+    - Back on step 1: onboarding shopper path opens `_handleSwitchRole`; first run has no Back and keeps the "Not a business owner?" link; `/AddBusiness` has no footer Back (the header arrow pops, as before).
+    - Next validates only its step (`_checkSection`, which calls that step's own `validate*` and never `validateAll`), shows that step's errors, then scrolls to and focuses the first invalid field (`_revealField`).
+    - The keyboard action on a step's last text field acts as Next: name; city; hours, or e-mail while More details is open. On step 3 that means Create.
+    - While saving, the progress line and the disabled or spinner state are the same as before.
+    - The system back (`PopScope`) walks back one step.
+  - **State survives between steps.** Hidden steps stay mounted: `Offstage` + `TickerMode` off + `ExcludeFocus`. `MediaUploader` would lose a picked file if rebuilt, and an `IndexedStack` would size every step to the tallest. Controllers, photo, pin, category, description and weekly hours are never refilled from the model.
+  - **Create checks everything again.**
+    - Each pre-check refusal in `_handleProcess` also calls `_revealFirstBlocking(includePin: false)`, which switches step, opens the group, scrolls and focuses.
+    - A failure while reading the location reveals the pin (step 2); a failure while uploading the photo reveals the photo (step 1). The `failingField` local tracks this, and the catch reveals it after the unchanged error snackbar.
+  - **One page** (`_buildDashboardForm`, `_buildOnboardingFooter`):
+    - Phone edit: a pinned jump bar with the same three segments and no "current" (`MerchantFormFrame.pinnedHeader`).
+    - Desktop edit and desktop `/AddBusiness`: a sticky side index (`MerchantFormFrame.aside`, `_SectionIndexEntry`).
+    - Desktop onboarding: the index is a row in the pinned footer. `OnboardingScaffold` caps the form column at 460, so a 180 px side index would leave the fields 256 px wide at 1024. The footer is the one place that frame pins.
+    - After a refused Create or Save, "N things left" appears by the button (`_buildThingsLeft`, plural). It counts every blocker including a missing pin, and tapping it goes to the first.
+  - **`MerchantFormFrame` gains two optional parameters**, `pinnedHeader` and `aside` (both null by default), plus `kMerchantAsideWidth` 200 and `kMerchantAsideGap` 26 (`lib/Widgets/Froms/merchant_form_parts.dart`).
+    - With `aside`, the body becomes the index beside its own scrolling column. The header spans both; the pinned band and the footer align to the column (`_MerchantColumnBox`). At 900 px: 836 inside the inset, so 200 + 26 + a 610 column.
+    - Without either parameter, the frame builds the same tree as before. The five other callers pass neither: pos's `edit_table_v2.dart`, feed's `post_from.dart`, and `product.dart`, `product_type.dart`, `edit_product_fileds.dart`.
+  - **Frame rail and step bar, per path:**
+
+    | Path | Frame rail | Frame back arrow | Our navigation |
+    |---|---|---|---|
+    | Onboarding, first run, phone | none (was "Step 2 of 2" + bar) | none | step bar (inline, top of form) |
+    | Onboarding, "Open a store", phone | none | none (was: arrow -> switch dialog) | step bar; footer Back on step 1 -> switch dialog |
+    | Onboarding, first run, desktop | "Step 2 of 2" + bar (as before) | none | index row in pinned footer |
+    | Onboarding, "Open a store", desktop | none (as before) | arrow -> switch dialog (as before) | index row in pinned footer |
+    | `/AddBusiness` (no store), phone | n/a | header arrow pops (as before) | step bar pinned under the header |
+    | `/AddBusiness` (no store), desktop | n/a | as before | side index |
+    | Edit store, phone | n/a | as before | jump bar pinned under the header |
+    | Edit store, desktop | n/a | as before | side index |
+
+    "Step 2 of 2" next to a "1 of 3" bar would give two answers to one question, so on phone steps the rail is hidden on both onboarding paths. The frame's arrow is hidden too, because a footer Back that steps back and a head arrow that leaves setup would compete. `OnboardingScaffold` needs no change: the step bar sits inside `child`, and a step change scrolls the frame's own scroll view to 0 through `Scrollable.maybeOf`. I considered a pinned slot in the frame and it was not needed.
+- **Fixed:** none (feature work). Two small things were done along the way:
+  - The pin panel now marks a missing pin with a red border and a red Required after a refused Next or save. Before, it went red only after a failed location read.
+  - The weekly editor's error states now follow the same per-section gate.
+- **Planned:**
+  - Run all eight paths in the table signed in, on a phone at 320 px in Arabic at a 1.6 text scale and on desktop. Check the Offstage step keeps the picked photo, the keyboard's Next and Done actions, and `PopScope` on the onboarding route.
+  - **Proposed, needs CTO approval:** highlight the section in view on the jump bar and the index while scrolling (scroll-spy). Today they mark done or not done, but not "you are here".
+- **Needs from the lead:**
+  - Strings: 3 new getters. The gate's three FAILs are exactly these.
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `storeSetupSectionHours` | get | Hours & contact | المواعيد والتواصل | `_sectionTitle`: section 3 heading, step bar, jump bar, index |
+    | `storeSetupMoreDetails` | get | More details | تفاصيل أخرى | `_buildMoreDetails` row (sections 1 and 3) |
+    | `storeFormThingsLeft(int count, String formattedCount)` via `_countPhrase('storeFormThingsLeft', count, formattedCount)` | plural | One: `1 thing left` · Other: `{count} things left` | One: `بقي أمر واحد` · Two: `بقي أمران` · Few: `بقيت {count} أمور` · Many: `بقي {count} أمرًا` · Other: `بقي {count} أمر` | `_buildThingsLeft`, called as `l10n.storeFormThingsLeft(count, '$count')` (Western digits) |
+
+  - `storeSetupSectionReach` ("How customers reach you") is no longer used: no reference remains outside `app_localizations.dart`, because section 3's title is now the shorter `storeSetupSectionHours`, which fits a roughly 88 px segment in two lines. It is safe to leave in place, so there is no deletion in this string pass; remove it later in a string-only pass if you want. `storeSetupSectionReachNote` is still used.
+  - Reused, all present in both maps: `storeSetupSectionStore`, `storeSetupSectionPlace`, and the three `storeSetupSection*Note` strings. The notes still describe their sections: the store note names name, category and photo and never mentioned the description; the place note is about address and pin; the reach note is about hours, which now lead section 3. So no replacement is proposed. Also reused: `next`, `back`, `done`, `reviewStepOf(current, total)` (step bar semantics only; the name says review, the text "Step {current} of {total}" is generic), `storeSetupOptional`, `storeSetupRequired`, `storeSetupSubmit`, `storeEditSave`, `storeDescriptionLabel`, `storeContact` and `emailWebAddress` (the collapsed contact group's summary).
+  - Router, tokens, shells, OWNERS: none (no new file).
+- **Needs from other teams:**
+  - **accounts:** none. `OnboardingScaffold` is unchanged. FYI: store setup now passes no `stepLabel`, `stepProgress` or `onBack` on a phone.
+  - **pos, feed:** none. `MerchantFormFrame`'s new parameters are optional, and no existing part changed its signature or its rendering when they are unset.
+- **Needs from the CTO:**
+  - **Decision (made; reverse if wrong):** on phone steps, first run no longer shows "Step 2 of 2"; the three-step bar is the only progress drawn.
+  - **Decision (made; reverse if wrong):** step 2's Next refuses without a pin and does not open the location prompt by itself. The panel's own button does that. Create and Save still try to resolve a missing pin, as before.
+  - **Decision (made; reverse if wrong):** on step 3, the keyboard action on the last field creates the store, as the brief asked.
+- **Before / after:**
+
+  | | Before | After |
+  |---|---|---|
+  | Field order | Your store: name, description, category, photo / Where you are: address, city, pin / How customers reach you: phone, e-mail, hours, weekly hours | Your store: name, category, photo, [More details: description] / Where you are: address, city, pin / Hours & contact: hours, weekly hours, [More details: phone, e-mail] |
+  | Blocks Create/Save | name, address, city, hours (4+ chars each); category; photo; description over 300; weekly hours with a clash or a changed all-closed week; phone or e-mail only when non-blank and malformed; pin, which the save resolves and refuses only if it cannot | Same, unchanged. On phone steps, each Next also refuses its own step's blockers, and step 2's includes a missing pin |
+  | When errors show | All of them, only after pressing Save or Create (`_submitted`) | A step's errors after its Next is refused; all of them after Create or Save |
+  | Name, address, city, hours, phone, e-mail error | Under the field; snackbar names the first by validator order; no scroll | Under the field; same snackbar; the page switches step, opens More details, scrolls to the first blocker in reading order and focuses it |
+  | Description too long | Under the field, plus counter in red | Same; More details opens and the field is focused |
+  | Category missing | Red Required plus a line under the chips | Same, and scrolled to |
+  | Photo missing | Red panel border and Required | Same, and scrolled to. An upload failure reveals the photo panel |
+  | Pin | Red only after a failed location read (panel body) | Also a red border and Required when missing after a refused Next or save; a failed read during save reveals it (step 2) |
+  | Weekly hours | Red panel and day-row issue after Save | Same, gated on section 3; scrolled to |
+  | Overall | Snackbar only | Snackbar, plus "N things left" by Create or Save on one page (tap goes to the first) |
+
+- **Files touched:** `lib/Widgets/Froms/add_business_from.dart`, `lib/Widgets/Froms/merchant_form_parts.dart`, `docs/engineering/teams/merchant.md`, `docs/engineering/reports/merchant.md`. Deleted files: none. Rule 11: the map lists no dead files in this area (`product_view.dart` is pending a CTO decision). Symbols this rework orphaned were deleted in the same file: `_FieldHeading`, `_buildOnboardingForm`, `_buildDashboardFields`, `_buildDashboardCategoryChooser`, `_buildDashboardPinPanel`, `_buildDashboardPhotoPanel`. Every remaining private part was grepped for a reference. `MerchantFieldHeading`, `MerchantPanelHeader` and `MerchantNote` are no longer used by the store form but are still used by the product forms, so they are not dead.
+- **Verified:** `bash tool/team_verify.sh --team merchant lib/Widgets/Froms/add_business_from.dart lib/Widgets/Froms/merchant_form_parts.dart`:
+  - `ok    every file is merchant's`
+  - `ok    2 Dart file(s) parse`
+  - `ok    invisible characters: 2/2 files add none`
+  - `FAIL  missing string getter storeFormThingsLeft` / `storeSetupMoreDetails` / `storeSetupSectionHours`. These are exactly the three requested above.
+  - `ok    strings: 127 uses checked against 1602 AppLocalizations members, 3 missing`
+  - `ok    l10n: app_localizations.dart unchanged from HEAD`
+  - `ok    465  total` (owners)
+  - Also checked:
+    - **Line endings:** both files are uniformly LF in the working tree, and git converts them on checkout (`core.autocrlf`).
+    - **Gate gap (fixed on our side):** the gate did not see a getter reached as `pass.l10n.x`, so that use was rebound to a local `l10n` and is now checked.
+- **Width arithmetic (reasoned, not rendered):**
+  - **Step bar and jump bar:** 320 px gives 276 in onboarding (22 px inset) and 284 on the page (18 px). Minus two 6 px gaps, that is about 88 or 90 per segment. The bar sits beside a 13 px glyph and the label is the full width, with 2 lines then an ellipsis and no fixed height. At a 1.6 scale, English label115 is about 18 px: "Your store", "Where you are" and "Hours & contact" each break into two lines of 70 px or less. In Arabic (9.5 px x 1.6, about 15 px), "المواعيد والتواصل" is two words of about 50 px each.
+  - **Footer at 320, Arabic, 1.6:** Back 106 and Next 160, minus 2 x 10 padding, gives 86 and 140. "رجوع" plus a 17 px arrow is about 65; "التالي" plus arrow about 80; "إنشاء متجري" about 115. All fit. "Create my store" in English at 24 px is about 175 and scales down to about 0.8 through `FittedBox`, which cannot overflow or ellipsize.
+  - **Side index:** 200 px, labels wrap to 3 lines. **Page column at 900:** 610 px.
+  - The 424 frame and the 460 onboarding cap are unchanged.
+  - **Where the form branches:** steps versus page, and jump bar versus side index, are decided by one `LayoutBuilder` at the root of `build`, from `constraints.maxWidth >= 900`, exactly as `MerchantFormFrame` and `OnboardingScaffold` decide. So an embedded host that gives the form a narrow box inside a wide window gets the phone arrangement, never a side index squeezed into a 424 box. For a full-screen route this is the same as the window width.
+  - **Per keystroke:** the live done marks and the count make one `AppLocalizations` per build pass (`pass.l10n`), not one per field check.
+- **Not verified:**
+  - Nothing has been rendered: steps, bars, index, footer, More details, at 320, 424 or desktop, in RTL, or at 1.6.
+  - `flutter analyze` has not run. Parse only: the Dart 3 switch expressions and or-patterns, record typedefs, the enhanced enum, and the `PopScope` callback shape (copied from `checkout.dart`) are unchecked for types.
+  - Scroll and focus behaviour on a device (`ensureVisible` after the step switch, the keyboard opening on focus) is unverified.
+  - The glyph widths above are estimates.
+  - Whether `GlobalKey` reparenting on a live resize across 900 px keeps `MediaUploader`'s state is unverified.
+  - The save path has not been run signed in; its code is unchanged apart from the reveal calls.

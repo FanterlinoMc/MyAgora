@@ -69,6 +69,7 @@ SQL is parsed with libpg-query, never run.
    - **Public brand spelling** ("MyAgoraz" vs "myagoraz"), and **MARKETING_BRIEF.md** is out of date against the code (sentiment, helpful votes, live scores).
    - **Store description:** 300 characters (form rule only); blank saved as `''` (column is NOT NULL). Optional: clear the invented "Store located in <city>" descriptions with one UPDATE.
    - **Hours editor** refuses to save a week with every day closed (use "Remove weekly hours"). Free-text hours stay required.
+   - **Store form in steps** (merchant, 2026-09-15; your request): on phones, creating a store no longer shows the onboarding "Step 2 of 2" (the form's own 3-step bar replaces it); step 2's Next refuses without a map pin but does not open the location prompt itself (Create still tries); on step 3 the keyboard's last action creates the store. Proposed: highlight the section in view on the edit page's jump bar.
    - **`/Profile`** now goes to home for everyone; sending owners to their Business tab needs the shells to accept a starting tab (small lead change).
    - Search no longer refreshes itself when products change mid-scroll (it would jump to page 1); say if you want a "new results" prompt.
    - Still open from before: the café cart design; price drift between add and send on café orders.

@@ -56,6 +56,12 @@ const double kMerchantControlGap = AgoraTokens.s10;
 const double kMerchantPanelPad = AgoraTokens.s18;
 const double kMerchantPanelRadius = AgoraTokens.r18;
 
+/// The sticky index a form may draw beside its column
+/// ([MerchantFormFrame.aside]), and the gap between the two. At 900 the
+/// frame has 836 inside its inset: 200 + 26 + a 610 column.
+const double kMerchantAsideWidth = 200;
+const double kMerchantAsideGap = AgoraTokens.s26;
+
 /// Field content padding, matching `CheckoutTextField`.
 const double kMerchantFieldPadH = 12;
 const double kMerchantFieldPadV = 12;
@@ -154,6 +160,8 @@ class MerchantFormFrame extends ConsumerWidget {
     this.footer,
     this.onBack,
     this.trailing,
+    this.pinnedHeader,
+    this.aside,
   });
 
   final String title;
@@ -169,9 +177,24 @@ class MerchantFormFrame extends ConsumerWidget {
 
   final Widget? trailing;
 
+  /// Pinned between the header and the scroll, at the column's width: a
+  /// step bar or a jump bar, which must stay in reach however far the form
+  /// scrolls. Null draws nothing, as before. The caller decides at which
+  /// widths to pass one.
+  final Widget? pinnedHeader;
+
+  /// A sticky index beside the column, on its leading side: it does not
+  /// scroll with the form, and the footer's content lines up with the column
+  /// rather than the index. [kMerchantAsideWidth] wide. Null draws the
+  /// centred column alone, as before. The caller decides at which widths to
+  /// pass one (a phone has no room for it).
+  final Widget? aside;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
+    final Widget? index = aside;
+    final Widget? pinned = pinnedHeader;
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
@@ -182,6 +205,67 @@ class MerchantFormFrame extends ConsumerWidget {
             final metrics = constraints.maxWidth >= AgoraTokens.webBreakpoint
                 ? MerchantFormMetrics.desktop
                 : MerchantFormMetrics.mobile;
+            final double indexSpan =
+                index == null ? 0 : kMerchantAsideWidth + kMerchantAsideGap;
+
+            final Widget body = index == null
+                ? SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      metrics.pageInset,
+                      AgoraTokens.s18,
+                      metrics.pageInset,
+                      AgoraTokens.s26,
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints:
+                            BoxConstraints(maxWidth: metrics.columnMax),
+                        child: SizedBox(width: double.infinity, child: child),
+                      ),
+                    ),
+                  )
+                // The index scrolls on its own only if it is taller than the
+                // window; the column beside it scrolls under it.
+                : Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: metrics.pageInset,
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: metrics.columnMax + indexSpan,
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            SizedBox(
+                              width: kMerchantAsideWidth,
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.only(
+                                  top: AgoraTokens.s18,
+                                  bottom: AgoraTokens.s26,
+                                ),
+                                child: index,
+                              ),
+                            ),
+                            const SizedBox(width: kMerchantAsideGap),
+                            Expanded(
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.only(
+                                  top: AgoraTokens.s18,
+                                  bottom: AgoraTokens.s26,
+                                ),
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  child: child,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
 
             return MerchantFormMetricsScope(
               metrics: metrics,
@@ -193,30 +277,90 @@ class MerchantFormFrame extends ConsumerWidget {
                     subtitle: subtitle,
                     onBack: onBack,
                     trailing: trailing,
+                    indexSpan: indexSpan,
                   ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.fromLTRB(
-                        metrics.pageInset,
-                        AgoraTokens.s18,
-                        metrics.pageInset,
-                        AgoraTokens.s26,
-                      ),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints:
-                              BoxConstraints(maxWidth: metrics.columnMax),
-                          child: SizedBox(width: double.infinity, child: child),
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (footer != null) _MerchantFormFooter(child: footer!),
+                  if (pinned != null)
+                    _MerchantFormPinned(indexSpan: indexSpan, child: pinned),
+                  Expanded(child: body),
+                  if (footer != null)
+                    _MerchantFormFooter(indexSpan: indexSpan, child: footer!),
                 ],
               ),
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+/// Centres [child] at the column's width. With an index ([indexSpan] > 0)
+/// the box grows by the index and [child] keeps to the column's part of it
+/// when [alignToColumn], so a footer's button sits under the fields.
+class _MerchantColumnBox extends StatelessWidget {
+  const _MerchantColumnBox({
+    required this.indexSpan,
+    required this.alignToColumn,
+    required this.child,
+  });
+
+  final double indexSpan;
+  final bool alignToColumn;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final metrics = MerchantFormMetrics.of(context);
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: metrics.columnMax + indexSpan),
+        child: indexSpan > 0 && alignToColumn
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  SizedBox(width: indexSpan),
+                  Expanded(child: child),
+                ],
+              )
+            : SizedBox(width: double.infinity, child: child),
+      ),
+    );
+  }
+}
+
+/// The band [MerchantFormFrame.pinnedHeader] sits in, ruled off from the
+/// scroll below it.
+class _MerchantFormPinned extends StatelessWidget {
+  const _MerchantFormPinned({required this.indexSpan, required this.child});
+
+  final double indexSpan;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final metrics = MerchantFormMetrics.of(context);
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        metrics.pageInset,
+        AgoraTokens.s10,
+        metrics.pageInset,
+        AgoraTokens.s10,
+      ),
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        border: Border(
+          bottom: BorderSide(
+            color: AgoraTokens.hairlineOn(context),
+            width: AgoraTokens.hairlineWidth,
+          ),
+        ),
+      ),
+      child: _MerchantColumnBox(
+        indexSpan: indexSpan,
+        alignToColumn: true,
+        child: child,
       ),
     );
   }
@@ -228,12 +372,16 @@ class _MerchantFormHeader extends ConsumerWidget {
     required this.subtitle,
     required this.onBack,
     required this.trailing,
+    this.indexSpan = 0,
   });
 
   final String title;
   final String? subtitle;
   final VoidCallback? onBack;
   final Widget? trailing;
+
+  /// The index's width plus its gap, or 0. The heading spans both.
+  final double indexSpan;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -259,7 +407,8 @@ class _MerchantFormHeader extends ConsumerWidget {
       ),
       child: Center(
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: metrics.columnMax),
+          constraints:
+              BoxConstraints(maxWidth: metrics.columnMax + indexSpan),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -310,9 +459,12 @@ class _MerchantFormHeader extends ConsumerWidget {
 }
 
 class _MerchantFormFooter extends StatelessWidget {
-  const _MerchantFormFooter({required this.child});
+  const _MerchantFormFooter({required this.child, this.indexSpan = 0});
 
   final Widget child;
+
+  /// The index's width plus its gap, or 0. The action keeps to the column.
+  final double indexSpan;
 
   @override
   Widget build(BuildContext context) {
@@ -335,11 +487,10 @@ class _MerchantFormFooter extends StatelessWidget {
           ),
         ),
       ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: metrics.columnMax),
-          child: SizedBox(width: double.infinity, child: child),
-        ),
+      child: _MerchantColumnBox(
+        indexSpan: indexSpan,
+        alignToColumn: true,
+        child: child,
       ),
     );
   }

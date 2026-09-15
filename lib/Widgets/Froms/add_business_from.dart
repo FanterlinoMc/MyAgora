@@ -74,6 +74,22 @@
 //     scroll, so it scrolls, and the action never does — it is the frame's
 //     pinned footer. The progress bar and the step status live up there with
 //     it, so a save started from the bottom of the form stays visible.
+//
+// ARRANGEMENT (CTO, 2026-09-15: "more organized and reachable"). One set of
+//   field builders, arranged two ways, in both palettes:
+//   · Steps: creating a store below the breakpoint (onboarding, and
+//     `/AddBusiness` with no store). Your store (name, category, photo; the
+//     description under "More details") / Where you are (address, city, pin)
+//     / Hours & contact (text hours, weekly hours; phone and e-mail under
+//     "More details"). A step bar on top, Back and Next in the pinned footer.
+//     Next checks its own step only; Create checks everything again.
+//   · One page: editing a store on any width, and creating one at or above
+//     the breakpoint. The same sections in the same order, with a jump bar
+//     (phone) or a section index (desktop), and "N things left" by the
+//     action after a refused save.
+//   Either way a refusal goes to the first thing to fix, in reading order:
+//   its step, its "More details" group, then a scroll and focus
+//   (`_revealField`). Which fields exist and in what order is `_StoreField`.
 
 import 'package:myagoraz/helpers/streams_providers.dart'
     hide selectedCategoryProvider;
@@ -115,6 +131,59 @@ enum _LocationUiState {
   servicesDisabled,
   error,
 }
+
+/// The form's three groups, in order. Creating a store on a phone walks them
+/// as steps; every other arrangement draws them as sections of one page.
+enum _StoreSection { store, place, reach }
+
+/// Every control that can hold a save up, in reading order, with the section
+/// it belongs to and whether it sits in that section's "More details" group.
+/// The order is the order a refused Next, Create or Save looks for the first
+/// thing to fix. (`storeName`, because an enum value may not be `name`.)
+enum _StoreField {
+  storeName(_StoreSection.store),
+  category(_StoreSection.store),
+  photo(_StoreSection.store),
+  description(_StoreSection.store, moreDetails: true),
+  address(_StoreSection.place),
+  city(_StoreSection.place),
+  pin(_StoreSection.place),
+  hours(_StoreSection.reach),
+  weeklyHours(_StoreSection.reach),
+  phone(_StoreSection.reach, moreDetails: true),
+  email(_StoreSection.reach, moreDetails: true);
+
+  const _StoreField(this.section, {this.moreDetails = false});
+
+  final _StoreSection section;
+  final bool moreDetails;
+}
+
+/// Both palettes' colours: the onboarding `ink` roles, or the page's
+/// `colorScheme` (`_formInk`).
+typedef _FormInk = ({
+  Color text,
+  Color muted,
+  Color faint,
+  Color danger,
+  Color accent,
+  Color hairline,
+  Color fill,
+});
+
+/// What one build of the fields reads: the palette, the arrangement, and the
+/// watched form state.
+typedef _FormPass = ({
+  bool onboarding,
+  bool steps,
+  StoreManager store,
+  ValidatorProvider validators,
+  String? selectedCategory,
+  AppLocalizations l10n,
+});
+
+/// How long moving to a step, a section or a field takes.
+const Duration _revealDuration = Duration(milliseconds: 280);
 
 /// The onboarding panels — the pin and the photo — are "pad 18 r18", the same
 /// box 4c gives a desktop step card. A field's own radius is [AgoraTokens.r11],
@@ -234,6 +303,35 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   /// thing at the only moment it is useful: the snackbar names one problem, and
   /// this marks all of them.
   bool _submitted = false;
+
+  // --- Arrangement: steps, sections, and where an error is ---
+
+  /// The step on show while a store is created on a phone (0–2). Kept while
+  /// another arrangement is drawn, so a resize does not lose the place.
+  int _step = 0;
+
+  /// Whether the last build drew steps. Read by the callbacks that move
+  /// between steps or reveal a field, which run outside a build.
+  bool _stepsActive = false;
+
+  /// Sections whose errors are on show because their step's Next was
+  /// refused. A Create or Save shows every section's through [_submitted].
+  final Set<_StoreSection> _attemptedSections = <_StoreSection>{};
+
+  /// "More details" groups the owner opened or closed, or that a reveal
+  /// opened. Absent means undecided: see `_moreDetailsOpen`.
+  final Map<_StoreSection, bool> _moreDetailsChoice = <_StoreSection, bool>{};
+
+  /// Where each field and section is drawn, to scroll to it. Each is built
+  /// exactly once in every arrangement (hidden steps included), so no key is
+  /// ever in the tree twice.
+  final Map<_StoreField, GlobalKey> _fieldKeys = <_StoreField, GlobalKey>{
+    for (final field in _StoreField.values) field: GlobalKey(),
+  };
+  final Map<_StoreSection, GlobalKey> _sectionKeys =
+      <_StoreSection, GlobalKey>{
+    for (final section in _StoreSection.values) section: GlobalKey(),
+  };
 
   // Media State
   String? _cachedMediaPath;
@@ -665,40 +763,28 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       builder: (BuildContext context, TextEditingValue value, Widget? _) {
         final count = value.text.characters.length;
         final over = _descriptionTooLong;
-        final errorText =
-            _submitted && over ? l10n.storeDescriptionTooLong : null;
+        final errorText = _errorsShownFor(_StoreSection.store) && over
+            ? l10n.storeDescriptionTooLong
+            : null;
         final formatters = <TextInputFormatter>[
           LengthLimitingTextInputFormatter(_descriptionMaxLength),
         ];
         void onChanged(String _) => _descriptionOwned = true;
 
-        final Widget field = onboarding
-            ? _StoreSetupField(
-                controller: _descriptionController,
-                focusNode: _descriptionFocus,
-                label: l10n.storeDescriptionLabel,
-                hint: l10n.storeDescriptionHint,
-                helper: l10n.storeSetupOptional,
-                errorText: errorText,
-                keyboardType: TextInputType.multiline,
-                textInputAction: TextInputAction.newline,
-                maxLines: 4,
-                inputFormatters: formatters,
-                onChanged: onChanged,
-              )
-            : MerchantTextField(
-                controller: _descriptionController,
-                focusNode: _descriptionFocus,
-                label: l10n.storeDescriptionLabel,
-                hint: l10n.storeDescriptionHint,
-                helper: l10n.storeSetupOptional,
-                errorText: errorText,
-                keyboardType: TextInputType.multiline,
-                textInputAction: TextInputAction.newline,
-                maxLines: 4,
-                inputFormatters: formatters,
-                onChanged: onChanged,
-              );
+        final Widget field = _storeTextField(
+          onboarding: onboarding,
+          controller: _descriptionController,
+          focusNode: _descriptionFocus,
+          label: l10n.storeDescriptionLabel,
+          hint: l10n.storeDescriptionHint,
+          helper: l10n.storeSetupOptional,
+          errorText: errorText,
+          keyboardType: TextInputType.multiline,
+          textInputAction: TextInputAction.newline,
+          maxLines: 4,
+          inputFormatters: formatters,
+          onChanged: onChanged,
+        );
 
         final colorScheme = Theme.of(context).colorScheme;
         final Color counterColor = over
@@ -744,50 +830,40 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   ///     and any screen not yet moved to `opening_hours`.
   ///   · `ValidatorProvider` requires it (4+ characters), so first-run setup
   ///     asks exactly what it asked before.
-  Widget _buildHoursField({
-    required bool onboarding,
-    required StoreManager store,
-    required ValidatorProvider validators,
-    required String? errorText,
-  }) {
-    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
-    void onChanged(String v) {
-      store.changeWorkingHours(v);
-      validators.validateWorkingHours(v);
-    }
-
-    void onSubmitted(String _) => FocusScope.of(context).unfocus();
-
-    final Widget field = onboarding
-        ? _StoreSetupField(
-            controller: _hoursController,
-            focusNode: _hoursFocus,
-            label: l10n.operatingHours,
-            hint: l10n.enterHours,
-            textInputAction: TextInputAction.done,
-            onSubmitted: onSubmitted,
-            errorText: errorText,
-            onChanged: onChanged,
-          )
-        : MerchantTextField(
-            controller: _hoursController,
-            focusNode: _hoursFocus,
-            label: l10n.operatingHours,
-            hint: l10n.enterHours,
-            textInputAction: TextInputAction.done,
-            onSubmitted: onSubmitted,
-            errorText: errorText,
-            onChanged: onChanged,
-          );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        field,
-        const SizedBox(height: AgoraTokens.s14),
-        _buildWeeklyHoursEditor(onboarding: onboarding),
-      ],
+  ///
+  /// The editor is its own slot in the section (`_sectionChildren`), right
+  /// under this field, so a refused save can scroll to either.
+  Widget _buildHoursField(_FormPass pass) {
+    final l10n = pass.l10n;
+    // The last text field of its section unless "More details" is open,
+    // which puts the phone and e-mail after it.
+    final bool contactOpen = _moreDetailsOpen(_StoreSection.reach);
+    return _storeTextField(
+      onboarding: pass.onboarding,
+      controller: _hoursController,
+      focusNode: _hoursFocus,
+      label: l10n.operatingHours,
+      hint: l10n.enterHours,
+      textInputAction:
+          contactOpen ? TextInputAction.next : TextInputAction.done,
+      onSubmitted: (_) {
+        if (contactOpen) {
+          _focusNext(_phoneFocus);
+        } else if (pass.steps) {
+          _onNext(fromKeyboard: true);
+        } else {
+          FocusScope.of(context).unfocus();
+        }
+      },
+      errorText: _errorFor(
+        _StoreSection.reach,
+        pass.validators.isHoursValid,
+        l10n.workingHoursFormatIncorrect,
+      ),
+      onChanged: (v) {
+        pass.store.changeWorkingHours(v);
+        pass.validators.validateWorkingHours(v);
+      },
     );
   }
 
@@ -1026,19 +1102,13 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
 
   // --- Weekly hours: the editor ---
 
-  /// Both palettes' colours for the editor.
-  ({
-    Color text,
-    Color muted,
-    Color danger,
-    Color accent,
-    Color hairline,
-    Color fill,
-  }) _hoursInk(bool onboarding) {
+  /// Both palettes' colours, for every part drawn in either composition.
+  _FormInk _formInk(bool onboarding) {
     if (onboarding) {
       return (
         text: AgoraTokens.ink,
         muted: AgoraTokens.inkMuted,
+        faint: AgoraTokens.inkFaint,
         danger: AgoraTokens.inkDanger,
         accent: AgoraTokens.accent,
         hairline: AgoraTokens.hairlineStrong,
@@ -1049,6 +1119,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     return (
       text: colorScheme.onSurface,
       muted: colorScheme.onSurfaceVariant,
+      faint: colorScheme.onSurfaceVariant,
       danger: colorScheme.error,
       accent: AgoraTokens.accentOn(context),
       hairline: AgoraTokens.hairlineOn(context),
@@ -1067,9 +1138,10 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   Widget _buildWeeklyHoursEditor({required bool onboarding}) {
     final locale = ref.watch(currentLanguageProvider);
     final l10n = AppLocalizations(locale);
-    final ink = _hoursInk(onboarding);
-    final blocked = _submitted && _openingHoursBlocker(l10n) != null;
-    final noneOpen = _submitted && _openingHoursNoneOpen;
+    final ink = _formInk(onboarding);
+    final bool shown = _errorsShownFor(_StoreSection.reach);
+    final blocked = shown && _openingHoursBlocker(l10n) != null;
+    final noneOpen = shown && _openingHoursNoneOpen;
 
     Widget action(
       String label,
@@ -1212,17 +1284,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     );
   }
 
-  Widget _buildSameEveryDaySwitch(
-    AppLocalizations l10n,
-    ({
-      Color text,
-      Color muted,
-      Color danger,
-      Color accent,
-      Color hairline,
-      Color fill,
-    }) ink,
-  ) {
+  Widget _buildSameEveryDaySwitch(AppLocalizations l10n, _FormInk ink) {
     return MergeSemantics(
       child: Material(
         color: Colors.transparent,
@@ -1279,14 +1341,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     required OpeningDay day,
     required String label,
     required AppLocalizations l10n,
-    required ({
-      Color text,
-      Color muted,
-      Color danger,
-      Color accent,
-      Color hairline,
-      Color fill,
-    }) ink,
+    required _FormInk ink,
   }) {
     final ranges = _hoursDays[day]!;
     final closed = ranges.isEmpty;
@@ -1457,8 +1512,14 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         validators.isHoursValid &&
         validators.isEmailValid;
 
+    // Each refusal below also brings the first thing to fix, in reading
+    // order, into view (its step, its "More details" group, the field
+    // focused). The snackbar still names the first problem in this check's
+    // own order; every problem is marked on the form. The pin is left out:
+    // this check does not refuse for it, the location step below resolves it.
     if (!isBusinessValid) {
       _showErrorFeedback(_getValidationError(validators));
+      _revealFirstBlocking(includePin: false);
       return;
     }
 
@@ -1467,6 +1528,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     // store, which the formatter does not cut.
     if (_descriptionTooLong) {
       _showErrorFeedback(l10n.storeDescriptionTooLong);
+      _revealFirstBlocking(includePin: false);
       return;
     }
 
@@ -1475,17 +1537,20 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     final hoursBlocker = _openingHoursBlocker(l10n);
     if (hoursBlocker != null) {
       _showErrorFeedback(hoursBlocker);
+      _revealFirstBlocking(includePin: false);
       return;
     }
 
     final selectedCategory = ref.read(selectedCategoryProvider);
     if (selectedCategory == null || selectedCategory.trim().isEmpty) {
       _showErrorFeedback(l10n.storeSetupCategoryMissing);
+      _revealFirstBlocking(includePin: false);
       return;
     }
 
     if (!_hasMediaSelected) {
       _showErrorFeedback(l10n.pleaseSelectPhoto);
+      _revealFirstBlocking(includePin: false);
       return;
     }
 
@@ -1497,17 +1562,23 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     String? createdStoreId;
     bool createdStoreInThisAttempt = false;
     String? uploadedObjectPath;
+    // The field a failure below belongs to, brought into view with the error:
+    // the pin while the location is read, the photo while it uploads. Null
+    // for failures no field can fix (auth, the role check).
+    _StoreField? failingField;
 
     try {
       // 2. Location Acquisition
       _updateStatus(l10n.pinpointingLocation);
       setState(() => _uploadProgress = 0.22);
+      failingField = _StoreField.pin;
       final locationResolved = await _ensureLocationReady(store);
       if (!locationResolved && !store.hasValidCoordinates) {
         throw Exception(
           _locationStatusMessage,
         );
       }
+      failingField = null;
 
       // 3. Store Draft Persistence
       _updateStatus(widget.isOnboarding
@@ -1543,11 +1614,13 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       if (_cachedMediaPath != null && _cachedFileName != null) {
         uploadedObjectPath = _buildStoreImageObjectPath(saveResult.store.id);
         _updateStatus(l10n.uploadingIdentity);
+        failingField = _StoreField.photo;
         await _uploadMedia(
           store: store,
           storeId: saveResult.store.id,
           objectPath: uploadedObjectPath,
         );
+        failingField = null;
         setState(() => _uploadProgress = 0.82);
       } else {
         setState(() => _uploadProgress = 0.82);
@@ -1592,6 +1665,8 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
 
       AppLogger.debug('Setup Error: $e');
       _showErrorFeedback(e.toString().replaceAll('Exception: ', ''));
+      final _StoreField? revealAfterFailure = failingField;
+      if (revealAfterFailure != null) _revealField(revealAfterFailure);
     } finally {
       if (mounted) setState(() => _isProcessing = false);
     }
@@ -1750,208 +1825,713 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       });
     });
 
-    return widget.isOnboarding ? _buildOnboarding() : _buildDashboardForm();
-  }
+    // Constraints, not MediaQuery, the way both frames branch: an embedded
+    // host can hand this form a narrow box inside a wide window, and the
+    // arrangement must then agree with the frame's own phone metrics rather
+    // than put a side index into a 424 box.
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final bool wide = constraints.maxWidth >= AgoraTokens.webBreakpoint;
+        // Steps only when a store is being created on a phone. An owner
+        // editing a store has come to change one thing, and a desktop has
+        // the room to show the whole form beside an index.
+        final bool steps = !_editing && !wide;
+        _stepsActive = steps;
 
-  // ── The onboarding composition ─────────────────────────────────────────────
-
-  /// The frame is `OnboardingScaffold`: 4h's value panel beside this form above
-  /// [AgoraTokens.webBreakpoint], 2i's stacked treatment below it. It owns the
-  /// heading, the step rail and the page padding, and it scrolls [child]
-  /// against a pinned [footer] — so nothing here adds a scroll view of its own.
-  ///
-  /// Going back means unsaying "I run a store", which is a role write rather
-  /// than a pop, so back is never `Navigator.pop`: it is the switch-back dialog
-  /// the footer's "Not a business owner?" link opens.
-  ///
-  /// First run (no customer profile): the step rail reads "Step 2 of 2" and
-  /// there is no back arrow; the footer link is the door. A shopper who chose
-  /// "Open a store" (feature 15) already has a customer profile, so this is not
-  /// step 2 of anything: the rail is hidden and a back arrow opens the same
-  /// dialog. The arrow is withheld while a save is running.
-  Widget _buildOnboarding() {
-    final bool fromShopperAccount = ref
-            .watch(authUserStateProvider)
-            .valueOrNull
-            ?.profile
-            ?.hasCustomerProfile ??
-        false;
-    return OnboardingScaffold(
-      title: ref.l((l) => l.storeSetupTitle),
-      subtitle: ref.l((l) => l.storeSetupSubtitle),
-      stepLabel: fromShopperAccount ? null : ref.l((l) => l.step2of2),
-      stepProgress: fromShopperAccount ? null : 1,
-      onBack: fromShopperAccount && !_isProcessing
-          ? () => _handleSwitchRole(context)
-          : null,
-      footer: _buildOnboardingFooter(),
-      // The frame caps the form column itself above the breakpoint; below it
-      // 2i's treatment is full-width at 22 pad, which at 899 would hand this
-      // 855 and draw a single-line input across all of it. The cap is correct
-      // either way — a ConstrainedBox handed less than its maximum does
-      // nothing — and it is the frame's own token, so the two cannot drift.
-      child: Align(
-        alignment: AlignmentDirectional.topStart,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: AgoraTokens.onboardingFormColumnMax,
-          ),
-          child: SizedBox(
-            width: double.infinity,
-            // Scoped so a keystroke rebuilds this column and not the frame:
-            // both of these are ChangeNotifiers that fire on every character.
-            child: Consumer(
-              builder: (context, ref, _) {
-                final store = ref.watch(storeNotifer);
-                final validators = ref.watch(validatorProvider);
-                final selectedCategory = ref.watch(selectedCategoryProvider);
-                return _buildOnboardingForm(store, validators, selectedCategory);
-              },
-            ),
-          ),
-        ),
-      ),
+        return PopScope(
+          // The system back walks the steps back before it leaves the page.
+          canPop: !steps || _step == 0,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop || _isProcessing) return;
+            _goToStep(_step - 1);
+          },
+          child: widget.isOnboarding
+              ? _buildOnboarding(steps)
+              : _buildDashboardForm(steps, wide),
+        );
+      },
     );
   }
 
-  Widget _buildOnboardingForm(
-    StoreManager store,
-    ValidatorProvider validators,
-    String? selectedCategory,
-  ) {
-    String? errorFor(bool isValid, String Function(AppLocalizations) message) {
-      if (!_submitted || isValid) return null;
-      return ref.l(message);
-    }
+  // ── Arrangement: steps, sections, and the first thing to fix ───────────────
+  //
+  // One list, [_StoreField] in reading order, decides everything the
+  // arrangements need: what a step's Next refuses, where a refused Create or
+  // Save jumps, how many things are left, and which sections the step bar and
+  // the index mark done. The rules are the save's own: `ValidatorProvider`
+  // for the text fields, and the category, the photo, [_descriptionTooLong]
+  // and [_openingHoursBlocker] as `_handleProcess` checks them. The pin is the
+  // one addition: the save resolves a missing pin itself, so only a step's
+  // Next refuses without one.
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        _StoreSetupSection(
-          title: ref.l((l) => l.storeSetupSectionStore),
-          note: ref.l((l) => l.storeSetupSectionStoreNote),
-          showRule: false,
-          children: <Widget>[
-            _StoreSetupField(
-              controller: _nameController,
-              focusNode: _nameFocus,
-              label: ref.l((l) => l.storeSetupNameLabel),
-              hint: ref.l((l) => l.businessNameExample),
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) => _focusNext(_descriptionFocus),
-              errorText: errorFor(
-                validators.isNameValid,
-                (l) => l.invalidBusinessName,
-              ),
-              onChanged: (v) {
-                if (v.isNotEmpty) {
-                  store.changeBusinessName(
-                      v[0].toUpperCase() + v.substring(1).toLowerCase());
-                }
-                validators.validateBusinessName(v);
-              },
-            ),
-            _buildDescriptionField(onboarding: true),
-            _buildCategoryChooser(store, selectedCategory),
-            _buildPhotoPanel(),
-          ],
-        ),
-        _StoreSetupSection(
-          title: ref.l((l) => l.storeSetupSectionPlace),
-          note: ref.l((l) => l.storeSetupSectionPlaceNote),
-          children: <Widget>[
-            _StoreSetupField(
-              controller: _addressController,
-              focusNode: _addressFocus,
-              label: ref.l((l) => l.physicalLocation),
-              hint: ref.l((l) => l.addressHint),
-              maxLines: 2,
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) => _focusNext(_cityFocus),
-              errorText: errorFor(
-                validators.isAddressValid,
-                (l) => l.pleaseProvideFullAddress,
-              ),
-              onChanged: (v) {
-                store.cahangeBusinessAdress(v);
-                validators.validateBusinessAddress(v);
-              },
-            ),
-            _StoreSetupField(
-              controller: _cityController,
-              focusNode: _cityFocus,
-              label: ref.l((l) => l.cityServiceArea),
-              hint: ref.l((l) => l.enterCity),
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) => _focusNext(_phoneFocus),
-              errorText: errorFor(
-                validators.isCityValid,
-                (l) => l.cityNameTooShort,
-              ),
-              onChanged: (v) {
-                store.changeCity(v);
-                validators.validateBusinessCity(v);
-              },
-            ),
-            _buildPinPanel(store),
-          ],
-        ),
-        _StoreSetupSection(
-          title: ref.l((l) => l.storeSetupSectionReach),
-          note: ref.l((l) => l.storeSetupSectionReachNote),
-          children: <Widget>[
-            _StoreSetupField(
-              controller: _phoneController,
-              focusNode: _phoneFocus,
-              label: ref.l((l) => l.storeContact),
-              hint: ref.l((l) => l.storeSetupPhoneHint),
-              helper: ref.l((l) => l.storeSetupOptional),
-              keyboardType: TextInputType.phone,
-              // A phone number's digits read left to right in both languages,
-              // the way they are printed on a shopfront. Same call 2e made.
-              textDirection: TextDirection.ltr,
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) => _focusNext(_webFocus),
-              errorText: errorFor(
-                validators.isPhoneValid,
-                (l) => l.invalidPhoneFormat,
-              ),
-              onChanged: (v) {
-                store.changeBusinessPhone(v);
-                validators.validateBusinessPhone(v);
-              },
-            ),
-            _StoreSetupField(
-              controller: _webController,
-              focusNode: _webFocus,
-              label: ref.l((l) => l.emailWebAddress),
-              hint: ref.l((l) => l.storeSetupEmailHint),
-              helper: ref.l((l) => l.storeSetupOptional),
-              keyboardType: TextInputType.emailAddress,
-              textDirection: TextDirection.ltr,
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) => _focusNext(_hoursFocus),
-              errorText: errorFor(
-                validators.isEmailValid,
-                (l) => l.invalidEmailWebsite,
-              ),
-              onChanged: (v) {
-                store.changeBusinessEmail(v);
-                validators.validateBusinessEmail(v);
-              },
-            ),
-            _buildHoursField(
-              onboarding: true,
+  bool get _editing => widget.storeModel != null || widget.storeInfo != null;
+
+  /// Whether [section]'s errors are on show: after a refused Next on that
+  /// step, or after any Create or Save.
+  bool _errorsShownFor(_StoreSection section) =>
+      _submitted || _attemptedSections.contains(section);
+
+  String? _errorFor(_StoreSection section, bool isValid, String message) =>
+      isValid || !_errorsShownFor(section) ? null : message;
+
+  /// Whether [field] would stop a save as the form stands. Reads the
+  /// validators without running them, so it is safe inside a build.
+  bool _fieldBlocks(
+    _StoreField field, {
+    required StoreManager store,
+    required ValidatorProvider validators,
+    required String? category,
+    required AppLocalizations l10n,
+  }) {
+    return switch (field) {
+      _StoreField.storeName => !validators.isNameValid,
+      _StoreField.category => (category ?? '').trim().isEmpty,
+      _StoreField.photo => !_hasMediaSelected,
+      _StoreField.description => _descriptionTooLong,
+      _StoreField.address => !validators.isAddressValid,
+      _StoreField.city => !validators.isCityValid,
+      _StoreField.pin => !store.hasValidCoordinates,
+      _StoreField.hours => !validators.isHoursValid,
+      _StoreField.weeklyHours => _openingHoursBlocker(l10n) != null,
+      // Optional: blank never blocks. The validators start false after
+      // `reset()`, so a blank field is not asked.
+      _StoreField.phone =>
+        _phoneController.text.trim().isNotEmpty && !validators.isPhoneValid,
+      _StoreField.email =>
+        _webController.text.trim().isNotEmpty && !validators.isEmailValid,
+    };
+  }
+
+  /// What blocks, in reading order: in [section], or in the whole form.
+  List<_StoreField> _blockingFields({
+    required StoreManager store,
+    required ValidatorProvider validators,
+    required String? category,
+    required AppLocalizations l10n,
+    _StoreSection? section,
+  }) {
+    return <_StoreField>[
+      for (final field in _StoreField.values)
+        if ((section == null || field.section == section) &&
+            _fieldBlocks(
+              field,
               store: store,
               validators: validators,
-              errorText: errorFor(
-                validators.isHoursValid,
-                (l) => l.workingHoursFormatIncorrect,
+              category: category,
+              l10n: l10n,
+            ))
+          field,
+    ];
+  }
+
+  /// A step's Next: runs the validators for that step's text fields only
+  /// (`validateAll` would also mark the product form's fields), then says
+  /// what still blocks it.
+  List<_StoreField> _checkSection(_StoreSection section) {
+    final store = ref.read(storeNotifer);
+    final validators = ref.read(validatorProvider);
+    switch (section) {
+      case _StoreSection.store:
+        validators.validateBusinessName(_nameController.text);
+      case _StoreSection.place:
+        validators.validateBusinessAddress(_addressController.text);
+        validators.validateBusinessCity(_cityController.text);
+      case _StoreSection.reach:
+        validators.validateWorkingHours(_hoursController.text);
+        validators.validateBusinessPhone(_phoneController.text);
+        validators.validateBusinessEmail(_webController.text);
+    }
+    return _blockingFields(
+      section: section,
+      store: store,
+      validators: validators,
+      category: ref.read(selectedCategoryProvider),
+      l10n: _callbackL10n,
+    );
+  }
+
+  /// The node a revealed field takes focus on. Null for the controls that
+  /// are not text: they are scrolled to, and the keyboard is put away.
+  FocusNode? _focusNodeFor(_StoreField field) {
+    return switch (field) {
+      _StoreField.storeName => _nameFocus,
+      _StoreField.description => _descriptionFocus,
+      _StoreField.address => _addressFocus,
+      _StoreField.city => _cityFocus,
+      _StoreField.hours => _hoursFocus,
+      _StoreField.phone => _phoneFocus,
+      _StoreField.email => _webFocus,
+      _StoreField.category ||
+      _StoreField.photo ||
+      _StoreField.pin ||
+      _StoreField.weeklyHours =>
+        null,
+    };
+  }
+
+  /// The first thing typed on a step, focused when the keyboard's Next
+  /// moved the owner there.
+  FocusNode _firstFocusOf(_StoreSection section) {
+    return switch (section) {
+      _StoreSection.store => _nameFocus,
+      _StoreSection.place => _addressFocus,
+      _StoreSection.reach => _hoursFocus,
+    };
+  }
+
+  /// The footer's primary on a step, and the keyboard's Next on a step's
+  /// last field. On the last step it is Create.
+  void _onNext({bool fromKeyboard = false}) {
+    if (_isProcessing) return;
+    if (_step >= _StoreSection.values.length - 1) {
+      _handleProcess();
+      return;
+    }
+    _goToStep(_step + 1, focusFirst: fromKeyboard);
+  }
+
+  /// Back to any step, always. Forward only past steps with nothing
+  /// missing: the first step that is not ready is shown with its errors,
+  /// scrolled to its first problem.
+  void _goToStep(int target, {bool focusFirst = false}) {
+    if (_isProcessing) return;
+    if (target < 0 || target >= _StoreSection.values.length) return;
+    if (target == _step) return;
+    if (target < _step) {
+      _showStep(target);
+      return;
+    }
+    for (var index = _step; index < target; index++) {
+      final blocking = _checkSection(_StoreSection.values[index]);
+      if (blocking.isNotEmpty) {
+        _revealField(blocking.first);
+        return;
+      }
+    }
+    _showStep(
+      target,
+      focus: focusFirst ? _firstFocusOf(_StoreSection.values[target]) : null,
+    );
+  }
+
+  /// Shows [step] from its top: the steps share one scroll view, so the
+  /// offset the last step was left at would otherwise carry over.
+  void _showStep(int step, {FocusNode? focus}) {
+    setState(() => _step = step);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final BuildContext? section =
+          _sectionKeys[_StoreSection.values[step]]!.currentContext;
+      final ScrollableState? scrollable =
+          section == null ? null : Scrollable.maybeOf(section);
+      scrollable?.position.animateTo(
+        0,
+        duration: _revealDuration,
+        curve: Curves.easeOutCubic,
+      );
+      if (focus != null) {
+        focus.requestFocus();
+      } else {
+        FocusManager.instance.primaryFocus?.unfocus();
+      }
+    });
+  }
+
+  /// Shows [field]'s errors and brings it into view: its step first, its
+  /// "More details" group opened, then, once that frame is laid out, a
+  /// scroll to it and focus on it. The order matters: a hidden step has no
+  /// layout to scroll to.
+  void _revealField(_StoreField field) {
+    if (!mounted) return;
+    setState(() {
+      _attemptedSections.add(field.section);
+      if (_stepsActive) _step = field.section.index;
+      if (field.moreDetails) _moreDetailsChoice[field.section] = true;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final FocusNode? node = _focusNodeFor(field);
+      if (node == null) FocusManager.instance.primaryFocus?.unfocus();
+      final BuildContext? target = _fieldKeys[field]!.currentContext;
+      if (target != null) {
+        await Scrollable.ensureVisible(
+          target,
+          alignment: 0.2,
+          duration: _revealDuration,
+          curve: Curves.easeOutCubic,
+        );
+      }
+      if (!mounted) return;
+      node?.requestFocus();
+    });
+  }
+
+  /// A refused Create or Save: the first thing to fix, in reading order.
+  /// [includePin] is false where the save has not refused for the pin,
+  /// because it resolves a missing pin itself.
+  void _revealFirstBlocking({bool includePin = true}) {
+    final blocking = _blockingFields(
+      store: ref.read(storeNotifer),
+      validators: ref.read(validatorProvider),
+      category: ref.read(selectedCategoryProvider),
+      l10n: _callbackL10n,
+    ).where((field) => includePin || field != _StoreField.pin);
+    if (blocking.isNotEmpty) _revealField(blocking.first);
+  }
+
+  /// The index and the jump bar: scroll a section's heading to the top.
+  void _jumpToSection(_StoreSection section) {
+    final BuildContext? target = _sectionKeys[section]!.currentContext;
+    if (target == null) return;
+    Scrollable.ensureVisible(
+      target,
+      duration: _revealDuration,
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  /// Whether a "More details" group is open. The owner's choice once made;
+  /// before that, open when the group holds something, so an edit never
+  /// hides a phone number or a description the store already has. That
+  /// case is latched, without a setState, so emptying the field being typed
+  /// in does not fold the group shut under the cursor.
+  bool _moreDetailsOpen(_StoreSection section) {
+    final bool? chosen = _moreDetailsChoice[section];
+    if (chosen != null) return chosen;
+    final bool holdsSomething = section == _StoreSection.store
+        ? _descriptionController.text.trim().isNotEmpty
+        : _phoneController.text.trim().isNotEmpty ||
+            _webController.text.trim().isNotEmpty;
+    if (holdsSomething) _moreDetailsChoice[section] = true;
+    return holdsSomething;
+  }
+
+  _FormPass _formPass(
+    WidgetRef ref, {
+    required bool onboarding,
+    required bool steps,
+  }) {
+    return (
+      onboarding: onboarding,
+      steps: steps,
+      store: ref.watch(storeNotifer),
+      validators: ref.watch(validatorProvider),
+      selectedCategory: ref.watch(selectedCategoryProvider),
+      l10n: AppLocalizations(ref.watch(currentLanguageProvider)),
+    );
+  }
+
+  // ── The fields, once, for both palettes and both arrangements ──────────────
+
+  String _sectionTitle(AppLocalizations l10n, _StoreSection section) {
+    return switch (section) {
+      _StoreSection.store => l10n.storeSetupSectionStore,
+      _StoreSection.place => l10n.storeSetupSectionPlace,
+      _StoreSection.reach => l10n.storeSetupSectionHours,
+    };
+  }
+
+  String _sectionNote(AppLocalizations l10n, _StoreSection section) {
+    return switch (section) {
+      _StoreSection.store => l10n.storeSetupSectionStoreNote,
+      _StoreSection.place => l10n.storeSetupSectionPlaceNote,
+      _StoreSection.reach => l10n.storeSetupSectionReachNote,
+    };
+  }
+
+  /// The three sections, as steps (one on show, the others kept built) or
+  /// as one page.
+  ///
+  /// Hidden steps stay mounted, so nothing typed or picked is lost between
+  /// steps and nothing is refilled from the store: [MediaUploader] keeps its
+  /// picked file only while it is mounted. `Offstage` rather than an
+  /// `IndexedStack`, which would size every step to the tallest; with
+  /// `ExcludeFocus`, so a hidden step's fields leave the focus order, and
+  /// `TickerMode` off, as the shells do for a hidden tab.
+  Widget _buildFormBody(_FormPass pass) {
+    if (pass.steps) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          for (final section in _StoreSection.values)
+            Offstage(
+              offstage: section.index != _step,
+              child: TickerMode(
+                enabled: section.index == _step,
+                child: ExcludeFocus(
+                  excluding: section.index != _step,
+                  child: _buildSection(pass, section, showRule: false),
+                ),
               ),
             ),
-          ],
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (final section in _StoreSection.values)
+          _buildSection(
+            pass,
+            section,
+            showRule: section != _StoreSection.store,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildSection(
+    _FormPass pass,
+    _StoreSection section, {
+    required bool showRule,
+  }) {
+    final String title = _sectionTitle(pass.l10n, section);
+    final String note = _sectionNote(pass.l10n, section);
+    final List<Widget> children = _sectionChildren(pass, section);
+    return KeyedSubtree(
+      key: _sectionKeys[section],
+      child: pass.onboarding
+          ? _StoreSetupSection(
+              title: title,
+              note: note,
+              showRule: showRule,
+              children: children,
+            )
+          : MerchantSection(
+              title: title,
+              note: note,
+              showRule: showRule,
+              children: children,
+            ),
+    );
+  }
+
+  /// Each section: required first, then its optional "More details".
+  List<Widget> _sectionChildren(_FormPass pass, _StoreSection section) {
+    final AppLocalizations l10n = pass.l10n;
+    Widget slot(_StoreField field, Widget child) =>
+        KeyedSubtree(key: _fieldKeys[field], child: child);
+
+    switch (section) {
+      case _StoreSection.store:
+        return <Widget>[
+          slot(_StoreField.storeName, _buildNameField(pass)),
+          slot(_StoreField.category, _buildCategoryChooser(pass)),
+          slot(_StoreField.photo, _buildPhotoPanel(pass)),
+          _buildMoreDetails(
+            pass,
+            _StoreSection.store,
+            summary: l10n.storeDescriptionLabel,
+            children: <Widget>[
+              slot(
+                _StoreField.description,
+                _buildDescriptionField(onboarding: pass.onboarding),
+              ),
+            ],
+          ),
+        ];
+      case _StoreSection.place:
+        // Typed first, pin last. Nothing reverse-geocodes, so the pin fills
+        // neither field and nothing orders them; the typing costs nothing,
+        // while the pin can raise a permission prompt that fails and needs a
+        // retry or Settings, and its panel says why it matters right above
+        // its button.
+        return <Widget>[
+          slot(_StoreField.address, _buildAddressField(pass)),
+          slot(_StoreField.city, _buildCityField(pass)),
+          slot(_StoreField.pin, _buildPinPanel(pass)),
+        ];
+      case _StoreSection.reach:
+        return <Widget>[
+          slot(_StoreField.hours, _buildHoursField(pass)),
+          slot(
+            _StoreField.weeklyHours,
+            _buildWeeklyHoursEditor(onboarding: pass.onboarding),
+          ),
+          _buildMoreDetails(
+            pass,
+            _StoreSection.reach,
+            summary: '${l10n.storeContact} · ${l10n.emailWebAddress}',
+            children: <Widget>[
+              slot(_StoreField.phone, _buildPhoneField(pass)),
+              slot(_StoreField.email, _buildEmailField(pass)),
+            ],
+          ),
+        ];
+    }
+  }
+
+  /// A text field in either palette.
+  Widget _storeTextField({
+    required bool onboarding,
+    required TextEditingController controller,
+    required FocusNode focusNode,
+    required String label,
+    required TextInputAction textInputAction,
+    String? hint,
+    String? helper,
+    String? errorText,
+    TextInputType? keyboardType,
+    TextDirection? textDirection,
+    int maxLines = 1,
+    List<TextInputFormatter>? inputFormatters,
+    ValueChanged<String>? onChanged,
+    ValueChanged<String>? onSubmitted,
+  }) {
+    if (onboarding) {
+      return _StoreSetupField(
+        controller: controller,
+        focusNode: focusNode,
+        label: label,
+        hint: hint,
+        helper: helper,
+        errorText: errorText,
+        keyboardType: keyboardType,
+        textInputAction: textInputAction,
+        textDirection: textDirection,
+        maxLines: maxLines,
+        inputFormatters: inputFormatters,
+        onChanged: onChanged,
+        onSubmitted: onSubmitted,
+      );
+    }
+    return MerchantTextField(
+      controller: controller,
+      focusNode: focusNode,
+      label: label,
+      hint: hint,
+      helper: helper,
+      errorText: errorText,
+      keyboardType: keyboardType,
+      textInputAction: textInputAction,
+      textDirection: textDirection,
+      maxLines: maxLines,
+      inputFormatters: inputFormatters,
+      onChanged: onChanged,
+      onSubmitted: onSubmitted,
+    );
+  }
+
+  // The keyboard chain. On a step, a step's last text field is its Next
+  // (name; city; hours, or e-mail while "More details" is open). On one
+  // page it moves to the next text field in reading order and the last one
+  // puts the keyboard away. It is explicit rather than
+  // `TextInputAction.next`'s traversal, which would land on a category chip.
+
+  Widget _buildNameField(_FormPass pass) {
+    final l10n = pass.l10n;
+    return _storeTextField(
+      onboarding: pass.onboarding,
+      controller: _nameController,
+      focusNode: _nameFocus,
+      label: l10n.storeSetupNameLabel,
+      hint: l10n.businessNameExample,
+      textInputAction: TextInputAction.next,
+      onSubmitted: (_) {
+        if (pass.steps) {
+          _onNext(fromKeyboard: true);
+        } else {
+          _focusNext(_moreDetailsOpen(_StoreSection.store)
+              ? _descriptionFocus
+              : _addressFocus);
+        }
+      },
+      errorText: _errorFor(
+        _StoreSection.store,
+        pass.validators.isNameValid,
+        l10n.invalidBusinessName,
+      ),
+      onChanged: (v) {
+        if (v.isNotEmpty) {
+          pass.store
+              .changeBusinessName(v[0].toUpperCase() + v.substring(1).toLowerCase());
+        }
+        pass.validators.validateBusinessName(v);
+      },
+    );
+  }
+
+  Widget _buildAddressField(_FormPass pass) {
+    final l10n = pass.l10n;
+    return _storeTextField(
+      onboarding: pass.onboarding,
+      controller: _addressController,
+      focusNode: _addressFocus,
+      label: l10n.physicalLocation,
+      hint: l10n.addressHint,
+      maxLines: 2,
+      textInputAction: TextInputAction.next,
+      onSubmitted: (_) => _focusNext(_cityFocus),
+      errorText: _errorFor(
+        _StoreSection.place,
+        pass.validators.isAddressValid,
+        l10n.pleaseProvideFullAddress,
+      ),
+      onChanged: (v) {
+        pass.store.cahangeBusinessAdress(v);
+        pass.validators.validateBusinessAddress(v);
+      },
+    );
+  }
+
+  Widget _buildCityField(_FormPass pass) {
+    final l10n = pass.l10n;
+    return _storeTextField(
+      onboarding: pass.onboarding,
+      controller: _cityController,
+      focusNode: _cityFocus,
+      label: l10n.cityServiceArea,
+      hint: l10n.enterCity,
+      textInputAction: TextInputAction.next,
+      onSubmitted: (_) {
+        if (pass.steps) {
+          _onNext(fromKeyboard: true);
+        } else {
+          _focusNext(_hoursFocus);
+        }
+      },
+      errorText: _errorFor(
+        _StoreSection.place,
+        pass.validators.isCityValid,
+        l10n.cityNameTooShort,
+      ),
+      onChanged: (v) {
+        pass.store.changeCity(v);
+        pass.validators.validateBusinessCity(v);
+      },
+    );
+  }
+
+  Widget _buildPhoneField(_FormPass pass) {
+    final l10n = pass.l10n;
+    return _storeTextField(
+      onboarding: pass.onboarding,
+      controller: _phoneController,
+      focusNode: _phoneFocus,
+      label: l10n.storeContact,
+      hint: l10n.storeSetupPhoneHint,
+      helper: l10n.storeSetupOptional,
+      keyboardType: TextInputType.phone,
+      // A phone number's digits read left to right in both languages, the
+      // way they are printed on a shopfront. Same call 2e made.
+      textDirection: TextDirection.ltr,
+      textInputAction: TextInputAction.next,
+      onSubmitted: (_) => _focusNext(_webFocus),
+      errorText: _errorFor(
+        _StoreSection.reach,
+        pass.validators.isPhoneValid,
+        l10n.invalidPhoneFormat,
+      ),
+      onChanged: (v) {
+        pass.store.changeBusinessPhone(v);
+        pass.validators.validateBusinessPhone(v);
+      },
+    );
+  }
+
+  Widget _buildEmailField(_FormPass pass) {
+    final l10n = pass.l10n;
+    return _storeTextField(
+      onboarding: pass.onboarding,
+      controller: _webController,
+      focusNode: _webFocus,
+      label: l10n.emailWebAddress,
+      hint: l10n.storeSetupEmailHint,
+      helper: l10n.storeSetupOptional,
+      keyboardType: TextInputType.emailAddress,
+      textDirection: TextDirection.ltr,
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) {
+        if (pass.steps) {
+          _onNext(fromKeyboard: true);
+        } else {
+          FocusScope.of(context).unfocus();
+        }
+      },
+      errorText: _errorFor(
+        _StoreSection.reach,
+        pass.validators.isEmailValid,
+        l10n.invalidEmailWebsite,
+      ),
+      onChanged: (v) {
+        pass.store.changeBusinessEmail(v);
+        pass.validators.validateBusinessEmail(v);
+      },
+    );
+  }
+
+  /// Both palettes' boxes for a panel.
+  Widget _formPanel({
+    required bool onboarding,
+    required Widget child,
+    Color? borderColor,
+    double? borderWidth,
+  }) {
+    if (onboarding) {
+      return _Panel(
+        borderColor: borderColor ?? AgoraTokens.hairlineStrong,
+        borderWidth: borderWidth ?? AgoraTokens.hairlineWidth,
+        child: child,
+      );
+    }
+    return MerchantPanel(
+      borderColor: borderColor,
+      borderWidth: borderWidth,
+      child: child,
+    );
+  }
+
+  Widget _formPanelAction({
+    required bool onboarding,
+    required String label,
+    required IconData icon,
+    required VoidCallback? onPressed,
+    bool isPrimary = false,
+  }) {
+    if (onboarding) {
+      return _PanelAction(
+        label: label,
+        icon: icon,
+        isPrimary: isPrimary,
+        onPressed: onPressed,
+      );
+    }
+    return MerchantPanelAction(
+      label: label,
+      icon: icon,
+      isPrimary: isPrimary,
+      onPressed: onPressed,
+    );
+  }
+
+  /// A control's heading and its Required marker, in either palette. The
+  /// text fields carry their own label; a chooser has to be given one.
+  Widget _controlHeading(
+    _FormInk ink, {
+    required String label,
+    required String? marker,
+    required bool isMissing,
+  }) {
+    final String? note = marker;
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            label,
+            style: ref
+                .localizedStyle(AgoraTokens.title15)
+                .copyWith(color: ink.text),
+          ),
         ),
+        if (note != null)
+          Text(
+            note,
+            style: ref
+                .localizedStyle(AgoraTokens.label115)
+                .copyWith(color: isMissing ? ink.danger : ink.muted),
+          ),
       ],
     );
   }
@@ -1964,12 +2544,12 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   /// the options, it *is* the mapping. A stored token that is in neither list
   /// (an older value, or one a migration adds) is shown as a chip in the group
   /// the resolver would put it in, rather than silently appearing unselected.
-  Widget _buildCategoryChooser(StoreManager store, String? selectedCategory) {
-    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
-    final selected = selectedCategory?.trim() ?? '';
+  Widget _buildCategoryChooser(_FormPass pass) {
+    final l10n = pass.l10n;
+    final ink = _formInk(pass.onboarding);
+    final selected = pass.selectedCategory?.trim() ?? '';
     final groups = _categoryGroups(selected);
-
-    void choose(String token) => _chooseCategory(store, token);
+    final missing = _errorsShownFor(_StoreSection.store) && selected.isEmpty;
 
     Widget group(String label, List<String> tokens) {
       return Column(
@@ -1980,32 +2560,37 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
             ref.eyebrow(label),
             style: ref
                 .localizedStyle(AgoraTokens.eyebrow10)
-                .copyWith(color: AgoraTokens.inkMuted),
+                .copyWith(color: ink.muted),
           ),
-          const SizedBox(height: _controlGap),
+          const SizedBox(height: kMerchantControlGap),
           Wrap(
             spacing: AgoraTokens.s10,
             runSpacing: AgoraTokens.s10,
             children: <Widget>[
               for (final token in tokens)
-                _CategoryChip(
-                  label: localizedCategoryTitle(l10n, token),
-                  isSelected: token == selected,
-                  onTap: () => choose(token),
-                ),
+                pass.onboarding
+                    ? _CategoryChip(
+                        label: localizedCategoryTitle(l10n, token),
+                        isSelected: token == selected,
+                        onTap: () => _chooseCategory(pass.store, token),
+                      )
+                    : MerchantChoiceChip(
+                        label: localizedCategoryTitle(l10n, token),
+                        isSelected: token == selected,
+                        onTap: () => _chooseCategory(pass.store, token),
+                      ),
             ],
           ),
         ],
       );
     }
 
-    final missing = _submitted && selected.isEmpty;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        _FieldHeading(
+        _controlHeading(
+          ink,
           label: l10n.storeSetupCategoryLabel,
           marker: selected.isEmpty ? l10n.storeSetupRequired : null,
           isMissing: missing,
@@ -2015,19 +2600,19 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           l10n.storeSetupCategoryNote,
           style: ref
               .localizedStyle(AgoraTokens.footnote115)
-              .copyWith(color: AgoraTokens.inkMuted),
+              .copyWith(color: ink.muted),
         ),
         const SizedBox(height: AgoraTokens.s14),
         group(l10n.storeSetupCategoryDelivered, groups.delivered),
         const SizedBox(height: AgoraTokens.s16),
         group(l10n.storeSetupCategoryInStore, groups.inStore),
         if (missing) ...<Widget>[
-          const SizedBox(height: _controlGap),
+          const SizedBox(height: kMerchantControlGap),
           Text(
             l10n.storeSetupCategoryMissing,
             style: ref
                 .localizedStyle(AgoraTokens.footnote115)
-                .copyWith(color: AgoraTokens.inkDanger),
+                .copyWith(color: ink.danger),
           ),
         ],
       ],
@@ -2042,29 +2627,33 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   /// delivery). The panel offers to read the device's position and nothing
   /// else — there is no manual latitude/longitude entry and no default centre,
   /// because a wrong pin prices deliveries wrongly.
-  Widget _buildPinPanel(StoreManager store) {
-    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
+  ///
+  /// A missing pin is marked (border and Required in the danger colour) once
+  /// the section's errors are on show; a failed read says so in the body.
+  Widget _buildPinPanel(_FormPass pass) {
+    final l10n = pass.l10n;
+    final ink = _formInk(pass.onboarding);
+    final store = pass.store;
     final hasPin = store.hasValidCoordinates;
     final isError = _locationNeedsManualRetry;
+    final missing = !hasPin && _errorsShownFor(_StoreSection.place);
 
-    final Color tint = isError
-        ? AgoraTokens.inkDanger
+    final Color tint = isError || missing
+        ? ink.danger
         : hasPin
-            ? AgoraTokens.accent
-            : AgoraTokens.inkMuted;
+            ? ink.accent
+            : ink.muted;
 
-    final String body = _pinBody(l10n, hasPin);
-    final String actionLabel = _pinActionLabel(l10n, hasPin);
-
-    return _Panel(
-      borderColor: isError
-          ? AgoraTokens.inkDanger
+    return _formPanel(
+      onboarding: pass.onboarding,
+      borderColor: isError || missing
+          ? ink.danger
           : hasPin
               ? AgoraTokens.accent
-              : AgoraTokens.hairlineStrong,
-      borderWidth: isError || hasPin
+              : null,
+      borderWidth: isError || missing || hasPin
           ? AgoraTokens.focusRingWidth
-          : AgoraTokens.hairlineWidth,
+          : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -2072,19 +2661,17 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           Row(
             children: <Widget>[
               if (_isResolvingLocation)
-                const SizedBox(
+                SizedBox(
                   width: AgoraTokens.icon19,
                   height: AgoraTokens.icon19,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      AgoraTokens.accent,
-                    ),
+                    valueColor: AlwaysStoppedAnimation<Color>(ink.accent),
                   ),
                 )
               else
                 Icon(_locationIcon, size: AgoraTokens.icon20, color: tint),
-              const SizedBox(width: _controlGap),
+              const SizedBox(width: kMerchantControlGap),
               // Expanded against two fixed boxes: at the 240 floor the title
               // still has room, and nothing in this row can overflow.
               Expanded(
@@ -2092,46 +2679,44 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                   l10n.storeLocation,
                   style: ref
                       .localizedStyle(AgoraTokens.title15)
-                      .copyWith(color: AgoraTokens.ink),
+                      .copyWith(color: ink.text),
                 ),
               ),
-              // The marker the old panel had, the right way round: it used to
-              // appear only once coordinates had been captured, which is the
-              // one moment nothing is required.
+              // Shown only while there is no pin, which is the one moment it
+              // is true.
               if (!hasPin)
                 Text(
                   l10n.storeSetupRequired,
                   style: ref.localizedStyle(AgoraTokens.label115).copyWith(
-                        color: isError
-                            ? AgoraTokens.inkDanger
-                            : AgoraTokens.inkMuted,
+                        color: isError || missing ? ink.danger : ink.muted,
                       ),
                 ),
             ],
           ),
-          const SizedBox(height: _controlGap),
+          const SizedBox(height: kMerchantControlGap),
           Text(
-            body,
-            style: ref.localizedStyle(AgoraTokens.body135).copyWith(
-                  color: isError ? AgoraTokens.inkDanger : AgoraTokens.inkMuted,
-                ),
+            _pinBody(l10n, hasPin),
+            style: ref
+                .localizedStyle(AgoraTokens.body135)
+                .copyWith(color: isError ? ink.danger : ink.muted),
           ),
           if (hasPin) ...<Widget>[
             const SizedBox(height: 6),
             Text(
               _formatCoordinates(store),
               style: AgoraTokens.numerals(AgoraTokens.label125)
-                  .copyWith(color: AgoraTokens.inkFaint),
+                  .copyWith(color: ink.faint),
               textDirection: TextDirection.ltr,
             ),
           ],
           const SizedBox(height: AgoraTokens.s14),
           Wrap(
-            spacing: _controlGap,
-            runSpacing: _controlGap,
+            spacing: kMerchantControlGap,
+            runSpacing: kMerchantControlGap,
             children: <Widget>[
-              _PanelAction(
-                label: actionLabel,
+              _formPanelAction(
+                onboarding: pass.onboarding,
+                label: _pinActionLabel(l10n, hasPin),
                 icon: hasPin
                     ? Icons.refresh_rounded
                     : Icons.my_location_rounded,
@@ -2141,10 +2726,10 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                     : () => _ensureLocationReady(store, explicitRetry: true),
               ),
               if (_locationUiState == _LocationUiState.permissionDeniedForever)
-                _PanelAction(
+                _formPanelAction(
+                  onboarding: pass.onboarding,
                   label: l10n.storeSetupPinOpenSettings,
                   icon: Icons.settings_rounded,
-                  isPrimary: false,
                   onPressed: _openLocationSettings,
                 ),
             ],
@@ -2159,22 +2744,23 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   /// The picker itself is [MediaUploader] — the same cache-then-upload path the
   /// product and post forms use, and the reason this panel wraps it rather than
   /// replacing it. It reads its colours from `colorScheme`, which onboarding
-  /// does not follow, so it is handed a scheme built from the `ink` roles for
-  /// the length of its subtree.
-  Widget _buildPhotoPanel() {
-    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
-    final missing = _submitted && !_hasMediaSelected;
+  /// does not follow, so there it is handed a scheme built from the `ink`
+  /// roles for the length of its subtree.
+  Widget _buildPhotoPanel(_FormPass pass) {
+    final l10n = pass.l10n;
+    final ink = _formInk(pass.onboarding);
+    final missing = _errorsShownFor(_StoreSection.store) && !_hasMediaSelected;
     final hasStoredPhoto = (_finalMediaUrl ?? '').isNotEmpty;
 
-    return _Panel(
+    return _formPanel(
+      onboarding: pass.onboarding,
       borderColor: missing
-          ? AgoraTokens.inkDanger
+          ? ink.danger
           : _hasMediaSelected
               ? AgoraTokens.accent
-              : AgoraTokens.hairlineStrong,
-      borderWidth: missing || _hasMediaSelected
-          ? AgoraTokens.focusRingWidth
-          : AgoraTokens.hairlineWidth,
+              : null,
+      borderWidth:
+          missing || _hasMediaSelected ? AgoraTokens.focusRingWidth : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -2187,37 +2773,35 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
                     : Icons.add_photo_alternate_outlined,
                 size: AgoraTokens.icon20,
                 color: _hasMediaSelected
-                    ? AgoraTokens.accent
+                    ? ink.accent
                     : missing
-                        ? AgoraTokens.inkDanger
-                        : AgoraTokens.inkMuted,
+                        ? ink.danger
+                        : ink.muted,
               ),
-              const SizedBox(width: _controlGap),
+              const SizedBox(width: kMerchantControlGap),
               Expanded(
                 child: Text(
                   l10n.storefrontBanner,
                   style: ref
                       .localizedStyle(AgoraTokens.title15)
-                      .copyWith(color: AgoraTokens.ink),
+                      .copyWith(color: ink.text),
                 ),
               ),
               if (!_hasMediaSelected)
                 Text(
                   l10n.storeSetupRequired,
-                  style: ref.localizedStyle(AgoraTokens.label115).copyWith(
-                        color: missing
-                            ? AgoraTokens.inkDanger
-                            : AgoraTokens.inkMuted,
-                      ),
+                  style: ref
+                      .localizedStyle(AgoraTokens.label115)
+                      .copyWith(color: missing ? ink.danger : ink.muted),
                 ),
             ],
           ),
-          const SizedBox(height: _controlGap),
+          const SizedBox(height: kMerchantControlGap),
           Text(
             l10n.storeSetupPhotoNote,
             style: ref
                 .localizedStyle(AgoraTokens.footnote115)
-                .copyWith(color: AgoraTokens.inkMuted),
+                .copyWith(color: ink.muted),
           ),
           if (hasStoredPhoto && _cachedMediaPath == null) ...<Widget>[
             const SizedBox(height: 6),
@@ -2225,30 +2809,443 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
               l10n.storeSetupPhotoOnFile,
               style: ref
                   .localizedStyle(AgoraTokens.footnote115)
-                  .copyWith(color: AgoraTokens.inkFaint),
+                  .copyWith(color: ink.faint),
             ),
           ],
-          _OnDarkMaterial(child: _storeMediaUploader(l10n)),
+          pass.onboarding
+              ? _OnDarkMaterial(child: _storeMediaUploader(l10n))
+              : _storeMediaUploader(l10n),
         ],
       ),
     );
   }
 
-  /// The pinned action: the primary button, what happens next under it, and —
-  /// while a save is running — the step it has reached.
+  /// A section's optional fields, folded under one row.
   ///
-  /// The progress lives here rather than at the top of the form because the
-  /// owner presses the button from the bottom of a long scroll, and a progress
-  /// bar 1,100px above the press is a progress bar nobody sees.
-  Widget _buildOnboardingFooter() {
+  /// Closed, the row says what is inside ([summary]). It opens on its own
+  /// when the store already has something in it ([_moreDetailsOpen]) and
+  /// when a refused Next, Create or Save points at a field inside it
+  /// ([_revealField]). While a field inside is wrong and its errors are on
+  /// show, the row is drawn in the danger colour, so a closed group cannot
+  /// hide a problem.
+  Widget _buildMoreDetails(
+    _FormPass pass,
+    _StoreSection section, {
+    required String summary,
+    required List<Widget> children,
+  }) {
+    final l10n = pass.l10n;
+    final ink = _formInk(pass.onboarding);
+    final bool open = _moreDetailsOpen(section);
+    final bool hasError = _errorsShownFor(section) &&
+        _StoreField.values.any(
+          (field) =>
+              field.section == section &&
+              field.moreDetails &&
+              _fieldBlocks(
+                field,
+                store: pass.store,
+                validators: pass.validators,
+                category: pass.selectedCategory,
+                l10n: pass.l10n,
+              ),
+        );
+
+    final Widget header = Semantics(
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => setState(() => _moreDetailsChoice[section] = !open),
+          borderRadius: BorderRadius.circular(AgoraTokens.r11),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: <Widget>[
+                  Icon(
+                    open
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    size: AgoraTokens.icon20,
+                    color: hasError ? ink.danger : ink.muted,
+                  ),
+                  const SizedBox(width: kMerchantControlGap),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          l10n.storeSetupMoreDetails,
+                          style: ref
+                              .localizedStyle(AgoraTokens.title15)
+                              .copyWith(
+                                color: hasError ? ink.danger : ink.text,
+                              ),
+                        ),
+                        if (!open) ...<Widget>[
+                          const SizedBox(height: 2),
+                          Text(
+                            summary,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: ref
+                                .localizedStyle(AgoraTokens.footnote115)
+                                .copyWith(color: ink.muted),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: kMerchantControlGap),
+                  Text(
+                    l10n.storeSetupOptional,
+                    style: ref
+                        .localizedStyle(AgoraTokens.label115)
+                        .copyWith(color: ink.muted),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        header,
+        if (open)
+          for (final child in children) ...<Widget>[
+            const SizedBox(height: AgoraTokens.s14),
+            child,
+          ],
+      ],
+    );
+  }
+
+  /// The three sections as labelled segments (a step bar, or a jump bar
+  /// when [current] is null), or, [vertical], as the desktop index.
+  ///
+  /// Done means nothing in the section blocks a save, read live, so a mark
+  /// comes and goes as fields are filled. A segment is a bar over a label
+  /// that may take two lines and has no fixed height: at 320 each of three
+  /// gets about 88px (see the report's width arithmetic).
+  Widget _buildSectionNav({
+    required bool onboarding,
+    required ValueChanged<_StoreSection> onTap,
+    int? current,
+    bool vertical = false,
+  }) {
+    return Consumer(
+      builder: (BuildContext context, WidgetRef ref, Widget? _) {
+        final pass = _formPass(ref, onboarding: onboarding, steps: false);
+        final l10n = pass.l10n;
+        final ink = _formInk(onboarding);
+        bool isDone(_StoreSection section) => _blockingFields(
+              section: section,
+              store: pass.store,
+              validators: pass.validators,
+              category: pass.selectedCategory,
+              l10n: l10n,
+            ).isEmpty;
+        final int total = _StoreSection.values.length;
+
+        if (vertical) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              for (final section in _StoreSection.values)
+                _SectionIndexEntry(
+                  label: _sectionTitle(l10n, section),
+                  doneLabel: l10n.done,
+                  isDone: isDone(section),
+                  ink: ink,
+                  onTap: () => onTap(section),
+                ),
+            ],
+          );
+        }
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            for (final section in _StoreSection.values) ...<Widget>[
+              if (section.index > 0) const SizedBox(width: 6),
+              Expanded(
+                child: _SectionSegment(
+                  label: _sectionTitle(l10n, section),
+                  semanticLabel: <String>[
+                    if (current != null)
+                      l10n.reviewStepOf(section.index + 1, total),
+                    _sectionTitle(l10n, section),
+                    if (isDone(section)) l10n.done,
+                  ].join(', '),
+                  isDone: isDone(section),
+                  isCurrent: current == section.index,
+                  ink: ink,
+                  onTap: () => onTap(section),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  /// "3 things left", beside Create or Save once one has been refused. It
+  /// counts what `_handleProcess` and the pin would still refuse, and a tap
+  /// goes to the first of them.
+  Widget _buildThingsLeft({required bool onboarding}) {
+    return Consumer(
+      builder: (BuildContext context, WidgetRef ref, Widget? _) {
+        final pass = _formPass(ref, onboarding: onboarding, steps: false);
+        final AppLocalizations l10n = pass.l10n;
+        if (!_submitted || _isProcessing) return const SizedBox.shrink();
+        final int count = _blockingFields(
+          store: pass.store,
+          validators: pass.validators,
+          category: pass.selectedCategory,
+          l10n: l10n,
+        ).length;
+        if (count == 0) return const SizedBox.shrink();
+        final ink = _formInk(onboarding);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: kMerchantControlGap),
+          child: Semantics(
+            button: true,
+            liveRegion: true,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: _revealFirstBlocking,
+                borderRadius: BorderRadius.circular(AgoraTokens.r8),
+                child: ConstrainedBox(
+                  constraints:
+                      const BoxConstraints(minHeight: AgoraTokens.minTarget),
+                  child: Row(
+                    children: <Widget>[
+                      Icon(
+                        Icons.error_outline_rounded,
+                        size: AgoraTokens.icon17,
+                        color: ink.danger,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          l10n.storeFormThingsLeft(count, '$count'),
+                          style: ref
+                              .localizedStyle(AgoraTokens.label12)
+                              .copyWith(color: ink.danger),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// A step's footer: Back and Next (Create on the last step), with the
+  /// save's progress above them while it runs.
+  ///
+  /// Back is hidden where it would do nothing: on the first step when
+  /// [firstStepBack] is null. Next takes three fifths of the row and Back
+  /// two; see [_StepButton] for why neither label can overflow.
+  Widget _buildStepFooter({
+    required bool onboarding,
+    VoidCallback? firstStepBack,
+  }) {
+    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
+    final bool last = _step >= _StoreSection.values.length - 1;
+    final VoidCallback? back =
+        _step > 0 ? () => _goToStep(_step - 1) : firstStepBack;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         if (_isProcessing) ...<Widget>[
+          onboarding
+              ? _buildOnboardingProgress()
+              : MerchantProgressLine(
+                  progress: _uploadProgress,
+                  status: _currentStepStatus,
+                ),
+          const SizedBox(height: AgoraTokens.s14),
+        ],
+        Row(
+          children: <Widget>[
+            if (back != null) ...<Widget>[
+              Expanded(
+                flex: 2,
+                child: _StepButton(
+                  onboarding: onboarding,
+                  label: l10n.back,
+                  icon: Icons.arrow_back_rounded,
+                  isPrimary: false,
+                  onPressed: _isProcessing ? null : back,
+                ),
+              ),
+              const SizedBox(width: kMerchantControlGap),
+            ],
+            Expanded(
+              flex: 3,
+              child: _StepButton(
+                onboarding: onboarding,
+                label: last ? l10n.storeSetupSubmit : l10n.next,
+                icon: last ? null : Icons.arrow_forward_rounded,
+                iconAfterLabel: true,
+                isPrimary: true,
+                isBusy: _isProcessing,
+                onPressed: _onNext,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // ── The onboarding composition ─────────────────────────────────────────────
+
+  /// The frame is `OnboardingScaffold`: 4h's value panel beside this form above
+  /// [AgoraTokens.webBreakpoint], 2i's stacked treatment below it. It owns the
+  /// heading, the step rail and the page padding, and it scrolls [child]
+  /// against a pinned [footer] — so nothing here adds a scroll view of its own.
+  ///
+  /// Going back out of setup means unsaying "I run a store", which is a role
+  /// write rather than a pop, so it is never `Navigator.pop`: it is the
+  /// switch-back dialog the footer's "Not a business owner?" link opens.
+  ///
+  /// Phone: three steps, and the step bar at the top of the form is the only
+  /// progress drawn. The frame's rail is hidden on both paths, because "Step
+  /// 2 of 2" beside "1 of 3" would be two answers to one question. The
+  /// frame's back arrow is hidden too: Back is in the footer, and on the
+  /// first step it opens the dialog for a shopper who chose "Open a store"
+  /// (feature 15), while first run has no Back and keeps the link.
+  ///
+  /// Desktop: one page. First run keeps "Step 2 of 2" and a shopper gets the
+  /// back arrow, as before; the section index sits in the pinned footer.
+  Widget _buildOnboarding(bool steps) {
+    final bool fromShopperAccount = ref
+            .watch(authUserStateProvider)
+            .valueOrNull
+            ?.profile
+            ?.hasCustomerProfile ??
+        false;
+    final bool showRail = !steps && !fromShopperAccount;
+    return OnboardingScaffold(
+      title: ref.l((l) => l.storeSetupTitle),
+      subtitle: ref.l((l) => l.storeSetupSubtitle),
+      stepLabel: showRail ? ref.l((l) => l.step2of2) : null,
+      stepProgress: showRail ? 1 : null,
+      onBack: !steps && fromShopperAccount && !_isProcessing
+          ? () => _handleSwitchRole(context)
+          : null,
+      footer: steps
+          ? _buildOnboardingStepFooter(fromShopperAccount)
+          : _buildOnboardingFooter(),
+      // The frame caps the form column itself above the breakpoint; below it
+      // 2i's treatment is full-width at 22 pad, which at 899 would hand this
+      // 855 and draw a single-line input across all of it. The cap is correct
+      // either way — a ConstrainedBox handed less than its maximum does
+      // nothing — and it is the frame's own token, so the two cannot drift.
+      child: Align(
+        alignment: AlignmentDirectional.topStart,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AgoraTokens.onboardingFormColumnMax,
+          ),
+          child: SizedBox(
+            width: double.infinity,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (steps) ...<Widget>[
+                  _buildSectionNav(
+                    onboarding: true,
+                    current: _step,
+                    onTap: (section) => _goToStep(section.index),
+                  ),
+                  const SizedBox(height: AgoraTokens.s22),
+                ],
+                // Scoped so a keystroke rebuilds this column and not the
+                // frame: both of these are ChangeNotifiers that fire on every
+                // character.
+                Consumer(
+                  builder: (BuildContext context, WidgetRef ref, Widget? _) =>
+                      _buildFormBody(
+                    _formPass(ref, onboarding: true, steps: steps),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The phone footer: Back and Next, then the way out on the first step of
+  /// first run, or the reassurance under Create on the last step.
+  Widget _buildOnboardingStepFooter(bool fromShopperAccount) {
+    final bool last = _step >= _StoreSection.values.length - 1;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _buildStepFooter(
+          onboarding: true,
+          firstStepBack: fromShopperAccount
+              ? () => _handleSwitchRole(context)
+              : null,
+        ),
+        if (!_isProcessing && _step == 0 && !fromShopperAccount) ...<Widget>[
+          const SizedBox(height: 6),
+          _buildSwitchBackLink(),
+        ],
+        if (!_isProcessing && last) ...<Widget>[
+          const SizedBox(height: _controlGap),
+          _buildSetupFootnote(),
+        ],
+      ],
+    );
+  }
+
+  /// The desktop footer: the section index, then the primary button, what
+  /// happens next under it, and — while a save is running — the step it has
+  /// reached.
+  ///
+  /// The progress lives here rather than at the top of the form because the
+  /// owner presses the button from the bottom of a long scroll, and a progress
+  /// bar 1,100px above the press is a progress bar nobody sees. The index is
+  /// here for the same reason: the frame's 460 column has no room beside it
+  /// for a side index (a 180 index would leave the fields 256 at 1024), and
+  /// this is the one place the frame pins.
+  Widget _buildOnboardingFooter() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _buildSectionNav(onboarding: true, onTap: _jumpToSection),
+        const SizedBox(height: AgoraTokens.s14),
+        if (_isProcessing) ...<Widget>[
           _buildOnboardingProgress(),
           const SizedBox(height: AgoraTokens.s14),
         ],
+        _buildThingsLeft(onboarding: true),
         SizedBox(
           height: AgoraTokens.primaryButtonMax,
           child: ElevatedButton(
@@ -2286,39 +3283,48 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         // true of a form that is mid-flight.
         if (!_isProcessing) ...<Widget>[
           const SizedBox(height: _controlGap),
-          Text(
-            ref.l((l) => l.storeSetupFootnote),
-            textAlign: TextAlign.center,
-            style: ref
-                .localizedStyle(AgoraTokens.footnote115)
-                .copyWith(color: AgoraTokens.inkMuted),
-          ),
+          _buildSetupFootnote(),
           const SizedBox(height: 2),
-          Align(
-            alignment: Alignment.center,
-            child: TextButton(
-              onPressed: () => _handleSwitchRole(context),
-              style: TextButton.styleFrom(
-                foregroundColor: AgoraTokens.inkMuted,
-                minimumSize: const Size(0, AgoraTokens.minTarget),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AgoraTokens.s10,
-                ),
-              ),
-              child: Text(
-                ref.l((l) => l.notBusinessOwner),
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                style: ref.localizedStyle(AgoraTokens.label12).copyWith(
-                      color: AgoraTokens.inkMuted,
-                      decoration: TextDecoration.underline,
-                      decorationColor: AgoraTokens.hairlineStrong,
-                    ),
-              ),
-            ),
-          ),
+          _buildSwitchBackLink(),
         ],
       ],
+    );
+  }
+
+  Widget _buildSetupFootnote() {
+    return Text(
+      ref.l((l) => l.storeSetupFootnote),
+      textAlign: TextAlign.center,
+      style: ref
+          .localizedStyle(AgoraTokens.footnote115)
+          .copyWith(color: AgoraTokens.inkMuted),
+    );
+  }
+
+  /// "Not a business owner?": the switch-back dialog.
+  Widget _buildSwitchBackLink() {
+    return Align(
+      alignment: Alignment.center,
+      child: TextButton(
+        onPressed: () => _handleSwitchRole(context),
+        style: TextButton.styleFrom(
+          foregroundColor: AgoraTokens.inkMuted,
+          minimumSize: const Size(0, AgoraTokens.minTarget),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AgoraTokens.s10,
+          ),
+        ),
+        child: Text(
+          ref.l((l) => l.notBusinessOwner),
+          maxLines: 2,
+          textAlign: TextAlign.center,
+          style: ref.localizedStyle(AgoraTokens.label12).copyWith(
+                color: AgoraTokens.inkMuted,
+                decoration: TextDecoration.underline,
+                decorationColor: AgoraTokens.hairlineStrong,
+              ),
+        ),
+      ),
     );
   }
 
@@ -2456,389 +3462,58 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   // add-product gate and the legacy profile page (the save then creates one).
   // It is a themed page inside the app's own chrome, so it is drawn with the
   // owner form parts in `merchant_form_parts.dart` (the set the product,
-  // catalogue, post and table forms use), in the onboarding composition's
-  // sections, order and wording. Fields, validation, the location state
-  // machine, the photo picker and the save are the ones above; only the paint
-  // differs.
+  // catalogue, post and table forms use). Fields, sections, validation, the
+  // location state machine, the photo picker and the save are the ones above;
+  // only the paint and the chrome differ.
+  //
+  // With a store (editing): one page on every width, a pinned jump bar on a
+  // phone and a sticky index beside the column on a desktop. Without one
+  // (creating): the three steps on a phone, the one page with the index on a
+  // desktop, exactly as onboarding arranges them.
 
-  Widget _buildDashboardForm() {
-    final bool editing =
-        widget.storeModel != null || widget.storeInfo != null;
+  Widget _buildDashboardForm(bool steps, bool wide) {
     final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
 
     return MerchantFormFrame(
-      title: editing ? l10n.youEditStoreAction : l10n.storeSetupTitle,
+      title: _editing ? l10n.youEditStoreAction : l10n.storeSetupTitle,
       subtitle: l10n.storeSetupSubtitle,
       // The page had no way out but the system back. It is pushed from the
-      // owner storefront, Settings and both dashboards, so it pops.
+      // owner storefront, Settings and both dashboards, so it pops. On the
+      // steps it stays the way out of the page; the footer's Back is the way
+      // to the step before.
       onBack: Navigator.of(context).canPop() ? () => context.pop() : null,
-      footer: _buildDashboardFooter(l10n, editing),
+      pinnedHeader: wide
+          ? null
+          : _buildSectionNav(
+              onboarding: false,
+              current: steps ? _step : null,
+              onTap: steps
+                  ? (section) => _goToStep(section.index)
+                  : _jumpToSection,
+            ),
+      aside: wide
+          ? _buildSectionNav(
+              onboarding: false,
+              vertical: true,
+              onTap: _jumpToSection,
+            )
+          : null,
+      footer: steps
+          ? _buildStepFooter(onboarding: false)
+          : _buildDashboardFooter(l10n),
       // Scoped so a keystroke rebuilds the fields and not the frame: both of
       // these are ChangeNotifiers that fire on every character.
       child: Consumer(
-        builder: (context, ref, _) {
-          final store = ref.watch(storeNotifer);
-          final validators = ref.watch(validatorProvider);
-          final selectedCategory = ref.watch(selectedCategoryProvider);
-          return _buildDashboardFields(store, validators, selectedCategory);
-        },
-      ),
-    );
-  }
-
-  Widget _buildDashboardFields(
-    StoreManager store,
-    ValidatorProvider validators,
-    String? selectedCategory,
-  ) {
-    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
-
-    String? errorFor(bool isValid, String message) {
-      if (!_submitted || isValid) return null;
-      return message;
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        MerchantSection(
-          title: l10n.storeSetupSectionStore,
-          note: l10n.storeSetupSectionStoreNote,
-          showRule: false,
-          children: <Widget>[
-            MerchantTextField(
-              controller: _nameController,
-              focusNode: _nameFocus,
-              label: l10n.storeSetupNameLabel,
-              hint: l10n.businessNameExample,
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) => _focusNext(_descriptionFocus),
-              errorText:
-                  errorFor(validators.isNameValid, l10n.invalidBusinessName),
-              onChanged: (v) {
-                if (v.isNotEmpty) {
-                  store.changeBusinessName(
-                      v[0].toUpperCase() + v.substring(1).toLowerCase());
-                }
-                validators.validateBusinessName(v);
-              },
-            ),
-            _buildDescriptionField(onboarding: false),
-            _buildDashboardCategoryChooser(store, selectedCategory),
-            _buildDashboardPhotoPanel(),
-          ],
-        ),
-        MerchantSection(
-          title: l10n.storeSetupSectionPlace,
-          note: l10n.storeSetupSectionPlaceNote,
-          children: <Widget>[
-            MerchantTextField(
-              controller: _addressController,
-              focusNode: _addressFocus,
-              label: l10n.physicalLocation,
-              hint: l10n.addressHint,
-              maxLines: 2,
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) => _focusNext(_cityFocus),
-              errorText: errorFor(
-                validators.isAddressValid,
-                l10n.pleaseProvideFullAddress,
-              ),
-              onChanged: (v) {
-                store.cahangeBusinessAdress(v);
-                validators.validateBusinessAddress(v);
-              },
-            ),
-            MerchantTextField(
-              controller: _cityController,
-              focusNode: _cityFocus,
-              label: l10n.cityServiceArea,
-              hint: l10n.enterCity,
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) => _focusNext(_phoneFocus),
-              errorText:
-                  errorFor(validators.isCityValid, l10n.cityNameTooShort),
-              onChanged: (v) {
-                store.changeCity(v);
-                validators.validateBusinessCity(v);
-              },
-            ),
-            _buildDashboardPinPanel(store),
-          ],
-        ),
-        MerchantSection(
-          title: l10n.storeSetupSectionReach,
-          note: l10n.storeSetupSectionReachNote,
-          children: <Widget>[
-            MerchantTextField(
-              controller: _phoneController,
-              focusNode: _phoneFocus,
-              label: l10n.storeContact,
-              hint: l10n.storeSetupPhoneHint,
-              helper: l10n.storeSetupOptional,
-              keyboardType: TextInputType.phone,
-              // Digits read left to right in both languages, as in onboarding.
-              textDirection: TextDirection.ltr,
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) => _focusNext(_webFocus),
-              errorText:
-                  errorFor(validators.isPhoneValid, l10n.invalidPhoneFormat),
-              onChanged: (v) {
-                store.changeBusinessPhone(v);
-                validators.validateBusinessPhone(v);
-              },
-            ),
-            MerchantTextField(
-              controller: _webController,
-              focusNode: _webFocus,
-              label: l10n.emailWebAddress,
-              hint: l10n.storeSetupEmailHint,
-              helper: l10n.storeSetupOptional,
-              keyboardType: TextInputType.emailAddress,
-              textDirection: TextDirection.ltr,
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) => _focusNext(_hoursFocus),
-              errorText:
-                  errorFor(validators.isEmailValid, l10n.invalidEmailWebsite),
-              onChanged: (v) {
-                store.changeBusinessEmail(v);
-                validators.validateBusinessEmail(v);
-              },
-            ),
-            _buildHoursField(
-              onboarding: false,
-              store: store,
-              validators: validators,
-              errorText: errorFor(
-                validators.isHoursValid,
-                l10n.workingHoursFormatIncorrect,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  /// The onboarding chooser in the page's palette: the same two groups, the
-  /// same stored English token, the label through `localizedCategoryTitle`.
-  /// It replaces the dropdown this page used to draw.
-  Widget _buildDashboardCategoryChooser(
-    StoreManager store,
-    String? selectedCategory,
-  ) {
-    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
-    final colorScheme = Theme.of(context).colorScheme;
-    final selected = selectedCategory?.trim() ?? '';
-    final groups = _categoryGroups(selected);
-    final missing = _submitted && selected.isEmpty;
-
-    Widget group(String label, List<String> tokens) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Text(
-            ref.eyebrow(label),
-            style: ref
-                .localizedStyle(AgoraTokens.eyebrow10)
-                .copyWith(color: colorScheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: kMerchantControlGap),
-          Wrap(
-            spacing: AgoraTokens.s10,
-            runSpacing: AgoraTokens.s10,
-            children: <Widget>[
-              for (final token in tokens)
-                MerchantChoiceChip(
-                  label: localizedCategoryTitle(l10n, token),
-                  isSelected: token == selected,
-                  onTap: () => _chooseCategory(store, token),
-                ),
-            ],
-          ),
-        ],
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        MerchantFieldHeading(
-          label: l10n.storeSetupCategoryLabel,
-          marker: selected.isEmpty ? l10n.storeSetupRequired : null,
-          isMissing: missing,
-        ),
-        const SizedBox(height: 6),
-        MerchantNote(text: l10n.storeSetupCategoryNote),
-        const SizedBox(height: AgoraTokens.s14),
-        group(l10n.storeSetupCategoryDelivered, groups.delivered),
-        const SizedBox(height: AgoraTokens.s16),
-        group(l10n.storeSetupCategoryInStore, groups.inStore),
-        if (missing) ...<Widget>[
-          const SizedBox(height: kMerchantControlGap),
-          MerchantNote(
-            text: l10n.storeSetupCategoryMissing,
-            color: colorScheme.error,
-          ),
-        ],
-      ],
-    );
-  }
-
-  /// The onboarding pin panel in the page's palette. Same states, sentences
-  /// and actions (`_pinBody`, `_pinActionLabel`), same location state machine.
-  Widget _buildDashboardPinPanel(StoreManager store) {
-    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
-    final colorScheme = Theme.of(context).colorScheme;
-    final hasPin = store.hasValidCoordinates;
-    final isError = _locationNeedsManualRetry;
-    final Color accent = AgoraTokens.accentOn(context);
-    final Color tint = isError
-        ? colorScheme.error
-        : hasPin
-            ? accent
-            : colorScheme.onSurfaceVariant;
-
-    return MerchantPanel(
-      borderColor: isError
-          ? colorScheme.error
-          : hasPin
-              ? AgoraTokens.accent
-              : null,
-      borderWidth: isError || hasPin ? AgoraTokens.focusRingWidth : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              if (_isResolvingLocation)
-                SizedBox(
-                  width: AgoraTokens.icon19,
-                  height: AgoraTokens.icon19,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(accent),
-                  ),
-                )
-              else
-                Icon(_locationIcon, size: AgoraTokens.icon20, color: tint),
-              const SizedBox(width: kMerchantControlGap),
-              Expanded(
-                child: Text(
-                  l10n.storeLocation,
-                  style: ref
-                      .localizedStyle(AgoraTokens.title15)
-                      .copyWith(color: colorScheme.onSurface),
-                ),
-              ),
-              if (!hasPin)
-                Text(
-                  l10n.storeSetupRequired,
-                  style: ref.localizedStyle(AgoraTokens.label115).copyWith(
-                        color: isError
-                            ? colorScheme.error
-                            : colorScheme.onSurfaceVariant,
-                      ),
-                ),
-            ],
-          ),
-          const SizedBox(height: kMerchantControlGap),
-          Text(
-            _pinBody(l10n, hasPin),
-            style: ref.localizedStyle(AgoraTokens.body135).copyWith(
-                  color:
-                      isError ? colorScheme.error : colorScheme.onSurfaceVariant,
-                ),
-          ),
-          if (hasPin) ...<Widget>[
-            const SizedBox(height: 6),
-            Text(
-              _formatCoordinates(store),
-              style: AgoraTokens.numerals(AgoraTokens.label125)
-                  .copyWith(color: colorScheme.onSurfaceVariant),
-              textDirection: TextDirection.ltr,
-            ),
-          ],
-          const SizedBox(height: AgoraTokens.s14),
-          Wrap(
-            spacing: kMerchantControlGap,
-            runSpacing: kMerchantControlGap,
-            children: <Widget>[
-              MerchantPanelAction(
-                label: _pinActionLabel(l10n, hasPin),
-                icon: hasPin
-                    ? Icons.refresh_rounded
-                    : Icons.my_location_rounded,
-                isPrimary: true,
-                onPressed: _isResolvingLocation
-                    ? null
-                    : () => _ensureLocationReady(store, explicitRetry: true),
-              ),
-              if (_locationUiState == _LocationUiState.permissionDeniedForever)
-                MerchantPanelAction(
-                  label: l10n.storeSetupPinOpenSettings,
-                  icon: Icons.settings_rounded,
-                  onPressed: _openLocationSettings,
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// The onboarding photo panel in the page's palette, around the same
-  /// [MediaUploader] (`_storeMediaUploader`), which follows the theme here.
-  Widget _buildDashboardPhotoPanel() {
-    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
-    final colorScheme = Theme.of(context).colorScheme;
-    final missing = _submitted && !_hasMediaSelected;
-    final hasStoredPhoto = (_finalMediaUrl ?? '').isNotEmpty;
-
-    return MerchantPanel(
-      borderColor: missing
-          ? colorScheme.error
-          : _hasMediaSelected
-              ? AgoraTokens.accent
-              : null,
-      borderWidth:
-          missing || _hasMediaSelected ? AgoraTokens.focusRingWidth : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          MerchantPanelHeader(
-            icon: _hasMediaSelected
-                ? Icons.check_circle_rounded
-                : Icons.add_photo_alternate_outlined,
-            title: l10n.storefrontBanner,
-            tint: _hasMediaSelected
-                ? AgoraTokens.accentOn(context)
-                : missing
-                    ? colorScheme.error
-                    : colorScheme.onSurfaceVariant,
-            marker: _hasMediaSelected ? null : l10n.storeSetupRequired,
-            markerIsMissing: missing,
-          ),
-          const SizedBox(height: kMerchantControlGap),
-          MerchantNote(text: l10n.storeSetupPhotoNote),
-          if (hasStoredPhoto && _cachedMediaPath == null) ...<Widget>[
-            const SizedBox(height: 6),
-            MerchantNote(text: l10n.storeSetupPhotoOnFile),
-          ],
-          _storeMediaUploader(l10n),
-        ],
+        builder: (BuildContext context, WidgetRef ref, Widget? _) =>
+            _buildFormBody(_formPass(ref, onboarding: false, steps: steps)),
       ),
     );
   }
 
   /// The pinned action, with the save's progress above it while it runs, as
-  /// the product form's footer has it.
-  Widget _buildDashboardFooter(AppLocalizations l10n, bool editing) {
+  /// the product form's footer has it, and what is left once a save was
+  /// refused.
+  Widget _buildDashboardFooter(AppLocalizations l10n) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2850,8 +3525,9 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           ),
           const SizedBox(height: AgoraTokens.s14),
         ],
+        _buildThingsLeft(onboarding: false),
         MerchantPrimaryButton(
-          label: editing ? l10n.storeEditSave : l10n.storeSetupSubmit,
+          label: _editing ? l10n.storeEditSave : l10n.storeSetupSubmit,
           isBusy: _isProcessing,
           onPressed: _handleProcess,
         ),
@@ -3050,46 +3726,6 @@ class _StoreSetupField extends ConsumerWidget {
         focusedErrorBorder:
             borderOf(AgoraTokens.inkDanger, AgoraTokens.focusRingWidth),
       ),
-    );
-  }
-}
-
-/// The name of a control that is not a text field, and whether it is required.
-/// The field treatment carries its own label; a chooser has to be given one.
-class _FieldHeading extends ConsumerWidget {
-  const _FieldHeading({
-    required this.label,
-    required this.marker,
-    required this.isMissing,
-  });
-
-  final String label;
-  final String? marker;
-  final bool isMissing;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final note = marker;
-
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: Text(
-            label,
-            style: ref
-                .localizedStyle(AgoraTokens.title15)
-                .copyWith(color: AgoraTokens.ink),
-          ),
-        ),
-        if (note != null)
-          Text(
-            note,
-            style: ref.localizedStyle(AgoraTokens.label115).copyWith(
-                  color:
-                      isMissing ? AgoraTokens.inkDanger : AgoraTokens.inkMuted,
-            ),
-          ),
-      ],
     );
   }
 }
@@ -3340,6 +3976,280 @@ class _HoursTimeButton extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// One segment of the step bar or the jump bar: a state glyph and a bar over
+/// the section's name.
+///
+/// No fixed height: the label may take two lines, then ellipsizes, and the
+/// bar is an `Expanded` beside a 13px glyph, so a segment is whatever width
+/// its `Expanded` gets. At 320 that is (276 − 2 × 6) ÷ 3 = 88 in onboarding
+/// and (284 − 12) ÷ 3 ≈ 90 on the page. Done is a tick, the current step a
+/// filled ring, the rest an empty ring; done and current light the bar.
+class _SectionSegment extends ConsumerWidget {
+  const _SectionSegment({
+    required this.label,
+    required this.semanticLabel,
+    required this.isDone,
+    required this.isCurrent,
+    required this.ink,
+    required this.onTap,
+  });
+
+  final String label;
+
+  /// "Step 2 of 3, Where you are, Done": the segment's whole announcement.
+  final String semanticLabel;
+
+  final bool isDone;
+  final bool isCurrent;
+  final _FormInk ink;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool lit = isDone || isCurrent;
+    final IconData glyph = isCurrent
+        ? Icons.radio_button_checked
+        : isDone
+            ? Icons.check_circle_rounded
+            : Icons.radio_button_unchecked;
+
+    return Semantics(
+      button: true,
+      selected: isCurrent,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AgoraTokens.r8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Icon(
+                        glyph,
+                        size: AgoraTokens.icon13,
+                        color: lit ? ink.accent : ink.muted,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Container(
+                          height: AgoraTokens.bar4,
+                          decoration: BoxDecoration(
+                            color: lit ? ink.accent : ink.hairline,
+                            borderRadius:
+                                BorderRadius.circular(AgoraTokens.r3),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: ref.localizedStyle(AgoraTokens.label115).copyWith(
+                          color: isCurrent ? ink.text : ink.muted,
+                          fontWeight: isCurrent ? FontWeight.w700 : null,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One line of the desktop section index: done or not, and the section's
+/// name, which wraps within the index's 200.
+class _SectionIndexEntry extends ConsumerWidget {
+  const _SectionIndexEntry({
+    required this.label,
+    required this.doneLabel,
+    required this.isDone,
+    required this.ink,
+    required this.onTap,
+  });
+
+  final String label;
+  final String doneLabel;
+  final bool isDone;
+  final _FormInk ink;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Semantics(
+      button: true,
+      label: isDone ? '$label, $doneLabel' : label,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AgoraTokens.r8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AgoraTokens.minTarget),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+              child: Row(
+                children: <Widget>[
+                  Icon(
+                    isDone
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked,
+                    size: AgoraTokens.icon17,
+                    color: isDone ? ink.accent : ink.muted,
+                  ),
+                  const SizedBox(width: kMerchantControlGap),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: ref
+                          .localizedStyle(AgoraTokens.label13)
+                          .copyWith(color: ink.text),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Back or Next in a step footer, at [AgoraTokens.primaryButtonMax], in
+/// either palette.
+///
+/// The label sits in a `FittedBox` that only scales down, so it can shrink
+/// and never overflow or ellipsize. At 320 in onboarding the row is 276:
+/// Back gets (276 − 10) × 2/5 ≈ 106 and Next ≈ 160, less 2 × 10 padding,
+/// so 86 and 140 of measure. At a 1.6 text scale in Arabic (title15 less
+/// 2px, so about 21px): "رجوع" and its 17px arrow need about 65, "التالي"
+/// about 80, "إنشاء متجري" about 115, so all fit unscaled. "Create my store"
+/// at 24px is about 175 and scales to about 0.8. Estimates from glyph
+/// widths, not a render.
+class _StepButton extends ConsumerWidget {
+  const _StepButton({
+    required this.onboarding,
+    required this.label,
+    required this.isPrimary,
+    required this.onPressed,
+    this.icon,
+    this.iconAfterLabel = false,
+    this.isBusy = false,
+  });
+
+  final bool onboarding;
+  final String label;
+  final bool isPrimary;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+
+  /// Next's arrow follows its label; Back's leads it. Both arrows declare
+  /// `matchTextDirection`, so they point the right way in Arabic.
+  final bool iconAfterLabel;
+
+  final bool isBusy;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final Color disabledBackground = onboarding
+        ? AgoraTokens.hairlineStrong
+        : colorScheme.surfaceContainerHighest;
+    final Color disabledForeground =
+        onboarding ? AgoraTokens.inkMuted : colorScheme.onSurfaceVariant;
+    final RoundedRectangleBorder shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AgoraTokens.r14),
+    );
+    const EdgeInsets padding =
+        EdgeInsets.symmetric(horizontal: AgoraTokens.s10);
+    final IconData? glyph = icon;
+
+    final Widget content = isBusy
+        ? SizedBox(
+            width: AgoraTokens.icon19,
+            height: AgoraTokens.icon19,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              valueColor: AlwaysStoppedAnimation<Color>(disabledForeground),
+            ),
+          )
+        : FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (glyph != null && !iconAfterLabel) ...<Widget>[
+                  Icon(glyph, size: AgoraTokens.icon17),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: ref.localizedStyle(AgoraTokens.title15),
+                ),
+                if (glyph != null && iconAfterLabel) ...<Widget>[
+                  const SizedBox(width: 6),
+                  Icon(glyph, size: AgoraTokens.icon17),
+                ],
+              ],
+            ),
+          );
+
+    return SizedBox(
+      height: AgoraTokens.primaryButtonMax,
+      child: isPrimary
+          ? ElevatedButton(
+              onPressed: isBusy ? null : onPressed,
+              style: ElevatedButton.styleFrom(
+                // Navy on accent, never white: white on #4FB8F0 is 2.22:1.
+                backgroundColor: AgoraTokens.accent,
+                foregroundColor: AgoraTokens.onAccent,
+                disabledBackgroundColor: disabledBackground,
+                disabledForegroundColor: disabledForeground,
+                elevation: 0,
+                padding: padding,
+                shape: shape,
+              ),
+              child: content,
+            )
+          : OutlinedButton(
+              onPressed: onPressed,
+              style: OutlinedButton.styleFrom(
+                foregroundColor:
+                    onboarding ? AgoraTokens.ink : colorScheme.onSurface,
+                disabledForegroundColor: disabledForeground,
+                padding: padding,
+                shape: shape,
+                side: BorderSide(
+                  color: onboarding
+                      ? AgoraTokens.hairlineStrong
+                      : AgoraTokens.hairlineOn(context),
+                ),
+              ),
+              child: content,
+            ),
     );
   }
 }
