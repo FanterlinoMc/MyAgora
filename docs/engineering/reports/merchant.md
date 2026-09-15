@@ -370,3 +370,37 @@ Append-only. Newest entry at the bottom.
   - The glyph widths above are estimates.
   - Whether `GlobalKey` reparenting on a live resize across 900 px keeps `MediaUploader`'s state is unverified.
   - The save path has not been run signed in; its code is unchanged apart from the reveal calls.
+
+## 2026-09-15 — Product photos upload under the store's folder
+- **Built:** none
+- **Fixed:** Product photos were uploaded at the root of the `product-images` bucket as `<ms>_<name>`. Neither form passed `objectPath`, so the uploader used the bare file name. As a result only the uploader could replace a photo, and the storage rules could not tie a file to a store (STATUS §3; backend's 2026-09-17 upload-paths table). Both forms now upload to `objectPath: '<storeId>/<uuid>_<fileName>'` with `upsert` left off (the default), a new `Uuid().v4()` on every upload, and any `/` in the picked name replaced by `_`, so the store id is always the first folder. Where the store id comes from:
+  - **Add product** (`lib/Widgets/Froms/product.dart` `_handleSubmit`): the store is already resolved before the upload (`getStore(user.uid)`, `storeData = stores.first`, `storeId = storeData.id`), and the product row is created with that same `storeId`. Nothing had to move.
+  - **Edit product** (`lib/Widgets/Froms/edit_product_fileds.dart` `_handleSave`): `widget.product.storeId`, the row's own `store_id` (a required field on `ProductModel`), which `copyWith` keeps and `updateProduct` writes back. If it is blank, the save throws inside the existing upload `try`, so the owner sees `productMediaUploadFailed` and nothing is written. Added `import 'package:uuid/uuid.dart'`.
+  - **MediaUploader:** no change was needed. `MediaUploaderHelper.uploadToSupabaseStorage` already takes `String? objectPath` and `bool upsert = false` and uploads to `_sanitizeFileName(objectPath ?? fileName)`, which keeps `/` (`lib/helpers/media_uploader.dart`). `add_business_from.dart` already uses it. So there is **no diff for platform**.
+  - **Readers:** unchanged. The row stores the public URL the uploader returns, and old root-level URLs keep resolving.
+- **Planned:**
+  - **Orphaned photos on retry.** Because every upload gets a new name, a save that fails after its upload leaves that object in the bucket when the owner retries. The old fixed name would have hit a 409 instead. `post_from.dart` avoids this by reusing the uploaded URL for the same selection (`_uploadedMediaUrl` / `_uploadedForPath`), and the same guard could go in both product forms.
+  - **Replaced photos.** The previous photo is never deleted when it is replaced, before or after this change.
+- **Needs from the lead:** Tell backend that the store-folder path is live in code as of this change, so the bucket-root leg of `product_images_insert_store_owner` (block 5 of `20260917_scope_store_folders.sql`) can be dropped after this ships. Photos uploaded before the change stay readable after the drop; only new root uploads are refused. No strings.
+- **Needs from other teams:**
+  - **backend** -> `supabase/migrations/20260917_scope_store_folders.sql` -> once this ships, remove the root leg (`strpos(name, '/') = 0 AND EXISTS (...)`), or remove it before the migration is applied if the release goes first. Also update the upload-paths table in the header comment.
+  - **platform** -> none. `objectPath` already exists.
+- **Needs from the CTO:** none. The migration is still waiting, as already listed.
+- **Files touched:** `lib/Widgets/Froms/product.dart`, `lib/Widgets/Froms/edit_product_fileds.dart`, `docs/engineering/teams/merchant.md` (Save paths 1.3 and 2.3, the Data row for `product-images`, a new Rules and traps entry, the stamp), `docs/engineering/reports/merchant.md`. Deleted: none. Rule 11: the map lists no dead files in this area. `ui/store/products/product_view.dart` is pending a CTO decision and is not ours to delete yet.
+- **Verified:** `bash tool/team_verify.sh --team merchant lib/Widgets/Froms/product.dart lib/Widgets/Froms/edit_product_fileds.dart`:
+  - `ok    every file is merchant's`
+  - `ok    2 Dart file(s) parse`
+  - `ok    invisible characters: 2/2 files add none`
+  - `ok    strings: 111 uses checked against 1605 AppLocalizations members, 0 missing`
+  - `ok    l10n: app_localizations.dart unchanged from HEAD`
+  - `ok    468  total` (owners)
+  - `PASS`
+  - **Works before and after the migration (reasoned from the SQL):**
+    - **Before it is applied:** the INSERT policy "Authenticated Upload" (init_schema) allows any path in any bucket, so `<storeId>/...` is accepted.
+    - **After:** `product_images_insert_store_owner`'s first leg requires `(storage.foldername(name))[1]` to be the id of a store with `owner_id = auth.uid()`. The first folder is the id of the store the product is saved against, which `products_write_owner` already requires the caller to own.
+    - **No overwrite:** a fresh uuid means no upload hits an existing object, so the uploader-only UPDATE rule (`product_review_images_update_uploader`) is never involved.
+    - **The id is safe in a path:** a store id is a UUID (`[0-9a-f-]`), which `_sanitizeFileName` leaves unchanged.
+- **Not verified:**
+  - `flutter analyze` has not run. The two new `const Uuid().v4()` uses and the `StateError` are unchecked for types.
+  - No signed-in upload was made, before or after the migration.
+  - A product whose `store_id` points to a store the editor does not own would now fail at the upload step instead of at the row update. Either way it is refused; this was reasoned, not tested.

@@ -59,6 +59,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:myagoraz/Models/product.dart';
 import 'package:myagoraz/helpers/media_uploader.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../helpers/app_logger.dart';
 import '../../helpers/localization_helper.dart';
@@ -1429,9 +1430,21 @@ class _ProductEditorState extends ConsumerState<_ProductEditor> {
       // Upload new media if selected
       if (_cachedMediaPath != null && _cachedFileName != null) {
         try {
+          // Under the store this product is saved against (its own
+          // `store_id`, which `copyWith` below keeps), as
+          // `<storeId>/<uuid>_<fileName>`: the storage rules tie the file to
+          // that store (20260917_scope_store_folders.sql). A new name on every
+          // upload, never upserted: only the original uploader may replace
+          // an object.
+          final storeId = widget.product.storeId.trim();
+          if (storeId.isEmpty) {
+            throw StateError('Product ${widget.product.id} has no store id');
+          }
+          final safeName = _cachedFileName!.replaceAll('/', '_');
           photoUrl = await MediaUploaderHelper.uploadToSupabaseStorage(
             localPath: _cachedMediaPath!,
             fileName: _cachedFileName!,
+            objectPath: '$storeId/${const Uuid().v4()}_$safeName',
             bucketName: 'product-images',
             onProgress: (progress) {
               if (mounted) {

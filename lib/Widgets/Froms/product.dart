@@ -770,9 +770,15 @@ class _ProductState extends ConsumerState<AddProduct> {
 
     String? photoUrl;
     if (_cachedMediaPath != null && _cachedFileName != null) {
+      // Under the owning store's folder, `<storeId>/<uuid>_<fileName>`, so the
+      // storage rules can tie the file to the store
+      // (20260917_scope_store_folders.sql). A new name on every upload, never
+      // upserted: only the original uploader may replace an object.
+      final safeName = _cachedFileName!.replaceAll('/', '_');
       photoUrl = await MediaUploaderHelper.uploadToSupabaseStorage(
         localPath: _cachedMediaPath!,
         fileName: _cachedFileName!,
+        objectPath: '$storeId/${const Uuid().v4()}_$safeName',
         bucketName: 'product-images',
         onProgress: (p) => setState(() => _uploadProgress = p / 100),
       );
