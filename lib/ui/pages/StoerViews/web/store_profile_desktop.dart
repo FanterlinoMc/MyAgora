@@ -49,7 +49,7 @@ import '../../../../helpers/localization_helper.dart';
 import '../../../../helpers/streams_providers.dart';
 import '../../explore/components/storefront.dart';
 import '../components/store_products_grid.dart'
-    show storeProfileProductsProvider;
+    show storeCatalogueCategories, storeProfileProductsProvider;
 import '../components/store_profile_data.dart';
 import 'store_profile_desktop_card.dart';
 import 'store_profile_desktop_catalogue.dart';

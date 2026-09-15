@@ -1,9 +1,16 @@
 // The store's products — spec 2b: "Product grid 2-col gap 12 · media 122 h r14".
 //
-// This replaces the nested per-type TabBar the profile used to carry. A store
-// profile is a shopfront, not a filing cabinet: the shopper wants to see what
-// is for sale, and a second row of tabs above the goods buys nothing on a
-// 424-wide frame.
+// This replaces the nested per-type TabBar the profile used to carry, which
+// split the goods by fulfilment type. What a shopper filters by is what the
+// goods are, so the only row above the grid is the store's own product
+// categories (`StoreCategoryTabs`), and only when there are two to choose
+// between.
+//
+// The category derivation and the selected category live here, below both
+// compositions, so 2b's tabs and 4b's category menu read one list and one
+// selection and can never disagree.
+
+import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +25,8 @@ import '../../../../helpers/remote_image_decode.dart';
 import '../../../../helpers/router.dart' show productLocation;
 import '../../../../helpers/streams_providers.dart';
 import '../../../../l10n/app_localizations.dart';
+import '../../../store/products/components/product_detail_data.dart'
+    show productCategoryLabel;
 import 'store_profile_data.dart';
 
 /// Active products for [storeId], newest listing order as the repository
@@ -34,15 +43,85 @@ final storeProfileProductsProvider = Provider.autoDispose
           products.where((product) => product.isActive).toList(growable: false));
 });
 
-/// The products half of the profile.
+/// The selected product category on a store's page, lower-cased; null is All.
+///
+/// Keyed by store: two profiles on the navigation stack must not share a
+/// filter. Read by both compositions (2b's category tabs, 4b's category menu),
+/// so a window crossing the 900 breakpoint keeps the shopper's choice.
+final storeCatalogueCategoryProvider =
+    StateProvider.autoDispose.family<String?, String>((ref, storeId) => null);
+
+/// The customer-facing categories the store's products carry, in first-seen
+/// order, de-duplicated case-insensitively. Each is the product's stored
+/// category as `productCategoryLabel` normalises it; display it through
+/// `localizedCategoryTitle`, compare it lower-cased. Products with no category
+/// contribute nothing, so they appear only under All.
+List<String> storeCatalogueCategories(List<ProductModel> products) {
+  final seen = <String>{};
+  final labels = <String>[];
+  for (final product in products) {
+    final label = productCategoryLabel(product);
+    if (label.isEmpty) continue;
+    if (seen.add(label.toLowerCase())) labels.add(label);
+  }
+  return labels;
+}
+
+/// [selected] if it still names one of [categories], otherwise null (All).
+///
+/// A category the store has since edited away reads as All rather than as an
+/// empty grid under a tab that no longer exists.
+String? storeCatalogueActiveCategory(
+  List<String> categories,
+  String? selected,
+) {
+  if (selected == null || selected.isEmpty) return null;
+  for (final category in categories) {
+    if (category.toLowerCase() == selected) return selected;
+  }
+  return null;
+}
+
+/// The products under [category] (a lower-cased key, null for All), in the
+/// order given. Never sorts, and returns [products] itself for All, so a
+/// caller that sorts must copy first.
+List<ProductModel> storeCatalogueFiltered(
+  List<ProductModel> products, {
+  required String? category,
+}) {
+  final active = storeCatalogueActiveCategory(
+    storeCatalogueCategories(products),
+    category,
+  );
+  if (active == null) return products;
+  return products
+      .where((product) => productCategoryLabel(product).toLowerCase() == active)
+      .toList(growable: false);
+}
+
+/// The products half of the profile, filtered to the selected category.
 class StoreProductsSliver extends ConsumerWidget {
   final String storeId;
 
-  const StoreProductsSliver({super.key, required this.storeId});
+  /// The least scroll extent the grid takes, its padding included.
+  ///
+  /// Zero by default. The profile passes the viewport less its pinned header
+  /// while the category tabs show, so a short category still leaves the page
+  /// long enough for the header to stay pinned: without it, choosing a
+  /// category with two products from deep in the grid clamps the scroll back
+  /// up to the store's identity. The extra room is added as bottom padding.
+  final double minExtent;
+
+  const StoreProductsSliver({
+    super.key,
+    required this.storeId,
+    this.minExtent = 0,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final productsAsync = ref.watch(storeProfileProductsProvider(storeId));
+    final category = ref.watch(storeCatalogueCategoryProvider(storeId));
 
     return productsAsync.when(
       // A bare adapter would leave the section bar hanging over blank space;
@@ -77,12 +156,22 @@ class StoreProductsSliver extends ConsumerWidget {
           );
         }
 
+        // Never empty: the categories come from these products, and a key
+        // that no longer matches reads as All.
+        final visible = storeCatalogueFiltered(products, category: category);
+        final tileExtent = _tileExtent(context, ref);
+        final rows = (visible.length / AgoraTokens.mobileGridColumns).ceil();
+        final gridExtent = AgoraTokens.s14 +
+            tileExtent * rows +
+            AgoraTokens.mobileGridGap * math.max(0, rows - 1);
+        final bottom = math.max(AgoraTokens.s26, minExtent - gridExtent);
+
         return SliverPadding(
-          padding: const EdgeInsetsDirectional.fromSTEB(
+          padding: EdgeInsetsDirectional.fromSTEB(
             AgoraTokens.mobilePageInset,
             AgoraTokens.s14,
             AgoraTokens.mobilePageInset,
-            AgoraTokens.s26,
+            bottom,
           ),
           sliver: SliverGrid(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -93,11 +182,11 @@ class StoreProductsSliver extends ConsumerWidget {
               // the two text lines under it move, so tying the whole tile to
               // the column width would resize the photograph every time the
               // frame changed.
-              mainAxisExtent: _tileExtent(context, ref),
+              mainAxisExtent: tileExtent,
             ),
             delegate: SliverChildBuilderDelegate(
-              (context, index) => _ProductTile(product: products[index]),
-              childCount: products.length,
+              (context, index) => _ProductTile(product: visible[index]),
+              childCount: visible.length,
             ),
           ),
         );

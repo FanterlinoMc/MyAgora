@@ -15,6 +15,9 @@
 //   not a zero. The cover spends the store's one photograph, so the logo tile
 //   is a monogram rather than the same image printed twice.
 
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -168,51 +171,93 @@ class _StoreProfile extends ConsumerWidget {
     final postsKey = (storeId: store.id, ownerId: store.ownerId);
     final posts = ref.watch(getStorePostsFamily(postsKey));
 
-    return RefreshIndicator(
-      onRefresh: () async {
-        final refreshStore = onRefreshStore;
-        if (refreshStore != null) {
-          refreshStore();
-        } else {
-          ref.invalidate(resolvedProfileStoreProvider);
-        }
-        ref.invalidate(getStorePostsFamily(postsKey));
-        ref.invalidate(
-          getProductsFamily((storeId: store.id, productType: '')),
+    // The category tabs draw exactly when the grid under them draws its data:
+    // `.when` with the grid's own defaults, so a loading or failed fetch gets
+    // no tab row. Fewer than two categories is a row that filters nothing.
+    final categories = section == StoreProfileSection.products
+        ? products.when(
+            data: storeCatalogueCategories,
+            loading: () => const <String>[],
+            error: (_, __) => const <String>[],
+          )
+        : const <String>[];
+    final showCategories = categories.length >= 2;
+    final barHeight = _sectionBarHeight(context);
+    final bandHeight =
+        showCategories ? StoreCategoryTabs.bandHeight(context, ref) : 0.0;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // With the tabs showing, the grid is at least the viewport less the
+        // pinned header, so changing category never drags the header off
+        // the top (see `StoreProductsSliver.minExtent`).
+        final gridMinExtent = showCategories && constraints.hasBoundedHeight
+            ? math.max(
+                0.0,
+                constraints.maxHeight - barHeight - bandHeight - bottomInset,
+              )
+            : 0.0;
+
+        return RefreshIndicator(
+          onRefresh: () async {
+            final refreshStore = onRefreshStore;
+            if (refreshStore != null) {
+              refreshStore();
+            } else {
+              ref.invalidate(resolvedProfileStoreProvider);
+            }
+            ref.invalidate(getStorePostsFamily(postsKey));
+            ref.invalidate(
+              getProductsFamily((storeId: store.id, productType: '')),
+            );
+          },
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: <Widget>[
+              SliverToBoxAdapter(
+                child: StoreProfileCover(
+                  store: store,
+                  showBackButton: showBackButton,
+                ),
+              ),
+              SliverToBoxAdapter(child: StoreIdentityRow(store: store)),
+              const SliverToBoxAdapter(
+                child: SizedBox(height: AgoraTokens.s16),
+              ),
+              SliverToBoxAdapter(child: StoreStatTiles(store: store)),
+              const SliverToBoxAdapter(
+                child: SizedBox(height: AgoraTokens.s14),
+              ),
+              SliverToBoxAdapter(child: StoreActionPills(store: store)),
+              const SliverToBoxAdapter(
+                child: SizedBox(height: AgoraTokens.s16),
+              ),
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: _SectionBarDelegate(
+                  storeId: store.id,
+                  barHeight: barHeight,
+                  bandHeight: bandHeight,
+                  categories: showCategories ? categories : const <String>[],
+                  productCount: products.valueOrNull?.length,
+                  postCount: posts.valueOrNull?.length,
+                ),
+              ),
+              if (section == StoreProfileSection.products)
+                StoreProductsSliver(
+                  storeId: store.id,
+                  minExtent: gridMinExtent,
+                )
+              else
+                ProfileFeedSliver(store: store),
+              SliverToBoxAdapter(
+                child: SizedBox(height: bottomInset),
+              ),
+            ],
+          ),
         );
       },
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: <Widget>[
-          SliverToBoxAdapter(
-            child: StoreProfileCover(
-              store: store,
-              showBackButton: showBackButton,
-            ),
-          ),
-          SliverToBoxAdapter(child: StoreIdentityRow(store: store)),
-          const SliverToBoxAdapter(child: SizedBox(height: AgoraTokens.s16)),
-          SliverToBoxAdapter(child: StoreStatTiles(store: store)),
-          const SliverToBoxAdapter(child: SizedBox(height: AgoraTokens.s14)),
-          SliverToBoxAdapter(child: StoreActionPills(store: store)),
-          const SliverToBoxAdapter(child: SizedBox(height: AgoraTokens.s16)),
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: _SectionBarDelegate(
-              height: _sectionBarHeight(context),
-              productCount: products.valueOrNull?.length,
-              postCount: posts.valueOrNull?.length,
-            ),
-          ),
-          if (section == StoreProfileSection.products)
-            StoreProductsSliver(storeId: store.id)
-          else
-            ProfileFeedSliver(store: store),
-          SliverToBoxAdapter(
-            child: SizedBox(height: MediaQuery.paddingOf(context).bottom),
-          ),
-        ],
-      ),
     );
   }
 
@@ -230,22 +275,33 @@ class _StoreProfile extends ConsumerWidget {
   }
 }
 
+/// The pinned header: the section bar, and under it the category tabs when
+/// [bandHeight] is above zero. Both heights are stated by the page, which
+/// draws the tabs under the same condition it sizes them.
 class _SectionBarDelegate extends SliverPersistentHeaderDelegate {
-  final double height;
+  final String storeId;
+  final double barHeight;
+
+  /// Zero when the category tabs are not drawn.
+  final double bandHeight;
+  final List<String> categories;
   final int? productCount;
   final int? postCount;
 
   const _SectionBarDelegate({
-    required this.height,
+    required this.storeId,
+    required this.barHeight,
+    required this.bandHeight,
+    required this.categories,
     required this.productCount,
     required this.postCount,
   });
 
   @override
-  double get minExtent => height;
+  double get minExtent => barHeight + bandHeight;
 
   @override
-  double get maxExtent => height;
+  double get maxExtent => barHeight + bandHeight;
 
   @override
   Widget build(
@@ -253,15 +309,30 @@ class _SectionBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return StoreProfileSectionBar(
+    final bar = StoreProfileSectionBar(
       productCount: productCount,
       postCount: postCount,
+    );
+    if (bandHeight <= 0) return bar;
+
+    return Column(
+      children: <Widget>[
+        SizedBox(height: barHeight, child: bar),
+        SizedBox(
+          height: bandHeight,
+          child: StoreCategoryTabs(storeId: storeId, categories: categories),
+        ),
+      ],
     );
   }
 
   @override
   bool shouldRebuild(_SectionBarDelegate oldDelegate) {
-    return oldDelegate.height != height ||
+    // The selected category is not compared: the tabs watch it themselves.
+    return oldDelegate.storeId != storeId ||
+        oldDelegate.barHeight != barHeight ||
+        oldDelegate.bandHeight != bandHeight ||
+        !listEquals(oldDelegate.categories, categories) ||
         oldDelegate.productCount != productCount ||
         oldDelegate.postCount != postCount;
   }

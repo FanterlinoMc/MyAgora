@@ -32,9 +32,13 @@ import '../../../../helpers/streams_providers.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../categroise/views/enhanced_feed.dart';
 import '../../../store/products/components/product_detail_data.dart'
-    show productCategoryLabel, productEffectiveStock, productIsLowStock;
+    show productEffectiveStock, productIsLowStock;
+import '../../explore/category_theme.dart' show localizedCategoryTitle;
 import '../components/store_products_grid.dart'
-    show storeProfileProductsProvider;
+    show
+        storeCatalogueCategoryProvider,
+        storeCatalogueFiltered,
+        storeProfileProductsProvider;
 import '../components/store_profile_data.dart';
 
 /// Which part of the catalogue is showing on desktop.
@@ -54,42 +58,24 @@ final storeCatalogueOrderProvider = StateProvider.autoDispose
     .family<StoreCatalogueOrder, String>(
         (ref, storeId) => StoreCatalogueOrder.newest);
 
-/// The selected category, lower-cased; null is "All categories".
-final storeCatalogueCategoryProvider =
-    StateProvider.autoDispose.family<String?, String>((ref, storeId) => null);
-
-/// The customer-facing categories the store's products carry, in first-seen
-/// order, de-duplicated case-insensitively.
-List<String> storeCatalogueCategories(List<ProductModel> products) {
-  final seen = <String>{};
-  final labels = <String>[];
-  for (final product in products) {
-    final label = productCategoryLabel(product);
-    if (label.isEmpty) continue;
-    if (seen.add(label.toLowerCase())) labels.add(label);
-  }
-  return labels;
-}
+// The selected category (`storeCatalogueCategoryProvider`) and the category
+// list (`storeCatalogueCategories`) live in `components/store_products_grid.dart`,
+// shared with 2b's category tabs so the two compositions always agree.
 
 /// Products for the active category and order.
 ///
 /// A category that no longer exists in the list (the store edited it away)
-/// reads as "All" rather than as an empty grid.
+/// reads as "All" rather than as an empty grid (`storeCatalogueFiltered`).
 List<ProductModel> storeCatalogueView(
   List<ProductModel> products, {
   required String? category,
   required StoreCatalogueOrder order,
 }) {
-  final categories =
-      storeCatalogueCategories(products).map((c) => c.toLowerCase()).toSet();
-  final active =
-      category != null && categories.contains(category) ? category : null;
-
-  final visible = active == null
-      ? List<ProductModel>.of(products)
-      : products
-          .where((p) => productCategoryLabel(p).toLowerCase() == active)
-          .toList();
+  // A copy: the filter hands back the provider's own list for All, and this
+  // sorts in place.
+  final visible = List<ProductModel>.of(
+    storeCatalogueFiltered(products, category: category),
+  );
 
   switch (order) {
     case StoreCatalogueOrder.newest:
@@ -328,15 +314,22 @@ class _CategoryMenu extends ConsumerWidget {
 
     final selectedLabel = labelOf(selected);
 
+    // Shown through `localizedCategoryTitle`, as 2b's category tabs are; the
+    // value selected stays the lower-cased stored label.
     return _MenuControl<String>(
-      label: selectedLabel ?? l10n.storeAllCategories,
+      label: selectedLabel == null
+          ? l10n.storeAllCategories
+          : localizedCategoryTitle(l10n, selectedLabel),
       active: selectedLabel != null,
       tooltip: l10n.searchFilterCategory,
       initialValue: selectedLabel == null ? _all : selected!,
       entries: <MapEntry<String, String>>[
         MapEntry<String, String>(_all, l10n.storeAllCategories),
         for (final category in categories)
-          MapEntry<String, String>(category.toLowerCase(), category),
+          MapEntry<String, String>(
+            category.toLowerCase(),
+            localizedCategoryTitle(l10n, category),
+          ),
       ],
       onSelected: (value) => ref
           .read(storeCatalogueCategoryProvider(storeId).notifier)

@@ -202,3 +202,58 @@ Append-only. The newest entry goes at the bottom.
   - Runtime behaviour: no query was actually forced to fail, no cart refusal was actually triggered.
   - Whether platform's in-parallel change to the four contract providers shapes its `AsyncError` in a way our `.when`/`.valueOrNull` handling doesn't expect.
   - Analyze was not run.
+
+## 2026-09-15 - 2b phone store page: product category tabs over the grid
+- **Built:**
+  - Category tabs on the phone store page (2b, below 900): "All categories" first, then each category the store's active products carry, filtering the grid. Drawn inside the existing pinned header, under the Products / Feed bar, so they stay reachable while scrolling the goods. Shown only when Products is the section, the grid has data (`.when` with the grid's own defaults, so neither loading nor a failed fetch draws them) and there are two or more categories. The load-failed state (`productsLoadFailedBody` + Retry), loading and empty states are unchanged. Files: `components/store_profile_sections.dart` (`StoreCategoryTabs`, `_CategoryTab`), `profile_view.dart` (`_SectionBarDelegate` now takes `storeId`, `barHeight`, `bandHeight`, `categories`), `components/store_products_grid.dart` (`StoreProductsSliver` filters, and takes `minExtent`).
+  - One derivation for both compositions: `storeCatalogueCategoryProvider` and `storeCatalogueCategories` were lifted unchanged out of `web/store_profile_desktop_catalogue.dart` into `components/store_products_grid.dart`, plus `storeCatalogueActiveCategory` and `storeCatalogueFiltered` split out of 4b's `storeCatalogueView` (which now copies the filtered list and sorts it, the same result as before). The selection is a family keyed by store id, shared by 2b and 4b, so a window crossing 900 keeps the choice. The phone grid keeps DB order; it does not take 4b's sort.
+  - Look: spec 1a's filter pill (6/12 padding, r9, 7 gap, 12/600 label, accent fill with navy label when chosen), each pill centred in a 44-high hit target. The list is horizontal, so its order mirrors in Arabic by itself. Labels ellipsise at 180. No counts on the pills.
+  - Scroll: changing tab never scrolls to the top of the store. If the page is scrolled past the header's pin point, it settles exactly there, so the chosen category starts under the pinned header. Otherwise it does not move. While the tabs show, the grid reserves at least the viewport less the header and bottom inset (as bottom padding), so a short category cannot clamp the header back down to the store's identity.
+- **Fixed:** 4b's category menu showed the stored English category name to Arabic readers. The selected label and the menu entries now go through `localizedCategoryTitle`; the value selected stays the lower-cased stored label. Layout unchanged.
+- **Planned:**
+  - Key `storeProfileSectionProvider` by store id, as the category provider is. Two stacked profiles still share the Products / Feed choice (known issue).
+  - A shorter first-tab label ("All" / "الكل") if the lead prefers it to the reused `storeAllCategories` ("All categories" / "كل الفئات"). It is one getter, and a swap in `StoreCategoryTabs.build`.
+- **Needs from the lead:** none. No new strings: the first tab reuses `storeAllCategories`, and category names reuse `localizedCategoryTitle`. No tokens: the 44 hit target is a file-local constant (`_categoryTabTarget`), since `AgoraTokens.minTarget` is 38 and no 44 token exists. Say if it should become a token.
+- **Needs from other teams:** none. No repository or model signature changed. `ProfileView(store, showBackButton, onRefreshStore)` is unchanged, so merchant's `OwnerStorefrontPage` needs nothing.
+- **Needs from the CTO:** none
+- **Files touched:**
+  - `lib/ui/pages/StoerViews/profile_view.dart`
+  - `lib/ui/pages/StoerViews/components/store_products_grid.dart`
+  - `lib/ui/pages/StoerViews/components/store_profile_sections.dart`
+  - `lib/ui/pages/StoerViews/web/store_profile_desktop_catalogue.dart`
+  - `lib/ui/pages/StoerViews/web/store_profile_desktop.dart` (import `show` clause only)
+  - `docs/engineering/teams/storefront.md`
+  - `docs/engineering/reports/storefront.md`
+- **Verified:**
+  - `bash tool/team_verify.sh --team storefront <the 5 Dart files + the map + this report>`, final run:
+    ```
+    == 7 file(s) for storefront
+    == lane
+      ok    every file is storefront's
+    == parse
+      ok    5 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 7/7 files add none
+      ok    strings: 26 uses checked against 1517 AppLocalizations members, 0 missing
+      ok    l10n: keys en 1532 -> 1533, ar 1576 -> 1577; Arabic characters 29287 -> 29367 (+80); parity en-only 11 -> 11, ar-only 55 -> 55
+    == owners
+      ok    468  total
+    PASS
+    ```
+    The l10n line is not this task's: storefront never edited `lib/l10n/app_localizations.dart`. The earlier runs in this task reported it "unchanged from HEAD", so a concurrent edit (the lead's or another team's) landed during the task. This change adds no string and uses only getters already at HEAD.
+  - Imports checked against the SDK: `material.dart` / `widgets.dart` re-export neither `RenderSliver` nor `listEquals`, so `package:flutter/rendering.dart show RenderSliver` (sections) and `package:flutter/foundation.dart show listEquals` (profile_view) are needed, not redundant. `productCategoryLabel` is removed from the catalogue's `show` because nothing there uses it now. `store_profile_desktop.dart` gets `storeCatalogueCategories` from the grid file's `show`.
+  - Filter equivalence with 4b's old code: the old `storeCatalogueView` treated a key missing from the lower-cased category set as All. `storeCatalogueActiveCategory` does the same, and also treats `''` as All, so uncategorised products (label `''`) can never be selected by a key. They appear only under All.
+  - Pinned header height (the delegate's `minExtent == maxExtent == barHeight + bandHeight`, and its Column children are exactly those two `SizedBox`es):
+    - English 1×: bar 12 + 14×1.35 (18.9) + 9 + 3 = 42.9. Pill max(29, 12×1.35 + 12 = 28.2) = 29. Band max(44, 29) + 2×2 = 48. Header 90.9.
+    - Arabic 1×: label 10×1.45 = 14.5, so pill 29 and band 48. Header 90.9.
+    - English 2× text: bar 61.8, pill 44.4, band 48.4, header 110.2.
+    - The painted pill (29) sits 7.5 inside its 44 target, 9.5 from each hairline. The label line never exceeds pill − 12.
+  - Width: the strip is a horizontal `ListView`, so it cannot overflow. At 320 the content between the 18 insets is 284, and the widest pill (12 + 180 + 12 = 204) fits. At 424 it is 388. The section bar and the grid's tile arithmetic are unchanged.
+  - Reserved extent: grid extent = 14 + rows×tile + 12×(rows − 1). Bottom padding = max(26, minExtent − grid extent), with minExtent = viewport − header − bottom inset. So total scroll extent ≥ pin point + viewport, and the jump to the pin point stays in range after any category change.
+  - `_keepPlace` finds the right objects, checked in the Flutter SDK source. `findAncestorRenderObjectOfType<T>` (`packages/flutter/lib/src/widgets/framework.dart:5160-5170`) walks ancestor elements and returns the first `RenderObjectElement` whose render object `is T`. The `SizedBox` and `Column` between the strip and the header have box render objects, so they are skipped. The header's element is `_SliverPersistentHeaderElement extends RenderObjectElement` (`sliver_persistent_header.dart:250`), whose render object is `_RenderSliverPinnedPersistentHeaderForWidgets extends RenderSliverPinnedPersistentHeader` (`:438`), so that is what the lookup returns. The strip's horizontal `ListView` is below the `build` context, so neither lookup lands on it. `header.constraints` is read only in the tap callback, never during build.
+  - The `LayoutBuilder` wraps the `RefreshIndicator` (`LayoutBuilder > RefreshIndicator > CustomScrollView`), so the indicator and its scroll view are still directly paired.
+- **Trade-off for the lead (kept deliberately, reviewed):** the reserved extent leaves blank room under a category shorter than the screen, about 405 px under two tiles on a 700-high viewport, whether or not the shopper had scrolled. Dropping it removes the blank room, but then choosing a short category from deep in the grid clamps the offset once the shorter list lays out. The pinned header drops back down the screen with the store's identity above it, which is what the brief rules out. Clamping `jumpTo` to `position.maxScrollExtent` does not help: at tap time that is still the longer list's maximum. If the lead prefers no blank room, delete `minExtent` (grid), `gridMinExtent` and its `LayoutBuilder` (profile_view), and keep `_keepPlace`.
+- **Not verified:**
+  - Rendering and feel: pill contrast in light theme, the double hairline (under the section bar and under the strip), and the jump on a real device.
+  - Arabic coverage of category names: `localizedCategoryTitle` maps the *store*-category vocabulary (`_categoryLabelKeys`: Fashion, Tech Stores, ...). Tab labels are product groups from `products.category`, and a group outside that vocabulary falls back to its stored English, on 2b and 4b alike. That is an honest fallback, but "Arabic readers see Arabic" holds only for groups that overlap store categories. Mapping product groups would be discovery's `category_theme.dart` plus lead strings, and is not requested here.
+  - Analyze was not run: type errors, if any, are not caught by the gate.
