@@ -77,3 +77,65 @@ Append-only. One entry per task, newest entry at the bottom.
 - **Needs from the CTO:** none
 - **Files touched:** `Widgets/Froms/post_from.dart`, `ui/categroise/views/enhanced_feed.dart`, `services/robust_video_player.dart`, `Widgets/video_loading_indicators.dart`
 - **Verified:** team parse check and invisible-character scan clean; `video_player` 2.10.1 dispose/removeListener semantics read. Lead reviewed the composer and cleanup diffs and confirmed `disposeController` makes no `setState` or provider call during dispose. **Not verified:** scroll-back cost, autoplay of the tapped video on web and Android; analyze runs at batch end.
+
+## 2026-09-15 — Feature 12: the feed loads beyond the newest 50
+- **Built:**
+  - **Keyset paging for For you and Following**, in both compositions (2a phone and 4d desktop share `FeedPostList`). `ShoppingFeedRepository.getFeedPage` and `getPostsForStoresPage` order by `created_at desc, id desc` and continue with `or=(created_at.lt."c",and(created_at.eq."c",id.lt."i"))`, so posts arriving meanwhile neither duplicate nor skip rows. The cursor (`FeedCursor`) is the last row's **raw** `created_at` string, not the parsed `DateTime`: on the web `DateTime` holds milliseconds while Postgres stores microseconds, and a rebuilt cursor would skip rows. A page shorter than its limit is the last (`FeedPage.isLastPage`). These are plain PostgREST filters, so no migration is needed and the feature works on an unmigrated database.
+  - **`feedPostsProvider` is now `AsyncNotifierProvider.autoDispose.family<FeedPostsNotifier, FeedPostsState, FeedTab>`.** The first page is 50 (the same as before) and later pages are 30. Pages append de-duplicated by id. A generation counter bumped on every build and dispose drops a page that lands after a reset or dispose.
+  - **List states** (`feed_post_list.dart`): the next page is requested (post-frame) when a row within 3 posts of the end, or the footer, is built. The footer row shows a spinner while a page is in flight. On failure it shows `feedLoadMoreFailed` plus Retry: the error is logged, kept on `FeedPostsState.loadMoreError`, and never swallowed. Once a later page comes back short it shows `feedEndOfFeed`. The end row is not shown when the first page is already the whole feed. Pull to refresh awaits `ref.refresh(feedPostsProvider(tab).future)` and restarts at page 1.
+  - **Realtime and new posts:** Top ranked, and any tab before its first page arrives, still invalidate on a post event, as before. Once pages are loaded, page 1 is re-fetched (one request at a time, with one queued rerun, because like-count updates arrive in bursts) and merged. With one page loaded this is a plain replace, as before. Deeper in, it is the union by id re-sorted in server order, so new posts still appear on top without collapsing the pages below. Why the brief's "stays as today" had to bend here: the `likes_sync_post_count` trigger writes `posts.likes_count`, so **every like on any post is a `posts` UPDATE**, which emits `PostUpdatedEvent` and `GenericTableChangeEvent`. A literal invalidation would pull a shopper five pages deep back to 50 posts whenever anyone likes anything. How often the feed refetches is unchanged (the same events fetch the same 50 rows); only what happens to the result changed.
+  - **Top ranked does not page, on purpose.** It re-sorts what it fetched by store rank, so an appended page would reorder the whole list under the shopper and restart the playing video. STATUS item 12 names only For you and Following.
+  - **Videos.** Every row is keyed by post id on its outermost widget (the `Padding` in the card variant, where keying the inner widget would still match by position), with `findChildIndexCallback` over an id-to-index map built once per build. An append moves no existing row. A refresh that puts posts on top moves each row's element, with its `RobustVideoPlayer` State and controller, along with its post, and `didUpdateWidget` restarts only on a URL change, which a keyed row never gets. So the playing item is neither rebuilt from scratch nor restarted. Play-when-visible is untouched. The prefetch window is the same three URLs after the visible post, but `_onVisibilityChanged` now slices those three instead of mapping the whole, growing `allPosts` on every visibility event.
+  - **How disposed controllers stay bounded as the list grows.** The bound is not the manager's cap of 5: `_disposeController` and `_cleanupOldestController` skip controllers in use. It is the ListView's built window. `RobustVideoPlayer.wantKeepAlive` is false, so a row that leaves the viewport plus cache extent is disposed, and its `dispose` releases the controller: a cached one drops to `usageCount` 0 and becomes LRU-evictable past 5 (the 1-minute timer also evicts after 2 idle minutes), and a transient one is disposed at once. The preloader holds at most 3. Live controllers are therefore the built rows, plus at most 5 idle, plus at most 3 preloaded, however many pages are loaded. Only the post models (JSON) grow with pages.
+  - **Rule 11:** deleted the 12 dead files the map listed and removed their 11 `OWNERS` rows. `integrated_content_main_screen.dart` has no row of its own; the `lib/ui/categroise/` directory row covers it. Each deletion was re-proven by grepping `import`/`export`/`part` of its basename across `lib/` and `test/`. The only importer found was `video_integration_helper.dart`, imported by the dead `integrated_content_main_screen.dart`.
+- **Fixed:** known issue 17 (feed capped at the newest 50, no pagination). `ShoppingFeedRepository.getPostsForStores` was removed; its only caller was `feedPostsProvider`.
+  - Behaviour notes: (1) a change of the follow set now also discards the Following tab's appended pages (it restarts at page 1; the set it paged through changed). (2) A background page-1 refresh that fails after a post event is logged and keeps the list on screen, where before paging the invalidation would have replaced the list with the error state.
+- **Planned:**
+  - Device and web check: scroll through 3+ pages with a video playing, with a post created mid-scroll (not run).
+  - **proposed — needs CTO approval:** page Top ranked server-side (rank order needs a join or an RPC on `top_ranks`), so it too goes past 50.
+  - Known issue 6 remainder: the preloader is still asked on every >60% visibility event.
+- **Needs from the lead:**
+  - Strings (the code already calls both getters):
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `feedLoadMoreFailed` | get | Couldn't load more posts. | تعذر تحميل المزيد من المنشورات. | `lib/ui/pages/feed/feed_post_list.dart` `_FeedFooter.build` |
+    | `feedEndOfFeed` | get | You've reached the end of the feed. | وصلت إلى نهاية المنشورات. | `lib/ui/pages/feed/feed_post_list.dart` `_FeedFooter.build` |
+
+    The gate's strings check does not see `ref.l((l) => l.x)` closures ("0 uses checked"), so it did not FAIL on these two; analyze will, until they are added. Reused: `retry`, `loading` (spinner semantics). `allCaughtUp` was not reused: its Arabic `أنت متابع لكل شيء!` reads "you follow everything", which is wrong for this and brushes the M-15 following ledger (its one user is `empty_states.dart`, platform).
+  - Stage the 12 deletions with the rest. Until they are staged, `check_team_ownership.sh` reports `UNOWNED: lib/Models/comment_model.dart` and `like_model.dart`, because `git ls-files -c` still lists deleted paths and those two now fall under no row. The other 10 fall under other teams' directory rows and inflate platform, backend and messaging counts.
+  - `chewie` in `pubspec.yaml` now has no importer (its only user was the deleted `like_button.dart`). Removing a package is yours to decide (rule 4).
+  - `CLAUDE.md` "Dead code exists…" names `integrated_content_main_screen.dart` (deleted), `viedo_reels.dart` (deleted), `media_display_widget.dart` (deleted). The memory note `web-video-autoplay-policy` describes a shadowing `isMutedProvider` in `integrated_content_main_screen.dart`, which is gone, so only the global one remains.
+  - `lib/helpers/VIDEO_REELS_USAGE.md` and `lib/helpers/VIDEO_REELS_ARCHITECTURE.md` document the deleted `viedo_reels.dart` as live (no `OWNERS` scope covers `.md`); please delete them or assign them.
+- **Needs from other teams:**
+  - platform -> `lib/helpers/streams_providers.dart` `getPosts`: its only watcher was the deleted `integrated_content_main_screen.dart`, so it now has none. Delete it if you agree; feed would then drop the `_ref.invalidate(getPosts)` in `shoppingfeed_pro.dart`.
+  - backend -> optional, not required: indexes `posts (created_at desc, id desc)` and `posts (store_id, created_at desc, id desc)` would keep keyset pages index-only as `posts` grows. The feature works without them.
+- **Needs from the CTO:** none (no migration).
+- **Files touched:**
+  - `lib/services/supabase/database/repositories/shopping_feed_repository.dart`
+  - `lib/providers/feed_providers.dart`
+  - `lib/ui/pages/feed/feed_post_list.dart`
+  - `lib/ui/categroise/views/enhanced_feed.dart` (prefetch window only)
+  - `docs/engineering/OWNERS` (11 rows removed)
+  - `docs/engineering/teams/feed.md`, `docs/engineering/reports/feed.md`
+  - Deleted: `lib/Models/comment_model.dart`, `lib/Models/like_model.dart`, `lib/Widgets/like_button.dart`, `lib/Widgets/media_display_widget.dart`, `lib/helpers/viedo_reels.dart`, `lib/helpers/video_integration_helper.dart`, `lib/providers/comment_provider.dart`, `lib/providers/like_provider.dart`, `lib/services/performance_optimized_video_player.dart`, `lib/services/video_index_optimizer.dart`, `lib/ui/Notification/feed_states.dart`, `lib/ui/categroise/views/integrated_content_main_screen.dart`
+- **Verified:**
+  - `bash tool/team_verify.sh --team feed`:
+    ```
+    == lane
+      ok    every file is feed's
+    == parse
+      ok    4 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 4/4 files add none
+      ok    strings: 0 uses checked against 1552 AppLocalizations members, 0 missing
+      ok    l10n: keys en 1564 -> 1568, ar 1608 -> 1612; Arabic characters 30451 -> 30620 (+169); parity en-only 11 -> 11, ar-only 55 -> 55
+    == owners
+      FAIL  UNOWNED: lib/Models/comment_model.dart
+      FAIL  UNOWNED: lib/Models/like_model.dart
+      FAIL  UNOWNED: lib/Models/top_rank.dart
+    ```
+    The l10n line is another session's uncommitted edit to `app_localizations.dart`; feed did not touch it. The owners FAILs are unstaged-deletion artifacts: the first two are feed's deletions described above, and `lib/Models/top_rank.dart` (`git status`: ` D`) is another session's deletion, not a feed file. The checker's own awk program, fed `git ls-files -co` minus `git ls-files --deleted` (the tree once staged), exits 0: feed 31 files, no UNOWNED, no MATCHES NOTHING.
+  - Package source: riverpod 2.6.1, where `AsyncNotifierProvider.autoDispose.family` is `call<NotifierT extends AutoDisposeFamilyAsyncNotifier<T, Arg>, T, Arg>`. postgrest 2.6.0, where `order` appends a second column to the same `order` param and `or` wraps the filter in `(...)` and goes through `Uri.replace(queryParameters:)`. A standalone `dart run` probe in a temp dir (no Flutter, nothing in the repo) of `Uri.replace(queryParameters:)` with the exact filter string printed `...123456%2B00%3A00%22...`, so the timestamp's `+` reaches PostgREST as `%2B`, not as a space.
+  - Schema `20260314_init_schema.sql`: `posts.id UUID`, `created_at TIMESTAMPTZ NOT NULL`, so there are no null cursors, and Dart's lowercase-hex `compareTo` matches Postgres uuid order.
+- **Not verified:** no analyze, so the new notifier, `ref.refresh(...future)` and the repository builder types are unchecked. The keyset request was not sent to the live PostgREST: if a later page repeats page 1 or comes back empty too early, suspect the `or` filter (quoting or the `+00:00` suffix) before the paging logic. Footer rendering, RTL and the footer under the 4d card column were not seen. That the playing video survives an append or a prepend on a device, and scroll-offset jumps when posts land on top (unchanged from before), were not checked. Following was not tested signed in (M-15).

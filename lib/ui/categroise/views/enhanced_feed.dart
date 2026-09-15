@@ -126,11 +126,20 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
     try {
       final isVisible = info.visibleFraction > 0.6;
 
-      // PRO-ACTIVE PRELOADING: When current post is visible, preload next 2 videos
+      // PRO-ACTIVE PRELOADING: When current post is visible, preload the next
+      // posts' videos. The preloader only ever looks at three URLs from the
+      // index it is given, so hand it just that window: `allPosts` grows with
+      // every feed page, and mapping the whole list on every visibility event
+      // would cost more the further the shopper scrolls.
       if (isVisible) {
         final preloader = EnhancedVideoPreloader();
-        final videoUrls = widget.allPosts.map((p) => p.postVideo).toList();
-        preloader.preloadVideos(videoUrls, widget.currentIndex + 1);
+        final posts = widget.allPosts;
+        final next = widget.currentIndex + 1;
+        final start = next < 0 ? 0 : (next > posts.length ? posts.length : next);
+        final end = start + 3 > posts.length ? posts.length : start + 3;
+        final videoUrls =
+            posts.sublist(start, end).map((p) => p.postVideo).toList();
+        preloader.preloadVideos(videoUrls, 0);
       }
 
       if (!_videoController!.value.isInitialized) return;

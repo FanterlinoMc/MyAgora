@@ -15,6 +15,11 @@ import '../../categroise/views/enhanced_feed.dart';
 /// behaviour: the mobile page (2a) and the desktop page (4d) show the same
 /// posts with the same three empty states, and the only honest way to keep
 /// those in step is for there to be one of them.
+///
+/// For you and Following page: when the shopper is within
+/// [_loadAheadPosts] posts of the end, the next page is requested, and a
+/// footer row shows it loading, offers a retry if it failed, or says the feed
+/// has ended.
 class FeedPostList extends ConsumerWidget {
   final FeedTab tab;
 
@@ -28,11 +33,21 @@ class FeedPostList extends ConsumerWidget {
     this.variant = FeedPostVariant.stream,
   });
 
+  /// How close to the last post the next page is requested. A post is
+  /// 400–520 tall, so three is well over a screen of warning.
+  static const int _loadAheadPosts = 3;
+
+  static const Key _footerKey = ValueKey<String>('feed-footer');
+
   bool get _isCard => variant == FeedPostVariant.card;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final postsState = ref.watch(feedPostsProvider(tab));
+    // Captured here, not read inside the post-frame callback: by the time the
+    // callback runs this widget may be gone, and a dead WidgetRef throws.
+    // `loadMore` itself is a no-op once its provider is disposed.
+    final notifier = ref.read(feedPostsProvider(tab).notifier);
 
     return postsState.when(
       // The Following tab's future depends on the follow set and Top ranked's
@@ -46,7 +61,9 @@ class FeedPostList extends ConsumerWidget {
         context,
         onRetry: () => ref.invalidate(feedPostsProvider(tab)),
       ),
-      data: (posts) {
+      data: (feed) {
+        final posts = feed.posts;
+
         // The empty and error states are returned bare, without the
         // RefreshIndicator. `EmptyStates.noFeedPosts` already contains a
         // SingleChildScrollView, and nesting it inside another vertical
@@ -55,8 +72,32 @@ class FeedPostList extends ConsumerWidget {
         // states carries its own retry or CTA, so nothing is lost.
         if (posts.isEmpty) return _emptyState(context, ref);
 
+        final showFooter =
+            feed.hasMore || feed.loadMoreError != null || feed.reachedEnd;
+        final canAutoLoad =
+            feed.hasMore && !feed.isLoadingMore && feed.loadMoreError == null;
+
+        // Built once per list, so finding a post's new index after a page
+        // lands on top is a lookup rather than a scan per visible child.
+        final indexById = <String, int>{
+          for (var i = 0; i < posts.length; i++) posts[i].id: i,
+        };
+
+        void requestNextPage() {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            notifier.loadMore();
+          });
+        }
+
         return RefreshIndicator(
-          onRefresh: () async => ref.invalidate(feedPostsProvider(tab)),
+          // Starts again from the first page. A failure lands on the
+          // provider, where `error:` above renders it; it is caught here only
+          // so the indicator's future completes instead of throwing.
+          onRefresh: () async {
+            try {
+              await ref.refresh(feedPostsProvider(tab).future);
+            } catch (_) {}
+          },
           child: ListView.builder(
             // The card composition breathes: one rhythm step between cards,
             // and the same step under the last one so it does not sit against
@@ -66,10 +107,40 @@ class FeedPostList extends ConsumerWidget {
                 ? const EdgeInsets.only(bottom: AgoraTokens.s18)
                 : EdgeInsets.zero,
             physics: const AlwaysScrollableScrollPhysics(),
-            itemCount: posts.length,
+            itemCount: posts.length + (showFooter ? 1 : 0),
+            // Every row is keyed by post id, and this maps a key back to its
+            // row. When a refresh puts new posts above, a row's element (and
+            // the video player State inside it) follows its post to the new
+            // index instead of being handed a different post and restarting.
+            // An appended page moves nobody.
+            findChildIndexCallback: (key) {
+              if (key == _footerKey) return showFooter ? posts.length : null;
+              if (key is ValueKey<String>) return indexById[key.value];
+              return null;
+            },
             itemBuilder: (context, index) {
+              if (index >= posts.length) {
+                if (canAutoLoad) requestNextPage();
+                return _FeedFooter(
+                  key: _footerKey,
+                  isCard: _isCard,
+                  failed: feed.loadMoreError != null,
+                  ended: feed.reachedEnd,
+                  onRetry: notifier.loadMore,
+                );
+              }
+
+              if (canAutoLoad && index >= posts.length - _loadAheadPosts) {
+                requestNextPage();
+              }
+
+              final data = posts[index];
+              final rowKey = ValueKey<String>(data.id);
               final post = EnhancedFeedPost(
-                post: posts[index],
+                // The key sits on the outermost widget of the row: keyed any
+                // deeper, the wrapper would still be matched by position.
+                key: _isCard ? null : rowKey,
+                post: data,
                 allPosts: posts,
                 currentIndex: index,
                 variant: variant,
@@ -82,6 +153,7 @@ class FeedPostList extends ConsumerWidget {
               if (!_isCard) return post;
 
               return Padding(
+                key: rowKey,
                 padding: const EdgeInsets.only(bottom: AgoraTokens.s18),
                 child: _PostCard(child: post),
               );
@@ -126,6 +198,79 @@ class FeedPostList extends ConsumerWidget {
 
     // Following stores, none of which has posted.
     return EmptyStates.noFeedPosts(context);
+  }
+}
+
+/// The row under the last post: a spinner while the next page loads, a
+/// sentence and a retry if it failed, or a quiet line once the feed has ended.
+class _FeedFooter extends ConsumerWidget {
+  final bool isCard;
+  final bool failed;
+  final bool ended;
+  final VoidCallback onRetry;
+
+  const _FeedFooter({
+    super.key,
+    required this.isCard,
+    required this.failed,
+    required this.ended,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurface.withOpacity(0.55);
+    final textStyle = ref.localizedStyle(AgoraTokens.body13).copyWith(
+          color: muted,
+        );
+
+    final Widget child;
+    if (failed) {
+      child = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            ref.l((l) => l.feedLoadMoreFailed),
+            textAlign: TextAlign.center,
+            style: textStyle,
+          ),
+          const SizedBox(height: AgoraTokens.s10),
+          TextButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: Text(ref.l((l) => l.retry)),
+          ),
+        ],
+      );
+    } else if (ended) {
+      child = Text(
+        ref.l((l) => l.feedEndOfFeed),
+        textAlign: TextAlign.center,
+        style: textStyle,
+      );
+    } else {
+      child = SizedBox(
+        width: 24,
+        height: 24,
+        child: CircularProgressIndicator(
+          strokeWidth: 2.5,
+          semanticsLabel: ref.l((l) => l.loading),
+        ),
+      );
+    }
+
+    return Padding(
+      // The card column already leaves one rhythm step under each card; the
+      // stream composition has no such gap, so the row brings its own.
+      padding: EdgeInsets.fromLTRB(
+        AgoraTokens.s18,
+        isCard ? 0 : AgoraTokens.s22,
+        AgoraTokens.s18,
+        AgoraTokens.s26,
+      ),
+      child: Center(child: child),
+    );
   }
 }
 
