@@ -73,6 +73,19 @@ Start-Process flutter.bat -ArgumentList 'build','web','--release' `
 
 Watch for `build/web/main.dart.js` changing mtime; that file is written last.
 
+**⚠️ After removing a plugin package, delete `.dart_tool/flutter_build/`
+before building.** The web build reuses a cached `web_plugin_registrant.dart`
+(one dated 2026-09-05 survived until 2026-09-15) that still imports the removed
+plugins, and dart2js fails with `Couldn't resolve the package '<plugin>_web'`.
+`flutter pub get` does not clear it. The directory is a regenerated cache.
+Ignore the `Unexpected wasm dry run failure` block at the top of the error log:
+it is an advisory check, not the failure.
+
+**`flutter pub get` exits 1 here** with "Building with plugins requires symlink
+support" (Windows Developer Mode is off). `pubspec.lock`, `package_config.json`
+and `.flutter-plugins-dependencies` are still written; check them, not the exit
+code.
+
 **⚠️ Under memory pressure the release build dies _silently_.** With agents
 running and ~0.2 GB free, dart2js died mid-compile and wrote no error, while
 the flutter_tools parent lived on at 0 CPU for hours with the log frozen at
