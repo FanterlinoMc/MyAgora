@@ -7,7 +7,9 @@
 > `origin/building` and deployed after 15:24; live `main.dart.js` 6,798,102
 > bytes, SHA-256 matches on myagoraz.web.app and myagoraz.com) · includes the
 > café QR fix and every approved feature that could be built without your keys
-> (§2) · **no migration confirmed applied: apply 1–12 now, in order (§1.2).**
+> (§2) · **all twelve migrations applied** (CTO, 2026-09-15; outside checks in
+> §1.2) · next: the signed-in tests (§1.5), the Crashlytics console, and the
+> decisions in §1.7.
 
 **Verification mark.** Everything below is checked by review, parse checks,
 standalone `dart run` assertions where logic is pure, and one full
@@ -22,9 +24,17 @@ SQL is parsed with libpg-query, never run.
 
 1. ~~Push and deploy this release~~ **Done 2026-09-15** (`6ca6d2dd`, hash
    verified on both domains). Migrations 8 and 11 may now go in, in order.
-2. **Apply the migrations** in the Supabase SQL editor, in this order. If a
-   file's opening check stops it, stop there and tell the lead. Read-only
-   checks sit at the bottom of each file.
+2. ~~Apply the migrations~~ **Applied by the CTO 2026-09-15** (all twelve).
+   Checked from outside with the public key, read-only: `stores.opening_hours`
+   and `orders.delivery_street/area` exist; `public_tables` answers and anon
+   reads of `tables` return nothing; the new checkout signature is accepted
+   (refused as unauthorized, not PGRST202); `pos_submit_order`,
+   `refresh_top_ranks` and `marketplace_idempotency_keys` refuse anon (42501,
+   as intended: café guests sign in before the cart); the wording weight is 0;
+   `top_ranks.updated_at` is being stamped. Migrations 1, 3–7 and 9 change
+   policies and function bodies that only the signed-in tests (item 5) or the
+   read-only checks at the bottom of each file can confirm. The list, for
+   reference:
    1. `20260914_restrict_ranking_writes.sql`: no signed-in user can write the ranking
    2. `20260914_protect_idempotency_keys.sql`
    3. `20260914_fix_notification_rpc_types.sql`: new-order and status notifications start arriving

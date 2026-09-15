@@ -267,7 +267,7 @@ w = `public.ranking_sentiment_weight()` = `RealtimeRankingService.sentimentWeigh
 = 0.0, because the lexicon under-reads Arabic (ranking report 2026-09-16). No
 copy may say wording counts while w is 0.
 
-- **Scores are written server-side.** Once migration 12 is applied, statement-level
+- **Scores are written server-side.** Since migration 12 (applied 2026-09-15), statement-level
   triggers on `reviews` rescore the touched store and re-rank its categories in
   the review's transaction (helpful votes arrive via `likes_count`). The `pg_cron`
   job `refresh_top_ranks`, `*/15 * * * *`, `SELECT public.refresh_top_ranks();`,
@@ -291,15 +291,16 @@ in sync when the ranking changes.
 
 ## Pending — user action required
 
-The live list, in order, is `docs/engineering/STATUS.md` §1. In short (the
-2026-09-14 release is live): apply the seven `20260914_*` migrations in order; add the Supabase Auth redirect URLs; run the read-only checks
-and the signed-in and device tests.
+The live list, in order, is `docs/engineering/STATUS.md` §1. In short: all
+twelve migrations through `20260916_*` are applied (2026-09-15); add the
+Supabase Auth redirect URLs; enable Crashlytics for the Android app; run the
+read-only checks and the signed-in and device tests.
 
 **Every app change must work on an unmigrated database.** Detect a missing
 column, parameter or function (PGRST202 / PGRST203 / 42883) and retry without it
 or fall back. **When an RPC gains parameters, drop the old signature first:**
 PostgREST resolves by argument name, so an overload fails every call with
-PGRST203. All migrations through `20260912_*` are applied (checked 2026-09-12).
+PGRST203. All migrations through `20260916_*` are applied (CTO, 2026-09-15).
 
 **Keys:**
 - **Enable the Geocoding API on the web Maps key** (Google Cloud console → APIs
