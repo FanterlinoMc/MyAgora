@@ -920,6 +920,9 @@ class AppLocalizations {
           'This product is missing an id and cannot be added.',
       'productAlreadyInCartMessage': 'This product is already in your cart.',
       'removeFromCart': 'Remove from cart',
+      'readyToStartSelling': 'Add your first product and start selling.',
+      'checkoutPlaceOrderQueued': 'Order saved, sends when online',
+      'productsLoadFailedBody': 'These products could not be loaded.',
       'failedToRemoveItem': 'Couldn\'t remove the item. Try again.',
       'productCartOtherStore':
           'Your cart has items from another store. Check out or clear it before adding from this one.',
@@ -2308,6 +2311,9 @@ class AppLocalizations {
           'هذا المنتج لا يحتوي على معرف ولا يمكن إضافته.',
       'productAlreadyInCartMessage': 'هذا المنتج موجود بالفعل في سلتك.',
       'removeFromCart': 'إزالة من السلة',
+      'readyToStartSelling': 'أضف منتجك الأول وابدأ البيع.',
+      'checkoutPlaceOrderQueued': 'الطلب محفوظ، يُرسل عند الاتصال',
+      'productsLoadFailedBody': 'تعذّر تحميل هذه المنتجات.',
       'analyticsDashboard': 'لوحة التحليلات',
       'storeIdNotFoundPleaseLogInAgain':
           'لم يتم العثور على معرف المتجر. يرجى تسجيل الدخول مرة أخرى.',
@@ -4746,6 +4752,9 @@ class AppLocalizations {
   String get failedToRemoveItem => _translate('failedToRemoveItem');
   String get productCartOtherStore => _translate('productCartOtherStore');
   String get productCartQueued => _translate('productCartQueued');
+  String get checkoutPlaceOrderQueued =>
+      _translate('checkoutPlaceOrderQueued');
+  String get productsLoadFailedBody => _translate('productsLoadFailedBody');
   String get noOrdersYet => _translate('noOrdersYet');
   String get visitStore => _translate('visitStore');
   String get back => _translate('back');

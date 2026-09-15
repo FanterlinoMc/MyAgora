@@ -128,12 +128,12 @@ Earlier today: `0ffb9e8b` landed the uncommitted 2026-09-13 Arabic pass, and
 | A chat notification stays unread after its chat is read | messaging |
 | Every ranking board now wakes on any `top_ranks` change (cost, not correctness) | ranking |
 | Leftover English fallbacks, carried over from the old CLAUDE.md list: `'Store unavailable'` in `streams_providers.dart`, and the English `message` strings in `order_repository.dart`. Check whether either still reaches a screen | platform, commerce |
-| The cart stream (`getCart` / `observeCart`, filtered on `user_id`) never receives deletes, so a delete from another device or the server stays on screen until the next cart change. The 2026-09-15 fix re-reads after this device's own remove and after an order | platform + backend (`REPLICA IDENTITY FULL` or an unfiltered delete listener) |
-| On web, the cart opens checkout with a `MaterialPageRoute`, so the URL stays `/CartPage` and browser back from checkout probably skips the cart (needs a browser check) | commerce |
-| After "no connection, order saved", Place order stays live. Holding it changes checkout behaviour: **needs CTO approval** | commerce |
-| A product or store page that fails to load shows "not available" or "No products found", because `getProductDetailById`, `getProductsFamily` and `resolvedProfileStoreProvider` swallow errors | platform |
-| Every empty store grid on 2b/4b shows a blank second line: `readyToStartSelling` has a getter and no entry in either language (it is also seller copy) | platform |
-| Search and board add-to-cart (`handleAddToCart`) sends a signed-out shopper to sign-in without a return path, and shows one generic message for every refusal | discovery |
+| The cart's new unfiltered DELETE channel (2026-09-15) is untested on a device. Once a signed-in test shows a delete from a second device leaves the cart, the backstop invalidations in `_removeFromCart` and `_placeOrder` can go. Each open cart receives the ids of every user's `cart_items` deletes (cost) | commerce (device test) |
+| Browser back from checkout to the cart, the held Place order in Arabic at large text, and the new load-failed states have not been seen on screen | CTO (device/browser check) |
+| Other providers in `streams_providers.dart` still turn failures into empty (`getStore`, `orderDetailProvider`, `getStoreOrders`, `getProductDetail`, …); convert one screen at a time | platform |
+| Desktop product page's "More from this store" rail disappears silently when its load fails | storefront |
+| The product page lets a shopper tap Add to cart on an inactive store; the server refuses it | storefront |
+| `_notifyStore` is awaited before the order-placed dialog appears (one extra round trip on the spinner) | commerce + messaging |
 
 ## 4. Teams
 
