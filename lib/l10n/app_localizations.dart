@@ -559,10 +559,10 @@ class AppLocalizations {
       'reviewQuestionStep2': 'What should other shoppers know?',
       'reviewTitleHint': 'Great fit, quick delivery',
       'reviewChangeRating': 'Change',
-      // No production scorer applies sentiment (2026-09-14): the server's
-      // refresh_top_ranks omits it and the board's client recompute does too.
-      // So the copy says wording does not move the score. Change this with the
-      // formula if sentiment is ever added server-side.
+      // The server formula (`public.ranking_score`, 20260916_live_ranking_trigger)
+      // carries the wording term at weight 0 (`ranking_sentiment_weight()`), so
+      // wording does not move the score and the copy says so. Change this only
+      // in the batch that raises the weight (ranking report 2026-09-16).
       'reviewToneNote':
           'At least 5 characters. Your stars count towards the store\'s '
               'score; your wording does not.',
@@ -951,6 +951,34 @@ class AppLocalizations {
           'The order could not be saved, and nothing was changed. Try sending it again.',
       'posOrderScanTableCode':
           'To order, scan the QR code on your table. This link does not confirm your table.',
+      'ordersCancelBody':
+          'This cannot be undone. If you still want these items, you will need to place a new order.',
+      'ordersCancelDone':
+          'Order cancelled',
+      'ordersCancelFailed':
+          'Could not cancel the order. Check your connection and try again.',
+      'ordersCancelTooLate':
+          'This order can no longer be cancelled. Chat with the store instead.',
+      'notificationOrderCancelledTitle':
+          'Order {order} cancelled',
+      'notificationOrderCancelledBody':
+          'The shopper cancelled this order.',
+      'feedLoadMoreFailed':
+          'Couldn\'t load more posts.',
+      'feedEndOfFeed':
+          'You\'ve reached the end of the feed.',
+      'youOpenStoreAction':
+          'Open a store',
+      'youOpenStoreCaption':
+          'Sell from this account. Your orders and favourites stay.',
+      'youOpenStoreConfirmTitle':
+          'Open a store?',
+      'youOpenStoreConfirmBody':
+          'Next you set up your store: its name, category, photo, address, map pin and opening hours. Your orders, favourites and profile stay on this account. Until the store is created, you can go back to shopping from the setup page.',
+      'youEditStoreAction':
+          'Edit store',
+      'youEditPersonalAction':
+          'Edit personal details',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -1093,8 +1121,8 @@ class AppLocalizations {
       'arFixAOrderStatusReady': 'Ready',
       'rankedMovingNow': 'Moving now',
       // Deliberately not "last hour": `rankDelta` is measured against the
-      // previous emission of this stream, so the only window it can honestly
-      // name is the last update.
+      // last update that changed the board's order, so the only window it can
+      // honestly name is the last update.
       'rankedMovingNowWindow': 'on the last update',
       'rankedClimbing': 'climbing',
       'rankedSliding': 'sliding',
@@ -2406,6 +2434,34 @@ class AppLocalizations {
           'تعذّر حفظ الطلب ولم يتغيّر شيء. حاول إرساله مرة أخرى.',
       'posOrderScanTableCode':
           'للطلب، امسح رمز QR الموجود على طاولتك. هذا الرابط لا يؤكد طاولتك.',
+      'ordersCancelBody':
+          'لا يمكن التراجع عن ذلك. إذا كنت ما زلت تريد هذه المنتجات، فستحتاج إلى تقديم طلب جديد.',
+      'ordersCancelDone':
+          'تم إلغاء الطلب',
+      'ordersCancelFailed':
+          'تعذّر إلغاء الطلب. تحقّق من الاتصال وحاول مرة أخرى.',
+      'ordersCancelTooLate':
+          'لم يعد بالإمكان إلغاء هذا الطلب. تواصل مع المتجر بدلًا من ذلك.',
+      'notificationOrderCancelledTitle':
+          'تم إلغاء الطلب {order}',
+      'notificationOrderCancelledBody':
+          'ألغى المتسوق هذا الطلب.',
+      'feedLoadMoreFailed':
+          'تعذر تحميل المزيد من المنشورات.',
+      'feedEndOfFeed':
+          'وصلت إلى نهاية المنشورات.',
+      'youOpenStoreAction':
+          'افتح متجراً',
+      'youOpenStoreCaption':
+          'ابدأ البيع من هذا الحساب. تبقى طلباتك ومفضلتك كما هي.',
+      'youOpenStoreConfirmTitle':
+          'هل تريد فتح متجر؟',
+      'youOpenStoreConfirmBody':
+          'ستُعدّ متجرك في الخطوة التالية: اسمه وتصنيفه وصورته وعنوانه وموقعه على الخريطة وساعات العمل. تبقى طلباتك ومفضلتك وملفك الشخصي على هذا الحساب. وما دام المتجر لم يُنشأ بعد، يمكنك العودة إلى التسوق من صفحة الإعداد.',
+      'youEditStoreAction':
+          'تعديل المتجر',
+      'youEditPersonalAction':
+          'تعديل البيانات الشخصية',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -4900,6 +4956,21 @@ class AppLocalizations {
       _translate('posOrderErrorProductUnavailableNamed').replaceAll('{itemName}', itemName);
   String get posOrderErrorInternal => _translate('posOrderErrorInternal');
   String get posOrderScanTableCode => _translate('posOrderScanTableCode');
+  String get ordersCancelBody => _translate('ordersCancelBody');
+  String get ordersCancelDone => _translate('ordersCancelDone');
+  String get ordersCancelFailed => _translate('ordersCancelFailed');
+  String get ordersCancelTooLate => _translate('ordersCancelTooLate');
+  String notificationOrderCancelledTitle(String order) =>
+      _translate('notificationOrderCancelledTitle').replaceAll('{order}', order);
+  String get notificationOrderCancelledBody => _translate('notificationOrderCancelledBody');
+  String get feedLoadMoreFailed => _translate('feedLoadMoreFailed');
+  String get feedEndOfFeed => _translate('feedEndOfFeed');
+  String get youOpenStoreAction => _translate('youOpenStoreAction');
+  String get youOpenStoreCaption => _translate('youOpenStoreCaption');
+  String get youOpenStoreConfirmTitle => _translate('youOpenStoreConfirmTitle');
+  String get youOpenStoreConfirmBody => _translate('youOpenStoreConfirmBody');
+  String get youEditStoreAction => _translate('youEditStoreAction');
+  String get youEditPersonalAction => _translate('youEditPersonalAction');
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');

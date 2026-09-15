@@ -33,7 +33,8 @@ POS merge, 22 standalone assertions.
    9. `20260916_notify_store_on_shopper_cancel.sql`: the store gets an in-app notification when a shopper cancels (feature 4). **After 3** (applying 3 again later would remove this). Until applied, the cancel still works and the store is not notified.
    10. `20260916_store_opening_hours.sql`: `stores.opening_hours` for structured hours (feature 11). No prerequisite. Until applied, stores keep showing their free-text hours.
    11. `20260916_checkout_server_fee_and_address.sql`: the server prices the delivery fee and stores the address in two parts (features 6 + 7). **Only after the commerce release that sends the shopper's coordinates is live**; applied earlier, the current app's delivery orders are recorded with no fee. Until applied, the new app falls back to today's app-priced fee.
-   Read-only checks for 9–11 are at the bottom of each file (reports/backend.md, 2026-09-16).
+   12. `20260916_live_ranking_trigger.sql`: the board moves within about a second of a review or helpful vote instead of every 15 minutes (feature 3). **After 1** (`restrict_ranking_writes`; its opening check stops otherwise). Independent of 9–11. Ships the wording term at weight 0 (see §1.7). Until applied, the board still moves every 15 minutes.
+   Read-only checks for 9–12 are at the bottom of each file (reports/backend.md and reports/ranking.md, 2026-09-16). After 12, write a review signed in and check `top_ranks.updated_at` is seconds old.
 3. **Supabase Auth → URL Configuration → Redirect URLs.** Add these, including
    the `?**` forms, or web sign-in can fall back to the Site URL:
    `https://myagoraz.com/auth/callback`, `https://myagoraz.com/auth/callback?**`,

@@ -176,9 +176,9 @@ class _MyAppState extends ConsumerState<MyApp> {
 
       ref.read(supabaseRealtimeServiceProvider).initialize();
 
-      // Ranking scores are written only by the server (pg_cron job
-      // `refresh_top_ranks`). The client `SupabaseTopRanksWriter` is retired;
-      // see its file header.
+      // Ranking scores are written only by the server: triggers on `reviews`
+      // rescore live, and the pg_cron job `refresh_top_ranks` is the backstop
+      // (20260916_live_ranking_trigger.sql). The old client writer is deleted.
 
       Future.microtask(() => ref.read(cacheState.notifier).loadRouteSates());
       Future.microtask(() => ref.read(notificationCenterProvider.notifier));
