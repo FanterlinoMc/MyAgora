@@ -925,6 +925,68 @@ class AppLocalizations {
       'productsLoadFailedBody': 'These products could not be loaded.',
       'rankedSheetScopeNote':
           'Sort and service type apply to the Every store list below the board, not to the ranked board itself.',
+      'posCartOrderStartedNew':
+          'The earlier order could not take more items, so these were sent as new order #{orderNumber}.',
+      'posOrderErrorUnauthorized':
+          'You are signed out. Sign in again, then send the order.',
+      'posOrderErrorEmpty':
+          'There is nothing in this order. Add items, then send it.',
+      'posOrderErrorInvalidRequest':
+          'This order is missing its table or items. Reopen the table and send it again.',
+      'posOrderErrorInvalidItem':
+          'One of these items could not be sent. Remove it and add it again from the menu.',
+      'posOrderErrorInvalidItemNamed':
+          '{itemName} could not be sent. Remove it and add it again from the menu.',
+      'posOrderErrorStoreNotFound':
+          'This store no longer exists. Scan the table\'s QR code again.',
+      'posOrderErrorStoreClosed':
+          'This store is not taking orders right now. Ask the staff for help.',
+      'posOrderErrorTableNotFound':
+          'This table is not part of this store. Scan the table\'s QR code again.',
+      'posOrderErrorProductUnavailable':
+          'An item in this order is no longer on the menu. Remove it and send the order again.',
+      'posOrderErrorProductUnavailableNamed':
+          '{itemName} is no longer on the menu. Remove it and send the order again.',
+      'posOrderErrorInternal':
+          'The order could not be saved, and nothing was changed. Try sending it again.',
+      'posOrderScanTableCode':
+          'To order, scan the QR code on your table. This link does not confirm your table.',
+      'tableQrRegenerateAction':
+          'New code',
+      'tableQrRegenerateTitle':
+          'Replace this table\'s code?',
+      'tableQrRegenerateBody':
+          'The code already printed for this table stops working at once. Guests can order again once you print the new code and put it on the table.',
+      'tableQrRegenerateConfirm':
+          'Replace code',
+      'tableQrRegenerateFailed':
+          'Could not make a new code',
+      'tableQrReady':
+          'Code ready. Print it and put it on the table.',
+      'tableQrDisableAction':
+          'Turn code off',
+      'tableQrDisableTitle':
+          'Turn this table\'s code off?',
+      'tableQrDisableBody':
+          'Guests who scan it cannot order at this table until you turn it back on. You can still order for this table from your own account.',
+      'tableQrDisableConfirm':
+          'Turn off',
+      'tableQrEnableAction':
+          'Turn code on',
+      'tableQrDisabledDone':
+          'Code turned off',
+      'tableQrEnabledDone':
+          'Code turned on',
+      'tableQrToggleFailed':
+          'Could not change the code',
+      'tableQrOffNote':
+          'This code is off. Guests who scan it cannot order until you turn it back on.',
+      'tableQrMissingNote':
+          'This table has no code yet, so guests cannot order at it.',
+      'tableQrMakeAction':
+          'Make a code',
+      'tableQrPrepareFailed':
+          'Could not prepare this table\'s code',
       'failedToRemoveItem': 'Couldn\'t remove the item. Try again.',
       'productCartOtherStore':
           'Your cart has items from another store. Check out or clear it before adding from this one.',
@@ -2318,6 +2380,68 @@ class AppLocalizations {
       'productsLoadFailedBody': 'تعذّر تحميل هذه المنتجات.',
       'rankedSheetScopeNote':
           'الترتيب ونوع الخدمة يسريان على قائمة «كل المتاجر» أسفل اللوحة، لا على لوحة المتاجر المرتّبة نفسها.',
+      'posCartOrderStartedNew':
+          'تعذّر إضافة أصناف إلى الطلب السابق، لذا أُرسلت هذه الأصناف كطلب جديد #{orderNumber}.',
+      'posOrderErrorUnauthorized':
+          'انتهت جلستك. سجّل الدخول مرة أخرى ثم أرسل الطلب.',
+      'posOrderErrorEmpty':
+          'لا يوجد شيء في هذا الطلب. أضف أصنافاً ثم أرسله.',
+      'posOrderErrorInvalidRequest':
+          'هذا الطلب ينقصه رقم الطاولة أو الأصناف. افتح الطاولة من جديد وأرسله مرة أخرى.',
+      'posOrderErrorInvalidItem':
+          'تعذّر إرسال أحد هذه الأصناف. احذفه وأضفه من القائمة مرة أخرى.',
+      'posOrderErrorInvalidItemNamed':
+          'تعذّر إرسال {itemName}. احذفه وأضفه من القائمة مرة أخرى.',
+      'posOrderErrorStoreNotFound':
+          'هذا المتجر لم يعد موجوداً. امسح رمز QR الخاص بالطاولة مرة أخرى.',
+      'posOrderErrorStoreClosed':
+          'هذا المتجر لا يستقبل طلبات الآن. اطلب المساعدة من فريق العمل.',
+      'posOrderErrorTableNotFound':
+          'هذه الطاولة لا تتبع هذا المتجر. امسح رمز QR الخاص بالطاولة مرة أخرى.',
+      'posOrderErrorProductUnavailable':
+          'أحد أصناف هذا الطلب لم يعد في القائمة. احذفه وأرسل الطلب مرة أخرى.',
+      'posOrderErrorProductUnavailableNamed':
+          '{itemName} لم يعد في القائمة. احذفه وأرسل الطلب مرة أخرى.',
+      'posOrderErrorInternal':
+          'تعذّر حفظ الطلب ولم يتغيّر شيء. حاول إرساله مرة أخرى.',
+      'posOrderScanTableCode':
+          'للطلب، امسح رمز QR الموجود على طاولتك. هذا الرابط لا يؤكد طاولتك.',
+      'tableQrRegenerateAction':
+          'رمز جديد',
+      'tableQrRegenerateTitle':
+          'استبدال رمز هذه الطاولة؟',
+      'tableQrRegenerateBody':
+          'يتوقف الرمز المطبوع لهذه الطاولة عن العمل فوراً. يمكن للضيوف الطلب مجدداً بعد طباعة الرمز الجديد ووضعه على الطاولة.',
+      'tableQrRegenerateConfirm':
+          'استبدال الرمز',
+      'tableQrRegenerateFailed':
+          'تعذّر إنشاء رمز جديد',
+      'tableQrReady':
+          'الرمز جاهز. اطبعه وضعه على الطاولة.',
+      'tableQrDisableAction':
+          'إيقاف الرمز',
+      'tableQrDisableTitle':
+          'إيقاف رمز هذه الطاولة؟',
+      'tableQrDisableBody':
+          'لن يتمكن من يمسحه من الطلب على هذه الطاولة حتى تعيد تشغيله. ما زال بإمكانك الطلب لهذه الطاولة من حسابك.',
+      'tableQrDisableConfirm':
+          'إيقاف',
+      'tableQrEnableAction':
+          'تشغيل الرمز',
+      'tableQrDisabledDone':
+          'تم إيقاف الرمز',
+      'tableQrEnabledDone':
+          'تم تشغيل الرمز',
+      'tableQrToggleFailed':
+          'تعذّر تغيير حالة الرمز',
+      'tableQrOffNote':
+          'هذا الرمز متوقف. لا يستطيع من يمسحه الطلب حتى تعيد تشغيله.',
+      'tableQrMissingNote':
+          'لا يوجد رمز لهذه الطاولة بعد، لذا لا يستطيع الضيوف الطلب عليها.',
+      'tableQrMakeAction':
+          'إنشاء رمز',
+      'tableQrPrepareFailed':
+          'تعذّر تجهيز رمز هذه الطاولة',
       'analyticsDashboard': 'لوحة التحليلات',
       'storeIdNotFoundPleaseLogInAgain':
           'لم يتم العثور على معرف المتجر. يرجى تسجيل الدخول مرة أخرى.',
@@ -4760,6 +4884,40 @@ class AppLocalizations {
       _translate('checkoutPlaceOrderQueued');
   String get productsLoadFailedBody => _translate('productsLoadFailedBody');
   String get rankedSheetScopeNote => _translate('rankedSheetScopeNote');
+  String posCartOrderStartedNew(String orderNumber) =>
+      _translate('posCartOrderStartedNew').replaceAll('{orderNumber}', orderNumber);
+  String get posOrderErrorUnauthorized => _translate('posOrderErrorUnauthorized');
+  String get posOrderErrorEmpty => _translate('posOrderErrorEmpty');
+  String get posOrderErrorInvalidRequest => _translate('posOrderErrorInvalidRequest');
+  String get posOrderErrorInvalidItem => _translate('posOrderErrorInvalidItem');
+  String posOrderErrorInvalidItemNamed(String itemName) =>
+      _translate('posOrderErrorInvalidItemNamed').replaceAll('{itemName}', itemName);
+  String get posOrderErrorStoreNotFound => _translate('posOrderErrorStoreNotFound');
+  String get posOrderErrorStoreClosed => _translate('posOrderErrorStoreClosed');
+  String get posOrderErrorTableNotFound => _translate('posOrderErrorTableNotFound');
+  String get posOrderErrorProductUnavailable => _translate('posOrderErrorProductUnavailable');
+  String posOrderErrorProductUnavailableNamed(String itemName) =>
+      _translate('posOrderErrorProductUnavailableNamed').replaceAll('{itemName}', itemName);
+  String get posOrderErrorInternal => _translate('posOrderErrorInternal');
+  String get posOrderScanTableCode => _translate('posOrderScanTableCode');
+  String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
+  String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
+  String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');
+  String get tableQrRegenerateConfirm => _translate('tableQrRegenerateConfirm');
+  String get tableQrRegenerateFailed => _translate('tableQrRegenerateFailed');
+  String get tableQrReady => _translate('tableQrReady');
+  String get tableQrDisableAction => _translate('tableQrDisableAction');
+  String get tableQrDisableTitle => _translate('tableQrDisableTitle');
+  String get tableQrDisableBody => _translate('tableQrDisableBody');
+  String get tableQrDisableConfirm => _translate('tableQrDisableConfirm');
+  String get tableQrEnableAction => _translate('tableQrEnableAction');
+  String get tableQrDisabledDone => _translate('tableQrDisabledDone');
+  String get tableQrEnabledDone => _translate('tableQrEnabledDone');
+  String get tableQrToggleFailed => _translate('tableQrToggleFailed');
+  String get tableQrOffNote => _translate('tableQrOffNote');
+  String get tableQrMissingNote => _translate('tableQrMissingNote');
+  String get tableQrMakeAction => _translate('tableQrMakeAction');
+  String get tableQrPrepareFailed => _translate('tableQrPrepareFailed');
   String get noOrdersYet => _translate('noOrdersYet');
   String get visitStore => _translate('visitStore');
   String get back => _translate('back');

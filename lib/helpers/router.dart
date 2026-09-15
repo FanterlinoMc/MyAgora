@@ -1196,11 +1196,15 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) {
           final tableId = state.pathParameters['tableId'] ?? '';
           final storeId = state.uri.queryParameters['storeId'] ?? '';
+          // The table's QR token from the scanned link (CTO, 2026-09-15: a
+          // guest's café order needs it).
+          final qrToken = state.uri.queryParameters['qr'];
           return CustomTransitionPage(
             key: state.pageKey,
             child: TablePageV2(
               tableId: tableId,
               storeId: storeId,
+              qrToken: qrToken,
             ),
             transitionsBuilder: _buildOptimizedTransition,
           );
@@ -1281,12 +1285,15 @@ final routerProvider = Provider<GoRouter>((ref) {
               '';
           final orderId = state.uri.queryParameters['orderId'] ??
               (state.extra as Map<String, dynamic>?)?['orderId'] as String?;
+          final qrToken = state.uri.queryParameters['qr'] ??
+              (state.extra as Map<String, dynamic>?)?['qr'] as String?;
           return CustomTransitionPage(
             key: state.pageKey,
             child: CartScreenV2(
               tableId: tableId,
               storeId: storeId,
               orderId: orderId,
+              qrToken: qrToken,
             ),
             transitionsBuilder: _buildOptimizedTransition,
           );
@@ -1305,12 +1312,15 @@ final routerProvider = Provider<GoRouter>((ref) {
           final orderId = state.uri.queryParameters['orderId'] ??
               (state.extra as Map<String, dynamic>?)?['orderId'] as String? ??
               '';
+          final qrToken = state.uri.queryParameters['qr'] ??
+              (state.extra as Map<String, dynamic>?)?['qr'] as String?;
           return CustomTransitionPage(
             key: state.pageKey,
             child: InStoreOrderPage(
               tableId: tableId,
               storeId: storeId,
               orderId: orderId,
+              qrToken: qrToken,
             ),
             transitionsBuilder: _buildOptimizedTransition,
           );

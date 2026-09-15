@@ -362,6 +362,14 @@ against the source stream's cached value. Invalidate the *stream* provider
 - A café order's second round merges with the lines already on the order and
   keeps each line's recorded subtotal (`createOrder(existingOrderId:)`). Every
   caller writes money through that one method.
+- **Café orders go through `pos_submit_order`** (`20260915_pos_submit_order.sql`,
+  since 2026-09-15). The client falls back to the old direct writes only on
+  PGRST202/PGRST203/42883, while the function is not deployed, and never for
+  an envelope with `success: false`. **A guest's order needs the table's QR
+  token**, carried from the scanned link's `qr=` through menu, cart and order
+  URLs, never read from the `tables` row. The store owner at the till is
+  exempt. Guests read `public_tables`; `tables` is owner-only once the
+  migration is applied.
 
 **Dead code exists and is marked in its headers**, e.g.
 `integrated_content_main_screen.dart`, `viedo_reels.dart`, `profile/post.dart`,
