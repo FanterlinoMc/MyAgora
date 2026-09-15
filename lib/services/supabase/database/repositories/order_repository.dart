@@ -47,6 +47,14 @@ class OrderRepository {
         deliveryFee: (payload['delivery_fee'] as num?)?.toDouble(),
         deliveryDistanceKm:
             (payload['delivery_distance_km'] as num?)?.toDouble(),
+        // Same rule for the shopper's location: absent stays absent, so a
+        // replay never sends a (0,0) the first attempt did not. A payload
+        // queued by an older build has none of these four and replays as it
+        // was sent.
+        deliveryLat: (payload['delivery_lat'] as num?)?.toDouble(),
+        deliveryLng: (payload['delivery_lng'] as num?)?.toDouble(),
+        deliveryStreet: payload['delivery_street']?.toString(),
+        deliveryArea: payload['delivery_area']?.toString(),
       ),
     );
   }
@@ -60,8 +68,6 @@ class OrderRepository {
     required String orderType,
     String? orderNumber,
     String? deliveryAddress,
-    double? latitude,
-    double? longitude,
     String? paymentMethod,
     String? notes,
   }) async {
@@ -71,6 +77,10 @@ class OrderRepository {
         email: Supabase.instance.client.auth.currentUser?.email,
       );
 
+      // No `latitude` / `longitude`: `orders` has neither column
+      // (20260314_init_schema.sql:172-185, and no later migration adds them),
+      // so writing them, even as null, failed every insert with PGRST204.
+      // This method has no live caller (see the commerce map's dead symbols).
       final data = {
         'id': orderId,
         'user_id': userId,
@@ -80,8 +90,6 @@ class OrderRepository {
         'status': status,
         'order_type': orderType,
         'delivery_address': deliveryAddress ?? '',
-        'latitude': latitude,
-        'longitude': longitude,
         'payment_method': paymentMethod ?? 'cash',
         'notes': notes ?? '',
       };
@@ -116,12 +124,21 @@ class OrderRepository {
   /// substituted with 0, which would record a free delivery that was never
   /// offered.
   ///
-  /// On a database where the fee migration has not been applied,
-  /// `marketplace_checkout` has no `p_delivery_fee` parameter and PostgREST
-  /// answers PGRST202 before anything runs. That is caught here and the call is
-  /// made once more without the fee parameters, so the order still goes
-  /// through — with no fee recorded, which every order surface then reports as
-  /// "no fee recorded" rather than as free. See [_isMissingFunctionSignature].
+  /// [deliveryLat] / [deliveryLng] are the shopper's location and are sent
+  /// only as a pair of finite, non-zero numbers (see [_deliveryPointParams]).
+  /// [deliveryStreet] / [deliveryArea] are the two halves of the address;
+  /// [deliveryAddress] is still sent, as their combined text.
+  ///
+  /// THREE SIGNATURES, NEWEST FIRST ([_checkoutParamSets]):
+  ///   1. 20260916: all of the above. The server prices the delivery from its
+  ///      own store row and the shopper's location, and ignores the client fee.
+  ///   2. 20260912: without the location and the address halves, so the
+  ///      client-priced fee and the combined address are what is recorded.
+  ///   3. Before 20260912: without the fee too.
+  /// Each older set is tried only when the database rejected the previous
+  /// call's SIGNATURE (PGRST202 / PGRST203 / 42883, before anything runs), so
+  /// an order is never re-sent after it may have been written. See
+  /// [_rpcNewestSignature].
   Future<MarketplaceOperationResult<Map<String, dynamic>>> checkoutCart({
     required String userId,
     required String orderType,
@@ -131,9 +148,12 @@ class OrderRepository {
     String? idempotencyKey,
     double? deliveryFee,
     double? deliveryDistanceKm,
+    double? deliveryLat,
+    double? deliveryLng,
+    String? deliveryStreet,
+    String? deliveryArea,
   }) async {
     final safeKey = idempotencyKey ?? const Uuid().v4();
-    final pricedDelivery = deliveryFee != null || deliveryDistanceKm != null;
 
     try {
       await _userRepository.ensureUserExists(
@@ -150,39 +170,18 @@ class OrderRepository {
         'p_idempotency_key': safeKey,
       };
 
-      dynamic response;
-      try {
-        response = await _dbService.rpc(
-          functionName: 'marketplace_checkout',
-          params: <String, dynamic>{
-            ...baseParams,
-            if (deliveryFee != null) 'p_delivery_fee': deliveryFee,
-            if (deliveryDistanceKm != null)
-              'p_delivery_distance_km': deliveryDistanceKm,
-          },
-        );
-      } on PostgrestException catch (error) {
-        // Only a call that carried the new parameters can be rejected for
-        // carrying them. Without this guard a genuinely missing
-        // `marketplace_checkout` would be retried identically, for nothing.
-        if (!pricedDelivery || !_isMissingFunctionSignature(error)) {
-          rethrow;
-        }
-
-        AppLogger.warning(
-          'marketplace_checkout does not accept p_delivery_fee (${error.code}); '
-          'retrying without it. The order will be stored with no delivery fee '
-          'until the delivery-fee migration in supabase/migrations is applied.',
-        );
-
-        // Safe to repeat: PGRST202 is raised before the function body runs, so
-        // nothing was written, and the same idempotency key would return the
-        // first order anyway if one had been.
-        response = await _dbService.rpc(
-          functionName: 'marketplace_checkout',
-          params: baseParams,
-        );
-      }
+      final response = await _rpcNewestSignature(
+        'marketplace_checkout',
+        _checkoutParamSets(
+          baseParams,
+          deliveryFee: deliveryFee,
+          deliveryDistanceKm: deliveryDistanceKm,
+          deliveryLat: deliveryLat,
+          deliveryLng: deliveryLng,
+          deliveryStreet: deliveryStreet,
+          deliveryArea: deliveryArea,
+        ),
+      );
 
       return MarketplaceOperationResult.fromMap(
         Map<String, dynamic>.from(response as Map),
@@ -209,6 +208,12 @@ class OrderRepository {
               if (deliveryFee != null) 'delivery_fee': deliveryFee,
               if (deliveryDistanceKm != null)
                 'delivery_distance_km': deliveryDistanceKm,
+              // The 20260916 values, stored the same way so a replay walks
+              // the same signatures with the same inputs.
+              if (deliveryLat != null) 'delivery_lat': deliveryLat,
+              if (deliveryLng != null) 'delivery_lng': deliveryLng,
+              if (deliveryStreet != null) 'delivery_street': deliveryStreet,
+              if (deliveryArea != null) 'delivery_area': deliveryArea,
             },
             attempts: 0,
             nextAttemptAt:
@@ -233,8 +238,8 @@ class OrderRepository {
     }
   }
 
-  /// The "Buy now" path. [deliveryFee] and [deliveryDistanceKm] behave exactly
-  /// as they do on [checkoutCart], including the un-migrated retry.
+  /// The "Buy now" path. Every delivery parameter behaves exactly as it does
+  /// on [checkoutCart], including the walk down the older signatures.
   Future<MarketplaceOperationResult<Map<String, dynamic>>>
       checkoutSingleProduct({
     required String userId,
@@ -247,9 +252,12 @@ class OrderRepository {
     String? idempotencyKey,
     double? deliveryFee,
     double? deliveryDistanceKm,
+    double? deliveryLat,
+    double? deliveryLng,
+    String? deliveryStreet,
+    String? deliveryArea,
   }) async {
     final safeKey = idempotencyKey ?? const Uuid().v4();
-    final pricedDelivery = deliveryFee != null || deliveryDistanceKm != null;
 
     try {
       await _userRepository.ensureUserExists(
@@ -268,33 +276,18 @@ class OrderRepository {
         'p_idempotency_key': safeKey,
       };
 
-      dynamic response;
-      try {
-        response = await _dbService.rpc(
-          functionName: 'marketplace_checkout_single_product',
-          params: <String, dynamic>{
-            ...baseParams,
-            if (deliveryFee != null) 'p_delivery_fee': deliveryFee,
-            if (deliveryDistanceKm != null)
-              'p_delivery_distance_km': deliveryDistanceKm,
-          },
-        );
-      } on PostgrestException catch (error) {
-        if (!pricedDelivery || !_isMissingFunctionSignature(error)) {
-          rethrow;
-        }
-
-        AppLogger.warning(
-          'marketplace_checkout_single_product does not accept p_delivery_fee '
-          '(${error.code}); retrying without it. The order will be stored with '
-          'no delivery fee until the migration is applied.',
-        );
-
-        response = await _dbService.rpc(
-          functionName: 'marketplace_checkout_single_product',
-          params: baseParams,
-        );
-      }
+      final response = await _rpcNewestSignature(
+        'marketplace_checkout_single_product',
+        _checkoutParamSets(
+          baseParams,
+          deliveryFee: deliveryFee,
+          deliveryDistanceKm: deliveryDistanceKm,
+          deliveryLat: deliveryLat,
+          deliveryLng: deliveryLng,
+          deliveryStreet: deliveryStreet,
+          deliveryArea: deliveryArea,
+        ),
+      );
 
       return MarketplaceOperationResult.fromMap(
         Map<String, dynamic>.from(response as Map),
@@ -504,18 +497,16 @@ class OrderRepository {
     }
   }
 
+  /// No live caller. `latitude` / `longitude` were dropped for the reason
+  /// given in [createOrder]: `orders` has no such columns.
   Future<void> updateOrderDelivery({
     required String orderId,
     required String deliveryAddress,
-    double? latitude,
-    double? longitude,
   }) async {
     await _dbService.update(
       table: _ordersTable,
       data: {
         'delivery_address': deliveryAddress,
-        if (latitude != null) 'latitude': latitude,
-        if (longitude != null) 'longitude': longitude,
       },
       filters: {'id': orderId},
       returnData: false,
@@ -656,6 +647,102 @@ class OrderRepository {
     return text.contains('could not find the function') ||
         text.contains('schema cache') ||
         (text.contains('function') && text.contains('does not exist'));
+  }
+
+  /// The parameter sets for one checkout call, newest signature first:
+  /// 20260916, then 20260912, then the pre-fee base. Sets that would send
+  /// exactly the same names as the one before are dropped, so a pickup order
+  /// (nothing but the base) is sent once and never retried.
+  ///
+  /// Nothing here substitutes a zero for a missing value. A fee, a distance,
+  /// a street or an area that is null is left out, as before; the location
+  /// goes in only through [_deliveryPointParams].
+  List<Map<String, dynamic>> _checkoutParamSets(
+    Map<String, dynamic> baseParams, {
+    required double? deliveryFee,
+    required double? deliveryDistanceKm,
+    required double? deliveryLat,
+    required double? deliveryLng,
+    required String? deliveryStreet,
+    required String? deliveryArea,
+  }) {
+    final street = deliveryStreet?.trim() ?? '';
+    final area = deliveryArea?.trim() ?? '';
+
+    final withClientFee = <String, dynamic>{
+      ...baseParams,
+      if (deliveryFee != null) 'p_delivery_fee': deliveryFee,
+      if (deliveryDistanceKm != null)
+        'p_delivery_distance_km': deliveryDistanceKm,
+    };
+    final withServerFee = <String, dynamic>{
+      ...withClientFee,
+      ..._deliveryPointParams(deliveryLat, deliveryLng),
+      if (street.isNotEmpty) 'p_delivery_street': street,
+      if (area.isNotEmpty) 'p_delivery_area': area,
+    };
+
+    // Equal length means equal names ONLY because each set is built from the
+    // one below it (0916 ⊇ 0912 ⊇ base). Keep that shape: a set that is not a
+    // superset of the next would be dropped here and its signature never
+    // tried.
+    final sets = <Map<String, dynamic>>[];
+    for (final params in <Map<String, dynamic>>[
+      withServerFee,
+      withClientFee,
+      baseParams,
+    ]) {
+      if (sets.isNotEmpty && sets.last.length == params.length) continue;
+      sets.add(params);
+    }
+    return sets;
+  }
+
+  /// `p_delivery_lat` and `p_delivery_lng`, both or neither.
+  ///
+  /// Neither when either half is missing, zero (the schema's "no location",
+  /// see checkout_data.dart) or not finite: NaN and Infinity cannot be
+  /// encoded as JSON, and the server treats a half-known point as unpriced
+  /// anyway.
+  static Map<String, dynamic> _deliveryPointParams(double? lat, double? lng) {
+    if (lat == null || lng == null) return const <String, dynamic>{};
+    if (!lat.isFinite || !lng.isFinite) return const <String, dynamic>{};
+    if (lat == 0 || lng == 0) return const <String, dynamic>{};
+    return <String, dynamic>{'p_delivery_lat': lat, 'p_delivery_lng': lng};
+  }
+
+  /// Calls [functionName] with each of [paramSets] in turn, moving to the next
+  /// only when the database rejected the previous call's signature
+  /// ([_isMissingFunctionSignature]). Any other error, or a rejection of the
+  /// last set, is rethrown to the caller exactly as a single call's would be.
+  ///
+  /// Safe to repeat: PGRST202 is raised before the function body runs, so
+  /// nothing was written, and every set carries the same idempotency key,
+  /// which would return the first order anyway if one had been. None of the
+  /// signature phrases overlaps [_isTransientError]'s, so a call is never both
+  /// walked down here and queued for retry by one error.
+  Future<dynamic> _rpcNewestSignature(
+    String functionName,
+    List<Map<String, dynamic>> paramSets,
+  ) async {
+    for (var i = 0;; i++) {
+      final params = paramSets[i];
+      try {
+        return await _dbService.rpc(functionName: functionName, params: params);
+      } on PostgrestException catch (error) {
+        final isLast = i >= paramSets.length - 1;
+        if (isLast || !_isMissingFunctionSignature(error)) rethrow;
+
+        final dropped = params.keys
+            .where((key) => !paramSets[i + 1].containsKey(key))
+            .join(', ');
+        AppLogger.warning(
+          '$functionName does not accept $dropped (${error.code}); retrying '
+          'with the older signature. Until the checkout migrations in '
+          'supabase/migrations are applied, the order is recorded without them.',
+        );
+      }
+    }
   }
 
   bool _isTransientError(Object error) {

@@ -170,3 +170,258 @@ Append-only. Newest entry at the bottom.
   - Rendering: the queued label with its glyph in Arabic at a raised text scale (the `FittedBox` scales it down) on the 50h and 52h buttons.
   - Browser back from checkout to the cart on the web build.
   - Realtime cost: each open cart adds one channel that receives every user's `cart_items` DELETE ids.
+
+## 2026-09-15 — Shopper-side cancel on 2f, 4f and the receipt sheet (STATUS §1.8 item 4)
+- **Built:**
+  - **"Cancel order" for the shopper**, shown only while the order is `pending` or `confirmed` (`ShopperOrder.canShopperCancel`, orders_data.dart). `''` is excluded on purpose: the server ranks a literal empty status NULL and would refuse it.
+  - **One shared leaf, `OrderCancelAction`** (orders_sections.dart), so 2f and 4f cannot disagree. It appears in three places, each on its own full-width line:
+    - under the 2f card's action pair (`_CardActions`)
+    - under 4f's pair (`AccountOrderActions`, expand form; the compact form only lists settled orders)
+    - at the foot of the receipt sheet (`_OrderDetailsSheet`), which closes on success because it renders a snapshot. The shopper has no order-detail route, so this sheet is their detail view.
+  - **Flow:**
+    - a confirm dialog, `_ShopperCancelDialog`
+    - then `OrderRepository.setOrderStatus(status: 'cancelled')`, the existing RPC with its existing PGRST202/PGRST203/42883 fallback
+    - on success, `getUserOrders` (the source stream) is invalidated through a `ProviderContainer` captured before the awaits, plus an "Order cancelled" snackbar
+    - on failure, a snackbar and a log line: `order_already_shipped`/`order_finalized` give "can no longer be cancelled", anything else gives "could not cancel"
+  - **Double taps:** `_busy` shows a spinner and disables the tap while the call runs, and `_asking` stops a second dialog from stacking. Each leaf is keyed by order id, so its State never moves to another order.
+  - **Permission, checked before building:** `marketplace_set_order_status` admits the order's own shopper and refuses cancel only above `preparing`. Evidence: 20260912_order_status_ladder.sql:20-28 (header), :152 (`v_is_shopper`), :160-172 (shopper or owner), :207-221 (rank > 2 refused). It is the latest and only migration that defines the function. The server also allows cancel at `preparing`; the UI keeps to the brief's `pending`/`confirmed`.
+- **Fixed:** none. Three findings answer the brief's questions and correct one premise:
+  - **`_notifyStore` is already awaited** (checkout.dart:444, `await _notifyStore(...)`). STATUS §3 lists the *await* as the open item (an extra round trip before the placed dialog), not a missing await. Checkout is untouched this batch, so nothing was changed. STATUS/brief wording should be corrected.
+  - **The store is not notified of a cancel, server-side or client-side.**
+    - Server: `marketplace_set_order_status` writes only `orders` (ladder.sql:256-265). The only trigger on `orders` is `set_orders_updated_at` (20260318_marketplace_reliability.sql:179).
+    - Client: no existing path can send it. In `marketplace_create_notification`, the `orderstatusupdate` branch requires the recipient to be the order's shopper (20260914_fix_notification_rpc_types.sql:198) and the sender to be the store owner (:212). `sendOrderStatusUpdateNotification` from a shopper would therefore raise 42501.
+    - The `neworder` branch (:158, :172) would admit shopper-to-owner, but typing a cancellation as "New order" is false, so it was not used.
+    - The store sees the change in its realtime queue (`getStoreOrders`/`dashboardOrdersProvider`). Map issue 18.
+  - **Stock:** there is nothing to restore. No migration contains `UPDATE products`, so checkout never decrements stock, and the status function does not touch it. No client write was added.
+- **Planned:**
+  - `feature`: once backend and messaging land the notification below, `OrderCancelAction._cancel` awaits the send after the invalidation, in its own guard. It would be logged and not shown as a failed cancel, the same as `applyStoreOrderStatus`, because the cancel has already happened.
+  - `cleanup`: delete the seven dead files once permitted (see Needs from the lead).
+  - **proposed — needs CTO approval:** widen the shopper gate to `preparing`, which the server already allows, if the CTO wants parity with the store's Cancel.
+- **Needs from the lead:**
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | `ordersCancelBody` | get | This cannot be undone. If you still want these items, you will need to place a new order. | لا يمكن التراجع عن ذلك. إذا كنت ما زلت تريد هذه المنتجات، فستحتاج إلى تقديم طلب جديد. | orders_sections.dart `_ShopperCancelDialog.build` |
+  | `ordersCancelDone` | get | Order cancelled | تم إلغاء الطلب | orders_sections.dart `_OrderCancelActionState._cancel` (success snackbar) |
+  | `ordersCancelFailed` | get | Could not cancel the order. Check your connection and try again. | تعذّر إلغاء الطلب. تحقّق من الاتصال وحاول مرة أخرى. | orders_sections.dart `_OrderCancelActionState._cancel` (refused or thrown) |
+  | `ordersCancelTooLate` | get | This order can no longer be cancelled. Chat with the store instead. | لم يعد بالإمكان إلغاء هذا الطلب. تواصل مع المتجر بدلًا من ذلك. | orders_sections.dart `_OrderCancelActionState._cancel` (`order_already_shipped`, `order_finalized`) |
+
+  Reused as-is: `storeOrderCancelAction` (button and confirm), `storeOrderCancelTitle` ("Cancel this order?"), `storeOrderKeepOrder`. `storeOrderCancelBody` and `storeOrderStatusFailed` are in the store's voice and were not reused.
+
+  **Rule 11 deletions (the permission classifier refused `rm`):**
+  - Delete these seven files, proven dead: no `import`/`export`/`part` names any of them by path; the only hit is a commented import at `lib/providers/order.dart:5`.
+    - `lib/Models/checkout_form_state.dart`
+    - `lib/Models/delivery_model.dart`
+    - `lib/Models/order.dart`
+    - `lib/Widgets/Froms/check_from.dart`
+    - `lib/Widgets/order_status_button.dart`
+    - `lib/providers/checkout_state.dart`
+    - `lib/providers/delivery_provider.dart`
+  - Remove their OWNERS rows (lines 184, 185, 187, 189, 196, 197, 198), then run `bash tool/check_team_ownership.sh`.
+  - Keep `lib/providers/order.dart`, which `change_notifiiers.dart:10` imports.
+  - Rule 11 has a team edit OWNERS, while README §Changing the team map reserves OWNERS to the lead; flagging it for the lead.
+
+  Routes, tokens: none.
+- **Needs from other teams:**
+  - **backend** → a new migration restating `marketplace_create_notification` with the same six parameters (CREATE OR REPLACE, so no overload) and one more `CASE` arm before `ELSE`. It lets the order's shopper notify the store owner, only once the order really is cancelled:
+    ```sql
+          WHEN 'ordercancelled' THEN
+            v_order_id := NULLIF(COALESCE(p_data->>'order_id', p_data->>'orderId', ''), '')::uuid;
+            IF v_order_id IS NULL THEN
+              RAISE EXCEPTION 'order_cancel_notification_forbidden' USING ERRCODE = '42501';
+            END IF;
+            SELECT * INTO v_order FROM public.orders WHERE id = v_order_id;
+            IF NOT FOUND
+               OR v_order.user_id IS DISTINCT FROM auth.uid()::text
+               OR lower(COALESCE(v_order.status, '')) <> 'cancelled' THEN
+              RAISE EXCEPTION 'order_cancel_notification_forbidden' USING ERRCODE = '42501';
+            END IF;
+            SELECT CASE
+                     WHEN owner_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                       THEN owner_id::uuid
+                     ELSE NULL
+                   END
+              INTO v_store_owner_id
+            FROM public.stores
+            WHERE id = v_order.store_id;
+            IF v_store_owner_id IS NULL OR v_store_owner_id <> p_user_id THEN
+              RAISE EXCEPTION 'order_cancel_notification_forbidden' USING ERRCODE = '42501';
+            END IF;
+    ```
+  - **messaging** → three changes:
+    1. `lib/Models/notification_model.dart`: add `NotificationType.orderCancelled` and its parse case beside `orderStatusUpdate` (~:420-426). Every exhaustive `switch` on the enum must gain the case: notification_tile.dart, notification_snackbar.dart, notification_overlay.dart, chat_sections.dart, notifications_page.dart, notification_provider.dart, local_notification_service.dart.
+    2. `lib/services/supabase/database/repositories/notification_repository.dart`: add, after `sendOrderStatusUpdateNotification`:
+       ```dart
+       /// To the store owner, when the shopper cancelled their own order.
+       /// Returns false when the store has no valid owner id. Throws when the
+       /// write fails.
+       Future<bool> sendOrderCancelledByShopperNotification({
+         required String storeId,
+         required String orderId,
+         required String orderNumber,
+       }) async {
+         final store = await _storeRepository.getStoreById(storeId);
+         final ownerId = store?.ownerId.trim() ?? '';
+         if (!_isValidUuid(ownerId)) return false;
+         await createNotification(
+           notificationId: '${orderId}_cancelled_by_shopper',
+           userId: ownerId,
+           title: 'Order $orderNumber cancelled',
+           body: 'The shopper cancelled this order.',
+           type: NotificationType.orderCancelled.name,
+           relatedEntityId: orderId,
+           routeName: '/OrderDetail',
+           routeParams: {'extra': orderId},
+           data: {
+             'order_id': orderId,
+             'order_number': orderNumber,
+             'store_id': storeId,
+             'status': 'cancelled',
+           },
+         );
+         return true;
+       }
+       ```
+    3. Localised inbox and banner copy for the new type, routed to the store-side `/OrderDetail`.
+
+    Commerce then calls the method from `OrderCancelAction._cancel`. The RPC lowercases `p_type` (fix_notification_rpc_types.sql:72), so `orderCancelled` matches `'ordercancelled'`.
+- **Needs from the CTO:** none now. Applying backend's notification migration, once it is written, is the next one.
+- **Files touched:** `lib/ui/pages/User/orders_data.dart`, `lib/ui/pages/User/orders_sections.dart`, `lib/ui/pages/User/web/account_desktop_orders.dart`, `docs/engineering/teams/commerce.md`, `docs/engineering/reports/commerce.md`. Deleted: none (refused, see above).
+- **Verified:**
+  - `bash tool/team_verify.sh --team commerce lib/ui/pages/User/orders_data.dart lib/ui/pages/User/orders_sections.dart lib/ui/pages/User/web/account_desktop_orders.dart`:
+    ```
+    == 3 file(s) for commerce
+      ok    every file is commerce's
+      ok    3 Dart file(s) parse
+      ok    invisible characters: 3/3 files add none
+      FAIL  missing string getter `ordersCancelBody`, used at lib/ui/pages/User/orders_sections.dart:1223
+      FAIL  missing string getter `ordersCancelDone`, used at lib/ui/pages/User/orders_sections.dart:1127
+      FAIL  missing string getter `ordersCancelFailed`, used at lib/ui/pages/User/orders_sections.dart:1099, lib/ui/pages/User/orders_sections.dart:1109
+      FAIL  missing string getter `ordersCancelTooLate`, used at lib/ui/pages/User/orders_sections.dart:1098
+      ok    strings: 76 uses checked against 1548 AppLocalizations members, 4 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+      ok    469  total
+    FAIL
+    ```
+    The four FAILs are exactly the four getters requested above. The `owners` line (469 total) passed **with the seven dead files still on disk and in OWNERS**, so the count drops to 462 once the lead deletes them.
+  - `ref.localizedStyle` inside `_OrderCancelActionState.build` is valid: `LocalizationExtension` is `on WidgetRef` (localization_helper.dart:57), and `ConsumerState.ref` is a `WidgetRef`.
+  - Capturing `ProviderScope.containerOf(context, listen: false)` before the awaits (instead of `ref.invalidate` afterwards, as `applyStoreOrderStatus` does) follows an existing pattern: product_detail_actions.dart:150, you_sections.dart:497, chat_screen.dart:210, store_setup_screen.dart:25. It lets the invalidation run even if realtime has already disposed the leaf.
+  - The error codes the UI maps are the server's own: `order_finalized` (ladder.sql:200) and `order_already_shipped` (:216). The repository's failure codes (`order_status_failed`, `order_not_updated`) fall to "could not cancel".
+  - `setOrderStatus` documents that it never throws (order_repository.dart:424); the leaf still catches, so the spinner cannot stick silently.
+  - `AppLogger.warning(String, [error, stackTrace])` and `AppLogger.error` signatures were read (app_logger.dart:27,31).
+  - Unmigrated database: the fallback `_setOrderStatusDirectly` is a plain UPDATE that `orders_user_access` (init_schema.sql:523) admits for the order's `user_id`, and it fails when no row comes back. That path has no rank check (map issue 19).
+- **Not verified:**
+  - Nothing was run; type errors are unchecked, and `flutter analyze` is the lead's. Specifically unchecked: `ProviderScope.containerOf(context, listen: false)`, `SizedBox.square`, and `Semantics(enabled:)` in this Flutter version.
+  - Rendering: the full-width Cancel line on the 2f card at 320 (assumed ~256 inner width, `mobilePageInset` not measured), in Arabic at a raised text scale, and at the foot of the sheet.
+  - A signed-in cancel on a device: the RPC path, the row moving to Completed, and the sheet closing.
+  - Whether realtime disposes the leaf before `invalidate` runs. The container is captured to make that safe, but it was not observed.
+
+## 2026-09-16 — Client side of the server-priced delivery fee and the two-part address (STATUS §1.8 features 6 and 7)
+- **Built:**
+  - **Checkout sends the 20260916 parameters** (`order_repository.dart`). `checkoutCart` and `checkoutSingleProduct` take `deliveryLat`, `deliveryLng`, `deliveryStreet` and `deliveryArea`, and still send `p_delivery_address` (the combined text) and the client `p_delivery_fee`/`p_delivery_distance_km`.
+    - `_checkoutParamSets` builds three parameter sets, newest first: **0916** (everything), **0912** (base plus client fee and distance), **pre-0912** (base). A set with the same names as the one before is dropped, so a pickup is one call.
+    - `_rpcNewestSignature` walks the sets. It moves to the next one only on `_isMissingFunctionSignature` (PGRST202/PGRST203/42883). Any other error, or a rejection of the last set, is rethrown as before. This replaces the old two-step retry and its `pricedDelivery` guard. That guard would have rethrown an unpriced delivery that carried the new address halves on the live 0912 database.
+    - `_deliveryPointParams` sends lat and lng both or neither, and only when both are finite and non-zero. NaN cannot be JSON-encoded, and 0 is the schema's "no location".
+    - **Retry queue:** the `checkout` payload stores `delivery_lat`, `delivery_lng`, `delivery_street` and `delivery_area`, each only when non-null. `_registerRetryHandler` reads the numbers back as `num?`, so absent stays absent and a replay walks the same signatures with the same inputs. A payload queued by an older build replays as it was sent.
+  - **Two address fields on 2e and 4c** (`checkout_shipping.dart` `CheckoutAddressStep`, shared by both compositions):
+    - **Street:** labelled with the existing `checkoutAddressHint` ("Street, building, floor" / "الشارع، المبنى، الدور", the spec's "Street and building"). It opens at one line and grows to three, with `TextInputType.streetAddress` and a Next action, so no line break goes into the address. `maxLength` 200.
+    - **Area:** labelled with the new `checkoutAreaLabel`. `maxLength` 100.
+    - `CheckoutTextField` gained `maxLength` with a `buildCounter` that returns null, so there is no counter and no reserved row.
+    - Validation follows the contact step: one `_addressError` slot plus a snackbar on Place order. A missing street gives `pleaseEnterYourDeliveryAddress`; a missing area gives the new `checkoutAreaRequired`. The step shows its tick only when both are filled.
+    - `_combinedAddress` (`street, area`, the parts present) is what `_onAddressChanged` geocodes and compares with `customerAddressInput`, so typing the area re-locates the whole address. It is also what is sent as `p_delivery_address`, the same text the 0916 server builds.
+  - **Where a single address goes:** checkout has no saved or last-order address prefill; only name and phone are seeded from `users`. The one single-line source is "Use my location". Its reverse-geocoded line goes whole into **Street**, and only when both fields are empty and the line fits in 200 characters. Area is left for the shopper: no rule splits a formatted address reliably, and a server given only a street records only a street.
+  - **Placed dialog shows the server's figures** (`checkout.dart`):
+    - `_PlacedFigures.from(order, money)` reads `total_price`, `delivery_fee`, `delivery_distance_km` and `amount_due` from the RPC's `data`. Both 0912 and 0916 return them.
+    - It falls back to the pre-placement `CheckoutMoney` only when `total_price` or `amount_due` is absent.
+    - A returned fee counts as recorded when the distance is non-null or the fee is above 0. A bare 0 (`orders.delivery_fee` is `NOT NULL DEFAULT 0`) shows `checkoutFeePending` plus `checkoutTotalNotFinal`, never "free".
+    - The rows are `_PlacedMoneyRow`, deliberately not `CheckoutMoneyRow`, whose `LayoutBuilder` cannot size inside an `AlertDialog`.
+    - **Receipt:** the 2f/4f receipt needs no change, and `orders_sections.dart` was not touched. It renders `ShopperOrder.grandTotal` = `total_price` + the stored `delivery_fee` (orders_data.dart:146, :197), which is the server's figure by construction.
+  - **No "estimate" label** before placing. The client and the 0916 server run the same formula (5 EGP per straight-line km) on the same coordinates, store row first on both paths now. When both ends are located the figures agree, to below a millionth of a piastre per backend. When they are not, `checkoutTotalNotFinal` already says so.
+  - **Header comments** that promised "no money on the confirmation" or a single address field were rewritten: checkout.dart, show_order_summary.dart, checkout_desktop.dart and checkout_shipping.dart.
+- **Fixed:**
+  - **Buy now priced the screen from the product row's coordinates**, while the RPCs use `COALESCE(store, product)` per field (map issue 20). `stores.latitude/longitude` are nullable (init_schema.sql:66-67), and `StoreModel.fromMap` turns NULL into 0.
+    - New `CartRepository.getStoreCoordinates` reads the raw `latitude,longitude` row.
+    - `checkoutStoreLatLngProvider`'s Buy now branch now uses the store field, and the product field only where the store's is NULL.
+    - While the read is in flight the store counts as unlocated, and the new `checkoutStoreLocatingProvider` makes the fee row say `checkoutFeePending` instead of "this store has no location". If the read fails, the product's coordinates are used, as before.
+    - `direct_checkout_provider.dart` is unchanged: `ProductModel` has no store coordinates to put there.
+  - **`OrderRepository.createOrder` wrote `latitude`/`longitude`**, which `orders` does not have: init_schema.sql:172-185, and a grep of every migration shows those columns only on `products`, `delivery_products` and `in_store_products`. The keys went in unconditionally, even as null, so every call would fail with PGRST204.
+    - **Real, but unreachable.** `createOrderProvider` (order_cart_provider.dart:33) has no reader. `DeliveryManager.placeOrder` (change_notifiiers.dart:147) is reached only through `getDelivery` (:201), which nothing reads.
+    - Fixed by dropping the keys and the two unused parameters (no caller passes them). `updateOrderDelivery` wrote the same phantom columns, has no caller, and was fixed the same way. **No platform diff is needed.**
+  - `checkoutFailureLabel` needed no new strings: `delivery_address_too_long` is unreachable (both fields enforce the limits, and the Use my location write is capped), and so is `invalid_delivery_location` (the point comes from the device or geocoder, and non-finite values are dropped). Both fall to the generic sentence, which is documented there.
+- **Planned:**
+  - `cleanup`: delete the seven dead files once permitted (below). Also delete `createOrder`, `createOrderProvider`, `updateOrderDelivery` and `DeliveryManager`/`getDelivery` rather than keep patching dead money-path code. The last is in platform's file.
+  - **proposed — needs CTO approval:** after "Use my location", the fee (client, and 0916 server alike) stays measured from the device fix even if the shopper then types a different street (map issue 22, by design since 2026-09-14). Now that the server prices from that point, decide whether a typed street should re-locate it.
+- **Needs from the lead:**
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | `checkoutAreaLabel` | get | Area | المنطقة | checkout_shipping.dart `CheckoutAddressStep.build` (area field label) |
+  | `checkoutAreaRequired` | get | Please enter the area | يرجى إدخال المنطقة | checkout.dart `_placeOrder` (address check, error under the step and snackbar) |
+
+  Reused as-is: `checkoutAddressHint` (street label), `pleaseEnterYourDeliveryAddress` (street missing), `checkoutSubtotal`, `deliveryFee`, `total`, `checkoutFeePending`, `checkoutTotalNotFinal` (dialog, and the store-loading fee note).
+
+  **Rule 11 deletions (the permission classifier refused `rm` again):**
+  - Delete these seven files, re-proven dead today: no `import`/`export`/`part` names any of them by path, no relative `import 'order.dart'` exists, and the only hit is a commented import at `lib/providers/order.dart:5`.
+    - `lib/Models/checkout_form_state.dart`
+    - `lib/Models/delivery_model.dart`
+    - `lib/Models/order.dart`
+    - `lib/Widgets/Froms/check_from.dart`
+    - `lib/Widgets/order_status_button.dart`
+    - `lib/providers/checkout_state.dart`
+    - `lib/providers/delivery_provider.dart`
+  - Remove their OWNERS rows; today they are lines 170, 171, 173, 175, 182, 183 and 184.
+
+  Routes, tokens: none.
+- **Needs from other teams:** none required. For **backend**'s information, the client now matches contract A: it sends the pair only when finite and non-zero, and the halves trimmed and non-empty. 0916 can be applied once this release is live, as its own note says.
+- **Needs from the CTO:** apply `20260916_checkout_server_fee_and_address.sql` only **after** the release carrying this change is deployed. Before that, the deployed app sends no coordinates and every delivery would be recorded unpriced.
+- **Files touched:**
+  - `lib/services/supabase/database/repositories/order_repository.dart`
+  - `lib/services/supabase/database/repositories/cart_repository.dart`
+  - `lib/ui/checkout/checkout.dart`
+  - `lib/ui/checkout/checkout_data.dart`
+  - `lib/ui/checkout/widgets/checkout_shipping.dart`
+  - `lib/ui/checkout/widgets/show_order_summary.dart` (header comment only)
+  - `lib/ui/checkout/web/checkout_desktop.dart` (header comment only)
+  - `docs/engineering/teams/commerce.md`
+  - `docs/engineering/reports/commerce.md`
+  - Deleted: none (refused, see above). `orders_sections.dart` was not touched.
+- **Verified:**
+  - `bash tool/team_verify.sh --team commerce` on the seven Dart files:
+    ```
+    == 7 file(s) for commerce
+      ok    every file is commerce's
+      ok    7 Dart file(s) parse
+      ok    invisible characters: 7/7 files add none
+      FAIL  missing string getter `checkoutAreaLabel`, used at lib/ui/checkout/widgets/checkout_shipping.dart:235
+      FAIL  missing string getter `checkoutAreaRequired`, used at lib/ui/checkout/checkout.dart:361
+      ok    strings: 87 uses checked against 1562 AppLocalizations members, 2 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+      FAIL  UNOWNED: lib/Models/opening_hours.dart
+      FAIL  UNOWNED: lib/Models/search_page.dart
+    FAIL
+    ```
+    The two string FAILs are exactly the two getters requested above. The two UNOWNED FAILs are not this task's: `git status --short lib/Models/` shows both as untracked (`??`), this task created no file, and the working copy of OWNERS now maps them to **storefront** (OWNERS:139-140). They were storefront's in-flight additions, whose OWNERS rows landed after that run.
+  - After a doc-comment-only edit (the dedup invariant in `_checkoutParamSets`), the gate was re-run on `order_repository.dart`: `ok every file is commerce's`, `ok 1 Dart file(s) parse`, `ok invisible characters: 1/1 files add none`, `ok strings: 0 uses … 0 missing`, `ok l10n: app_localizations.dart unchanged from HEAD`, `ok 462 total`, **PASS**. The owners check passes now.
+  - The money path was re-read after editing, one branch at a time.
+    - Live 0912 database:
+      - priced delivery: `[0916 set] -> PGRST202 -> [base + client fee/distance]` records the client fee and the combined address
+      - unpriced delivery with both halves: `[base + halves] -> [base]`
+      - pickup: one call
+      - a queued replay: the same walk
+    - 0916 database: the first set succeeds, and the server's figures reach the dialog.
+    - Before 0912: the walk ends at base, as today.
+  - `_dbService.rpc` rethrows the original `PostgrestException` (db_service.dart:391-399), so the signature check still sees the code.
+  - `cartRepositoryProvider` exists (repository_providers.dart:36), and none of that file's provider names collides in checkout_data.dart.
+  - Every caller of the changed APIs was grepped.
+    - `CheckoutAddressStep` is built only in `_steps`.
+    - `checkoutCart` is also called by the dead `placeMultipleOrders`, with unchanged named parameters.
+    - `createOrder(` has three hits. Two are `OrderRepository.createOrder`: order_cart_provider.dart:36 and change_notifiiers.dart:147, and neither passes `latitude`/`longitude`. The third, `lib/systems/In_store_cart.dart:630`, is `service.createOrder` on pos's coffee-shop service, a different class, so it is not a caller.
+  - **No address prefill exists to route.**
+    - `_seedContact` reads only `name` and `phone`.
+    - `lib/Models/user.dart` has no `address` field or key.
+    - The `users` table (init_schema.sql:22) has no address column; the one `address` column in that file, :69, belongs to `stores`.
+    - Under `lib/ui/pages/User/`, the only address read is `orders_data.dart:187` (`delivery_address` for display).
+    - No last-order address is read into checkout.
+- **Not verified:**
+  - Nothing was run, so type errors are unchecked and `flutter analyze` is the lead's. Unchecked in this Flutter version: `TextField.buildCounter`'s signature, `TextInputType.streetAddress` with `maxLines` 3, and `Row` baseline alignment inside the dialog's intrinsic sizing.
+  - Rendering was not checked: the two fields on a 320 phone and on 4c at 900, in Arabic at a raised text scale, and the dialog's money rows.
+  - No signed-in checkout was made against either signature, and 0916 is not applied.
+  - That PostgREST answers PGRST202 (not PGRST204 or something else) for unknown parameter names comes from backend's contract, not a probe.

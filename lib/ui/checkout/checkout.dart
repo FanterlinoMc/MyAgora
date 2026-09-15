@@ -20,22 +20,26 @@
 //   letting it fail server-side. The card form that used to sit under
 //   "payment" collected a card number and threw it away; it is gone.
 //
-// WHAT THIS SCREEN CANNOT FIX BY ITSELF, AND SAYS SO: `marketplace_checkout`
-//   writes `total_price = SUM(price × qty)`, so the figure the store reads has
-//   always been the goods alone while the shopper pays goods + carriage in
-//   cash. `_placeOrder` now SENDS the fee and the distance it priced —
-//   `p_delivery_fee` / `p_delivery_distance_km` — so that `orders` can hold
-//   them. Whether it does is a fact about the database, not about this screen:
-//   the columns and the parameters arrive with a migration the user applies by
-//   hand, and until they do, `OrderRepository` detects the rejection and
-//   places the order without them (see its `_isMissingFunctionSignature`).
-//   This screen therefore cannot know, while it is being read, whether the fee
-//   it is showing will be recorded — so the footnote on the totals bar keeps
-//   disclosing the gap rather than promising it is closed, and the
-//   confirmation still prints the order number and item count and never a
-//   money figure. Both remain true either way. What changed is downstream:
-//   `ShopperOrder.deliveryFee` is null unless a fee was genuinely stored, and
-//   the order surfaces print a fee line only then.
+// WHO PRICES THE DELIVERY: `marketplace_checkout` writes `total_price` as the
+//   goods alone, and the carriage the shopper also pays in cash goes in
+//   `orders.delivery_fee`. `_placeOrder` sends the shopper's location
+//   (`p_delivery_lat` / `p_delivery_lng`) and the address in two halves
+//   (`p_delivery_street` / `p_delivery_area`), and still sends the fee and
+//   distance this screen priced plus the combined address. Which of those
+//   the database uses is a fact about the database, not about this screen:
+//   with 20260916 applied the server prices the delivery itself, from its
+//   store row and that location, and ignores the client fee; without it
+//   `OrderRepository` walks down to the 20260912 signature and the client's
+//   fee is what is recorded (see its `_rpcNewestSignature`). So the figures
+//   before Place order are this screen's own, and the totals bar's footnote
+//   keeps disclosing the goods-only row. The CONFIRMATION prints what the
+//   server answered: the `delivery_fee` and `amount_due` in the RPC's `data`,
+//   and the screen's figures only when the response carries none. The two
+//   formulas are the same (5 EGP per straight-line km) over the same
+//   coordinates, store row first on both entry paths, so they agree whenever
+//   both ends are located. `ShopperOrder.deliveryFee` is still null unless a
+//   fee was genuinely stored, and the order surfaces print a fee line only
+//   then.
 //
 // SCOPE: below `AgoraTokens.webBreakpoint` this is the mobile composition,
 //   clamped to the 424 frame the spec was drawn at, and it is unchanged by 4c.
@@ -95,6 +99,7 @@ import 'web/checkout_desktop.dart';
 import 'widgets/cart_product_widget.dart';
 import 'widgets/checkout_payment.dart';
 import 'widgets/checkout_shipping.dart';
+import 'widgets/money_text.dart';
 import 'widgets/show_order_summary.dart';
 
 /// Spec 2e: "Step rows … gap 10".
@@ -124,7 +129,9 @@ class CheckOut extends ConsumerStatefulWidget {
 class _CheckOutState extends ConsumerState<CheckOut> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
-  final TextEditingController _addressController = TextEditingController();
+  /// The address, in the spec's two halves: "Street and building", "Area".
+  final TextEditingController _streetController = TextEditingController();
+  final TextEditingController _areaController = TextEditingController();
 
   Timer? _debounce;
 
@@ -156,9 +163,21 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     _debounce?.cancel();
     _nameController.dispose();
     _phoneController.dispose();
-    _addressController.dispose();
+    _streetController.dispose();
+    _areaController.dispose();
     super.dispose();
   }
+
+  /// The address as one line, `street, area`, whichever halves are filled.
+  ///
+  /// What the geocoder is asked about and what is sent as
+  /// `p_delivery_address`, and the same text a 20260916 server writes there
+  /// from the two halves (`concat_ws(', ', street, area)`), so the two
+  /// signatures record one address alike.
+  String get _combinedAddress => <String>[
+        _streetController.text.trim(),
+        _areaController.text.trim(),
+      ].where((part) => part.isNotEmpty).join(', ');
 
   // ── Wiring ────────────────────────────────────────────────────────────────
 
@@ -216,9 +235,13 @@ class _CheckOutState extends ConsumerState<CheckOut> {
   /// The language the geocoder is asked to answer in.
   String get _languageCode => Localizations.localeOf(context).languageCode;
 
-  void _onAddressChanged(String value) {
+  /// An edit to either address field. Everything below works on the COMBINED
+  /// text, so typing the area after a located street compares whole address
+  /// to whole address and re-locates it, instead of treating each half as an
+  /// address of its own.
+  void _onAddressChanged() {
     final delivery = ref.read(deliveryFeeProvider);
-    final text = value.trim();
+    final text = _combinedAddress;
 
     // Rebuild on every edit, not only when an error clears. The address step
     // reads the field's text for its completion tick and for the "type your
@@ -270,15 +293,23 @@ class _CheckOutState extends ConsumerState<CheckOut> {
       _isLocating = false;
       if (located) {
         // A readable address for the spot, when one came back — a starting
-        // point the shopper can correct. Written only into an empty field:
-        // what the shopper already typed is theirs. When nothing came back
-        // the field stays empty and the step asks for the street; before,
+        // point the shopper can correct. Written only when both fields are
+        // empty: what the shopper already typed is theirs. When nothing came
+        // back the fields stay empty and the step asks for the street; before,
         // the failure text "العنوان غير متوفر" was written in as the address.
+        //
+        // The geocoder gives one line, so all of it goes into the street and
+        // the area is left for the shopper: no rule splits a formatted
+        // address into "street" and "area" reliably, and a server given a
+        // street alone records it alone. A line longer than the street field
+        // accepts is not written, since the server would refuse it.
         final resolved = delivery.customerAddressAr;
         if (resolved != null &&
             resolved.isNotEmpty &&
-            _addressController.text.trim().isEmpty) {
-          _addressController.text = resolved;
+            resolved.length <= checkoutStreetMaxLength &&
+            _streetController.text.trim().isEmpty &&
+            _areaController.text.trim().isEmpty) {
+          _streetController.text = resolved;
         }
         _addressError = null;
       } else {
@@ -305,7 +336,9 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     final money = ref.read(checkoutMoneyProvider);
     final name = _nameController.text.trim();
     final phone = _phoneController.text.trim();
-    final address = _addressController.text.trim();
+    final street = _streetController.text.trim();
+    final area = _areaController.text.trim();
+    final address = _combinedAddress;
 
     if (name.isEmpty || phone.isEmpty) {
       setState(() {
@@ -318,8 +351,15 @@ class _CheckOutState extends ConsumerState<CheckOut> {
       return;
     }
 
-    if (money.needsDelivery && address.isEmpty) {
-      setState(() => _addressError = l10n.pleaseEnterYourDeliveryAddress);
+    // Both halves, as the spec draws two fields. The message names the one
+    // that is missing, street first. Their upper limits are the fields' own
+    // `maxLength`, so they need no check here.
+    if (money.needsDelivery && (street.isEmpty || area.isEmpty)) {
+      setState(
+        () => _addressError = street.isEmpty
+            ? l10n.pleaseEnterYourDeliveryAddress
+            : l10n.checkoutAreaRequired,
+      );
       SnackBarHelper.error(context, _addressError!);
       return;
     }
@@ -360,12 +400,16 @@ class _CheckOutState extends ConsumerState<CheckOut> {
           ref.read(directCheckoutProvider) != null;
       final orderRepository = ref.read(orderRepositoryProvider);
 
-      // The fee and the distance are passed straight through, nulls included.
-      // `CheckoutMoney` only fills them when both ends of the line are real
-      // (see the (0,0) note in checkout_data.dart), and the repository omits a
-      // null parameter from the RPC entirely — so passing them through IS
-      // "send nothing when it was never priced". A `?? 0` here would record a
-      // free delivery for an order whose fee we simply could not compute.
+      // The fee, the distance and the shopper's location are passed straight
+      // through, nulls included. `CheckoutMoney` only fills them when the
+      // ends they need are real (see the (0,0) note in checkout_data.dart),
+      // and the repository omits a null parameter from the RPC entirely — so
+      // passing them through IS "send nothing when it was never priced". A
+      // `?? 0` here would record a free delivery for an order whose fee we
+      // simply could not compute. The halves of the address go only with a
+      // delivery, like the combined text.
+      final deliveryStreet = money.needsDelivery ? street : null;
+      final deliveryArea = money.needsDelivery ? area : null;
       final result = isDirect
           ? await orderRepository.checkoutSingleProduct(
               userId: userId,
@@ -376,6 +420,10 @@ class _CheckOutState extends ConsumerState<CheckOut> {
               paymentMethod: 'cash',
               deliveryFee: money.deliveryFee,
               deliveryDistanceKm: money.distanceKm,
+              deliveryLat: money.customerLat,
+              deliveryLng: money.customerLng,
+              deliveryStreet: deliveryStreet,
+              deliveryArea: deliveryArea,
             )
           : await orderRepository.checkoutCart(
               userId: userId,
@@ -384,6 +432,10 @@ class _CheckOutState extends ConsumerState<CheckOut> {
               paymentMethod: 'cash',
               deliveryFee: money.deliveryFee,
               deliveryDistanceKm: money.distanceKm,
+              deliveryLat: money.customerLat,
+              deliveryLng: money.customerLng,
+              deliveryStreet: deliveryStreet,
+              deliveryArea: deliveryArea,
             );
 
       // Everything below touches `ref` or `context`, both of which throw once
@@ -443,7 +495,9 @@ class _CheckOutState extends ConsumerState<CheckOut> {
 
       await _notifyStore(order: order, customerName: name, lines: lines);
       if (!mounted) return;
-      _showPlacedDialog(order);
+      // `money` was read before the order was placed; the providers behind it
+      // have just been cleared, so it is the screen's figures for THIS order.
+      _showPlacedDialog(order, _PlacedFigures.from(order, money));
     } catch (error) {
       AppLogger.error('Checkout failed: $error');
       if (!mounted) return;
@@ -476,8 +530,9 @@ class _CheckOutState extends ConsumerState<CheckOut> {
     }
   }
 
-  void _showPlacedDialog(Map<String, dynamic> order) {
+  void _showPlacedDialog(Map<String, dynamic> order, _PlacedFigures figures) {
     final l10n = AppLocalizations.of(context)!;
+    final colorScheme = Theme.of(context).colorScheme;
     final orderNumber = order['order_number']?.toString() ?? '';
 
     // Captured now: once the routes under the dialog are popped this State's
@@ -519,15 +574,52 @@ class _CheckOutState extends ConsumerState<CheckOut> {
             l10n.orderPlacedSuccessfully,
             style: ref.localizedStyle(AgoraTokens.title17),
           ),
-          content: Text(
-            // The order number, and nothing about money. What the shopper
-            // hands over is on the totals bar they just read; what the
-            // `orders` row holds is the subtotal alone, and printing either
-            // here would be presenting one of them as the whole truth.
-            orderNumber.isEmpty
-                ? l10n.checkoutOrderPlacedBodyNoNumber
-                : l10n.checkoutOrderPlacedBody(orderNumber),
-            style: ref.localizedStyle(AgoraTokens.body135),
+          // The order number, then what was recorded: goods, delivery and the
+          // amount due, from the server's answer (see [_PlacedFigures]). On a
+          // 20260916 server the fee can differ from the one on the totals bar
+          // the shopper just read, and this is where they see the one the
+          // store has. Not a `CheckoutMoneyRow`: that measures itself with a
+          // `LayoutBuilder`, which an `AlertDialog`'s intrinsic sizing cannot
+          // lay out.
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Text(
+                orderNumber.isEmpty
+                    ? l10n.checkoutOrderPlacedBodyNoNumber
+                    : l10n.checkoutOrderPlacedBody(orderNumber),
+                style: ref.localizedStyle(AgoraTokens.body135),
+              ),
+              const SizedBox(height: AgoraTokens.s14),
+              _PlacedMoneyRow(
+                label: l10n.checkoutSubtotal,
+                amount: figures.subtotal,
+              ),
+              if (figures.needsDelivery) ...<Widget>[
+                const SizedBox(height: 6),
+                _PlacedMoneyRow(
+                  label: l10n.deliveryFee,
+                  amount: figures.deliveryFee,
+                  pendingText: l10n.checkoutFeePending,
+                ),
+              ],
+              const SizedBox(height: 6),
+              _PlacedMoneyRow(
+                label: l10n.total,
+                amount: figures.amountDue,
+                isTotal: true,
+              ),
+              if (!figures.isComplete) ...<Widget>[
+                const SizedBox(height: 4),
+                Text(
+                  l10n.checkoutTotalNotFinal,
+                  style: ref
+                      .localizedStyle(AgoraTokens.footnote115)
+                      .copyWith(color: colorScheme.onSurfaceVariant),
+                ),
+              ],
+            ],
           ),
           actions: <Widget>[
             TextButton(
@@ -738,7 +830,8 @@ class _CheckOutState extends ConsumerState<CheckOut> {
         SizedBox(height: gap),
         CheckoutAddressStep(
           number: 2,
-          controller: _addressController,
+          streetController: _streetController,
+          areaController: _areaController,
           onChanged: _onAddressChanged,
           onUseMyLocation: _useMyLocation,
           isLocating: _isLocating,
@@ -802,6 +895,138 @@ class _CheckOutState extends ConsumerState<CheckOut> {
         CartProductWidget(lines: lines),
         const SizedBox(height: _listToSteps),
         ..._steps(money, gap: _stepGap),
+      ],
+    );
+  }
+}
+
+/// What the confirmation says the order cost.
+///
+/// Read from the checkout RPC's `data` when it carries the server's figures
+/// (`total_price`, `delivery_fee`, `delivery_distance_km`, `amount_due`; both
+/// 20260912 and 20260916 return them), and from the screen's [CheckoutMoney]
+/// only when it does not.
+class _PlacedFigures {
+  const _PlacedFigures({
+    required this.subtotal,
+    required this.deliveryFee,
+    required this.amountDue,
+    required this.needsDelivery,
+  });
+
+  /// Goods only, as `orders.total_price` holds it.
+  final double subtotal;
+
+  /// The recorded fee, or null when none was recorded — never 0 for that.
+  final double? deliveryFee;
+
+  /// What the shopper hands over: goods plus the recorded fee.
+  final double amountDue;
+
+  /// Whether the order is a delivery, so a fee row belongs on it at all.
+  final bool needsDelivery;
+
+  bool get isComplete => !needsDelivery || deliveryFee != null;
+
+  factory _PlacedFigures.from(
+    Map<String, dynamic> order,
+    CheckoutMoney money,
+  ) {
+    final subtotal = _number(order['total_price']);
+    final amountDue = _number(order['amount_due']);
+    if (subtotal == null || amountDue == null) {
+      // An answer without the server's money (a server older than 20260912):
+      // the figures the shopper read before placing.
+      return _PlacedFigures(
+        subtotal: money.subtotal,
+        deliveryFee: money.deliveryFee,
+        amountDue: money.total,
+        needsDelivery: money.needsDelivery,
+      );
+    }
+
+    // `orders.delivery_fee` is NOT NULL DEFAULT 0, so an unpriced order comes
+    // back as fee 0 with no distance. The distance is what says a fee was
+    // priced (both servers write it only then); a positive fee counts too.
+    // A 0 with no distance is "not priced", never "free".
+    final fee = _number(order['delivery_fee']);
+    final distance = _number(order['delivery_distance_km']);
+    final recorded = distance != null || (fee != null && fee > 0);
+
+    return _PlacedFigures(
+      subtotal: subtotal,
+      deliveryFee: recorded ? (fee ?? 0) : null,
+      amountDue: amountDue,
+      needsDelivery: money.needsDelivery,
+    );
+  }
+
+  static double? _number(Object? value) {
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
+  }
+}
+
+/// One line of the confirmation's money: a label, then a figure or the reason
+/// there is none. Laid out without a `LayoutBuilder`, so an `AlertDialog` can
+/// size it.
+class _PlacedMoneyRow extends ConsumerWidget {
+  const _PlacedMoneyRow({
+    required this.label,
+    required this.amount,
+    this.pendingText,
+    this.isTotal = false,
+  });
+
+  final String label;
+
+  /// Null shows [pendingText] instead of a figure.
+  final double? amount;
+
+  final String? pendingText;
+  final bool isTotal;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final tone = isTotal ? colorScheme.onSurface : colorScheme.onSurfaceVariant;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: ref
+                .localizedStyle(
+                  isTotal ? AgoraTokens.title15 : AgoraTokens.label125,
+                )
+                .copyWith(color: tone),
+          ),
+        ),
+        const SizedBox(width: AgoraTokens.s10),
+        if (amount == null)
+          Flexible(
+            child: Text(
+              pendingText ?? '',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ref
+                  .localizedStyle(AgoraTokens.label115)
+                  .copyWith(color: colorScheme.onSurfaceVariant),
+            ),
+          )
+        else
+          MoneyText(
+            amount: amount!,
+            numeralStyle: AgoraTokens.title15,
+            currencyStyle: AgoraTokens.label115.copyWith(fontSize: 10),
+            color: tone,
+          ),
       ],
     );
   }

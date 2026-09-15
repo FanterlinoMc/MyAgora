@@ -39,20 +39,24 @@ const double _feeRuleGap = 12;
 const double _summaryLabelWidth = 84;
 const double _summaryRowGap = 6;
 
-/// How many lines of a delivery address are shown before it scrolls inside its
+/// How many lines of the street field are shown before it scrolls inside its
 /// own box.
 ///
-/// "Street, building, floor" plus an area is three lines of a 254-wide field
-/// on a 320 phone, and it was clipped to two — so the shopper could not read
-/// back the address their order was about to be sent to. It opens at two, the
-/// spec's own height, and grows to four as they type.
-///
-/// 4c gets this as well, for the same reason and at less cost: the address is
-/// one field there too (the spec's "Street and building" + "Area" split was
-/// deliberately deferred — see the desktop file's header), so a long address
-/// was scrolling inside a two-line box on that composition as well.
-const int _addressMinLines = 2;
-const int _addressMaxLines = 4;
+/// The address is two fields now, the spec's "Street and building" and
+/// "Area", on 2e and 4c alike. The street half ("12 Tahrir St, building 5,
+/// floor 3") still runs past one line of a 254-wide field on a 320 phone, so
+/// it opens at the spec's one line and grows to three, where the shopper can
+/// read back all of it. The area is one line.
+const int _streetMinLines = 1;
+const int _streetMaxLines = 3;
+
+/// The server's limits on the two halves of the address
+/// (`orders_delivery_street_length` / `orders_delivery_area_length` and the
+/// checkout RPCs' `delivery_address_too_long`,
+/// 20260916_checkout_server_fee_and_address.sql). Enforced by the fields, so
+/// that code cannot come back from this screen.
+const int checkoutStreetMaxLength = 200;
+const int checkoutAreaMaxLength = 100;
 
 /// Spec 2e: "Address field 44 h r11"; spec 4c: "Fields 46 h r11".
 ///
@@ -154,11 +158,16 @@ class CheckoutContactStep extends ConsumerWidget {
 /// Rendered only when something in the order actually needs delivering. An
 /// in-store-pickup order asked for an address would be asking for a fact it
 /// has no use for.
+///
+/// Two fields, street and area, both required for a delivery. The page joins
+/// them as `street, area` for the geocoder and for `p_delivery_address`, and
+/// sends each half on its own as well; [onChanged] fires for an edit to either.
 class CheckoutAddressStep extends ConsumerWidget {
   const CheckoutAddressStep({
     super.key,
     required this.number,
-    required this.controller,
+    required this.streetController,
+    required this.areaController,
     required this.onChanged,
     required this.onUseMyLocation,
     required this.isLocating,
@@ -166,10 +175,14 @@ class CheckoutAddressStep extends ConsumerWidget {
   });
 
   final int number;
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
+  final TextEditingController streetController;
+  final TextEditingController areaController;
+  final VoidCallback onChanged;
   final VoidCallback onUseMyLocation;
   final bool isLocating;
+
+  /// Why the step is not satisfied; one slot for both fields, worded for the
+  /// one that is missing.
   final String? errorText;
 
   @override
@@ -178,13 +191,16 @@ class CheckoutAddressStep extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final money = ref.watch(checkoutMoneyProvider);
     final storeLocated = ref.watch(checkoutStoreLatLngProvider) != null;
+    final storeLocating = ref.watch(checkoutStoreLocatingProvider);
     final delivery = ref.watch(deliveryFeeProvider);
     final fromDevice = delivery.locationSource == CustomerLocationSource.device;
+    final street = streetController.text.trim();
+    final area = areaController.text.trim();
 
     return CheckoutStep(
       number: number,
       title: l10n.deliveryAddress,
-      isComplete: controller.text.trim().isNotEmpty,
+      isComplete: street.isNotEmpty && area.isNotEmpty,
       action: _StepTextAction(
         label: l10n.useCurrentLocation,
         icon: Icons.my_location_rounded,
@@ -200,16 +216,31 @@ class CheckoutAddressStep extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           CheckoutTextField(
-            controller: controller,
+            controller: streetController,
+            // "Street, building, floor": the spec's "Street and building",
+            // in copy both languages already have.
             label: l10n.checkoutAddressHint,
-            onChanged: onChanged,
-            minLines: _addressMinLines,
-            maxLines: _addressMaxLines,
+            onChanged: (_) => onChanged(),
+            // Not multiline: the action key moves on to the area rather than
+            // writing a line break into the address a courier reads.
+            keyboardType: TextInputType.streetAddress,
+            textInputAction: TextInputAction.next,
+            minLines: _streetMinLines,
+            maxLines: _streetMaxLines,
+            maxLength: checkoutStreetMaxLength,
+          ),
+          const SizedBox(height: _fieldGap),
+          CheckoutTextField(
+            controller: areaController,
+            label: l10n.checkoutAreaLabel,
+            onChanged: (_) => onChanged(),
+            keyboardType: TextInputType.streetAddress,
+            maxLength: checkoutAreaMaxLength,
           ),
           if (errorText != null) ...<Widget>[
             const SizedBox(height: 6),
             _StepNote(text: errorText!, color: colorScheme.error),
-          ] else if (fromDevice && controller.text.trim().isEmpty) ...<Widget>[
+          ] else if (fromDevice && street.isEmpty) ...<Widget>[
             // Located, but no readable address came back for the spot — on
             // the web build that is every time, until the Geocoding API is
             // enabled. The fee is real; the courier still needs a street.
@@ -234,7 +265,12 @@ class CheckoutAddressStep extends ConsumerWidget {
             )
           else
             _StepNote(
-              text: _unpricedReason(l10n, delivery, storeLocated: storeLocated),
+              text: _unpricedReason(
+                l10n,
+                delivery,
+                storeLocated: storeLocated,
+                storeLocating: storeLocating,
+              ),
               color: colorScheme.onSurfaceVariant,
             ),
         ],
@@ -248,13 +284,20 @@ class CheckoutAddressStep extends ConsumerWidget {
   /// store comes first because nothing the shopper does can fix it. A failed
   /// lookup has to be said as such: before, the row went on saying "add your
   /// address" to a shopper who had just added it, because the only failure it
-  /// could express was an empty field.
+  /// could express was an empty field. A store whose row is still being read
+  /// (Buy now) is not yet known to be unlocated, so it only says "not priced
+  /// yet".
   static String _unpricedReason(
     AppLocalizations l10n,
     DeliveryFeeNotifier delivery, {
     required bool storeLocated,
+    required bool storeLocating,
   }) {
-    if (!storeLocated) return l10n.checkoutFeeNoStoreLocation;
+    if (!storeLocated) {
+      return storeLocating
+          ? l10n.checkoutFeePending
+          : l10n.checkoutFeeNoStoreLocation;
+    }
     if (delivery.isLoading) return l10n.checkoutFeeLocating;
     return switch (delivery.issue) {
       DeliveryLocationIssue.addressNotFound => l10n.checkoutAddressNotFound,
@@ -355,6 +398,7 @@ class CheckoutTextField extends ConsumerWidget {
     this.textDirection,
     this.minLines,
     this.maxLines = 1,
+    this.maxLength,
   });
 
   final TextEditingController controller;
@@ -368,6 +412,11 @@ class CheckoutTextField extends ConsumerWidget {
   final int? minLines;
 
   final int maxLines;
+
+  /// The most characters the field accepts, or null for no limit. Enforced
+  /// without a visible counter: the limits are far above a real address, and
+  /// a "0/200" under every field would be noise on a 44-high form.
+  final int? maxLength;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -386,6 +435,16 @@ class CheckoutTextField extends ConsumerWidget {
       textDirection: textDirection,
       minLines: minLines,
       maxLines: maxLines,
+      maxLength: maxLength,
+      // Null builds no counter at all, and reserves no row for one
+      // (`counterText: ''` would still reserve the row).
+      buildCounter: (
+        BuildContext context, {
+        required int currentLength,
+        required bool isFocused,
+        required int? maxLength,
+      }) =>
+          null,
       style: ref
           .localizedStyle(AgoraTokens.body135)
           .copyWith(color: colorScheme.onSurface),

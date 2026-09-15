@@ -25,6 +25,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers/delivery_fee.dart';
 import '../../providers/direct_checkout_provider.dart';
 import '../../providers/order_cart_provider.dart';
+import '../../providers/repository_providers.dart';
 import '../../providers/supabase_auth_providers.dart';
 import '../../services/supabase/database/repositories/cart_repository.dart'
     show
@@ -239,17 +240,46 @@ final checkoutLinesProvider =
       .whenData((rows) => rows.map(CheckoutLine.from).toList());
 });
 
+/// The Buy now store's raw `latitude` / `longitude` row (null when no row
+/// has the id). See `CartRepository.getStoreCoordinates` for why raw.
+final _directStoreRowProvider =
+    FutureProvider.autoDispose.family<Map<String, dynamic>?, String>(
+  (ref, storeId) =>
+      ref.watch(cartRepositoryProvider).getStoreCoordinates(storeId),
+);
+
 /// The store's coordinates, from whichever path supplied the lines.
 ///
 /// [CheckoutLine] deliberately does not carry them: a line is a thing you can
 /// see, and a coordinate is not. `marketplace_checkout` rejects carts spanning
 /// two stores, so the first line's store is the order's store.
+///
+/// Every path takes the STORE row first and the product's field only where
+/// the store's is NULL, per field, because that is what the checkout RPCs
+/// price from (`COALESCE(v_store.latitude, v_product.latitude)`,
+/// 20260916_checkout_server_fee_and_address.sql). The cart rows already carry
+/// that (`cart_repository.dart` `getCartItemsSnapshot`). Buy now's map is
+/// built from a `ProductModel`, which has only the product's coordinates, so
+/// the store row is read here: until it arrives the store counts as not yet
+/// located ([checkoutStoreLocatingProvider]), and if the read fails the
+/// product's coordinates are used, as before this change.
 final checkoutStoreLatLngProvider = Provider.autoDispose<List<double>?>((ref) {
   final staged = ref.watch(cartCheckoutProvider);
   if (staged.isNotEmpty) return CheckoutLine.storeLatLng(staged.first);
 
   final direct = ref.watch(directCheckoutProvider);
-  if (direct != null) return CheckoutLine.storeLatLng(direct);
+  if (direct != null) {
+    final storeId = (direct['storeId'] ?? '').toString();
+    if (storeId.isEmpty) return CheckoutLine.storeLatLng(direct);
+    return ref.watch(_directStoreRowProvider(storeId)).when(
+          data: (store) => CheckoutLine.storeLatLng(<String, dynamic>{
+            'latitude': store?['latitude'] ?? direct['latitude'],
+            'longitude': store?['longitude'] ?? direct['longitude'],
+          }),
+          loading: () => null,
+          error: (_, __) => CheckoutLine.storeLatLng(direct),
+        );
+  }
 
   final userId = ref.watch(currentUserIdProvider);
   if (userId == null || userId.isEmpty) return null;
@@ -257,6 +287,18 @@ final checkoutStoreLatLngProvider = Provider.autoDispose<List<double>?>((ref) {
   final rows = ref.watch(cartItemsProvider(userId)).valueOrNull;
   if (rows == null || rows.isEmpty) return null;
   return CheckoutLine.storeLatLng(rows.first);
+});
+
+/// True while Buy now's store row is still being read, so the address step
+/// does not say "this store has no location" about a store it has not heard
+/// back about yet.
+final checkoutStoreLocatingProvider = Provider.autoDispose<bool>((ref) {
+  if (ref.watch(cartCheckoutProvider).isNotEmpty) return false;
+  final direct = ref.watch(directCheckoutProvider);
+  if (direct == null) return false;
+  final storeId = (direct['storeId'] ?? '').toString();
+  if (storeId.isEmpty) return false;
+  return ref.watch(_directStoreRowProvider(storeId)).isLoading;
 });
 
 /// Every figure on the totals bar.
@@ -283,12 +325,22 @@ class CheckoutMoney {
   /// The straight-line kilometres the fee was derived from, when there is one.
   final double? distanceKm;
 
+  /// The shopper's end of the line, when something needs delivering and both
+  /// halves are non-zero; otherwise null, never 0. Sent to the checkout RPCs
+  /// as `p_delivery_lat` / `p_delivery_lng`, from which a 20260916 server
+  /// prices the delivery itself. Filled whether or not the STORE is located
+  /// here: the server reads its own store row.
+  final double? customerLat;
+  final double? customerLng;
+
   const CheckoutMoney({
     required this.subtotal,
     required this.itemCount,
     required this.needsDelivery,
     required this.deliveryFee,
     required this.distanceKm,
+    this.customerLat,
+    this.customerLng,
   });
 
   /// What the shopper hands over on delivery. While the fee is unknown this is
@@ -330,6 +382,8 @@ final checkoutMoneyProvider = Provider.autoDispose<CheckoutMoney>((ref) {
     needsDelivery: needsDelivery,
     deliveryFee: priceable ? delivery.deliveryFee : null,
     distanceKm: priceable ? delivery.distanceKm : null,
+    customerLat: needsDelivery && customerLocated ? delivery.customerLat : null,
+    customerLng: needsDelivery && customerLocated ? delivery.customerLng : null,
   );
 });
 
@@ -388,10 +442,15 @@ String cartBlockedLabel(AppLocalizations l10n, CheckoutLine line) {
 ///
 /// [code] is `MarketplaceOperationError.code`: either the repository's own
 /// (`checkout_queued`, `checkout_failed`, `single_checkout_failed`) or one the
-/// checkout RPCs return (20260912_add_order_delivery_fee.sql). Only the
-/// conditions a shopper can act on get their own sentence. Every other code,
-/// known or not, gets the generic failure, never the English `message`,
-/// which the caller logs instead.
+/// checkout RPCs return (20260912_add_order_delivery_fee.sql,
+/// 20260916_checkout_server_fee_and_address.sql). Only the conditions a
+/// shopper can act on get their own sentence. Every other code, known or not,
+/// gets the generic failure, never the English `message`, which the caller
+/// logs instead. The two 20260916 codes land there on purpose:
+/// `delivery_address_too_long` cannot be reached from this screen (both
+/// fields enforce the server's 200 / 100 limits), and
+/// `invalid_delivery_location` cannot either (the point comes from the device
+/// or the geocoder, and the repository drops a non-finite one).
 String checkoutFailureLabel(AppLocalizations l10n, String? code) {
   switch (code) {
     case 'checkout_queued':

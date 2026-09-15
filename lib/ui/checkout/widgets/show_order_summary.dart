@@ -8,11 +8,14 @@
 // WHAT THE TOTAL IS. Cash on delivery means the shopper hands over goods plus
 // carriage in one go, so Total is subtotal + delivery — the spec's own
 // 1,140 / 35 / 1,175. `marketplace_checkout` writes `total_price = SUM(price ×
-// quantity)`, the goods alone. A priced fee is sent too and recorded in
-// `orders.delivery_fee`, but an order placed unpriced, or against a database
-// without the fee migration, still records only the goods. That gap is
-// disclosed in the footnote rather than smoothed over; it is the shopper who
-// is about to count out the notes.
+// quantity)`, the goods alone; the carriage goes in `orders.delivery_fee`.
+// The fee on this bar is the screen's own. A 20260916 server prices the
+// delivery again from its store row and the shopper's location and records
+// its own figure, which the confirmation dialog then prints (checkout.dart
+// `_PlacedFigures`); an older server records this one. An order placed
+// unpriced still records only the goods. That gap is disclosed in the
+// footnote rather than smoothed over; it is the shopper who is about to count
+// out the notes.
 //
 // 4c, the desktop checkout, draws its summary with [CheckoutTotals],
 // [CheckoutMoneyRow] and [CheckoutPlaceOrderButton] from this file at its own

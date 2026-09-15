@@ -147,6 +147,27 @@ class CartRepository {
     }
   }
 
+  /// The store row's own `latitude` and `longitude`, raw, or null when no row
+  /// has [storeId].
+  ///
+  /// Raw on purpose: `stores.latitude/longitude` are nullable (`DEFAULT 0.0`,
+  /// 20260314_init_schema.sql:66-67), and `StoreModel.fromMap` turns a NULL
+  /// into 0.0. The checkout RPCs price from `COALESCE(store, product)` field
+  /// by field, which falls through on NULL only, so Buy now has to see the
+  /// NULL to match them (checkout_data.dart `checkoutStoreLatLngProvider`),
+  /// the way [getCartItemsSnapshot] already does for the cart. Errors are
+  /// thrown to the caller.
+  Future<Map<String, dynamic>?> getStoreCoordinates(String storeId) async {
+    if (storeId.isEmpty) return null;
+    final rows = await _dbService.select(
+      table: _storesTable,
+      columns: 'latitude,longitude',
+      filters: {'id': storeId},
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first;
+  }
+
   /// Reconciles cart rows with the latest product and store state.
   Future<MarketplaceOperationResult<List<Map<String, dynamic>>>>
       getCartItemsSnapshot(String userId) async {

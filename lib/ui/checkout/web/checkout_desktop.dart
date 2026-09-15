@@ -35,8 +35,9 @@
 //     `MAPS_API_KEY` is unset, it would draw an empty box beside a price. The
 //     fee row already says how the figure was derived (straight-line km, from
 //     the typed address or the current location).
-//   · The address stays ONE field, not the spec's "Street and building" +
-//     "Area". Splitting `delivery_address` was deliberately deferred.
+//   · The address is the spec's two fields, "Street and building" + "Area"
+//     (`CheckoutAddressStep`), shared with 2e. The street is labelled with the
+//     existing "Street, building, floor" copy.
 //   · "You'll get an order number straight away" is conditional here, because
 //     it is conditional in code: a transient failure queues the checkout for
 //     retry and returns no order, and the dialog has a no-number variant. The
@@ -44,10 +45,10 @@
 //     the order (as a six-character reference), so the line claims the ORDER
 //     appears there, not the same number.
 //   · The goods-only disclosure (`checkoutCourierNote`) stays under Place
-//     order, as on mobile. `orders.total_price` is the goods alone. A priced
-//     fee is now sent and recorded in `orders.delivery_fee`, but an unpriced
-//     order, or one placed against an un-migrated database, still records
-//     the goods alone while the shopper pays goods + carriage.
+//     order, as on mobile. `orders.total_price` is the goods alone, and the
+//     carriage is `orders.delivery_fee`: priced by the server on a 20260916
+//     database, by this screen on an older one. An unpriced order still
+//     records the goods alone while the shopper pays goods + carriage.
 //   · Summary lines print the LINE total, so the lines reconcile with the
 //     subtotal under them — where 2e's item card prints the unit price beside
 //     "× n". To keep the figure unambiguous, a line with more than one unit
