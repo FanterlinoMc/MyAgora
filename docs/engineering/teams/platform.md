@@ -92,13 +92,13 @@ Fan-in is resolved by path from every `import`/`export`/conditional directive in
 - **Other:** `ui/Notification/language_selector.dart` (`LanguageSelector`, `LanguageToggleButton`) is dead.
 
 ## Legacy Firebase
-Packages (pubspec.lock): firebase_core 4.5.0 (web 3.5.0), firebase_auth 6.2.0, cloud_firestore 6.1.3, firebase_storage 13.1.0, firebase_messaging 16.1.2, cloud_functions 6.0.7.
+Packages (pubspec.lock): firebase_core 4.5.0 (web 3.5.0), firebase_auth 6.2.0, cloud_firestore 6.1.3, firebase_storage 13.1.0, firebase_messaging 16.1.2 (cloud_functions 6.0.7 removed 2026-09-15).
 - **firebase_core:** live. `FirebaseService.initialize()` at `main.dart:113` and in the FCM background handler.
 - **firebase_messaging:** live, and the only real Firebase product in use. Imported by `main.dart:3,82` and messaging's `providers/notification_provider.dart:1419-1438`. `helpers/notification_permissions.dart` is unreachable.
 - **cloud_firestore:** 6 live importers, but every live use is a type, never a query: `DocumentSnapshot` (feed `video_prefetch_service.dart`, storefront `firestore_utils.dart`), `Timestamp` (pos `systems/models.dart`, ranking `Models/review.dart`), `FirebaseException` (ours `error_mapper.dart:1,883`; storefront `product_row.dart`). Every file that calls `FirebaseFirestore.instance` is unreachable (admin, `firebase_providers.dart`, `user_data_provider.dart`, `top_ranks_writer.dart`, `discover_top_ranks_provider.dart`, `top_stores_repository.dart`).
 - **firebase_auth:** live only as types and a dead fallback. `error_mapper.dart:2,887` checks the type, and pos reads `FirebaseAuth.instance.currentUser` after Supabase at `systems/In_store_cart.dart:103,107` and `systems/optimize_widgets.dart:231-233`. Nothing signs into Firebase, so that fallback is always null.
 - **firebase_storage:** live in feed's `cdn_integration_service.dart:19`, `video_cache_service.dart:77` and `video_prefetch_service.dart:89` (`refFromURL`). In our lane only `MediaUploaderHelper.uploadToFirebaseStorage` (`media_uploader.dart:752-810`) uses it, and that method has no caller. Every real upload goes to Supabase (`:812-856`).
-- **cloud_functions:** no importer anywhere in `lib/`.
+- **cloud_functions:** removed from `pubspec.yaml` on 2026-09-15 (no importer). `firebase.json`'s `functions` block and `index.html`'s `firebase-functions-compat.js` are unrelated to the Dart package.
 - **The `compat/` shims are not the packages.** `firestore_adapter.dart` is live and runs `Supabase.from(table).select()` (`:92-117`) or `.insert()` (`:123-131`), mapping `User`/`ChangeUser` to `users` and `Stores` to `stores`. The auth, core and storage adapters are dead.
 - **`Data/firestore_service.dart`** is not Firebase at all: it is a Supabase facade for role change and profile update (metadata merge `:174-199`). Its review, cart and favourite methods are no-op stubs (`:67-77`, `:109-141`).
 - **Web page:** `web/index.html:112-117` hand-loads six Firebase JS SDK 9.23.0 compat scripts and calls `firebase.initializeApp` itself (`:125-136`). See Known issues 3.
@@ -178,7 +178,7 @@ Packages (pubspec.lock): firebase_core 4.5.0 (web 3.5.0), firebase_auth 6.2.0, c
 2. **A missing web asset is a silent 200.** The SPA rewrite (`firebase.json:9-14`) serves `index.html` for any bad path. Probe asset URLs for `content-type`, not status.
 3. **`web/index.html:12` stays `dir="ltr"`,** in Arabic too. RTL double-shifts platform views (CLAUDE.md).
 4. **Remote photos:** `memCacheWidth` alone does nothing on web. Pair `coverDecodeWidth` with `imageRenderMethodForWeb: remoteImageWebRender` (`remote_image_decode.dart:35-36,53-63`). Feed's `media_display_widget.dart:125` still sets only `memCacheWidth: 800`.
-5. **`MediaUploader` never resizes.** On web it neither crops nor resizes (`media_uploader.dart:292-322`). On mobile it crops at JPEG quality 80 with no max size (`:373-386`). `flutter_image_compress` is already in `pubspec.yaml:83` with no importer.
+5. **`MediaUploader` never resizes.** On web it neither crops nor resizes (`media_uploader.dart:292-322`). On mobile it crops at JPEG quality 80 with no max size (`:373-386`). `flutter_image_compress` was removed from `pubspec.yaml` on 2026-09-15 (no importer), so resize on upload needs a package proposal again.
 6. **Class-name clashes; resolve by path:**
    - `EmptyState` at `empty_states.dart:698` and `state_builders.dart:281`. Four live files import both (`user_profile.dart`, `product_row.dart`, `profile_feed.dart`, `profile_page.dart`), so writing `EmptyState(` there is an ambiguous-import error. Use `EmptyStates.*` or `hide`.
    - `AppLogger` at `helpers/app_logger.dart:4` (`info/warning/...`) and dead `services/logger_service.dart:3` (`d/i/w/e`).
@@ -220,7 +220,9 @@ Packages (pubspec.lock): firebase_core 4.5.0 (web 3.5.0), firebase_auth 6.2.0, c
 - `streams_providers.dart`: 20 providers with no reference outside the file (grep -w): `storeProvider`, `getUserInfo`, `getchangeUser`, `getProductSuggtion`, `getStoreView`, `storeSearchProvider`, `storeMapFiltered`, `nearbyStoresMapProvider`, `storeMapFilteredLegacy`, `productRowView`, `storeOrdersForStoreProvider`, `getCategroise`, `getUserPostView`, `getMessages`, `reviewstream`, `getCheckOut`, `getLikes`, `offersForMyStoreProvider`, `offersByProductProvider`, `getRandomProduct`.
 - `cache_provider.dart:46-47`: `lat`/`lng` getters assign and return a hard-coded Cairo point, and no reader was found.
 
-**Pubspec entries with no `package:` import in `lib/` (19):** cloud_functions, sign_in_button, flutter_image_compress, provider, bottom_navy_bar, font_awesome_flutter, board_datetime_picker, internet_connection_checker_plus, google_maps_flutter_web (federated plugin, may be needed as a pin), geoflutterfire_plus, geolocator, flutter_native_splash (no config either), responsive_builder, sn_progress_dialog, simple_progress_indicators, maps_toolkit, cupertino_icons (font), card_swiper, sizer. `google_sign_in` is imported only by dead `helpers/web_google_signin.dart`.
+**Pubspec entries.** The 19 with no `package:` importer in `lib/`, `test/`, `web/`, `android/` or `ios/` were removed on 2026-09-15 (see `reports/platform.md`): cloud_functions, sign_in_button, flutter_image_compress, provider, bottom_navy_bar, font_awesome_flutter, board_datetime_picker, internet_connection_checker_plus, google_maps_flutter_web (still resolved transitively as `google_maps_flutter`'s `default_package`), geoflutterfire_plus, geolocator, flutter_native_splash, responsive_builder, sn_progress_dialog, simple_progress_indicators, maps_toolkit, cupertino_icons, card_swiper, sizer. Still in pubspec with only dead importers:
+- `fl_chart`, `csv`, `pdf`, `printing`, `rxdart`: imported only by the 12 unreachable `lib/admin/` files. Delete `lib/admin/`, then remove all five.
+- `google_sign_in`: imported only by accounts' dead `helpers/web_google_signin.dart`.
 
 ## Known issues
 | # | issue | where | kind | status |

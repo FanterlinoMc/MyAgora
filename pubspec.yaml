@@ -43,7 +43,6 @@ dependencies:
 
   cloud_firestore: ^6.1.3
   firebase_messaging: ^16.1.2
-  cloud_functions: ^6.0.7
   flutter_local_notifications: ^20.1.0
   url_strategy: ^0.3.0
 
@@ -66,7 +65,6 @@ dependencies:
 
     #''''''''''''''''''''''''''''''''''''''''
     #google signIn dependencies
-  sign_in_button: ^3.2.0
   google_sign_in:
     ^6.3.0
 
@@ -80,7 +78,6 @@ dependencies:
 
   image_cropper: ^8.1.0
   #image_compression_flutter: ^1.0.2
-  flutter_image_compress: ^2.1.0
   image_picker: ^1.1.2
   extended_image: ^10.0.1
   shimmer: ^3.0.0
@@ -103,7 +100,6 @@ dependencies:
   #state mangement dependencies
 
   flutter_riverpod: ^2.6.1
-  provider: ^6.0.5
   rxdart: ^0.28.0
 
   # deep linking helpers
@@ -115,11 +111,7 @@ dependencies:
 
   #//////////////////////////////////////////
   go_router: ^14.7.1
-  bottom_navy_bar: ^6.1.0
 
-  font_awesome_flutter: ^10.8.0
-  board_datetime_picker: ^2.4.0
-  internet_connection_checker_plus: ^2.7.1
   connectivity_plus: ^6.0.3
   visibility_detector: ^0.4.0+2
 
@@ -133,19 +125,15 @@ dependencies:
   permission_handler: ^11.3.1
   google_maps_flutter: ^2.10.0
 
-  google_maps_flutter_web: ^0.5.10
-  geoflutterfire_plus: ^0.0.32
   # geoflutterfire: ^3.0.3
   #geoflutterfire: ^3.0.3
   # geolocator: ^8.0.3
   geocoding: ^3.0.0
-  geolocator: ^14.0.1
   location:
     ^8.0.0
 
     #payment
   #flutter_paytabs_bridge: ^2.2.7
-  flutter_native_splash: ^2.2.19
 
   cache_manager: ^1.0.0+4
   #web_browser: ^0.5.0
@@ -153,7 +141,6 @@ dependencies:
   uuid: ^4.5.1
 
   badges: ^3.1.2
-  responsive_builder: ^0.7.1
   flutter_staggered_animations: ^1.1.1
 
   responsive_framework: ^1.4.0
@@ -166,23 +153,14 @@ dependencies:
   qr_flutter: ^4.1.0
   dartz: ^0.10.1
   share_plus: ^10.1.4
-  sn_progress_dialog: ^1.2.0
-  simple_progress_indicators: ^0.2.0
-  maps_toolkit: ^3.0.0
   logger: ^2.4.0 # For proper logging in production
   fl_chart: ^0.68.0
   csv: ^6.0.0
   pdf: ^3.11.0
   printing: ^5.13.4
 
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
-
-  card_swiper: ^3.0.1
   lottie: ^2.2.0
   flutter_speed_dial: ^7.0.0
-  sizer: ^3.0.5
   flutter_keyboard_visibility: ^6.0.0
 
 dev_dependencies:

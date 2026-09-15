@@ -125,3 +125,89 @@ Append-only. Newest entry at the bottom.
   ```
   The gate passes with no FAIL even though the string is still missing: it checks for a missing *getter*, and `readyToStartSelling`'s getter exists. A key absent from both maps is only caught when `app_localizations.dart` is in the changed set. `AppLogger.error(message, [error, stackTrace])` matches the new calls.
 - **Not verified:** nothing was analyzed, built or run. The error and empty states have not been seen on screen, and no load failure was reproduced.
+
+## 2026-09-15 — Removed 19 unused packages from pubspec.yaml; admin chain and Firebase trio kept
+- **Built:** none
+- **Fixed:**
+  - **19 `pubspec.yaml` dependencies had no importer** (CTO-approved removal). Each is proven unused four ways:
+    - a `package:<name>/` grep over `lib/`, `test/`, `integration_test/`, `web/` and `tool/` Dart files, which also catches exports and conditional imports
+    - a name grep over `android/app/build.gradle.kts`, `android/build.gradle.kts`, `android/settings.gradle.kts`, `AndroidManifest.xml`, `proguard-rules.pro`, `web/index.html`, `firebase.json`, `ios/Runner/Info.plist`, `AppDelegate.swift` and `analysis_options.yaml`
+    - no `CupertinoIcons` in `lib/` or `test/`
+    - no `flutter_native_splash.yaml`
+  - Removed, exactly these 19 lines (versions as they were):
+    ```
+    cloud_functions: ^6.0.7
+    sign_in_button: ^3.2.0
+    flutter_image_compress: ^2.1.0
+    provider: ^6.0.5
+    bottom_navy_bar: ^6.1.0
+    font_awesome_flutter: ^10.8.0
+    board_datetime_picker: ^2.4.0
+    internet_connection_checker_plus: ^2.7.1
+    google_maps_flutter_web: ^0.5.10
+    geoflutterfire_plus: ^0.0.32
+    geolocator: ^14.0.1
+    flutter_native_splash: ^2.2.19
+    responsive_builder: ^0.7.1
+    sn_progress_dialog: ^1.2.0
+    simple_progress_indicators: ^0.2.0
+    maps_toolkit: ^3.0.0
+    cupertino_icons: ^1.0.8
+    card_swiper: ^3.0.1
+    sizer: ^3.0.5
+    ```
+    I also removed the two comment lines above `cupertino_icons` and the blank line after it. Nothing kept was reordered or changed version, `dev_dependencies` are unchanged, and there is no `dependency_overrides` section.
+  - **Brief item 4 produced no deletions, by construction.** Every removed package had zero importers, so no dead file in this lane imports one. The only dead-file chain involved is `lib/admin/`, and it imports packages that were kept (see the table).
+
+  | package | importers found | decision | why |
+  |---|---|---|---|
+  | cloud_functions | none | removed | `firebase.json`'s `functions` block is hosting config and `index.html:119` `firebase-functions-compat.js` is the JS SDK. Neither uses the Dart package |
+  | sign_in_button | none | removed | unused |
+  | flutter_image_compress | none | removed | unused (resize on upload is still open and would need it proposed again) |
+  | provider | none | removed | unused directly. `chewie` still depends on it, so it stays in the lock transitively |
+  | bottom_navy_bar | none | removed | unused |
+  | font_awesome_flutter | none | removed | unused |
+  | board_datetime_picker | none | removed | unused |
+  | internet_connection_checker_plus | none | removed | unused |
+  | google_maps_flutter_web | none | removed | `google_maps_flutter` 2.14.0 lists it as its web `default_package` and requires `^0.5.14`, which is tighter than our `^0.5.10`. It stays resolved transitively, locked at 0.5.14+3 |
+  | geoflutterfire_plus | none | removed | unused |
+  | geolocator | none | removed | unused. The manifest declares its own location permissions (`location` is kept) |
+  | flutter_native_splash | none | removed | CLI generator with no config. Splash resources already generated in android/ios stay |
+  | responsive_builder | none | removed | unused (`responsive_framework` is the live one) |
+  | sn_progress_dialog | none | removed | unused |
+  | simple_progress_indicators | none | removed | unused |
+  | maps_toolkit | none | removed | unused |
+  | cupertino_icons | none (no `CupertinoIcons` in `lib/` or `test/`) | removed | the package only ships a font, and nothing references it |
+  | card_swiper | none | removed | unused |
+  | sizer | none | removed | unused |
+  | cloud_firestore | live, other teams: pos `lib/systems/models.dart` (`Timestamp`, 14 uses); ranking `Models/review.dart` (`Timestamp`); feed `services/video_prefetch_service.dart` (`DocumentSnapshot`); merchant/storefront `ui/pages/profile/product_row.dart` (`FirebaseException`); messaging `test/models/notification_model_test.dart`. Ours: `helpers/error_mapper.dart` (`FirebaseException`), `helpers/firestore_utils.dart` (`DocumentSnapshot`). Dead: `admin/data/firestore_stats_repository.dart`, `admin/providers/auth_admin_provider.dart`, `core/providers/firebase_providers.dart`, and in other teams `top_ranks_writer.dart`, `discover_top_ranks_provider.dart`, `user_data_provider.dart`, `viedo_reels.dart`, `info_cloumn.dart`, `features/product/data/product_repository.dart`, plus `Models/` `top_rank`, `table_order_model`, `table_model`, `order`, `messages_model`, `menu_item_model`, `like_model`, `favorite_store_model`, `comment_model`, `cart_item_model` (reachability of these Models not rechecked) | kept | live importers owned by other teams |
+  | firebase_auth | ranking `ui/reviews/reviews_widget.dart` and `Models/review_model.dart` (`FirebaseAuth`/`User`); messaging `Models/messages_model.dart`. Ours: `helpers/error_mapper.dart` (`FirebaseAuthException` type check), dead `admin/providers/auth_admin_provider.dart` | kept | importers owned by other teams |
+  | firebase_storage | feed `services/cdn_integration_service.dart`, `video_cache_service.dart`, `video_prefetch_service.dart` (`FirebaseStorage.refFromURL`). Ours: `helpers/media_uploader.dart` (dead `uploadToFirebaseStorage`), dead `helpers/web_image_uploader.dart` | kept | feed's live importers |
+  | firebase_core, firebase_messaging | live (`main.dart`, messaging) | kept | brief: FCM is live |
+  | google_sign_in | accounts' dead `helpers/web_google_signin.dart` only (OWNERS: accounts) | kept | not my file to delete |
+  | fl_chart, csv, pdf, printing, rxdart | only the 12 `lib/admin/` files. `rxdart`'s only importer is `admin/data/firestore_stats_repository.dart`, the others are admin widgets | kept, **blocked** | Admin is proven unreachable: no importer of any admin file outside `lib/admin/` (relative and package paths), and no `AdminDashboard`/admin reference in `router.dart` or anywhere in `lib/`, `test/` or `web/`. My `rm -r lib/admin` was denied by the session's permission classifier, so I restored these five entries unchanged rather than leave importers without packages |
+  | flutter_test, flutter_lints (dev) | `test/` (8 files); `analysis_options.yaml:10` `include: package:flutter_lints/flutter.yaml` | kept | in use |
+
+- **Planned:** once `lib/admin/` is deleted, remove `fl_chart`, `csv`, `pdf`, `printing` and `rxdart` (five more lines). After that, `media_uploader.dart`'s dead `uploadToFirebaseStorage` and the dead `web_image_uploader.dart` are this lane's last `firebase_storage` importers. Removing them does not drop the package while feed still imports it.
+- **Needs from the lead:**
+  - **Delete `lib/admin/`** (12 files). A grep for `AdminDashboard|admin_|lib/admin|/admin` across `lib/`, `test/` and `web/` finds only self-references inside `lib/admin/`, so the folder is unreachable. My shell delete was refused by the permission system. A Glob afterwards confirms all 12 files are still intact, so nothing is half-deleted. After deleting:
+    - delete OWNERS line 39, `lib/admin/                                                 platform`, and re-run `bash tool/check_team_ownership.sh`
+    - remove from `pubspec.yaml`: `rxdart: ^0.28.0`, `fl_chart: ^0.68.0`, `csv: ^6.0.0`, `pdf: ^3.11.0`, `printing: ^5.13.4`
+  - Run `flutter pub get`, then analyze, web and APK builds as planned. `google_maps_flutter_web` should stay at 0.5.14+3 and `provider` should stay in the lock as a transitive dependency.
+- **Needs from other teams:**
+  - **accounts:** `lib/helpers/web_google_signin.dart` is the only importer of `google_sign_in`. It is dead per this map; if accounts deletes it, the package can go. Also, `teams/accounts.md` still lists `authStateChangesProvider`/`isAdminProvider` from `admin/providers/auth_admin_provider.dart`; drop that row once admin is deleted.
+  - **pos** (`systems/models.dart` `Timestamp`), **ranking** (`Models/review.dart` `Timestamp`; `reviews_widget.dart`, `Models/review_model.dart` `firebase_auth`), **feed** (the three storage services; `video_prefetch_service.dart` `DocumentSnapshot`), **messaging** (`Models/messages_model.dart`; `test/models/notification_model_test.dart`) and **merchant/storefront** (`ui/pages/profile/product_row.dart` `FirebaseException`): these are the live uses that keep `cloud_firestore`, `firebase_auth` and `firebase_storage` in the build. Replacing them with plain types would let those three packages go.
+- **Needs from the CTO:** none (removal already approved)
+- **Files touched:** `pubspec.yaml`; `docs/engineering/teams/platform.md` (Dead code pubspec list, Legacy Firebase `cloud_functions` and package versions, rule 5); `docs/engineering/reports/platform.md`. No Dart file was changed or deleted.
+- **Verified:** no Dart files changed, so I ran the ownership checker (exit 0, 469 files total, no unowned or doubly-owned lines printed) and the gate on the one changed file, `bash tool/team_verify.sh --team platform pubspec.yaml`:
+  ```
+  ok    every file is platform's
+  ok    no Dart files
+  ok    invisible characters: 1/1 files add none
+  ok    strings: 0 uses checked against 1548 AppLocalizations members, 0 missing
+  ok    l10n: app_localizations.dart unchanged from HEAD
+  ok    469  total
+  PASS
+  ```
+  `git diff pubspec.yaml` (read-only) shows only deletions, 22 lines in all: the 19 package lines above, the two `cupertino_icons` comment lines and the blank line after them. There are no `+` lines, so no kept entry was reordered or had its version changed. `google_maps_flutter` 2.14.0's pubspec in the pub cache declares `default_package: google_maps_flutter_web` and depends on `^0.5.14`, and `chewie` 1.13.0's pubspec depends on `provider`.
+- **Not verified:** `flutter pub get`, analyze, and the web and APK builds (the lead's). On the Android side only the named config files were grepped, not generated plugin registrants (they are regenerated by pub get).
