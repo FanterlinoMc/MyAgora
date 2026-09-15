@@ -1059,6 +1059,15 @@ class AppLocalizations {
           'Open now',
       'nearMeOpenNowEmpty':
           'No shop that lists its opening hours is open right now.',
+      'storeSetupSectionHours':
+          'Hours & contact',
+      'storeSetupMoreDetails':
+          'More details',
+      'storeFormThingsLeftOne': '1 thing left',
+      'storeFormThingsLeftOther': '{count} things left',
+      'storeFormThingsLeftTwo': '{count} things left',
+      'storeFormThingsLeftFew': '{count} things left',
+      'storeFormThingsLeftMany': '{count} things left',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -2622,6 +2631,15 @@ class AppLocalizations {
           'مفتوح الآن',
       'nearMeOpenNowEmpty':
           'لا يوجد متجر مفتوح الآن من المتاجر التي حددت مواعيد عملها.',
+      'storeSetupSectionHours':
+          'المواعيد والتواصل',
+      'storeSetupMoreDetails':
+          'تفاصيل أخرى',
+      'storeFormThingsLeftOne': 'بقي أمر واحد',
+      'storeFormThingsLeftOther': 'بقي {count} أمر',
+      'storeFormThingsLeftTwo': 'بقي أمران',
+      'storeFormThingsLeftFew': 'بقيت {count} أمور',
+      'storeFormThingsLeftMany': 'بقي {count} أمرًا',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -5175,6 +5193,10 @@ class AppLocalizations {
   String get searchStoresMayBeIncomplete => _translate('searchStoresMayBeIncomplete');
   String get nearMeOpenNowChip => _translate('nearMeOpenNowChip');
   String get nearMeOpenNowEmpty => _translate('nearMeOpenNowEmpty');
+  String get storeSetupSectionHours => _translate('storeSetupSectionHours');
+  String get storeSetupMoreDetails => _translate('storeSetupMoreDetails');
+  String storeFormThingsLeft(int count, String formattedCount) =>
+      _countPhrase('storeFormThingsLeft', count, formattedCount);
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');
