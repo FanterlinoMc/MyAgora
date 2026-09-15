@@ -132,10 +132,68 @@ class _NearMePageState extends ConsumerState<NearMePage>
       _pins.clear();
     }
     _pinBrightness = brightness;
+    // `TickerMode.of` registers a dependency, so this runs again whenever the
+    // shell pauses or resumes the tab.
+    _syncClock(TickerMode.of(context));
+  }
+
+  // ── The minute clock behind "Open now" (feature 11) ──────────────────────
+  //
+  // `nearMeClockProvider` is written at each minute boundary (a status can
+  // only change on a whole minute) while the tab is visible. A `Timer` is not
+  // a ticker, so `TickerMode` does not stop it by itself: the timer is
+  // cancelled when the shell pauses the tab and restarted, with an immediate
+  // catch-up, when it returns. Only `NearMeHoursText` watches the clock; the
+  // page listens, and rebuilds only when the Open now chip is on and the set
+  // of open stores changed.
+
+  Timer? _clockTimer;
+  bool? _clockActive;
+
+  /// The open store ids the list on screen was filtered with.
+  Set<String> _openIdsShown = const <String>{};
+
+  void _syncClock(bool active) {
+    if (_clockActive == active) return;
+    _clockActive = active;
+    _clockTimer?.cancel();
+    _clockTimer = null;
+    if (!active) return;
+    // Not written during this build: a provider may not change while the tree
+    // is building. A tab hidden for an hour must not show an hour-old status.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _clockActive == true) _tickClock();
+    });
+    _scheduleClock();
+  }
+
+  void _scheduleClock() {
+    final now = DateTime.now();
+    final nextMinute = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      now.hour,
+      now.minute + 1,
+    );
+    // A one-shot per minute, re-aimed at each boundary, so it never drifts.
+    _clockTimer = Timer(
+      nextMinute.difference(now) + const Duration(milliseconds: 50),
+      () {
+        if (!mounted || _clockActive != true) return;
+        _tickClock();
+        _scheduleClock();
+      },
+    );
+  }
+
+  void _tickClock() {
+    ref.read(nearMeClockProvider.notifier).state = DateTime.now();
   }
 
   @override
   void dispose() {
+    _clockTimer?.cancel();
     _mapDisposed = true;
     _mapController = null;
     _mapWait?.cancel();
@@ -342,12 +400,47 @@ class _NearMePageState extends ConsumerState<NearMePage>
     final categories = nearMeCategoriesPresent(all);
     final activeCategory = _presentCategory(categories, state.categoryFilter);
 
-    // Search and chips exist only on the located screen.
-    final searched =
-        hasLocationSignal ? filterNearMeStores(all, state.searchQuery) : all;
+    // Open now (feature 11). One clock for the chip and the row labels, so
+    // they cannot disagree. A tick rebuilds this page only when the chip is
+    // on and the set of open stores changed; the labels rebuild themselves.
+    final now = ref.read(nearMeClockProvider);
+    ref.listen<DateTime>(nearMeClockProvider, (previous, next) {
+      if (!ref.read(nearMeProvider).openNow) return;
+      final stores =
+          ref.read(nearMeStoresProvider('All')).value ?? const <NearMeStore>[];
+      if (!setEquals(nearMeOpenIds(stores, next), _openIdsShown)) {
+        setState(() {});
+      }
+    });
+    final showOpenNow = state.openNow || nearMeAnyStructuredHours(all);
+    _openIdsShown =
+        state.openNow ? nearMeOpenIds(all, now) : const <String>{};
+
+    // Search and chips exist only on the located screen. Order: name search,
+    // then Open now, then the category chip, so category counts count what
+    // the Open now chip leaves.
+    final searched = hasLocationSignal
+        ? filterNearMeOpenNow(
+            filterNearMeStores(all, state.searchQuery),
+            openNow: state.openNow,
+            now: now,
+          )
+        : all;
     final listed = hasLocationSignal
         ? filterNearMeByCategory(searched, activeCategory)
         : all;
+    // Desktop's Open now count: open stores under the name search and the
+    // category chip, whether or not the chip is on.
+    final openNowCount = hasLocationSignal
+        ? filterNearMeByCategory(
+            filterNearMeOpenNow(
+              filterNearMeStores(all, state.searchQuery),
+              openNow: true,
+              now: now,
+            ),
+            activeCategory,
+          ).length
+        : 0;
     final mapped =
         listed.where((store) => store.hasPosition).toList(growable: false);
     final selectedId = mapped.any((s) => s.id == state.selectedStoreId)
@@ -414,6 +507,11 @@ class _NearMePageState extends ConsumerState<NearMePage>
               activeCategory: activeCategory,
               onSelectCategory: (category) =>
                   ref.read(nearMeProvider.notifier).setCategory(category),
+              showOpenNow: showOpenNow,
+              openNow: state.openNow,
+              onOpenNowChanged: (on) =>
+                  ref.read(nearMeProvider.notifier).setOpenNow(on),
+              openNowCount: openNowCount,
               selectedStoreId: selectedId,
               hasLocationSignal: hasLocationSignal,
               isLocating: delivery.isLoading,
@@ -496,6 +594,7 @@ class _NearMePageState extends ConsumerState<NearMePage>
             mapped: mapped,
             categories: categories,
             activeCategory: activeCategory,
+            showOpenNow: showOpenNow,
             selectedId: selectedId,
             mapArea: state.mapCollapsed ? null : mapArea(interactive: false),
             onRetry: onRetry,
@@ -589,6 +688,7 @@ class _NearMePageState extends ConsumerState<NearMePage>
     required List<NearMeStore> mapped,
     required List<String> categories,
     required String? activeCategory,
+    required bool showOpenNow,
     required String? selectedId,
     required Widget? mapArea,
     required VoidCallback onRetry,
@@ -635,7 +735,7 @@ class _NearMePageState extends ConsumerState<NearMePage>
                   ),
           ),
         ),
-        if (categories.isNotEmpty)
+        if (categories.isNotEmpty || showOpenNow)
           SliverPadding(
             // Spec 14 above the chips; the chips' 44 hit area supplies 7 of it.
             padding: const EdgeInsets.only(top: 7),
@@ -644,6 +744,9 @@ class _NearMePageState extends ConsumerState<NearMePage>
                 categories: categories,
                 selected: activeCategory,
                 onSelected: notifier.setCategory,
+                showOpenNow: showOpenNow,
+                openNow: state.openNow,
+                onOpenNowChanged: notifier.setOpenNow,
                 inset: AgoraTokens.mobilePageInset,
               ),
             ),
@@ -673,7 +776,9 @@ class _NearMePageState extends ConsumerState<NearMePage>
                       : Text(
                           state.searchQuery.trim().isNotEmpty
                               ? l10n.nearMeV2NoNameMatch
-                              : l10n.rankedBoardEmptyBody,
+                              : state.openNow
+                                  ? l10n.nearMeOpenNowEmpty
+                                  : l10n.rankedBoardEmptyBody,
                           textAlign: TextAlign.center,
                           style: AgoraTokens.localized(
                             context,

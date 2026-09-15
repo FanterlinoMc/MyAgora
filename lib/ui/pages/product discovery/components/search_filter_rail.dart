@@ -310,8 +310,7 @@ class _CategorySection extends ConsumerWidget {
     // `valueOrNull`, not `when`: a debounced keystroke sends this provider
     // back to loading, and swapping the whole category list for a spinner on
     // every re-query would make the rail flash while the shopper is still
-    // typing. It holds its last answer until the next one lands — the same
-    // rule `searchStoreResultsProvider` follows for the results themselves.
+    // typing. It holds its last answer until the next one lands.
     final data = facets.valueOrNull;
     if (data == null) {
       return facets.hasError
@@ -435,7 +434,8 @@ class _LocationSection extends ConsumerWidget {
     }
 
     // Cities that actually have a store, spelled as the store records them —
-    // `discoveryProductsStreamProvider` compares this value against the store
+    // `searchProductsPage` matches this value against the store's city (folded,
+    // on the server), and `searchCategoryFacetsProvider` against the store
     // record, so a prettified label would match nothing.
     final cities = <String>{
       for (final store in stores)

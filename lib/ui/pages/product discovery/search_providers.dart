@@ -6,17 +6,26 @@
 // store-standing filter and a promoted strip); 9a removes them.
 //
 // One query, two result sets that are never mixed — products and stores — and
-// one number for each: the length of the list on screen.
+// one number for each: the length of the list on screen, with a "+" while the
+// server says there is another page.
+//
+// Both halves are searched, filtered, ordered and paged on the server
+// (feature 8): `ProductRepository.searchProductsPage` and
+// `StoreRepository.searchStoresPage`, 30 rows a page, "load more" as the
+// shopper nears the end. The old 200-row ceiling and its "200+" are gone.
 
 import 'package:flutter/material.dart' show RangeValues;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../Models/product.dart';
+import '../../../Models/search_page.dart';
 import '../../../Models/store.dart';
 import '../../../helpers/change_notifiiers.dart';
-import '../../../helpers/search_text.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../providers/delivery_fee.dart' show calculateDistanceKm;
 import '../../../providers/repository_providers.dart';
+import '../../../services/supabase/database/repositories/product_repository.dart';
+import '../../../services/supabase/database/repositories/store_repository.dart';
 
 /// Which half of the results is on screen.
 enum SearchSegment { products, stores }
@@ -25,7 +34,7 @@ enum SearchSegment { products, stores }
 /// expensive · Newest · Closest (only when a location signal exists)".
 enum SearchOrder { cheapest, mostExpensive, newest, closest }
 
-/// The `sort` token [SearchOrder] sends to `getDiscoveryProducts`.
+/// The `sort` token [SearchOrder] sends to `searchProductsPage`.
 ///
 /// Closest has no database ordering — distance is computed here, from the
 /// store's own coordinates — so the fetch underneath it is asked for `newest`
@@ -52,14 +61,13 @@ final searchSegmentProvider =
 final searchOrderProvider =
     StateProvider.autoDispose<SearchOrder>((ref) => SearchOrder.cheapest);
 
-/// Writes an order to both places it lives: the chip's state, and the token
-/// the repository query sorts by.
+/// Writes an order to both places it lives: the chip's state, and the global
+/// sort token (`discoverySortProvider`, platform's).
 ///
-/// The token matters for the 200-row ceiling — "cheapest first" should be the
-/// cheapest 200 matches, not the newest 200 sorted by price — but the grid's
-/// correctness does not depend on it: [searchProductResultsProvider] applies
-/// the order itself, so the chip and the grid agree even while the re-query is
-/// still in flight.
+/// Search's own pages no longer read the token: [searchProductPagesProvider]
+/// derives its sort from [effectiveSearchOrderProvider], so the chip and the
+/// server order cannot disagree. The token is still written so any other
+/// reader of `discoverySortProvider` stays in line with the chip.
 void setSearchOrder(WidgetRef ref, SearchOrder order) {
   ref.read(searchOrderProvider.notifier).state = order;
   ref.read(discoverySortProvider.notifier).state = repositorySortToken(order);
@@ -141,249 +149,469 @@ void clearSearchFilters(WidgetRef ref) {
   ref.read(discoveryLocationProvider.notifier).state = 'All';
 }
 
+// ── Paging ──────────────────────────────────────────────────────────────────
+
+/// One half of the results, as far as it has been loaded.
+///
+/// [items] are in the server's order and are never re-sorted here (a sorted
+/// accumulation of pages would be a list no query returned). The one
+/// exception is Closest, which has no server order; see
+/// [searchProductResultsProvider].
+class SearchResultsState<T> {
+  /// Every row loaded so far, pages appended in order.
+  final List<T> items;
+
+  /// Page 1 is in flight. Nothing is known yet.
+  final bool loadingFirst;
+
+  /// Page 1 failed. Shown as the offline state with a retry, never as
+  /// "nothing matched".
+  final Object? firstError;
+
+  /// The server has a row after the last one loaded.
+  final bool hasMore;
+
+  /// A later page is in flight.
+  final bool loadingMore;
+
+  /// A later page failed. The rows already loaded stay; the footer offers a
+  /// retry.
+  final Object? moreError;
+
+  /// Rows the query should include may be missing (the Stores half: too many
+  /// selling stores to name in one request, or a product scan that stopped at
+  /// its cap). The screen says so.
+  final bool partial;
+
+  /// More than one page has been appended.
+  final bool pagedPastFirst;
+
+  const SearchResultsState({
+    this.items = const [],
+    this.loadingFirst = true,
+    this.firstError,
+    this.hasMore = false,
+    this.loadingMore = false,
+    this.moreError,
+    this.partial = false,
+    this.pagedPastFirst = false,
+  });
+
+  /// The rows, or null while page 1 is loading or after it failed.
+  List<T>? get loaded =>
+      (loadingFirst || firstError != null) ? null : items;
+}
+
+/// What one fetch returned: the rows to append and where the next page starts.
+class _Fetched<T> {
+  final List<T> items;
+  final int nextOffset;
+  final bool hasMore;
+  final bool partial;
+
+  const _Fetched({
+    required this.items,
+    required this.nextOffset,
+    required this.hasMore,
+    this.partial = false,
+  });
+}
+
+/// Loads page 1 on [start], appends pages on [loadMore], and drops any page
+/// that lands after a reset.
+///
+/// **Resets.** The providers below build a new pager whenever a watched input
+/// changes (query, category, city, price, sort), so a changed search always
+/// starts again at page 1; the old pager is disposed.
+///
+/// **Stale pages.** Each fetch captures [_generation] before awaiting. A page
+/// that arrives after its pager was disposed (`mounted` is false) or after a
+/// retry started a new generation is dropped, so an answer to an old query can
+/// never be appended to a new one.
+abstract class _SearchPager<T> extends StateNotifier<SearchResultsState<T>> {
+  _SearchPager() : super(SearchResultsState<T>());
+
+  int _generation = 0;
+  int _nextOffset = 0;
+
+  Future<_Fetched<T>> fetch(int offset);
+
+  /// The identity of a row, so a row that shifted across a page boundary
+  /// between two requests is not listed twice.
+  String keyOf(T item);
+
+  /// Loads page 1. Called once, as the provider builds the pager.
+  void start() => _loadFirst();
+
+  /// Page 1 again, after it failed.
+  void retry() {
+    if (state.firstError != null) {
+      state = SearchResultsState<T>();
+      _loadFirst();
+    } else if (state.moreError != null) {
+      loadMore();
+    }
+  }
+
+  Future<void> _loadFirst() async {
+    final generation = ++_generation;
+    try {
+      final page = await fetch(0);
+      if (!mounted || generation != _generation) return;
+      _nextOffset = page.nextOffset;
+      state = SearchResultsState<T>(
+        items: _unique(<T>[], page.items),
+        loadingFirst: false,
+        hasMore: page.hasMore,
+        partial: page.partial,
+      );
+    } catch (error) {
+      if (!mounted || generation != _generation) return;
+      state = SearchResultsState<T>(loadingFirst: false, firstError: error);
+    }
+  }
+
+  /// The next page. Does nothing while a page is in flight, after page 1
+  /// failed, or when there is no next page.
+  Future<void> loadMore() async {
+    final current = state;
+    if (current.loadingFirst ||
+        current.firstError != null ||
+        current.loadingMore ||
+        !current.hasMore) {
+      return;
+    }
+    final generation = _generation;
+    state = SearchResultsState<T>(
+      items: current.items,
+      loadingFirst: false,
+      hasMore: current.hasMore,
+      loadingMore: true,
+      partial: current.partial,
+      pagedPastFirst: current.pagedPastFirst,
+    );
+    try {
+      final page = await fetch(_nextOffset);
+      if (!mounted || generation != _generation) return;
+      _nextOffset = page.nextOffset;
+      state = SearchResultsState<T>(
+        items: _unique(current.items, page.items),
+        loadingFirst: false,
+        hasMore: page.hasMore,
+        partial: current.partial || page.partial,
+        pagedPastFirst: true,
+      );
+    } catch (error) {
+      if (!mounted || generation != _generation) return;
+      // Never swallowed: the rows stay, and the footer says the next page
+      // failed and offers to try again.
+      state = SearchResultsState<T>(
+        items: current.items,
+        loadingFirst: false,
+        hasMore: current.hasMore,
+        moreError: error,
+        partial: current.partial,
+        pagedPastFirst: current.pagedPastFirst,
+      );
+    }
+  }
+
+  List<T> _unique(List<T> existing, List<T> incoming) {
+    final seen = <String>{for (final item in existing) keyOf(item)};
+    return <T>[
+      ...existing,
+      for (final item in incoming)
+        if (seen.add(keyOf(item))) item,
+    ];
+  }
+}
+
+// ── Products ────────────────────────────────────────────────────────────────
+
+/// Loads the Products half a page at a time.
+///
+/// Each page is enriched with its stores' name, city and rating (the card
+/// reads `storeName`, `storeCity` and `storeRating`), fetched by id for that
+/// page only: at most one extra request of 30 ids per page, where the grid
+/// used to hold an uncapped realtime subscription to the whole `stores` table
+/// for the same three fields.
+class SearchProductPager extends _SearchPager<Map<String, dynamic>> {
+  final ProductRepository _products;
+  final StoreRepository _stores;
+  final String query;
+  final String category;
+  final String location;
+  final double? minPrice;
+  final double? maxPrice;
+  final String sort;
+
+  final Map<String, StoreModel> _storesById = <String, StoreModel>{};
+
+  SearchProductPager({
+    required ProductRepository products,
+    required StoreRepository stores,
+    required this.query,
+    required this.category,
+    required this.location,
+    required this.minPrice,
+    required this.maxPrice,
+    required this.sort,
+  })  : _products = products,
+        _stores = stores;
+
+  /// The store behind a loaded product, for Closest. Null when the store row
+  /// was not returned (deleted, or not readable).
+  StoreModel? storeFor(String storeId) => _storesById[storeId];
+
+  @override
+  String keyOf(Map<String, dynamic> item) =>
+      item['id']?.toString() ?? item['productId']?.toString() ?? '';
+
+  @override
+  Future<_Fetched<Map<String, dynamic>>> fetch(int offset) async {
+    final page = await _products.searchProductsPage(
+      query: query,
+      category: category,
+      // Matched on the store's city on the server, so there is no Dart city
+      // pass any more.
+      location: location,
+      minPrice: minPrice,
+      maxPrice: maxPrice,
+      sort: sort,
+      offset: offset,
+    );
+
+    final missing = <String>{
+      for (final product in page.items)
+        if (product.storeId.isNotEmpty &&
+            !_storesById.containsKey(product.storeId))
+          product.storeId,
+    };
+    if (missing.isNotEmpty) {
+      // Rethrows: a page whose stores cannot be read is reported as a failed
+      // page, not shown with blank store lines.
+      final stores = await _stores.getStoresByIds(missing.toList());
+      for (final store in stores) {
+        if (store.id.isNotEmpty) _storesById[store.id] = store;
+      }
+    }
+
+    return _Fetched<Map<String, dynamic>>(
+      // `location: 'All'` on purpose: the server already filtered by city,
+      // and this pass would compare cities again with an exact lower-case
+      // match, dropping rows the folded server match correctly returned.
+      items: enrichDiscoveryProducts(
+        products: page.items,
+        storesById: _storesById,
+        location: 'All',
+      ),
+      // From the repository's page, not the enriched list, so the next
+      // offset is exact even if enrichment ever dropped a row.
+      nextOffset: page.nextOffset,
+      hasMore: page.hasMore,
+      partial: page.partial,
+    );
+  }
+}
+
+/// The Products half: rows in the server's order, a page at a time.
+///
+/// Rebuilt — back to page 1 — whenever the query, category, city, price or
+/// the *server* sort changes. The sort is a reset too: page 2 of "cheapest"
+/// appended to page 1 of "newest" would be a list no query returned. Newest
+/// and Closest send the same token, so switching between them keeps the pages.
+final searchProductPagesProvider = StateNotifierProvider.autoDispose<
+    SearchProductPager, SearchResultsState<Map<String, dynamic>>>((ref) {
+  final range = ref.watch(discoveryPriceRangeProvider);
+  final sort = ref.watch(
+    effectiveSearchOrderProvider.select(repositorySortToken),
+  );
+
+  return SearchProductPager(
+    products: ref.watch(productRepositoryProvider),
+    stores: ref.watch(storeRepositoryProvider),
+    query: ref.watch(discoverySearchQueryProvider),
+    category: ref.watch(discoveryCategoryProvider),
+    location: ref.watch(discoveryLocationProvider),
+    // A bound at the slider's end is no bound: null, not the slider's 5000,
+    // or every product priced over 5000 EGP would vanish.
+    minPrice:
+        range.start <= kSearchPriceFullRange.start ? null : range.start,
+    maxPrice: range.end >= kSearchPriceFullRange.end ? null : range.end,
+    sort: sort,
+  )..start();
+});
+
+/// The Products half in the order the chip names, or null until page 1 has
+/// loaded (read [searchProductPagesProvider] for loading, errors and paging).
+///
+/// Cheapest, Most expensive and Newest are the server's order, untouched.
+///
+/// Closest has no server order: the pages are fetched newest first and **only
+/// the rows already loaded** are sorted by distance. Loading another page can
+/// therefore put a nearer product above ones already seen. That is accepted
+/// (lead's decision, feature 8): a true nearest-first across every match
+/// would need the distance computed on the server.
+final searchProductResultsProvider =
+    Provider.autoDispose<List<Map<String, dynamic>>?>((ref) {
+  final rows = ref.watch(searchProductPagesProvider).loaded;
+  if (rows == null) return null;
+
+  final order = ref.watch(effectiveSearchOrderProvider);
+  if (order != SearchOrder.closest) return rows;
+
+  final pager = ref.watch(searchProductPagesProvider.notifier);
+  final delivery = ref.watch(deliveryFeeNotifierProvider);
+  final customerLat = delivery.customerLat;
+  final customerLng = delivery.customerLng;
+
+  // Straight-line distance from the shopper to the store selling the
+  // product. A store that never recorded coordinates (0, 0) has no distance:
+  // it sorts after every product that has one and is never dropped.
+  final distances = <double?>[
+    for (final data in rows)
+      () {
+        final id =
+            data['storeId']?.toString() ?? data['store_id']?.toString() ?? '';
+        final store = pager.storeFor(id);
+        if (store == null) return null;
+        if (store.latitude == 0 && store.longitude == 0) return null;
+        return calculateDistanceKm(
+          store.latitude,
+          store.longitude,
+          customerLat,
+          customerLng,
+        );
+      }(),
+  ];
+
+  // Sorting indices with the row's position as the tie-break keeps the sort
+  // stable, so equal distances stay in the order the server returned them.
+  final indices = <int>[for (var i = 0; i < rows.length; i++) i]
+    ..sort((a, b) {
+      final da = distances[a];
+      final db = distances[b];
+      final int c;
+      if (da == null && db == null) {
+        c = 0;
+      } else if (da == null) {
+        c = 1;
+      } else if (db == null) {
+        c = -1;
+      } else {
+        c = da.compareTo(db);
+      }
+      return c != 0 ? c : a.compareTo(b);
+    });
+
+  return <Map<String, dynamic>>[for (final i in indices) rows[i]];
+});
+
 // ── Stores ──────────────────────────────────────────────────────────────────
 
 /// A store in the results.
 class SearchStoreResult {
   final StoreModel store;
 
-  /// How many of the products currently in the grid come from this store.
-  /// Zero is legitimate: a store can match by name while none of its products
-  /// match the same words.
+  /// How many products matching the search this store sells, **at any
+  /// price** (feature 12): a price set on the Products half does not narrow
+  /// the Stores half or this count. Zero is legitimate: a store can match by
+  /// name while none of its products match the same words.
   final int matchingProducts;
+
+  /// True when the count is a floor ("12+"): the product scan behind it
+  /// stopped at its row cap before reading every match.
+  final bool matchingProductsAtLeast;
 
   const SearchStoreResult({
     required this.store,
     required this.matchingProducts,
+    this.matchingProductsAtLeast = false,
   });
 }
 
-// Lower-casing alone missed Arabic spelling variants: a store saved as
-// "اورجينال" was invisible to "أورجينال". Both sides of every comparison go
-// through this, so folding one side and not the other cannot happen.
-String _fold(String value) => foldForSearch(value.trim());
-
-String _storeIdOf(Map<String, dynamic> data) =>
-    data['storeId']?.toString() ?? data['store_id']?.toString() ?? '';
-
-/// The union that defines "a store in these results".
+/// Loads the Stores half a page at a time.
 ///
 /// A store is in the results when it matches the words typed — by business
-/// name, description, category or city — **or** when it is the source of one
-/// of the products in the other half.
+/// name, description, category or city — **or** when it sells a product that
+/// matches the search at any price. The first page counts those products
+/// (`countMatchingProductsByStore`, no price) and hands the selling stores'
+/// ids to every page request, most matches first, so a cut at the URL limit
+/// drops the stores with the fewest matches.
 ///
-/// Sourced from [getStores], which streams the table uncapped, rather than
-/// `storeRepository.searchStores`, which ends in `.limit(50)`. Matching is done
-/// here, in Dart, over every store; it does not scale past a few hundred rows.
-List<SearchStoreResult> _storeMatches({
-  required List<StoreModel> stores,
-  required List<Map<String, dynamic>> products,
-  required String query,
-  required String category,
-  required String location,
-}) {
-  final productCounts = <String, int>{};
-  for (final product in products) {
-    final id = _storeIdOf(product);
-    if (id.isEmpty) continue;
-    productCounts[id] = (productCounts[id] ?? 0) + 1;
+/// Active stores only (`searchStoresPage`'s default; lead's decision): the old
+/// Dart matcher listed inactive stores too. The order is `business_name` then
+/// `id`, alphabetical and nothing else, in Postgres collation; it is not
+/// re-sorted here.
+class SearchStorePager extends _SearchPager<SearchStoreResult> {
+  final ProductRepository _products;
+  final StoreRepository _stores;
+  final String query;
+  final String category;
+  final String location;
+
+  StoreProductMatchCounts? _counts;
+
+  SearchStorePager({
+    required ProductRepository products,
+    required StoreRepository stores,
+    required this.query,
+    required this.category,
+    required this.location,
+  })  : _products = products,
+        _stores = stores;
+
+  @override
+  String keyOf(SearchStoreResult item) => item.store.id;
+
+  @override
+  Future<_Fetched<SearchStoreResult>> fetch(int offset) async {
+    // Counted once per search, and again only if that count failed.
+    final counts = _counts ??= await _products.countMatchingProductsByStore(
+      query: query,
+      category: category,
+      location: location,
+    );
+
+    final page = await _stores.searchStoresPage(
+      query: query,
+      category: category,
+      location: location,
+      alsoIncludeStoreIds: counts.storeIdsByCount,
+      offset: offset,
+    );
+
+    return _Fetched<SearchStoreResult>(
+      items: <SearchStoreResult>[
+        for (final store in page.items)
+          if (store.id.isNotEmpty)
+            SearchStoreResult(
+              store: store,
+              matchingProducts: counts.counts[store.id] ?? 0,
+              matchingProductsAtLeast: counts.truncated,
+            ),
+      ],
+      nextOffset: page.nextOffset,
+      hasMore: page.hasMore,
+      // A truncated scan can miss a selling store as well as undercount one.
+      partial: page.partial || counts.truncated,
+    );
   }
-
-  final results = <SearchStoreResult>[];
-  for (final store in stores) {
-    if (store.id.isEmpty) continue;
-
-    // Selling one of the listed products is unconditional entry. The gates
-    // below only decide whether a store that matched on its *own* words
-    // belongs here: the chip list is built from `products.category`, while a
-    // store carries a separate free-text `stores.categories`, and gating first
-    // would drop a store whose products are in the chosen category.
-    final sellsMatch = productCounts.containsKey(store.id);
-
-    if (!sellsMatch) {
-      if (category != 'All') {
-        final categories =
-            store.categories.split(',').map(_fold).where((c) => c.isNotEmpty);
-        if (!categories.contains(_fold(category))) continue;
-      }
-      if (location != 'All' && _fold(store.city) != _fold(location)) continue;
-
-      final matchesWords = query.isEmpty ||
-          _fold(store.businessName).contains(query) ||
-          _fold(store.description).contains(query) ||
-          _fold(store.categories).contains(query) ||
-          _fold(store.city).contains(query);
-      if (!matchesWords) continue;
-    }
-
-    results.add(SearchStoreResult(
-      store: store,
-      matchingProducts: productCounts[store.id] ?? 0,
-    ));
-  }
-
-  // Alphabetical, and nothing else. Ordering by rank, rating or standing
-  // would make the list an unlabelled ranking — the claim 9a takes off this
-  // screen.
-  results.sort((a, b) {
-    final byName =
-        _fold(a.store.businessName).compareTo(_fold(b.store.businessName));
-    return byName != 0 ? byName : a.store.id.compareTo(b.store.id);
-  });
-
-  return results;
 }
 
-/// The products the query returned, before ordering.
-final _searchProductRowsProvider =
-    Provider.autoDispose<AsyncValue<List<Map<String, dynamic>>>>((ref) {
-  return ref
-      .watch(discoveryProductsStreamProvider)
-      .whenData((page) => page.items);
-});
-
-/// The stores half of the results.
-final searchStoreResultsProvider =
-    Provider.autoDispose<AsyncValue<List<SearchStoreResult>>>((ref) {
-  final storesAsync = ref.watch(getStores);
-  final productsAsync = ref.watch(_searchProductRowsProvider);
-
-  if (storesAsync.hasError) {
-    return AsyncValue<List<SearchStoreResult>>.error(
-      storesAsync.error!,
-      storesAsync.stackTrace ?? StackTrace.current,
-    );
-  }
-
-  // The stores half is a union with the products half (a store is in the
-  // results when it sells a listed product), so it cannot be computed without
-  // them. `discoveryProductsStreamProvider` used to turn a failed fetch into
-  // an empty page; now that it reports the error, a failed products fetch has
-  // no value, and without this branch the stores half would wait for one
-  // forever. Checked before `valueOrNull` too: after a failed re-query the
-  // previous rows are still there, and a union built from them would be stale
-  // without saying so.
-  if (productsAsync.hasError) {
-    return AsyncValue<List<SearchStoreResult>>.error(
-      productsAsync.error!,
-      productsAsync.stackTrace ?? StackTrace.current,
-    );
-  }
-
-  // `valueOrNull` rather than `isLoading`: on a re-query both providers keep
-  // their previous value, and the results should hold steady rather than
-  // blanking between keystrokes.
-  final stores = storesAsync.valueOrNull;
-  final products = productsAsync.valueOrNull;
-  if (stores == null || products == null) {
-    return const AsyncValue<List<SearchStoreResult>>.loading();
-  }
-
-  return AsyncValue<List<SearchStoreResult>>.data(_storeMatches(
-    stores: stores,
-    products: products,
-    query: _fold(ref.watch(discoverySearchQueryProvider)),
+/// The Stores half, a page at a time.
+///
+/// Watches the query, category and city — **not** the price range
+/// (feature 12).
+final searchStorePagesProvider = StateNotifierProvider.autoDispose<
+    SearchStorePager, SearchResultsState<SearchStoreResult>>((ref) {
+  return SearchStorePager(
+    products: ref.watch(productRepositoryProvider),
+    stores: ref.watch(storeRepositoryProvider),
+    query: ref.watch(discoverySearchQueryProvider),
     category: ref.watch(discoveryCategoryProvider),
     location: ref.watch(discoveryLocationProvider),
-  ));
-});
-
-// ── Products ────────────────────────────────────────────────────────────────
-
-double _priceOf(Map<String, dynamic> data) {
-  final raw = data['price'];
-  if (raw is num) return raw.toDouble();
-  return double.tryParse(raw?.toString() ?? '') ?? 0;
-}
-
-/// The products half, in the order the chip names.
-///
-/// Every order is applied here, not only Closest. The repository also sorts
-/// (see [setSearchOrder]), but a re-query keeps showing its previous rows while
-/// it runs, and the chip must never name an order the grid on screen is not
-/// in. Sorting indices with the row's position as the tie-break keeps the sort
-/// stable, so equal prices stay in the order the database returned them.
-final searchProductResultsProvider =
-    Provider.autoDispose<AsyncValue<List<Map<String, dynamic>>>>((ref) {
-  final productsAsync = ref.watch(_searchProductRowsProvider);
-  final order = ref.watch(effectiveSearchOrderProvider);
-
-  // Stores and the shopper's position only matter for Closest, so they are
-  // watched only then: any other order does not re-sort every time the
-  // location notifier ticks (it notifies on loading flags, not just moves).
-  final closest = order == SearchOrder.closest;
-  final stores = closest
-      ? ref.watch(getStores).valueOrNull ?? const <StoreModel>[]
-      : const <StoreModel>[];
-  final delivery = closest ? ref.watch(deliveryFeeNotifierProvider) : null;
-  final customerLat = delivery?.customerLat ?? 0;
-  final customerLng = delivery?.customerLng ?? 0;
-
-  return productsAsync.whenData((products) {
-    int Function(int a, int b) compare;
-
-    switch (order) {
-      case SearchOrder.cheapest:
-        compare = (a, b) => _priceOf(products[a]).compareTo(_priceOf(products[b]));
-        break;
-      case SearchOrder.mostExpensive:
-        compare = (a, b) => _priceOf(products[b]).compareTo(_priceOf(products[a]));
-        break;
-      case SearchOrder.newest:
-        // ISO-8601 strings from `ProductModel.toMap`, one format for every
-        // row, so they order lexically.
-        String createdOf(int i) => products[i]['created_at']?.toString() ?? '';
-        compare = (a, b) => createdOf(b).compareTo(createdOf(a));
-        break;
-      case SearchOrder.closest:
-        final storesById = <String, StoreModel>{
-          for (final store in stores)
-            if (store.id.isNotEmpty) store.id: store,
-        };
-        // Straight-line distance from the shopper to the store selling the
-        // product. A store that never recorded coordinates (0, 0) has no
-        // distance: it sorts after every product that has one and is never
-        // dropped from the results.
-        final distances = <double?>[
-          for (final data in products)
-            () {
-              final store = storesById[_storeIdOf(data)];
-              if (store == null) return null;
-              if (store.latitude == 0 && store.longitude == 0) return null;
-              return calculateDistanceKm(
-                store.latitude,
-                store.longitude,
-                customerLat,
-                customerLng,
-              );
-            }(),
-        ];
-        compare = (a, b) {
-          final da = distances[a];
-          final db = distances[b];
-          if (da == null && db == null) return 0;
-          if (da == null) return 1;
-          if (db == null) return -1;
-          return da.compareTo(db);
-        };
-        break;
-    }
-
-    final indices = <int>[for (var i = 0; i < products.length; i++) i]
-      ..sort((a, b) {
-        final c = compare(a, b);
-        return c != 0 ? c : a.compareTo(b);
-      });
-
-    return <Map<String, dynamic>>[for (final i in indices) products[i]];
-  });
-});
-
-/// True when the products half is showing a page that stopped at
-/// [kDiscoveryProductLimit] — so the count beside it must say so ("200+").
-final searchProductsTruncatedProvider = Provider.autoDispose<bool>((ref) {
-  return ref.watch(discoveryProductsStreamProvider).valueOrNull?.truncated ??
-      false;
+  )..start();
 });
 
 // ── Desktop rail: category facets ───────────────────────────────────────────
@@ -420,6 +648,11 @@ class SearchCategoryFacets {
 /// computed over the search *minus* the term it offers. It goes through
 /// [enrichDiscoveryProducts], the same post-processing the grid's own query
 /// gets. Sort is not watched: ordering cannot change a count.
+///
+/// Out of scope for feature 8 and unchanged: still one 200-row
+/// `getDiscoveryProducts` page over the uncapped `getStores` stream, priced,
+/// with the city compared in Dart. The grid it sits beside is now paged on
+/// the server, so past 200 matches the rail shows no counts (as before).
 final searchCategoryFacetsProvider =
     FutureProvider.autoDispose<SearchCategoryFacets>((ref) async {
   final query = ref.watch(discoverySearchQueryProvider);
@@ -432,7 +665,7 @@ final searchCategoryFacetsProvider =
       if (store.id.isNotEmpty) store.id: store,
   };
 
-  final products =
+  final List<ProductModel> products =
       await ref.watch(productRepositoryProvider).getDiscoveryProducts(
             query: query,
             category: 'All',

@@ -59,6 +59,12 @@ class NearMeDesktopLayout extends StatelessWidget {
   final String? activeCategory;
   final ValueChanged<String?> onSelectCategory;
 
+  /// The Open now chip (feature 11), passed through to the rail.
+  final bool showOpenNow;
+  final bool openNow;
+  final ValueChanged<bool> onOpenNowChanged;
+  final int openNowCount;
+
   final String? selectedStoreId;
   final bool hasLocationSignal;
   final bool isLocating;
@@ -84,6 +90,10 @@ class NearMeDesktopLayout extends StatelessWidget {
     required this.categories,
     required this.activeCategory,
     required this.onSelectCategory,
+    required this.showOpenNow,
+    required this.openNow,
+    required this.onOpenNowChanged,
+    required this.openNowCount,
     required this.selectedStoreId,
     required this.hasLocationSignal,
     required this.isLocating,
@@ -127,6 +137,10 @@ class NearMeDesktopLayout extends StatelessWidget {
             categories: categories,
             activeCategory: activeCategory,
             onSelectCategory: onSelectCategory,
+            showOpenNow: showOpenNow,
+            openNow: openNow,
+            onOpenNowChanged: onOpenNowChanged,
+            openNowCount: openNowCount,
             selectedStoreId: selectedStoreId,
             hasLocationSignal: hasLocationSignal,
             isLocating: isLocating,

@@ -251,3 +251,126 @@ Append-only. The newest entry is at the bottom.
   ```
   Also read: `searchSegmentProvider` is declared above `searchFiltersSetProvider` in the same file, and `DiscoveryPage` watches it, so it stays alive while the modal sheet reads it. `SearchFilterButton` and `_SearchView.filtersSet` both read `searchFiltersSetProvider`, so the dot and the empty state follow without edits.
 - **Not verified:** no analyze, build or render. The rail and sheet were not seen switching segments.
+
+## 2026-09-15 — Search pages on the server with load more (features 8 + 12); "Open now" on Near me (feature 11)
+- **Built:**
+  - **Search, both halves paged on the server** (`search_providers.dart`, rewritten around two pagers):
+    - `_SearchPager<T>` (a `StateNotifier<SearchResultsState<T>>`) loads page 1 on build and appends pages on `loadMore()`, 30 rows each (`kSearchPageSize`).
+    - `SearchResultsState` carries `items`, `loadingFirst`, `firstError`, `hasMore`, `loadingMore`, `moreError`, `partial` and `pagedPastFirst`.
+    - **Reset:** each pager is built by an `autoDispose` `StateNotifierProvider` that watches its inputs, so any change builds a new pager at page 1 and disposes the old one.
+    - **Stale pages:** a page that lands after its pager was disposed (`mounted`), or after a retry started a new `_generation`, is dropped. Rows that shifted across a page boundary are de-duplicated by id.
+    - **Products:** `searchProductPagesProvider` calls `ProductRepository.searchProductsPage`.
+      - It watches query, category, city, price and the **server sort token** (`effectiveSearchOrderProvider.select(repositorySortToken)`).
+      - Price bounds at the slider's ends are sent as null (no bound).
+      - City is matched on the server, so the Dart city pass is gone.
+      - Each page's stores are fetched by id (`StoreRepository.getStoresByIds`, only ids not yet cached) and joined through platform's `enrichDiscoveryProducts(location: 'All')` for `storeName`, `storeCity` and `storeRating`.
+    - **Product order:** `searchProductResultsProvider` returns the server's order untouched for Cheapest, Most expensive and Newest. Closest sorts only the rows already loaded, by distance to the store (commented as the lead's decision).
+    - **Stores:** `searchStorePagesProvider` calls `StoreRepository.searchStoresPage`.
+      - It watches query, category and city, **not price** (feature 12).
+      - Page 1 first runs `ProductRepository.countMatchingProductsByStore` (no price) once per search. Every page request then passes `alsoIncludeStoreIds: counts.storeIdsByCount`.
+      - `SearchStoreResult` gains `matchingProductsAtLeast`, true when the count scan was truncated.
+      - `partial` is `page.partial || counts.truncated`.
+      - Active stores only, in server order.
+    - Replaced and removed: `_storeMatches`, `_searchProductRowsProvider`, `searchStoreResultsProvider`'s `getStores` and product-row inputs, and `searchProductsTruncatedProvider`.
+    - `searchCategoryFacetsProvider` is unchanged and out of scope: still one priced 200-row `getDiscoveryProducts` page over `getStores`.
+  - **Search screen** (`discovery_page.dart`, phone and desktop compositions):
+    - `_SearchView` reads both pagers. `failed` and `loading` follow the half on screen, so a failure in the hidden half does not blank the one being read.
+    - `_retry` retries page 1 of whichever half failed.
+    - The count reads "N+" while the half on screen has another page (`metaCountAtLimit = pages.hasMore`), on the phone meta row and the desktop header.
+    - New `_PagingFooter`: a one-child `SliverList`, so it is built only within the cache extent of the viewport. Built with a next page, it asks for it after the frame and shows a spinner (semantics `l10n.loading`).
+    - A failed page shows `searchLoadMoreFailed` and "Try again" (`searchGridTryAgain`), with no automatic repeat. After a second page with none left, it shows `searchEndOfResults`. It carries the list's bottom space.
+    - The Stores list opens with `searchStoresMayBeIncomplete` when `partial`.
+    - Empty states: the other half is offered as the way on, or quoted as having matched nothing, only once it has loaded.
+  - **Store rows** (`store_results.dart`): "12+ matching products" when the count is a floor. The "N+" is wrapped in LRI/PDI built with `String.fromCharCode(0x2066/0x2069)`, not escapes.
+  - **Near me, "Open now"** (phone 9b and desktop 4e):
+    - `NearMeState.openNow` and `setOpenNow` (`near_me_controller.dart`). The chip is a toggle in `NearMeFilterChips` (`_Chip.toggle`), after Nearest, and combines with the category chip. The order is name search, then Open now, then category.
+    - The chip shows only while some loaded store has structured hours, or while it is on. On an unmigrated database it never appears.
+    - The desktop chip shows an open count.
+    - The empty list while the chip is on reads `nearMeOpenNowEmpty`.
+    - `near_me_data.dart`:
+      - `NearMeStore.source` is the store's `StoreModel` from `browsingStoresProvider`, and `openingHours` reads through it.
+      - Ranked stores borrow the row by id, because ranking rows carry no `opening_hours`; the `toMap`/`fromMap` round trip keeps the column (`store.dart:90,121`).
+      - New helpers: `nearMeIsOpenAt` (true only for `statusAt(now)?.isOpen == true`), `filterNearMeOpenNow`, `nearMeOpenIds`, `nearMeAnyStructuredHours`.
+    - **Status line:** `NearMeHoursText` (`near_me_store_list.dart`) shows storefront's `openingHoursStatusText(context, store.openingHours, now:)` when it returns text, otherwise the old "Hours as written" line. It is used by `NearMeShopRow`, the rail's `_RailCard` and the desktop `NearMeFloatingCard`.
+    - **Minute refresh:**
+      - `nearMeClockProvider` (`StateProvider<DateTime>`) is written by `NearMePage` from a one-shot `Timer` re-aimed at each minute boundary.
+      - `didChangeDependencies` reads `TickerMode.of(context)`: the timer is cancelled when the shell pauses the tab, and restarted with an immediate post-frame catch-up when the tab returns.
+      - Only `NearMeHoursText` watches the clock. The page `ref.listen`s and calls `setState` only when the chip is on and the set of open ids changed (`_openIdsShown`). The map is not rebuilt each minute.
+  - **Founder decision 7's "Near me has no Open now" is lifted** where it was recorded: the `NearMeFilterChips` doc comment, the `hoursLabel` comment, and the map (departures and ledger lines).
+  - `discoverOpenNowFilterProvider` (`discover_providers.dart`) is deleted. It was a global, unwired placeholder, and the chip's state lives in `NearMeState` beside the category chip.
+- **Fixed:** known issue #8 (the Search stores half matched in Dart over the uncapped `stores` stream) is gone with the server paging. Search's results no longer subscribe to `getStores`; only the desktop rail's city list, the phone sheet's city chips and the facets still do.
+- **Decisions made here (for the lead):**
+  1. **Behaviour removed, not requested: Search no longer re-fetches on product create, update or delete events.** `discoveryProductsStreamProvider` invalidated itself on them; a paged list would jump back to page 1 under the shopper. Try again, or any change to the search, fetches fresh. Say if you want it back, for example as a "new results" prompt.
+  2. **A sort change resets to page 1** as well as query, category, city and price: the sort is a server parameter, and page 2 of one order appended to page 1 of another is no list at all. Newest and Closest send the same token, so switching between them keeps the pages.
+  3. **Products are enriched per page with `getStoresByIds`** (at most 30 ids, one request per page), not from the `getStores` stream. This costs one extra round trip per page, and in return Search holds no uncapped realtime subscription, which is feature 8's aim. The advisor suggested keeping `getStores`; the swap is contained in `SearchProductPager.fetch` if the lead prefers it.
+  4. **The halves fail and load independently.** A failing Stores query (its PostgREST shapes are unconfirmed live, see storefront's report) shows Search's offline state on the Stores half only.
+  5. **A changed search shows the skeleton** rather than holding the previous rows. Held rows would be in the previous query's order next to the new chip.
+  6. **The end line appears only after a second page.** Under a short single page it says nothing new.
+  7. **Search gets no "Open now".** The Stores half is paged on the server, so filtering loaded pages would silently hide open stores on pages not yet loaded. It needs a server filter: backend's proposed `store_is_open_now`.
+- **Planned:** check the status line's width in the rail card (452) and the floating card (330) at 1.6x text once the build runs. Retire `getStores` from the rail and sheet city lists with a distinct-cities source (storefront plus platform), and move the facets onto a server count. Both are proposed follow-ups of feature 8, not built.
+- **Needs from the lead:**
+  - Strings:
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `searchLoadMoreFailed` | get | Couldn’t load more results. | تعذر تحميل المزيد من النتائج. | `discovery_page.dart` `_PagingFooterRow` |
+    | `searchEndOfResults` | get | That’s everything that matches. | هذه كل النتائج المطابقة. | `discovery_page.dart` `_PagingFooterRow` |
+    | `searchStoresMayBeIncomplete` | get | Some stores that sell matching products may be missing. Narrow the search to see them all. | قد لا تظهر بعض المتاجر التي تبيع منتجات مطابقة. ضيّق البحث لعرضها كلها. | `discovery_page.dart` `_results` (Stores half) |
+    | `nearMeOpenNowChip` | get | Open now | مفتوح الآن | `near_me_category_chips.dart` `NearMeFilterChips` |
+    | `nearMeOpenNowEmpty` | get | No shop that lists its opening hours is open right now. | لا يوجد متجر مفتوح الآن من المتاجر التي حددت مواعيد عملها. | `near_me_page.dart` `_buildLocated`, `near_me_desktop_rail.dart` `_RailStatus` |
+
+    Reused: `searchGridTryAgain`, `loading`, `searchStoreMatches` (with a "+"), `searchNoStoresTitle`.
+  - **Delete four dead files** (my shell delete was refused). Nothing in `lib/` or `test/` imports them: a grep for each basename and public symbol matched only the files themselves, one another, and one comment in `monthly_movers_section.dart:242`. Then remove the `OWNERS` line `lib/helpers/near_me_service.dart discovery` (line 67); the other three are covered by a directory entry, not named.
+    - `lib/helpers/near_me_service.dart`
+    - `lib/ui/pages/explore/components/rank_movement_badge.dart`
+    - `lib/ui/pages/explore/components/top_ranks_section.dart`
+    - `lib/ui/pages/explore/discover_top_ranks_provider.dart`
+- **Needs from other teams:**
+  - **storefront, landed:** the status helper is at `lib/ui/pages/StoerViews/components/opening_status_text.dart`, not the brief's `ui/pages/profile/` path (lead's correction mid-task). `near_me_store_list.dart` imports it as `package:myagoraz/ui/pages/StoerViews/components/opening_status_text.dart` (`show openingHoursStatusText`) and calls `openingHoursStatusText(context, store.openingHours, now:)`, the `OpeningHours?` variant, since a Near me row is not a `StoreModel`. The status-line strings are the lead's, added with storefront's.
+  - **storefront (information):** Search now runs `searchProductsPage`'s `stores!inner(city)` embed and `searchStoresPage`'s `or=(id.in.(…),and(…))` live. If either shape is refused, that half shows the offline state with Try again.
+  - **platform → `lib/helpers/streams_providers.dart` (optional):** Search no longer reads `discoveryProductsStreamProvider`, and nothing else in `lib/` does. Platform may delete it. `enrichDiscoveryProducts`, `discoveryMaxPriceFor` and `kDiscoveryProductLimit` are still used (the products pager and the facets).
+  - **ranking (optional):** `RankedStoreWithMovement` carries no `opening_hours`. A ranked store missing from the 200-row `browsingStoresProvider` list has no structured hours on Near me: never claimed open, and excluded while the chip is on. Carrying `openingHours` on the ranking row would close that.
+- **Needs from the CTO:** none new. The chip appears only after migration 10 (`20260916_store_opening_hours.sql`) and once owners have saved structured hours.
+- **Files touched:**
+  - `lib/ui/pages/product discovery/search_providers.dart`
+  - `lib/ui/pages/product discovery/discovery_page.dart`
+  - `lib/ui/pages/product discovery/components/store_results.dart`
+  - `lib/ui/pages/product discovery/components/search_header.dart` (comment)
+  - `lib/ui/pages/product discovery/components/search_filter_rail.dart` (comments)
+  - `lib/ui/pages/explore/discover_providers.dart`
+  - `lib/ui/pages/near_me/near_me_controller.dart`
+  - `lib/ui/pages/near_me/near_me_data.dart`
+  - `lib/ui/pages/near_me/near_me_category_chips.dart`
+  - `lib/ui/pages/near_me/near_me_store_list.dart`
+  - `lib/ui/pages/near_me/web/near_me_desktop_rail.dart`
+  - `lib/ui/pages/near_me/web/near_me_desktop_layout.dart`
+  - `lib/ui/pages/near_me/web/near_me_desktop_map_overlay.dart`
+  - `lib/ui/pages/near_me_page.dart`
+  - `docs/engineering/teams/discovery.md`
+  - `docs/engineering/reports/discovery.md`
+  - Deleted: none (refused; listed above).
+- **Verified:** `bash tool/team_verify.sh --team discovery` on the 14 code files:
+  ```
+  ok    every file is discovery's
+  ok    14 Dart file(s) parse
+  ok    invisible characters: 14/14 files add none
+  FAIL  missing string getter `nearMeOpenNowChip`, used at lib/ui/pages/near_me/near_me_category_chips.dart:88
+  FAIL  missing string getter `nearMeOpenNowEmpty`, used at lib/ui/pages/near_me/web/near_me_desktop_rail.dart:345, lib/ui/pages/near_me_page.dart:780
+  FAIL  missing string getter `searchEndOfResults`, used at lib/ui/pages/product discovery/discovery_page.dart:963
+  FAIL  missing string getter `searchLoadMoreFailed`, used at lib/ui/pages/product discovery/discovery_page.dart:943
+  FAIL  missing string getter `searchStoresMayBeIncomplete`, used at lib/ui/pages/product discovery/discovery_page.dart:462
+  ok    strings: 83 uses checked against 1579 AppLocalizations members, 5 missing
+  ok    l10n: keys en 1590 -> 1595, ar 1634 -> 1639; Arabic characters 31222 -> 31269 (+47); parity en-only 11 -> 11, ar-only 55 -> 55
+  ok    465  total
+  FAIL
+  ```
+  This is the final run, after the helper import moved. The five FAILs are exactly the strings requested above. The l10n line is not this task's: other teams' strings landed during it, and this task did not edit `app_localizations.dart`. Also read in code:
+  - `searchProductsPage`, `searchStoresPage`, `countMatchingProductsByStore` and `getStoresByIds` all rethrow, so errors are never swallowed.
+  - `SearchPage.nextOffset` is `offset + items.length`.
+  - `StoreModel.toMap` writes `opening_hours` when set and `fromMap` parses it.
+  - `productRepositoryProvider` and `storeRepositoryProvider` are typed `Provider<ProductRepository>` and `Provider<StoreRepository>`.
+- **Not verified:**
+  - No analyze, build or render: type errors are not caught by the gate. The pagers are Riverpod-bound and were not run standalone.
+  - The helper import was re-gated after the path correction (`near_me_store_list.dart`: PASS, 0 missing strings), but not compiled.
+  - No query was run live.
+  - Not checked on a device: the auto-load footer (built only within the cache extent), the chip row at large text scale, the minute tick pausing on a hidden tab, and the Closest re-order as pages arrive.

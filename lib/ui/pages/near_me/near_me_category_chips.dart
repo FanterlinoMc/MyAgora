@@ -6,24 +6,43 @@ import '../explore/category_theme.dart' show localizedCategoryTitle;
 import '../explore/components/ranked_formatting.dart';
 import 'near_me_data.dart' show nearMeCategoryKey;
 
-/// The filter chips (spec 9b): **Nearest** first, active by default, then one
-/// chip per category the loaded shops actually list.
+/// The filter chips (spec 9b): **Nearest** first, active by default, then
+/// **Open now** when any shop has structured hours, then one chip per category
+/// the loaded shops actually list.
 ///
-/// There is deliberately no "Open now" chip, though the spec draws one.
-/// `working_hours` is the owner's free text, validated only for length, and
-/// the spec's own guardrail says nothing on this screen may say open or
-/// closed. A filter that kept every shop whose hours do not parse would be
-/// labelled "Open now" while listing shops that may be shut — a claim the
-/// data cannot support. (`discoverOpenNowFilterProvider` exists and is left
-/// unwired for the same reason.)
+/// "Open now" (feature 11, CTO-approved 2026-09-15) lifts the earlier
+/// departure from 9b recorded here and in founder decision 7 ("Near me has no
+/// Open now"). That departure stood because `working_hours` is free text; the
+/// chip reads only the structured `stores.opening_hours`
+/// (`OpeningHours.statusAt`, Cairo time). A shop without structured hours,
+/// or an instant outside the known Cairo offset window, is never claimed
+/// open: it is left out while the chip is on and listed as before when it is
+/// off. The free text is still never parsed.
 ///
-/// Selection is local to this screen — see `NearMeState.categoryFilter`.
+/// Open now is a toggle beside the category choice, not one of the exclusive
+/// category chips: the two combine. It is offered only while some loaded shop
+/// has structured hours (or while it is on, so it can be turned off), so on a
+/// database without the column it never appears as a chip that empties the
+/// list.
+///
+/// Selection is local to this screen — see `NearMeState.categoryFilter` and
+/// `NearMeState.openNow`.
 class NearMeFilterChips extends StatelessWidget {
   final List<String> categories;
 
   /// The active category, or null for Nearest.
   final String? selected;
   final ValueChanged<String?> onSelected;
+
+  /// Whether the Open now chip is drawn at all.
+  final bool showOpenNow;
+
+  /// Whether the Open now chip is on.
+  final bool openNow;
+  final ValueChanged<bool>? onOpenNowChanged;
+
+  /// Desktop only: how many shops are open now under the other filters.
+  final int? openNowCount;
 
   /// Per-category counts (desktop, "because on desktop there is room for
   /// them"), keyed like [categories], plus [nearestCount]. Null on phone.
@@ -42,6 +61,10 @@ class NearMeFilterChips extends StatelessWidget {
     required this.categories,
     required this.selected,
     required this.onSelected,
+    this.showOpenNow = false,
+    this.openNow = false,
+    this.onOpenNowChanged,
+    this.openNowCount,
     this.counts,
     this.nearestCount,
     this.wrap = false,
@@ -51,6 +74,7 @@ class NearMeFilterChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final onOpenNow = onOpenNowChanged;
 
     final chips = <Widget>[
       _Chip(
@@ -59,6 +83,14 @@ class NearMeFilterChips extends StatelessWidget {
         isSelected: selected == null,
         onTap: () => onSelected(null),
       ),
+      if (showOpenNow && onOpenNow != null)
+        _Chip(
+          label: l10n.nearMeOpenNowChip,
+          count: openNowCount,
+          isSelected: openNow,
+          toggle: true,
+          onTap: () => onOpenNow(!openNow),
+        ),
       for (final category in categories)
         _Chip(
           // Localised for display only: the selection and the comparison
@@ -98,11 +130,16 @@ class _Chip extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
 
+  /// An on/off chip (Open now): tapping it while on turns it off. The
+  /// category chips are exclusive, so tapping the selected one does nothing.
+  final bool toggle;
+
   const _Chip({
     required this.label,
     required this.count,
     required this.isSelected,
     required this.onTap,
+    this.toggle = false,
   });
 
   @override
@@ -123,7 +160,7 @@ class _Chip extends StatelessWidget {
       selected: isSelected,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: isSelected ? null : onTap,
+        onTap: isSelected && !toggle ? null : onTap,
         // The chip is drawn about 30 tall; the hit area is 44.
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 44),

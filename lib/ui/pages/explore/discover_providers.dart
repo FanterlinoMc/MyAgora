@@ -48,8 +48,6 @@ final discoverSortOptionProvider =
 final discoverServiceFilterProvider =
     StateProvider<DiscoverServiceFilter>((ref) => DiscoverServiceFilter.all);
 
-final discoverOpenNowFilterProvider = StateProvider<bool>((ref) => false);
-
 final getTopRanksByCategoryProvider =
     StreamProvider.family<List<Map<String, dynamic>>, String?>((ref, category) {
   final normalizedCategory = normalizeDiscoverCategory(category);

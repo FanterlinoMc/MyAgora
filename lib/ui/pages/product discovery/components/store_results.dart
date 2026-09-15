@@ -77,10 +77,19 @@ class StoreResultRow extends ConsumerWidget {
     final hasRating = rating > 0 && result.store.reviewCount > 0;
     final metaInk = AgoraTokens.metaInkOn(context);
 
+    // Counted at any price (feature 12). A "+" when the product scan behind
+    // the count stopped at its cap, so the number is a floor. The number is
+    // wrapped in a left-to-right isolate so the "+" stays on its right inside
+    // an Arabic sentence; the isolate characters are built from integers, not
+    // written into the source.
+    final count = localeInt(context, result.matchingProducts);
     final matches = result.matchingProducts > 0
         ? l10n.searchStoreMatches(
             result.matchingProducts,
-            localeInt(context, result.matchingProducts),
+            result.matchingProductsAtLeast
+                ? '${String.fromCharCode(0x2066)}$count+'
+                    '${String.fromCharCode(0x2069)}'
+                : count,
           )
         : l10n.searchStoreMatchedByName;
 

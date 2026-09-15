@@ -29,6 +29,11 @@ class NearMeState {
   /// The map is showing at full height in place of the list.
   final bool fullMap;
 
+  /// The "Open now" chip is on (feature 11): only stores whose structured
+  /// hours say they are open at [nearMeClockProvider]'s minute are listed.
+  /// Independent of [categoryFilter]; the two combine.
+  final bool openNow;
+
   const NearMeState({
     this.searchQuery = '',
     this.searchOpen = false,
@@ -36,6 +41,7 @@ class NearMeState {
     this.categoryFilter,
     this.mapCollapsed = false,
     this.fullMap = false,
+    this.openNow = false,
   });
 
   NearMeState copyWith({
@@ -47,6 +53,7 @@ class NearMeState {
     bool clearCategory = false,
     bool? mapCollapsed,
     bool? fullMap,
+    bool? openNow,
   }) {
     return NearMeState(
       searchQuery: searchQuery ?? this.searchQuery,
@@ -57,6 +64,7 @@ class NearMeState {
           clearCategory ? null : (categoryFilter ?? this.categoryFilter),
       mapCollapsed: mapCollapsed ?? this.mapCollapsed,
       fullMap: fullMap ?? this.fullMap,
+      openNow: openNow ?? this.openNow,
     );
   }
 }
@@ -84,9 +92,21 @@ class NearMeController extends StateNotifier<NearMeState> {
 
   void setFullMap(bool full) =>
       state = state.copyWith(fullMap: full, mapCollapsed: false);
+
+  void setOpenNow(bool on) => state = state.copyWith(openNow: on);
 }
 
 final nearMeProvider =
     StateNotifierProvider<NearMeController, NearMeState>((ref) {
   return NearMeController();
 });
+
+/// The minute Near me judges "open" and "closed" at (feature 11).
+///
+/// One clock for the whole screen, so the "Open now" chip's result and every
+/// row's "Open · closes …" line always agree. `NearMePage` writes it at each
+/// minute boundary while its tab is visible, stops while the shell pauses the
+/// tab (`TickerMode`), and catches up at once when the tab returns. Only the
+/// row status lines watch it; the page rebuilds on a tick only when the chip
+/// is on and the set of open stores actually changed.
+final nearMeClockProvider = StateProvider<DateTime>((ref) => DateTime.now());

@@ -198,8 +198,8 @@ class NearMeFloatingCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 2),
-          Text(
-            nearMeHoursLine(l10n, store),
+          NearMeHoursText(
+            store: store,
             style: AgoraTokens.localized(context, metaStyle)
                 .copyWith(color: AgoraTokens.metaInkOn(context)),
           ),

@@ -35,6 +35,12 @@ class NearMeDesktopRail extends StatelessWidget {
   final List<String> categories;
   final String? activeCategory;
   final ValueChanged<String?> onSelectCategory;
+
+  /// The Open now chip (feature 11): drawn, on, its handler, and its count.
+  final bool showOpenNow;
+  final bool openNow;
+  final ValueChanged<bool> onOpenNowChanged;
+  final int openNowCount;
   final String? selectedStoreId;
   final bool hasLocationSignal;
   final bool isLocating;
@@ -55,6 +61,10 @@ class NearMeDesktopRail extends StatelessWidget {
     required this.categories,
     required this.activeCategory,
     required this.onSelectCategory,
+    required this.showOpenNow,
+    required this.openNow,
+    required this.onOpenNowChanged,
+    required this.openNowCount,
     required this.selectedStoreId,
     required this.hasLocationSignal,
     required this.isLocating,
@@ -161,12 +171,16 @@ class NearMeDesktopRail extends StatelessWidget {
                   area: area,
                   onAreaTap: onAreaTap,
                 ),
-                if (categories.isNotEmpty) ...<Widget>[
+                if (categories.isNotEmpty || showOpenNow) ...<Widget>[
                   const SizedBox(height: 7),
                   NearMeFilterChips(
                     categories: categories,
                     selected: activeCategory,
                     onSelected: onSelectCategory,
+                    showOpenNow: showOpenNow,
+                    openNow: openNow,
+                    onOpenNowChanged: onOpenNowChanged,
+                    openNowCount: settling ? null : openNowCount,
                     counts: settling ? null : counts,
                     nearestCount: settling ? null : searchedStores.length,
                     wrap: true,
@@ -210,6 +224,7 @@ class NearMeDesktopRail extends StatelessWidget {
               child: _RailStatus(
                 storesAsync: storesAsync,
                 searching: searchController.text.trim().isNotEmpty,
+                openNow: openNow,
                 onRetry: onRetry,
               ),
             ),
@@ -296,11 +311,16 @@ class _RailSub extends StatelessWidget {
 class _RailStatus extends StatelessWidget {
   final AsyncValue<List<NearMeStore>> storesAsync;
   final bool searching;
+
+  /// The Open now chip is on, so an empty list means "none open now", not
+  /// "no stores".
+  final bool openNow;
   final VoidCallback onRetry;
 
   const _RailStatus({
     required this.storesAsync,
     required this.searching,
+    required this.openNow,
     required this.onRetry,
   });
 
@@ -321,7 +341,9 @@ class _RailStatus extends StatelessWidget {
               : Text(
                   searching
                       ? l10n.nearMeV2NoNameMatch
-                      : l10n.rankedBoardEmptyBody,
+                      : openNow
+                          ? l10n.nearMeOpenNowEmpty
+                          : l10n.rankedBoardEmptyBody,
                   textAlign: TextAlign.center,
                   style: AgoraTokens.localized(context, AgoraTokens.body135)
                       .copyWith(color: AgoraTokens.metaInkOn(context)),
@@ -481,8 +503,8 @@ class _RailCard extends StatelessWidget {
                         ),
                       ],
                       const SizedBox(height: 2),
-                      Text(
-                        nearMeHoursLine(l10n, store),
+                      NearMeHoursText(
+                        store: store,
                         style: AgoraTokens.localized(context, metaStyle)
                             .copyWith(color: AgoraTokens.metaInkOn(context)),
                       ),

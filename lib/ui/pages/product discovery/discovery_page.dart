@@ -11,8 +11,10 @@
 //   sort chip and the filter button · a two-column grid of product cards.
 // DESKTOP: 3b's header, persistent filter rail and 4-up grid, under the same
 //   rules — same sort set and default, same card content at 186.
-// HONESTY: the count is the length of the list on screen ("200+" when the
-//   query hit its ceiling). A discount badge appears only when the product
+// HONESTY: the count is the length of the list on screen ("30+" while the
+//   server has another page; pages load as the shopper nears the end, with a
+//   loading row, a retry on a failed page, and an end line). The Stores half
+//   says when its list may be incomplete. A discount badge appears only when the product
 //   record carries a higher original price. "Closest" is offered only with a
 //   location signal. The Products | Stores split is kept from 1c (9a is
 //   silent on it), without ornament.
@@ -64,10 +66,15 @@ class DiscoveryPage extends ConsumerStatefulWidget {
 /// read once in `build`.
 class _SearchView {
   final SearchSegment segment;
+
+  /// The Products half in the chip's order, or null until page 1 loaded.
   final List<Map<String, dynamic>>? products;
+
+  /// The Stores half, or null until page 1 loaded.
   final List<SearchStoreResult>? stores;
-  final bool failed;
-  final bool productsAtLimit;
+
+  final SearchResultsState<Map<String, dynamic>> productPages;
+  final SearchResultsState<SearchStoreResult> storePages;
   final bool filtersSet;
   final String query;
 
@@ -75,13 +82,23 @@ class _SearchView {
     required this.segment,
     required this.products,
     required this.stores,
-    required this.failed,
-    required this.productsAtLimit,
+    required this.productPages,
+    required this.storePages,
     required this.filtersSet,
     required this.query,
   });
 
-  bool get loading => !failed && (products == null || stores == null);
+  /// The paging state of the half on screen.
+  SearchResultsState<Object?> get pages =>
+      segment == SearchSegment.products ? productPages : storePages;
+
+  /// Page 1 of the half on screen failed. The halves load independently, so
+  /// a failure in the hidden half does not blank the one being read.
+  bool get failed => pages.firstError != null;
+
+  bool get loading =>
+      !failed &&
+      (segment == SearchSegment.products ? products == null : stores == null);
 
   int? get _visibleCount => segment == SearchSegment.products
       ? products?.length
@@ -95,8 +112,8 @@ class _SearchView {
     return (count ?? 0) > 0 ? count : null;
   }
 
-  bool get metaCountAtLimit =>
-      segment == SearchSegment.products && productsAtLimit;
+  /// "{n}+" while the server has another page of the half on screen.
+  bool get metaCountAtLimit => pages.hasMore;
 
   /// The sort orders products; it has nothing to say about the Stores half.
   bool get showSort =>
@@ -118,10 +135,9 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
       // state — so re-entering search shows what was last searched for.
       _searchController.text = ref.read(discoverySearchQueryProvider);
       // 9a's default order is Cheapest first. The chip's own state already
-      // defaults to it; the repository's sort token is a global that defaults
-      // to `newest`, so it is brought into line once the page exists. The
-      // grid is ordered correctly before this lands — see
-      // `searchProductResultsProvider`.
+      // defaults to it, and the pages take their sort from the chip
+      // (`searchProductPagesProvider`); the global sort token defaults to
+      // `newest`, so it is brought into line for any other reader of it.
       setSearchOrder(ref, ref.read(searchOrderProvider));
       setState(() {});
     });
@@ -154,9 +170,15 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
     setState(() {});
   }
 
+  /// Page 1 again, for whichever half failed. A half that loaded is left as
+  /// it is.
   void _retry() {
-    ref.invalidate(getStores);
-    ref.invalidate(discoveryProductsStreamProvider);
+    if (ref.read(searchProductPagesProvider).firstError != null) {
+      ref.read(searchProductPagesProvider.notifier).retry();
+    }
+    if (ref.read(searchStorePagesProvider).firstError != null) {
+      ref.read(searchStorePagesProvider.notifier).retry();
+    }
   }
 
   @override
@@ -171,15 +193,15 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
       }
     });
 
-    final productsAsync = ref.watch(searchProductResultsProvider);
-    final storesAsync = ref.watch(searchStoreResultsProvider);
+    final productPages = ref.watch(searchProductPagesProvider);
+    final storePages = ref.watch(searchStorePagesProvider);
 
     final view = _SearchView(
       segment: ref.watch(searchSegmentProvider),
-      products: productsAsync.valueOrNull,
-      stores: storesAsync.valueOrNull,
-      failed: storesAsync.hasError || productsAsync.hasError,
-      productsAtLimit: ref.watch(searchProductsTruncatedProvider),
+      products: ref.watch(searchProductResultsProvider),
+      stores: storePages.loaded,
+      productPages: productPages,
+      storePages: storePages,
       filtersSet: ref.watch(searchFiltersSetProvider),
       query: ref.watch(discoverySearchQueryProvider).trim(),
     );
@@ -379,8 +401,11 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
       ];
     }
 
-    final productList = view.products!;
-    final storeList = view.stores!;
+    // The two halves page independently, so the other half may still be
+    // loading or may have failed: null. Only a loaded half is ever offered as
+    // the way on, or quoted as having matched nothing.
+    final otherProducts = view.products;
+    final otherStores = view.stores;
     final nothingTitle = view.query.isEmpty
         ? l10n.searchNothingTitle
         : l10n.searchGridNothingMatched(view.query);
@@ -390,20 +415,25 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
             onTap: () => clearSearchFilters(ref),
           )
         : null;
+    final footerInset = web ? 0.0 : AgoraTokens.mobilePageInset;
+    final footerBottom = AgoraTokens.s26 + bottomInset;
 
     if (view.segment == SearchSegment.stores) {
+      final storeList = view.stores!;
       if (storeList.isEmpty) {
-        final nothingAtAll = productList.isEmpty;
+        final productsMatch =
+            otherProducts != null && otherProducts.isNotEmpty;
+        final nothingAtAll = otherProducts != null && otherProducts.isEmpty;
         return <Widget>[
           _message(
             context,
             title: nothingAtAll ? nothingTitle : l10n.searchNoStoresTitle,
             body: nothingAtAll
                 ? l10n.searchGridNothingBody
-                : l10n.searchNoStoresBody,
+                : (productsMatch ? l10n.searchNoStoresBody : null),
             actions: <Widget>[
               if (clearFilters != null) clearFilters,
-              if (!nothingAtAll)
+              if (productsMatch)
                 _TextAction(
                   label: l10n.searchSegmentProducts,
                   onTap: () => ref.read(searchSegmentProvider.notifier).state =
@@ -415,6 +445,27 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
       }
 
       return <Widget>[
+        // Too many selling stores to name in one request, or a product scan
+        // that stopped at its cap: say the list may be missing some.
+        if (view.storePages.partial)
+          SliverToBoxAdapter(
+            child: _measure(
+              web: web,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AgoraTokens.mobilePageInset,
+                  AgoraTokens.s10,
+                  AgoraTokens.mobilePageInset,
+                  AgoraTokens.s10,
+                ),
+                child: Text(
+                  l10n.searchStoresMayBeIncomplete,
+                  style: AgoraTokens.localized(context, _messageBodyStyle)
+                      .copyWith(color: AgoraTokens.supportInkOn(context)),
+                ),
+              ),
+            ),
+          ),
         SliverList(
           delegate: SliverChildBuilderDelegate(
             (context, index) {
@@ -442,12 +493,17 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
             childCount: storeList.length * 2,
           ),
         ),
-        SliverToBoxAdapter(
-          child: SizedBox(height: AgoraTokens.s26 + bottomInset),
+        _PagingFooter(
+          pages: view.storePages,
+          onLoadMore: () =>
+              ref.read(searchStorePagesProvider.notifier).loadMore(),
+          horizontal: footerInset,
+          bottom: footerBottom,
         ),
       ];
     }
 
+    final productList = view.products!;
     if (productList.isEmpty) {
       // 9a: "Nothing matched “{query}”" — plus "Clear filters" when a filter
       // is what emptied it. The Stores half is offered when it has something.
@@ -458,7 +514,7 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
           body: l10n.searchGridNothingBody,
           actions: <Widget>[
             if (clearFilters != null) clearFilters,
-            if (storeList.isNotEmpty)
+            if (otherStores != null && otherStores.isNotEmpty)
               _TextAction(
                 label: l10n.searchSegmentStores,
                 onTap: () => ref.read(searchSegmentProvider.notifier).state =
@@ -475,7 +531,15 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
         columns: columns,
         rowGap: rowGap,
         columnGap: columnGap,
-        padding: gridPadding,
+        // The footer below carries the bottom space.
+        padding: web
+            ? EdgeInsets.zero
+            : const EdgeInsetsDirectional.fromSTEB(
+                AgoraTokens.mobilePageInset,
+                AgoraTokens.s18 - _metaHitSlack,
+                AgoraTokens.mobilePageInset,
+                0,
+              ),
         itemBuilder: (context, index) {
           final data = productList[index];
           return SearchResultCard(
@@ -484,6 +548,13 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
             onTap: () => openSearchProduct(context, ref, data),
           );
         },
+      ),
+      _PagingFooter(
+        pages: view.productPages,
+        onLoadMore: () =>
+            ref.read(searchProductPagesProvider.notifier).loadMore(),
+        horizontal: footerInset,
+        bottom: footerBottom,
       ),
     ];
   }
@@ -760,6 +831,151 @@ class _TextAction extends StatelessWidget {
         ),
       ),
       child: Text(label, style: AgoraTokens.localized(context, _style)),
+    );
+  }
+}
+
+/// The row under the last result (feature 8): a spinner while the next page
+/// loads, a sentence and "Try again" when that page failed, or a quiet end
+/// line once more than one page was shown and the server has no more. It also
+/// carries the list's bottom space.
+///
+/// A one-child `SliverList`, never a `SliverToBoxAdapter`: a list builds its
+/// child only when it comes within the scroll view's cache extent of the
+/// viewport, so the next page is requested as the shopper nears the end of
+/// the list, not the moment the page opens. The end line waits for a second
+/// page on purpose: under a short single page it would say nothing the
+/// shopper cannot see.
+class _PagingFooter extends StatelessWidget {
+  final SearchResultsState<Object?> pages;
+  final VoidCallback onLoadMore;
+  final double horizontal;
+  final double bottom;
+
+  const _PagingFooter({
+    required this.pages,
+    required this.onLoadMore,
+    required this.horizontal,
+    required this.bottom,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SliverList(
+      delegate: SliverChildBuilderDelegate(
+        (context, _) => _PagingFooterRow(
+          pages: pages,
+          onLoadMore: onLoadMore,
+          horizontal: horizontal,
+          bottom: bottom,
+        ),
+        childCount: 1,
+      ),
+    );
+  }
+}
+
+class _PagingFooterRow extends StatefulWidget {
+  final SearchResultsState<Object?> pages;
+  final VoidCallback onLoadMore;
+  final double horizontal;
+  final double bottom;
+
+  const _PagingFooterRow({
+    required this.pages,
+    required this.onLoadMore,
+    required this.horizontal,
+    required this.bottom,
+  });
+
+  @override
+  State<_PagingFooterRow> createState() => _PagingFooterRowState();
+}
+
+class _PagingFooterRowState extends State<_PagingFooterRow> {
+  static const TextStyle _style =
+      TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400, height: 1.5);
+
+  @override
+  void initState() {
+    super.initState();
+    _maybeLoadMore();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PagingFooterRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _maybeLoadMore();
+  }
+
+  /// Asks for the next page while this row is built and nothing is in
+  /// flight. Never after a failed page: that waits for "Try again", so a
+  /// failing request is not repeated on every rebuild. The pager ignores a
+  /// request while one is already running.
+  void _maybeLoadMore() {
+    final pages = widget.pages;
+    if (!pages.hasMore ||
+        pages.loadingFirst ||
+        pages.loadingMore ||
+        pages.moreError != null) {
+      return;
+    }
+    // After this frame: the request changes provider state, which may not
+    // happen while the tree is building.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onLoadMore();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final pages = widget.pages;
+    final style = AgoraTokens.localized(context, _style)
+        .copyWith(color: AgoraTokens.supportInkOn(context));
+
+    final Widget? child;
+    if (pages.moreError != null) {
+      child = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            l10n.searchLoadMoreFailed,
+            textAlign: TextAlign.center,
+            style: style,
+          ),
+          const SizedBox(height: 4),
+          _TextAction(label: l10n.searchGridTryAgain, onTap: widget.onLoadMore),
+        ],
+      );
+    } else if (pages.hasMore) {
+      child = SizedBox(
+        width: 24,
+        height: 24,
+        child: CircularProgressIndicator(
+          strokeWidth: 2.5,
+          color: AgoraTokens.accentOn(context),
+          semanticsLabel: l10n.loading,
+        ),
+      );
+    } else if (pages.pagedPastFirst) {
+      child = Text(
+        l10n.searchEndOfResults,
+        textAlign: TextAlign.center,
+        style: style,
+      );
+    } else {
+      child = null;
+    }
+
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        widget.horizontal,
+        child == null ? 0 : AgoraTokens.s18,
+        widget.horizontal,
+        widget.bottom,
+      ),
+      child: child == null ? const SizedBox.shrink() : Center(child: child),
     );
   }
 }

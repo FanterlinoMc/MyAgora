@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../Models/opening_hours.dart';
 import '../../../Models/store.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/search_text.dart';
@@ -43,6 +44,12 @@ class NearMeStore {
   /// the distance rather than printing a placeholder.
   final double? distanceKm;
 
+  /// The store's own `stores` row, from `browsingStoresProvider`, or null
+  /// when that list did not include it (it is capped at 200 rows). The
+  /// ranking rows carry no `opening_hours`, so a ranked store borrows its
+  /// hours from here, matched by id.
+  final StoreModel? source;
+
   const NearMeStore({
     required this.id,
     required this.profileId,
@@ -55,7 +62,13 @@ class NearMeStore {
     required this.latitude,
     required this.longitude,
     required this.distanceKm,
+    this.source,
   });
+
+  /// Structured weekly hours (feature 11), or null: no row, a database
+  /// without the column, or hours never set. Null never claims open or
+  /// closed.
+  OpeningHours? get openingHours => source?.openingHours;
 
   /// True when this store can be put on the map at all. (0, 0) is the value
   /// the column carries when nobody set it, not a location in the Gulf of
@@ -71,7 +84,8 @@ class NearMeStore {
   ///
   /// Verbatim, deliberately. `working_hours` is free text validated only for
   /// length, so nothing here may parse it into an opening state. Only
-  /// emptiness is judged; the non-empty string is returned untouched.
+  /// emptiness is judged; the non-empty string is returned untouched. An
+  /// opening state comes only from the structured [openingHours] (feature 11).
   String? get hoursLabel =>
       workingHours.trim().isEmpty ? null : workingHours;
 
@@ -115,8 +129,13 @@ double? _distanceKm(
   return calculateDistanceKm(storeLat, storeLng, customerLat, customerLng);
 }
 
-NearMeStore _fromRanked(RankedStoreWithMovement store, DeliveryFeeNotifier d) {
+NearMeStore _fromRanked(
+  RankedStoreWithMovement store,
+  DeliveryFeeNotifier d,
+  StoreModel? source,
+) {
   return NearMeStore(
+    source: source,
     id: store.id,
     profileId: store.profileId,
     name: store.name,
@@ -133,6 +152,7 @@ NearMeStore _fromRanked(RankedStoreWithMovement store, DeliveryFeeNotifier d) {
 
 NearMeStore _fromStore(StoreModel store, DeliveryFeeNotifier d) {
   return NearMeStore(
+    source: store,
     id: store.id,
     profileId: store.ownerId,
     name: store.businessName,
@@ -200,14 +220,23 @@ final nearMeStoresProvider =
     return const AsyncValue<List<NearMeStore>>.loading();
   }
 
+  // The browsing rows first, by id: a ranked store takes its `stores` row
+  // (and so its structured opening hours) from here. `_browsingRow` is
+  // `StoreModel.toMap`, which keeps `opening_hours` when the store has them.
+  final models = <String, StoreModel>{};
+  for (final map in browsing ?? const <Map<String, dynamic>>[]) {
+    final store = StoreModel.fromMap(map);
+    if (store.id.isEmpty) continue;
+    models.putIfAbsent(store.id, () => store);
+  }
+
   final byId = <String, NearMeStore>{};
   for (final store in ranked ?? const <RankedStoreWithMovement>[]) {
     if (store.id.isEmpty) continue;
-    byId[store.id] = _fromRanked(store, delivery);
+    byId[store.id] = _fromRanked(store, delivery, models[store.id]);
   }
-  for (final map in browsing ?? const <Map<String, dynamic>>[]) {
-    final store = StoreModel.fromMap(map);
-    if (store.id.isEmpty || byId.containsKey(store.id)) continue;
+  for (final store in models.values) {
+    if (byId.containsKey(store.id)) continue;
     byId[store.id] = _fromStore(store, delivery);
   }
 
@@ -215,6 +244,40 @@ final nearMeStoresProvider =
     sortNearMeByDistance(byId.values.toList()),
   );
 });
+
+// ── Open now (feature 11) ───────────────────────────────────────────────────
+
+/// True only when the store's structured hours say it is open at [now]
+/// (Cairo time). False for a store without structured hours, and for an
+/// instant outside the known Cairo offset window: those are never claimed
+/// open.
+bool nearMeIsOpenAt(NearMeStore store, DateTime now) =>
+    store.openingHours?.statusAt(now)?.isOpen == true;
+
+/// [stores] as they are when [openNow] is off; otherwise only the stores
+/// [nearMeIsOpenAt] says are open.
+List<NearMeStore> filterNearMeOpenNow(
+  List<NearMeStore> stores, {
+  required bool openNow,
+  required DateTime now,
+}) {
+  if (!openNow) return stores;
+  return stores
+      .where((store) => nearMeIsOpenAt(store, now))
+      .toList(growable: false);
+}
+
+/// The ids of the stores open at [now], for telling whether a minute tick
+/// changed what the Open now chip lists.
+Set<String> nearMeOpenIds(List<NearMeStore> stores, DateTime now) => <String>{
+      for (final store in stores)
+        if (nearMeIsOpenAt(store, now)) store.id,
+    };
+
+/// True when any store has structured hours, so the Open now chip can say
+/// something. On a database without the column this is always false.
+bool nearMeAnyStructuredHours(List<NearMeStore> stores) =>
+    stores.any((store) => store.openingHours != null);
 
 /// The stores whose name contains [query] (spec 9b: the header search looks
 /// for a shop by name within the nearby list, not the whole catalogue).

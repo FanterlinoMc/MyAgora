@@ -2,12 +2,46 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../Widgets/design_tokens.dart';
 import '../../../l10n/app_localizations.dart';
 import '../explore/components/storefront.dart';
+// Storefront's helper (feature 11): "Open · closes …" / "Closed · opens …",
+// or null when there are no structured hours or the Cairo offset is unknown.
+import 'package:myagoraz/ui/pages/StoerViews/components/opening_status_text.dart'
+    show openingHoursStatusText;
+import 'near_me_controller.dart' show nearMeClockProvider;
 import 'near_me_data.dart';
+
+/// A shop's hours line: its opening status at [nearMeClockProvider]'s minute
+/// when it has structured hours ("Open · closes 23:00"), otherwise the
+/// owner's `working_hours` as written, exactly as before (feature 11).
+///
+/// The only Near me widget that watches the clock, so a minute tick rebuilds
+/// these lines and nothing else. Shared by the phone row, the desktop rail
+/// card and the desktop floating card.
+class NearMeHoursText extends ConsumerWidget {
+  final NearMeStore store;
+  final TextStyle style;
+
+  const NearMeHoursText({super.key, required this.store, required this.style});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final now = ref.watch(nearMeClockProvider);
+    // `openingHours` comes from the store's own row (`NearMeStore.source`);
+    // null claims nothing, and the free text below is shown instead.
+    final status =
+        openingHoursStatusText(context, store.openingHours, now: now);
+
+    // Never truncated: the owner's words are shown whole, so "10–9, closed
+    // Fridays" cannot lose its second half.
+    return Text(status ?? nearMeHoursLine(l10n, store), style: style);
+  }
+}
 
 /// The located list (spec 9b): shops by distance, each with the owner's hours
 /// verbatim, its distance, and a "Go" hand-off to the device's maps app.
@@ -196,10 +230,8 @@ class NearMeShopRow extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(height: 2),
-                    // Never truncated: the owner's words are shown whole, so
-                    // "10–9, closed Fridays" cannot lose its second half.
-                    Text(
-                      nearMeHoursLine(l10n, store),
+                    NearMeHoursText(
+                      store: store,
                       style: AgoraTokens.localized(context, _meta)
                           .copyWith(color: AgoraTokens.metaInkOn(context)),
                     ),

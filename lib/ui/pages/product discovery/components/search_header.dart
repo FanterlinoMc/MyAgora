@@ -140,9 +140,10 @@ double searchSegmentsTrayHeight(BuildContext context) {
 
 /// A result count in Western digits, or null while it is unknown.
 ///
-/// [atLimit] appends a "+": a query that stopped at `kDiscoveryProductLimit`
-/// has not counted everything. The number is still the exact length of the
-/// list on screen — the "+" says there are more than it — never an estimate.
+/// [atLimit] appends a "+": the server has another page after the rows loaded
+/// (feature 8's paging), so the list has not counted everything. The number
+/// is still the exact length of the list on screen — the "+" says there are
+/// more than it — never an estimate.
 String? searchCountLabel(int? count, {bool atLimit = false}) {
   if (count == null) return null;
   return atLimit ? '${latinInt(count)}+' : latinInt(count);
