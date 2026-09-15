@@ -19,7 +19,12 @@ import '../../../helpers/localization_helper.dart';
 import '../../../helpers/mobile_network_helper.dart';
 import '../../../helpers/remote_image_decode.dart';
 import '../../../helpers/router.dart';
+import '../../../helpers/text_normalizer.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../../providers/feed_providers.dart';
+import '../../../providers/language_provider.dart';
 import '../../../providers/post_likes_provider.dart';
+import '../../../providers/shoppingfeed_pro.dart';
 import '../../../providers/video_optimization_providers.dart'
     as video_providers;
 import '../../../services/cdn_integration_service.dart';
@@ -303,6 +308,13 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
     final onSurface = theme.colorScheme.onSurface;
     final meta = _metaLine();
 
+    // Feature 13: the owner of the post's store gets the post menu where
+    // everyone else gets the follow button.
+    final ownedStoreId = ref.watch(ownedStoreIdProvider);
+    final isOwnPost = ownedStoreId != null &&
+        ownedStoreId.isNotEmpty &&
+        ownedStoreId == widget.post.storeId;
+
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
         AgoraTokens.mobilePageInset,
@@ -358,10 +370,13 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
                 ),
               ),
               const SizedBox(width: AgoraTokens.s10),
-              FollowStoreButton(
-                storeId: widget.post.storeId,
-                compact: compactFollow,
-              ),
+              if (isOwnPost)
+                _PostOwnerMenu(post: widget.post)
+              else
+                FollowStoreButton(
+                  storeId: widget.post.storeId,
+                  compact: compactFollow,
+                ),
             ],
           );
         },
@@ -685,6 +700,371 @@ class _EnhancedFeedPostState extends ConsumerState<EnhancedFeedPost>
           ),
         ],
       ),
+    );
+  }
+}
+
+// ── Owner's post menu (feature 13) ───────────────────────────────────────────
+
+enum _OwnerPostAction { editCaption, delete }
+
+/// The strings and type the owner's menu and its two dialogs use, resolved in
+/// the menu's build so no menu or dialog builder reads the language itself.
+class _OwnerMenuCopy {
+  final String moreOptions;
+  final String editCaption;
+  final String delete;
+  final String deleteTitle;
+  final String deleteBody;
+  final String cancel;
+  final String save;
+  final String deleted;
+  final String deleteFailed;
+  final String captionSaved;
+  final String captionSaveFailed;
+  final String captionTooShort;
+  final TextStyle titleStyle;
+  final TextStyle bodyStyle;
+  final TextStyle labelStyle;
+
+  const _OwnerMenuCopy({
+    required this.moreOptions,
+    required this.editCaption,
+    required this.delete,
+    required this.deleteTitle,
+    required this.deleteBody,
+    required this.cancel,
+    required this.save,
+    required this.deleted,
+    required this.deleteFailed,
+    required this.captionSaved,
+    required this.captionSaveFailed,
+    required this.captionTooShort,
+    required this.titleStyle,
+    required this.bodyStyle,
+    required this.labelStyle,
+  });
+}
+
+/// The three-dot menu on a post published by the signed-in user's store:
+/// Edit caption and Delete.
+///
+/// It takes the follow button's slot (following your own store means
+/// nothing), at 40 wide, no wider than the compact follow button's budget, so
+/// the fit arithmetic in `_buildHeader` holds. Every place an
+/// [EnhancedFeedPost] is drawn shows it: the phone feed, the desktop feed and
+/// the storefront's post lists. There is no post detail page to carry it: no
+/// `/post/:id` route exists (see `sharePost`).
+class _PostOwnerMenu extends ConsumerStatefulWidget {
+  final ShoppingFeedModel post;
+
+  const _PostOwnerMenu({required this.post});
+
+  @override
+  ConsumerState<_PostOwnerMenu> createState() => _PostOwnerMenuState();
+}
+
+class _PostOwnerMenuState extends ConsumerState<_PostOwnerMenu> {
+  static const double _slot = 40;
+
+  /// A delete is in flight: the slot shows progress instead of the menu, so
+  /// the same post cannot be deleted twice.
+  bool _deleting = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations(ref.watch(currentLanguageProvider));
+    final theme = Theme.of(context);
+    final copy = _OwnerMenuCopy(
+      moreOptions: l10n.moreOptions,
+      editCaption: l10n.postEditCaption,
+      delete: l10n.delete,
+      deleteTitle: l10n.deletePost,
+      deleteBody: l10n.postDeleteConfirmBody,
+      cancel: l10n.cancel,
+      save: l10n.save,
+      deleted: l10n.postDeleted,
+      deleteFailed: l10n.postDeleteFailed,
+      captionSaved: l10n.postCaptionSaved,
+      captionSaveFailed: l10n.postCaptionSaveFailed,
+      captionTooShort: l10n.pleaseEnterDescription,
+      titleStyle: ref.localizedStyle(AgoraTokens.title15),
+      bodyStyle: ref.localizedStyle(AgoraTokens.body135),
+      labelStyle: ref.localizedStyle(AgoraTokens.label125),
+    );
+
+    if (_deleting) {
+      return const SizedBox(
+        width: _slot,
+        height: _slot,
+        child: Center(
+          child: SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      );
+    }
+
+    final onSurface = theme.colorScheme.onSurface;
+    final itemStyle = copy.labelStyle.copyWith(color: onSurface);
+    final dangerStyle = copy.labelStyle.copyWith(color: theme.colorScheme.error);
+
+    return SizedBox(
+      width: _slot,
+      height: _slot,
+      child: PopupMenuButton<_OwnerPostAction>(
+        tooltip: copy.moreOptions,
+        padding: EdgeInsets.zero,
+        icon: Icon(
+          Icons.more_horiz_rounded,
+          size: AgoraTokens.icon22,
+          color: onSurface.withOpacity(0.72),
+        ),
+        onSelected: (_OwnerPostAction action) {
+          switch (action) {
+            case _OwnerPostAction.editCaption:
+              _editCaption(copy);
+            case _OwnerPostAction.delete:
+              _confirmDelete(copy);
+          }
+        },
+        itemBuilder: (_) => <PopupMenuEntry<_OwnerPostAction>>[
+          PopupMenuItem<_OwnerPostAction>(
+            value: _OwnerPostAction.editCaption,
+            child: _OwnerMenuRow(
+              icon: Icons.edit_outlined,
+              label: copy.editCaption,
+              style: itemStyle,
+            ),
+          ),
+          PopupMenuItem<_OwnerPostAction>(
+            value: _OwnerPostAction.delete,
+            child: _OwnerMenuRow(
+              icon: Icons.delete_outline_rounded,
+              label: copy.delete,
+              style: dangerStyle,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete(_OwnerMenuCopy copy) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        final theme = Theme.of(dialogContext);
+        return AlertDialog(
+          title: Text(
+            copy.deleteTitle,
+            style: copy.titleStyle.copyWith(color: theme.colorScheme.onSurface),
+          ),
+          content: Text(
+            copy.deleteBody,
+            style: copy.bodyStyle.copyWith(
+              color: theme.colorScheme.onSurface.withOpacity(0.72),
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(copy.cancel, style: copy.labelStyle),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(
+                copy.delete,
+                style: copy.labelStyle.copyWith(color: theme.colorScheme.error),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !mounted) return;
+
+    // Captured before the await: on success this card leaves the list, and
+    // its context with it, before the result is known.
+    final messenger = ScaffoldMessenger.of(context);
+    final actions = ref.read(postOwnerActionsProvider);
+    setState(() => _deleting = true);
+    final deleted = await actions.deletePost(widget.post);
+    if (mounted) setState(() => _deleting = false);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(deleted ? copy.deleted : copy.deleteFailed),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _editCaption(_OwnerMenuCopy copy) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final saved = await showDialog<bool>(
+      context: context,
+      // Only Cancel or a finished save closes it, so a save in flight is
+      // never orphaned by a stray tap outside.
+      barrierDismissible: false,
+      builder: (_) => _CaptionEditDialog(post: widget.post, copy: copy),
+    );
+    if (saved == true) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(copy.captionSaved),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+}
+
+class _OwnerMenuRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final TextStyle style;
+
+  const _OwnerMenuRow({
+    required this.icon,
+    required this.label,
+    required this.style,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Icon(icon, size: AgoraTokens.icon19, color: style.color),
+        const SizedBox(width: AgoraTokens.s10),
+        Flexible(child: Text(label, style: style)),
+      ],
+    );
+  }
+}
+
+/// The caption editor: the current caption, the composer's rule, Save.
+///
+/// A failed save keeps the dialog open with the typed text and says so; it
+/// closes only on success (or Cancel). Nothing but the caption is written.
+class _CaptionEditDialog extends ConsumerStatefulWidget {
+  final ShoppingFeedModel post;
+  final _OwnerMenuCopy copy;
+
+  const _CaptionEditDialog({required this.post, required this.copy});
+
+  @override
+  ConsumerState<_CaptionEditDialog> createState() => _CaptionEditDialogState();
+}
+
+class _CaptionEditDialogState extends ConsumerState<_CaptionEditDialog> {
+  /// The composer's caption rule: at least this many characters once trimmed
+  /// (`ValidatorProvider._minLength`, applied by `validateDescription`, which
+  /// `AddPost` calls). The composer sets no maximum, so neither does this.
+  /// Repeated rather than calling that validator: its `description` state is
+  /// shared with the product forms, and a dialog over the feed must not
+  /// change what those forms show.
+  static const int _minCaptionLength = 4;
+
+  late final TextEditingController _caption =
+      TextEditingController(text: widget.post.content);
+  bool _saving = false;
+  bool _submitted = false;
+  String? _failure;
+
+  bool get _valid => _caption.text.trim().length >= _minCaptionLength;
+
+  @override
+  void dispose() {
+    _caption.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    setState(() {
+      _submitted = true;
+      _failure = null;
+    });
+    if (!_valid) return;
+
+    final text = _caption.text;
+    if (TextNormalizer.normalizeForStorage(text) == widget.post.content) {
+      // Nothing changed: no write, and no "saved" for a save that did not
+      // happen.
+      Navigator.of(context).pop(false);
+      return;
+    }
+
+    setState(() => _saving = true);
+    final saved = await ref
+        .read(postOwnerActionsProvider)
+        .updateCaption(widget.post, text);
+    if (!mounted) return;
+    if (saved == null) {
+      setState(() {
+        _saving = false;
+        _failure = widget.copy.captionSaveFailed;
+      });
+      return;
+    }
+    Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final copy = widget.copy;
+    final error = (_submitted && !_valid) ? copy.captionTooShort : _failure;
+
+    return AlertDialog(
+      title: Text(
+        copy.editCaption,
+        style: copy.titleStyle.copyWith(color: theme.colorScheme.onSurface),
+      ),
+      content: SizedBox(
+        width: 420,
+        child: TextField(
+          controller: _caption,
+          autofocus: true,
+          enabled: !_saving,
+          minLines: 3,
+          maxLines: 6,
+          keyboardType: TextInputType.multiline,
+          style: copy.bodyStyle.copyWith(color: theme.colorScheme.onSurface),
+          decoration: InputDecoration(
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AgoraTokens.r13),
+            ),
+            errorText: error,
+            errorMaxLines: 3,
+          ),
+          onChanged: (_) => setState(() => _failure = null),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+          child: Text(copy.cancel, style: copy.labelStyle),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          style: FilledButton.styleFrom(
+            backgroundColor: AgoraTokens.accent,
+            // Navy on accent, never white.
+            foregroundColor: AgoraTokens.onAccent,
+          ),
+          child: _saving
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(copy.save, style: copy.labelStyle),
+        ),
+      ],
     );
   }
 }

@@ -139,3 +139,92 @@ Append-only. One entry per task, newest entry at the bottom.
   - Package source: riverpod 2.6.1, where `AsyncNotifierProvider.autoDispose.family` is `call<NotifierT extends AutoDisposeFamilyAsyncNotifier<T, Arg>, T, Arg>`. postgrest 2.6.0, where `order` appends a second column to the same `order` param and `or` wraps the filter in `(...)` and goes through `Uri.replace(queryParameters:)`. A standalone `dart run` probe in a temp dir (no Flutter, nothing in the repo) of `Uri.replace(queryParameters:)` with the exact filter string printed `...123456%2B00%3A00%22...`, so the timestamp's `+` reaches PostgREST as `%2B`, not as a space.
   - Schema `20260314_init_schema.sql`: `posts.id UUID`, `created_at TIMESTAMPTZ NOT NULL`, so there are no null cursors, and Dart's lowercase-hex `compareTo` matches Postgres uuid order.
 - **Not verified:** no analyze, so the new notifier, `ref.refresh(...future)` and the repository builder types are unchecked. The keyset request was not sent to the live PostgREST: if a later page repeats page 1 or comes back empty too early, suspect the `or` filter (quoting or the `+00:00` suffix) before the paging logic. Footer rendering, RTL and the footer under the 4d card column were not seen. That the playing video survives an append or a prepend on a device, and scroll-offset jumps when posts land on top (unchanged from before), were not checked. Following was not tested signed in (M-15).
+
+## 2026-09-15 — Feature 13: owners delete and edit their own posts
+- **Built:**
+  - **The menu.** A three-dot `PopupMenuButton` (Edit caption, Delete) in `EnhancedFeedPost._buildHeader` (`enhanced_feed.dart`), shown only when `ownedStoreIdProvider == post.storeId`. It sits in the follow button's slot, at 40 wide, because following your own store means nothing and the header's fit arithmetic below 340 has no room for a fourth fixed child. Non-owners see the header exactly as before. Because every post surface draws `EnhancedFeedPost`, the menu appears on the phone feed (2a), the desktop feed (4d) and the storefront's post lists (`profile_feed_view.dart`, `store_profile_desktop_catalogue.dart`, `profile_feed.dart`) with no storefront edit. **There is no post detail page** (no `/post/:id` route, see `sharePost`), so none carries it. The reels screen and `ImageFullScreenViewer` are pushed viewers over a snapshot list and were left without it.
+  - **Ownership, with no fetch per card.** `ownedStoreIdProvider` (`feed_providers.dart`) selects the store id out of accounts' existing `appStoreStreamProvider`, which streams the `stores` row whose `owner_id` is the signed-in uid (the same test the RLS policies apply). Watched as a `String?`, because `DocumentSnapshot` has no `==`. That provider keeps an owner's first store only, so posts of a second store get no menu.
+  - **Delete.** Confirm dialog (`deletePost` title, `postDeleteConfirmBody`, `cancel` / `delete`) -> `PostOwnerActions.deletePost` (`shoppingfeed_pro.dart`) -> `ShoppingFeedRepository.deleteOwnPost`: `delete().eq('id').select('id')`, and an empty result throws `PostWriteRefused`. Only after the row delete succeeds: `FeedPostsNotifier.removePost` on every alive tab (`ref.exists`), with no reset to page 1; `invalidate(getStorePostsFamily)` and `getUserPost` for the storefront lists (these keep their data while refetching); the video's preloaded controller is released (`EnhancedVideoPreloader.removePreloadedController`, safe because the manager removes a controller from the preloader when it takes one); then unawaited `removePostMedia`. The removed row unmounts its card, and `RobustVideoPlayer.dispose` pauses the controller and releases it. On failure, the menu shows `postDeleteFailed` and the post stays; the error is logged. A progress indicator replaces the menu while a delete is in flight.
+  - **Storage.** The object path cannot be built from the row: the composer uploads to `<storeId>/<its own uuid>/<ms>_<name>`, and `posts.id` is a different uuid (known issue 18). So `removePostMedia` reads each photo URL and the video URL back. A URL qualifies when it starts with this project's public prefix for a `postMediaBuckets` bucket (taken from `getPublicUrl('x')` minus the `x`), and the object is then percent-decoded and must sit under the post's `store_id` folder. Only such objects are removed, grouped per bucket. The store-folder check matters before migration 5: init's "Authenticated Delete" lets any signed-in account delete any object, and a post row pointing at another store's file must not become a way to delete it. Storage answers a refused or missing path with a shorter list, not an error (`storage_client-2.4.1` `remove`), so the count is compared and a shortfall is logged. Nothing is shown to the owner, because the post is already gone.
+  - **Edit caption.** `_CaptionEditDialog` opens prefilled with the current caption. It applies the composer's only rule, at least 4 trimmed characters (`ValidatorProvider._minLength` via `validateDescription`; message `pleaseEnterDescription`). The composer has no maximum, so this has none. The rule is repeated in the dialog, not called, because `validatorProvider`'s `description` state is shared with the product forms. Unchanged text closes the dialog with no write. Save -> `PostOwnerActions.updateCaption` (normalised with `TextNormalizer.normalizeForStorage`, as the composer does) -> `updatePostCaption`: `update({'content': …}).eq('id').select()`, where 0 rows throws `PostWriteRefused` and the saved row is returned. It then calls `replacePost` on every alive tab: same index, same row key, so no refetch and no video restart. Then comes the storefront refetch, and `postCaptionSaved` after the dialog closes. A failure is shown inline (`postCaptionSaveFailed`), with the typed text kept for a retry. The dialog cannot be dismissed by tapping outside.
+  - **Realtime.** The channel `public-db-changes` (`supabase_realtime_service.dart`) listens to `posts` **unfiltered**, so DELETE does arrive, but with the primary key only. Because a filtered channel would not deliver it, the local removal does not depend on it. `FeedPostsNotifier` now handles only `GenericTableChangeEvent('posts')`. Each realtime payload is also emitted as `PostCreatedEvent` / `PostUpdatedEvent`, and reacting to both fetched twice.
+    - `delete` -> `removePost(id)`. This is idempotent, so the echo of the owner's own delete is a no-op.
+    - `update` with a whole row -> `replacePost(fromMap(record))` in place, with no fetch. It replaces by id, so nothing is duplicated, and a post not loaded in that tab is ignored.
+    - An insert, or an unusable payload, takes the previous refresh path.
+    - `mergeFirstPage` alone could never remove a post deeper than page 1 (it unions by id), which is why removal is explicit. Every build, appended page and merged refresh is also filtered through a per-notifier `_deletedIds` (kept across `invalidateSelf` rebuilds, not across an autoDispose teardown, by which time the row is gone from the database anyway), so a request already in flight cannot restore a deleted post.
+  - **Behaviour change:** a like on any post (the trigger's `posts` UPDATE) now updates that post in place from the realtime row instead of refetching page 1, and Top ranked no longer invalidates on an update or a delete.
+- **Fixed:** known issue 18 (no delete or edit path for a post).
+- **Planned:**
+  - Signed-in run of feature 13 on web and a phone, with the steps below. None has been run.
+    - Delete a photo post and a video post, one of them while its video plays, deep in page 2.
+    - Confirm the files are gone from `post-media`.
+    - Edit a caption while a video plays.
+    - Delete and edit from a second session, to see the realtime path.
+  - Once migrations 4 and 5 are applied, probe with a non-owner account: the menu is hidden, and a crafted delete must return 0 rows, which surfaces as `postDeleteFailed`.
+  - **proposed — needs CTO approval:** remove orphaned `post-media` files (posts deleted before this change, and uploads whose save failed), as a one-off storage sweep.
+- **Needs from the lead:**
+  - Strings (the code already calls all six; they are the gate's six FAILs):
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `postEditCaption` | get | Edit caption | تعديل الوصف | `lib/ui/categroise/views/enhanced_feed.dart` `_PostOwnerMenuState.build` (menu item, dialog title) |
+    | `postDeleteConfirmBody` | get | This removes the post and its photo or video from your store and the feed. It can't be undone. | سيُحذف المنشور وصورته أو الفيديو الخاص به من متجرك ومن الموجز. لا يمكن التراجع عن ذلك. | `enhanced_feed.dart` `_PostOwnerMenuState.build` (delete confirm dialog) |
+    | `postDeleted` | get | Post deleted | تم حذف المنشور | `enhanced_feed.dart` `_PostOwnerMenuState.build` (snackbar) |
+    | `postDeleteFailed` | get | Couldn't delete the post. Try again. | تعذّر حذف المنشور. حاول مرة أخرى. | `enhanced_feed.dart` `_PostOwnerMenuState.build` (snackbar) |
+    | `postCaptionSaved` | get | Caption saved | تم حفظ الوصف | `enhanced_feed.dart` `_PostOwnerMenuState.build` (snackbar) |
+    | `postCaptionSaveFailed` | get | Couldn't save the caption. Try again. | تعذّر حفظ الوصف. حاول مرة أخرى. | `enhanced_feed.dart` `_PostOwnerMenuState.build` (inline dialog error) |
+
+    Reused, each confirmed in both maps: `moreOptions` (menu tooltip), `delete`, `deletePost` (dialog title), `cancel`, `save`, `pleaseEnterDescription` (the composer's own message for the same rule). `editPost` was not used: the menu edits only the caption.
+  - No shared-file, token, route or `OWNERS` change (no new file).
+- **Needs from other teams:**
+  - platform -> `lib/helpers/streams_providers.dart` `getStorePostsFamily` / `getUserPost`: optional. Their rows are not keyed by post id, so after a delete the rows below the deleted one are matched by position and their video players restart. Keying each row `ValueKey(post.id)` (storefront's `profile_feed_view.dart`, `store_profile_desktop_catalogue.dart`, `profile/profile_feed.dart`) would fix that. The owner's edit does not reorder, so an edit causes no restart there.
+  - accounts -> `lib/providers/auth_provider.dart` `appStoreStreamProvider`: note only. It is now watched by every post card (one shared subscription), so a signed-in shopper also opens its `stores` stream. It returns the owner's first store only.
+- **Needs from the CTO:** apply migrations 4 (`20260914_scope_post_writes.sql`) and 5 (`20260914_scope_storage_objects.sql`) as already listed. The feature does not need them to work: they only take away other accounts' ability to do the same. The policy lines:
+  - **Posts, after migration 4:**
+    - update: `posts_update_author_or_store_owner`, `20260914_scope_post_writes.sql:67-83` (USING and WITH CHECK: `auth.uid() = user_id OR store_id IN (stores where owner_id = auth.uid()::text)`)
+    - delete: `posts_delete_author_or_store_owner`, `:85-95`
+  - **Storage, after migration 5:** `post_media_update_store_owner`, `20260914_scope_storage_objects.sql:155-177`, and `post_media_delete_store_owner`, `:179-192` (`owner = auth.uid()` OR first folder in the caller's stores; the composer's `<storeId>/…` path matches the second leg).
+  - **Before the migrations:** posts update and delete `USING (true)` TO authenticated (`20260317_add_posts_policies.sql:23-33`), and storage "Authenticated Update/Delete" with no bucket condition (`20260314_init_schema.sql:670-676`), alongside the post-media owner policies (`20260317_create_posts_bucket.sql:15-21`). So before the migrations, an owner's delete and edit **succeed with 1 row**: no 42501 and no silent 0 rows. After them, a non-owner's attempt affects 0 rows, with no error, because row security filters an UPDATE or DELETE rather than rejecting it. The `.select()` result catches that, and the app shows a failure.
+- **Files touched:**
+  - `lib/services/supabase/database/repositories/shopping_feed_repository.dart`: `deleteOwnPost`, `updatePostCaption`, `removePostMedia`, `_postMediaObject`, `PostWriteRefused`. Removed the uncalled `deletePost`, whose `SupabaseDBService.delete` could not see 0 rows, and the dead `_fromMap` and `_getPostData`.
+  - `lib/providers/feed_providers.dart`: `ownedStoreIdProvider`, `FeedPostsState.withoutPosts` / `withPost`, `FeedPostsNotifier.removePost` / `replacePost` / `_onPostRowEvent` / `_replaceFromRecord`, and `_deletedIds` filtering.
+  - `lib/providers/shoppingfeed_pro.dart`: `PostOwnerActions`, `postOwnerActionsProvider`. The file was also edited on disk mid-task by another session, which removed the `getPosts` invalidation; that edit was kept.
+  - `lib/ui/categroise/views/enhanced_feed.dart`: header swap, `_OwnerPostAction`, `_OwnerMenuCopy`, `_PostOwnerMenu`, `_OwnerMenuRow`, `_CaptionEditDialog`.
+  - `docs/engineering/teams/feed.md`, `docs/engineering/reports/feed.md`
+  - Deleted: none. Rule 11 has nothing to act on, because the map lists no whole dead file in this area; the 12 were deleted in feature 12.
+- **Verified:**
+  - `bash tool/team_verify.sh --team feed lib/providers/feed_providers.dart lib/providers/shoppingfeed_pro.dart lib/services/supabase/database/repositories/shopping_feed_repository.dart lib/ui/categroise/views/enhanced_feed.dart`:
+    ```
+    == lane
+      ok    every file is feed's
+    == parse
+      ok    4 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 4/4 files add none
+      FAIL  missing string getter `postCaptionSaveFailed`, used at lib/ui/categroise/views/enhanced_feed.dart:789
+      FAIL  missing string getter `postCaptionSaved`, used at lib/ui/categroise/views/enhanced_feed.dart:788
+      FAIL  missing string getter `postDeleteConfirmBody`, used at lib/ui/categroise/views/enhanced_feed.dart:783
+      FAIL  missing string getter `postDeleteFailed`, used at lib/ui/categroise/views/enhanced_feed.dart:787
+      FAIL  missing string getter `postDeleted`, used at lib/ui/categroise/views/enhanced_feed.dart:786
+      FAIL  missing string getter `postEditCaption`, used at lib/ui/categroise/views/enhanced_feed.dart:780
+      ok    strings: 12 uses checked against 1562 AppLocalizations members, 6 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+    == owners
+      ok    462  total
+    FAIL
+    ```
+    The six FAILs are exactly the six strings requested above.
+  - **Package source:**
+    - `storage_client-2.4.1`: `remove(List<String>)` returns `Future<List<FileObject>>` built from the response list, and `getPublicUrl` is `Uri.parse('$url/object/public/$bucketId/$path')`, so the `x`-probe prefix is exact.
+    - `riverpod-2.6.1`: `Ref.exists(ProviderBase)` exists.
+    - `postgrest-2.6.0`: `select()` on a filter builder returns `PostgrestTransformBuilder<PostgrestList>`, so `rows.isEmpty` is typed.
+    - Manager `getController` removes a preloaded controller from the preloader before using it (`optimized_video_controller_manager.dart:96-99`).
+- **Not verified:**
+  - No analyze, so types and imports are unchecked. The likeliest spots are the new imports in `enhanced_feed.dart` (feed_providers, shoppingfeed_pro, language_provider, app_localizations, text_normalizer) and `feed_providers.dart` -> `auth_provider.dart`.
+  - Nothing was run signed in, including:
+    - that `delete().select('id')` returns the row under the live policies
+    - that realtime `update` rows parse (`created_at` format)
+    - that storage removal succeeds for real uploaded paths
+  - Not seen at all: the menu's rendering and position in RTL, the header below 340, the dialogs on a phone keyboard, and whether a playing video survives an in-place caption replace on a device.
+  - Known limit, not a defect: a legacy post whose `posts.store_id` holds something other than its store's id (for example the owner id that `getStorePostsFamily`'s `(storeId, ownerId)` key and `_postStoreTarget` tolerate) does not match `ownedStoreIdProvider` and shows no menu. Its files would also fail the store-folder check, so they would be kept and logged.
+  - Realtime payload facts from `realtime_client-2.7.0` `types.dart`: `PostgresChangeEvent` is `all, insert, update, delete`, so `eventType.name` is exactly `'delete'` / `'update'`. `oldRecord` is `payload['old']`. That a DELETE's old record carries the primary key under the default replica identity is Supabase's documented behaviour and was not observed here. If `id` were missing, the event would fall back to the page-1 refresh, and a post deleted in another session would then stay below page 1 until pull to refresh. The owner's own delete is unaffected, because it is local.

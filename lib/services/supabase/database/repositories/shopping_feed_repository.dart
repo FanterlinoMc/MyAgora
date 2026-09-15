@@ -1,4 +1,5 @@
 import '../../../../helpers/app_logger.dart';
+import '../../../../helpers/media_url_resolver.dart';
 import '../../../../Models/shopping_feed_model.dart';
 import '../db_service.dart';
 
@@ -196,32 +197,154 @@ class ShoppingFeedRepository {
   // in `supabase/migrations/20260907_wire_post_likes.sql`. Use
   // `postLikesProvider` from the UI.
 
-  /// Delete a post
-  Future<void> deletePost(String postId) async {
+  /// Deletes the `posts` row [postId] and returns only once the database says
+  /// a row went.
+  ///
+  /// Goes to the client directly, with `.select()`: `SupabaseDBService.delete`
+  /// returns nothing, and Postgres row security does not refuse an UPDATE or
+  /// DELETE it filters out: it affects 0 rows and reports success. The
+  /// returned rows are the only way to tell "deleted" from "not allowed" or
+  /// "already gone", so an empty list throws [PostWriteRefused].
+  ///
+  /// Who may delete: `20260914_scope_post_writes.sql` policy
+  /// `posts_delete_author_or_store_owner` (the author, or the owner of the
+  /// post's store). Before that migration, `20260317_add_posts_policies.sql`
+  /// "Allow users to delete their own posts" lets any signed-in account
+  /// delete any post, so an owner's delete succeeds on either database.
+  Future<void> deleteOwnPost(String postId) async {
     try {
-      await _dbService.delete(
-        table: _postsTable,
-        filters: {'id': postId},
-      );
+      final rows = await _dbService.client
+          .from(_postsTable)
+          .delete()
+          .eq('id', postId)
+          .select('id');
+      if (rows.isEmpty) {
+        throw PostWriteRefused('delete of post $postId affected 0 rows');
+      }
     } catch (e) {
-      AppLogger.error('Failed to delete post: $e');
+      AppLogger.error('Failed to delete post $postId: $e');
       rethrow;
     }
   }
 
-
-  /// Helper to convert DB map to Model (DEPRECATED: Use ShoppingFeedModel.fromMap instead)
-  ShoppingFeedModel _fromMap(Map<String, dynamic> map) {
-    return ShoppingFeedModel.fromMap(map);
+  /// Writes [caption] to `posts.content` of [postId], and nothing else, and
+  /// returns the row as saved. An empty result throws [PostWriteRefused] (see
+  /// [deleteOwnPost]).
+  ///
+  /// Who may update: `posts_update_author_or_store_owner` in
+  /// `20260914_scope_post_writes.sql`; before it, "Allow users to update their
+  /// own posts" in `20260317_add_posts_policies.sql` allows any signed-in
+  /// account.
+  Future<ShoppingFeedModel> updatePostCaption(
+    String postId,
+    String caption,
+  ) async {
+    try {
+      final rows = await _dbService.client
+          .from(_postsTable)
+          .update(<String, dynamic>{'content': caption})
+          .eq('id', postId)
+          .select();
+      if (rows.isEmpty) {
+        throw PostWriteRefused('caption update of post $postId affected 0 rows');
+      }
+      return ShoppingFeedModel.fromMap(rows.first);
+    } catch (e) {
+      AppLogger.error('Failed to update the caption of post $postId: $e');
+      rethrow;
+    }
   }
 
+  /// Removes a deleted post's photo and video files from storage. Never
+  /// throws: the row is already gone, so a file left behind is logged for
+  /// cleanup rather than reported to the owner as a failed delete.
+  ///
+  /// The object path cannot be rebuilt from the post: the composer uploads to
+  /// `<storeId>/<uuid>/<file>` with a uuid of its own, not `posts.id`
+  /// (`post_from.dart` `_handlePost`). So each path is read back out of the
+  /// stored public URL. Only a file under this post's store folder in a post
+  /// media bucket of this project is removed: before
+  /// `20260914_scope_storage_objects.sql`, "Authenticated Delete" lets any
+  /// signed-in account delete any object, and a post row pointing at someone
+  /// else's file must not become a way to delete it. After that migration,
+  /// `post_media_delete_store_owner` allows the uploader, or the owner of the
+  /// store named by the path's first folder.
+  ///
+  /// Storage answers a removal it refused, or of a path that does not exist,
+  /// with a shorter list rather than an error, so the count is compared.
+  Future<void> removePostMedia(ShoppingFeedModel post) async {
+    final urls = <String>[...post.photos, post.postVideo]
+        .where((url) => url.trim().isNotEmpty);
+    final byBucket = <String, Set<String>>{};
+    for (final url in urls) {
+      final object = _postMediaObject(url, post.storeId);
+      if (object == null) {
+        AppLogger.warning(
+            'Post ${post.id}: media not removed, not a file under its store folder: $url');
+        continue;
+      }
+      byBucket.putIfAbsent(object.bucket, () => <String>{}).add(object.path);
+    }
 
-  Future<Map<String, dynamic>?> _getPostData(String postId) async {
-    final results = await _dbService.select(
-      table: _postsTable,
-      filters: {'id': postId},
-      limit: 1,
-    );
-    return results.isNotEmpty ? results.first : null;
+    for (final entry in byBucket.entries) {
+      final paths = entry.value.toList();
+      try {
+        final removed =
+            await _dbService.client.storage.from(entry.key).remove(paths);
+        if (removed.length < paths.length) {
+          AppLogger.warning(
+              'Post ${post.id}: storage removed ${removed.length} of ${paths.length} files in ${entry.key}: $paths');
+        }
+      } catch (e) {
+        AppLogger.error(
+            'Post ${post.id}: storage removal failed in ${entry.key} for $paths: $e');
+      }
+    }
   }
+
+  /// The bucket and object path of [url], when it is a public URL of this
+  /// project's post media and sits under [storeId]'s folder; null otherwise.
+  ({String bucket, String path})? _postMediaObject(String url, String storeId) {
+    final store = storeId.trim();
+    if (store.isEmpty) return null;
+
+    for (final bucket in postMediaBuckets) {
+      // `getPublicUrl` of a one-letter path, minus that letter, is exactly
+      // the prefix every public URL of this bucket in this project starts
+      // with: host and bucket are checked in one comparison.
+      final probe = _dbService.client.storage.from(bucket).getPublicUrl('x');
+      final prefix = probe.substring(0, probe.length - 1);
+      if (!url.startsWith(prefix)) continue;
+
+      var rest = url.substring(prefix.length);
+      final queryAt = rest.indexOf(RegExp(r'[?#]'));
+      if (queryAt >= 0) rest = rest.substring(0, queryAt);
+
+      final String path;
+      try {
+        path = Uri.decodeComponent(rest);
+      } catch (_) {
+        return null;
+      }
+      final segments = path.split('/');
+      if (segments.length < 2 ||
+          segments.first != store ||
+          segments.any((s) => s.isEmpty || s == '..')) {
+        return null;
+      }
+      return (bucket: bucket, path: path);
+    }
+    return null;
+  }
+}
+
+/// A post write the database accepted but applied to no row: row security
+/// filtered it out, or the post no longer exists.
+class PostWriteRefused implements Exception {
+  final String message;
+
+  const PostWriteRefused(this.message);
+
+  @override
+  String toString() => 'PostWriteRefused: $message';
 }

@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../Models/shopping_feed_model.dart';
 import '../helpers/app_logger.dart';
 import '../services/event_bus/app_event_bus.dart';
 import '../services/supabase/database/repositories/shopping_feed_repository.dart';
+import 'auth_provider.dart';
 import 'repository_providers.dart';
 import 'store_follows_provider.dart';
 
@@ -100,6 +103,25 @@ const int feedFirstPageSize = 50;
 
 /// How many posts each later page holds.
 const int feedNextPageSize = 30;
+
+/// The id of the store the signed-in user owns, or null (signed out, or not
+/// an owner). Decides whether a post card offers the owner's menu
+/// (feature 13).
+///
+/// Derived from `appStoreStreamProvider`, which already streams the `stores`
+/// row whose `owner_id` is the signed-in uid (the same test the post write
+/// policies apply), so a card costs no fetch. Watched through this `String?`
+/// rather than the snapshot, which has no `==` and would rebuild every card on
+/// each emission. That provider holds an owner's first store only, so posts of
+/// a second store get no menu.
+final ownedStoreIdProvider = Provider.autoDispose<String?>((ref) {
+  return ref.watch(
+    appStoreStreamProvider.select((store) {
+      final snapshot = store.valueOrNull;
+      return (snapshot != null && snapshot.exists) ? snapshot.id : null;
+    }),
+  );
+});
 
 /// A tab's loaded posts and where paging stands.
 class FeedPostsState {
@@ -210,6 +232,41 @@ class FeedPostsState {
     );
   }
 
+  /// This state without the posts in [ids]; the same instance when none of
+  /// them is loaded. Paging is untouched: the cursor is a `(created_at, id)`
+  /// value, not a reference to a loaded row, so it stays valid.
+  FeedPostsState withoutPosts(Set<String> ids) {
+    if (ids.isEmpty || !posts.any((post) => ids.contains(post.id))) {
+      return this;
+    }
+    return FeedPostsState(
+      posts: <ShoppingFeedModel>[
+        for (final post in posts)
+          if (!ids.contains(post.id)) post,
+      ],
+      cursor: cursor,
+      hasMore: hasMore,
+      pagesLoaded: pagesLoaded,
+      isLoadingMore: isLoadingMore,
+      loadMoreError: loadMoreError,
+    );
+  }
+
+  /// This state with the loaded copy of [post] replaced where it stands; the
+  /// same instance when [post] is not loaded.
+  FeedPostsState withPost(ShoppingFeedModel post) {
+    final index = posts.indexWhere((loaded) => loaded.id == post.id);
+    if (index < 0) return this;
+    return FeedPostsState(
+      posts: List<ShoppingFeedModel>.of(posts)..[index] = post,
+      cursor: cursor,
+      hasMore: hasMore,
+      pagesLoaded: pagesLoaded,
+      isLoadingMore: isLoadingMore,
+      loadMoreError: loadMoreError,
+    );
+  }
+
   static List<ShoppingFeedModel> _uniqueById(List<ShoppingFeedModel> posts) {
     final seen = <String>{};
     return <ShoppingFeedModel>[
@@ -256,6 +313,11 @@ class FeedPostsNotifier
   bool _firstPageRefreshRunning = false;
   bool _firstPageRefreshQueued = false;
 
+  /// Posts deleted while this notifier lived. Kept across rebuilds: a first
+  /// page, next page or refresh already in flight when a post was deleted
+  /// would otherwise put it back.
+  final Set<String> _deletedIds = <String>{};
+
   @override
   Future<FeedPostsState> build(FeedTab tab) async {
     final generation = ++_generation;
@@ -268,11 +330,16 @@ class FeedPostsNotifier
     });
 
     final eventBus = ref.watch(eventBusProvider);
+    // One realtime `posts` payload reaches the bus twice: as
+    // `PostCreatedEvent` / `PostUpdatedEvent` and as a
+    // `GenericTableChangeEvent` (`supabase_realtime_service.dart`, the only
+    // emitter of either). Only the generic one says which kind of change it
+    // was and carries the row, so it alone is handled; reacting to both
+    // fetched twice per change.
     final sub = eventBus.stream.listen((event) {
-      if (event is PostCreatedEvent ||
-          event is PostUpdatedEvent ||
-          event is StoreCreatedEvent ||
-          (event is GenericTableChangeEvent && event.tableName == 'posts')) {
+      if (event is GenericTableChangeEvent) {
+        if (event.tableName == 'posts') _onPostRowEvent(event);
+      } else if (event is StoreCreatedEvent) {
         _onPostsChanged();
       }
     });
@@ -306,7 +373,7 @@ class FeedPostsNotifier
             _followIds,
             limit: feedFirstPageSize,
           ),
-        );
+        ).withoutPosts(_deletedIds);
 
       case FeedTab.topRanked:
         // Not paged. This tab re-sorts what it fetched by store rank, so an
@@ -318,12 +385,12 @@ class FeedPostsNotifier
           posts: (ranks == null || ranks.isEmpty)
               ? posts
               : sortPostsByStoreRank(posts, ranks),
-        );
+        ).withoutPosts(_deletedIds);
 
       case FeedTab.forYou:
         return FeedPostsState.firstPage(
           await repository.getFeedPage(limit: feedFirstPageSize),
-        );
+        ).withoutPosts(_deletedIds);
     }
   }
 
@@ -349,7 +416,7 @@ class FeedPostsNotifier
       final page = await _fetch(after: current.cursor, limit: feedNextPageSize);
       if (!_alive || generation != _generation) return;
       final latest = state.valueOrNull ?? current;
-      state = AsyncData(latest.appendPage(page));
+      state = AsyncData(latest.appendPage(page).withoutPosts(_deletedIds));
     } catch (error, stack) {
       AppLogger.error('Feed next page failed to load', error, stack);
       if (!_alive || generation != _generation) return;
@@ -387,6 +454,79 @@ class FeedPostsNotifier
     _refreshFirstPage();
   }
 
+  /// Drops the post [id] from this tab at once, keeping every loaded page and
+  /// the rows around it, and keeps it out of any page or refresh that lands
+  /// later. Called after the owner deletes a post and for a realtime DELETE;
+  /// a second call is a no-op.
+  void removePost(String id) {
+    if (id.isEmpty) return;
+    _deletedIds.add(id);
+    if (!_alive) return;
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final next = current.withoutPosts(<String>{id});
+    if (identical(next, current)) return;
+    state = AsyncData(next);
+    // Everything loaded is gone but older posts exist: fetch them rather than
+    // show an empty feed.
+    if (next.posts.isEmpty && next.hasMore) unawaited(loadMore());
+  }
+
+  /// Replaces the loaded copy of [post] where it stands: same index, same
+  /// row key, so its card keeps its video player and nothing restarts. A post
+  /// not loaded in this tab is ignored.
+  void replacePost(ShoppingFeedModel post) {
+    if (!_alive || _deletedIds.contains(post.id)) return;
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final next = current.withPost(post);
+    if (identical(next, current)) return;
+    state = AsyncData(next);
+  }
+
+  /// A realtime change to one `posts` row.
+  ///
+  /// The app's channel (`public-db-changes` in
+  /// `supabase_realtime_service.dart`) listens to `posts` unfiltered, so a
+  /// DELETE does arrive, carrying only the primary key. An UPDATE carries the
+  /// whole new row and replaces the post in place, without a fetch. The
+  /// owner's own delete and edit never wait for either: `PostOwnerActions`
+  /// applies them locally first, and this echo is then a no-op. An INSERT,
+  /// or a payload that cannot be used, takes the refresh path as before.
+  void _onPostRowEvent(GenericTableChangeEvent event) {
+    if (!_alive) return;
+    final id = event.record['id']?.toString() ?? '';
+    switch (event.eventType) {
+      case 'delete':
+        if (id.isNotEmpty) {
+          removePost(id);
+          return;
+        }
+      case 'update':
+        if (id.isNotEmpty && _replaceFromRecord(event.record)) return;
+    }
+    _onPostsChanged();
+  }
+
+  /// True when [record] is a whole row and has been applied (or needed
+  /// nothing, because that post is not loaded here). False sends the change
+  /// down the refresh path instead.
+  bool _replaceFromRecord(Map<String, dynamic> record) {
+    if (state.isLoading || !state.hasValue) return false;
+    if (!record.containsKey('created_at') || !record.containsKey('content')) {
+      return false;
+    }
+    final ShoppingFeedModel post;
+    try {
+      post = ShoppingFeedModel.fromMap(record);
+    } catch (error) {
+      AppLogger.warning('Feed: unreadable realtime posts row: $error');
+      return false;
+    }
+    replacePost(post);
+    return true;
+  }
+
   Future<void> _refreshFirstPage() async {
     // Likes rewrite `posts.likes_count`, so events can arrive in bursts. One
     // request at a time, plus one more after it if anything came in meanwhile.
@@ -404,7 +544,8 @@ class FeedPostsNotifier
         if (!_alive || generation != _generation) return;
         final latest = state.valueOrNull;
         if (latest == null) return;
-        state = AsyncData(latest.mergeFirstPage(page));
+        state =
+            AsyncData(latest.mergeFirstPage(page).withoutPosts(_deletedIds));
       } while (_firstPageRefreshQueued);
     } catch (error, stack) {
       // Logged, and the list on screen is kept: replacing posts the shopper
