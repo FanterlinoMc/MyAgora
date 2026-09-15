@@ -20,6 +20,11 @@ plus the non-spec screens and the café POS suite. Search is spec `9a` and Near
 me is `9b`/`8f` (vault `01-Departments/Design/`). Work now runs as fix and
 feature passes through the engineering teams.
 
+**Design rules:** designers and all screen work follow
+`docs/design/DESIGN_GUIDELINES.md` (principles, the tokens in use, states, RTL,
+voice and wording, what may be claimed, the bilingual glossary, and the handoff
+checklist). `AgoraTokens` wins where the two disagree.
+
 **Deploy state:** the live build is from `8d9db025` (2026-09-15 ~21:25,
 pushed to `origin/building`): the store form in three steps on phones, on top
 of `6ca6d2dd`, the feature pass: café orders with QR codes,
