@@ -158,6 +158,8 @@ Packages (pubspec.lock): firebase_core 4.5.0 (web 3.5.0), firebase_auth 6.2.0, c
 
 ### Others depend on us (changing these needs a note in the report)
 - Every signature in the fan-in table, above all `WidgetRef.l/localizedStyle`, `AppLogger`, `resolveMediaUrl`, and the provider names in `streams_providers.dart`.
+- **Failure contract of the shopper-path providers** (2026-09-15; storefront and discovery build on it): `getProductDetailById`, `getProductsFamily`, `resolvedProfileStoreProvider` and `discoveryProductsStreamProvider` report a failed fetch as an `AsyncError` (logged, then rethrown). "Not found" stays empty or null, because the repositories answer an empty or non-UUID id, and a missing row, without throwing (`getDiscoveryProducts` also answers PGRST205 with []). The in-file readers of `resolvedProfileStoreProvider.future` (`getStoreView`, `productRowView`, `getStoreOrders`, `getUserPost`) still catch and return empty. Most other providers in the file still swallow errors.
+- `EmptyStates.noProducts`: the second line (`readyToStartSelling`, seller copy) renders only when `showAddProductButton` is true.
 - `AppConfig.showMonthlyRankMovement` must stay `false` (founder decision M-15; 18 reads across discovery, storefront, merchant, ranking).
 - **Event classes and their positional fields** (`app_event_bus.dart:14-124`): emitted by backend's realtime bridge, consumed by ranking, merchant, feed, messaging and `streams_providers`.
 - **Storage object layout** written through `MediaUploaderHelper` (backend asked for this):

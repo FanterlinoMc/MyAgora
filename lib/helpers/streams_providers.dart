@@ -148,9 +148,15 @@ final resolvedProfileStoreProvider =
     FutureProvider.autoDispose<StoreModel?>((ref) async {
   try {
     return await _resolveProfileStore(ref);
-  } catch (e) {
-    AppLogger.error('Error resolving profile store: $e');
-    return null;
+  } catch (e, stackTrace) {
+    // Rethrown, not turned into null: null means "no such store" and the
+    // profile said so during an outage. The repositories already answer an
+    // empty or non-UUID id, and a missing row, with []/null, so only a real
+    // failure reaches here. `profile_view.dart` renders the AsyncError with
+    // Retry. The in-file readers (`getStoreView`, `productRowView`,
+    // `getStoreOrders`, `getUserPost`) still catch it and return empty.
+    AppLogger.error('Error resolving profile store: $e', e, stackTrace);
+    rethrow;
   }
 });
 
@@ -806,8 +812,13 @@ final getProductDetailById = FutureProvider.autoDispose
     final productRepo = ref.watch(productRepositoryProvider);
     final product = await productRepo.getProductById(params.productId);
     return product != null ? [product] : [];
-  } catch (e) {
-    return <ProductModel>[];
+  } catch (e, stackTrace) {
+    // Rethrown, not turned into []: an empty list is "not available" (no such
+    // row, which `getProductById` answers with null), and the product page
+    // said so during an outage. `detail_page.dart` renders the AsyncError as
+    // its failed state with Retry.
+    AppLogger.error('Error in getProductDetailById: $e', e, stackTrace);
+    rethrow;
   }
 });
 
@@ -845,8 +856,15 @@ final getProductsFamily = FutureProvider.autoDispose
                 requestedType.toLowerCase() ||
             p.productType.toLowerCase() == arg.productType.toLowerCase())
         .toList();
-  } catch (e) {
-    return <ProductModel>[];
+  } catch (e, stackTrace) {
+    // Rethrown, not turned into []: the store grid said "No products found"
+    // during an outage. `getStoreProducts` answers an empty store id, and a
+    // store with no rows, with [], so empty still means empty. Readers with
+    // an error branch: `store_products_grid.dart`,
+    // `store_profile_desktop_catalogue.dart`, `product_row_view.dart`, and
+    // merchant's `profile/product_row.dart` (`ErrorRetryWidget`).
+    AppLogger.error('Error in getProductsFamily: $e', e, stackTrace);
+    rethrow;
   }
 });
 

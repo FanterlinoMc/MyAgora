@@ -235,15 +235,20 @@ class EmptyStates {
                   letterSpacing: -0.5,
                 ),
               ),
-              const SizedBox(height: 12),
-              Text(
-                localizations.readyToStartSelling,
-                textAlign: TextAlign.center,
-                style: bodyLarge.copyWith(
-                  color: theme.colorScheme.onSurface.withOpacity(0.6),
-                  height: 1.5,
+              // The second line is seller copy ("ready to start selling"), so
+              // only the owner's view carries it; a shopper looking at an
+              // empty store grid sees the heading alone.
+              if (showAddProductButton) ...[
+                const SizedBox(height: 12),
+                Text(
+                  localizations.readyToStartSelling,
+                  textAlign: TextAlign.center,
+                  style: bodyLarge.copyWith(
+                    color: theme.colorScheme.onSurface.withOpacity(0.6),
+                    height: 1.5,
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: 20),
               if (onRetry != null)
                 SizedBox(

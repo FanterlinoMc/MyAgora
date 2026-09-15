@@ -85,3 +85,43 @@ Append-only. Newest entry at the bottom.
 - **Needs from the CTO:** a device test of Android video and image picking.
 - **Files touched:** `helpers/media_uploader.dart`, `helpers/streams_providers.dart`, `ui/pages/product discovery/search_providers.dart`, `web/index.html`, `web/manifest.json`
 - **Verified:** team parse check and invisible-character scan clean; `manifest.json` parses and every icon path exists; `products.price` is DOUBLE PRECISION. **Not verified:** icon content types live, the search error state on screen, unread refresh, Android video; analyze runs at batch end.
+
+## 2026-09-15 — Failed loads no longer read as "not available"; no blank seller line on shoppers' empty store grids
+- **Built:** none
+- **Fixed:**
+  - **The product page, store profile and store grid said "not available" / "No products found" when a load failed.** `getProductDetailById`, `getProductsFamily` and `resolvedProfileStoreProvider` (`lib/helpers/streams_providers.dart`) caught every exception and returned `[]` or `null`. Each now logs and rethrows, so the watcher gets an `AsyncError`. "Not found" is unchanged: `getProductById`, `getStoreProducts`, `getOwnerStores` and `getStoreById` already answer an empty or non-UUID id, and a missing row, with `null`/`[]` without throwing, and they already rethrow real failures. `getProductsFamily` keeps its inferred `List<ProductModel>` type, because both returns are unchanged.
+  - **`discoveryProductsStreamProvider` needed no change.** It has rethrown since the 2026-09-14 pass. `product_repository.getDiscoveryProducts` also already rethrows (PGRST205 still answers `[]`), so the brief's storefront item for it is already done.
+  - **Every empty store grid on 2b/4b showed a blank second line, and the line was seller copy.** `EmptyStates.noProducts` (`lib/Widgets/empty_states.dart`) always rendered `readyToStartSelling`, whose key is in neither language map. The line and its 12px gap now render only when `showAddProductButton` is true (merchant's owner views: `edit_product.dart` `ProductRow`, `profile/product_row.dart` `_ProductTypeGrid`). Shoppers see the heading alone. The owner's line stays blank until the lead adds the string below.
+  - **Readers checked** (grep over `lib/` and `test/`; `test/` has none):
+    - `getProductDetailById`: `detail_page.dart` (storefront) has error branches on both compositions (`failed: true`, Retry).
+    - `getProductsFamily`: `store_products_grid.dart` via `storeProfileProductsProvider` (`whenData` passes the error on), `store_profile_desktop_catalogue.dart` and `product_row_view.dart` (storefront) all have error branches with Retry. Merchant's `profile/product_row.dart` `_ProductTypeGrid` has an error branch that can now be reached, but its Retry reloads the wrong provider (see Needs from other teams).
+    - **Known gap:** `EmptyStates.noProducts` uses `noProductsFound` as its heading in both cases. On the storefront error branches that pass `onRetry`, a failure still reads "No products found" above Try again. Storefront's parallel error states are expected to replace those branches, so the lead should confirm they do. `profile_view.dart` only invalidates it.
+    - `resolvedProfileStoreProvider`: `profile_view.dart` (storefront) has an error branch with Retry. `ui/store/orders.dart` (commerce) reads `.valueOrNull`, which was already null on the old swallowed path, so its behaviour is identical. The in-file readers (`getStoreView`, `productRowView`, `getStoreOrders`, `getUserPost`) await `.future` inside their own try/catch and still return empty; I deliberately left them unchanged.
+    - `discoveryProductsStreamProvider`: `search_providers.dart` `_searchProductRowsProvider` and `searchStoreResultsProvider` propagate `hasError`; `searchProductsTruncatedProvider` reads `valueOrNull`; `discovery_page.dart` renders `view.failed`.
+    - No reader crashes or shows a worse state.
+- **Planned:**
+  - Many other providers in `streams_providers.dart` still swallow errors (for example `getStore`, `selectedStoreStream`, `orderDetailProvider`, `storeOrdersForStoreProvider`, `getUserPost`, `productRowView`, `getStoreOrders`, `getRandomProduct`). I'll convert them one surface at a time, when a brief names a screen that depends on one, because each needs its readers checked first.
+  - A failure title for `EmptyStates.noProducts` when `onRetry` is set, which still reads "No products found" above Try again. I've left it alone because storefront is replacing those error branches in parallel.
+- **Needs from the lead:** the missing map entries for the **existing** getter `readyToStartSelling` (`app_localizations.dart`, getter already present; add the `'en'` and `'ar'` entries only):
+
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | `readyToStartSelling` | get | Add your first product and start selling. | أضف منتجك الأول وابدأ البيع. | `lib/Widgets/empty_states.dart` `EmptyStates.noProducts`, owner view only (`showAddProductButton: true`) |
+
+- **Needs from other teams:**
+  - **storefront** → `lib/ui/store/products/detail_page.dart`, the comment above `retry()` says `getProductDetailById` "currently turns a failed fetch into an empty list". That is no longer true, so the empty branch now means not found only.
+  - **merchant** → `lib/ui/pages/profile/product_row.dart` `_ProductTypeGrid`: its error branch's Retry calls `ref.refresh(getProducts)` (`allProductsStreamProvider`), but the widget watches `getProductsFamily((storeId:, productType:))`. Now that the family reports failures, the branch can be reached and its Retry reloads a different provider. It should be `ref.invalidate(getProductsFamily((storeId: storeId, productType: productType)))`. (`_ProductRowState`'s own error branch correctly refreshes `productRow`.)
+- **Needs from the CTO:** none
+- **Files touched:** `lib/helpers/streams_providers.dart`, `lib/Widgets/empty_states.dart`, `docs/engineering/teams/platform.md` (Contracts: failure contract and `noProducts` rule), `docs/engineering/reports/platform.md`
+- **Verified:** `bash tool/team_verify.sh --team platform lib/helpers/streams_providers.dart lib/Widgets/empty_states.dart`:
+  ```
+  ok    every file is platform's
+  ok    2 Dart file(s) parse
+  ok    invisible characters: 2/2 files add none
+  ok    strings: 32 uses checked against 1514 AppLocalizations members, 0 missing
+  ok    l10n: app_localizations.dart unchanged from HEAD
+  ok    468  total
+  PASS
+  ```
+  The gate passes with no FAIL even though the string is still missing: it checks for a missing *getter*, and `readyToStartSelling`'s getter exists. A key absent from both maps is only caught when `app_localizations.dart` is in the changed set. `AppLogger.error(message, [error, stackTrace])` matches the new calls.
+- **Not verified:** nothing was analyzed, built or run. The error and empty states have not been seen on screen, and no load failure was reproduced.
