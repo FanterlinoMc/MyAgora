@@ -190,3 +190,127 @@ Append-only. Newest entry at the bottom.
     - The view reads past RLS because postgres owns it and `security_invoker` is not set. Supabase's security advisor will flag it as a security-definer view. That is intended, and it exposes no secret column.
     - A policy subquery against the view is not affected by the caller's RLS on `tables`.
     - Whether any table lives on without `metadata.qr.token` was not checked; the pre-apply count query above answers it.
+
+## 2026-09-16 — Server-priced delivery fee, two-part address, structured opening hours, store notified on shopper cancel (features 4, 6, 7, 11; SQL only)
+- **Built:**
+  - `supabase/migrations/20260916_checkout_server_fee_and_address.sql` (features 6 + 7). Both `marketplace_checkout` and `marketplace_checkout_single_product` now take the shopper's coordinates and the address in two parts. The server computes distance and fee with the client's exact formula and writes its own figures, ignoring any client-sent fee. New columns `orders.delivery_street` and `orders.delivery_area`, while `delivery_address` keeps getting the combined text. New helpers `marketplace_delivery_distance_km` and `marketplace_delivery_fee_egp` (IMMUTABLE, EXECUTE closed to clients). A pg_proc loop drops every overload of both names before they are recreated.
+  - `supabase/migrations/20260916_store_opening_hours.sql` (feature 11). New column `stores.opening_hours jsonb` (version 1 schema), with CHECK `stores_opening_hours_valid` backed by the IMMUTABLE `store_opening_hours_is_valid(jsonb)`. `working_hours` is untouched.
+  - `supabase/migrations/20260916_notify_store_on_shopper_cancel.sql` (feature 4). `marketplace_create_notification` is restated from 0914 with the same six parameters, plus an `ordercancelled` arm before ELSE. The arm is commerce's proposal, checked against the real body.
+  - **Formula source.** `lib/providers/delivery_fee.dart`:
+    - `calculateDistanceKm` (:311-319): haversine with R = 6371 and `deg * (pi/180)`; the store is point 1.
+    - `calculateDeliveryFee` (:323-327): `0.0 + km * 5.0`, with no minimum, no maximum and no rounding. `toStringAsFixed(2)` at :272 is display only.
+  - **When a fee is not priced.** `checkout_data.dart` prices only when the order needs delivery and both ends have a non-zero lat and lng (`storeLatLng` :196-201, `checkoutMoneyProvider` :321-333). Otherwise the client omits the fee and the order is recorded with fee 0 and distance NULL. The server does the same.
+  - **Store coordinates.** `COALESCE(stores.x, products.x)` per field, matching `cart_repository.dart:259-264`.
+  - **Client contract A: checkout** (paste-ready)
+    - Functions (named params; all new ones `DEFAULT NULL`):
+      - `marketplace_checkout(p_user_id uuid, p_order_type text, p_delivery_address text, p_payment_method text = 'cash', p_notes text, p_idempotency_key text, p_delivery_fee float8, p_delivery_distance_km float8, p_delivery_lat float8, p_delivery_lng float8, p_delivery_street text, p_delivery_area text) -> jsonb`
+      - `marketplace_checkout_single_product(p_user_id uuid, p_product_id uuid, p_order_type text, p_quantity int = 1, p_delivery_address text, p_payment_method text = 'cash', p_notes text, p_idempotency_key text, p_delivery_fee float8, p_delivery_distance_km float8, p_delivery_lat float8, p_delivery_lng float8, p_delivery_street text, p_delivery_area text) -> jsonb`
+    - `p_delivery_fee` and `p_delivery_distance_km` are accepted and ignored. Send `p_delivery_lat` and `p_delivery_lng` as a pair. A NULL or 0 on either half, or a store with no coordinates, leaves the order unpriced: `delivery_fee` 0, `delivery_distance_km` null.
+    - **Address.** Street and area are trimmed, and a blank becomes NULL. If either is present, `delivery_address = street + ', ' + area` (the parts present). Otherwise `delivery_address = p_delivery_address`. The "address required" check for delivery orders tests the combined text. Limits: street 200 characters, area 100.
+    - **Returns** the same envelope as before. `data` has id, order_number, status, store_id, total_price (goods only), **delivery_fee**, **delivery_distance_km**, **amount_due** (these three are the server's figures, so show them on the confirmation because they can differ from the screen), delivery_address, delivery_street, delivery_area, item_count.
+    - **New error codes:**
+      - `invalid_delivery_location` (status error): lat outside -90..90, lng outside -180..180, NaN or Infinity
+      - `delivery_address_too_long` (status error)
+    - Existing codes are unchanged: unauthorized, delivery_address_required, product_removed_from_cart, store_closed, store_unavailable, mixed_store_cart, out_of_stock, price_changed, empty_cart, product_missing, checkout_internal_failure.
+    - **Unmigrated database:** a call carrying any of the four new names gets **PGRST202** before anything runs. Treat it like today's `_isMissingFunctionSignature` (PGRST202 / PGRST203 / 42883) and retry with the 0912 set: client-priced `p_delivery_fee` and `p_delivery_distance_km`, and the combined `p_delivery_address`. The retry queue payload should carry the four new values, so a replay sends what the first attempt sent.
+    - New columns: `orders.delivery_street text` (1-200 characters, not blank) and `orders.delivery_area text` (1-100 characters, not blank), both nullable. A direct PostgREST write to them before the migration returns PGRST204.
+  - **Client contract B: opening hours** (paste-ready)
+    - Column `stores.opening_hours jsonb`, nullable. Owners write it through the existing direct update (`StoreRepository.updateStore`; policy `stores_update_owner`, init:497-498, no column list; `_serverOwnedColumns` does not strip it). Inserts go through `stores_insert_owner`. No RPC is involved.
+    - Value, version 1: `{"v":1,"tz":"Africa/Cairo","days":{"sat":[["09:00","23:00"]],"sun":[["09:00","13:00"],["17:00","02:00"]],"mon":[["00:00","24:00"]],"tue":[],"wed":[],"thu":[],"fri":[]}}`
+    - Rules:
+      - exactly the keys v, tz and days
+      - `v` = 1
+      - `tz` = "Africa/Cairo" (version 1 is Cairo-only)
+      - all seven day keys: sat sun mon tue wed thu fri
+      - 0-6 ranges per day
+      - each range is `[open, close]` as "HH:MM", and close may be "24:00"
+      - open must differ from close
+      - close earlier than open means the range runs past midnight into the next day
+      - all day is `["00:00","24:00"]`
+      - ranges are sorted by open time and do not overlap, and only the last range of a day may run past midnight
+    - Meaning:
+      - NULL: no structured hours; never claim open or closed, and show `working_hours`
+      - `[]`: closed that day
+      - **Open at Cairo weekday D, minute M:** any of the following holds
+        - a range of D has open <= M < close ("24:00" = 1440)
+        - an overnight range of D has M >= open
+        - the previous day's last range is overnight and M < its close
+    - Errors:
+      - malformed value: SQLSTATE **23514** (constraint `stores_opening_hours_valid`), so validate on the client first
+      - column not yet added: **PGRST204**; retry the update without `opening_hours`
+  - **Client contract C: shopper-cancel notification** (paste-ready)
+    - Call `marketplace_create_notification` as today: `p_notification_id uuid, p_user_id uuid, p_title, p_body, p_type, p_data jsonb`.
+    - `p_type` = `'orderCancelled'`; it is matched lowercased.
+    - `p_user_id` = the store owner's id.
+    - `p_data` must contain `order_id` (or `orderId`). Commerce's `order_number`, `store_id` and `status: 'cancelled'` are stored but not checked.
+    - Send it **after** the cancel is written: the order must already be status cancelled, and the caller must be its shopper.
+    - Commerce's id `'<orderId>_cancelled_by_shopper'` is safe. `_normalizeNotificationId` (notification_repository.dart:508-517) turns it into a v5 UUID, so a replay updates the same row.
+    - **Refused** (not the shopper, not cancelled, wrong recipient, store owner id not a UUID): **42501** `order_cancel_notification_forbidden`.
+    - **Not yet applied:** **42501** `cross_user_notification_forbidden`, from the ELSE arm, not PGRST202. `_isMissingNotificationRpc` does not match it, so nothing is inserted. Treat either 42501 as "store not notified", and never block the cancel on it.
+    - If the shopper owns the store, the call is a self-notification and needs no arm.
+- **Fixed:** none (feature work). Rule 11: this lane has no dead files (map §Dead code), so nothing was deleted.
+- **Planned:**
+  - **Proposed, needs CTO approval:** refuse a delivery checkout that carries no shopper coordinates when the store has coordinates. Today, and after this migration, leaving the coordinates out records a free delivery, and the coordinates still come from the device.
+  - **Proposed, needs CTO approval:** round the server fee (for example to 0.5 or 1 EGP), on both sides together. It is unrounded today to match the client exactly.
+  - **Proposed, needs CTO approval:** store the shopper coordinates on the order, for auditing the fee and for the courier hook (M-16).
+- **Needs from the lead:**
+  - `bash tool/check_team_ownership.sh` currently exits 1 on `UNOWNED: lib/Models/comment_model.dart`, `lib/Models/like_model.dart` and `lib/Models/top_rank.dart`. The list grew during this task. Git shows the first two as deleted, and `docs/engineering/OWNERS` as modified, by another team's in-flight change, not this one. That global owners FAIL is the gate's only FAIL on my files.
+  - `20260916_live_ranking_trigger.sql` is also in the backend lane, untracked, and was not written in this task. It only reads `public.stores` (:309, :444), so it does not collide with these three.
+  - No strings, tokens or routes. OWNERS needs no entry for these files: `supabase/` maps to backend.
+- **Needs from other teams:**
+  - **commerce:**
+    - `order_repository.dart` `checkoutCart` / `checkoutSingleProduct`: send the four new params, fall back on PGRST202/203/42883 as described in contract A, and show `data.delivery_fee` / `amount_due` after placing.
+    - `checkout.dart`: split the address field into street and area.
+    - Buy now prices the screen from the **product** row's coordinates only (`direct_checkout_provider.dart:25-26`), while the server uses the store row first, so the displayed fee can differ.
+    - Likely bug: `OrderRepository.createOrder` (:74-87) inserts `latitude` / `longitude` into `orders`, which has no such columns (init:172-185), so every call probably returns PGRST204. Callers: `providers/order_cart_provider.dart:36` (commerce) and `helpers/change_notifiiers.dart:147` (platform). `updateOrderDelivery` (:507) writes the same columns and has no callers.
+    - Call `sendOrderCancelledByShopperNotification` after the cancel succeeds.
+  - **storefront:** `lib/Models/store.dart` `toMap` / `fromMap` must carry `opening_hours` (a map, or null) so the merchant form and the readers see it.
+  - **merchant:** a weekly hours editor that writes schema v1 and validates it before saving, with a PGRST204 retry without the key.
+  - **discovery + storefront:** "Open now" and "Open · closes …" / "Closed · opens …" in Cairo time, per contract B; NULL keeps `working_hours` verbatim.
+  - **messaging:** add `NotificationType.orderCancelled`, the sender, and the copy (commerce's list, reports/commerce.md 2026-09-15).
+- **Needs from the CTO:** apply in this order, after migrations 1-8 in STATUS §1.2. Stop and tell the lead if an opening guard aborts; nothing is changed when one does.
+  9. **`20260916_notify_store_on_shopper_cancel.sql`**
+     - **Prerequisite:** migration 3 (`20260914_fix_notification_rpc_types.sql`), and nothing else. The guard stops with "20260914_fix_notification_rpc_types.sql is not applied" if 3 is missing, and applying 3 afterwards would remove the new arm. Safe before the client release: nothing sends the type yet.
+     - **Unblocks:** a shopper's cancel creates an in-app notification row for the store.
+     - **Until applied:** the call is refused with 42501, and the store sees the status change only through its order list.
+  10. **`20260916_store_opening_hours.sql`**
+     - **Prerequisite:** none of 1-8; it can go in at any time.
+     - **Unblocks:** the merchant hours editor, and "Open now" on Near me and the store pages.
+     - **Until applied:** writes of `opening_hours` get PGRST204, and every store shows `working_hours` as today.
+  11. **`20260916_checkout_server_fee_and_address.sql`**
+     - **Prerequisite:** none of 1-8, but apply it only **after the commerce release that sends `p_delivery_lat` / `p_delivery_lng` is live**.
+     - **If applied before that release:** the deployed app still resolves (its parameter names all exist) but sends no coordinates, so every delivery order is recorded unpriced (fee 0, distance null) until the release ships.
+     - **Unblocks:** server-priced fees, and the street/area columns.
+     - **Until applied:** the new client gets PGRST202 and falls back to today's client-priced fee and single address.
+  - **Read-only checks** are at the bottom of each file. The key ones:
+    - A: `select proname, pronargs from pg_proc where proname in ('marketplace_checkout','marketplace_checkout_single_product');` → exactly 2 rows (12 and 14 args), which proves there is no overload. Also `select public.marketplace_delivery_distance_km(30.0444, 31.2357, 30.0626, 31.2197);` → about 2.54301817533977 (fee 12.7150908766988 EGP), matching the client formula run in Node.
+    - B: the validator on the good and bad literals in the file (→ true / false / false).
+    - C: `select count(*) from pg_proc where proname = 'marketplace_create_notification';` → 1, and `position('ordercancelled' in prosrc) > 0`.
+- **Files touched:**
+  - `supabase/migrations/20260916_checkout_server_fee_and_address.sql` (new)
+  - `supabase/migrations/20260916_store_opening_hours.sql` (new)
+  - `supabase/migrations/20260916_notify_store_on_shopper_cancel.sql` (new)
+  - `docs/engineering/teams/backend.md`
+  - `docs/engineering/reports/backend.md`
+  - No Dart. Deleted: none.
+- **Verified:**
+  - `node %TEMP%\plpgparser\check.mjs` (`@libpg-query/parser`, function bodies included; the broken-body control was rejected):
+    - `PASS 20260916_checkout_server_fee_and_address.sql — SQL, 23 statements`; plpgsql bodies parsed; DO blocks 1-3 parsed
+    - `PASS 20260916_store_opening_hours.sql — SQL, 10 statements`; bodies parsed; DO blocks 1-2 parsed
+    - `PASS 20260916_notify_store_on_shopper_cancel.sql — SQL, 7 statements`; bodies parsed; DO blocks 1-2 parsed
+    - `ALL PARSED (SQL + PL/pgSQL)`
+  - `bash tool/team_verify.sh --team backend` on the three migrations plus `docs/engineering/teams/backend.md`:
+    - `ok every file is backend's`; `ok no Dart files`; `ok invisible characters: 4/4 files add none`; `ok strings: 0 uses checked against 1552 AppLocalizations members, 0 missing`
+    - `ok l10n: keys en 1564 -> 1568, ar 1608 -> 1612 …`: another team's in-flight change, not this task
+    - `FAIL UNOWNED: lib/Models/comment_model.dart`, `FAIL UNOWNED: lib/Models/like_model.dart`, and on the last re-run `FAIL UNOWNED: lib/Models/top_rank.dart`: another team's deletions, see Needs from the lead
+    - After two header notes (CHECK added while every row is NULL; a version 2 must drop the constraint before changing the validator's signature), `20260916_store_opening_hours.sql` was re-parsed (`PASS — SQL, 10 statements`, bodies and both DO blocks parsed) and re-gated (`ok invisible characters: 1/1 files add none`)
+  - With only the first two migrations, before the lead added migration C and before those parallel changes, the gate was a clean `PASS` (`ok 471 total`).
+  - `check_team_ownership.sh backend` lists all three new files.
+  - Diffing the notification function body against `20260914_fix_notification_rpc_types.sql` shows only the added `ordercancelled` block (lines 178-220). No other migration defines that function (grep: only the 0321 and 0914 files).
+  - The fee reference values come from the client's formula run in Node.
+- **Not verified:**
+  - No SQL was executed.
+  - Postgres `sin`/`cos`/`atan2` and Dart's can differ in the last binary digit of a result, so the server fee can differ from the displayed one only below a millionth of a piastre.
+  - The opening-hours validator's accept and reject cases were reasoned, not run.
+  - That a CHECK needs EXECUTE for the writing role (why PUBLIC keeps it) rests on Postgres semantics, not a probe.
+  - No signed-in checkout or cancel was made.
