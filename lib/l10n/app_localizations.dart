@@ -1003,6 +1003,62 @@ class AppLocalizations {
           'Caption saved',
       'postCaptionSaveFailed':
           'Couldn\'t save the caption. Try again.',
+      'storeHoursOpenClosesAt':
+          'Open · closes {time}',
+      'storeHoursClosedOpensAt':
+          'Closed · opens {time}',
+      'storeHoursClosedOpensDayAt':
+          'Closed · opens {day} {time}',
+      'storeHoursOpen24h':
+          'Open 24 hours',
+      'storeHoursClosed':
+          'Closed',
+      'storeHoursWeeklyTitle':
+          'Weekly hours',
+      'storeHoursWeeklyNote':
+          'Lets shoppers see whether you\'re open right now. The text above still shows wherever weekly hours aren\'t available.',
+      'storeHoursSetWeekly':
+          'Set weekly hours',
+      'storeHoursRemoveWeekly':
+          'Remove weekly hours',
+      'storeHoursSameEveryDay':
+          'Same hours every day',
+      'storeHoursEveryDay':
+          'Every day',
+      'storeHoursSetTimes':
+          'Set times',
+      'storeHoursAddTimes':
+          'Add more times',
+      'storeHoursOpensAt':
+          'Opens at',
+      'storeHoursClosesAt':
+          'Closes at',
+      'storeHoursUntilNextDay':
+          'until {time} the next day',
+      'storeHoursIssueOverlap':
+          'These times overlap. Change one so they don\'t.',
+      'storeHoursIssueSameTime':
+          'Opening and closing times can\'t be the same.',
+      'storeHoursIssueTooMany':
+          'Up to 6 sets of times a day.',
+      'storeHoursIssueNoneOpen':
+          'Set the times you\'re open, or remove weekly hours.',
+      'storeHoursInvalid':
+          'Check the weekly hours before saving.',
+      'storeHoursNotSavedYet':
+          'Store saved. Weekly hours can\'t be saved until a database update is applied, so shoppers see your text hours for now.',
+      'storeHoursSaveFailed':
+          'Store saved, but its weekly hours weren\'t. Try saving again.',
+      'searchLoadMoreFailed':
+          'Couldn’t load more results.',
+      'searchEndOfResults':
+          'That’s everything that matches.',
+      'searchStoresMayBeIncomplete':
+          'Some stores that sell matching products may be missing. Narrow the search to see them all.',
+      'nearMeOpenNowChip':
+          'Open now',
+      'nearMeOpenNowEmpty':
+          'No shop that lists its opening hours is open right now.',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -2510,6 +2566,62 @@ class AppLocalizations {
           'تم حفظ الوصف',
       'postCaptionSaveFailed':
           'تعذّر حفظ الوصف. حاول مرة أخرى.',
+      'storeHoursOpenClosesAt':
+          'مفتوح · يغلق {time}',
+      'storeHoursClosedOpensAt':
+          'مغلق · يفتح {time}',
+      'storeHoursClosedOpensDayAt':
+          'مغلق · يفتح {day} {time}',
+      'storeHoursOpen24h':
+          'مفتوح على مدار الساعة',
+      'storeHoursClosed':
+          'مغلق',
+      'storeHoursWeeklyTitle':
+          'مواعيد الأسبوع',
+      'storeHoursWeeklyNote':
+          'تتيح للمتسوقين معرفة ما إذا كان متجرك مفتوحًا الآن. ويظل النص أعلاه ظاهرًا حيث لا تتوفر مواعيد الأسبوع.',
+      'storeHoursSetWeekly':
+          'تحديد مواعيد الأسبوع',
+      'storeHoursRemoveWeekly':
+          'إزالة مواعيد الأسبوع',
+      'storeHoursSameEveryDay':
+          'المواعيد نفسها كل يوم',
+      'storeHoursEveryDay':
+          'كل يوم',
+      'storeHoursSetTimes':
+          'تحديد المواعيد',
+      'storeHoursAddTimes':
+          'إضافة فترة أخرى',
+      'storeHoursOpensAt':
+          'يفتح الساعة',
+      'storeHoursClosesAt':
+          'يغلق الساعة',
+      'storeHoursUntilNextDay':
+          'حتى {time} من اليوم التالي',
+      'storeHoursIssueOverlap':
+          'هذه الفترات متداخلة. غيّر إحداها حتى لا تتداخل.',
+      'storeHoursIssueSameTime':
+          'لا يمكن أن يكون وقت الفتح هو نفسه وقت الإغلاق.',
+      'storeHoursIssueTooMany':
+          'بحد أقصى 6 فترات في اليوم.',
+      'storeHoursIssueNoneOpen':
+          'حدد مواعيد فتح متجرك، أو أزل مواعيد الأسبوع.',
+      'storeHoursInvalid':
+          'راجع مواعيد الأسبوع قبل الحفظ.',
+      'storeHoursNotSavedYet':
+          'تم حفظ المتجر. لا يمكن حفظ مواعيد الأسبوع حتى يتم تطبيق تحديث لقاعدة البيانات، لذلك يرى المتسوقون نص المواعيد الذي كتبته حاليًا.',
+      'storeHoursSaveFailed':
+          'تم حفظ المتجر، لكن لم تُحفظ مواعيد الأسبوع. حاول الحفظ مرة أخرى.',
+      'searchLoadMoreFailed':
+          'تعذر تحميل المزيد من النتائج.',
+      'searchEndOfResults':
+          'هذه كل النتائج المطابقة.',
+      'searchStoresMayBeIncomplete':
+          'قد لا تظهر بعض المتاجر التي تبيع منتجات مطابقة. ضيّق البحث لعرضها كلها.',
+      'nearMeOpenNowChip':
+          'مفتوح الآن',
+      'nearMeOpenNowEmpty':
+          'لا يوجد متجر مفتوح الآن من المتاجر التي حددت مواعيد عملها.',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -5031,6 +5143,38 @@ class AppLocalizations {
   String get postDeleteFailed => _translate('postDeleteFailed');
   String get postCaptionSaved => _translate('postCaptionSaved');
   String get postCaptionSaveFailed => _translate('postCaptionSaveFailed');
+  String storeHoursOpenClosesAt(String time) =>
+      _translate('storeHoursOpenClosesAt').replaceAll('{time}', time);
+  String storeHoursClosedOpensAt(String time) =>
+      _translate('storeHoursClosedOpensAt').replaceAll('{time}', time);
+  String storeHoursClosedOpensDayAt(String day, String time) =>
+      _translate('storeHoursClosedOpensDayAt').replaceAll('{day}', day).replaceAll('{time}', time);
+  String get storeHoursOpen24h => _translate('storeHoursOpen24h');
+  String get storeHoursClosed => _translate('storeHoursClosed');
+  String get storeHoursWeeklyTitle => _translate('storeHoursWeeklyTitle');
+  String get storeHoursWeeklyNote => _translate('storeHoursWeeklyNote');
+  String get storeHoursSetWeekly => _translate('storeHoursSetWeekly');
+  String get storeHoursRemoveWeekly => _translate('storeHoursRemoveWeekly');
+  String get storeHoursSameEveryDay => _translate('storeHoursSameEveryDay');
+  String get storeHoursEveryDay => _translate('storeHoursEveryDay');
+  String get storeHoursSetTimes => _translate('storeHoursSetTimes');
+  String get storeHoursAddTimes => _translate('storeHoursAddTimes');
+  String get storeHoursOpensAt => _translate('storeHoursOpensAt');
+  String get storeHoursClosesAt => _translate('storeHoursClosesAt');
+  String storeHoursUntilNextDay(String time) =>
+      _translate('storeHoursUntilNextDay').replaceAll('{time}', time);
+  String get storeHoursIssueOverlap => _translate('storeHoursIssueOverlap');
+  String get storeHoursIssueSameTime => _translate('storeHoursIssueSameTime');
+  String get storeHoursIssueTooMany => _translate('storeHoursIssueTooMany');
+  String get storeHoursIssueNoneOpen => _translate('storeHoursIssueNoneOpen');
+  String get storeHoursInvalid => _translate('storeHoursInvalid');
+  String get storeHoursNotSavedYet => _translate('storeHoursNotSavedYet');
+  String get storeHoursSaveFailed => _translate('storeHoursSaveFailed');
+  String get searchLoadMoreFailed => _translate('searchLoadMoreFailed');
+  String get searchEndOfResults => _translate('searchEndOfResults');
+  String get searchStoresMayBeIncomplete => _translate('searchStoresMayBeIncomplete');
+  String get nearMeOpenNowChip => _translate('nearMeOpenNowChip');
+  String get nearMeOpenNowEmpty => _translate('nearMeOpenNowEmpty');
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');
