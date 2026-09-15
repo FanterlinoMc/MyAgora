@@ -429,8 +429,9 @@ class NotificationModel {
       case 'orderstatusupdate':
       case 'orderupdated':
         return NotificationType.orderStatusUpdate;
-      // The RPC lowercases `p_type`, so a stored row reads 'ordercancelled';
-      // the normalisation above makes 'orderCancelled' match it too.
+      // The RPC lowercases `p_type` only to choose its permission arm and
+      // stores it verbatim ('orderCancelled'); the normalisation above matches
+      // either spelling.
       case 'ordercancelled':
       case 'ordercanceled':
         return NotificationType.orderCancelled;

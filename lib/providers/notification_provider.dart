@@ -145,6 +145,15 @@ class NotificationCenterController
   bool _started = false;
   bool _hasCompletedInitialSync = false;
 
+  /// Rows [markConversationRead] flipped locally whose UPDATE has not
+  /// finished. A realtime emission taken before the write lands still says
+  /// unread; [_applyNotifications] keeps these read so the badge does not
+  /// bounce back.
+  final Set<String> _pendingReadIds = <String>{};
+
+  /// Conversations with a [markConversationRead] write running.
+  final Set<String> _conversationMarksInFlight = <String>{};
+
   NotificationCenterController(
     this._ref,
     this._repository,
@@ -396,6 +405,118 @@ class NotificationCenterController
     }
   }
 
+  /// Marks the new-message notifications of one conversation read, when its
+  /// chat is on screen: called by `ChatPage` as it opens and after it marks
+  /// its messages read, and by [_applyNotifications] for rows that arrive
+  /// while that chat is open.
+  ///
+  /// The badges and the inbox read this controller's state, so the rows are
+  /// flipped here first (every count and list provider follows at once; no
+  /// provider is invalidated), then one UPDATE persists them
+  /// (`NotificationRepository.markConversationNotificationsAsRead`).
+  ///
+  /// No double work: nothing is sent unless this state holds an unread row
+  /// for the conversation. A chat opened from its notification finds that row
+  /// already flipped by the coordinator's `markAsRead`, so only other unread
+  /// rows of the same chat (if any) are written. One call per conversation
+  /// runs at a time.
+  Future<void> markConversationRead(String conversationId) async {
+    final String conversation = conversationId.trim();
+    final String? userId = _userId?.trim();
+    if (!mounted ||
+        conversation.isEmpty ||
+        userId == null ||
+        userId.isEmpty ||
+        _conversationMarksInFlight.contains(conversation)) {
+      return;
+    }
+
+    final Set<String> ids = <String>{
+      for (final notification in state.notifications)
+        if (_isUnreadMessageOf(notification, conversation)) notification.id,
+    };
+    if (ids.isEmpty) {
+      return;
+    }
+
+    _conversationMarksInFlight.add(conversation);
+    _pendingReadIds.addAll(ids);
+    _setReadState(ids, isRead: true);
+
+    try {
+      await _repository.markConversationNotificationsAsRead(
+        userId: userId,
+        conversationId: conversation,
+      );
+    } catch (error, stackTrace) {
+      AppLogger.error(
+        'Failed to mark conversation notifications as read: $error',
+        error,
+        stackTrace,
+      );
+      // Left unread; the next open of the chat, or the next row for it, tries
+      // again.
+      _setReadState(ids, isRead: false);
+    } finally {
+      _pendingReadIds.removeAll(ids);
+      _conversationMarksInFlight.remove(conversation);
+    }
+  }
+
+  /// Matches exactly what the server-side filter matches (`type` and
+  /// `data->>conversation_id`), so the local flip and the UPDATE agree.
+  bool _isUnreadMessageOf(NotificationModel notification, String conversation) {
+    return !notification.isRead &&
+        notification.type == NotificationType.newMessage &&
+        (notification.metadata['conversation_id']?.toString().trim() ?? '') ==
+            conversation;
+  }
+
+  void _setReadState(Set<String> ids, {required bool isRead}) {
+    if (!mounted) {
+      return;
+    }
+    bool needsChange(NotificationModel notification) =>
+        ids.contains(notification.id) && notification.isRead != isRead;
+    if (!state.notifications.any(needsChange)) {
+      return;
+    }
+    final updated = <NotificationModel>[
+      for (final notification in state.notifications)
+        needsChange(notification)
+            ? notification.copyWith(isRead: isRead)
+            : notification,
+    ];
+    state = state.copyWith(
+      notifications: updated,
+      lastUpdatedAt: DateTime.now().toUtc(),
+    );
+  }
+
+  /// Unread new-message rows whose chat is on screen, with the app in the
+  /// foreground, are marked read as they arrive: the reader is looking at
+  /// them. (`_showLocalNotification` holds their banner back on the same
+  /// terms.)
+  void _markOpenConversationsRead(List<NotificationModel> notifications) {
+    final AppLifecycleState? lifecycle =
+        WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) {
+      return;
+    }
+    final Set<String> open = <String>{
+      for (final notification in notifications)
+        if (!notification.isRead &&
+            notification.type == NotificationType.newMessage &&
+            OpenConversationRegistry.isOpen(
+              notification.metadata['conversation_id']?.toString(),
+            ))
+          notification.metadata['conversation_id'].toString().trim(),
+    };
+    for (final conversation in open) {
+      unawaited(markConversationRead(conversation));
+    }
+  }
+
   Future<void> deleteNotification(String notificationId) async {
     final previous = state.notifications;
     final updated = previous
@@ -444,7 +565,12 @@ class NotificationCenterController
         .map((notification) => notification.id)
         .where((id) => id.trim().isNotEmpty)
         .toSet();
-    final merged = _mergeNotifications(notifications);
+    final merged = <NotificationModel>[
+      for (final notification in _mergeNotifications(notifications))
+        !notification.isRead && _pendingReadIds.contains(notification.id)
+            ? notification.copyWith(isRead: true)
+            : notification,
+    ];
     state = state.copyWith(
       status: merged.isEmpty
           ? NotificationCenterStatus.empty
@@ -453,6 +579,10 @@ class NotificationCenterController
       clearError: true,
       lastUpdatedAt: DateTime.now().toUtc(),
     );
+
+    // Before the first-sync return, so a chat opened cold (by a shared link or
+    // before the inbox loaded) still clears its notifications.
+    _markOpenConversationsRead(merged);
 
     if (!_hasCompletedInitialSync) {
       _hasCompletedInitialSync = true;

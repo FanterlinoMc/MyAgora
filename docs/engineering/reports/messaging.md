@@ -182,3 +182,62 @@ Append-only. Newest entry at the bottom.
   - The live refusal path on an unmigrated database, the store owner's banner, and the tap landing on `OrderDetail`, all signed in.
   - `test/models/notification_model_test.dart` was left alone. It was already unrunnable: it imports `cloud_firestore` and asserts `createdAt` is a `Timestamp`, but `createdAt` is a `DateTime`.
   - An order with an empty `reference` shows the stored English title ("Order  cancelled").
+
+## 2026-09-15 - A chat's notifications are marked read when the chat is read (STATUS §3)
+- **Built:** none (bug fix).
+- **Fixed:**
+  - **Bug:** a new-message notification stayed unread in the inbox and on the bell badges after its conversation was opened and read.
+  - **Cause:** reading a chat updated `messages` only. The notification row was marked read solely by tapping it (`NotificationNavigationCoordinator`, `markAsRead` by id), so a chat opened any other way (the conversation list, a store's chat pill, an order card) left it unread for good.
+  - **Fix, server side:** `NotificationRepository.markConversationNotificationsAsRead({userId, conversationId})` sends one UPDATE: `is_read = true` where `user_id` = reader, `type ilike 'newMessage'`, `data->>conversation_id` = the chat and `is_read = false`.
+    - `conversation_id` in `data` is the key `sendNewMessageNotification` writes.
+    - `ilike` because the functions store `p_type` verbatim, so a wrong-case `eq` would update nothing and look like success.
+  - **Fix, local state:** `NotificationCenterController.markConversationRead(conversationId)` first flips the matching rows in the controller's own state.
+    - That state is the source every badge and list provider watches (`notificationUnreadCountProvider`, `unreadNotificationsCountProvider`, `userNotificationsProvider`, `filteredNotificationsProvider`), so they update at once. Nothing is invalidated: invalidating the controller would tear down its realtime subscription and re-fetch.
+    - Then it makes the one call, and reverts those rows if the call fails.
+    - Ids whose write is still running are kept read if a stale realtime emission arrives first (`_pendingReadIds`). One write runs per conversation at a time.
+  - **When it runs:**
+    1. `ChatPage.didChangeDependencies` calls it when the page claims its room (after the frame, via a microtask). This covers every chat opened directly.
+    2. `_markReadIfNeeded` calls it after a successful `markConversationAsRead`.
+    3. `_applyNotifications` calls it for unread rows whose chat is open (`OpenConversationRegistry`) while the app is in the foreground. This covers a row that arrives while the chat is on screen and a chat opened before the inbox had loaded. The call runs before the first-sync return, so a cold open works too.
+  - **No double work:** the method makes no request unless the controller holds an unread row whose `type` and `data.conversation_id` match the chat, which is exactly what the server filter matches. A chat opened from its notification finds the tapped row already flipped by the coordinator, so that row is not written twice. Only other unread rows of the same chat, if there are any, go out in the single UPDATE.
+  - **RLS:** no server change. `notifications_own` is `FOR ALL USING (auth.uid() = user_id)` (`20260314_init_schema.sql:583-584`). With no `WITH CHECK`, `USING` also gates the updated row, and `user_id` is not changed.
+  - **Unmigrated database:** only `user_id`, `type`, `is_read` and `data` are used, all created by `20260314_init_schema.sql:345-354`. No RPC and no new column. A failed write is logged and the rows stay unread, and the message read marking is unaffected.
+  - Also fixed a comment in `notification_model.dart` `parseType`, which claimed the RPC lowercases the stored type. It lowercases only to pick its permission arm.
+- **Planned:**
+  - Delete the 13 dead notification/chat files once the lead clears them (STATUS §1.8). Their `OWNERS` rows are the lead's.
+  - Known issue 9: `markConversationAsRead` and `markAllAsRead` still write one row at a time. Both could become one filtered UPDATE like this one.
+- **Needs from the lead:** strike the `docs/engineering/STATUS.md` §3 row "A chat notification stays unread after its chat is read | messaging". The app side is closed (see Fixed). No strings, tokens, routes or shared files.
+- **Needs from other teams:** none. Backend: no RLS or schema change is required.
+- **Needs from the CTO:** none.
+- **Files touched:**
+  - `lib/services/supabase/database/repositories/notification_repository.dart`
+  - `lib/providers/notification_provider.dart`
+  - `lib/ui/pages/chat_screen.dart`
+  - `lib/Models/notification_model.dart` (comment only)
+  - `docs/engineering/teams/messaging.md`
+  - `docs/engineering/reports/messaging.md`
+
+  Deleted: none.
+- **Verified:**
+  - `bash tool/team_verify.sh --team messaging` on the 4 Dart files:
+    ```
+    == 4 file(s) for messaging
+      ok    every file is messaging's
+      ok    4 Dart file(s) parse
+      ok    invisible characters: 4/4 files add none
+      ok    strings: 10 uses checked against 1605 AppLocalizations members, 0 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+      ok    465  total
+    PASS
+    ```
+  - The stored `type` spelling was read from source. Both notification functions insert `COALESCE(p_type, 'general')` unchanged (`20260914_fix_notification_rpc_types.sql:249`, `20260916_notify_store_on_shopper_cancel.sql:360`), and the client sends `NotificationType.newMessage.name`.
+  - `NotificationModel.fromMap` puts the row's `data` into `metadata` as-is, so the local match on `metadata['conversation_id']` checks the same value as `data->>conversation_id`.
+  - No double write, from the code: the coordinator's `_routeNotification` calls `unawaited(markAsRead(id))` before `await _performNavigation(target)`. `NotificationCenterController.markAsRead` assigns `state` before its first `await`, and an async body runs synchronously up to its first await. So the tapped row is already read in state before the chat page mounts, and `_isUnreadMessageOf` skips it.
+  - The complementary case: an OS tap on a cold start, when the row is not in state yet. `markAsRead` returns early at `index == -1` and writes nothing, and the row is cleared once by `_applyNotifications` -> `_markOpenConversationsRead` when the inbox loads with the chat open.
+  - No storm: the UPDATE's own realtime echo reaches `_applyNotifications` with the rows already read, so nothing fires; `_conversationMarksInFlight` covers the window before it lands.
+- **Not verified:**
+  - **Main risk: the `data->>conversation_id` filter.** No other repository filters on a JSON path through the Dart client, and an UPDATE that matches nothing still returns success. Device check: signed in, open a chat that has an unread notification from the conversation list, leave, and reload the inbox (or background and resume). The row must stay read. If it comes back unread, the filter key is the first suspect. The fallback is `.inFilter('id', ids)` over the ids `markConversationRead` already computes, which is still one call.
+  - Nothing was run; type errors wait for the lead's analyze. Worth a look there: `ref.read` inside `didChangeDependencies`, and the new import cycle `chat_screen.dart` -> `notification_provider.dart` -> `chat_sections.dart`, which Dart allows.
+  - Signed in, on a device: a chat opened from the list clears its badge; a chat opened from the notification sends no second UPDATE (network tab); a message arriving while the chat is open leaves no unread row.
+  - Older rows that carry the chat id only in `route_params` or under `room_id` are not matched on either side (the current writer always sets `data.conversation_id`).
+  - Several open tabs of one account: another tab's badge updates only through realtime.

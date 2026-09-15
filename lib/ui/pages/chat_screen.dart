@@ -54,6 +54,8 @@
 //   The composer at 320: 284 less a 46 send button and a 10 gap leaves 228 for
 //        the field, which is a field and not a label — it cannot overflow.
 
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -64,6 +66,8 @@ import '../../helpers/streams_providers.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/messages_pro.dart';
+import '../../providers/notification_provider.dart'
+    show notificationCenterProvider;
 import '../../providers/repository_providers.dart';
 import '../../providers/unified_favorites_provider.dart';
 import '../Notification/favorite_heart_button.dart';
@@ -139,6 +143,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     }
     if (wanted.isNotEmpty) {
       OpenConversationRegistry.open(wanted);
+      // Opening the chat reads its notifications too, whether the reader came
+      // from the notification or not. A no-op (no request) when none is
+      // unread, which is the case when the coordinator already marked the one
+      // that was tapped. After this frame: a provider cannot change mid-build.
+      final notifications = ref.read(notificationCenterProvider.notifier);
+      Future.microtask(() => notifications.markConversationRead(wanted));
     }
     _registeredRoomId = wanted;
   }
@@ -216,6 +226,11 @@ class _ChatPageState extends ConsumerState<ChatPage> {
               userId: userId,
             );
         container.invalidate(messageList);
+        // And the chat's notifications, for rows that arrived after the open.
+        // A no-op when none is unread.
+        unawaited(container
+            .read(notificationCenterProvider.notifier)
+            .markConversationRead(roomId));
       } catch (_) {
         // Left unread; the next message from the other party tries again.
       } finally {

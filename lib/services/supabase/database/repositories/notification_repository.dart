@@ -198,6 +198,46 @@ class NotificationRepository {
     }
   }
 
+  /// Marks every unread new-message notification of one conversation read, in
+  /// one UPDATE filtered by user, type and the conversation id in `data`.
+  ///
+  /// - `data->>conversation_id` is the key `sendNewMessageNotification` writes
+  ///   (and the one the RPC's `newmessage` arm reads first). Rows that carry
+  ///   the id only under `route_params` or `room_id` are not matched.
+  /// - `type` is matched with `ilike`, because the functions store `p_type`
+  ///   verbatim (`'newMessage'`) and a case-sensitive `eq` against another
+  ///   spelling would update nothing and look like success.
+  /// - `is_read = false` keeps a repeat call from rewriting rows.
+  ///
+  /// RLS: `notifications_own` is `FOR ALL USING (auth.uid() = user_id)`
+  /// (20260314_init_schema.sql), so the reader may update their own rows. It
+  /// uses only columns from that migration, so it works on any database.
+  Future<void> markConversationNotificationsAsRead({
+    required String userId,
+    required String conversationId,
+  }) async {
+    final String user = userId.trim();
+    final String conversation = conversationId.trim();
+    if (user.isEmpty || conversation.isEmpty) {
+      return;
+    }
+
+    try {
+      await _dbService.client
+          .from(_notificationsTable)
+          .update({'is_read': true})
+          .eq('user_id', user)
+          .ilike('type', NotificationType.newMessage.name)
+          .eq('data->>conversation_id', conversation)
+          .eq('is_read', false);
+    } catch (e) {
+      AppLogger.error(
+        'Failed to mark conversation notifications as read: $e',
+      );
+      rethrow;
+    }
+  }
+
   Future<void> deleteNotification(String notificationId) async {
     try {
       AppLogger.info('Deleting notification: $notificationId');
