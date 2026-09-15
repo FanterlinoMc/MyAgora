@@ -67,3 +67,81 @@ Append-only. The newest entry goes at the bottom.
 - **Needs from the CTO:** none
 - **Files touched:** `product_repository.dart`, `product_detail_standing.dart`, `detail_page.dart`, `store_products_grid.dart`, `store_profile_desktop_catalogue.dart`, `product_detail_desktop.dart`
 - **Verified:** team parse check exit 0 and invisible-character scan 0; callers of `getDiscoveryProducts` read. Lead reviewed the repository, standing-line and detail-page diffs. **Not verified:** rendering, runtime error propagation; analyze runs at batch end.
+
+## 2026-09-15 - Product page and store profile: add-to-cart feedback, double taps, sign-in return, load failures
+- **Built:** none (fixes only)
+- **Fixed** (ranked by what a shopper notices):
+  1. **A double tap on Add to cart put 2 units in the cart and opened the cart twice** (1d dock and 4a buy column). Nothing guarded re-entry. Both taps passed `isProductInCart` before either insert landed. Each `addToCartSafe` call mints its own idempotency key (`cart_repository.dart:82`), and the RPC's `ON CONFLICT ... quantity + EXCLUDED.quantity` (`20260318_marketplace_reliability.sql:385-390`) added both units. Then `/CartPage` was pushed twice, so back from the cart landed on the cart. Fix: `productCartWritesInFlight` in `product_detail_actions.dart` rejects a second write for the same product while one is in flight. Both buttons listen to it and show a spinner, ignoring taps.
+  2. **Adding gave no confirmation and forced a page change.** Success pushed `/CartPage` straight away. It now stays on the product and shows `addedToCart` with a `checkout` action that pushes `/CartPage`: the same label and destination as discovery's `handleAddToCart`. "Already in cart" gets the same action.
+  3. **Every refusal was the server's English sentence**, including to Arabic readers (`result.error?.message`). `_cartFailureMessage` now words it from the RPC code: `store_unavailable` gives `cartBlockedStoreClosed`; `mixed_store_cart` gives `productCartOtherStore` (new) with the cart action; `out_of_stock` gives `outOfStock`; `product_missing` gives `cartBlockedProductUnavailable`; `queued_for_retry` gives `productCartQueued` (new); anything else gives `searchAddToCartFailed`. `unauthorized` sends the shopper to sign-in.
+  4. **Signing in to buy lost the product.** Add to cart and Buy now pushed a bare `/SignInPage`, so after sign-in the redirect sent the shopper to `/`. Both now push `signInLocation(from: productLocation(...))`, which the router redirect and the OAuth round trip honour (`router.dart:571-579`, `sign_in_page.dart:179`). A signed-in shopper whose auth stream had not emitted yet was also treated as signed out; `_currentUser` now falls back to the client session.
+  5. **A failed duplicate check showed nothing.** `isProductInCart` rethrows, and the error escaped as an unhandled future. It now shows `searchAddToCartFailed`.
+  6. **Snackbars queued.** Repeated outcomes stacked one after another. `_notify` now hides the current snackbar first, so each outcome shows once.
+  7. **A double tap on Buy now pushed two checkout pages**, so back from checkout returned to checkout. It now has a 1-second repeat-tap guard per product. The sign-in push has the same guard.
+  8. **Product failed to load: no Retry, and the page said the product was removed.** `detail_page.dart` `_MissingState` now has Retry (invalidates `getProductDetailById(params)`; `ProductDetailParams` has `==`). The error branch says `somethingWentWrong` without the "removed" body. That branch only fires once platform rethrows (see below); until then a network failure lands in the empty-result state, which now at least has Retry.
+  9. **A store that failed to load, or did not exist, was a dead end.** `_ProfileMessage` had Retry only, and the cover that carries Back is not drawn in that state, so a cold `/p/` link left the browser as the only way out, on phone and desktop. It now has Back (pop, else `go('/')`) when `showBackButton` is true. The owner's tab passes false, so it is unchanged there.
+  10. After the add's awaits, `ref` was used to clear checkout state, which throws if the page has been left. Those notifiers are now read before the first await. The product tiles on 2b (`_ProductTile`), 4b (the catalogue tile) and 4a ("More from this store") now build their link with `productLocation`, which leaves out an empty `?storeId=`.
+- **Checked and correct, not changed:** Buy now pushes `/CheckOut`, and checkout's back is `canPop() ? pop() : go('/')` (`checkout.dart:719`, `delivery_cart.dart:780`), so back returns to the product. Every back control on 1d, 4a, 2b and 4b (`_MediaBackButton`, `_Breadcrumb`, `_CoverBackButton`, desktop `_BackButton`) goes to `/` when there is nothing to pop. Sold out passes null callbacks to both actions. What the add writes is unchanged: the duplicate check, `addToCartSafe` with quantity 1 (RPC, retry queue), and the direct and cart checkout clears. Buy now's writes are unchanged.
+- **Planned:**
+  - `bug`: disable both actions on 1d and 4a when the store row the page already loads is inactive, instead of letting the RPC refuse the tap.
+  - `bug`: after an `out_of_stock` or `product_missing` refusal, invalidate `getProductDetailById` so the button turns to "Out of stock" without a reload.
+  - `risk`: the floating snackbar sits over 1d's docked buttons for its 4 seconds. Moving the dock to `Scaffold.bottomNavigationBar` would lift the snackbar above it; that needs a visual check first.
+  - `risk`: give the 2b and 4b grids a real load-failed state once platform rethrows `getProductsFamily`.
+- **Needs from the lead:**
+  - Strings (both used in `lib/ui/store/products/components/product_detail_actions.dart`, `_cartFailureMessage`):
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `productCartOtherStore` | get | Your cart has items from another store. Check out or clear it before adding from this one. | سلتك فيها منتجات من متجر آخر. أكمل طلبها أو أفرغها قبل الإضافة من هذا المتجر. | `product_detail_actions.dart:122` |
+    | `productCartQueued` | get | No connection. This is saved on your device and will be added to your cart when you're back online. | لا يوجد اتصال. حُفظ هذا على جهازك وسيُضاف إلى سلتك عند عودة الاتصال. | `product_detail_actions.dart:128` |
+  - Optional, for consistency across the app: the snackbar action says "Checkout" but opens the cart, here and in discovery's grid. If a `viewCart` string is wanted ("View cart" / "عرض السلة"), both call sites should switch together.
+  - Map stamp: `docs/engineering/teams/storefront.md` line 3 now reads 2026-09-15. Fill in the commit sha when you commit.
+  - No routes, tokens or shell changes are needed.
+- **Needs from other teams:**
+  - `platform` -> `lib/helpers/streams_providers.dart`: three providers turn failures into empty or null. Because of that, a network failure reads as "not available":
+    - `getProductDetailById` (:805-811): rethrow, keeping `[]` for a missing row. 1d/4a's error state is already built for it.
+    - `getProductsFamily` (:848-850): 2b/4b show "No products found" when the fetch failed.
+    - `resolvedProfileStoreProvider` (:149-154): the store page shows "not available" when the lookup failed.
+  - `platform` -> `lib/Widgets/empty_states.dart` `noProducts`: its second line is `readyToStartSelling`, which has a getter (`app_localizations.dart:4809`) but no `en` or `ar` entry, so every empty store grid on 2b/4b shows a blank line in both languages. It is also seller copy on a shopper's page. It needs a shopper variant, or the line dropped when `showAddProductButton` is false.
+  - `discovery` -> `ui/pages/product discovery/components/product_grid.dart` `handleAddToCart` has the same defects fixed here:
+    - Signed out, `context.go('/SignInPage')` (:178) has no `from` and discards the stack.
+    - A throw from `isProductInCart` (:199) is uncaught.
+    - The `addToCart` wrapper throws the server's English message, so every refusal shows the generic `searchAddToCartFailed`.
+    - There is no double-tap guard (two units).
+    - Snackbars queue.
+  - `commerce` -> for information: Add to cart on the product page no longer opens `/CartPage` by itself; the cart is one tap away on the snackbar. We now depend on the RPC error codes above staying stable.
+- **Needs from the CTO:** none
+- **Files touched:**
+  - `lib/ui/store/products/components/product_detail_actions.dart`
+  - `lib/ui/store/products/components/product_detail_dock.dart`
+  - `lib/ui/store/products/detail_page.dart`
+  - `lib/ui/store/products/web/product_detail_desktop.dart`
+  - `lib/ui/pages/StoerViews/profile_view.dart`
+  - `lib/ui/pages/StoerViews/components/store_products_grid.dart`
+  - `lib/ui/pages/StoerViews/web/store_profile_desktop_catalogue.dart`
+  - `docs/engineering/teams/storefront.md`
+  - `docs/engineering/reports/storefront.md`
+- **Verified:**
+  - `bash tool/team_verify.sh --team storefront <the 7 Dart files>`:
+    ```
+    == lane     ok    every file is storefront's
+    == parse    ok    7 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 7/7 files add none
+      FAIL  missing string getter `productCartOtherStore`, used at lib/ui/store/products/components/product_detail_actions.dart:122
+      FAIL  missing string getter `productCartQueued`, used at lib/ui/store/products/components/product_detail_actions.dart:128
+      ok    strings: 36 uses checked against 1512 AppLocalizations members, 2 missing
+      ok    l10n: keys en 1526 -> 1527, ar 1571 -> 1571; Arabic characters 29102 -> 29102 (+0); parity en-only 11 -> 11, ar-only 56 -> 55
+    == owners   ok    468  total
+    ```
+    The two FAILs are exactly the strings requested above.
+  - `app_localizations.dart` changed from HEAD while this task ran, and storefront did not edit it. The first gate run (5 files) reported it unchanged; the second shows one more `en` key. Someone else is editing it in parallel; check that before adding the two strings.
+  - Every existing key used has an `en` entry, an `ar` entry and a getter: `addedToCart` (538/2398/4346), `checkout` (78/2073/4735), `productAlreadyInCart` (255/2484/4741), `cartBlockedStoreClosed`, `cartBlockedMixedStores`, `cartBlockedProductUnavailable` (1988-1991/3836-3839/4871-4873), `outOfStock` (535/2395/4345), `searchAddToCartFailed` (1302/3159/5312), `retry` (192/2470/4391), `somethingWentWrong` (519/2476/4397), `back` (543/2483/4740).
+  - RPC codes read from `20260318_marketplace_reliability.sql:259-364`; the client adds `queued_for_retry` and `cart_write_failed` (`cart_repository.dart:134,143`).
+  - `ProductActionDock` has one caller (`detail_page.dart`).
+  - The sign-in `from` is validated by `AuthRedirectConfig.safeInAppPath`, which accepts `/product/<id>?storeId=<id>`.
+- **Not verified:**
+  - Rendering: the spinner in the 50/52-high buttons, and the snackbar over 1d's dock.
+  - Runtime behaviour of any tap.
+  - The signed-in add, and the sign-in round trip back to the product.
+  - Type checking: analyze was not run. The new `show User` import from `supabase_flutter` and the `ValueListenableBuilder` wrappers are unchecked beyond parsing.

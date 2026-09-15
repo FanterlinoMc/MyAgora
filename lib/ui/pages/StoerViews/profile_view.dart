@@ -17,6 +17,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../Models/store.dart';
 import '../../../Widgets/design_tokens.dart';
@@ -87,10 +88,12 @@ class ProfileView extends ConsumerWidget {
       return storeAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => _ProfileMessage(
+          showBackButton: showBackButton,
           onRetry: () => ref.invalidate(resolvedProfileStoreProvider),
         ),
         data: (store) => store == null
             ? _ProfileMessage(
+                showBackButton: showBackButton,
                 onRetry: () => ref.invalidate(resolvedProfileStoreProvider),
               )
             : builder(store),
@@ -267,7 +270,15 @@ class _SectionBarDelegate extends SliverPersistentHeaderDelegate {
 class _ProfileMessage extends ConsumerWidget {
   final VoidCallback onRetry;
 
-  const _ProfileMessage({required this.onRetry});
+  /// The profile's own back affordance lives on the cover, which this state
+  /// does not draw. Without this a missing store from a shared link was a
+  /// page with no way out but the browser. False on the owner's tab.
+  final bool showBackButton;
+
+  const _ProfileMessage({
+    required this.onRetry,
+    required this.showBackButton,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -317,6 +328,21 @@ class _ProfileMessage extends ConsumerWidget {
                 child: Text(ref.l((l) => l.retry)),
               ),
             ),
+            if (showBackButton) ...<Widget>[
+              const SizedBox(height: AgoraTokens.s10),
+              TextButton(
+                // The cover's rule: pop when there is a page beneath, go home
+                // from a cold link.
+                onPressed: () {
+                  if (Navigator.of(context).canPop()) {
+                    Navigator.of(context).pop();
+                  } else {
+                    context.go('/');
+                  }
+                },
+                child: Text(l10n.back),
+              ),
+            ],
           ],
         ),
       ),

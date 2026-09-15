@@ -59,6 +59,7 @@ import '../../../../Widgets/shimmer_loading.dart';
 import '../../../../helpers/change_notifiiers.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../helpers/remote_image_decode.dart';
+import '../../../../helpers/router.dart' show productLocation;
 import '../../../../helpers/streams_providers.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../Notification/commerce_ui.dart';
@@ -325,15 +326,22 @@ class _BuyColumn extends ConsumerWidget {
         Row(
           children: <Widget>[
             Expanded(
-              child: _ActionButton(
-                label: ref.l((l) => soldOut ? l.outOfStock : l.addToCart),
-                icon: soldOut ? null : Icons.add_shopping_cart_rounded,
-                filled: true,
-                // Sold out is not a styling state: the taps genuinely do
-                // nothing, because there is nothing to add and nothing to buy.
-                onTap: soldOut
-                    ? null
-                    : () => addProductToCart(context, ref, product),
+              // Rebuilt when this product's Add to cart write starts or ends:
+              // progress in the button, and no second write.
+              child: ValueListenableBuilder<Set<String>>(
+                valueListenable: productCartWritesInFlight,
+                builder: (_, inFlight, __) => _ActionButton(
+                  label: ref.l((l) => soldOut ? l.outOfStock : l.addToCart),
+                  icon: soldOut ? null : Icons.add_shopping_cart_rounded,
+                  filled: true,
+                  busy: inFlight.contains(product.id),
+                  // Sold out is not a styling state: the taps genuinely do
+                  // nothing, because there is nothing to add and nothing to
+                  // buy.
+                  onTap: soldOut
+                      ? null
+                      : () => addProductToCart(context, ref, product),
+                ),
               ),
             ),
             const SizedBox(width: _actionGap),
@@ -494,11 +502,16 @@ class _ActionButton extends ConsumerWidget {
   /// Null disables the action for real — not merely in appearance.
   final VoidCallback? onTap;
 
+  /// Progress in place of the label, taps ignored, colours kept: the button
+  /// is working, not disabled.
+  final bool busy;
+
   const _ActionButton({
     required this.label,
     required this.filled,
     required this.onTap,
     this.icon,
+    this.busy = false,
   });
 
   @override
@@ -540,34 +553,43 @@ class _ActionButton extends ConsumerWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onTap,
+          onTap: busy ? null : onTap,
           child: Container(
             height: AgoraTokens.primaryButtonMax,
             alignment: Alignment.center,
             padding: const EdgeInsetsDirectional.symmetric(
               horizontal: AgoraTokens.s14,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                if (icon != null) ...<Widget>[
-                  Icon(icon, size: AgoraTokens.icon17, color: foreground),
-                  const SizedBox(width: 8),
-                ],
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      style: ref
-                          .localizedStyle(AgoraTokens.title15)
-                          .copyWith(color: foreground),
+            child: busy
+                ? SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: foreground,
                     ),
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      if (icon != null) ...<Widget>[
+                        Icon(icon, size: AgoraTokens.icon17, color: foreground),
+                        const SizedBox(width: 8),
+                      ],
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            style: ref
+                                .localizedStyle(AgoraTokens.title15)
+                                .copyWith(color: foreground),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
           ),
         ),
       ),
@@ -787,8 +809,10 @@ class _MoreTileState extends ConsumerState<_MoreTile> {
         onEnter: (_) => setState(() => _hovered = true),
         onExit: (_) => setState(() => _hovered = false),
         child: InkWell(
+          // `productLocation` drops an empty store id instead of sending
+          // `?storeId=` with nothing after it.
           onTap: () => context.push(
-            '/product/${product.id}?storeId=${product.storeId}',
+            productLocation(productId: product.id, storeId: product.storeId),
           ),
           borderRadius: BorderRadius.circular(AgoraTokens.r16),
           child: Column(

@@ -85,10 +85,13 @@ class DetailPage extends ConsumerWidget {
       );
     }
 
-    final productDetail = ref.watch(getProductDetailById(ProductDetailParams(
-      productId: id,
-      storeId: storeId,
-    )));
+    final params = ProductDetailParams(productId: id, storeId: storeId);
+    final productDetail = ref.watch(getProductDetailById(params));
+
+    // `getProductDetailById` currently turns a failed fetch into an empty
+    // list, so "not available" can also mean "could not load". Both states
+    // offer Retry, and the error branch says the load failed.
+    void retry() => ref.invalidate(getProductDetailById(params));
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
@@ -103,13 +106,16 @@ class DetailPage extends ConsumerWidget {
           if (constraints.maxWidth >= AgoraTokens.webBreakpoint) {
             return productDetail.when(
               data: (products) {
-                if (products.isEmpty) return const _CentredMissingState();
+                if (products.isEmpty) {
+                  return _CentredMissingState(onRetry: retry);
+                }
                 final product = products.first;
                 _setSeoMeta(product);
                 return ProductDetailDesktop(product: product);
               },
               loading: () => const ProductDetailDesktopSkeleton(),
-              error: (_, __) => const _CentredMissingState(),
+              error: (_, __) =>
+                  _CentredMissingState(failed: true, onRetry: retry),
             );
           }
 
@@ -118,13 +124,13 @@ class DetailPage extends ConsumerWidget {
               constraints: const BoxConstraints(maxWidth: _maxContentWidth),
               child: productDetail.when(
                 data: (products) {
-                  if (products.isEmpty) return const _MissingState();
+                  if (products.isEmpty) return _MissingState(onRetry: retry);
                   final product = products.first;
                   _setSeoMeta(product);
                   return _ProductDetailView(product: product);
                 },
                 loading: () => const _LoadingState(),
-                error: (_, __) => const _MissingState(),
+                error: (_, __) => _MissingState(failed: true, onRetry: retry),
               ),
             ),
           );
@@ -242,12 +248,18 @@ class _ProductDetailView extends ConsumerWidget {
             ],
           ),
         ),
-        ProductActionDock(
-          soldOut: soldOut,
-          // Sold out is not a styling state: the taps genuinely do nothing,
-          // because there is nothing to add and nothing to buy.
-          onAddToCart: soldOut ? null : () => _addToCart(context, ref),
-          onBuyNow: soldOut ? null : () => _buyNow(context, ref),
+        // Rebuilt when this product's Add to cart write starts or ends, so
+        // the dock shows progress and cannot start a second write.
+        ValueListenableBuilder<Set<String>>(
+          valueListenable: productCartWritesInFlight,
+          builder: (_, inFlight, __) => ProductActionDock(
+            soldOut: soldOut,
+            busy: inFlight.contains(product.id),
+            // Sold out is not a styling state: the taps genuinely do nothing,
+            // because there is nothing to add and nothing to buy.
+            onAddToCart: soldOut ? null : () => _addToCart(context, ref),
+            onBuyNow: soldOut ? null : () => _buyNow(context, ref),
+          ),
         ),
       ],
     );
@@ -484,29 +496,39 @@ class _SkeletonBar extends StatelessWidget {
 /// [_MissingState] on desktop: the same message at the width the mobile page
 /// gives it, centred, rather than one line of copy stretched across 1440.
 class _CentredMissingState extends StatelessWidget {
-  const _CentredMissingState();
+  final bool failed;
+  final VoidCallback? onRetry;
+
+  const _CentredMissingState({this.failed = false, this.onRetry});
 
   @override
   Widget build(BuildContext context) {
-    // Not `const`: `ConstrainedBox` has no const constructor.
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: _maxContentWidth),
-        child: const _MissingState(),
+        child: _MissingState(failed: failed, onRetry: onRetry),
       ),
     );
   }
 }
 
 /// No product behind the id — a stale share link, or a listing that has been
-/// taken down. Says which, and offers a way onward rather than a dead end.
+/// taken down — or a load that failed. Offers Retry when there is something
+/// to retry, and Back, rather than a dead end.
 class _MissingState extends ConsumerWidget {
-  const _MissingState();
+  /// The fetch failed, so the page must not claim the product was removed.
+  final bool failed;
+
+  /// Null when there is no request to repeat (no id at all).
+  final VoidCallback? onRetry;
+
+  const _MissingState({this.failed = false, this.onRetry});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
+    final retry = onRetry;
 
     return Padding(
       padding: const EdgeInsetsDirectional.all(AgoraTokens.s26),
@@ -520,21 +542,41 @@ class _MissingState extends ConsumerWidget {
           ),
           const SizedBox(height: AgoraTokens.s16),
           Text(
-            l10n.productMissingTitle,
+            failed ? l10n.somethingWentWrong : l10n.productMissingTitle,
             textAlign: TextAlign.center,
             style: ref
                 .localizedStyle(AgoraTokens.title17)
                 .copyWith(color: theme.colorScheme.onSurface),
           ),
-          const SizedBox(height: AgoraTokens.s10),
-          Text(
-            l10n.productMissingBody,
-            textAlign: TextAlign.center,
-            style: ref.localizedStyle(AgoraTokens.body135).copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-          ),
+          if (!failed) ...<Widget>[
+            const SizedBox(height: AgoraTokens.s10),
+            Text(
+              l10n.productMissingBody,
+              textAlign: TextAlign.center,
+              style: ref.localizedStyle(AgoraTokens.body135).copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+            ),
+          ],
           const SizedBox(height: AgoraTokens.s22),
+          if (retry != null) ...<Widget>[
+            SizedBox(
+              height: AgoraTokens.primaryButtonMin,
+              child: FilledButton(
+                onPressed: retry,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AgoraTokens.accent,
+                  // Navy on accent, never white.
+                  foregroundColor: AgoraTokens.onAccent,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AgoraTokens.r13),
+                  ),
+                ),
+                child: Text(l10n.retry),
+              ),
+            ),
+            const SizedBox(height: AgoraTokens.s10),
+          ],
           TextButton(
             onPressed: () {
               if (Navigator.of(context).canPop()) {

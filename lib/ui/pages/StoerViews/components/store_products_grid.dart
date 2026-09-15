@@ -15,6 +15,7 @@ import '../../../../Widgets/design_tokens.dart';
 import '../../../../Widgets/empty_states.dart';
 import '../../../../helpers/localization_helper.dart';
 import '../../../../helpers/remote_image_decode.dart';
+import '../../../../helpers/router.dart' show productLocation;
 import '../../../../helpers/streams_providers.dart';
 import '../../../../l10n/app_localizations.dart';
 import 'store_profile_data.dart';
@@ -142,8 +143,10 @@ class _ProductTile extends ConsumerWidget {
       button: true,
       label: product.name,
       child: InkWell(
+        // `productLocation` drops an empty store id instead of sending
+        // `?storeId=` with nothing after it.
         onTap: () => context.push(
-          '/product/${product.id}?storeId=${product.storeId}',
+          productLocation(productId: product.id, storeId: product.storeId),
         ),
         borderRadius: BorderRadius.circular(AgoraTokens.r14),
         child: Column(

@@ -21,11 +21,16 @@ class ProductActionDock extends ConsumerWidget {
   /// What the primary says when there is nothing to buy.
   final bool soldOut;
 
+  /// An Add to cart write is in flight: the primary shows progress and
+  /// ignores taps, so it cannot be tapped into a second write.
+  final bool busy;
+
   const ProductActionDock({
     super.key,
     required this.onAddToCart,
     required this.onBuyNow,
     required this.soldOut,
+    this.busy = false,
   });
 
   @override
@@ -61,6 +66,7 @@ class ProductActionDock extends ConsumerWidget {
               label: ref.l((l) => soldOut ? l.outOfStock : l.addToCart),
               onTap: onAddToCart,
               filled: true,
+              busy: busy,
             ),
           ),
           const SizedBox(width: AgoraTokens.s14),
@@ -88,10 +94,15 @@ class _DockButton extends ConsumerWidget {
   final VoidCallback? onTap;
   final bool filled;
 
+  /// Progress in place of the label, taps ignored, colours kept: the button
+  /// is working, not disabled.
+  final bool busy;
+
   const _DockButton({
     required this.label,
     required this.onTap,
     required this.filled,
+    this.busy = false,
   });
 
   @override
@@ -126,7 +137,7 @@ class _DockButton extends ConsumerWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           // A disabled control must not merely look disabled.
-          onTap: onTap,
+          onTap: busy ? null : onTap,
           child: Container(
             height: AgoraTokens.dockedActionHeight,
             alignment: Alignment.center,
@@ -140,16 +151,25 @@ class _DockButton extends ConsumerWidget {
                       width: AgoraTokens.hairlineWidth,
                     ),
                   ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: ref
-                    .localizedStyle(AgoraTokens.title15)
-                    .copyWith(color: foreground),
-              ),
-            ),
+            child: busy
+                ? SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: foreground,
+                    ),
+                  )
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: ref
+                          .localizedStyle(AgoraTokens.title15)
+                          .copyWith(color: foreground),
+                    ),
+                  ),
           ),
         ),
       ),
