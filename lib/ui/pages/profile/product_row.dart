@@ -412,7 +412,11 @@ class _ProductTypeGrid extends ConsumerWidget {
       },
       error: (error, stack) => ErrorRetryWidget(
         message: ErrorMapper.mapFirebaseException(error),
-        onRetry: () => ref.refresh(getProducts),
+        // The family this grid watches, not the all-products stream: since
+        // 2026-09-15 it reports failures, so this Retry is reachable.
+        onRetry: () => ref.invalidate(
+          getProductsFamily((storeId: storeId, productType: productType)),
+        ),
       ),
     );
   }

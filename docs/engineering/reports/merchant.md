@@ -66,3 +66,14 @@ Append-only. Newest entry at the bottom.
 - **Needs from the CTO:** none
 - **Files touched:** `store_repository.dart`, `store_porvider.dart`, `product_provider.dart`, `Widgets/Froms/product.dart`, `edit_product_fileds.dart`, `dashboard_actions.dart`, `dashboard_kpis.dart`, `dashboard_header.dart`, `web/dashboard_desktop_page.dart`, `web/dashboard_desktop_data.dart`, `web/dashboard_desktop_nav.dart`
 - **Verified:** team parse check (11 files) and invisible-character scan clean. Lead reviewed the store-save and group-save diffs and confirmed `StoreModel.copyWith` accepts every field passed. **Not verified:** rendering; the save-failure path at runtime; analyze runs at batch end.
+
+## 2026-09-15 — Lead fix: the owner's product-type grid retried the wrong provider
+- **Built:** none
+- **Fixed:** `_ProductTypeGrid` (`lib/ui/pages/profile/product_row.dart`) watches `getProductsFamily((storeId:, productType:))`, but its error branch's Retry refreshed `getProducts` (the all-products stream), so Retry reloaded data the grid does not show. Platform made `getProductsFamily` report failures on 2026-09-15, which made that branch reachable. Retry now invalidates the watched family with the same parameters. Found by platform, applied by the lead.
+- **Planned:** none
+- **Needs from the lead:** none
+- **Needs from other teams:** none
+- **Needs from the CTO:** none
+- **Files touched:** `lib/ui/pages/profile/product_row.dart`
+- **Verified:** `bash tool/team_verify.sh` on the file: PASS (parse, strings, invisible characters, owners). `storeId` and `productType` are the widget's own fields.
+- **Not verified:** not run; the error state has not been seen on screen.
