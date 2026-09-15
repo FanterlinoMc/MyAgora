@@ -69,3 +69,105 @@ Append-only. The newest entry is at the bottom.
   - One signed-in web test from `myagoraz.web.app` starting on a protected page such as `/FavoritePage`.
 - **Files touched:** `Data/firestore_service.dart`, `customer_repository.dart`, `User/edit_profile_screen.dart`, `Widgets/Froms/user_profile_form.dart`, `features/roles/role_repository.dart`, `favorite_repository.dart`, `auth/auth_redirect_config.dart`, `auth/auth_service.dart`, `providers/auth_provider.dart`, `Widgets/Froms/sign_in_page.dart`, `helpers/router.dart`, `providers/unified_favorites_provider.dart`
 - **Verified:** team parse check (12 files) and invisible-character scan clean; supabase 2.10.2 stream and channel APIs read. Lead reviewed the profile-save, customer and role diffs, and confirmed `getUserById` rethrows and `updateUser` omits a null metadata. **Not verified:** the OAuth round trip with `?from=`, the favourites channel live, rendering; analyze runs at batch end.
+
+## 2026-09-15 — Open a store (feature 15), owner edit labels, sign-in and role copy proposal (feature 16)
+- **Built:**
+  - **A shopper can open a store** (CTO feature 15). "Open a store" appears on 2g (in the Business row's slot in the settings band), at the foot of the 4f rail (in `_BusinessSwitch`'s slot, with a caption) and in `/Settings` (above Sign out). It shows only when `youCanOpenStoreProvider` (`you_data.dart`) is true: `completedCustomer` and no `stores` row. Tapping it opens a confirmation, then runs `confirmAndOpenStore` (`you_sections.dart`).
+  - **How ownership is stored.** Two tables, plus the store row. `user_roles.role` wins; `users.role` counts only when the matching profile row exists (`RoleRepository.fetchUserOnboardingProfile`). "Owner" means role `store_owner` plus a `stores` row with `owner_id` = the user (`onboardingStateProvider`). At first run, role selection calls `RoleRepository.setUserRole('store_owner')` (both tables), the router holds the account on `/onboarding/business-setup`, and merchant's `AddBusiness._handleProcess` creates the store, refreshes the profile and asserts `store_owner` plus a store.
+  - **Reuse, not a second path.** `confirmAndOpenStore` calls `AuthNotifier.switchRole(true)`, which goes `FirestoreService.changeUser` → `RoleRepository.setUserRole` and refreshes the onboarding profile. That is the call the setup form's "Not a business owner?" link already makes with `false`. The account then reads `needsStoreProfileSetup`, and the router's existing redirect takes it to the same `StoreSetupScreen` → `AddBusiness(isOnboarding: true)`. On success, `onboardingStateProvider` becomes `completedStoreOwner`. Both shells' tab 4 and `OwnerStorefrontPage` watch it, so the owner tabs appear without a re-login. `StoreSetupScreen` now listens for that transition and invalidates `appStoreStreamProvider`, the source stream. It does this from a listener because the router leaves the route on that same transition, and `AddBusiness` skips `onComplete` once it is unmounted.
+  - **What is kept.** Nothing touches orders, favourites, cart, the `customers` row or `users.metadata`, all keyed on the user id. `setUserRole` fills `users.name`/`photo_url` only when they are empty.
+  - **Cancel.** The setup form's existing "Not a business owner?" link calls `switchRole(false)`. With the `customers` row still in place the account resolves to `completedCustomer`, and the router sends it to `/`.
+  - **If the role write fails,** a snackbar shows (`storeSetupSwitchFailed`) and the profile is re-read, because `setUserRole` writes two tables and one may have landed.
+  - **RLS/RPC: no backend change needed.**
+    - `user_roles`: insert and update own row (`20260318_fix_auth_role_persistence.sql` :36-56), with `role IN ('customer','store_owner')` (:6).
+    - `users`: insert and update own row (`20260314_init_schema.sql` :476-479).
+    - `stores`: insert with `auth.uid()::text = owner_id` (:495-496); delete own, for `AddBusiness`'s rollback (:499-500).
+    - The store photo uploads after the row exists, so the `20260914_scope_storage_objects.sql` owner check (:105-134) passes.
+    - No trigger, policy or function reads `users.role`/`user_roles.role` before a store write (grep of `supabase/migrations` for `store_owner`, `user_roles`, triggers).
+  - **No router change.** The existing redirect already routes `needsStoreProfileSetup` to setup, and `completedCustomer` to `/`.
+  - **Owner edit labels** (CTO decision, 2026-09-15):
+    - 2g's card: a shopper keeps the single "Edit" chip. An owner gets "Edit store" (`/EditStoreProfilePage`) and "Edit personal details" (`/EditProfilePage`) as two chips in a `Wrap` under the identity.
+    - 4f's card: a shopper's card still opens the person. An owner's card is not a tap target and carries two `_ProfileEditLink`s instead.
+    - `/Settings`: an owner sees both rows. A shopper keeps "Edit profile" → `/EditProfilePage`.
+- **Fixed:** Known issue 13. An owner's "Edit" opened the person from the 2g chip and the 4f card, but the storefront from the Settings row, under the same "Edit profile" label. Each action is now named for the form it opens.
+- **Planned:**
+  - Signed-in test of the three paths: open → create → owner tabs; open → "Not a business owner?" → shopper again; open → close the app mid-setup.
+  - **Risk.** An account that abandons setup stays `store_owner` with no store. The router then holds every route on store setup (the first-run behaviour, now reachable by an established shopper) until they finish or tap "Not a business owner?". Orders and cart are unreachable meanwhile. The merchant diff below makes the way back more visible.
+  - **Risk, failure path.** `switchRole` can fail after `setUserRole` has already written `user_roles` (for example, the legacy `updateUserRole` throws). Then the "could not switch" snackbar shows while the profile re-read resolves to `needsStoreProfileSetup`, and the router takes the user into store setup anyway. The message contradicts the screen. It is not built around; the signed-in test should cover it.
+  - Dead code: see Needs from the lead.
+- **Needs from the lead:**
+  - Strings (6), not added:
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `youOpenStoreAction` | get | Open a store | افتح متجراً | you_page.dart `_YouSettings`; settings_page.dart `_SettingsBody`; web/account_desktop_rail.dart `_OpenStoreSwitch`; you_sections.dart `confirmAndOpenStore` (dialog button) |
+    | `youOpenStoreCaption` | get | Sell from this account. Your orders and favourites stay. | ابدأ البيع من هذا الحساب. تبقى طلباتك ومفضلتك كما هي. | web/account_desktop_rail.dart `_OpenStoreSwitch` (202 px, 3 lines, so kept near `accountBusinessCaption`'s length) |
+    | `youOpenStoreConfirmTitle` | get | Open a store? | هل تريد فتح متجر؟ | you_sections.dart `confirmAndOpenStore` |
+    | `youOpenStoreConfirmBody` | get | Next you set up your store: its name, category, photo, address, map pin and opening hours. Your orders, favourites and profile stay on this account. Until the store is created, you can go back to shopping from the setup page. | ستُعدّ متجرك في الخطوة التالية: اسمه وتصنيفه وصورته وعنوانه وموقعه على الخريطة وساعات العمل. تبقى طلباتك ومفضلتك وملفك الشخصي على هذا الحساب. وما دام المتجر لم يُنشأ بعد، يمكنك العودة إلى التسوق من صفحة الإعداد. | you_sections.dart `confirmAndOpenStore` |
+    | `youEditStoreAction` | get | Edit store | تعديل المتجر | you_page.dart `_YouProfileCard`; settings_page.dart `_SettingsBody`; web/account_desktop_rail.dart `_ProfileCard` |
+    | `youEditPersonalAction` | get | Edit personal details | تعديل البيانات الشخصية | you_page.dart `_YouProfileCard`; settings_page.dart `_SettingsBody`; web/account_desktop_rail.dart `_ProfileCard` |
+
+    Reused: `youEditAction`, `editProfile`, `cancel`, `storeSetupSwitchFailed`.
+  - **Delete 8 dead files (README rule 11).** My `rm` was refused by the permission system. All are proven dead: a grep of `lib/` for each basename and each declared class/provider (`WebGoogleSignIn`, `AuthProtectedScreen`, `RoleAwareScreen`, `FavoriteStoreModel`, `MoreScreenState`, `userDataProvider`) finds only the file itself. The files are `lib/helpers/web_google_signin.dart`, `lib/helpers/auth_guards.dart`, `lib/providers/user_data_provider.dart`, `lib/providers/user_provider.dart`, `lib/Models/favorite_model.dart`, `lib/Models/favorite_store_model.dart`, `lib/features/onboarding/models/create_store_params.dart`, `lib/ui/Notification/more_screen_state.dart`. Then drop OWNERS lines 205, 213, 214, 220, 221, 228, 229 (`create_store_params.dart` is covered by the `lib/features/onboarding/` directory entry). Deleting `web_google_signin.dart` removes the last importer of `google_sign_in` (platform's report).
+  - OWNERS: the gate reports `lib/Models/comment_model.dart`, `lib/Models/like_model.dart` and `lib/Models/top_rank.dart` UNOWNED. They are not accounts files and appeared during this batch from other sessions.
+  - Router: none.
+- **Needs from other teams:**
+  - merchant → `lib/Widgets/Froms/add_business_from.dart` `_buildOnboarding`. Optional; the feature works without it. For an account that already has a shopper profile, "Step 2 of 2" is untrue, and the only way back is the small footer link. Add a back arrow to the existing switch-back dialog:
+    ```diff
+       Widget _buildOnboarding() {
+    +    // A shopper who chose "Open a store" already has a customer profile:
+    +    // this is not step 2 of first run, and back is the switch-back dialog.
+    +    final bool fromShopperAccount = ref
+    +            .watch(authUserStateProvider)
+    +            .valueOrNull
+    +            ?.profile
+    +            ?.hasCustomerProfile ??
+    +        false;
+         return OnboardingScaffold(
+           title: ref.l((l) => l.storeSetupTitle),
+           subtitle: ref.l((l) => l.storeSetupSubtitle),
+    -      stepLabel: ref.l((l) => l.step2of2),
+    -      stepProgress: 1,
+    +      stepLabel: fromShopperAccount ? null : ref.l((l) => l.step2of2),
+    +      stepProgress: fromShopperAccount ? null : 1,
+    +      onBack: fromShopperAccount && !_isProcessing
+    +          ? () => _handleSwitchRole(context)
+    +          : null,
+           footer: _buildOnboardingFooter(),
+    ```
+  - backend: none.
+- **Needs from the CTO:**
+  - **Feature 16, proposal only, no string changed.** Every sentence on sign-in (`sign_in_page.dart`), the auth callback, role selection (2i/4h and the value panel), customer setup, and store setup's header and footer was checked against CLAUDE.md, the code and MARKETING_BRIEF.md §8. Rows with a problem:
+
+    | getter | current en | current ar | problem | proposed en | proposed ar |
+    |---|---|---|---|---|---|
+    | `roleSwitchLaterBody` | You can switch later. This just decides what you see first. | يمكنك التبديل لاحقاً. هذا يحدد فقط ما تراه أولاً. | Not true. The choice sets the account type, the setup form and what tab 4 opens. Only a shopper can change later (feature 15); an owner has no way back once the store exists. Ship with feature 15 | Shoppers can open a store later from their account. Store owners set up their store next. | يمكن للمتسوق أن يفتح متجراً لاحقاً من حسابه. أما صاحب المتجر فيُعدّ متجره في الخطوة التالية. |
+    | `signInCanOrder` | Place an order and follow it from confirmed to delivered. | اطلب ما تريد وتابع طلبك من التأكيد حتى التسليم. | "Follow it" reads as live tracking, which M-16 bars. What ships is a status the store sets, and pickup orders are not "delivered" | Place an order and see its status change as the store handles it. | اطلب ما تريد وشاهد حالة طلبك تتغير بينما يجهّزه المتجر. |
+    | `signInWhyBody` | Sign in with Google to place orders, write reviews, and follow the stores you care about. | سجّل الدخول باستخدام Google لتطلب من المتاجر، وتكتب مراجعات، وتتابع المتاجر التي تهمك. | Following has not passed its signed-in test (founder decision 3; STATUS §1.5). "with Google" repeats the button | Sign in to place orders and write reviews. (Restore the follow clause after the test passes.) | سجّل الدخول لتطلب من المتاجر وتكتب مراجعات. |
+    | `signInCanFollow` | Follow a store and its posts arrive in your feed. | تابع متجراً لتصل منشوراته إلى موجزك. | Same test gate. Followed posts show in the Following tab, not the whole feed. Hide the row until the test passes, then use | Follow a store to see its posts under Following. | تابع متجراً لترى منشوراته في «أتابعها». |
+    | `roleShopBody` | See the ranking of local stores, follow the ones you like, order delivery or pick up in store. | تابع ترتيب المتاجر القريبة، وتابع ما يعجبك منها، واطلب توصيلاً أو استلم من المتجر. | The Arabic says "nearby" stores, but the board is not location-scoped (founder decision 7); "تابع" is used in two senses; the follow clause has the same test gate | See local stores ranked by their reviews, and order delivery or pick up in store. | شاهد المتاجر المحلية مرتّبة حسب مراجعاتها، واطلب توصيلاً أو استلم من المتجر. |
+    | `roleNextForShopper` | Next: your name, phone number, and a photo if you want one. | التالي: اسمك ورقم هاتفك وصورة إن أردت. | Implies the phone is required and omits city and categories. The form requires only the name (`customerSetupSubtitle`) | Next: your name. Phone, city, photo and what you shop for are optional. | التالي: اسمك. أما الهاتف والمدينة والصورة وما تتسوّقه فاختيارية. |
+    | `roleNextForStore` | Next: your business name, where to find you, and opening hours. | التالي: اسم متجرك وموقعه وساعات العمل. | Omits three things `_handleProcess` refuses to save without: category, photo and map pin | Next: your store's name, category, photo, address, map pin and opening hours. | التالي: اسم متجرك وتصنيفه وصورته وعنوانه وموقعه على الخريطة وساعات العمل. |
+    | `customerSetupSwitchBody` | You will set your store up next instead of your shopper profile. You can switch back later. | ستُعدّ متجرك بعد ذلك بدلاً من ملف المتسوق. يمكنك الرجوع لاحقاً. | "Switch back later" holds only until the store is created | You will set up your store next instead of your shopper profile. Until the store is created, you can switch back from the setup page. | ستُعدّ متجرك بعد ذلك بدلاً من ملف المتسوق. ويمكنك الرجوع من صفحة الإعداد ما دام المتجر لم يُنشأ بعد. |
+    | `notBusinessOwner` (merchant screen) | Not a business owner? Switch profile | لست صاحب عمل؟ تبديل الملف الشخصي | "Switch profile" names nothing the reader has seen, and reads oddly to a shopper who just chose "Open a store" | Not opening a store? Go back to shopping | لن تفتح متجراً؟ عُد إلى التسوق |
+    | `switchToShopper` (merchant screen) | Switch to Shopper? | التبديل إلى متسوق؟ | Title case, and "Shopper" as an account type | Go back to shopping? | العودة إلى التسوق؟ |
+    | `switchToShopperDesc` (merchant screen) | This will update your account type to Customer. | سيؤدي هذا إلى تحديث نوع حسابك إلى عميل. | "Customer" appears nowhere else in onboarding, and the line does not say what is lost (nothing: no store exists yet) | You'll be a shopper again. No store is created. | ستعود متسوقاً، ولن يُنشأ أي متجر. |
+    | `continueWithGoogle` | Continue with Google | المتابعة باستخدام جوجل | The Arabic transliterates the brand, while the line under it and every other Arabic string write "Google" | (unchanged) | المتابعة باستخدام Google |
+    | `authError` | Auth Error: {error} | خطأ في المصادقة: {error} | Developer wording on the callback page. Showing the raw error is behaviour and stays | Sign-in failed: {error} | تعذّر تسجيل الدخول: {error} |
+    | `welcomeTitle` | Welcome to MyAgoraz | أهلاً بك في MyAgoraz | Brand spelling is unsettled (MARKETING_BRIEF §9.1); the value panel beside it prints "myagoraz" | Decision: pick the public name first | — |
+
+    - **Checked, no change:** `signInCanReview`, `signInGoogleOnlyNote`, `openingGoogleSignIn`, `googleSignInOpenFailed`, `privacyPolicy`; the callback's `signingYouIn`, `finishingYourAccountSetup`, `preparingYourAccount`, `pleaseWaitWhileWeConfirmYourGoogleSession`, `signInCouldNotBeCompleted`, `signedInButCouldNotLoadSavedAccountDataYet`, `couldNotFinishLoadingYourAccountAfterGoogleSignIn`, `googleSignInDidNotFinishInTimePleaseTryAgain`; `roleWhichSideTitle`, `roleRunStoreTitle/Body`, `roleShopTitle`, `roleStoreGetsRank/Orders`, `roleShopGetsBoard/Nearby`, `roleContinue*`, `roleChooseOneHint`, `rolePreparing*`, `roleVerifyFailed*`, `roleWelcomeBack*`, `roleSaveFailedTitle`, `step1of2`; `roleValueHeadline`, `roleValueBody` (ratings weighted by count, plus recency), `roleValueReviewsLabel` (9, derived from the formula), `roleValueRtlLabel`; the other `customerSetup*` strings; `storeSetupTitle/Subtitle/Footnote/Section*Note` (the server scores every active store with a category, `20260912_refresh_top_ranks.sql` :78-96).
+    - `roleValueBody` can add "and which reviews shoppers found helpful" once a helpful vote is shown to move a score signed-in.
+    - **MARKETING_BRIEF.md is stale against CLAUDE.md.** It says sentiment is live, the helpful term is inert, and no scores are written in production. CLAUDE.md says pg_cron writes scores and no scorer applies sentiment. It needs a refresh before it can govern copy.
+    - The HONESTY comments in `sign_in_page.dart` and `role_selection_screen.dart` repeat that stale rationale. Refresh them with the approved copy.
+- **Files touched:** `lib/ui/pages/User/you_data.dart`, `lib/ui/pages/User/you_sections.dart`, `lib/ui/pages/User/you_page.dart`, `lib/ui/pages/User/settings_page.dart`, `lib/ui/pages/User/web/account_desktop_rail.dart`, `lib/features/stores/store_setup/store_setup_screen.dart`, `docs/engineering/teams/accounts.md`, `docs/engineering/reports/accounts.md`. Nothing deleted (refused, see above). `OWNERS` unchanged.
+- **Verified:** `bash tool/team_verify.sh --team accounts` on the 6 Dart files:
+  - `ok    every file is accounts's`
+  - `ok    6 Dart file(s) parse`
+  - `ok    invisible characters: 6/6 files add none`
+  - `FAIL  missing string getter` ×6: `youEditPersonalAction`, `youEditStoreAction`, `youOpenStoreAction`, `youOpenStoreCaption`, `youOpenStoreConfirmBody`, `youOpenStoreConfirmTitle`. These are exactly the 6 requested above.
+  - `ok    strings: 80 uses checked against 1552 AppLocalizations members, 6 missing`
+  - `ok    l10n: keys en 1564 -> 1568, ar 1608 -> 1612; Arabic characters 30451 -> 30620 (+169); parity en-only 11 -> 11, ar-only 55 -> 55`. This is another session's concurrent edit; accounts did not touch `app_localizations.dart`.
+  - `FAIL  UNOWNED: lib/Models/comment_model.dart`, `FAIL  UNOWNED: lib/Models/like_model.dart`, `FAIL  UNOWNED: lib/Models/top_rank.dart`. Not accounts files. The gate was re-run after the dialog `scrollable` fix with the same result.
+  - **Also verified:** the RLS and trigger reads cited above; the router redirect branches for `needsStoreProfileSetup`/`completedCustomer`/`completedStoreOwner`; `AddBusiness._handleProcess`'s role assertion; the importer greps for the dead files.
+- **Not verified:** anything at runtime. That covers the role switch and setup round trip, the tab switch without re-login, the cancel and abandon paths, and the partial role-write failure. Also not verified: rendering of the owner chips at 320 and in Arabic, the rail links and the dialog, and type errors or imports (no analyze).

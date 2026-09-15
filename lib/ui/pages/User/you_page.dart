@@ -14,9 +14,10 @@
 //   (see `you_data.dart`), and "not loaded yet" renders as no subtitle rather
 //   than as a zero. The reviews callout drops its helpful clause instead of
 //   claiming nought found them useful, and disappears entirely rather than
-//   guess. The Business row exists only for an account that has a store; there
-//   is no reversible role switch in this codebase, so a shopper is not offered
-//   a one-way trapdoor dressed as a toggle.
+//   guess. The Business row exists only for an account that has a store. A
+//   shopper with no store gets "Open a store" in its place: not a toggle, but
+//   an action that asks first, says what stays, and runs onboarding's own store
+//   setup (`confirmAndOpenStore` in `you_sections.dart`).
 //
 // This replaces `More`, which returned `DiscoverPage()` — correct when Ranked
 // lived behind the old "More" tab, a duplicate of Ranked under the four-tab
@@ -175,7 +176,7 @@ class _YouBody extends ConsumerWidget {
                 children: <Widget>[
                   const _YouHeader(),
                   const SizedBox(height: AgoraTokens.s16),
-                  const _YouProfileCard(),
+                  _YouProfileCard(isStoreOwner: isStoreOwner),
                   const SizedBox(height: AgoraTokens.s14),
                   const YouTileGrid(),
                   const YouReviewsCallout(),
@@ -257,7 +258,11 @@ class _YouHeader extends ConsumerWidget {
 /// were a value. Both are rendered LTR whatever the locale: an address and a
 /// number are Latin strings, and mirroring them corrupts them.
 class _YouProfileCard extends ConsumerWidget {
-  const _YouProfileCard();
+  /// An owner's card carries "Edit store" and "Edit personal details" under
+  /// the identity; a shopper's keeps the single Edit chip beside it.
+  final bool isStoreOwner;
+
+  const _YouProfileCard({required this.isStoreOwner});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -289,23 +294,14 @@ class _YouProfileCard extends ConsumerWidget {
       if (phone.isNotEmpty) phone,
     ];
 
-    return Container(
-      padding: const EdgeInsets.all(_profileCardPad),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AgoraTokens.r18),
-        border: Border.all(
-          color: AgoraTokens.hairlineOn(context),
-          width: AgoraTokens.hairlineWidth,
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: <Widget>[
-          _YouAvatar(photoUrl: photoUrl, name: name),
-          const SizedBox(width: AgoraTokens.s14),
-          // Expanded against two fixed-width siblings: the identity absorbs
-          // every width from 320 up, so the row cannot overflow.
-          Expanded(
+    final Widget identityRow = Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: <Widget>[
+        _YouAvatar(photoUrl: photoUrl, name: name),
+        const SizedBox(width: AgoraTokens.s14),
+        // Expanded against the fixed-width siblings: the identity absorbs
+        // every width from 320 up, so the row cannot overflow.
+        Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
@@ -334,12 +330,60 @@ class _YouProfileCard extends ConsumerWidget {
               ],
             ),
           ),
+        if (!isStoreOwner) ...<Widget>[
           const SizedBox(width: AgoraTokens.s10),
           _EditChip(
-            // The card shows the person, so Edit edits the person — for both
-            // roles. An owner's storefront is edited from the dashboard, which
-            // is what the Business row below opens.
+            // A shopper's card shows the person, so Edit edits the person.
+            label: l10n.youEditAction,
             onTap: () => context.push('/EditProfilePage'),
+          ),
+        ],
+      ],
+    );
+
+    final decoration = BoxDecoration(
+      borderRadius: BorderRadius.circular(AgoraTokens.r18),
+      border: Border.all(
+        color: AgoraTokens.hairlineOn(context),
+        width: AgoraTokens.hairlineWidth,
+      ),
+    );
+
+    if (!isStoreOwner) {
+      return Container(
+        padding: const EdgeInsets.all(_profileCardPad),
+        decoration: decoration,
+        child: identityRow,
+      );
+    }
+
+    // An owner has two things to edit, the storefront and the person, and
+    // each chip names which (CTO decision, 2026-09-15). They sit under the
+    // identity in a Wrap rather than beside it: two labelled chips beside a
+    // 62 avatar do not fit at 320 (card content 252), and the Wrap moves the
+    // second chip to its own line instead of overflowing.
+    return Container(
+      padding: const EdgeInsets.all(_profileCardPad),
+      decoration: decoration,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          identityRow,
+          const SizedBox(height: AgoraTokens.s14),
+          Wrap(
+            spacing: AgoraTokens.s10,
+            runSpacing: AgoraTokens.s10,
+            children: <Widget>[
+              _EditChip(
+                label: l10n.youEditStoreAction,
+                onTap: () => context.push('/EditStoreProfilePage'),
+              ),
+              _EditChip(
+                label: l10n.youEditPersonalAction,
+                onTap: () => context.push('/EditProfilePage'),
+              ),
+            ],
           ),
         ],
       ),
@@ -410,14 +454,13 @@ class _YouAvatar extends StatelessWidget {
 /// It is the card's secondary action, not the page's primary one; a filled
 /// accent chip here would outrank the four tiles below it.
 class _EditChip extends ConsumerWidget {
+  final String label;
   final VoidCallback onTap;
 
-  const _EditChip({required this.onTap});
+  const _EditChip({required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final label = ref.l((l) => l.youEditAction);
-
     return Semantics(
       button: true,
       label: label,
@@ -467,6 +510,7 @@ class _YouSettings extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final languageCode = ref.watch(currentLanguageProvider);
     final themeMode = ref.watch(themeProvider);
+    final canOpenStore = ref.watch(youCanOpenStoreProvider);
 
     return Column(
       children: <Widget>[
@@ -489,6 +533,14 @@ class _YouSettings extends ConsumerWidget {
         const YouSettingsRule(),
         if (isStoreOwner) ...<Widget>[
           const _BusinessRow(),
+          const YouSettingsRule(),
+        ] else if (canOpenStore) ...<Widget>[
+          // The Business row's place, for a completed shopper with no store.
+          YouSettingsRow(
+            icon: Icons.add_business_outlined,
+            label: l10n.youOpenStoreAction,
+            onTap: () => confirmAndOpenStore(context),
+          ),
           const YouSettingsRule(),
         ],
         YouSettingsRow(

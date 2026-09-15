@@ -9,7 +9,8 @@
 // HONESTY: a tile is a door, so it keeps its label even when its count has not
 //   arrived — only the subtitle waits. The reviews callout drops the helpful
 //   clause rather than printing a zero, and the Business row appears only for
-//   an account that actually has a store behind it.
+//   an account that actually has a store behind it. "Open a store" appears
+//   only for a completed shopper with no store, and asks before it writes.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,7 +18,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
+import '../../../helpers/snackbar_helper.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../providers/auth_provider.dart';
+import '../../../providers/auth_user_state.dart';
 import 'you_data.dart';
 
 /// Spec 2g: "Tile grid 2-col gap 11 pad 14 r15 · icon 21".
@@ -435,6 +439,82 @@ class YouSettingsRule extends StatelessWidget {
       color: AgoraTokens.hairlineOn(context),
     );
   }
+}
+
+// ── Open a store ────────────────────────────────────────────────────────────
+
+/// "Open a store": a completed shopper with no store becomes a store owner
+/// (CTO feature 15). Offered only where [youCanOpenStoreProvider] is true: 2g's
+/// settings band, 4f's rail foot and `/Settings`.
+///
+/// It is onboarding's own store path, not a second one:
+///   1. The role write is `AuthNotifier.switchRole(true)`: `FirestoreService.
+///      changeUser` -> `RoleRepository.setUserRole` (the write role selection
+///      makes, upserting `user_roles` and `users.role`), then the onboarding
+///      profile is refreshed. The setup form's "Not a business owner?" link
+///      makes the same call with `false`.
+///   2. The account now reads `needsStoreProfileSetup`, so the router's
+///      existing redirect holds it on `/onboarding/business-setup`, where
+///      merchant's `AddBusiness` creates the store and asserts `store_owner`
+///      plus a store row, exactly as at first run.
+/// Orders, favourites, cart, the `customers` row and `users.metadata` are keyed
+/// on the user id, and nothing here writes them.
+///
+/// Cancelling is that setup form's "Not a business owner?" link. It writes the
+/// role back to `customer`, and because the `customers` row is still there the
+/// account resolves to a completed shopper again and the router sends it home.
+///
+/// Access (no migration): `user_roles` insert and update own row
+/// (20260318_fix_auth_role_persistence.sql), `users` insert and update own row
+/// and `stores` insert where `owner_id` is the caller
+/// (20260314_init_schema.sql). No policy, trigger or function checks the role.
+Future<void> confirmAndOpenStore(BuildContext context) async {
+  final l10n = AppLocalizations.of(context)!;
+
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      // The body is several sentences; scrollable so a 320 phone in landscape
+      // or at a raised text scale scrolls it instead of overflowing.
+      scrollable: true,
+      title: Text(l10n.youOpenStoreConfirmTitle),
+      content: Text(l10n.youOpenStoreConfirmBody),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: Text(l10n.cancel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: Text(l10n.youOpenStoreAction),
+        ),
+      ],
+    ),
+  );
+
+  if (confirmed != true || !context.mounted) return;
+
+  // Taken before the await: the router moves this page away as soon as the new
+  // role resolves, and a disposed widget's context cannot be used after that.
+  final router = GoRouter.of(context);
+  final container = ProviderScope.containerOf(context, listen: false);
+  final failedMessage = l10n.storeSetupSwitchFailed;
+
+  final switched =
+      await container.read(authProvider.notifier).switchRole(true);
+
+  if (!switched) {
+    // `setUserRole` writes two tables and one may have landed. Re-read the
+    // profile so the shell and the router follow what is stored.
+    final userId = container.read(currentUserIdProvider);
+    if (userId != null) {
+      container.invalidate(authUserProfileProvider(userId));
+    }
+    if (context.mounted) SnackBarHelper.error(context, failedMessage);
+    return;
+  }
+
+  router.go('/onboarding/business-setup');
 }
 
 /// The sheet a settings row opens to change one value.

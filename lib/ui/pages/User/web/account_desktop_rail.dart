@@ -21,10 +21,14 @@
 //     what those reviews did to the board, is 2g's reviews callout, placed
 //     here instead.
 //   · Switch to Business is 2g's row: only for an account that has a store,
-//     opening `/Dashboard`. There is no reversible role switch in this
-//     codebase, so a shopper is not offered one; the caption under it says
-//     what is on the other side, which the spec's "Run a store?" pitch — aimed
-//     at someone without one — would not be true for.
+//     opening `/Dashboard`; the caption under it says what is on the other
+//     side. A completed shopper with no store gets "Open a store" in the same
+//     place instead (`_OpenStoreSwitch`), which is where the spec's "Run a
+//     store?" pitch is finally true of the reader. It asks first and runs
+//     onboarding's store setup (`confirmAndOpenStore`).
+//   · The profile card edits the person for a shopper. An owner's card carries
+//     two named links instead, "Edit store" and "Edit personal details"
+//     (CTO decision, 2026-09-15), so it is not itself a tap target.
 //   Sign out, language and theme live behind Settings (`/Settings` carries all
 //   three), which is where the spec puts them.
 
@@ -39,7 +43,7 @@ import '../../../../helpers/media_url_resolver.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/auth_provider.dart';
 import '../you_data.dart';
-import '../you_sections.dart' show YouReviewsCallout;
+import '../you_sections.dart' show YouReviewsCallout, confirmAndOpenStore;
 import 'account_desktop_data.dart';
 
 /// Spec 4f: "rows pad 10/11" — 10 vertical, 11 horizontal, the reading 3c's
@@ -73,6 +77,7 @@ class AccountDesktopRail extends ConsumerWidget {
     final saved = ref.watch(youSavedCountProvider);
     final cart = ref.watch(youCartItemCountProvider);
     final unread = ref.watch(youUnreadChatCountProvider);
+    final canOpenStore = ref.watch(youCanOpenStoreProvider);
     final language = ref.currentLanguage;
 
     // Zero and "not loaded" both render as no number: a row is a door, and a
@@ -134,7 +139,7 @@ class AccountDesktopRail extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  const _ProfileCard(),
+                  _ProfileCard(isStoreOwner: isStoreOwner),
                   const SizedBox(height: AgoraTokens.s16),
                   for (final row in rows) ...<Widget>[
                     row,
@@ -147,6 +152,9 @@ class AccountDesktopRail extends ConsumerWidget {
                   if (isStoreOwner) ...<Widget>[
                     const SizedBox(height: AgoraTokens.s18),
                     const _BusinessSwitch(),
+                  ] else if (canOpenStore) ...<Widget>[
+                    const SizedBox(height: AgoraTokens.s18),
+                    const _OpenStoreSwitch(),
                   ],
                 ],
               ),
@@ -162,7 +170,11 @@ class AccountDesktopRail extends ConsumerWidget {
 /// reads, with 2g's fallbacks. The whole card edits the person, as 2g's Edit
 /// chip does; the pencil says so without spending 60px on a chip.
 class _ProfileCard extends ConsumerWidget {
-  const _ProfileCard();
+  /// An owner's card carries "Edit store" and "Edit personal details"; a
+  /// shopper's whole card opens the person, as before.
+  final bool isStoreOwner;
+
+  const _ProfileCard({required this.isStoreOwner});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -187,6 +199,79 @@ class _ProfileCard extends ConsumerWidget {
         : (email.isNotEmpty ? email : l10n.youAddYourName);
     final secondary = name.isNotEmpty && email.isNotEmpty ? email : null;
 
+    final Widget identity = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          headline,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: ref
+              .localizedStyle(AgoraTokens.title14)
+              .copyWith(color: theme.colorScheme.onSurface),
+        ),
+        if (secondary != null) ...<Widget>[
+          const SizedBox(height: 2),
+          // An address is a Latin string; mirroring it corrupts it. 2g
+          // renders it LTR for the same reason.
+          Text(
+            secondary,
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.start,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: ref.localizedStyle(AgoraTokens.label115).copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+          ),
+        ],
+      ],
+    );
+
+    final decoration = BoxDecoration(
+      borderRadius: BorderRadius.circular(AgoraTokens.r18),
+      border: Border.all(
+        color: AgoraTokens.hairlineOn(context),
+        width: AgoraTokens.hairlineWidth,
+      ),
+    );
+
+    if (isStoreOwner) {
+      // Two named edits, so the card itself is not a tap target: one door
+      // over the whole card could only lead to one of them. The card column
+      // is 224 − 32 = 192, which holds "Edit personal details" on one line
+      // and wraps it to two in Arabic at a raised scale.
+      return Container(
+        padding: const EdgeInsetsDirectional.all(_profilePad),
+        decoration: decoration,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                _Avatar(photoUrl: photoUrl, name: name),
+                const SizedBox(width: 12),
+                Expanded(child: identity),
+              ],
+            ),
+            const SizedBox(height: AgoraTokens.s10),
+            _ProfileEditLink(
+              icon: Icons.storefront_outlined,
+              label: l10n.youEditStoreAction,
+              onTap: () => context.push('/EditStoreProfilePage'),
+            ),
+            _ProfileEditLink(
+              icon: Icons.person_outline_rounded,
+              label: l10n.youEditPersonalAction,
+              onTap: () => context.push('/EditProfilePage'),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Semantics(
       button: true,
       label: '$headline, ${l10n.youEditAction}',
@@ -199,51 +284,14 @@ class _ProfileCard extends ConsumerWidget {
           onTap: () => context.push('/EditProfilePage'),
           child: Container(
             padding: const EdgeInsetsDirectional.all(_profilePad),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AgoraTokens.r18),
-              border: Border.all(
-                color: AgoraTokens.hairlineOn(context),
-                width: AgoraTokens.hairlineWidth,
-              ),
-            ),
+            decoration: decoration,
             child: Row(
               children: <Widget>[
                 _Avatar(photoUrl: photoUrl, name: name),
                 const SizedBox(width: 12),
                 // The only flexible child, against 48 + 12 + 21 fixed: it
                 // absorbs whatever the rail leaves and ellipsises.
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Text(
-                        headline,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: ref
-                            .localizedStyle(AgoraTokens.title14)
-                            .copyWith(color: theme.colorScheme.onSurface),
-                      ),
-                      if (secondary != null) ...<Widget>[
-                        const SizedBox(height: 2),
-                        // An address is a Latin string; mirroring it
-                        // corrupts it. 2g renders it LTR for the same reason.
-                        Text(
-                          secondary,
-                          textDirection: TextDirection.ltr,
-                          textAlign: TextAlign.start,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style:
-                              ref.localizedStyle(AgoraTokens.label115).copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+                Expanded(child: identity),
                 const SizedBox(width: 6),
                 Icon(
                   Icons.edit_outlined,
@@ -450,6 +498,111 @@ class _BusinessSwitch extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// "Open a store" at the foot of the rail, where an owner's Business switch
+/// sits. Built only for a completed shopper with no store
+/// (`youCanOpenStoreProvider`). The caption says what stays, because that is
+/// the worry the action raises.
+class _OpenStoreSwitch extends ConsumerWidget {
+  const _OpenStoreSwitch();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context)!;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Divider(
+          height: AgoraTokens.hairlineWidth,
+          thickness: AgoraTokens.hairlineWidth,
+          color: AgoraTokens.hairlineOn(context),
+        ),
+        const SizedBox(height: AgoraTokens.s10),
+        _RailRow(
+          icon: Icons.add_business_outlined,
+          label: l10n.youOpenStoreAction,
+          onTap: () => confirmAndOpenStore(context),
+        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            _rowPadHorizontal,
+            2,
+            _rowPadHorizontal,
+            0,
+          ),
+          child: Text(
+            l10n.youOpenStoreCaption,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: ref
+                .localizedStyle(AgoraTokens.footnote115)
+                .copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One of an owner's two edit actions inside the profile card: a glyph and
+/// its label in the accent, as the shopper card's pencil is. The label is
+/// `Expanded` at two lines, so Arabic at a raised scale wraps rather than
+/// overflowing the 192 column.
+class _ProfileEditLink extends ConsumerWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _ProfileEditLink({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ink = AgoraTokens.accentOn(context);
+
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(AgoraTokens.r10),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.symmetric(
+              vertical: 8,
+              horizontal: 4,
+            ),
+            child: Row(
+              children: <Widget>[
+                Icon(icon, size: AgoraTokens.icon15, color: ink),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: ref
+                        .localizedStyle(AgoraTokens.label125)
+                        .copyWith(color: ink),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

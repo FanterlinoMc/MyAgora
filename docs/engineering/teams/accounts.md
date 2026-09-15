@@ -1,6 +1,6 @@
 # Team `accounts` - Accounts & Onboarding
 > Agent `eng-accounts` - report `docs/engineering/reports/accounts.md` - files: `bash tool/check_team_ownership.sh accounts` (42 files)
-> Last verified against the code: 2026-09-14 at commit b77120a8. 8 of our files had uncommitted edits (arrow glyphs moved to `matchTextDirection`, and `arFixB*` l10n keys; no sign-in, role or save-path change): `features/onboarding/onboarding_scaffold.dart`, `ui/Notification/favorite_heart_button.dart`, `ui/pages/User/edit_profile_screen.dart`, `favorite.dart`, `settings_page.dart`, `user_profile.dart`, `web/account_desktop_page.dart`, `you_sections.dart`. Line numbers below are the working tree.
+> Last verified against the code: 2026-09-15 at commit aac60765, plus this batch's uncommitted edits (Open a store, owner edit labels): `you_data.dart`, `you_sections.dart`, `you_page.dart`, `settings_page.dart`, `web/account_desktop_rail.dart`, `features/stores/store_setup/store_setup_screen.dart`. Line numbers are hints; grep the symbol.
 
 > **Ownership changes 2026-09-14** (lead's OWNERS review; the file count above predates them, run the checker for today's):
 > - **Gained:** `lib/Data/firestore_service.dart`, from platform. It holds our profile save path and the only `customers` writer; its bugs are in Known issues below.
@@ -55,6 +55,15 @@ Who the user is, and the shopper's own account. Google sign-in and the auth call
 3. `context.go('/SignInPage')` (you_page.dart:586; settings_page.dart:281).
 4. Stream emits null -> `AuthUserState(user: null)` (auth_user_state.dart:34-41) -> `notAuthenticated` (onboarding_providers.dart:35) -> router leaves `/SignInPage` alone (router.dart:549-551). `unifiedFavoritesProvider` rebinds to null and empties (unified_favorites_provider.dart:124-127, :347-353); `appUserStreamProvider`/`appStoreStreamProvider` yield null (auth_provider.dart:35, :51); tab 4 shows embedded sign-in. Nothing else is cleared explicitly (Known issue 9).
 
+### Shopper opens a store (feature 15, 2026-09-15)
+1. Shown only when `youCanOpenStoreProvider` (you_data.dart) is true: `completedCustomer` and `hasStoreProfile == false`. The entry points are 2g `_YouSettings` (the Business row's slot), 4f `_OpenStoreSwitch` (the rail foot) and `/Settings` (above Sign out).
+2. `confirmAndOpenStore` (you_sections.dart): confirm dialog, then `AuthNotifier.switchRole(true)` → `FirestoreService.changeUser` → `RoleRepository.setUserRole` (`user_roles` and `users.role`), then a profile refresh. On failure: snackbar `storeSetupSwitchFailed`, and `authUserProfileProvider` is invalidated. On success: `go('/onboarding/business-setup')`. The router redirect would also take it there, because the step is now `needsStoreProfileSetup`.
+3. `StoreSetupScreen` → merchant's `AddBusiness(isOnboarding: true)` creates the store and asserts `store_owner` plus a store row. That is the same path as first run.
+4. `onboardingStateProvider` → `completedStoreOwner`. Both shells' tab 4 and `OwnerStorefrontPage` follow it with no re-login. `StoreSetupScreen`'s `ref.listen` invalidates `appStoreStreamProvider` on that transition, via the container, after a microtask.
+5. Cancel: `AddBusiness`'s "Not a business owner?" link → `switchRole(false)`. The `customers` row still exists, so the step is `completedCustomer` → `/`.
+6. Kept: orders, favourites, cart, `customers`, `users.metadata` (none is written). RLS: `user_roles` own insert/update (20260318_fix_auth_role_persistence.sql), `users` own insert/update and `stores` insert with `owner_id = auth.uid()` (20260314_init_schema.sql). No role check exists server-side.
+7. Abandoned mid-setup: the role stays `store_owner` with no store, and the router holds every route on setup until the account finishes or cancels (Known issue 17).
+
 ## Map of the code
 **Auth core**
 - `services/supabase/auth/auth_service.dart` - `SupabaseAuthService`; live: `signInWithGoogle`, `signOut`, getters. Unused: `signInWithOAuth`, `updateUserMetadata`, `isSessionValid`, `refreshSession`, `getAccessToken`, `onAuthStateChange`, `verifyOTP`, `getMFAFactors` (`:77-194`).
@@ -70,11 +79,12 @@ Who the user is, and the shopper's own account. Google sign-in and the auth call
 **Onboarding** - `features/onboarding/onboarding_scaffold.dart` (`OnboardingScaffold` :113: title/subtitle/step rail/pinned footer/onBack; `_HeadRow` :401 with the EN/AR toggle on every mobile screen :204-214; `_LanguageToggle` :738 writes `languageProviderInstance` :794). Used by sign-in, callback, `UserProfileForm`, merchant's `AddBusiness`. `Widgets/Froms/sign_in_page.dart`. `ui/auth/auth_callback_page.dart`. `features/customers/.../customer_setup_screen.dart`, `features/stores/.../store_setup_screen.dart` (thin gates: signed out -> `SignInPage`). `Widgets/Froms/user_profile_form.dart` (`UserProfileForm`, `_FormPalette.signage/themed`, `_PhotoRow` 512 px pick :150-158, `_CategoryChip`, `_SwitchRoleLink` :1200; metadata keys `city`, `favorite_categories` :83-84).
 
 **You / account**
-- `ui/pages/User/you_page.dart` - `AccountRoutePage`, `YouPage` (state switch), `_YouBody`, `_YouProfileCard`, `_YouAvatar`, `_YouSettings` (language, theme, Business row, sign out), `_BusinessRow` (push `/Dashboard`), `_YouPending`, `_YouMessage`.
-- `you_data.dart` - `youSavedCountProvider`, `youActiveOrderCountProvider`, `youCartItemCountProvider` (also tab.dart:653), `youUnreadChatCountProvider`, `youReviewImpactProvider`, `youLatinInt`, `youLocaleInt`. Null means not loaded, never 0.
-- `you_sections.dart` - `YouTileGrid`, `YouReviewsCallout`, `YouSettingsRow`, `YouSettingsRule`, `showYouChoiceSheet` (reused by settings and the 4f rail).
-- `web/account_desktop_page.dart` (`AccountDesktopPage`, `_OrdersPane`, `_OrdersTabs`), `web/account_desktop_rail.dart` (`AccountDesktopRail`, `_ProfileCard`, `_BusinessSwitch`), `web/account_desktop_data.dart` (`AccountOrder`, `AccountOrdersSplit`, `accountOrderTotalProvider`, `accountPlacedLabel`).
-- `settings_page.dart` (`SettingsPage`; reset language to device), `edit_profile_screen.dart` (`EditProfilePage`, name + phone + photo; email is not editable), `user_profile.dart` (legacy `UserProfile`), `ui/pages/more.dart`.
+- `ui/pages/User/you_page.dart` - `AccountRoutePage`, `YouPage` (state switch), `_YouBody`, `_YouProfileCard(isStoreOwner)` (shopper: one "Edit" chip → `/EditProfilePage`; owner: "Edit store" → `/EditStoreProfilePage` and "Edit personal details" → `/EditProfilePage`, as a `Wrap` under the identity), `_EditChip(label)`, `_YouAvatar`, `_YouSettings` (language, theme, Business row for an owner or "Open a store" for `youCanOpenStoreProvider`, sign out), `_BusinessRow` (push `/Dashboard`), `_YouPending`, `_YouMessage`.
+- `you_data.dart` - `youCanOpenStoreProvider` (completed shopper with no store row), `youSavedCountProvider`, `youActiveOrderCountProvider`, `youCartItemCountProvider` (also tab.dart:653), `youUnreadChatCountProvider`, `youReviewImpactProvider`, `youLatinInt`, `youLocaleInt`. Null means not loaded, never 0.
+- `you_sections.dart` - `YouTileGrid`, `YouReviewsCallout`, `YouSettingsRow`, `YouSettingsRule`, `confirmAndOpenStore(context)` (the feature 15 entry: dialog, `switchRole(true)`, go to store setup), `showYouChoiceSheet` (reused by settings and the 4f rail).
+- `web/account_desktop_page.dart` (`AccountDesktopPage`, `_OrdersPane`, `_OrdersTabs`), `web/account_desktop_rail.dart` (`AccountDesktopRail`, `_ProfileCard(isStoreOwner)` (shopper: whole card → `/EditProfilePage`; owner: not tappable, two `_ProfileEditLink`s), `_BusinessSwitch`, `_OpenStoreSwitch`), `web/account_desktop_data.dart` (commerce's since 2026-09-14: `AccountOrder`, `AccountOrdersSplit`, `accountOrderTotalProvider`, `accountPlacedLabel`).
+- `settings_page.dart` (`SettingsPage`; owner: "Edit store" and "Edit personal details" rows, everyone else: "Edit profile" → `/EditProfilePage`; "Open a store" above Sign out; reset language to device), `edit_profile_screen.dart` (`EditProfilePage`, name + phone + photo; email is not editable), `user_profile.dart` (legacy `UserProfile`), `ui/pages/more.dart`.
+- `features/stores/store_setup/store_setup_screen.dart` - `StoreSetupScreen`: signed-out gate, then merchant's `AddBusiness(isOnboarding: true)`. Its `ref.listen` on `onboardingStateProvider` invalidates `appStoreStreamProvider` when the step becomes `completedStoreOwner`.
 
 **Favourites** - `ui/pages/User/favorite.dart` (`FavoritePage`, Products/Stores tray, `_FavouriteStoreRow`, `_StoreFavouriteButton` waits for hydration :768); `providers/unified_favorites_provider.dart` (`FavoritesState`, `FavoritesController`, derived family providers, `storeFavoriteCustomersProvider`, `storeFavoriteCountProvider`); `services/.../favorite_repository.dart`; `ui/Notification/favorite_heart_button.dart` (`FavoriteHeartButton`, `showFavoriteFeedback`).
 - Toggle path: `toggleStore` / `toggleProduct` (unified_favorites_provider.dart:153, :220) set a pending override, then `addFavorite`/`removeFavorite` (favorite_repository.dart:142-158) or the product pair (`:160-235`). Adds select first and then insert into `favorites`; removes delete.
@@ -107,7 +117,7 @@ Who the user is, and the shopper's own account. Google sign-in and the auth call
 | `isChangeUserNotifer` / `UserRoleProvider` | `ChangeNotifierProvider`, writes `users.role` only | change_notifiiers.dart:21-50 (commerce) | dead | - |
 | `SupabaseClientManager().userId` via `supabaseProvider` | non-reactive getter | streams_providers.dart:32; supabase_client.dart:36 | live | getUserOrders :381, getCart :543 |
 | `FirebaseAuth.instance.currentUser` shim | Supabase user behind a Firebase name | compat/firebase_auth_adapter.dart:12-16 (platform) | live legacy | reviews_widget.dart:17, review_model.dart:17, messages_model.dart:29, optimize_widgets.dart:233, In_store_cart.dart:107 |
-| `authStateChangesProvider`, `isAdminProvider` | admin only | admin/providers/auth_admin_provider.dart:5,9 | admin | admin |
+| `youCanOpenStoreProvider` | `Provider.autoDispose<bool>` | you_data.dart, `onboardingStateProvider` == `completedCustomer` and `authUserStateProvider` profile `hasStoreProfile == false` | live | you_page.dart `_YouSettings`; settings_page.dart; account_desktop_rail.dart |
 
 ## Data
 | Object | Touched by |
@@ -163,7 +173,7 @@ RLS that shapes this lane: `users` SELECT own row, a store owner fulfilling that
 - **Western digits** for plates (`youLatinInt`), locale digits for prose counts (`youLocaleInt`) (you_data.dart:126-133). Email and phone render LTR (you_page.dart:325).
 
 ## Dead code
-Files nothing imports (resolved by path):
+Files nothing imports (resolved by path). Re-proven 2026-09-15 (a grep of `lib/` for each basename and declared class finds only the file itself). Deletion under README rule 11 is **pending with the lead**: this team's `rm` was refused by the permission system, so the files and their OWNERS lines are still in place.
 - `lib/Models/favorite_model.dart`, `lib/Models/favorite_store_model.dart` - Firestore-era models.
 - `lib/features/onboarding/models/create_store_params.dart` - unused; see the name clash above.
 - `lib/helpers/auth_guards.dart` - `AuthProtectedScreen`, `RoleAwareScreen`; every `AuthRedirects` method returns null (`:16-55`), so anything wired to them is unprotected.
@@ -189,10 +199,11 @@ Dead paths inside live files: `authStatusProvider`, `customerProfileProvider`, `
 | 10 | 4 queries per launch with no cache; `userRoleProvider` repeats them when role selection mounts | role_repository.dart:35-40; role_provider.dart:13-19 | perf risk |
 | 11 | Favourite streams subscribe to the whole table and filter in Dart; the Favourites page reads one product/store per favourite on every change | favorite_repository.dart:18-26, :114-123, :257-266; streams_providers.dart:860-876, :888-904 | perf risk |
 | 12 | Role Continue and setup switch flash `/auth/callback` before the next step | role_selection_screen.dart:178-188; router.dart:558-561 | UX risk, not visually verified |
-| 13 | Owner's Edit target differs: 2g chip and 4f card -> `/EditProfilePage`, Settings row -> `/EditStoreProfilePage` | you_page.dart:338-342; account_desktop_rail.dart:199; settings_page.dart:120-122 | decision needed |
+| 13 | ~~Owner's Edit target differed: 2g chip and 4f card -> person, Settings row -> storefront, same label~~ | you_page.dart `_YouProfileCard`; account_desktop_rail.dart `_ProfileCard`; settings_page.dart `_SettingsBody` | fixed 2026-09-15: owners see "Edit store" and "Edit personal details" in all three (strings pending with the lead) |
 | 14 | `/FreeUser` `UserProfile` draws a permanent "No messages / Loading..." block and English fallbacks | user_profile.dart:135, :433-449, :51-52, :87 | cleanup, URL-only page |
-| 15 | Stale public-copy rationale: follows "unapplied", "nothing writes ranking scores", helpful term "0"; CLAUDE.md says applied and pg_cron writes scores | sign_in_page.dart:26-37; role_selection_screen.dart:11-20 | copy decision for CTO |
+| 15 | Stale public-copy rationale: follows "unapplied", "nothing writes ranking scores", helpful term "0"; CLAUDE.md says applied and pg_cron writes scores. Several sign-in/role strings also over-claim (tracking wording, "switch later", untested following) | sign_in_page.dart header; role_selection_screen.dart header; strings listed in reports/accounts.md 2026-09-15 | copy proposal filed 2026-09-15, awaiting CTO approval (feature 16) |
 | 16 | Role selection keeps its own frame and a second `_reviewsToFullStrength` | role_selection_screen.dart:143-154; onboarding_scaffold.dart:84-100 | maintenance risk |
+| 17 | A shopper who taps "Open a store" and abandons setup stays `store_owner` with no store. The router then holds every route (orders, cart) on store setup until they finish or tap "Not a business owner?" | router.dart redirect `needsStoreProfileSetup`; you_sections.dart `confirmAndOpenStore`; add_business_from.dart footer | risk, not verified signed-in; merchant diff proposed (back arrow, no "Step 2 of 2") |
 
 CLAUDE.md contradictions found: the non-spec screens table ("Sign in ... 0 AgoraTokens uses", "Not started") is stale; sign-in, callback and setup are on the token frame (sign_in_page.dart:61-65; auth_callback_page.dart:36-37), as CLAUDE.md's later "done 2026-09-12" section says. The tab cite `navigation_bar.dart:55` is now `:75`.
 

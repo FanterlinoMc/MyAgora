@@ -14,10 +14,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../helpers/streams_providers.dart';
+import '../../../providers/auth_user_state.dart';
+import '../../../providers/onboarding_providers.dart';
 import '../../../providers/store_review_provider.dart';
 import '../../../providers/supabase_auth_providers.dart';
 import '../../../providers/unified_favorites_provider.dart';
 import 'orders_data.dart';
+
+// ── Who may open a store ────────────────────────────────────────────────────
+
+/// True only for a signed-in, completed shopper with no store row: the one
+/// account "Open a store" (2g's settings band, 4f's rail foot, `/Settings`) is
+/// offered to.
+///
+/// `completedCustomer` already means signed in, role `customer` and a
+/// `customers` row. The store check is separate because role resolution lets a
+/// `customer` role stand beside a `stores` row (role_repository.dart), and
+/// such an account owns a store already. Unresolved reads as false, so the row
+/// never appears and then vanishes.
+final youCanOpenStoreProvider = Provider.autoDispose<bool>((ref) {
+  if (ref.watch(onboardingStateProvider) !=
+      AppOnboardingStep.completedCustomer) {
+    return false;
+  }
+  final profile = ref.watch(authUserStateProvider).valueOrNull?.profile;
+  return profile != null && !profile.hasStoreProfile;
+});
 
 // ── Counts ──────────────────────────────────────────────────────────────────
 

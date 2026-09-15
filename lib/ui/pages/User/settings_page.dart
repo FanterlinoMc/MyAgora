@@ -64,6 +64,7 @@ import '../../../providers/auth_provider.dart';
 import '../../../providers/language_provider.dart';
 import '../../../providers/onboarding_providers.dart';
 import '../../../providers/theme_provider.dart';
+import 'you_data.dart';
 import 'you_sections.dart';
 
 class SettingsPage extends ConsumerWidget {
@@ -114,12 +115,14 @@ class _SettingsBody extends ConsumerWidget {
     final languageCode = ref.watch(currentLanguageProvider);
     final themeMode = ref.watch(themeProvider);
     final onboarding = ref.watch(onboardingStateProvider);
+    final canOpenStore = ref.watch(youCanOpenStoreProvider);
 
-    // Preserved verbatim: an owner edits the storefront, everybody else edits
-    // the person.
-    final editProfileRoute = onboarding == AppOnboardingStep.completedStoreOwner
-        ? '/EditStoreProfilePage'
-        : '/EditProfilePage';
+    // An owner has two things to edit and sees both, each named for what it
+    // opens (CTO decision, 2026-09-15): the storefront form and the person.
+    // This row used to send an owner to the storefront under "Edit profile",
+    // while 2g and 4f sent the same owner to the person. Everybody else edits
+    // the person, under the label they always had.
+    final isStoreOwner = onboarding == AppOnboardingStep.completedStoreOwner;
 
     return ListView(
       padding: EdgeInsetsDirectional.fromSTEB(
@@ -132,11 +135,24 @@ class _SettingsBody extends ConsumerWidget {
         _Masthead(isDesktop: isDesktop),
         const SizedBox(height: AgoraTokens.s18),
         const YouSettingsRule(),
-        YouSettingsRow(
-          icon: Icons.person_outline_rounded,
-          label: l10n.editProfile,
-          onTap: () => context.push(editProfileRoute),
-        ),
+        if (isStoreOwner) ...<Widget>[
+          YouSettingsRow(
+            icon: Icons.storefront_outlined,
+            label: l10n.youEditStoreAction,
+            onTap: () => context.push('/EditStoreProfilePage'),
+          ),
+          const YouSettingsRule(),
+          YouSettingsRow(
+            icon: Icons.person_outline_rounded,
+            label: l10n.youEditPersonalAction,
+            onTap: () => context.push('/EditProfilePage'),
+          ),
+        ] else
+          YouSettingsRow(
+            icon: Icons.person_outline_rounded,
+            label: l10n.editProfile,
+            onTap: () => context.push('/EditProfilePage'),
+          ),
         const YouSettingsRule(),
         YouSettingsRow(
           icon: Icons.translate_rounded,
@@ -158,6 +174,15 @@ class _SettingsBody extends ConsumerWidget {
           onTap: () => _pickTheme(context, ref, themeMode),
         ),
         const YouSettingsRule(),
+        // 2g's row, for the same account: a completed shopper with no store.
+        if (canOpenStore) ...<Widget>[
+          YouSettingsRow(
+            icon: Icons.add_business_outlined,
+            label: l10n.youOpenStoreAction,
+            onTap: () => confirmAndOpenStore(context),
+          ),
+          const YouSettingsRule(),
+        ],
         YouSettingsRow(
           icon: Icons.logout_rounded,
           label: l10n.signOut,
