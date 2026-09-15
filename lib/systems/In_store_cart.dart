@@ -86,6 +86,7 @@ import '../ui/Notification/commerce_ui.dart';
 import '../ui/checkout/checkout_data.dart' show latinInt, latinPrice;
 import '../ui/checkout/widgets/money_text.dart';
 import 'models.dart';
+import 'pos/pos_table_number.dart';
 import 'providers.dart';
 import 'providerstable_providers.dart' as table_providers;
 import 'servicescoffee_shop_service.dart' show PosOrderRejected;
@@ -799,7 +800,7 @@ class _CartTitle extends ConsumerWidget {
         Text(
           orderId != null && orderId.trim().isNotEmpty
               ? l10n.orderLabelWithNumber(_shortOrderId(orderId))
-              : l10n.tableWithNumber(_posTableNumber(tableId)),
+              : posTableLabel(ref, l10n, tableId),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: ref
@@ -825,7 +826,7 @@ class _LocationCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final storeName = store?.name.trim() ?? '';
     final address = store?.address?.trim() ?? '';
-    final tableLabel = l10n.tableWithNumber(_posTableNumber(tableId));
+    final tableLabel = posTableLabel(ref, l10n, tableId);
 
     return _PosPanel(
       child: Row(
@@ -1567,20 +1568,8 @@ String _menuUri(
 String _shortOrderId(String orderId) =>
     orderId.length > 8 ? orderId.substring(0, 8) : orderId;
 
-/// The table's number, without the word "table" in any language.
-///
-/// See the note in `menue_screens.dart`: the old code built a localised label
-/// and then tried to strip `'Table '` back off it, which is a no-op in Arabic.
-String _posTableNumber(String rawTableId) {
-  final normalized = rawTableId.trim();
-  if (normalized.isEmpty) return '';
-  final compact = normalized.split('_').last.replaceAll('-', ' ').trim();
-  final value = compact.isEmpty ? normalized : compact;
-  if (value.toLowerCase().startsWith('table')) {
-    return value.substring(5).trim();
-  }
-  return value;
-}
+// The table's number is `pos/pos_table_number.dart`'s `posTableLabel` now,
+// looked up from `tables.id` instead of guessed from the id's shape.
 
 /// "Large · Almond", or null when nothing was chosen.
 String? _posCustomizationLine(Map<String, String>? customizations) {

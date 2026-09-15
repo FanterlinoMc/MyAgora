@@ -62,6 +62,7 @@ import '../ui/checkout/widgets/money_text.dart';
 import 'components/menu_grid.dart' show MenuItemCard, PosMenuMetrics;
 import 'models.dart';
 import 'optimize_widgets.dart' show ItemDetailsBottomSheet;
+import 'pos/pos_table_number.dart';
 import 'providers.dart';
 
 /// "Scan the QR code on your table": shown to a guest whose link carried no
@@ -441,7 +442,7 @@ class _MenuTitle extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Text(
-          l10n.tableWithNumber(_posTableNumber(tableId)),
+          posTableLabel(ref, l10n, tableId),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: ref
@@ -943,28 +944,11 @@ class _PosDockedBar extends StatelessWidget {
 }
 
 // ── Table and customization helpers, shared by the three POS screens ────────
-
-/// The table's number as the rest of the app writes it.
-///
-/// `tableId` arrives as an opaque id, sometimes suffixed (`store_12`). The old
-/// code produced a whole localised label and then tried to un-prefix it with
-/// `replaceFirst('Table ', '')`, which is a no-op in Arabic — so the "table
-/// number" row printed the entire formatted label. The number and the label are
-/// now separate: this returns the number, `l10n.tableWithNumber` makes the
-/// label, and neither is derived from the other by string surgery.
-String _posTableNumber(String rawTableId) {
-  final normalized = rawTableId.trim();
-  if (normalized.isEmpty) return '';
-  final compact = normalized.split('_').last.replaceAll('-', ' ').trim();
-  final value = compact.isEmpty ? normalized : compact;
-  // A value that already spells out "table 4" carries its own word; strip it so
-  // the label does not read "Table Table 4".
-  final lower = value.toLowerCase();
-  if (lower.startsWith('table')) {
-    return value.substring(5).trim();
-  }
-  return value;
-}
+//
+// The table's number is `pos/pos_table_number.dart`'s `posTableNumber` /
+// `posTableLabel` now: looked up from `tables.id` via `tableProvider`
+// (`public_tables`), never guessed from the id's shape. See that file's doc
+// comment and Known issue 23 in the map.
 
 /// "Large · Almond", or null when nothing was chosen.
 String? _posCustomizationLine(Map<String, String>? customizations) {

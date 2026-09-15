@@ -70,6 +70,7 @@ import '../l10n/app_localizations.dart';
 import '../ui/checkout/checkout_data.dart' show latinInt;
 import '../ui/checkout/widgets/money_text.dart';
 import 'models.dart';
+import 'pos/pos_table_number.dart';
 import 'providers.dart';
 
 class InStoreOrderPage extends ConsumerWidget {
@@ -314,7 +315,7 @@ class _OrderTitle extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final l = AppLocalizations.of(context)!;
-    final number = _posTableNumber(tableId);
+    final tableLabel = posTableLabel(ref, l, tableId);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -330,9 +331,9 @@ class _OrderTitle extends ConsumerWidget {
               .localizedStyle(AgoraTokens.title17)
               .copyWith(color: colorScheme.onSurface),
         ),
-        if (number.isNotEmpty)
+        if (tableLabel.isNotEmpty)
           Text(
-            l.tableWithNumber(number),
+            tableLabel,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: ref
@@ -361,7 +362,7 @@ class _HeroCard extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final l = AppLocalizations.of(context)!;
     final storeName = store?.name.trim() ?? '';
-    final number = _posTableNumber(tableId);
+    final tableLabel = posTableLabel(ref, l, tableId);
     final customer = order.customerName?.trim() ?? '';
 
     return _PosPanel(
@@ -374,9 +375,9 @@ class _HeroCard extends ConsumerWidget {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              if (number.isNotEmpty)
+              if (tableLabel.isNotEmpty)
                 _Pill(
-                  label: l.tableWithNumber(number),
+                  label: tableLabel,
                   tone: _PillTone.neutral,
                 ),
               _StatusChip(status: order.status),
@@ -510,19 +511,23 @@ class _OrderDetailsCard extends ConsumerWidget {
     final address = store?.address?.trim() ?? '';
     final waiter = order.waiterName?.trim() ?? '';
     final notes = order.notes?.trim() ?? '';
+    // The NUMBER, carried separately from the label. The old code built the
+    // localised label and then ran `replaceFirst('Table ', '')` on it, which
+    // matches nothing in Arabic and so printed the whole label in a row
+    // headed "table number". Now looked up (`posTableNumber`, Known issue
+    // 23), not guessed from the id's shape; the row is omitted rather than
+    // shown as a mangled uuid or as the neutral "Table" text in a numeric
+    // field, while the hero above already carries that neutral fallback.
+    final tableNumber = posTableNumber(ref, tableId);
 
     final rows = <Widget>[
       if (storeName.isNotEmpty)
         _DetailRow(label: l.posOrderBranch, value: storeName),
       _DetailRow(label: l.posOrderType, value: l.posEatIn),
-      // The NUMBER, carried separately. The old code built the localised label
-      // and then ran `replaceFirst('Table ', '')` on it, which matches nothing
-      // in Arabic and so printed the whole label in a row headed "table
-      // number".
-      if (_posTableNumber(tableId).isNotEmpty)
+      if (tableNumber.isNotEmpty)
         _DetailRow(
           label: l.tableNumberLabel,
-          value: _posTableNumber(tableId),
+          value: tableNumber,
           numeric: true,
         ),
       _DetailRow(label: l.orderStatus, value: _statusText(l, order.status)),
@@ -1231,17 +1236,9 @@ String _statusText(AppLocalizations l, String status) {
 String _shortOrderId(String orderId) =>
     orderId.length > 8 ? orderId.substring(0, 8) : orderId;
 
-/// The table's number, without the word "table" in any language.
-String _posTableNumber(String rawTableId) {
-  final normalized = rawTableId.trim();
-  if (normalized.isEmpty) return '';
-  final compact = normalized.split('_').last.replaceAll('-', ' ').trim();
-  final value = compact.isEmpty ? normalized : compact;
-  if (value.toLowerCase().startsWith('table')) {
-    return value.substring(5).trim();
-  }
-  return value;
-}
+// The table's number is `pos/pos_table_number.dart`'s `posTableNumber` /
+// `posTableLabel` now, looked up from `tables.id` instead of guessed from
+// the id's shape.
 
 /// "Large · Almond", or null when nothing was chosen.
 String? _posCustomizationLine(Map<String, String>? customizations) {

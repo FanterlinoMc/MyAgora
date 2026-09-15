@@ -4,8 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../models.dart';
-import '../providers.dart';
+// `providers.dart` has its own dead `tablesProvider` (a family); hide it so
+// `providerstable_providers.dart`'s live one (table id -> table number) is
+// unambiguous, the same fix table_management_grid.dart already uses.
+import '../providers.dart' hide tablesProvider;
 import '../providerstable_providers.dart';
+import '../table_models.dart';
 
 /// A simple, fixed notification panel that listens to `activeOrdersProvider`
 /// and shows recent events. Tapping a notification navigates to the order.
@@ -64,7 +68,7 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
       0,
       _NotifItem(
         id: order.id,
-        tableNumber: order.tableId,
+        tableId: order.tableId,
         customerName: order.customerName ?? '',
         time: DateTime.now(),
         type: type,
@@ -72,6 +76,21 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
     );
     // Keep small history
     if (_items.length > 8) _items.removeRange(8, _items.length);
+  }
+
+  /// The table's number for [tableId], from the floor's own table list, never
+  /// the raw uuid. `tableId` is `orders.metadata.table_id`
+  /// (`_tableIdFromOrderRow`), a `tables.id`, not a `table_number`. Falls back
+  /// to the neutral "Table" label when the id cannot be resolved (table
+  /// deleted, list not loaded yet).
+  String _tableLabelFor(
+    String tableId,
+    Map<String, String> tableNumbers,
+    AppLocalizations l10n,
+  ) {
+    final number = tableNumbers[tableId];
+    if (number == null || number.trim().isEmpty) return l10n.tableLabel;
+    return l10n.tableWithNumber(number);
   }
 
   void _clear() {
@@ -94,6 +113,18 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
         _onOrdersChanged,
       );
     }
+
+    // Watched here too, before either early return below, so this build
+    // always registers the subscription (autoDispose re-diffs watches every
+    // build; a build that returns early does not watch it, and the provider
+    // can go stale between the builds that do). The floor's own table list
+    // (already loaded for `/ManageTables`), keyed by id, so a chip shows the
+    // table's number instead of its uuid.
+    final tables = ref.watch(tablesProvider).valueOrNull ??
+        const <CoffeeShopTable>[];
+    final tableNumbers = <String, String>{
+      for (final table in tables) table.id: table.tableNumber,
+    };
 
     final isWall = ref.watch(wallDisplayModeProvider);
 
@@ -132,7 +163,8 @@ class _NotificationPanelState extends ConsumerState<NotificationPanel> {
                         size: 18,
                       ),
                       label: Text(
-                        '${l10n.tableLabel} ${n.tableNumber} ${n.customerName}',
+                        '${_tableLabelFor(n.tableId, tableNumbers, l10n)} ${n.customerName}'
+                            .trim(),
                       ),
                       onPressed: () {
                         // Navigate to order details; keep navigation consistent
@@ -175,14 +207,14 @@ enum _NotifType { created, updated, closed }
 
 class _NotifItem {
   final String id;
-  final String tableNumber;
+  final String tableId;
   final String customerName;
   final DateTime time;
   final _NotifType type;
 
   _NotifItem(
       {required this.id,
-      required this.tableNumber,
+      required this.tableId,
       required this.customerName,
       required this.time,
       required this.type});
