@@ -6,8 +6,10 @@
 // rests on, and the three things you can do about it.
 //
 // HONESTY (each one checked against the data, not the drawing):
-// - "open until 22:00" → `working_hours` verbatim, via 2b's `storeMetaLine`.
-//   The column is free text; parsing an opening state out of it would assert
+// - "open until 22:00" → with structured `opening_hours` (feature 11), a
+//   Cairo-time status line and a weekly table (`StoreOpeningHoursBlock`).
+//   Without them, `working_hours` verbatim via 2b's `storeMetaLine`: that
+//   column is free text, and parsing an opening state out of it would assert
 //   something the row does not say.
 // - "▲2 today" → month-over-month movement from `get_monthly_movers`, 2b's
 //   `storeMonthlyMovementProvider`. No daily history exists. No movement, or
@@ -48,6 +50,7 @@ import '../../explore/components/ranked_formatting.dart'
 import '../../explore/components/storefront.dart' show StoreLogoMark;
 import '../../explore/web/ranked_desktop_kit.dart';
 import '../components/store_action_pills.dart' show openStoreChat;
+import '../components/store_opening_hours.dart';
 import '../components/store_profile_data.dart';
 
 /// Spec 4b: "buttons 44 h / 42 h r12" — the chat action, then Follow and
@@ -68,7 +71,15 @@ class StoreDesktopCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final meta = storeMetaLine(AppLocalizations.of(context)!, store);
+    // With structured hours, the card shows them as a status line and table
+    // below, so the free text leaves the meta line.
+    final meta = storeMetaLine(
+      AppLocalizations.of(context)!,
+      store,
+      includeHours: store.openingHours == null,
+    );
+    final description = store.description.trim();
+    final openingHours = store.openingHours;
     final reviewsAsync = ref.watch(storeReviewsProvider(store.id));
     final reviews = reviewsAsync.valueOrNull;
     // One pass for the whole card: the stat row and the review summary state
@@ -111,6 +122,16 @@ class StoreDesktopCard extends ConsumerWidget {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
             ),
+          ],
+          // Clamped here; the About tab, which exists exactly when there is a
+          // description, carries the full text.
+          if (description.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AgoraTokens.s10),
+            StoreDescriptionText(description: description, maxLines: 4),
+          ],
+          if (openingHours != null) ...<Widget>[
+            const SizedBox(height: 6),
+            StoreOpeningHoursBlock(hours: openingHours),
           ],
           // Held until the reviews stream settles, so the tier chip — which
           // reads the review count — arrives with the rank chip instead of

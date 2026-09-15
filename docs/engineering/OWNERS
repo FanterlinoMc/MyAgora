@@ -136,17 +136,16 @@ lib/services/supabase/database/repositories/store_repository.dart storefront
 lib/Models/business_model.dart                             storefront
 lib/Models/product.dart                                    storefront
 lib/Models/store.dart                                      storefront
+lib/Models/opening_hours.dart                              storefront
+lib/Models/search_page.dart                                storefront
 
 # ── merchant — the owner's tools: dashboard, catalogue, store forms ────────
 lib/ui/store/                                              merchant
-lib/ui/store/products/edit_product.dart                    merchant
-lib/ui/store/products/map_dialog.dart                      merchant
 lib/ui/store/products/product_view.dart                    merchant
 lib/ui/pages/profile/                                      merchant
 lib/ui/pages/User/owner_storefront_page.dart               merchant
 lib/core/constants/store_categories.dart                   merchant
 lib/core/utils/store_type_resolver.dart                    merchant
-lib/Widgets/drop_down.dart                                 merchant
 lib/Widgets/Froms/add_business_from.dart                   merchant
 lib/Widgets/Froms/edit_product_fileds.dart                 merchant
 lib/Widgets/Froms/merchant_form_parts.dart                 merchant

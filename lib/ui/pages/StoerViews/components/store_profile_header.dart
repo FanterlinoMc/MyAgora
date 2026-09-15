@@ -158,7 +158,13 @@ class StoreIdentityRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final meta = storeMetaLine(AppLocalizations.of(context)!, store);
+    // Structured hours are shown under this row (`StoreProfileAboutBlock`),
+    // so the free text is not repeated here.
+    final meta = storeMetaLine(
+      AppLocalizations.of(context)!,
+      store,
+      includeHours: store.openingHours == null,
+    );
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(

@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../helpers/app_logger.dart';
 import '../../../../helpers/search_pattern.dart';
 import '../../../../Models/product.dart';
+import '../../../../Models/search_page.dart';
 import '../db_service.dart';
 
 /// Repository for product-related database operations
@@ -200,6 +201,179 @@ class ProductRepository {
       // not, or a search failure is indistinguishable from an empty one.
       if (_isPgrst205(e)) return [];
       AppLogger.error('Failed to search products: $e');
+      rethrow;
+    }
+  }
+
+  /// The filters Search's product queries share: active DELIVERY products,
+  /// folded words on `name` / `description`, the raw `category`, and the
+  /// store's city through the `stores` embed (product rows do not reliably
+  /// carry a city). [select] must embed `stores!inner(city)` when [location]
+  /// is not `'All'`.
+  dynamic _searchFilters(
+    dynamic request, {
+    required String query,
+    required String category,
+    required String location,
+  }) {
+    request = request.eq('product_type', 'DELIVERY').eq('is_active', true);
+    final match = foldedMatchOrFilter(const ['name', 'description'], query);
+    if (match != null) request = request.or(match);
+    if (category != 'All') request = request.eq('category', category);
+    final city = location == 'All' ? null : foldedEqualsPattern(location);
+    if (city != null) request = request.filter('stores.city', 'imatch', city);
+    return request;
+  }
+
+  static String _searchSelect(String columns, String location) =>
+      location == 'All' || foldedEqualsPattern(location) == null
+          ? columns
+          : '$columns,stores!inner(city)';
+
+  /// One page of Search's Products half (spec 9a), filtered, ordered and paged
+  /// on the server.
+  ///
+  /// The same product set as [getDiscoveryProducts] (active, `DELIVERY`,
+  /// folded words, raw `category`), plus:
+  /// * [location] is matched on the **store's** `city` on the server, through
+  ///   the `products.store_id` foreign key (`stores!inner`), folded and
+  ///   case-insensitive. Discovery's Dart city pass is no longer needed.
+  /// * [minPrice] / [maxPrice] null means no bound (no `1e12` stand-in).
+  ///
+  /// [sort] takes [getDiscoveryProducts]'s tokens (`newest` default, `oldest`,
+  /// `price_low_high`, `price_high_low`, `name_a_z`, `name_z_a`); an unknown
+  /// token sorts newest. `id` ascending breaks ties, so a page boundary never
+  /// falls between equal prices at random.
+  ///
+  /// Range paging as in `StoreRepository.searchStoresPage`: one probe row past
+  /// the page sets [SearchPage.hasMore]. Errors are rethrown; PGRST205 returns
+  /// an empty page.
+  Future<SearchPage<ProductModel>> searchProductsPage({
+    String query = '',
+    String category = 'All',
+    String location = 'All',
+    double? minPrice,
+    double? maxPrice,
+    String sort = 'newest',
+    int offset = 0,
+    int pageSize = kSearchPageSize,
+  }) async {
+    final size = clampSearchPageSize(pageSize);
+    final from = offset < 0 ? 0 : offset;
+    try {
+      AppLogger.debug('Search products page: query=$query, offset=$from');
+
+      dynamic request = Supabase.instance.client
+          .from(_productsTable)
+          .select(_searchSelect('*', location));
+      request = _searchFilters(request,
+          query: query, category: category, location: location);
+      if (minPrice != null) request = request.gte('price', minPrice);
+      if (maxPrice != null) request = request.lte('price', maxPrice);
+
+      switch (sort) {
+        case 'oldest':
+          request = request.order('created_at', ascending: true);
+          break;
+        case 'price_low_high':
+          request = request.order('price', ascending: true);
+          break;
+        case 'price_high_low':
+          request = request.order('price', ascending: false);
+          break;
+        case 'name_a_z':
+          request = request.order('name', ascending: true);
+          break;
+        case 'name_z_a':
+          request = request.order('name', ascending: false);
+          break;
+        case 'newest':
+        default:
+          request = request.order('created_at', ascending: false);
+          break;
+      }
+      request = request.order('id', ascending: true);
+
+      final rows = await request.range(from, from + size);
+      final list = (rows as List)
+          .map((m) =>
+              ProductModel.fromMap(Map<String, dynamic>.from(m as Map)))
+          .toList();
+      final hasMore = list.length > size;
+      return SearchPage<ProductModel>(
+        items: hasMore ? list.sublist(0, size) : list,
+        offset: from,
+        hasMore: hasMore,
+      );
+    } catch (e) {
+      if (_isPgrst205(e)) return SearchPage.empty<ProductModel>(offset: from);
+      AppLogger.error('Failed to search products page: $e');
+      rethrow;
+    }
+  }
+
+  /// Rows read per request by [countMatchingProductsByStore], below Supabase's
+  /// default `max-rows` of 1000.
+  static const int _countChunk = 500;
+
+  /// How many products match Search in each store, **ignoring price**
+  /// (feature 12): the Stores half and its "N matching products" must not be
+  /// narrowed by a price range set on the Products half.
+  ///
+  /// The same filters as [searchProductsPage] minus price. Reads only
+  /// `store_id` (plus the embedded city when [location] is set), in id order,
+  /// [_countChunk] rows a request, up to [maxRows]. The first request asks for
+  /// an exact count, so [StoreProductMatchCounts.truncated] is exact: true only
+  /// when matches remain unread, whatever the server's `max-rows`. PostgREST
+  /// cannot group without a migration, so the tally is made here.
+  ///
+  /// Errors are rethrown; PGRST205 returns [StoreProductMatchCounts.empty].
+  Future<StoreProductMatchCounts> countMatchingProductsByStore({
+    String query = '',
+    String category = 'All',
+    String location = 'All',
+    int maxRows = 2000,
+  }) async {
+    try {
+      final counts = <String, int>{};
+      var read = 0;
+      int? total;
+
+      while (read < maxRows) {
+        final want = (maxRows - read) < _countChunk ? maxRows - read : _countChunk;
+        dynamic request = Supabase.instance.client
+            .from(_productsTable)
+            .select(_searchSelect('store_id', location));
+        request = _searchFilters(request,
+            query: query, category: category, location: location);
+        request = request.order('id', ascending: true).range(read, read + want - 1);
+
+        final List<dynamic> rows;
+        if (total == null) {
+          final response = await request.count(CountOption.exact);
+          total = response.count as int;
+          rows = response.data as List<dynamic>;
+        } else {
+          rows = await request as List<dynamic>;
+        }
+
+        for (final row in rows) {
+          final id = (row as Map)['store_id']?.toString() ?? '';
+          if (id.isEmpty) continue;
+          counts[id] = (counts[id] ?? 0) + 1;
+        }
+        read += rows.length;
+        if (rows.isEmpty || read >= total) break;
+      }
+
+      return StoreProductMatchCounts(
+        counts: counts,
+        totalProducts: total ?? read,
+        truncated: read < (total ?? read),
+      );
+    } catch (e) {
+      if (_isPgrst205(e)) return StoreProductMatchCounts.empty;
+      AppLogger.error('Failed to count matching products by store: $e');
       rethrow;
     }
   }

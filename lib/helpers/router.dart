@@ -48,7 +48,6 @@ import '../ui/pages/notifications_page.dart';
 import '../features/roles/role_selection_screen.dart';
 import '../features/customers/customer_setup/customer_setup_screen.dart';
 import '../features/stores/store_setup/store_setup_screen.dart';
-import '../ui/pages/profile/profile_page.dart';
 import '../ui/pages/search_page.dart';
 import '../ui/reviews/store_reviews_page.dart';
 import '../ui/store/order_detail.dart';
@@ -549,6 +548,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         );
       } else if (currentPath == '/NaviBar') {
         scheduleRedirect('/', 'legacy_home_alias');
+      } else if (currentPath == '/Profile') {
+        // Feature 18: the legacy owner page is retired. Before the auth
+        // branch, so a signed-out visitor is not sent to sign-in first.
+        scheduleRedirect('/', 'legacy_profile_retired');
       } else if (isAuthBypassLink) {
         redirectTarget = null;
       } else if (onboarding == AppOnboardingStep.notAuthenticated) {
@@ -728,31 +731,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/Profile',
         name: 'Profile',
-        pageBuilder: (context, state) {
-          return CustomTransitionPage(
-            key: ValueKey('Profile_${state.uri}'),
-            child: Consumer(
-              builder: (context, ref, _) {
-                final selectedStoreId = ref.watch(selectedStoreIdProvider);
-                final storeData =
-                    ref.watch(selectedStoreStream(selectedStoreId));
-                return storeData.when(
-                  data: (data) => StoreProfile(),
-                  loading: () => const Scaffold(
-                      body: Center(child: CircularProgressIndicator())),
-                  error: (_, __) => Scaffold(
-                    body: Center(
-                      child: Text(
-                        AppLocalizations.of(context)!.errorLoadingProfile,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-            transitionsBuilder: _buildOptimizedTransition,
-          );
-        },
+        // Retired (feature 18). Kept as a route so an old link matches.
+        redirect: (context, state) => '/',
       ),
       GoRoute(
         path: '/store/:storeId/reviews',

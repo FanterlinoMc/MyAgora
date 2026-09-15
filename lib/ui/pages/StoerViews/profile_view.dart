@@ -28,6 +28,7 @@ import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../l10n/app_localizations.dart';
 import 'components/store_action_pills.dart';
+import 'components/store_opening_hours.dart';
 import 'components/store_products_grid.dart';
 import 'components/store_profile_header.dart';
 import 'components/store_profile_sections.dart';
@@ -222,6 +223,8 @@ class _StoreProfile extends ConsumerWidget {
                 ),
               ),
               SliverToBoxAdapter(child: StoreIdentityRow(store: store)),
+              // The description and structured hours; nothing when neither.
+              SliverToBoxAdapter(child: StoreProfileAboutBlock(store: store)),
               const SliverToBoxAdapter(
                 child: SizedBox(height: AgoraTokens.s16),
               ),

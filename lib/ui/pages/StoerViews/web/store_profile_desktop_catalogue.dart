@@ -856,7 +856,10 @@ class StoreDesktopAboutSliver extends ConsumerWidget {
                       .localizedStyle(AgoraTokens.body145)
                       .copyWith(color: theme.colorScheme.onSurface),
                 ),
-                if (hours.isNotEmpty) ...<Widget>[
+                // Structured hours live on the card beside this tab (status
+                // line and table), so they are not drawn a second time here.
+                // Without them, the owner's free text, verbatim.
+                if (store.openingHours == null && hours.isNotEmpty) ...<Widget>[
                   const SizedBox(height: AgoraTokens.s22),
                   _AboutFact(label: l10n.workingHours, value: hours),
                 ],

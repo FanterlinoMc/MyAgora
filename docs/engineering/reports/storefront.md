@@ -257,3 +257,263 @@ Append-only. The newest entry goes at the bottom.
   - Rendering and feel: pill contrast in light theme, the double hairline (under the section bar and under the strip), and the jump on a real device.
   - Arabic coverage of category names: `localizedCategoryTitle` maps the *store*-category vocabulary (`_categoryLabelKeys`: Fashion, Tech Stores, ...). Tab labels are product groups from `products.category`, and a group outside that vocabulary falls back to its stored English, on 2b and 4b alike. That is an honest fallback, but "Arabic readers see Arabic" holds only for groups that overlap store categories. Mapping product groups would be discovery's `category_theme.dart` plus lead strings, and is not requested here.
   - Analyze was not run: type errors, if any, are not caught by the gate.
+
+## 2026-09-15 — Server-side store search and paging (feature 8), unpriced store counts (feature 12), opening hours model (feature 11)
+- **Built:**
+  - **Paged product search:** `ProductRepository.searchProductsPage({String query = '', String category = 'All', String location = 'All', double? minPrice, double? maxPrice, String sort = 'newest', int offset = 0, int pageSize = kSearchPageSize})` returns `Future<SearchPage<ProductModel>>`.
+    - The product set matches `getDiscoveryProducts`: `product_type = DELIVERY`, `is_active`, the folded `or=(name.imatch."…",description.imatch."…")` and `category` eq.
+    - `location` filters on the **store's** city on the server, through `select('*,stores!inner(city)')` plus `stores.city=imatch.<anchored folded pattern>`. The only foreign key from `products` to `stores` is `products.store_id` (init:94).
+    - A null price bound means no bound, so the `1e12` stand-in is no longer needed.
+    - `sort` takes the existing tokens (`newest` is the default, and an unknown token also sorts newest), with `id` ascending as the tiebreaker.
+  - **Paged store search:** `StoreRepository.searchStoresPage({String query = '', String category = 'All', String location = 'All', Iterable<String> alsoIncludeStoreIds = const [], bool activeOnly = true, int offset = 0, int pageSize = kSearchPageSize})` returns `Future<SearchPage<StoreModel>>`. It replaces the Dart filtering in discovery's `_storeMatches` over the whole `getStores` stream.
+    - Filters: `is_active` (on by default), and `city` matched as a whole value when `location` is set.
+    - Match rule: the store's id is in `alsoIncludeStoreIds`, **or** the store matches on its own: its category (one entry of the comma list, folded) **and** the query words, folded, found in `business_name`, `description`, `category` or `city` (the four fields `_storeMatches` checks).
+    - Every value is double-quoted inside `or=`, and the URL is `or=(id.in.(…),and(category.imatch."…",or(…)))`.
+    - At most 150 ids are kept (`maxIncludedStoreIds`), in the caller's order. Past that, `partial` is true.
+    - Order: `business_name` ascending, then `id`.
+  - **Paging contract (both methods):** range paging.
+    - `pageSize` defaults to `kSearchPageSize` = 30 and is clamped to 1…`kSearchPageSizeMax` (100).
+    - Each request is `.range(offset, offset + pageSize)`, which fetches one probe row past the page. `hasMore` is true when that row arrives, and it is dropped from `items`.
+    - Ask for `page.nextOffset` next. No count query is made per page.
+    - Errors are rethrown. PGRST205 (no table) returns an empty page.
+  - **Feature 12, the unpriced count:** `ProductRepository.countMatchingProductsByStore({String query = '', String category = 'All', String location = 'All', int maxRows = 2000})` returns `Future<StoreProductMatchCounts>` (`counts: Map<storeId, int>`, `totalProducts`, `truncated`, `storeIdsByCount`).
+    - It applies the same filters as `searchProductsPage` **with no price**.
+    - It selects only `store_id`, in id order, 500 rows per request. The first request asks for `CountOption.exact`, so `truncated` is exact whatever the server's `max-rows`.
+    - PostgREST cannot group rows without a migration, so the tally is made in Dart over the one column.
+    - Today the Stores half is derived from the *priced* product page: `_storeMatches` counts `discoveryProductsStreamProvider` rows, and that provider sends `discoveryPriceRangeProvider`. So a price set on Products narrowed the Stores list and its counts. This method is how it stops.
+  - **`lib/Models/search_page.dart`** (new, pure Dart): `SearchPage<T>`, `StoreProductMatchCounts`, the page-size constants and `clampSearchPageSize`, and the anchored folded patterns `foldedEqualsPattern` / `foldedListEntryPattern`. Both are built on `foldedMatchPattern`, and both drop the end anchor for a value longer than its 32-character cap.
+  - **Opening hours (feature 11):** `lib/Models/opening_hours.dart` (new, pure Dart, no imports).
+    - **Types:** `OpeningDay` (sat…fri, plus `key`, `dateTimeWeekday` and `fromDateTimeWeekday`) and `OpeningRange(open, close)`, in minutes, where close runs 0-1440 and close < open means overnight.
+    - **`OpeningHours`** (immutable, all seven days): `OpeningHours(Map<OpeningDay, List<OpeningRange>>)`, `static OpeningHours? tryParse(Object? raw)`, `static OpeningHoursIssue? checkJson(Object? raw)`, `OpeningHoursIssue? validate()`, `Map<String, dynamic> toJson()`, `closedAllWeek`.
+    - **Open-now logic:**
+      - `OpeningState stateAt({required OpeningDay day, required int minute})` is pure: `isOpen`, `nextChangeDay`, `nextChangeMinute`, `minutesUntilChange`. The ranges from the day before through a week ahead are merged, so a `24:00` close followed by a `00:00` open is one stretch, not a change.
+      - `OpeningStatus? statusAt(DateTime instant)` gives `isOpen`, the Cairo `day` and `minute`, `cairoOffset`, `nextChangeUtc`, `nextChangeDay` and `nextChangeMinute`, and prints with `formatOpeningMinute`.
+      - "Never changes" (open 24/7, or closed all week) gives a null next change.
+    - **Cairo time:** nothing in `lib/` computes it. `dashboard_data.dart` uses the device zone on purpose, and there is no `package:timezone`.
+      - `cairoUtcOffset(instant)` encodes IANA tzdata `Rule Egypt 2023 max`: summer time starts on the last Friday of April at 00:00 and ends on the last Thursday of October at 24:00. UTC+2 otherwise.
+      - It answers **only from 2023-01-01 to 2028-01-01 UTC** and returns null outside that window, so `statusAt` then claims nothing.
+      - `cairoWallToUtc` resolves October's repeated hour to the summer instant, and April's skipped hour to the switch.
+    - **`StoreModel`:** `final OpeningHours? openingHours` (an optional constructor parameter).
+      - `fromMap` reads `opening_hours` through `tryParse`, which never throws.
+      - `toMap` emits `opening_hours` **only when the model has hours**.
+      - `copyWith(openingHours:, clearOpeningHours:)`.
+    - **`StoreRepository` writes:**
+      - `createStore` / `updateStore` validate first (`InvalidOpeningHoursException(issue)`). When `opening_hours` was sent and PostgREST answers PGRST204 naming it, they retry once without it.
+      - New `Future<bool> updateOpeningHours(String storeId, OpeningHours? hours)` writes only that column (null clears it). It returns false on PGRST204 (not migrated, nothing saved) and throws `InvalidOpeningHoursException` before sending a bad value.
+- **Fixed:** none (feature work). No existing signature or query changed: `getDiscoveryProducts`, `searchProducts` and `searchStores` are untouched. `searchStores` still swallows errors into `[]`; the new methods rethrow.
+- **Planned:**
+  - Once discovery moves Search onto the paged methods, retire the 200-row `searchStores('')` browse use and the uncapped `getStores` stream in Search. Those belong to discovery and platform, so this is noted here, not done.
+  - Rule 11 deletions (below) once the lead runs them.
+- **Needs from the lead:**
+  - **Delete four dead files.** My shell delete was refused by the permission classifier. Nothing in `lib/` or `test/` imports any of them, checked by path (including relative and conditional imports; the two `features/product` files import only each other):
+    - `lib/Models/business_model.dart`
+    - `lib/providers/stores_providers.dart` (also removes a dead `searchStores` caller)
+    - `lib/features/product/data/product_repository.dart`
+    - `lib/features/product/providers/product_repository_provider.dart`
+    - Then remove their OWNERS lines: `lib/features/product/`, `lib/providers/stores_providers.dart`, `lib/Models/business_model.dart`.
+  - **OWNERS:** as the brief directed, I added two lines in the storefront block, after `lib/Models/store.dart`: `lib/Models/opening_hours.dart storefront` and `lib/Models/search_page.dart storefront`. OWNERS already carried another team's uncommitted change, and that change was left alone.
+  - **Strings:** none. This is data layer only.
+- **Needs from other teams:**
+  - **discovery → `lib/ui/pages/product discovery/search_providers.dart`:** move Search onto the new methods. The exact changes:
+    1. Add the unpriced counts, which deliberately do not watch `discoveryPriceRangeProvider`:
+       ```dart
+       final searchStoreMatchCountsProvider =
+           FutureProvider.autoDispose<StoreProductMatchCounts>((ref) =>
+               ref.watch(productRepositoryProvider).countMatchingProductsByStore(
+                     query: ref.watch(discoverySearchQueryProvider),
+                     category: ref.watch(discoveryCategoryProvider),
+                     location: ref.watch(discoveryLocationProvider),
+                   ));
+       ```
+    2. Replace `_storeMatches` and `searchStoreResultsProvider`'s `getStores` / `_searchProductRowsProvider` inputs with pages:
+       ```dart
+       final counts = await ref.watch(searchStoreMatchCountsProvider.future);
+       final page = await ref.watch(storeRepositoryProvider).searchStoresPage(
+         query: query, category: category, location: location,
+         alsoIncludeStoreIds: counts.storeIdsByCount, offset: offset);
+       // SearchStoreResult(store: s, matchingProducts: counts.counts[s.id] ?? 0)
+       ```
+       Show "N+" when `counts.truncated`, and say the list may be incomplete when `page.partial`.
+    3. Products: `searchProductsPage(query:, category:, location:, minPrice: range.start <= 0 ? null : range.start, maxPrice: range.end >= kSearchPriceFullRange.end ? null : range.end, sort: repositorySortToken(order), offset:)`. The location pass in `enrichDiscoveryProducts` is then redundant; its store enrichment (name, rating) is still needed. `hasMore` replaces `truncated` / "200+".
+    - **Behaviour changes to decide on:**
+      - Stores are active-only by default, where `getStores` shows inactive stores too.
+      - Store order is Postgres collation, not `foldForSearch` order, so hamza spellings may sort apart. Do not re-sort paged lists in Dart.
+      - Closest has no server order, so with paging it can only sort the rows already loaded.
+      - `matchingProducts` now counts every match regardless of price (feature 12).
+      - The category facet counts (`searchCategoryFacetsProvider`) are still capped at 200 rows and priced; out of scope here.
+  - **platform → `lib/helpers/streams_providers.dart`:** `discoveryProductsStreamProvider` can call `searchProductsPage` with a null `maxPrice` and drop `_kDiscoveryUncappedMaxPrice`, or stay as it is. Nothing is forced.
+  - **merchant:**
+    - The hours editor builds an `OpeningHours`, shows `validate()`'s issue, and saves with `updateOpeningHours(storeId, hours)`. `false` means "hours can't be saved until the update is applied". Catch `InvalidOpeningHoursException`.
+    - A store form that saves through `updateStore` with a model it built itself sends no `opening_hours`, so it cannot erase them. To keep hours in a round trip, copy `openingHours` from the loaded store.
+  - **discovery + storefront screens:**
+    - "Open now": `store.openingHours?.statusAt(DateTime.now())`. Null means show `working_hours` verbatim.
+    - Otherwise `isOpen`, plus `nextChangeDay` and `formatOpeningMinute(nextChangeMinute!)` for "Closes 02:00" / "Opens Sat 09:00". Those strings are the screens' to request.
+  - **backend (proposal, no SQL written):**
+    - Confirm the two PostgREST shapes that were never run live: the `stores!inner(city)` embed with `stores.city=imatch`, and `or=(id.in.(…),and(…,or(…)))`.
+    - Indexes, when the tables grow:
+      - `products (product_type, is_active, created_at DESC, id)` and `products (product_type, is_active, price, id)` for the paged sorts
+      - `stores (is_active, business_name, id)`
+      - `products (store_id)`, if Postgres has not already indexed the FK (it does not do so automatically)
+      - `pg_trgm` GIN on `products.name` / `description` and on `stores.business_name` / `description`, for the `imatch` scans
+    - Proposed, needs CTO approval: a server-side `store_is_open_now(opening_hours)` using `AT TIME ZONE 'Africa/Cairo'`, which would remove the client's dated DST window.
+- **Needs from the CTO:**
+  - No new decision. `updateOpeningHours` returns true only after migration 10 (`20260916_store_opening_hours.sql`) is applied.
+  - Note: the client's Cairo summer-time rule is valid only through 2027. Egypt's rule must be re-checked before extending that window.
+- **Files touched:**
+  - `lib/Models/opening_hours.dart` (new)
+  - `lib/Models/search_page.dart` (new)
+  - `lib/Models/store.dart`
+  - `lib/services/supabase/database/repositories/product_repository.dart`
+  - `lib/services/supabase/database/repositories/store_repository.dart`
+  - `docs/engineering/OWNERS` (two lines added)
+  - `docs/engineering/teams/storefront.md`
+  - `docs/engineering/reports/storefront.md`
+  - Deleted: none (refused; listed above).
+  - Outside the repo: `%TEMP%\myagora_opening_hours\` (a copy of `opening_hours.dart` and `bin/check.dart`).
+- **Verified:**
+  - `bash tool/team_verify.sh --team storefront` on the five Dart files plus `docs/engineering/teams/storefront.md` and `docs/engineering/reports/storefront.md`, final run after the `.or()` fix:
+    ```
+    == 7 file(s) for storefront
+    == lane
+      ok    every file is storefront's
+    == parse
+      ok    5 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 7/7 files add none
+      ok    strings: 0 uses checked against 1564 AppLocalizations members, 0 missing
+      ok    l10n: keys en 1578 -> 1580, ar 1622 -> 1624; Arabic characters 30968 -> 30991 (+23); parity en-only 11 -> 11, ar-only 55 -> 55
+    == owners
+      ok    462  total
+    PASS
+    ```
+    The l10n line is not this task's. Storefront never edited `app_localizations.dart`, and earlier runs in this task reported it "unchanged from HEAD", so another team's edit landed during the task. This change adds and uses no string. `docs/engineering/OWNERS` is left out of the gate because it is the lead's file (lane); `check_team_ownership.sh storefront` lists both new files.
+  - **Standalone:** `opening_hours.dart` was copied to `%TEMP%\myagora_opening_hours` and run with `dart.exe run bin/check.dart`: **67 passed, 0 failed**. The run covered:
+    - validation mirroring SQL, including backend's three literals
+    - overnight ranges, `24:00` and `00:00` closes, a previous day's range past midnight, closed days, 24/7 and closed all week
+    - summer-time switches for 2023, 2024 and 2026, and the offsets either side of each switch
+    - both 2026 switch dates through `statusAt`, and unknown outside the window
+    - The full output is in this task's final message.
+  - **postgrest-2.6.0 source:**
+    - `order()` appends to the existing `order` parameter, so the first call is primary. Nulls go last unless asked.
+    - `range(from, to)` sends `offset=from` and `limit=to-from+1`, so `range(o, o+size)` is size+1 rows.
+    - `count(CountOption.exact)` returns a `PostgrestResponse` with `data` and `count`. `count` is parsed from the part of `content-range` after the `/` (`postgrest_builder.dart:228-233`), which is the filtered total, not the page, so `truncated` is exact.
+    - `.or()` uses `appendSearchParams`, so a second call sends a second `or=` parameter. The first version of `searchStoresPage` called it once per term when there were no ids. That relied on PostgREST ANDing repeated `or` parameters, which is unconfirmed, so it was changed before handoff: the category is now a plain `category=imatch.<entry>` filter, and the words are the only `or=`.
+  - **Literal filter strings, printed standalone.** `%TEMP%\myagora_urls\bin\urls.dart` holds the repositories' term construction plus copies of `search_pattern.dart`, `search_text.dart` and `search_page.dart`. It was run with the query `أورجينال, (x)`, category `Hoteles & Travel` and city `Cairo`. The patterns are replaced by `""` below; every string had balanced parentheses and quotes, and every comma or parenthesis from the query is inside quotes:
+    - stores, city: `city=imatch.^[[:space:]]*c<marks>a<marks>i<marks>r<marks>o<marks>[[:space:]]*$`
+    - stores, with ids: `or=(id.in.(11111111-…,22222222-…),and(category.imatch."",or(business_name.imatch."",description.imatch."",category.imatch."",city.imatch."")))`
+    - stores, with ids and no category: `or=(id.in.(…,…),business_name.imatch."",description.imatch."",category.imatch."",city.imatch."")`
+    - stores, no ids: `category=imatch.(^|,)[[:space:]]*h…l[[:space:]]*(,|$)` plus `or=(business_name.imatch."",description.imatch."",category.imatch."",city.imatch."")`
+    - products, city: `select=*,stores!inner(city)` plus `stores.city=imatch.^[[:space:]]*c…o[[:space:]]*$`
+    - products, words: `or=(name.imatch."",description.imatch."")`, unchanged from `getDiscoveryProducts`
+  - **Protecting ranking's and merchant's `updateStore` callers before the migration:** `toMap` emits `opening_hours` only when `openingHours != null`. A model carries hours only if it was read from a row that has the column (`fromMap`), or if a caller set them. So no existing caller sends the key to an unmigrated database, and the PGRST204 retry covers the one that sets them.
+  - Dead-file proof: a grep over `lib/` and `test/` for `business_model`, `BusinessModel`, `stores_providers`, `product_repository_provider` and `features/product/` matched only the dead files themselves.
+- **Not verified:**
+  - No query was executed against Supabase. Unconfirmed live: the embedded `stores!inner` filter, nested `or`/`and` with `id.in`, `count` combined with `range`, and the anchored patterns' behaviour on real city and category values.
+  - `flutter analyze` was not run. The query chains are `dynamic` (as in the existing methods), so a wrong method name would surface only at run time.
+  - The tzdata rule was written from knowledge of the IANA file and matches the published 2023 and 2024 switch dates. It was not re-read from a live tzdata copy.
+
+## 2026-09-15 — Store profile shows open/closed and the description; legacy `/Profile` retirement handed over (features 11, 14, 18)
+- **Built:**
+  - **Feature 11, the shared status text.** It is at `lib/ui/pages/StoerViews/components/opening_status_text.dart`, **not** `lib/ui/pages/profile/`: that folder is merchant's (OWNERS `lib/ui/pages/profile/ merchant`), so the lane check would refuse a file there. `StoerViews/` is already storefront's, so no OWNERS line is needed. **Discovery's import must point at this path.**
+    - `String? openingStatusText(BuildContext context, StoreModel store, {DateTime? now})`, exactly as briefed.
+    - `String? openingHoursStatusText(BuildContext context, OpeningHours? hours, {DateTime? now})`, for Near me: its rows are `near_me_data.dart` models carrying `workingHours`, not a `StoreModel`.
+    - `openingStatusLineText(context, line)` and `openingDayLabel(context, day, {full})`. The weekday comes from intl `DateFormat.E`/`EEEE` for the app locale, on a January 2024 reference date; weekday names have no digits.
+    - The time is `formatOpeningMinute`, ASCII digits in both languages. The sentence is not wrapped in `AgoraTokens.numerals`, which would force Roboto on Arabic prose.
+  - **The pure variant choice** was added to `lib/Models/opening_hours.dart` (still no imports): `OpeningStatusVariant`, `OpeningStatusLine`, `openingStatusLineFor(OpeningStatus)` and `openingStatusLineAt(OpeningHours?, DateTime)`.
+    - Null for no hours or an unknown Cairo offset.
+    - Open with no next change is `open24Hours`; closed with none is `closed`.
+    - "Opens 09:00" (no day) is used only when the opening is the same Cairo weekday **and** a later minute. A store open only on Saturdays, asked on Saturday after closing, reads "opens Sat 09:00", not "opens 09:00".
+    - A close never carries a day, so a `24:00` close reads "closes 00:00".
+  - **2b and 4b, hours.** `lib/ui/pages/StoerViews/components/store_opening_hours.dart`:
+    - `StoreOpeningHoursBlock` is a 44-high status line (green dot when open) that expands to a Saturday-first weekly table. Today is bold, and each range is its own LTR `Text` so Arabic cannot print "23:00–09:00". Closed days and all-day ranges use the new strings.
+    - When `statusAt` is null (outside the 2023–2028 window), the line reads "Working Hours" and still shows the table.
+    - Placement: on 2b, under the identity row (`StoreProfileAboutBlock`, a new sliver in `profile_view.dart`); on 4b's card, collapsed, under the meta line. 4b's About tab shows the verbatim hours fact only when there are no structured hours: the card sits beside the tab and never scrolls away, so a second table there would put the same table on screen twice.
+    - Without structured hours nothing changes: `working_hours` stays verbatim. `storeMetaLine` gained `{bool includeHours = true}`, and the identity row and card pass `includeHours: store.openingHours == null`, so the free text is not repeated beside the table. Merchant's dashboards do not call `storeMetaLine` (only a comment in `dashboard_header.dart:239`), and the default keeps the old line anyway.
+    - **Refresh:** a one-shot `Timer` to just after the next minute boundary, re-armed after each tick, running only while `TickerMode.of(context)` is on, and cancelled on dispose. The owner's Business tab is an `IndexedStack` child, which is never disposed and is only paused through `TickerMode`, which does not stop timers.
+  - **Feature 14, description.** `stores.description` is shown trimmed and hidden when blank.
+    - 2b: in `StoreProfileAboutBlock`, 3 lines. A "More" button (existing `more` getter) appears only when a `TextPainter` says the text is cut off, and expands it in place.
+    - 4b: on the card under the name and meta, clamped to 4 lines. The full text stays on the About tab, which exists exactly when a description does.
+    - **No model or repository change was needed:** `StoreModel` already carries `description` in the constructor, `fromMap`, `toMap` and `copyWith`, and `updateStore`/`createStore` send `toMap`. Merchant does not need to send a diff.
+  - **Feature 18, `/Profile`.**
+    - **Callers:** a grep over `lib/`, `web/` and `test/` for `/Profile`, `'Profile'`, `goNamed`/`pushNamed('Profile')` and route-name constants matched only `router.dart:729-730`. No notification route, deep link or web file uses it (`ios/…/Runner.xcscheme`'s `"Profile"` is Xcode's build configuration). No caller needs changing.
+    - **Legacy files (resolved by path):** `router.dart:51` imports `profile/profile_page.dart` (`StoreProfile`), which imports `product_row.dart`, `profile_feed.dart`, `profile_radio.dart` and `profile_textrow.dart` by relative path (profile_page.dart:16-19). Nothing else imports those four. The only other `StoreProfile` importer is our dead `lib/ui/WebUI/web_Profile.dart:12`. Once the route redirects and `web_Profile.dart` is deleted, all five are unreachable, as are the already dead `info_cloumn.dart`, `post.dart` and `widgets/profile_image.dart`. `ProfileView`, `/ProfileView` and `/p/:id` are untouched.
+    - **Behaviour:** see Needs from the lead. `/Profile` goes to `/` for everyone. **This does not meet the owner half of the brief.** Neither shell can be told which tab to open: `NaviBar._selectedPage` and `MyTab._selected` are private state that starts on Ranked, and nothing reads a query parameter, `extra` or provider for it. Both shells are lead-held, and a redirect cannot know the owner's store id to use `/p/:id`. An owner lands one tap from Business. Nothing navigates to `/Profile` today, so no in-app path regresses.
+- **Fixed:** `product_repository.dart` `countMatchingProductsByStore`: removed the `!` in `read >= total!` (lead's analyzer report, `unnecessary_non_null_assertion`). `total` is promoted to `int` on both branches of the `if (total == null)` before that line, so behaviour is unchanged.
+- **Planned:**
+  - Once the lead adds a shell initial-tab parameter (below), send owners from `/Profile` to Business.
+  - Open question for the CTO: "Open · closes 23:00" says no day even when the close is days away (a store open continuously Monday to Thursday reads "closes 23:00" on Monday). The brief gives no day variant for closes, and it is rare. Adding one would be `storeHoursOpenClosesDayAt(day, time)` and one branch in `openingStatusLineFor`. **proposed — needs CTO approval**
+- **Needs from the lead:**
+  - **Strings** (5 getters; the gate's 5 missing-getter FAILs are exactly these):
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `storeHoursOpenClosesAt` | `(time)` | `Open · closes {time}` | `مفتوح · يغلق {time}` | `components/opening_status_text.dart` `openingStatusLineText` |
+    | `storeHoursClosedOpensAt` | `(time)` | `Closed · opens {time}` | `مغلق · يفتح {time}` | same (also the fallback when a day is missing) |
+    | `storeHoursClosedOpensDayAt` | `(day, time)` | `Closed · opens {day} {time}` | `مغلق · يفتح {day} {time}` | same |
+    | `storeHoursOpen24h` | `get` | `Open 24 hours` | `مفتوح على مدار الساعة` | same; `components/store_opening_hours.dart` `_OpeningDayRow` (all-day range) |
+    | `storeHoursClosed` | `get` | `Closed` | `مغلق` | same; `_OpeningDayRow` (closed day) |
+
+    The existing `closed` and `open` getters were not reused: both have an `'en'` entry (app_localizations.dart:167-168) and **no `'ar'` entry**, so they render blank in Arabic. Adding their Arabic would fix a parity gap, but nothing of ours needs it. Reused: `more`, `workingHours`.
+  - **router.dart (lead-held), feature 18:** remove `import '../ui/pages/profile/profile_page.dart';` (:51). Send `/Profile` to `/` in the top-level redirect before the auth branch, as `/NaviBar` is, so a signed-out visitor is not bounced to sign-in first. Replace the route body at :728-756 with a route-level redirect. `selectedStoreIdProvider`, `streams_providers.dart` and `AppLocalizations` stay used elsewhere in the file (:327, :1253). `errorLoadingProfile` then has no caller (harmless; delete at will). The exact diff is in this task's final message.
+  - **Follow-up for the owner half (optional; shells are lead-held):** give `NaviBar` and `MyTab` an initial destination (e.g. `/` reading `state.uri.queryParameters['tab'] == 'you'` and passing `initialTab`, used in `initState` for `_selectedPage`/`_selected` and `_visited`), then redirect owners (`ref.read(onboardingStateProvider) == AppOnboardingStep.completedStoreOwner`) to `/?tab=you`.
+  - **Deletes refused by the shell (rule 11), all storefront's, all re-proven dead** (by path and class name over `lib/`, `test/`, `web/`; only comments mention them):
+    - `lib/ui/WebUI/web_Profile.dart`
+    - `lib/ui/pages/StoerViews/product_row_view.dart`, `lib/ui/pages/StoerViews/product_text_view.dart`, `lib/ui/pages/StoerViews/stores.dart`
+    - `lib/Models/business_model.dart`
+    - `lib/features/product/data/product_repository.dart`, `lib/features/product/providers/product_repository_provider.dart`
+    - `lib/helpers/seo_meta_web.dart`, `lib/providers/stores_providers.dart`
+    - `lib/ui/Notification/store_layouts.dart`, `lib/ui/Notification/store_widgets.dart`
+    - OWNERS lines to remove with them: `lib/ui/WebUI/`, `lib/ui/Notification/store_layouts.dart`, `lib/ui/Notification/store_widgets.dart`, `lib/features/product/`, `lib/helpers/seo_meta_web.dart`, `lib/providers/stores_providers.dart`, `lib/Models/business_model.dart` (all `storefront`).
+  - **OWNERS:** no line is needed for the two new files (covered by `lib/ui/pages/StoerViews/`).
+- **Needs from other teams:**
+  - **discovery** → Near me: import `package:myagoraz/ui/pages/StoerViews/components/opening_status_text.dart` (not `ui/pages/profile/…`). Use `openingStatusText(context, store)` with a `StoreModel`, or `openingHoursStatusText(context, hours)` with only `OpeningHours`. Refreshing per minute is the caller's job (see `StoreOpeningHoursBlock` for a `TickerMode`-aware timer).
+  - **merchant** → delete `lib/ui/pages/profile/` whole (`profile_page.dart`, `product_row.dart`, `profile_feed.dart`, `profile_radio.dart`, `profile_textrow.dart`, `info_cloumn.dart`, `post.dart`, `widgets/profile_image.dart`) once the router diff lands and `web_Profile.dart` is deleted, and have the lead drop OWNERS `lib/ui/pages/profile/ merchant`. Proof is under Built.
+  - **platform** → once `profile_page.dart` and our `stores.dart` are gone, `lib/helpers/firestore_utils.dart` has no importer (those were its only two). `streams_providers.dart`'s `productRow` (:69/91) was read by legacy `product_row.dart`; check for other readers before removing. Stale comment at `streams_providers.dart:839-840` naming `product_row_view.dart` and `profile/product_row.dart`.
+  - **accounts** → stale comments only: `sign_in_page.dart:84` (`web_Profile.dart`), `favorite_repository.dart:476` (`profile_textrow.dart`).
+- **Needs from the CTO:** the one proposal under Planned. No migration: `opening_hours` is backend's `20260916_store_opening_hours.sql`, and every change here renders the old way when the column is missing (`openingHours` is null).
+- **Files touched:**
+  - `lib/Models/opening_hours.dart`
+  - `lib/ui/pages/StoerViews/components/opening_status_text.dart` (new)
+  - `lib/ui/pages/StoerViews/components/store_opening_hours.dart` (new)
+  - `lib/ui/pages/StoerViews/components/store_profile_data.dart`
+  - `lib/ui/pages/StoerViews/components/store_profile_header.dart`
+  - `lib/ui/pages/StoerViews/profile_view.dart`
+  - `lib/ui/pages/StoerViews/web/store_profile_desktop_card.dart`
+  - `lib/ui/pages/StoerViews/web/store_profile_desktop_catalogue.dart`
+  - `lib/services/supabase/database/repositories/product_repository.dart`
+  - `docs/engineering/teams/storefront.md`, `docs/engineering/reports/storefront.md`
+  - Deleted: none (refused, listed above).
+- **Verified:**
+  - Gate, `bash tool/team_verify.sh --team storefront` on the 9 Dart files:
+    ```
+    == 9 file(s) for storefront
+    == lane
+      ok    every file is storefront's
+    == parse
+      ok    9 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 9/9 files add none
+      FAIL  missing string getter `storeHoursClosed`, used at lib/ui/pages/StoerViews/components/opening_status_text.dart:65, lib/ui/pages/StoerViews/components/store_opening_hours.dart:337
+      FAIL  missing string getter `storeHoursClosedOpensAt`, used at lib/ui/pages/StoerViews/components/opening_status_text.dart:52, lib/ui/pages/StoerViews/components/opening_status_text.dart:56
+      FAIL  missing string getter `storeHoursClosedOpensDayAt`, used at lib/ui/pages/StoerViews/components/opening_status_text.dart:57
+      FAIL  missing string getter `storeHoursOpen24h`, used at lib/ui/pages/StoerViews/components/opening_status_text.dart:63, lib/ui/pages/StoerViews/components/store_opening_hours.dart:345
+      FAIL  missing string getter `storeHoursOpenClosesAt`, used at lib/ui/pages/StoerViews/components/opening_status_text.dart:50
+      ok    strings: 49 uses checked against 1574 AppLocalizations members, 5 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+    == owners
+      ok    465  total
+    FAIL
+    ```
+    The five FAILs are the five requested strings, exactly.
+  - **Standalone:** the edited `opening_hours.dart` and a check file were copied to `/tmp/opening_status_check` (Git Bash) and run with `C:\src\flutter\bin\dart.bat run main.dart`: **28 checks, 0 failures**. The run covered:
+    - weekday anchors, and the `openingDayLabel` reference date for all seven days
+    - open; opens later today; exactly at close; Friday closed, reading "Sat"; winter (UTC+2) and summer (UTC+3)
+    - 24 hours; closed all week; a `24:00` close ("00:00"); `24:00` joined to `00:00` ("02:00")
+    - an overnight range from inside, before and after
+    - Saturday-only after closing ("09:00 sat") and before opening ("09:00")
+    - no hours, and outside the offset window, both null
+  - **Not verified:**
+    - `flutter analyze` was not run. `TextPainter.textScaler`/`dispose`, `TickerMode.of` and the exhaustive `switch` without a trailing return assume the repo's Flutter (the tree already uses `MediaQuery.textScalerOf` and Dart 3 switch syntax).
+    - Nothing was rendered, so overflow of the card with a long description, the 96-wide day column at large text scale, and the Arabic line are unchecked.
+    - intl's `ar` weekday names were not printed (needs Flutter's intl).
+    - The router redirect was not exercised.

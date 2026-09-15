@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../helpers/media_url_resolver.dart';
+import 'opening_hours.dart';
 
 class StoreModel {
   final String id;
@@ -26,6 +27,12 @@ class StoreModel {
   final String productType2;
   final String productType3;
 
+  /// Structured weekly hours (`stores.opening_hours`, feature 11), or null
+  /// when the store has none, the value is malformed, or the database has no
+  /// such column yet. Null means: never claim open or closed; show
+  /// [workingHours].
+  final OpeningHours? openingHours;
+
   StoreModel({
     required this.id,
     required this.ownerId,
@@ -49,8 +56,15 @@ class StoreModel {
     this.productType1 = '',
     this.productType2 = '',
     this.productType3 = '',
+    this.openingHours,
   });
 
+  /// `opening_hours` is written only when [openingHours] is set, for two
+  /// reasons. A database without the column refuses any write that names it
+  /// (PGRST204), which would break every store save by every team. And a
+  /// model built without reading the row (the store form once did, and reset
+  /// every store's rating that way) would otherwise erase saved hours. To
+  /// clear hours, use `StoreRepository.updateOpeningHours(storeId, null)`.
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -73,6 +87,7 @@ class StoreModel {
       'productType1': productType1,
       'productType2': productType2,
       'productType3': productType3,
+      if (openingHours != null) 'opening_hours': openingHours!.toJson(),
       'updated_at': DateTime.now().toIso8601String(),
     };
   }
@@ -102,11 +117,15 @@ class StoreModel {
       productType1: map['productType1'] ?? '',
       productType2: map['productType2'] ?? '',
       productType3: map['productType3'] ?? '',
+      // Never throws: a missing key, null or malformed value reads as null.
+      openingHours: OpeningHours.tryParse(map['opening_hours']),
       createdAt: map['created_at'] != null ? DateTime.parse(map['created_at']) : null,
       updatedAt: map['updated_at'] != null ? DateTime.parse(map['updated_at']) : null,
     );
   }
 
+  /// [openingHours] null keeps the current hours; pass
+  /// `clearOpeningHours: true` to drop them from the copy.
   StoreModel copyWith({
     String? id,
     String? ownerId,
@@ -130,6 +149,8 @@ class StoreModel {
     String? productType1,
     String? productType2,
     String? productType3,
+    OpeningHours? openingHours,
+    bool clearOpeningHours = false,
   }) {
     return StoreModel(
       id: id ?? this.id,
@@ -154,6 +175,8 @@ class StoreModel {
       productType1: productType1 ?? this.productType1,
       productType2: productType2 ?? this.productType2,
       productType3: productType3 ?? this.productType3,
+      openingHours:
+          clearOpeningHours ? null : (openingHours ?? this.openingHours),
     );
   }
 
@@ -161,6 +184,6 @@ class StoreModel {
 
   factory StoreModel.fromJson(String source) =>
       StoreModel.fromMap(json.decode(source));
-      
+
   bool get exists => id.isNotEmpty;
 }

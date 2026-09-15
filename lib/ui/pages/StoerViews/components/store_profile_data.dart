@@ -238,12 +238,21 @@ String storePlace(StoreModel store) {
 ///
 /// The category is localised here, for display only: [storePrimaryCategory]
 /// keeps the stored spelling because rank and theme lookups key on it.
-String storeMetaLine(AppLocalizations l10n, StoreModel store) {
+///
+/// [includeHours] false leaves the free-text hours out: 2b and 4b pass it when
+/// the store has structured `opening_hours`, which they show as a status line
+/// and a weekly table instead (feature 11). The default keeps the old line.
+String storeMetaLine(
+  AppLocalizations l10n,
+  StoreModel store, {
+  bool includeHours = true,
+}) {
   final category = storePrimaryCategory(store);
   final parts = <String>[
     if (category.isNotEmpty) localizedCategoryTitle(l10n, category),
     if (storePlace(store).isNotEmpty) storePlace(store),
-    if (store.workingHours.trim().isNotEmpty) store.workingHours.trim(),
+    if (includeHours && store.workingHours.trim().isNotEmpty)
+      store.workingHours.trim(),
   ];
   return parts.join(' · ');
 }

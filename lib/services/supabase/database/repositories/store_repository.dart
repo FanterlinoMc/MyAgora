@@ -2,6 +2,8 @@ import 'dart:math';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../helpers/app_logger.dart';
 import '../../../../helpers/search_pattern.dart';
+import '../../../../Models/opening_hours.dart';
+import '../../../../Models/search_page.dart';
 import '../../../../Models/store.dart';
 import '../db_service.dart';
 
@@ -11,13 +13,48 @@ class StoreRepository {
 
   static const String _storesTable = 'stores';
 
-  /// Create a new store
+  /// `stores.opening_hours` (20260916_store_opening_hours.sql, not applied).
+  static const String _openingHoursColumn = 'opening_hours';
+
+  /// True when [e] is PostgREST refusing a write because `opening_hours` is
+  /// not a column yet (an unmigrated database).
+  static bool _isMissingOpeningHoursColumn(Object e) =>
+      e is PostgrestException &&
+      e.code == 'PGRST204' &&
+      e.message.contains(_openingHoursColumn);
+
+  /// Throws [InvalidOpeningHoursException] for hours the server's CHECK
+  /// (`stores_opening_hours_valid`, SQLSTATE 23514) would refuse.
+  static void _checkOpeningHours(OpeningHours? hours) {
+    final issue = hours?.validate();
+    if (issue != null) throw InvalidOpeningHoursException(issue);
+  }
+
+  /// Create a new store.
+  ///
+  /// `opening_hours` is sent only when the model has hours. On a database
+  /// without the column (PGRST204) the insert is retried once without it.
   Future<StoreModel> createStore(StoreModel store) async {
+    _checkOpeningHours(store.openingHours);
     try {
       AppLogger.info('Creating store: ${store.id} for owner: ${store.ownerId}');
       final data = store.toMap();
 
-      final result = await _dbService.insert(table: _storesTable, data: data);
+      Map<String, dynamic>? result;
+      try {
+        result = await _dbService.insert(table: _storesTable, data: data);
+      } catch (e) {
+        if (!data.containsKey(_openingHoursColumn) ||
+            !_isMissingOpeningHoursColumn(e)) {
+          rethrow;
+        }
+        AppLogger.warning(
+            'stores.opening_hours is not migrated; creating without it');
+        result = await _dbService.insert(
+          table: _storesTable,
+          data: Map<String, dynamic>.from(data)..remove(_openingHoursColumn),
+        );
+      }
       AppLogger.info('Store created successfully: ${store.id}');
 
       return result != null ? StoreModel.fromMap(result) : store;
@@ -312,6 +349,136 @@ class StoreRepository {
     }
   }
 
+  /// Most store ids [searchStoresPage] puts in one URL (about 5.6 KB).
+  static const int maxIncludedStoreIds = 150;
+
+  /// One page of Search's Stores half (spec 9a), filtered and ordered on the
+  /// server. The server-side replacement for discovery's `_storeMatches` over
+  /// the whole `stores` stream.
+  ///
+  /// A store is in the results when all of these hold:
+  /// * it is active, unless [activeOnly] is false;
+  /// * [location] is `'All'`, or its `city` equals [location] (Arabic spelling
+  ///   folded, case and surrounding space ignored);
+  /// * its id is in [alsoIncludeStoreIds] (the stores selling a matching
+  ///   product: pass `countMatchingProductsByStore(...).counts.keys`), **or**
+  ///   both: [category] is `'All'` or one entry of its comma-separated
+  ///   `category` equals [category] (folded); and [query] folds to nothing or
+  ///   is found in `business_name`, `description`, `category` or `city`
+  ///   (folded `imatch`, double-quoted inside `or=`).
+  ///
+  /// Ordered by `business_name`, then `id`: alphabetical and nothing else, as
+  /// 9a requires. Postgres collation orders the names, so hamza spellings may
+  /// sort apart; do not re-sort a paged list in Dart.
+  ///
+  /// Range paging: [offset] rows skipped, [pageSize] (clamped to
+  /// 1 ... [kSearchPageSizeMax]) returned, plus one probe row that sets
+  /// [SearchPage.hasMore]. A store added or renamed between pages can shift a
+  /// row into or out of the next page.
+  ///
+  /// When [alsoIncludeStoreIds] has more than [maxIncludedStoreIds] valid ids,
+  /// the first [maxIncludedStoreIds] in the order given are kept and
+  /// [SearchPage.partial] is true. Pass `StoreProductMatchCounts.storeIdsByCount`
+  /// (most matches first) so the cut drops the stores with the fewest matches.
+  ///
+  /// Errors are rethrown (unlike [searchStores]); a database without the
+  /// `stores` table (PGRST205) returns an empty page.
+  Future<SearchPage<StoreModel>> searchStoresPage({
+    String query = '',
+    String category = 'All',
+    String location = 'All',
+    Iterable<String> alsoIncludeStoreIds = const <String>[],
+    bool activeOnly = true,
+    int offset = 0,
+    int pageSize = kSearchPageSize,
+  }) async {
+    final size = clampSearchPageSize(pageSize);
+    final from = offset < 0 ? 0 : offset;
+    try {
+      AppLogger.debug('Search stores page: query=$query, offset=$from');
+
+      dynamic request = _dbService.client.from(_storesTable).select();
+      if (activeOnly) {
+        request = request.eq('is_active', true);
+      }
+
+      if (location != 'All') {
+        final city = foldedEqualsPattern(location);
+        if (city != null) {
+          request = request.filter('city', 'imatch', city);
+        }
+      }
+
+      // The store's own match: category entry and words, ANDed.
+      final ownTerms = <String>[];
+      if (category != 'All') {
+        final entry = foldedListEntryPattern(category);
+        if (entry != null) ownTerms.add('category.imatch."$entry"');
+      }
+      final words = foldedMatchOrFilter(
+          const ['business_name', 'description', 'category', 'city'], query);
+      if (words != null) ownTerms.add('or($words)');
+
+      var partial = false;
+      if (ownTerms.isNotEmpty) {
+        final ids = alsoIncludeStoreIds
+            .map((id) => id.trim())
+            .where(_isValidUuid)
+            .toSet() // keeps the caller's order
+            .toList();
+        if (ids.length > maxIncludedStoreIds) {
+          ids.removeRange(maxIncludedStoreIds, ids.length);
+          partial = true;
+        }
+        // Sorted after the cut, so the same set always builds the same URL.
+        ids.sort();
+
+        if (ids.isEmpty) {
+          // No nesting needed: the category is a plain filter (ANDed by
+          // PostgREST, value unquoted because it is not inside a list) and
+          // the words are the one `or=`. postgrest-dart appends a second
+          // `.or()` as a second `or` parameter, so never call it twice.
+          if (category != 'All') {
+            final entry = foldedListEntryPattern(category);
+            if (entry != null) {
+              request = request.filter('category', 'imatch', entry);
+            }
+          }
+          if (words != null) request = request.or(words);
+        } else {
+          final own = ownTerms.length == 1
+              ? (ownTerms.single.startsWith('or(')
+                  ? ownTerms.single
+                      .substring(3, ownTerms.single.length - 1)
+                  : ownTerms.single)
+              : 'and(${ownTerms.join(',')})';
+          request = request.or('id.in.(${ids.join(',')}),$own');
+        }
+      }
+
+      final rows = await request
+          .order('business_name', ascending: true)
+          .order('id', ascending: true)
+          .range(from, from + size);
+      final list = (rows as List)
+          .map((m) => StoreModel.fromMap(Map<String, dynamic>.from(m as Map)))
+          .toList();
+      final hasMore = list.length > size;
+      return SearchPage<StoreModel>(
+        items: hasMore ? list.sublist(0, size) : list,
+        offset: from,
+        hasMore: hasMore,
+        partial: partial,
+      );
+    } catch (e) {
+      if (e is PostgrestException && e.code == 'PGRST205') {
+        return SearchPage.empty<StoreModel>(offset: from);
+      }
+      AppLogger.error('Failed to search stores page: $e');
+      rethrow;
+    }
+  }
+
   /// Get stores within a bounding box (efficient for Maps)
   Future<List<StoreModel>> getStoresInBounds({
     required double north,
@@ -373,22 +540,79 @@ class StoreRepository {
   ///
   /// Sends the owner-editable columns of [store] only; see
   /// [_serverOwnedColumns].
+  ///
+  /// `opening_hours` is sent only when the model has hours (see
+  /// `StoreModel.toMap`), so callers that never touch hours cannot erase them
+  /// or trip an unmigrated database. When it is sent and the column does not
+  /// exist yet (PGRST204), the update is retried once without it. Hours the
+  /// server would refuse throw [InvalidOpeningHoursException] before sending.
   Future<void> updateStore(StoreModel store) async {
+    _checkOpeningHours(store.openingHours);
     try {
       AppLogger.info('Updating store: ${store.id}');
       final updates = store.toMap()
         ..removeWhere((key, _) => _serverOwnedColumns.contains(key));
 
-      await _dbService.update(
-        table: _storesTable,
-        data: updates,
-        filters: {'id': store.id},
-        returnData: false,
-      );
+      try {
+        await _dbService.update(
+          table: _storesTable,
+          data: updates,
+          filters: {'id': store.id},
+          returnData: false,
+        );
+      } catch (e) {
+        if (!updates.containsKey(_openingHoursColumn) ||
+            !_isMissingOpeningHoursColumn(e)) {
+          rethrow;
+        }
+        AppLogger.warning(
+            'stores.opening_hours is not migrated; updating without it');
+        await _dbService.update(
+          table: _storesTable,
+          data: Map<String, dynamic>.from(updates)
+            ..remove(_openingHoursColumn),
+          filters: {'id': store.id},
+          returnData: false,
+        );
+      }
 
       AppLogger.info('Store updated: ${store.id}');
     } catch (e) {
       AppLogger.error('Failed to update store: $e');
+      rethrow;
+    }
+  }
+
+  /// Writes only `stores.opening_hours` for [storeId]. [hours] null clears
+  /// them (the store shows `working_hours` again).
+  ///
+  /// Returns true when written, false when the database has no such column
+  /// yet (PGRST204, migration `20260916_store_opening_hours.sql` not applied):
+  /// nothing was saved, so tell the owner hours cannot be saved yet.
+  /// Throws [InvalidOpeningHoursException] for hours the server would refuse
+  /// (checked here first; the server's 23514 is rethrown if it still fires),
+  /// and rethrows every other error.
+  Future<bool> updateOpeningHours(String storeId, OpeningHours? hours) async {
+    if (storeId.isEmpty) return false;
+    _checkOpeningHours(hours);
+    try {
+      AppLogger.info('Updating opening hours: $storeId');
+      await _dbService.update(
+        table: _storesTable,
+        data: {
+          _openingHoursColumn: hours?.toJson(),
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        filters: {'id': storeId},
+        returnData: false,
+      );
+      return true;
+    } catch (e) {
+      if (_isMissingOpeningHoursColumn(e)) {
+        AppLogger.warning('stores.opening_hours is not migrated; not saved');
+        return false;
+      }
+      AppLogger.error('Failed to update opening hours: $e');
       rethrow;
     }
   }
