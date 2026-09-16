@@ -25,6 +25,9 @@ feature passes through the engineering teams.
 voice and wording, what may be claimed, the bilingual glossary, and the handoff
 checklist). `AgoraTokens` wins where the two disagree.
 
+**Product scope for other departments:** `docs/PRODUCT_SCOPE.md` — what the app
+does today, what is deliberately not built, and what may be claimed publicly.
+
 **Deploy state:** the live build is from `db64da33` (2026-09-16 ~06:40,
 pushed to `origin/building`): the fix pass (STATUS §3 — closed-store Buy now,
 status ladder, searches and shared providers surfacing failures, inactive
