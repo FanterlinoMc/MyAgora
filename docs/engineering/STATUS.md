@@ -17,11 +17,13 @@
 **Verification mark.** Everything below is checked by review, parse checks,
 standalone `dart run` assertions where logic is pure, and one full
 `flutter analyze lib/` on the final tree: **0 errors, 0 warnings, 54 infos**
-(baseline was 62; no new infos). **Both release builds pass** on the final
-tree: web (`main.dart.js` 6,798,102 bytes; no native crash-reporting code in
-it) and Android (`app-release.apk` 32 MB, debug-signed, 56 min with R8).
-SQL is parsed with libpg-query, never run.
-**Nothing has been run in a browser, on a device or against the database.**
+(baseline was 62; no new infos). **Release builds pass:** the live web build is
+`main.dart.js` 6,816,320 bytes (fix pass, 2026-09-16; no native
+crash-reporting code in it), and the Android APK built at 32 MB, debug-signed,
+from the feature-pass tree. SQL is parsed with libpg-query, never run.
+**Only one thing here has been used in the running app:** the shopper cancel
+(CTO, 2026-09-15). Everything else is unverified on screen, on a device and
+against the database.
 
 ## 1. Needs you
 
