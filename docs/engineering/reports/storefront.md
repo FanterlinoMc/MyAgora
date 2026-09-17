@@ -682,3 +682,41 @@ Append-only. The newest entry goes at the bottom.
   - Names: a grep over `lib/` finds `OpenNowUnsupportedException` / `openNowSupported` declared only in `store_repository.dart`. Discovery already imports it `show OpenNowUnsupportedException` (`discovery_page.dart`) and refers to it in `search_providers.dart`.
   - The map stamp was reset to the README shape, and `check_team_ownership.sh --stale` reads it: `storefront  ff9c3857  0 commits  0 files  2 uncommitted`.
 - **Not verified:** `flutter analyze` was not run. No request was sent to the live database, so the exact error code PostgREST returns for an unknown computed column on this server (42703 expected per the migration header) is unconfirmed.
+
+## 2026-09-17 — Fix pass C: Cairo summer time no longer stops after 2027
+- **Built:** none
+- **Fixed:**
+  - **The problem (STATUS §3):** after 2027 the app would stop answering "open now". `cairoUtcOffset` in `lib/Models/opening_hours.dart` returned null for any instant at or after `kCairoOffsetKnownUntil = DateTime.utc(2028, 1, 1)`. `statusAt`, `openingStatusLineAt`, 2b/4b's hours line and discovery's Near me status would then have said nothing.
+  - **The brief was partly wrong:** there was no table of DST dates. The rule was already computed: `cairoSummerStartUtc` is the last Friday of April at 00:00 EET, and `cairoSummerEndUtc` is the last Thursday of October at 24:00 EEST. They match tzdata's `Rule Egypt 2023 max`. The only thing limiting it to 2023–2027 was that constant.
+  - **The fix:** I deleted `kCairoOffsetKnownUntil`. `cairoUtcOffset` now returns null only before `kCairoOffsetKnownFrom` (2023-01-01 UTC), which keeps today's behaviour before 2023. I rewrote the header comment and the doc comments on `cairoUtcOffset` and `cairoWallToUtc`. `cairoWallToUtc` is unchanged, so the repeated October hour still resolves to its first (summer-time) occurrence, and a time in the skipped April hour still resolves to the switch instant. Nothing outside the file referred to the constant (grep over `lib/`).
+- **Planned:** none
+- **Needs from the lead:** STATUS §3, the row "The app's Cairo summer-time rule covers 2023–2027 only": mark it fixed (build pending).
+- **Needs from other teams:** backend → `supabase/migrations/20260918_store_open_now.sql`, header comment only (§Time zone, ~line 31–32). "The Dart model hardcodes the 2023+ rule and answers "unknown" outside 2023-2027" is now wrong. It should read "answers "unknown" before 2023". The SQL itself is unaffected.
+- **Needs from the CTO:** none
+- **Files touched:** `lib/Models/opening_hours.dart`, `docs/engineering/teams/storefront.md`, `docs/engineering/reports/storefront.md`
+- **Verified:**
+    ```
+    == 3 file(s) for storefront
+    == lane
+      ok    every file is storefront's
+    == parse
+      ok    1 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 3/3 files add none
+      ok    strings: 0 uses checked against 1617 AppLocalizations members, 0 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+    == owners
+      ok    393  total
+    PASS
+    ```
+  - **Map stamp:** moved to `da0d199c`. `check_team_ownership.sh --stale` reports `storefront  da0d199c    0 commits    0 files    1 uncommitted`.
+  - **Standalone run:** `dart run` in a temp folder (`%TEMP%\cairo_dst\h`, nothing added to the repo). It tested the old file (copied before the edit) and the new file side by side: **pass 298174, fail 0**.
+    - **The reference:** Node 22's ICU time-zone data (tzdata 2025c), which shares no code with the Dart file. It lists 26 Africa/Cairo switches between 2022 and 2035, none in 2022. Every one sits on the expected night: April 00:00 EET is 22:00Z the day before, and October 24:00 EEST is 21:00Z. For example, 2026 switches at 2026-04-23T22:00Z and 2026-10-29T21:00Z, which are the SQL file's switch instants.
+    - **Switch dates:** fixed local dates for 2023–2035, checked as last Friday of April and last Thursday of October, match both `cairoSummerStartUtc`/`cairoSummerEndUtc` and ICU.
+    - **Each switch, 2023–2035:** `cairoUtcOffset` matches ICU at the switch instant and one minute either side.
+    - **Every hour of 2022–2035:** the offset matches ICU. It is null for every 2022 hour, non-null from 2023-01-01T00:00Z, and +3 in July 2100.
+    - **Old against new:** they agree at every hour the old code answered, and the old code answered every hour of 2023–2027. From 2028 on, the old file returned null and the new one returns the ICU offset.
+    - **`cairoWallToUtc`:** tested every minute of the four wall-clock hours around both switches, for every year 2023–2035. It matches an ICU-based resolution (summer reading first, then standard, then the switch instant for skipped times), and gives the same results as the old code for 2023–2027. Spot checks for each year: April 00:30 and 01:00 give the switch instant, October Thu 23:30 gives 20:30Z (summer), and October Fri 00:00 gives 22:00Z.
+    - **SQL assertions:** rows 1–31 of the set in `20260918_store_open_now.sql`, run through `OpeningHours.tryParse(...)?.statusAt(...)?.isOpen`, all match. That covers the DST rows 20–28 and the null results for null hours, `tz: UTC` and misordered ranges. The same switch nights in 2031 give the expected open and closed answers, where the old code returned null.
+    - **The run can fail:** with the October rule changed to Friday in the temp copy, it reports 2301 failures.
+- **Not verified:** SQL rows 32–33 (a NULL or infinite instant) have no Dart `DateTime` equivalent. `flutter analyze` was not run. Nothing was rendered on screen. If Egypt changes its rule again, this code will be wrong until it is updated, while the server follows whatever tzdata Postgres has.

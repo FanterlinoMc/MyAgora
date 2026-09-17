@@ -528,17 +528,20 @@ OpeningStatusLine? openingStatusLineAt(OpeningHours? hours, DateTime instant) {
 //   Rule Egypt 2023 max - Oct lastThu 24:00 0    -
 // Standard time is UTC+2. Summer time (UTC+3) starts at 00:00 local on the
 // last Friday of April (clocks go to 01:00) and ends at 24:00 local on the
-// last Thursday of October (clocks go back to 23:00). Egypt kept no summer time
-// from 2015 through 2022, and has changed the rule at short notice before, so
-// outside [kCairoOffsetKnownFrom, kCairoOffsetKnownUntil) the offset is
-// reported as unknown rather than guessed. Extend the window only after
-// checking the rule again.
+// last Thursday of October (clocks go back to 23:00). The rule applies to every
+// year from 2023 on, as in tzdata (`2023 max`), so there is no end date to
+// extend. Egypt kept no summer time from 2015 through 2022, and the older rules
+// are not written out, so before [kCairoOffsetKnownFrom] the offset is reported
+// as unknown rather than guessed. If Egypt changes the rule again, change it
+// here; the server answers from its own tzdata (`20260918_store_open_now.sql`).
+//
+// Checked standalone (2026-09-17) against ICU tzdata 2025c (Node 22) at every
+// switch from 2023 to 2035, one minute either side, and against the summer-time
+// rows of the `20260918_store_open_now.sql` assertion set.
 
-/// The first instant [cairoUtcOffset] answers for (inclusive).
+/// The first instant [cairoUtcOffset] answers for (inclusive). There is no
+/// last one: the 2023 rule has no end year.
 final DateTime kCairoOffsetKnownFrom = DateTime.utc(2023, 1, 1);
-
-/// The first instant [cairoUtcOffset] no longer answers for (exclusive).
-final DateTime kCairoOffsetKnownUntil = DateTime.utc(2028, 1, 1);
 
 DateTime _lastWeekdayOfMonth(int year, int month, int weekday) {
   var date = DateTime.utc(year, month + 1, 1).subtract(const Duration(days: 1));
@@ -561,13 +564,10 @@ DateTime cairoSummerEndUtc(int year) =>
         .add(const Duration(days: 1))
         .subtract(const Duration(hours: 3));
 
-/// Cairo's UTC offset at [instant], or null outside the known window.
+/// Cairo's UTC offset at [instant], or null before [kCairoOffsetKnownFrom].
 Duration? cairoUtcOffset(DateTime instant) {
   final utc = instant.toUtc();
-  if (utc.isBefore(kCairoOffsetKnownFrom) ||
-      !utc.isBefore(kCairoOffsetKnownUntil)) {
-    return null;
-  }
+  if (utc.isBefore(kCairoOffsetKnownFrom)) return null;
   // The year boundaries are far from both switches, so the UTC year is the
   // Cairo year for this purpose.
   final start = cairoSummerStartUtc(utc.year);
@@ -577,7 +577,7 @@ Duration? cairoUtcOffset(DateTime instant) {
 }
 
 /// The UTC instant of a Cairo wall-clock time, carried in [wall]'s UTC fields.
-/// Null outside the known window.
+/// Null before [kCairoOffsetKnownFrom].
 ///
 /// * A wall time that happens twice (the October hour from 23:00) resolves to
 ///   the first, summer-time occurrence.
