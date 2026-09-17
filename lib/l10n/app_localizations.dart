@@ -15,7 +15,7 @@ class AppLocalizations {
 
   static final _localizedValues = {
     'en': {
-      'welcomeTitle': 'Welcome to MyAgoraz',
+      'welcomeTitle': 'Welcome to Agora',
       'welcomeSubtitle1': 'Discover. Compare. Order smarter.',
       'welcomeSubtitle2':
           'Find useful products faster, explore nearby stores, and shop with less friction.',
@@ -25,7 +25,7 @@ class AppLocalizations {
       'signInFeatureSave': 'Save what matters',
       'signInFeatureCheckout': 'Checkout with less friction',
       'signInFooter':
-          'One sign-in gives you your profile, orders, and personalized discovery across MyAgoraz.',
+          'One sign-in gives you your profile, orders, and personalized discovery across Agora.',
       // Sign-in, rebuilt on the shared onboarding frame (no spec screen; it
       // extends 2i/4h). Authentication is Google OAuth and nothing else, so
       // nothing here offers or implies a second way in. Each line names a
@@ -34,7 +34,7 @@ class AppLocalizations {
       // writes ranking scores in production, which is the same reason 4h's
       // `roleValueHeadline` does not say "live".
       'signInWhyBody':
-          'Sign in with Google to place orders, write reviews, and follow the stores you care about.',
+          'Sign in to place orders and write reviews.',
       'signInCanOrder':
           'Place an order and follow it from confirmed to delivered.',
       'signInCanReview':
@@ -52,7 +52,7 @@ class AppLocalizations {
       'storeOwnerDesc':
           'List products, manage orders, and reach more customers.',
       'choose': 'Choose',
-      'welcomeSignUp': 'Welcome to MyAgoraz',
+      'welcomeSignUp': 'Welcome to Agora',
       'loginAsCustomer': 'Logging in as customer...',
       'loginAsStore': 'Logging in as store owner...',
       'customerButton': 'Customer',
@@ -342,7 +342,7 @@ class AppLocalizations {
       'orderStatus': 'Order Status',
       'newMessage': 'New Message',
       'dailySummary': 'Daily Summary',
-      'welcomeToAgroa': 'Welcome to MyAgoraz',
+      'welcomeToAgroa': 'Welcome to Agora',
       'shopWorldsBestBrands': 'Shop the world\'s best brands',
       'searchForProductsBrandsCategories':
           'Search for products, brands, categories...',
@@ -478,7 +478,7 @@ class AppLocalizations {
       'noPostsYet': "There's no post yet",
       'tryAgain': 'Try Again',
       //'remove': 'Remove',
-      'shoppingFeed': 'Agora Market',
+      'shoppingFeed': 'Agora',
       // Was written when the feed was global and unfiltered. Following is real
       // as of 2026-09-08 (`store_follows`), but the *default* tab is still the
       // global feed, so the wording still describes what "For you" shows.
@@ -569,7 +569,7 @@ class AppLocalizations {
       'likePost': 'Like',
       'unlikePost': 'Unlike',
       'sharePost': 'Share',
-      'checkOutThisPost': 'Check out this store on MyAgoraz',
+      'checkOutThisPost': 'Check out this store on Agora',
       'monthlyMovers': 'Monthly movers',
       'monthlyMoversSubtitle': 'Biggest rank changes since last month',
       // Shown for the first month after launch, and whenever a category has
@@ -726,14 +726,14 @@ class AppLocalizations {
       'establishStore': 'ESTABLISH STORE',
       'saveUpdates': 'SAVE UPDATES',
       'notBusinessOwner': 'Not a business owner? Switch profile',
-      'switchToShopper': 'Switch to Shopper?',
+      'switchToShopper': 'Go back to shopping?',
       'switchToShopperDesc': 'This will update your account type to Customer.',
       'stay': 'Stay',
       'switch_text': 'Switch',
       'deleteProduct': 'Delete Product',
       'confirmDeleteProduct': 'Are you sure you want to delete this product?',
       'selectProductCategory': 'Add Product Category',
-      'authError': 'Auth Error: {error}',
+      'authError': 'Sign-in failed: {error}',
       'errorLoadingAuthentication': 'Error loading authentication',
       'pleaseSignInToAccessThisFeature':
           'Please sign in to access this feature',
@@ -819,7 +819,7 @@ class AppLocalizations {
       'checkThisProduct': 'Check this product',
       'enableNotifications': 'Enable Notifications',
       'notificationPermissionPrompt':
-          'To receive important updates about your orders and messages, please enable notifications for MyAgoraz.',
+          'To receive important updates about your orders and messages, please enable notifications for Agora.',
       'notNow': 'Not Now',
       'enable': 'Enable',
       'notificationPermissions': 'Notification Permissions',
@@ -1068,6 +1068,12 @@ class AppLocalizations {
       'storeFormThingsLeftTwo': '{count} things left',
       'storeFormThingsLeftFew': '{count} things left',
       'storeFormThingsLeftMany': '{count} things left',
+      'storeHoursFillFromWeekly':
+          'Fill from weekly hours',
+      'storeHoursFillOverwriteTitle':
+          'Replace the hours text?',
+      'storeHoursFillOverwriteBody':
+          'This replaces the text above with a summary of your weekly hours.',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -1287,7 +1293,7 @@ class AppLocalizations {
       // Screen 2i — onboarding, role selection.
       'roleWhichSideTitle': 'Which side of the market are you on?',
       'roleSwitchLaterBody':
-          'You can switch later. This just decides what you see first.',
+          'Shoppers can open a store later from their account. Store owners set up their store next.',
       'roleRunStoreTitle': 'I run a store',
       'roleRunStoreBody':
           'Get discovered through the ranking, post to the feed, and run orders end to end.',
@@ -1299,9 +1305,9 @@ class AppLocalizations {
       'roleContinueAsShopper': 'Continue as shopper',
       'roleContinueAsStore': 'Continue as store owner',
       'roleNextForShopper':
-          'Next: your name, phone number, and a photo if you want one.',
+          'Next: your name. Phone, city, photo and what you shop for are optional.',
       'roleNextForStore':
-          'Next: your business name, where to find you, and opening hours.',
+          'Next: your store\'s name, category, photo, address, map pin and opening hours.',
       'rolePreparingTitle': 'Preparing your account',
       'rolePreparingBody': 'Checking your saved role before we ask anything.',
       'roleVerifyFailedTitle': 'We could not check your account yet',
@@ -1363,7 +1369,7 @@ class AppLocalizations {
       'customerSetupSwitchLink': 'Not a shopper? Set up a store instead',
       'customerSetupSwitchTitle': 'Switch to a store account?',
       'customerSetupSwitchBody':
-          'You will set your store up next instead of your shopper profile. You can switch back later.',
+          'You will set up your store next instead of your shopper profile. Until the store is created, you can switch back from the setup page.',
       'customerSetupSwitchConfirm': 'Switch to a store',
       'customerSetupSwitchFailed':
           'We could not switch your account right now. Please try again.',
@@ -2200,22 +2206,22 @@ class AppLocalizations {
           '4. Each notification is saved to your inbox, so it stays after a restart',
     },
     'ar': {
-      'welcomeTitle': 'أهلاً بك في MyAgoraz',
+      'welcomeTitle': 'أهلاً بك في Agora',
       'welcomeSubtitle1': 'اكتشف. قارن. اطلب بذكاء أكبر.',
       'welcomeSubtitle2':
           'اعثر على المنتجات المفيدة بسرعة، واستكشف المتاجر القريبة، وتسوق بسهولة أكبر.',
       'signInIntroBody':
-          'سجل الدخول لفتح موجز الاكتشاف والمفضلة وسجل الطلبات وملف شخصي يجعل التطبيق أكثر فائدة في كل مرة تعود فيها.',
+          'سجل الدخول لفتح الاكتشاف والمنشورات والمفضلة وسجل الطلبات وملف شخصي يجعل التطبيق أكثر فائدة في كل مرة تعود فيها.',
       'signInFeatureDiscover': 'اكتشف منتجات ومتاجر قريبة',
       'signInFeatureSave': 'احفظ ما يهمك',
       'signInFeatureCheckout': 'ادفع بسهولة أكبر',
       'signInFooter':
-          'تسجيل دخول واحد يمنحك ملفك الشخصي وطلباتك وتجربة اكتشاف مخصصة داخل MyAgoraz.',
+          'تسجيل دخول واحد يمنحك ملفك الشخصي وطلباتك وتجربة اكتشاف مخصصة داخل Agora.',
       'signInWhyBody':
-          'سجّل الدخول باستخدام Google لتطلب من المتاجر، وتكتب مراجعات، وتتابع المتاجر التي تهمك.',
+          'سجّل الدخول لتطلب من المتاجر وتكتب مراجعات.',
       'signInCanOrder': 'اطلب ما تريد وتابع طلبك من التأكيد حتى التسليم.',
       'signInCanReview': 'اكتب مراجعة تظهر على صفحة المتجر باسمك.',
-      'signInCanFollow': 'تابع متجراً لتصل منشوراته إلى موجزك.',
+      'signInCanFollow': 'تابع متجراً لتصلك منشوراته.',
       'signInGoogleOnlyNote':
           'Google هي الطريقة الوحيدة لتسجيل الدخول، فلا توجد كلمة مرور تنشئها أو تتذكرها.',
       'openingGoogleSignIn': 'جارٍ فتح تسجيل الدخول عبر Google...',
@@ -2227,7 +2233,7 @@ class AppLocalizations {
       'storeOwnerDesc':
           'أضف المنتجات، أدِر الطلبات، ووصل إلى المزيد من العملاء.',
       'choose': 'اختيار',
-      'welcomeSignUp': 'مرحبًا بك في MyAgoraz',
+      'welcomeSignUp': 'مرحبًا بك في Agora',
       'loginAsCustomer': 'جاري تسجيل الدخول كعميل...',
       'loginAsStore': 'جاري تسجيل الدخول كصاحب متجر...',
       'customerButton': 'عميل',
@@ -2388,7 +2394,7 @@ class AppLocalizations {
       'youAreOffline': 'أنت بدون اتصال',
       'offlineConnectMessage': 'اتصل بالإنترنت لمشاهدة الفيديوهات',
       'retryConnection': 'إعادة محاولة الاتصال',
-      'backToFeed': 'العودة إلى الموجز',
+      'backToFeed': 'العودة إلى المنشورات',
       'loadingOptimizedVideo': 'جارٍ تحميل الفيديو المحسّن...',
       'videoFailedToPlay': 'فشل تشغيل الفيديو',
       'originalAudio': 'الصوت الأصلي',
@@ -2566,7 +2572,7 @@ class AppLocalizations {
       'postEditCaption':
           'تعديل الوصف',
       'postDeleteConfirmBody':
-          'سيُحذف المنشور وصورته أو الفيديو الخاص به من متجرك ومن الموجز. لا يمكن التراجع عن ذلك.',
+          'سيُحذف المنشور وصورته أو الفيديو الخاص به من متجرك ومن تبويب المنشورات. لا يمكن التراجع عن ذلك.',
       'postDeleted':
           'تم حذف المنشور',
       'postDeleteFailed':
@@ -2640,6 +2646,12 @@ class AppLocalizations {
       'storeFormThingsLeftTwo': 'بقي أمران',
       'storeFormThingsLeftFew': 'بقيت {count} أمور',
       'storeFormThingsLeftMany': 'بقي {count} أمرًا',
+      'storeHoursFillFromWeekly':
+          'تعبئة من مواعيد الأسبوع',
+      'storeHoursFillOverwriteTitle':
+          'استبدال نص المواعيد؟',
+      'storeHoursFillOverwriteBody':
+          'سيستبدل هذا النص أعلاه بملخص لمواعيد الأسبوع.',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -2730,7 +2742,7 @@ class AppLocalizations {
       // ── Feed rails, spec screen 4d (desktop) ────────────────────────────
       'storesYouFollow': 'متاجر تتابعها',
       'newStoresWorthALook': 'متاجر جديدة تستحق النظر',
-      'newStoreReviewsSoFar': '{count} تقييم حتى الآن',
+      'newStoreReviewsSoFar': '{count} مراجعة حتى الآن',
       'openTheBoard': 'افتح لوحة الترتيب',
       'captionMore': 'المزيد',
       'captionLess': 'أقل',
@@ -2744,12 +2756,12 @@ class AppLocalizations {
       'ratingVeryGood': 'جيد جدًا',
       'ratingExcellent': 'ممتاز',
       'ratingStarsLabel': '{count} من 5 نجوم',
-      'editYourReview': 'تعديل تقييمك',
+      'editYourReview': 'تعديل مراجعتك',
       'editingExistingReview':
-          'لقد قيّمت هذا المتجر من قبل. الإرسال سيحدّث تقييمك الحالي.',
-      'reviewUpdated': 'تم تحديث تقييمك',
-      'youCannotReviewYourOwnStore': 'لا يمكنك تقييم متجرك الخاص',
-      'reviewTooLong': 'الحد الأقصى للتقييم {max} حرف',
+          'لقد كتبت مراجعة لهذا المتجر من قبل. الإرسال سيحدّث مراجعتك الحالية.',
+      'reviewUpdated': 'تم تحديث مراجعتك',
+      'youCannotReviewYourOwnStore': 'لا يمكنك كتابة مراجعة لمتجرك',
+      'reviewTooLong': 'الحد الأقصى للمراجعة {max} حرف',
       // Screen 2d.
       'reviewQuestionStep2': 'ما الذي يهمّ المتسوقين الآخرين معرفته؟',
       'reviewTitleHint': 'مقاس مضبوط وتوصيل سريع',
@@ -2777,7 +2789,7 @@ class AppLocalizations {
       'sharePost': 'مشاركة',
       'checkOutThisPost': 'شاهد هذا المتجر على أجورا',
       'monthlyMovers': 'الأكثر تغيرًا هذا الشهر',
-      'monthlyMoversSubtitle': 'أكبر تغيرات الترتيب منذ الشهر الماضي',
+      'monthlyMoversSubtitle': 'أكبر تغيرات المرتبة منذ الشهر الماضي',
       'monthlyMoversEmpty':
           'سيظهر التغير هنا بمجرد توفر سجل ترتيب لشهر كامل للمقارنة.',
       'monthlyMoversClimbed': 'صعود {count}',
@@ -2901,7 +2913,7 @@ class AppLocalizations {
       'readNotifications': 'الإشعارات المقروءة',
       'welcome': 'مرحباً',
       'joinCommunityAndExplore': 'انضم إلى المجتمع واستكشف السوق',
-      'continueWithGoogle': 'المتابعة باستخدام جوجل',
+      'continueWithGoogle': 'المتابعة باستخدام Google',
       'defineYourJourney': 'حدد مسارك',
       'selectRoleDescription': 'اختر الدور الذي يصف أهدافك في أجورا بشكل أفضل',
       'becomeAShopper': 'كن متسوقاً',
@@ -2910,7 +2922,7 @@ class AppLocalizations {
           'افتح عالماً من المنتجات المحلية والعروض الحصرية المصممة خصيصاً لك.',
       'businessDescription':
           'انطلق بمتجرك الفعلي إلى الواجهة الرقمية ووسع نطاق تواجدك.',
-      'personalFeed': 'موجز تسوق مخصص',
+      'personalFeed': 'منشورات تسوق مخصصة',
       'directChat': 'دردشة مباشرة مع أصحاب المتاجر',
       'nearMeDeals': 'عروض محلية حصرية "بالقرب مني"',
       'secureCheckout': 'دفع رقمي آمن وسريع',
@@ -2950,7 +2962,7 @@ class AppLocalizations {
       'newOrderNotificationSent': 'تم إرسال إشعار طلب جديد!',
       'newMessageNotificationSent': 'تم إرسال إشعار رسالة جديدة!',
       'orderStatusUpdateNotificationSent': 'تم إرسال إشعار تحديث حالة الطلب!',
-      'welcomeToAgroa': 'مرحباً بك في MyAgoraz',
+      'welcomeToAgroa': 'مرحباً بك في Agora',
       'shopWorldsBestBrands':
           'تسوق أفضل العلامات التجارية والعروض والتجارب في العالم.',
       'searchForProductsBrandsCategories':
@@ -2967,7 +2979,7 @@ class AppLocalizations {
       'useCurrentLocation': 'استخدم الموقع الحالي',
       'pleaseEnterYourAddress': 'يرجى إدخال عنوانك',
       'confirmOrder': 'تأكيد الطلب',
-      'feed': 'التغذية',
+      'feed': 'المنشورات',
       'products': 'المنتجات',
       'dashboard': 'لوحة التحكم',
       'phoneNumber': 'رقم الهاتف',
@@ -3162,12 +3174,12 @@ class AppLocalizations {
       'establishStore': 'إنشاء المتجر',
       'saveUpdates': 'حفظ التحديثات',
       'notBusinessOwner': 'لست صاحب عمل؟ تبديل الملف الشخصي',
-      'switchToShopper': 'التبديل إلى متسوق؟',
+      'switchToShopper': 'العودة إلى التسوق؟',
       'switchToShopperDesc': 'سيؤدي هذا إلى تحديث نوع حسابك إلى عميل.',
       'stay': 'بقاء',
       'switch_text': 'تبديل',
       'confirmDeleteProduct': 'هل أنت متأكد من أنك تريد حذف هذا المنتج؟',
-      'authError': 'خطأ في المصادقة: {error}',
+      'authError': 'تعذّر تسجيل الدخول: {error}',
       'errorLoadingAuthentication': 'خطأ في تحميل بيانات المصادقة',
       'pleaseSignInToAccessThisFeature':
           'يرجى تسجيل الدخول للوصول إلى هذه الميزة',
@@ -3185,21 +3197,21 @@ class AppLocalizations {
       'preparingYourAccount': 'جارٍ تجهيز حسابك...',
       'copyErrorDetails': 'نسخ تفاصيل الخطأ',
       'errorDetailsCopied': 'تم نسخ تفاصيل الخطأ إلى الحافظة',
-      'reviews': 'التقييمات',
-      'writeReview': 'اكتب تقييماً',
-      'noReviewsYet': 'لا توجد تقييمات بعد',
-      'storeOwnersCannotWriteReviews': 'لا يمكن لأصحاب المتاجر كتابة تقييمات.',
+      'reviews': 'المراجعات',
+      'writeReview': 'اكتب مراجعة',
+      'noReviewsYet': 'لا توجد مراجعات بعد',
+      'storeOwnersCannotWriteReviews': 'لا يمكن لأصحاب المتاجر كتابة مراجعات.',
       'ratingLabel': 'التقييم:',
       'reviewTitleOptional': 'العنوان (اختياري)',
-      'reviewTextLabel': 'التقييم',
+      'reviewTextLabel': 'المراجعة',
       'pleaseWriteAtLeastFiveCharacters': 'يرجى كتابة 5 أحرف على الأقل',
-      'submitReview': 'إرسال التقييم',
-      'pleaseSignInToSubmitReview': 'يرجى تسجيل الدخول لإرسال تقييم',
-      'reviewSubmitted': 'تم إرسال التقييم',
-      'failedToSubmitReview': 'فشل إرسال التقييم: {error}',
+      'submitReview': 'إرسال المراجعة',
+      'pleaseSignInToSubmitReview': 'يرجى تسجيل الدخول لإرسال مراجعة',
+      'reviewSubmitted': 'تم إرسال المراجعة',
+      'failedToSubmitReview': 'فشل إرسال المراجعة: {error}',
       'verifiedPurchase': 'عملية شراء موثقة',
       'edit': 'تعديل',
-      'editReview': 'تعديل التقييم',
+      'editReview': 'تعديل المراجعة',
       'save': 'حفظ',
       'responseFromStoreOwner': 'رد من صاحب المتجر',
       'rateYourExperience': 'قيّم تجربتك',
@@ -3231,8 +3243,8 @@ class AppLocalizations {
       'notSet': 'غير محدد',
       'areYouSureYouWantToSignOut': 'هل أنت متأكد أنك تريد تسجيل الخروج؟',
       'favoriteStore': 'إضافة المتجر إلى المفضلة',
-      'noReviewsFound': 'لم يتم العثور على تقييمات',
-      'showingStarReviews': 'عرض تقييمات {stars} نجوم',
+      'noReviewsFound': 'لم يتم العثور على مراجعات',
+      'showingStarReviews': 'عرض المراجعات ذات {stars} نجوم',
       'clearStarFilter': 'مسح فلتر {stars} نجوم',
       'best': 'الأفضل',
       'helpful': 'الأكثر فائدة',
@@ -3252,7 +3264,7 @@ class AppLocalizations {
       'checkThisProduct': 'اطلع على هذا المنتج',
       'enableNotifications': 'تفعيل الإشعارات',
       'notificationPermissionPrompt':
-          'لتلقي التحديثات المهمة حول طلباتك ورسائلك، يرجى تفعيل الإشعارات لتطبيق MyAgoraz.',
+          'لتلقي التحديثات المهمة حول طلباتك ورسائلك، يرجى تفعيل الإشعارات لتطبيق Agora.',
       'notNow': 'ليس الآن',
       'enable': 'تفعيل',
       'notificationPermissions': 'أذونات الإشعارات',
@@ -3291,39 +3303,39 @@ class AppLocalizations {
       'rankedUpdatingLive': 'تحديث مباشر',
       'rankedInCity': 'الترتيب في {city}',
       'rankedLiveTitle': 'الترتيب المباشر',
-      'rankedEarnedByReviews': 'مكتسب بالتقييمات، لا بالإعلانات',
+      'rankedEarnedByReviews': 'مكتسب بالمراجعات، لا بالإعلانات',
       'rankedChasingTopSpot': 'المنافسة على الصدارة',
       'rankedTopCount': 'أفضل {count}',
       'rankedGoldTier': 'الفئة الذهبية',
       'rankedRatingFullStrength': 'التقييم بكامل وزنه',
       'rankedRatingBuilding': 'التقييم قيد التكوين',
-      'rankedReviewCountOne': 'تقييم واحد',
-      'rankedReviewCountOther': '{count} تقييم',
+      'rankedReviewCountOne': 'مراجعة واحدة',
+      'rankedReviewCountOther': '{count} مراجعة',
       'rankedBuildingTrust': 'يبني الثقة',
       'rankedNotRatedYet': 'لم يُقيَّم بعد',
       'rankedJustMoved': 'تحرك للتو',
       'rankedHoldingPosition': 'يحافظ على مركزه',
       'rankedNoChallengersYet': 'لا يوجد منافسون بعد',
       'rankedNoChallengersBody':
-          'هذا هو المتجر الوحيد المُرتَّب هنا حتى الآن. يمتلئ السلم كلما جمعت متاجر أخرى تقييمات.',
+          'هذا هو المتجر الوحيد المُرتَّب هنا حتى الآن. يمتلئ السلم كلما جمعت متاجر أخرى مراجعات.',
       'rankedBoardEmptyTitle': 'لا يوجد ترتيب هنا بعد',
       'rankedBoardEmptyBody':
-          'تظهر اللوحة بمجرد أن تبدأ المتاجر في جمع التقييمات.',
+          'تظهر اللوحة بمجرد أن تبدأ المتاجر في جمع المراجعات.',
       'rankedBoardUnavailable': 'الترتيب المباشر غير متاح الآن.',
       'rankedSearchTooltip': 'البحث عن المتاجر',
       'rankedFiltersTooltip': 'الترتيب والتصفية',
       'rankedKmAway': '{km} كم',
       // Screen 3a — Ranked, desktop.
       'rankedSilverTier': 'الفئة الفضية',
-      'rankedReviewsTileLabel': 'تقييم',
+      'rankedReviewsTileLabel': 'مراجعات',
       'rankedActivityBonus': 'مكافأة النشاط',
       'rankedHelpfulBonus': 'مكافأة الإفادة',
       'rankedOpenStore': 'افتح المتجر',
-      'rankedReviewsAction': 'التقييمات',
+      'rankedReviewsAction': 'المراجعات',
       'rankedSeeAll': 'عرض الكل {count}',
       'rankedShowTop': 'عرض أفضل {count}',
       'rankedSortLabel': 'الترتيب: {value}',
-      'rankedSortPopularity': 'الترتيب',
+      'rankedSortPopularity': 'المرتبة',
       'rankedSortRating': 'التقييم',
       'rankedSortNewest': 'الأحدث',
       'rankedSortNearest': 'الأقرب',
@@ -3366,7 +3378,7 @@ class AppLocalizations {
       'rankedThisMonth': 'هذا الشهر',
       // Screen 1e — Near me, map-first.
       'nearMeSearchHint': 'ابحث عن متاجر قريبة منك',
-      'nearMeSheetEyebrow': 'المتاجر حسب الترتيب',
+      'nearMeSheetEyebrow': 'المتاجر حسب المرتبة',
       'nearMeStoreCountOne': 'متجر واحد',
       'nearMeStoreCountOther': '{count} متجر',
       'nearMeLeaderLegend': 'الدبوس الممتلئ يتصدر الترتيب',
@@ -3422,10 +3434,10 @@ class AppLocalizations {
       // Screen 2i — onboarding, role selection.
       'roleWhichSideTitle': 'في أي جانب من السوق أنت؟',
       'roleSwitchLaterBody':
-          'يمكنك التبديل لاحقاً. هذا يحدد فقط ما تراه أولاً.',
+          'يمكن للمتسوق أن يفتح متجراً لاحقاً من حسابه. أما صاحب المتجر فيُعدّ متجره في الخطوة التالية.',
       'roleRunStoreTitle': 'أنا صاحب متجر',
       'roleRunStoreBody':
-          'اظهر للمتسوقين عبر الترتيب، وانشر في الموجز، وأدر طلباتك من أولها إلى آخرها.',
+          'اظهر للمتسوقين عبر الترتيب، وشارك منشوراتك، وأدر طلباتك من أولها إلى آخرها.',
       'roleShopTitle': 'أنا هنا للتسوق',
       'roleShopBody':
           'تابع ترتيب المتاجر القريبة، وتابع ما يعجبك منها، واطلب توصيلاً أو استلم من المتجر.',
@@ -3433,8 +3445,8 @@ class AppLocalizations {
       'roleChooseOneHint': 'اختر واحداً للمتابعة.',
       'roleContinueAsShopper': 'المتابعة كمتسوق',
       'roleContinueAsStore': 'المتابعة كصاحب متجر',
-      'roleNextForShopper': 'التالي: اسمك ورقم هاتفك وصورة إن أردت.',
-      'roleNextForStore': 'التالي: اسم متجرك وموقعه وساعات العمل.',
+      'roleNextForShopper': 'التالي: اسمك. أما الهاتف والمدينة والصورة وما تتسوّقه فاختيارية.',
+      'roleNextForStore': 'التالي: اسم متجرك وتصنيفه وصورته وعنوانه وموقعه على الخريطة وساعات العمل.',
       'rolePreparingTitle': 'نجهّز حسابك',
       'rolePreparingBody': 'نتحقق من دورك المحفوظ قبل أن نسألك أي شيء.',
       'roleVerifyFailedTitle': 'تعذر التحقق من حسابك حتى الآن',
@@ -3451,7 +3463,7 @@ class AppLocalizations {
       // Plural agrees with 3–10; revisit if the confidence term changes.
       'roleValueReviewsLabel': 'مراجعات قبل أن يُحتسب التقييم بكامل وزنه',
       'roleValueRtlLabel': 'دعم كامل للكتابة من اليمين إلى اليسار',
-      'roleStoreGetsRank': 'ترتيبك وكيف ترتقي فيه',
+      'roleStoreGetsRank': 'مرتبتك وكيف ترتقي فيها',
       'roleStoreGetsOrders': 'الطلبات والمنتجات',
       'roleShopGetsBoard': 'الترتيب حسب الفئة',
       'roleShopGetsNearby': 'متاجر بالقرب منك',
@@ -3480,15 +3492,15 @@ class AppLocalizations {
       'customerSetupSwitchLink': 'لست متسوقاً؟ أنشئ متجراً بدلاً من ذلك',
       'customerSetupSwitchTitle': 'التحويل إلى حساب متجر؟',
       'customerSetupSwitchBody':
-          'ستُعدّ متجرك بعد ذلك بدلاً من ملف المتسوق. يمكنك الرجوع لاحقاً.',
+          'ستُعدّ متجرك بعد ذلك بدلاً من ملف المتسوق. ويمكنك الرجوع من صفحة الإعداد ما دام المتجر لم يُنشأ بعد.',
       'customerSetupSwitchConfirm': 'التحويل إلى متجر',
       'customerSetupSwitchFailed': 'تعذر تحويل حسابك الآن. حاول مرة أخرى.',
       'customerSetupSwitched': 'أصبح حسابك حساب متجر.',
       'customerSetupSettingsTitle': 'إعدادات الملف الشخصي',
       'customerSetupSettingsSubtitle': 'حدِّث بياناتك دائماً.',
       // شاشة 2b — ملف المتجر (الغلاف، بطاقات الأرقام، أزرار الإجراءات، الأقسام).
-      'storeRankEyebrow': 'الترتيب',
-      'storeScoreEyebrow': 'التقييم',
+      'storeRankEyebrow': 'المرتبة',
+      'storeScoreEyebrow': 'النتيجة',
       'storeDistanceEyebrow': 'المسافة',
       'storeRankedInLive': 'في {category}، مباشر',
       'storeRankedOverallLive': 'الترتيب العام، مباشر',
@@ -3542,9 +3554,9 @@ class AppLocalizations {
       'searchFilterService': 'الخدمة',
       'searchServiceDeliveryOnly': 'يشمل البحث منتجات التوصيل فقط.',
       'searchLocationAll': 'كل المواقع',
-      'searchFilterStanding': 'ترتيب المتجر',
+      'searchFilterStanding': 'مرتبة المتجر',
       'searchStandingTopTen': 'أفضل 10 فقط',
-      'searchStandingUnavailable': 'لا يحمل أي متجر مطابق لهذا البحث ترتيبًا بعد.',
+      'searchStandingUnavailable': 'لا يحمل أي متجر مطابق لهذا البحث مرتبةً بعد.',
       'searchQueryHeading': '«{query}»',
       'searchAllResultsHeading': 'كل النتائج',
       // البحث 9a — المنتجات بلا ترتيب.
@@ -3555,9 +3567,9 @@ class AppLocalizations {
       // Counted-noun forms (see `_countPhrase`): Two is the dual and carries
       // no numeral, Few (3–10) the plural, Many (11–99) the accusative
       // singular. Other stays the plain singular for 0 and 100+.
-      'rankedReviewCountTwo': 'تقييمان',
-      'rankedReviewCountFew': '{count} تقييمات',
-      'rankedReviewCountMany': '{count} تقييمًا',
+      'rankedReviewCountTwo': 'مراجعتان',
+      'rankedReviewCountFew': '{count} مراجعات',
+      'rankedReviewCountMany': '{count} مراجعة',
       'nearMeStoreCountTwo': 'متجران',
       'nearMeStoreCountFew': '{count} متاجر',
       'nearMeStoreCountMany': '{count} متجرًا',
@@ -3592,7 +3604,7 @@ class AppLocalizations {
       // شاشة 4b — ملف المتجر، سطح المكتب.
       'storeChatWithStore': 'تحدث مع المتجر',
       'storeAllCategories': 'كل الفئات',
-      'storeScoreTileLabel': 'التقييم',
+      'storeScoreTileLabel': 'النتيجة',
       // شاشة 1d — تفاصيل المنتج (الصورة، السعر، ترتيب المتجر، شريط الإجراءات).
       'productReviewsTile': 'المراجعات',
       'productFromYou': 'من موقعك',
@@ -3630,13 +3642,13 @@ class AppLocalizations {
       'youChatsMany': '{count} رسائل غير مقروءة',
       'youReviewsTitle': 'مراجعاتك تحرّك الترتيب',
       'youReviewsBody':
-          '{reviews} · وجدها {helpful} من المتسوقين مفيدة، وهذا احتُسب في ترتيب تلك المتاجر.',
-      'youReviewsBodyNoHelpful': '{reviews}، وتُحتسب في ترتيب تلك المتاجر.',
+          '{reviews} · وجدها {helpful} من المتسوقين مفيدة، وهذا احتُسب في مرتبة تلك المتاجر.',
+      'youReviewsBodyNoHelpful': '{reviews}، وتُحتسب في مرتبة تلك المتاجر.',
       'youReviewsOneWritten': 'مراجعة واحدة مكتوبة',
       'youReviewsManyWritten': '{count} مراجعات مكتوبة',
       'youReviewsEmptyTitle': 'المراجعات هي ما يحرّك الترتيب',
       'youReviewsEmptyBody':
-          'لم تكتب واحدة بعد. مراجعة بعد الطلب تُحتسب في ترتيب ذلك المتجر.',
+          'لم تكتب واحدة بعد. مراجعة بعد الطلب تُحتسب في مرتبة ذلك المتجر.',
       'youSwitchToBusiness': 'التبديل إلى وضع الأعمال',
       'youSignOutConfirmTitle': 'تسجيل الخروج؟',
       'youSignOutConfirmBody': 'تبقى مفضلاتك وطلباتك وسلتك على حسابك.',
@@ -3733,10 +3745,10 @@ class AppLocalizations {
       'dashboardModeEyebrow': 'وضع الأعمال',
       'dashboardSwitchToShopping': 'العودة إلى التسوق',
       'dashboardYourStore': 'متجرك',
-      'dashboardRankEyebrow': 'ترتيبك',
+      'dashboardRankEyebrow': 'مرتبتك',
       'dashboardRankedIn': 'في {category}',
       'dashboardRankedOverall': 'إجمالاً',
-      'dashboardScoreEyebrow': 'التقييم',
+      'dashboardScoreEyebrow': 'النتيجة',
       'dashboardOutOfFive': 'من 5.0',
       'dashboardOrdersEyebrow': 'الطلبات',
       'dashboardToday': 'اليوم',
@@ -3756,7 +3768,7 @@ class AppLocalizations {
       'dashboardGainFreshness':
           'أكبر مكسب متبقٍ لك هو مراجعة مكتوبة حديثاً. العدد وحده لن يفيد — وزن التقييم بلغ حده الأقصى عند {count} مراجعة.',
       'dashboardGainNone':
-          'كل مكافآت المعادلة بلغت سقفها. من هنا لا يتحرك التقييم إلا بمتوسط تقييم أعلى.',
+          'كل مكافآت المعادلة بلغت سقفها. من هنا لا تتحرك النتيجة إلا بمتوسط تقييم أعلى.',
       'dashboardNoReviewsBody':
           'لم يُقَس شيء بعد. يبدأ الترتيب بالمراجعات، وعند تسع مراجعات يحمل التقييم وزنه الكامل — تلك هي المسافة كلها إلى المنافسة.',
       'dashboardRunTheStore': 'إدارة المتجر',
@@ -3777,7 +3789,7 @@ class AppLocalizations {
       'dashboardQueueClear': 'لا شيء مفتوح',
       'dashboardOfStoresIn': 'من أصل {count} متجر في {category}',
       'dashboardOfStoresOverall': 'من أصل {count} متجر إجمالاً',
-      'dashboardLiveBreakdown': 'تفصيل مباشر للدرجة',
+      'dashboardLiveBreakdown': 'تفصيل مباشر للنتيجة',
       'dashboardRatingWeightMaxed':
           'وزن التقييم — بلغ حده الأقصى عند {count} مراجعة',
       'dashboardFullStrength': 'بكامل وزنه',
@@ -3797,22 +3809,22 @@ class AppLocalizations {
       // renders on the wrong side of the digits — "0.30+" instead of "+0.30",
       // which reads as a different claim.
       'reviewHelpfulLiftsRank':
-          'أصوات «مفيد» ترفع ترتيب هذا المتجر، حتى ‎+0.30‎',
+          'أصوات «مفيد» ترفع مرتبة هذا المتجر، حتى ‎+0.30‎',
       'reviewsInLastThirtyDays': '{count} خلال آخر 30 يوماً',
       'reviewsFreshnessBonusEarned': 'مكافأة الحداثة مستحقة',
       'reviewsBeTheFirst': 'كن أول من يشارك تجربته',
       'reviewsSortMostHelpful': 'الأكثر فائدة',
       'reviewsSortLowestRated': 'الأقل تقييماً',
-      'reviewsSortTooltip': 'ترتيب التقييمات',
-      'reviewsStarBreakdown': '{stars} نجوم، {count} تقييم',
-      'reviewsMentionedIn': 'ورد في {count} تقييم: {phrase}',
+      'reviewsSortTooltip': 'ترتيب المراجعات',
+      'reviewsStarBreakdown': '{stars} نجوم، {count} مراجعة',
+      'reviewsMentionedIn': 'ورد في {count} مراجعة: {phrase}',
 
       // Screen 4g — Store reviews, desktop. The ±0.05 is wrapped in LRM marks
       // for the same reason as +0.30 above: without them the sign renders on
       // the wrong side of the digits.
       'reviewsWhatPeopleMention': 'ما يذكره الناس',
       'reviewsMentionsNote':
-          'مستخلصة من صياغة التقييمات بالعربية والإنجليزية. تصف ما يقوله الناس، ولا تغيّر النتيجة.',
+          'مستخلصة من صياغة المراجعات بالعربية والإنجليزية. تصف ما يقوله الناس، ولا تغيّر النتيجة.',
       'reviewsAllStars': 'كل النجوم',
       'reviewsStarFilterTooltip': 'تصفية حسب النجوم',
 
@@ -3897,9 +3909,9 @@ class AppLocalizations {
       'productStockSoldOut': 'نفدت الكمية',
       'productStockUnits': '{count} متوفرة',
       'postComposeSubtitle':
-          'تظهر المنشورات في تدفق كل من يتابع متجرك.',
+          'تظهر منشوراتك لكل من يتابع متجرك.',
       'postSectionMedia': 'صورة أو فيديو',
-      'postSectionMediaNote': 'مطلوبة: يبني التدفق المنشور حول وسائطه.',
+      'postSectionMediaNote': 'مطلوبة: يُبنى المنشور حول وسائطه.',
       'postSectionWords': 'ما تريد قوله',
       'postSectionWordsNote': 'التعليق أسفل الوسائط.',
       'postMediaReadyPhoto': 'الصورة جاهزة للنشر',
@@ -3973,7 +3985,7 @@ class AppLocalizations {
       'favouritesBrowseProducts': 'تصفح المنتجات',
       'favouritesStoresEmptyTitle': 'لا توجد متاجر محفوظة بعد',
       'favouritesStoresEmptyBody':
-          'اضغط على القلب في أي متجر وسينتظرك هنا، مع ترتيبه على اللوحة.',
+          'اضغط على القلب في أي متجر وسينتظرك هنا، مع مرتبته على اللوحة.',
       'favouritesBrowseStores': 'افتح اللوحة',
       'favouritesSaveStore': 'احفظ هذا المتجر',
       'favouritesRemoveStore': 'إزالة من المفضلة',
@@ -5197,6 +5209,9 @@ class AppLocalizations {
   String get storeSetupMoreDetails => _translate('storeSetupMoreDetails');
   String storeFormThingsLeft(int count, String formattedCount) =>
       _countPhrase('storeFormThingsLeft', count, formattedCount);
+  String get storeHoursFillFromWeekly => _translate('storeHoursFillFromWeekly');
+  String get storeHoursFillOverwriteTitle => _translate('storeHoursFillOverwriteTitle');
+  String get storeHoursFillOverwriteBody => _translate('storeHoursFillOverwriteBody');
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');

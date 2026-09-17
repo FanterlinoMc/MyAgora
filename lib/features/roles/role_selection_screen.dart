@@ -47,6 +47,7 @@
 //   and the panel about 600. Both scroll on their own, so Arabic at raised
 //   text scale runs longer instead of overflowing.
 
+import '../../config/app_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -1055,9 +1056,9 @@ class _ValuePanel extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        // The package and domain spelling. Not translated: it is a name.
+        // The in-app brand (CTO, 2026-09-17). Not translated: it is a name.
         Text(
-          'myagoraz',
+          AppConfig.appName,
           style: AgoraTokens.title17.copyWith(
             fontWeight: FontWeight.w900,
             color: AgoraTokens.accent,

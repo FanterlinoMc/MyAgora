@@ -161,7 +161,7 @@ class DashboardDesktopNav extends ConsumerWidget {
   }
 }
 
-/// "myagoraz" over "BUSINESS MODE".
+/// "Agora" over "BUSINESS MODE".
 class _Wordmark extends ConsumerWidget {
   const _Wordmark();
 

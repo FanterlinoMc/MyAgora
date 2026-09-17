@@ -25,7 +25,7 @@ import 'design_tokens.dart';
 /// The spec draws one bar and repeats it on every desktop page:
 ///
 /// ```
-/// myagoraz · Ranked · Feed · Near me · [ Search stores and products ] · EN · ع · 🛒2 · You
+/// Agora · Ranked · Feed · Near me · [ Search stores and products ] · EN · ع · 🛒2 · You
 /// ```
 ///
 /// Measurements: "Top bar (web) 64 h · nav 13.5/700 · underline 3" (page 3)
@@ -66,7 +66,11 @@ import 'design_tokens.dart';
 /// goes to the existing search surface" means when the surface already has a
 /// field of its own.
 class MyTab extends ConsumerStatefulWidget {
-  const MyTab({super.key});
+  const MyTab({super.key, this.initialTab});
+
+  /// The destination to open on, from `/?tab=`: `feed`, `near-me`, `search` or
+  /// `you`. Anything else, or null, opens on Ranked (CTO, 2026-09-17).
+  final String? initialTab;
 
   @override
   ConsumerState<MyTab> createState() => _MyTabState();
@@ -77,8 +81,9 @@ class MyTab extends ConsumerStatefulWidget {
 enum _Destination { ranked, feed, nearMe, search, account }
 
 class _MyTabState extends ConsumerState<MyTab> {
-  /// Opens on Ranked, like the mobile shell.
-  _Destination _selected = _Destination.ranked;
+  /// Opens on Ranked, like the mobile shell, unless [MyTab.initialTab] names
+  /// another destination.
+  late _Destination _selected = _destinationFor(widget.initialTab);
 
   /// Destinations that have been opened at least once.
   ///
@@ -90,7 +95,7 @@ class _MyTabState extends ConsumerState<MyTab> {
   /// because the shell opened is a cold-start cost nobody asked for, so a page
   /// is a placeholder until it is first visited and retained for the rest of
   /// the session afterwards.
-  final Set<_Destination> _visited = <_Destination>{_Destination.ranked};
+  late final Set<_Destination> _visited = <_Destination>{_selected};
 
   static const List<Widget> _pages = <Widget>[
     DiscoverPage(), // Ranked — screens 1a / 3a.
@@ -110,6 +115,29 @@ class _MyTabState extends ConsumerState<MyTab> {
       _selected = destination;
       _visited.add(destination);
     });
+  }
+
+  static _Destination _destinationFor(String? tab) {
+    switch (tab) {
+      case 'feed':
+        return _Destination.feed;
+      case 'near-me':
+        return _Destination.nearMe;
+      case 'search':
+        return _Destination.search;
+      case 'you':
+        return _Destination.account;
+      default:
+        return _Destination.ranked;
+    }
+  }
+
+  @override
+  void didUpdateWidget(MyTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialTab != null && widget.initialTab != oldWidget.initialTab) {
+      _select(_destinationFor(widget.initialTab));
+    }
   }
 
   @override
@@ -273,7 +301,7 @@ class _WebTopBar extends ConsumerWidget {
   }
 }
 
-/// "myagoraz", which is a name and is not translated.
+/// "Agora" ([AppConfig.appName]), which is a name and is not translated.
 class _Wordmark extends StatelessWidget {
   final VoidCallback onTap;
 

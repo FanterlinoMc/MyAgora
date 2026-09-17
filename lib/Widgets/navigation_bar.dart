@@ -26,15 +26,20 @@ import 'design_tokens.dart';
 ///   presents search as a destination you arrive at with a query rather than
 ///   a place you browse.
 class NaviBar extends ConsumerStatefulWidget {
-  const NaviBar({super.key});
+  const NaviBar({super.key, this.initialTab});
+
+  /// The tab to open on, from `/?tab=`: `feed`, `near-me` or `you`. Anything
+  /// else, or null, opens on Ranked. Used by the retired `/Profile` link to
+  /// land an owner on their Business tab (CTO, 2026-09-17).
+  final String? initialTab;
 
   @override
   ConsumerState<NaviBar> createState() => _NaviBarState();
 }
 
 class _NaviBarState extends ConsumerState<NaviBar> {
-  /// Opens on Ranked.
-  int _selectedPage = 0;
+  /// Opens on Ranked unless [NaviBar.initialTab] names another tab.
+  late int _selectedPage = _indexFor(widget.initialTab);
 
   /// Tabs that have been opened at least once — the web shell's pattern
   /// (`tab.dart`), for the same reasons, which here were measured as a slow
@@ -56,7 +61,7 @@ class _NaviBarState extends ConsumerState<NaviBar> {
   /// work for tabs nobody visits. Offstage feed videos pause through their
   /// visibility detectors, exactly as in the web shell. What is given up is
   /// swiping sideways between tabs, which the spec's bar never drew.
-  final Set<int> _visited = <int>{0};
+  late final Set<int> _visited = <int>{_selectedPage};
 
   static const List<Widget> _pages = <Widget>[
     DiscoverPage(), // Ranked
@@ -81,6 +86,28 @@ class _NaviBarState extends ConsumerState<NaviBar> {
       _selectedPage = index;
       _visited.add(index);
     });
+  }
+
+  static int _indexFor(String? tab) {
+    switch (tab) {
+      case 'feed':
+        return 1;
+      case 'near-me':
+        return 2;
+      case 'you':
+        return 3;
+      default:
+        return 0;
+    }
+  }
+
+  @override
+  void didUpdateWidget(NaviBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The shell is kept alive across `/` and `/?tab=you`; follow a new link.
+    if (widget.initialTab != null && widget.initialTab != oldWidget.initialTab) {
+      _onItemSelected(_indexFor(widget.initialTab));
+    }
   }
 
   @override

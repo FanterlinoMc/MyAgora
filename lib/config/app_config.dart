@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 
 class AppConfig {
   // App Information
-  static const String appName = 'myagoraz';
+  // The in-app brand (CTO, 2026-09-17): "Agora". MyAgoraz is the company,
+  // domain and store-listing name, and the package id stays myagoraz.
+  static const String appName = 'Agora';
   static const String appVersion = '1.0.0';
 
   // Environment Configuration

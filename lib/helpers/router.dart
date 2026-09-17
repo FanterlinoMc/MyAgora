@@ -110,7 +110,7 @@ class SeoNavigatorObserver extends NavigatorObserver {
       SeoMetaHelper.setJsonLd('website', {
         '@context': 'https://schema.org',
         '@type': 'WebSite',
-        'name': 'myagoraz',
+        'name': 'Agora',
         'url': uri.origin,
         'potentialAction': {
           '@type': 'SearchAction',
@@ -598,7 +598,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       } else if (currentPath == '/Profile') {
         // Feature 18: the legacy owner page is retired. Before the auth
         // branch, so a signed-out visitor is not sent to sign-in first.
-        scheduleRedirect('/', 'legacy_profile_retired');
+        // An owner lands on their Business tab, everyone else on home
+        // (CTO, 2026-09-17).
+        scheduleRedirect(
+          onboarding == AppOnboardingStep.completedStoreOwner ? '/?tab=you' : '/',
+          'legacy_profile_retired',
+        );
       } else if (isAuthBypassLink) {
         redirectTarget = null;
       } else if (onboarding == AppOnboardingStep.notAuthenticated) {
@@ -724,9 +729,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           // every screen inside it correctly switched composition at
           // `AgoraTokens.webBreakpoint`. Same breakpoint here, so the shell and
           // the screen it frames always agree.
+          final tab = state.uri.queryParameters['tab'];
           return AgoraTokens.isWeb(context)
-              ? const MyTab()
-              : const NaviBar();
+              ? MyTab(initialTab: tab)
+              : NaviBar(initialTab: tab);
         },
       ),
       GoRoute(

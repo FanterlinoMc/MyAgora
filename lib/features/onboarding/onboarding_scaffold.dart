@@ -42,6 +42,7 @@
 //   Height: the body scrolls and [footer] is pinned, so Arabic at a raised
 //   text scale runs longer rather than putting the action out of reach.
 
+import '../../config/app_config.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -585,9 +586,9 @@ class _ValuePanel extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        // The package and domain spelling. Not translated: it is a name.
+        // The in-app brand (CTO, 2026-09-17). Not translated: it is a name.
         Text(
-          'myagoraz',
+          AppConfig.appName,
           style: AgoraTokens.title17.copyWith(
             fontWeight: FontWeight.w900,
             color: AgoraTokens.accent,

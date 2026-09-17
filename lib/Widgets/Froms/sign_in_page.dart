@@ -263,15 +263,8 @@ class _WhatAnAccountIsFor extends ConsumerWidget {
             icon: Icons.rate_review_outlined,
             label: ref.l((l) => l.signInCanReview),
           ),
-          const Divider(
-            height: AgoraTokens.hairlineWidth,
-            thickness: AgoraTokens.hairlineWidth,
-            color: AgoraTokens.hairlineStrong,
-          ),
-          _AccountReason(
-            icon: Icons.dynamic_feed_outlined,
-            label: ref.l((l) => l.signInCanFollow),
-          ),
+          // `signInCanFollow` is hidden until following passes its signed-in
+          // test (CTO, 2026-09-17). The string stays for when it returns.
         ],
       ),
     );
