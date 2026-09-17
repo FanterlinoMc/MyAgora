@@ -920,3 +920,47 @@ Append-only. Newest entry at the bottom.
   - `build/web/assets/` holds the Flutter bundle (`AssetManifest.bin`, `assets/agora.png`, ...), which is why the card sits at the web root.
   - Flutter copies `web/` into `build/web/`: `web/favicon.svg` and `web/robots.txt` exist only in `web/`, and both are in the last `build/web/`. This is not yet confirmed for `og-image.png` itself, which needs the next build.
 - **Not verified:** the live URL answering `image/png` rather than `index.html` (probe `content-type` after the next deploy); how Facebook, X and WhatsApp render the card (check with the Facebook Sharing Debugger after deploy, which also clears their cached preview).
+
+## 2026-09-17 — Fix pass D: Agora PWA icons, truthful keywords, facet doc comment
+- **Built:** none (regenerated assets and copy only).
+- **Fixed:**
+  - **PWA icons showed Flutter's logo.** `web/icons/Icon-192.png`, `Icon-512.png`, `Icon-maskable-192.png` and `Icon-maskable-512.png` (the four `manifest.json` icons; `Icon-192.png` is also the apple-touch icon) were Flutter's placeholder. They are regenerated from the Agora mark `web/icons/web-app-manifest-512x512.png` with sharp. Plain icons: the mark full bleed. Maskable icons: the whole mark scaled to 80% of the canvas, on the mark's own edge colour `rgb(1,21,33)` (sampled; the source edge is uniform, so there is no seam). The ring spans about 89% of the source, so about 71% here, inside the 80% safe-zone circle. All four are opaque RGB (the old maskables carried alpha). The generator is gitignored at `build/maintenance/node/make_pwa_icons.js`; its text:
+    ```js
+    const sharp = require('sharp');
+    const path = require('path');
+    const root = path.resolve(__dirname, '..', '..', '..');
+    const icons = path.join(root, 'web', 'icons');
+    const src = path.join(icons, 'web-app-manifest-512x512.png');
+    (async () => {
+      const { data } = await sharp(src).extract({ left: 2, top: 2, width: 1, height: 1 })
+        .removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      const background = { r: data[0], g: data[1], b: data[2], alpha: 1 };
+      for (const size of [192, 512]) {
+        await sharp(src).resize(size, size).flatten({ background }).removeAlpha()
+          .png({ compressionLevel: 9 }).toFile(path.join(icons, `Icon-${size}.png`));
+        const inner = Math.round(size * 0.8);
+        const logo = await sharp(src).resize(inner, inner).flatten({ background }).png().toBuffer();
+        const off = Math.round((size - inner) / 2);
+        await sharp({ create: { width: size, height: size, channels: 3, background } })
+          .composite([{ input: logo, left: off, top: off }])
+          .removeAlpha().png({ compressionLevel: 9 })
+          .toFile(path.join(icons, `Icon-maskable-${size}.png`));
+      }
+    })().catch((e) => { console.error(e); process.exit(1); });
+    ```
+  - **Every icon reference checked.** `index.html` links `icons/Icon-192.png` (apple-touch), `favicon.ico` and `icons/favicon-96x96.png`, and `manifest.json` lists the four icons above. All six files exist with matching case. `favicon.ico` (16, 32 and 48 px frames; the 48 px frame was decoded and viewed) and `favicon-96x96.png` already showed the Agora mark, so neither changed. No reference was added or renamed, so `manifest.json` and the `index.html` link tags are unchanged.
+  - **`meta keywords` made claims we cannot make.** Removed price comparison (مقارنة أسعار, compare prices Egypt), deals (عروض وخصومات, عروض أزياء), cities (Alexandria stores, متاجر الإسكندرية, online shopping Cairo, تسوق القاهرة; `MARKETING_BRIEF.md` §8, geographic coverage), the old name AgoraHub, and the fashion-only terms, which misdescribe a catalogue that also has cafés. It now reads `Agora, أجورا, local Egyptian brands, براندات مصرية محلية, local stores, متاجر محلية, Egypt, مصر, marketplace, سوق إلكتروني`.
+  - **Stale doc comment on `enrichDiscoveryProducts`** (`lib/helpers/streams_providers.dart`). It said Search's facet query differs from the grid's only in `category: 'All'` and shares this city pass. Now it says: both Search callers pass `location: 'All'`, because the grid folds the city on the server. The facets count through `search_product_category_counts`, and only when that function is missing (PGRST202/PGRST203/42883) do they count an enriched sample and compare the city with `foldForSearch`. Comment only; no code or signature changed, so no importer is affected.
+- **Planned:** the doc comments on `kDiscoveryProductLimit` and `DiscoveryProducts` (same file) still describe a "client-side location pass in `enrichDiscoveryProducts`" as live for discovery. Search now passes `'All'`, so that wording is stale too. It is a doc-only fix, not done here because it was outside the brief. `web/favicon.svg` (3.8 MB) is referenced by nothing, but Flutter still copies it into every build. Propose deleting it (needs the lead's OK).
+- **Needs from the lead:** stage by hand, because these are binaries and the gate is not given them: `web/icons/Icon-192.png`, `web/icons/Icon-512.png`, `web/icons/Icon-maskable-192.png`, `web/icons/Icon-maskable-512.png` (all modified, tracked). No OWNERS entry is needed (`web/` is platform's, `OWNERS:14`). In `STATUS.md` §3 (the share-card row, ~:188), "Still open: PWA icons are Flutter placeholders" is now fixed in the repo, not deployed.
+- **Needs from other teams:** none
+- **Needs from the CTO:** none (live effect needs the next web deploy).
+- **Files touched:**
+  - Binaries (modified): `D:\Fanterlin's Projects\MyAgora\web\icons\Icon-192.png` (192x192, 21,701 B), `D:\Fanterlin's Projects\MyAgora\web\icons\Icon-512.png` (512x512, 47,319 B), `D:\Fanterlin's Projects\MyAgora\web\icons\Icon-maskable-192.png` (192x192, 16,839 B), `D:\Fanterlin's Projects\MyAgora\web\icons\Icon-maskable-512.png` (512x512, 57,598 B)
+  - Text: `D:\Fanterlin's Projects\MyAgora\web\index.html` (keywords only), `D:\Fanterlin's Projects\MyAgora\lib\helpers\streams_providers.dart` (doc comment only), `D:\Fanterlin's Projects\MyAgora\docs\engineering\teams\platform.md` (stamp; Web config facts: keywords fact, manifest icons note; Known issue 1 now fixed in the repo, not deployed), `D:\Fanterlin's Projects\MyAgora\docs\engineering\reports\platform.md`
+  - Gitignored: `D:\Fanterlin's Projects\MyAgora\build\maintenance\node\make_pwa_icons.js` (new)
+- **Verified:**
+  - `bash tool/team_verify.sh --team platform web/index.html lib/helpers/streams_providers.dart docs/engineering/teams/platform.md docs/engineering/reports/platform.md` -> `ok every file is platform's` · `ok 1 Dart file(s) parse` · `ok invisible characters: 4/4 files add none` · `ok strings: 0 uses checked against 1622 AppLocalizations members, 0 missing` · `ok l10n: keys en 1640 -> 1642, ar 1684 -> 1686; Arabic characters 32633 -> 32660 (+27)` (not this pass: `app_localizations.dart` was never in the file list, and the gate run before the report was written, over the other three files, said `app_localizations.dart unchanged from HEAD` with 1620 members; the deltas appeared between the two runs, from another session) · `ok 394 total` · **PASS**
+  - sharp metadata: all four icons at the stated size, 3 channels, `hasAlpha: false`. All four were viewed: the Agora mark, centred, no seam, and on the maskables the ring clears the 80% circle.
+  - `web/manifest.json` parses as JSON. Every `href` in `index.html` and every `src` in `manifest.json` resolves to an existing file under `web/`. `<html lang="ar" dir="ltr">` is unchanged.
+- **Not verified:** how the install icon, the maskable crop and the apple-touch icon render on a real Android launcher or iOS home screen; the live URLs (they serve the previous deploy until the next one).

@@ -757,15 +757,18 @@ class DiscoveryProducts {
 /// Turns repository rows into the maps the discovery surfaces render, and
 /// applies the one filter the repository cannot.
 ///
-/// Extracted so screen 3b's category facet counts can be computed over exactly
-/// the same post-processing the grid gets. The facet query differs from the
-/// grid's in one parameter (`category: 'All'`); if it differed in the *city*
-/// pass as well, the rail would print "Fashion 98" beside a grid showing 40,
-/// which is the class of contradiction this screen family exists to remove.
+/// Search no longer uses this city pass. Its grid (`searchProductsPage`)
+/// matches the store's city folded on the server (`foldedEqualsPattern`), so
+/// both of its callers in discovery's `search_providers.dart` pass
+/// `location: 'All'`. Screen 3b's category facets take their counts from the
+/// `search_product_category_counts` RPC, which folds the city the same way as
+/// the grid. Only while that function is missing (PGRST202/PGRST203/42883)
+/// do they count a product sample enriched here, then compare the city
+/// themselves with `foldForSearch`. The exact lower-case comparison below
+/// would drop an alef or ta marbuta variant that the grid keeps.
 ///
-/// The location filter runs here rather than in SQL because product rows do
-/// not reliably carry `city` — the store record is the source of truth, and
-/// it is only joined once the row has been enriched.
+/// The location filter runs on the enriched row because product rows do not
+/// reliably carry `city`: the store record is the source of truth.
 List<Map<String, dynamic>> enrichDiscoveryProducts({
   required List<ProductModel> products,
   required Map<String, StoreModel> storesById,

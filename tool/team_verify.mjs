@@ -133,14 +133,19 @@ for (const f of files) {
   const bound = new Set(['l10n']);
   for (const m of text.matchAll(/\b([A-Za-z_]\w*)\s*=\s*AppLocalizations\s*\.\s*of\s*\(/g)) bound.add(m[1]);
   for (const m of text.matchAll(/\bAppLocalizations\??\s+([A-Za-z_]\w*)\s*[,;)=]/g)) bound.add(m[1]);
-  const patterns = [/AppLocalizations\s*\.\s*of\s*\(\s*\w+\s*\)\s*[!?]?\s*\.\s*([A-Za-z_]\w*)/g];
+  const patterns = [
+    /AppLocalizations\s*\.\s*of\s*\(\s*\w+\s*\)\s*[!?]?\s*\.\s*([A-Za-z_]\w*)/g,
+    // `ref.l((l) => l.x)` / `context.l((l) => l.x)`: the closure's parameter
+    // is the AppLocalizations (merchant report 2026-09-17).
+    /\.\s*l\s*\(\s*\(\s*(?:AppLocalizations\s+)?(\w+)\s*\)\s*=>\s*\1\s*\.\s*([A-Za-z_]\w*)/g,
+  ];
   for (const name of bound) {
     patterns.push(new RegExp(`(?<![\\w.])${escapeRe(name)}\\s*[!?]?\\s*\\.\\s*([A-Za-z_]\\w*)`, 'g'));
   }
   for (const re of patterns) {
     for (const m of text.matchAll(re)) {
       accessorCount++;
-      const name = m[1];
+      const name = m[m.length - 1];
       if (members.has(name)) continue;
       if (!missing.has(name)) missing.set(name, []);
       missing.get(name).push(`${f}:${lineAt(text, m.index)}`);
