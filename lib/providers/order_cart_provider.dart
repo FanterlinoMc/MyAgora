@@ -29,39 +29,6 @@ final orderDetailProvider =
   },
 );
 
-// Create order provider
-final createOrderProvider = FutureProvider.family<void, CreateOrderParams>(
-  (ref, params) async {
-    final orderRepository = ref.watch(orderRepositoryProvider);
-    await orderRepository.createOrder(
-      orderId: params.orderId,
-      userId: params.userId,
-      storeId: params.storeId,
-      totalPrice: params.totalPrice,
-      status: 'pending',
-      orderType: params.type ?? 'delivery',
-      deliveryAddress: params.deliveryAddress,
-    );
-    // Invalidate caches
-    ref.invalidate(userOrdersProvider(params.userId));
-    ref.invalidate(storeOrdersProvider(params.storeId));
-  },
-);
-
-// Update order status provider
-final updateOrderStatusProvider =
-    FutureProvider.family<void, UpdateOrderStatusParams>(
-  (ref, params) async {
-    final orderRepository = ref.watch(orderRepositoryProvider);
-    await orderRepository.updateOrderStatus(
-      orderId: params.orderId,
-      newStatus: params.status,
-    );
-    // Invalidate related cache
-    ref.invalidate(orderDetailProvider(params.orderId));
-  },
-);
-
 final orderStreamProvider =
     StreamProvider.family.autoDispose<List<Map<String, dynamic>>, String>(
   (ref, userId) {
@@ -78,38 +45,6 @@ final storeOrderStatsProvider =
     return orderRepository.getStoreOrderStats(storeId);
   },
 );
-
-class CreateOrderParams {
-  final String orderId;
-  final String userId;
-  final String storeId;
-  final List<Map<String, dynamic>> items;
-  final String deliveryAddress;
-  final double totalPrice;
-  final String type;
-  final String? tableId;
-
-  CreateOrderParams({
-    required this.orderId,
-    required this.userId,
-    required this.storeId,
-    required this.items,
-    required this.deliveryAddress,
-    required this.totalPrice,
-    required this.type,
-    this.tableId,
-  });
-}
-
-class UpdateOrderStatusParams {
-  final String orderId;
-  final String status;
-
-  UpdateOrderStatusParams({
-    required this.orderId,
-    required this.status,
-  });
-}
 
 // ============================================================================
 // CART PROVIDERS

@@ -59,62 +59,6 @@ class OrderRepository {
     );
   }
 
-  Future<Map<String, dynamic>> createOrder({
-    required String orderId,
-    required String userId,
-    required String storeId,
-    required double totalPrice,
-    required String status,
-    required String orderType,
-    String? orderNumber,
-    String? deliveryAddress,
-    String? paymentMethod,
-    String? notes,
-  }) async {
-    try {
-      await _userRepository.ensureUserExists(
-        userId,
-        email: Supabase.instance.client.auth.currentUser?.email,
-      );
-
-      // No `latitude` / `longitude`: `orders` has neither column
-      // (20260314_init_schema.sql:172-185, and no later migration adds them),
-      // so writing them, even as null, failed every insert with PGRST204.
-      // This method has no live caller (see the commerce map's dead symbols).
-      final data = {
-        'id': orderId,
-        'user_id': userId,
-        'store_id': storeId,
-        'order_number': orderNumber ?? orderId,
-        'total_price': totalPrice,
-        'status': status,
-        'order_type': orderType,
-        'delivery_address': deliveryAddress ?? '',
-        'payment_method': paymentMethod ?? 'cash',
-        'notes': notes ?? '',
-      };
-
-      final result = await _dbService.insert(table: _ordersTable, data: data);
-
-      await _dbService.insert(
-        table: _userOrdersTable,
-        data: {'user_id': userId, 'order_id': orderId},
-        returnData: false,
-      );
-
-      await _dbService.insert(
-        table: _storeOrdersTable,
-        data: {'store_id': storeId, 'order_id': orderId},
-        returnData: false,
-      );
-
-      return result ?? data;
-    } catch (error, stackTrace) {
-      AppLogger.error('Failed to create order: $error', error, stackTrace);
-      rethrow;
-    }
-  }
-
   /// Places the cart as an order.
   ///
   /// [deliveryFee] and [deliveryDistanceKm] are the figures the checkout
@@ -524,21 +468,6 @@ class OrderRepository {
       table: _ordersTable,
       data: {
         'delivery_address': deliveryAddress,
-      },
-      filters: {'id': orderId},
-      returnData: false,
-    );
-  }
-
-  Future<void> cancelOrder({
-    required String orderId,
-    String? reason,
-  }) async {
-    await _dbService.update(
-      table: _ordersTable,
-      data: {
-        'status': 'cancelled',
-        'failure_reason': reason,
       },
       filters: {'id': orderId},
       returnData: false,

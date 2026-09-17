@@ -570,3 +570,47 @@ Append-only. Newest entry at the bottom.
   - Rendering of the new note under the address fields was not checked. It is the existing `_StepNote` slot.
   - Rounding parity between Dart and SQL was checked by reading only (both break ties away from zero), not by running both.
   - Stricter than the server on an unmigrated or 0916 database: a delivery to a located store without a shopper point used to be placed unpriced. The client now holds it on checkout until a location is set. This matches the 0918 server and the CTO decision.
+
+## 2026-09-17 — Fix pass D: dead order code deleted; pos rows removed from the map
+- **Built:** none
+- **Fixed:** Dead order writers removed from commerce files. Each symbol was grepped as a whole word across `lib/` and `test/` and every hit was resolved to the symbol it names (tear-offs, `ref.watch`/`read`/`invalidate` and `show` imports included; none exist).
+
+  | Symbol | Callers found | Result |
+  |---|---|---|
+  | `OrderRepository.cancelOrder` | none (definition only) | deleted |
+  | `createOrderProvider` (+ `CreateOrderParams`, used only by it) | none | deleted |
+  | `updateOrderStatusProvider` (+ `UpdateOrderStatusParams`, used only by it) | none | deleted |
+  | `OrderRepository.createOrder` | `order_cart_provider.dart` `createOrderProvider` (deleted this pass); `lib/helpers/change_notifiiers.dart` `DeliveryManager.placeOrder` (platform's file, dead). Other `createOrder` hits are a different symbol, pos's `CoffeeShopService.createOrder` (servicescoffee_shop_service.dart, called from In_store_cart.dart), or comments (In_store_cart.dart, in_store_order_page.dart, app_localizations.dart, orders_data.dart, order_detail.dart) | **kept**: deleting it would break compilation of platform's file |
+  | `OrderRepository.updateOrderStatus` | pos `CoffeeShopService` | kept, per brief |
+  | `DeliveryManager.placeOrder` (change_notifiiers.dart) | none; `getDelivery`, the only way to build `DeliveryManager`, has no reader in `lib/` or `test/` | dead; owner **platform** (OWNERS `lib/helpers/`), not touched |
+  | `DeliveryManager.changeOrderStatus` (change_notifiiers.dart) | none | dead; owner **platform**, not touched |
+
+  No imports became unused: `order_cart_provider.dart` still uses `repository_providers.dart` in its other providers, and `order_repository.dart` still uses every import. Map: removed the "Lost to pos: `cart_item_model.dart`" note, the "Correction from pos" note about the same deleted files, and `ItemCustomization` from the pos contract row (pos files deleted in da0d199c). Updated the dead-symbols list and issues 21 and 23, and moved the stamp.
+- **Planned:** delete `OrderRepository.createOrder` once platform removes `DeliveryManager`/`getDelivery`. The remaining dead providers in `order_cart_provider.dart` (`storeOrdersProvider`, `orderDetailProvider`, `orderStreamProvider`, `storeOrderStatsProvider`) and the repository's `updateOrderDelivery`, `getPendingOrders` and `getStoreOrderStats` can go in a later pass if the lead hands them over.
+- **Needs from the lead:** none
+- **Needs from other teams:** platform → `lib/helpers/change_notifiiers.dart` → delete `DeliveryManager` and `getDelivery` (dead: no reader). It is the last reference to `OrderRepository.createOrder`, a direct `orders` INSERT that bypasses the checkout RPCs.
+- **Needs from the CTO:** none
+- **Files touched:**
+  - `lib/services/supabase/database/repositories/order_repository.dart`
+  - `lib/providers/order_cart_provider.dart`
+  - `docs/engineering/teams/commerce.md`
+  - `docs/engineering/reports/commerce.md`
+- **Verified:**
+  - `bash tool/team_verify.sh --team commerce lib/providers/order_cart_provider.dart lib/services/supabase/database/repositories/order_repository.dart docs/engineering/teams/commerce.md docs/engineering/reports/commerce.md`:
+    ```
+    == 4 file(s) for commerce
+    == lane
+      ok    every file is commerce's
+    == parse
+      ok    2 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 4/4 files add none
+      ok    strings: 0 uses checked against 1622 AppLocalizations members, 0 missing
+      ok    l10n: keys en 1640 -> 1642, ar 1684 -> 1686; Arabic characters 32633 -> 32660 (+27); parity en-only 11 -> 11, ar-only 55 -> 55
+    == owners
+      ok    394  total
+    PASS
+    ```
+    The l10n line is not from this pass: commerce did not edit `app_localizations.dart`. Another batch changed it in the shared tree. An earlier run of the gate on the two Dart files and the map printed `l10n: app_localizations.dart unchanged from HEAD` and PASS.
+  - After the edit, a whole-word grep of `cancelOrder|createOrderProvider|updateOrderStatusProvider|CreateOrderParams|UpdateOrderStatusParams` across `lib` and `test` finds nothing.
+- **Not verified:** no `flutter analyze` was run (not allowed). The gate only checks that the files parse, so a reference the grep missed would show up only in analyze. None is expected.
