@@ -1073,6 +1073,24 @@ class AppLocalizations {
           'Replace the hours text?',
       'storeHoursFillOverwriteBody':
           'This replaces the text above with a summary of your weekly hours.',
+      'searchFilterOpeningHours':
+          'Opening hours',
+      'searchOpenNowNote':
+          'Only stores that list their opening hours are included.',
+      'searchOpenNowEmptyTitle':
+          'No matching store with listed hours is open now',
+      'searchOpenNowTurnOff':
+          'Show all stores',
+      'checkoutDeliveryLocationRequired':
+          'Set your delivery location to place this order: tap Use Current Location, or type a street and area we can find.',
+      'posStatusErrorClosed':
+          'This order is already closed, so its status can\'t change.',
+      'posStatusErrorStoreOnly':
+          'Only the store\'s account can change this order\'s status. Sign in with it and try again.',
+      'posWallMarkedPartial':
+          '{done} of {total} orders marked {status}. {reason}',
+      'posFloorClearPartial':
+          '{done} of {total} orders completed; the table is still open. {reason}',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -2651,6 +2669,24 @@ class AppLocalizations {
           'استبدال نص المواعيد؟',
       'storeHoursFillOverwriteBody':
           'سيستبدل هذا النص أعلاه بملخص لمواعيد الأسبوع.',
+      'searchFilterOpeningHours':
+          'مواعيد العمل',
+      'searchOpenNowNote':
+          'تظهر فقط المتاجر التي حددت مواعيد عملها.',
+      'searchOpenNowEmptyTitle':
+          'لا يوجد متجر مطابق مفتوح الآن من المتاجر التي حددت مواعيد عملها',
+      'searchOpenNowTurnOff':
+          'عرض كل المتاجر',
+      'checkoutDeliveryLocationRequired':
+          'حدّد موقع التوصيل لإتمام الطلب: اضغط «استخدم الموقع الحالي»، أو اكتب شارعًا ومنطقة يمكننا العثور عليهما.',
+      'posStatusErrorClosed':
+          'هذا الطلب مغلق بالفعل، فلا يمكن تغيير حالته.',
+      'posStatusErrorStoreOnly':
+          'لا يغيّر حالة هذا الطلب إلا حساب المتجر. سجّل الدخول به وحاول مرة أخرى.',
+      'posWallMarkedPartial':
+          'تم تعليم {done} من {total} من الطلبات {status}. {reason}',
+      'posFloorClearPartial':
+          'اكتمل {done} من {total} من الطلبات، والطاولة ما زالت مشغولة. {reason}',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -5212,6 +5248,17 @@ class AppLocalizations {
   String get storeHoursFillFromWeekly => _translate('storeHoursFillFromWeekly');
   String get storeHoursFillOverwriteTitle => _translate('storeHoursFillOverwriteTitle');
   String get storeHoursFillOverwriteBody => _translate('storeHoursFillOverwriteBody');
+  String get searchFilterOpeningHours => _translate('searchFilterOpeningHours');
+  String get searchOpenNowNote => _translate('searchOpenNowNote');
+  String get searchOpenNowEmptyTitle => _translate('searchOpenNowEmptyTitle');
+  String get searchOpenNowTurnOff => _translate('searchOpenNowTurnOff');
+  String get checkoutDeliveryLocationRequired => _translate('checkoutDeliveryLocationRequired');
+  String get posStatusErrorClosed => _translate('posStatusErrorClosed');
+  String get posStatusErrorStoreOnly => _translate('posStatusErrorStoreOnly');
+  String posWallMarkedPartial(String done, String total, String status, String reason) =>
+      _translate('posWallMarkedPartial').replaceAll('{done}', done).replaceAll('{total}', total).replaceAll('{status}', status).replaceAll('{reason}', reason);
+  String posFloorClearPartial(String done, String total, String reason) =>
+      _translate('posFloorClearPartial').replaceAll('{done}', done).replaceAll('{total}', total).replaceAll('{reason}', reason);
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');
