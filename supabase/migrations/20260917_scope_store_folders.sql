@@ -22,9 +22,10 @@
 --                                                          _buildStoreImageObjectPath(saveResult.store.id)
 --   post-media      <storeId>/<uuid>/<ms>_<name>           post_from.dart _handlePost; storeId = the
 --                                                          owner's store (appStoreStreamProvider)
---   product-images  <ms>_<name>  (bucket root, NO folder)  Froms/product.dart and edit_product_fileds.dart,
+--   product-images  <storeId>/<uuid>_<name>                Froms/product.dart and edit_product_fileds.dart,
 --                                                          both via MediaUploaderHelper.uploadToSupabaseStorage
---                                                          with no objectPath; both require the caller's store
+--                                                          with objectPath (since 282c7711, live 2026-09-16);
+--                                                          earlier photos sit at the bucket root and stay readable
 --   review-images   none reachable (uploadReviewImage has no caller)
 --
 --   Paths pass MediaUploaderHelper._sanitizeFileName, which keeps '/'.
@@ -38,8 +39,7 @@
 --   profile-images  first folder = your uid
 --   store-images    'stores' / <a store you own> / ...
 --   post-media      <a store you own> / ...
---   product-images  <a store you own> / ...            (the path merchant should move to)
---                   OR the bucket root, only if you own a store  (today's path, kept working)
+--   product-images  <a store you own> / ...
 --   review-images   no client INSERT
 --   any other bucket  no client INSERT (block 0 lists any that exist)
 --
@@ -48,9 +48,9 @@
 -- block 0 aborts if that read policy is gone, since every store-scoped upload
 -- would then be refused.
 --
--- Residual gap, reported to merchant/platform: any store owner can still add a
--- file at the product-images ROOT. Once product images upload under
--- '<storeId>/...', the root leg can be dropped.
+-- The product-images root leg that kept the old app uploading was dropped on
+-- 2026-09-17, before this file was applied: the live app has uploaded under
+-- '<storeId>/...' since the 2026-09-16 release.
 --
 -- An upload with upsert: true (store-images) needs this INSERT policy plus
 -- store_images_update_store_owner (0914), which allows the same prefix.
@@ -184,7 +184,7 @@ CREATE POLICY "post_media_insert_store_owner"
   );
 
 
--- ── 5. product-images: <owned storeId>/..., or the root for a store owner ──
+-- ── 5. product-images: <owned storeId>/... only ────────────────────────────
 
 DROP POLICY IF EXISTS "product_images_insert_store_owner" ON storage.objects;
 CREATE POLICY "product_images_insert_store_owner"
@@ -194,16 +194,11 @@ CREATE POLICY "product_images_insert_store_owner"
   WITH CHECK (
     bucket_id = 'product-images'
     AND (
+      -- Root uploads are no longer accepted: both product forms have passed
+      -- objectPath '<storeId>/<uuid>_<name>' since the fix-pass release
+      -- (282c7711, live 2026-09-16). Photos already at the root stay readable.
       (storage.foldername(name))[1] IN (
         SELECT s.id::text FROM public.stores s WHERE s.owner_id = auth.uid()::text
-      )
-      OR (
-        -- Today's path: a bare file name at the bucket root. Remove this leg
-        -- once both product forms pass objectPath '<storeId>/...'.
-        strpos(name, '/') = 0
-        AND EXISTS (
-          SELECT 1 FROM public.stores s WHERE s.owner_id = auth.uid()::text
-        )
       )
     )
   );
