@@ -245,7 +245,8 @@ already destroyed once.
   rows, newest first.
 - **Category names:** render through `localizedCategoryTitle`, but only as
   text. The value compared, stored in a provider or sent to Supabase stays as
-  the database spells it (typos included, e.g. `'Hoteles & Travel'`).
+  the database spells it. `'Hoteles & Travel'` becomes `'Hotels & Travel'` with
+  `20260918_hotels_travel_and_descriptions.sql`; the app accepts both spellings.
 - **Arrows:** `chevron_left/right`, `arrow_back/forward` and their `_rounded`
   variants declare `matchTextDirection`. Never swap them by hand for RTL.
 - **Plurals:** `_countPhrase` (One/Two/Few/Many/Other keys, CLDR last-two-digits
