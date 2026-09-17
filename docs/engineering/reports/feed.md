@@ -371,3 +371,25 @@ Append-only. One entry per task, newest entry at the bottom.
   - No analyze, so types and imports are unchecked.
   - Nothing was run on a device or in a browser: preloaded playback, reels open and close, fast flings.
   - The listener fix was checked by reading the code only. Listener counts were not measured.
+
+## 2026-09-17 — Fix pass D: a video that failed once is no longer broken for the session
+- **Built:** none
+- **Fixed:**
+  - `OptimizedVideoControllerManager.getController` handed out a cached controller whose `value.hasError` was true, so a video that failed once (a network blip) stayed broken until reload. Cause: the only hand-out check was the `disposed` flag. Now a real playback failure (`_hasPlaybackFailure`: `hasError`, excluding the web autoplay rejection, which video_player_web latches on a healthy controller) is checked once per call: an unused cached entry (usage 0) is disposed through `_disposeController` and dropped, then a preload is taken or a new controller created; an in-use one is left to its player and the request falls through to the existing on-screen path (an untracked preload or a transient copy). A taken preload with an error is disposed and never returned. Nothing is re-checked after creating, so a controller that fails again is returned as-is and the player's error UI and Retry take over, no loop.
+  - `RobustVideoPlayer` Retry button: it called `_initializePlayer` while still holding the failed controller, never releasing it. Its cached entry stayed at usage 1 for good, so the manager could not replace it (the request always got a transient) and the old controller leaked. `_initializePlayer` now releases and unlistens a held controller first (a no-op from `initState` and the URL-change path, which hold none), so Retry gets a fresh cached controller. The automatic retries (`_initializePlayerWithFallback`) already release and create a fresh controller outside the manager; unchanged.
+- **Planned:** none new; known issues 5, 6, 8 and 15 in the map remain open
+- **Needs from the lead:** none
+- **Needs from other teams:** none
+- **Needs from the CTO:** none
+- **Files touched:** `lib/services/optimized_video_controller_manager.dart`, `lib/services/robust_video_player.dart`, `docs/engineering/teams/feed.md`, `docs/engineering/reports/feed.md`
+- **Verified:** `bash tool/team_verify.sh --team feed lib/services/optimized_video_controller_manager.dart lib/services/robust_video_player.dart docs/engineering/teams/feed.md`:
+  ```
+  ok    every file is feed's
+  ok    2 Dart file(s) parse
+  ok    invisible characters: 3/3 files add none
+  ok    strings: 0 uses checked against 1620 AppLocalizations members, 0 missing
+  ok    l10n: app_localizations.dart unchanged from HEAD
+  ok    394  total
+  PASS
+  ```
+- **Not verified:** not run. No analyze, build or device test: a real network failure, the Retry button, and a failed preload were not reproduced. Whether a failed web `<video>` ever reports a non-autoplay error that recovers by itself (which this now replaces) is not measured.

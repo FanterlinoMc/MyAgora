@@ -142,6 +142,18 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
   /// Initialize video player with robust error handling
   Future<void> _initializePlayer() async {
     try {
+      // The Retry button lands here still holding the failed controller.
+      // Release it first: kept, it was never released, so its cached entry
+      // stayed in use and the manager could not replace it. Released, the
+      // manager disposes the failed entry and hands out a fresh controller.
+      // A no-op from initState and after a URL change (both have none).
+      if (_controller != null) {
+        _controller!.removeListener(_onVideoPlayerUpdate);
+        OptimizedVideoControllerManager()
+            .releaseController(widget.videoUrl, _controller!);
+        _controller = null;
+      }
+
       setState(() {
         _isBuffering = true;
         _hasError = false;

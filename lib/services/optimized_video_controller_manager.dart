@@ -101,6 +101,22 @@ class OptimizedVideoControllerManager {
       _lastAccess.remove(videoUrl);
     }
 
+    // A cached controller that has failed (a network blip, a bad read) stays
+    // failed: handing it out again left the video broken for the session.
+    // Unused, it is disposed and dropped, so a fresh one is taken or created
+    // below. On screen, it is left to its player, and the checks below give
+    // this request an untracked copy, as for any on-screen controller.
+    // Checked once per call and never after creating, so a fresh controller
+    // that fails again is returned as-is and the player's error UI and Retry
+    // take over rather than a loop.
+    final failed = _activeControllers[videoUrl];
+    if (failed != null &&
+        failed.usageCount <= 0 &&
+        _hasPlaybackFailure(failed.controller)) {
+      AppLogger.debug('Dropping failed cached controller for: $videoUrl');
+      _disposeController(videoUrl);
+    }
+
     // Check if we have a preloaded controller. Taken, not removed: the
     // preloader's `removePreloadedController` disposes, and until 2026-09-17
     // this branch called it and then returned the disposed instance.
@@ -118,8 +134,20 @@ class OptimizedVideoControllerManager {
       // this instance is not used.
       _preloader.removePreloadedController(videoUrl);
     }
-    final preloadedController =
+    var preloadedController =
         reuseCached ? null : _preloader.takePreloadedController(videoUrl);
+    if (preloadedController != null &&
+        _hasPlaybackFailure(preloadedController)) {
+      // Already taken out of the preloader, so dispose it here; never hand
+      // out a preload that failed.
+      AppLogger.debug('Discarding failed preloaded controller for: $videoUrl');
+      try {
+        preloadedController.dispose();
+      } catch (e) {
+        AppLogger.debug('Error disposing failed preloaded controller: $e');
+      }
+      preloadedController = null;
+    }
     if (preloadedController != null) {
       AppLogger.debug('Using preloaded controller for: $videoUrl');
 
@@ -174,6 +202,15 @@ class OptimizedVideoControllerManager {
     _cleanupOldestController();
     return await _createNewController(videoUrl,
         autoPlay: autoPlay, looping: looping);
+  }
+
+  /// True when [controller] has a real playback error. A browser autoplay
+  /// rejection is excluded: video_player_web latches `NotAllowedError` on a
+  /// controller that is otherwise fine, and a fresh controller would be
+  /// refused the same way until a gesture.
+  bool _hasPlaybackFailure(VideoPlayerController controller) {
+    final value = controller.value;
+    return value.hasError && !isAutoplayBlockedError(value.errorDescription);
   }
 
   /// Create a transient video controller that won't be cached in _activeControllers
