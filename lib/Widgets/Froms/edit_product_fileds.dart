@@ -340,7 +340,26 @@ class _EditProductFieldsState extends ConsumerState<EditProductFields> {
           ),
         ),
       ),
-      error: (Object e, StackTrace s) => const SizedBox.shrink(),
+      // A failed read is not "no groups". These chips only filter the grid
+      // below (`_group`); nothing on this screen saves groups, and the
+      // editor's own chooser reads `selectedStoreStream`, so no Save needs
+      // blocking here.
+      error: (Object e, StackTrace s) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          MerchantNote(
+            text: l10n.errorLoadingCategories,
+            color: Theme.of(context).colorScheme.error,
+          ),
+          const SizedBox(height: kMerchantControlGap),
+          MerchantPanelAction(
+            label: l10n.retry,
+            icon: Icons.refresh_rounded,
+            onPressed: () => ref.invalidate(getStoreProductCategories),
+          ),
+        ],
+      ),
       data: (value) {
         final groups = value.docs.isEmpty
             ? <String>[]

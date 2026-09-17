@@ -96,8 +96,9 @@ class _ProductTypeState extends ConsumerState<ProductType> {
   Future<void> _loadExistingCategories() async {
     if (_loaded) return;
     final categoriesAsync = ref.read(getStoreProductCategories);
-    if (categoriesAsync.hasValue && categoriesAsync.value!.docs.isNotEmpty) {
-      final data = categoriesAsync.value!.docs.first.data();
+    final snapshot = categoriesAsync.valueOrNull;
+    if (snapshot != null && snapshot.docs.isNotEmpty) {
+      final data = snapshot.docs.first.data();
       setState(() {
         _loaded = true;
         _productTypeController0.text = data['productType0'] ?? '';
@@ -176,6 +177,13 @@ class _ProductTypeState extends ConsumerState<ProductType> {
       }
     });
 
+    // The stored groups could not be read and none were loaded: the fields
+    // below would be an empty form over groups the owner already named, and
+    // Save would overwrite all four with it. Say so, offer the read again, and
+    // `_onSave` refuses until it succeeds (the listener above then fills in).
+    final bool categoriesFailed =
+        !_loaded && ref.watch(getStoreProductCategories).hasError;
+
     String? errorFor(bool isValid) {
       if (!_submitted || isValid) return null;
       return l10n.productTypesTooShort;
@@ -197,6 +205,17 @@ class _ProductTypeState extends ConsumerState<ProductType> {
             note: l10n.productTypesSectionNote,
             showRule: false,
             children: <Widget>[
+              if (categoriesFailed) ...<Widget>[
+                MerchantNote(
+                  text: l10n.errorLoadingCategories,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+                MerchantPanelAction(
+                  label: l10n.retry,
+                  icon: Icons.refresh_rounded,
+                  onPressed: () => ref.invalidate(getStoreProductCategories),
+                ),
+              ],
               MerchantTextField(
                 controller: _productTypeController0,
                 focusNode: _focus0,
@@ -343,6 +362,13 @@ class _ProductTypeState extends ConsumerState<ProductType> {
   Future<void> _onSave(
       AppLocalizations l10n, ValidatorProvider validators) async {
     if (_isLoading) return;
+
+    // `createProductType` writes all four `productType*` columns from what is
+    // typed here. With the stored groups unread, that would replace them.
+    if (!_loaded && ref.read(getStoreProductCategories).hasError) {
+      _showFeedback(context, l10n.errorLoadingCategories, false);
+      return;
+    }
 
     if (!_submitted && mounted) setState(() => _submitted = true);
     _syncValidators();

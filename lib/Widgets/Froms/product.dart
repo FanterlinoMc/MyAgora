@@ -190,12 +190,15 @@ class _ProductState extends ConsumerState<AddProduct> {
         final authState = ref.watch(authStateStraem);
         final existingProducts = ref.watch(productRow);
         final validators = ref.watch(validatorProvider);
-        final user = authState.value;
+        // `valueOrNull`, not `value`: `value` rethrows on an `AsyncError`, which
+        // would throw here, above the `error:` branch below that draws it.
+        final user = authState.valueOrNull;
 
         // Sync product category with store category if empty. Unchanged.
         ref.listen(getStore(user?.uid ?? ''), (previous, next) {
-          if (next.hasValue && next.value!.isNotEmpty) {
-            final storeData = next.value!.first;
+          final nextStores = next.valueOrNull;
+          if (nextStores != null && nextStores.isNotEmpty) {
+            final storeData = nextStores.first;
             final storeCategory = storeData.categories;
             if (storeCategory.isNotEmpty &&
                 ref.read(productPro).productType.isEmpty) {
@@ -434,9 +437,23 @@ class _ProductState extends ConsumerState<AddProduct> {
         padding: EdgeInsets.symmetric(vertical: AgoraTokens.s14),
         child: LinearProgressIndicator(minHeight: AgoraTokens.bar4),
       ),
-      error: (Object e, StackTrace s) => MerchantNote(
-        text: e.toString(),
-        color: Theme.of(context).colorScheme.error,
+      // A failed read is not "no groups": say so, and offer the read again,
+      // rather than the raw exception text this branch used to print.
+      error: (Object e, StackTrace s) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          MerchantNote(
+            text: l10n.errorLoadingCategories,
+            color: Theme.of(context).colorScheme.error,
+          ),
+          const SizedBox(height: kMerchantControlGap),
+          MerchantPanelAction(
+            label: l10n.retry,
+            icon: Icons.refresh_rounded,
+            onPressed: () => ref.invalidate(getStoreProductCategories),
+          ),
+        ],
       ),
       data: (value) {
         final groups = <String>[];
@@ -518,7 +535,8 @@ class _ProductState extends ConsumerState<AddProduct> {
   /// can change it.
   Widget _buildFulfilmentNote(AppLocalizations l10n) {
     final user = ref.watch(authStateStraem).value;
-    final stores = ref.watch(getStore(user?.uid ?? '')).value;
+    // `valueOrNull`: a failed store read draws no readout instead of throwing.
+    final stores = ref.watch(getStore(user?.uid ?? '')).valueOrNull;
     final storeData =
         (stores != null && stores.isNotEmpty) ? stores.first : null;
     if (storeData == null) return const SizedBox.shrink();
@@ -710,7 +728,7 @@ class _ProductState extends ConsumerState<AddProduct> {
     if (_isLoading) return;
 
     final user = ref.read(authStateStraem).value;
-    final snap = ref.read(getStore(user?.uid ?? '')).value;
+    final snap = ref.read(getStore(user?.uid ?? '')).valueOrNull;
     final storeData = (snap != null && snap.isNotEmpty) ? snap.first : null;
     final storeCategory = storeData?.categories ?? '';
 
@@ -755,7 +773,15 @@ class _ProductState extends ConsumerState<AddProduct> {
     final user = ref.read(authStateStraem).value;
     if (user == null) throw Exception('User not authenticated');
 
-    final stores = ref.read(getStore(user.uid)).value;
+    final storeState = ref.read(getStore(user.uid));
+    // A failed read is not "no store": don't tell the owner to set one up, and
+    // stop before any photo is uploaded. The invalidate lets the next Save read
+    // the store again. `_onSave` strips `Exception: ` and shows the text.
+    if (storeState.hasError && !storeState.hasValue) {
+      ref.invalidate(getStore(user.uid));
+      throw Exception(_callbackL10n.somethingWentWrong);
+    }
+    final stores = storeState.valueOrNull;
     if (stores == null || stores.isEmpty) {
       throw Exception('Store not found. Please complete business setup first.');
     }

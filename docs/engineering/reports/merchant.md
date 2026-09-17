@@ -404,3 +404,65 @@ Append-only. Newest entry at the bottom.
   - `flutter analyze` has not run. The two new `const Uuid().v4()` uses and the `StateError` are unchecked for types.
   - No signed-in upload was made, before or after the migration.
   - A product whose `store_id` points to a store the editor does not own would now fail at the upload step instead of at the row update. Either way it is refused; this was reasoned, not tested.
+
+## 2026-09-17 — Product forms show a failed store or groups read (platform diffs B, D, E)
+- **Built:** none (error handling only).
+- **Fixed:**
+  - **B, `lib/Widgets/Froms/product.dart`.** In Riverpod 2.6.1, `AsyncValue.value` rethrows on an `AsyncError` with no value (`common.dart:493`). Once platform makes `getStore` rethrow, that would put a red screen in `_buildFulfilmentNote` and throw in `_onSave`.
+    - `_buildFulfilmentNote` and `_onSave` now read `valueOrNull`.
+    - The `getStore` listener in `build` reads `valueOrNull`. Its old `hasValue`-guarded `value!` could not throw, but it no longer matches the grep either.
+    - `_handleSubmit` refuses when `hasError && !hasValue`. It throws `Exception(somethingWentWrong)`, which `_onSave` shows with `Exception: ` stripped. It does this before any photo upload, and it invalidates `getStore(uid)` so the next Save reads the store again. A failed read no longer shows the English "Store not found. Please complete business setup first." `unableToLoadStore` does not exist, so `somethingWentWrong` is used.
+    - **Also:** `final user = authState.value` sat *above* `authState.when(...)`, so an auth error threw before the `error:` branch could draw. It is now `valueOrNull`.
+    - **Also:** `_buildGroupChooser`'s `error:` branch printed `e.toString()` (raw exception text). It now shows `errorLoadingCategories` and a Retry that invalidates `getStoreProductCategories`, the same as D and E.
+  - **D, `lib/Widgets/Froms/edit_product_fileds.dart` `_buildGroupChips`.** The `error:` branch was `SizedBox.shrink()`, so the chips just vanished. It now shows a `MerchantNote(errorLoadingCategories, error colour)` and a `MerchantPanelAction` Retry that invalidates `getStoreProductCategories`.
+    - **Blocking Save: not done, and not needed in this file.** These chips only set `_group`, the manager grid's filter. Nothing on this screen writes store groups.
+    - The editor's own group chooser (`_ProductEditor._buildGroupChooser`) reads `selectedStoreStream`, not `getStoreProductCategories`. Platform keeps that provider's catch.
+    - `_handleSave` writes `category: _selectedGroup ?? widget.product.category`. With the chooser unread, `_selectedGroup` stays null and the product keeps its category. It cannot write an empty set.
+    - A guard keyed on `getStoreProductCategories` would refuse valid product edits because of an unrelated failure. The overwrite risk is real only in `product_type.dart`, and E guards it.
+  - **E, `lib/Widgets/Froms/product_type.dart`.** `createProductType` (product_provider.dart) writes all four `productType0..3` columns from the typed values. So when the read failed, the empty form's Save would overwrite the owner's named groups.
+    - `build` now computes `categoriesFailed = !_loaded && ref.watch(getStoreProductCategories).hasError`. When it is true, a note and a Retry appear at the top of the groups section.
+    - `_onSave` refuses in that state with `errorLoadingCategories`, before validation.
+    - After a successful Retry, the existing `ref.listen` fills in the fields and sets `_loaded`.
+    - `_loadExistingCategories` reads `valueOrNull`.
+    - A store with no saved groups still loads with `hasError` false, so it does not trip the guard.
+  - **Skipped C and F, as briefed.** They are dead, proven by resolving imports by path:
+    - `profile_radio.dart` and `profile_feed.dart` are imported only by `ui/pages/profile/profile_page.dart`.
+    - `profile_page.dart` is imported only by `ui/WebUI/web_Profile.dart`.
+    - `web_Profile.dart` has no importers, and `WebProfile(` is never constructed.
+    - `/Profile` in router.dart redirects to `/`.
+- **Planned:** Delete the `/Profile` chain when storefront retires it (feature 18): `profile_page.dart`, `profile_radio.dart`, `profile_feed.dart`, `profile/post.dart`, and `WebUI/web_Profile.dart` (not in our lane). I am not deleting it here because the brief said to skip those files. Also, `_ProductEditor._buildGroupChooser`'s `error:` branch in `edit_product_fileds.dart` still prints `e.toString()`. It is unreachable while `selectedStoreStream` keeps its catch. Give it the same note and Retry if platform ever makes that provider rethrow.
+- **Needs from the lead:**
+  - **Tell platform:** the merchant screens are ready for `getStore` and `getStoreProductCategories` to rethrow.
+  - **Brief correction for D:** no Save on `/EditProduct` reads `getStoreProductCategories`, so there was nothing to block (see Fixed).
+  - **Strings:** none. This reuses `somethingWentWrong`, `retry` and `errorLoadingCategories`, all in both maps.
+  - | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | none | | | | |
+- **Needs from other teams:**
+  - **platform** -> `lib/helpers/streams_providers.dart` -> make `getStore` and `getStoreProductCategories` rethrow. Merchant readers are ready.
+  - Other readers of `getStore`, not merchant's:
+    - `router.dart` `_AddProductRouteGate`: lead's diff A.
+    - `profile_radio.dart`: dead.
+  - **Still-live `getUserPost` readers:** none. Every reader is dead:
+    - `ui/pages/profile/profile_feed.dart` (dead chain above)
+    - `ui/pages/profile/post.dart` (dead, marked)
+    - Its only other reference is `providers/shoppingfeed_pro.dart` (feed), which invalidates it and does not read it.
+    - So after `/Profile` goes, `getUserPost` has no watchers and platform can delete it.
+- **Needs from the CTO:** none.
+- **Files touched:** `lib/Widgets/Froms/product.dart`, `lib/Widgets/Froms/edit_product_fileds.dart`, `lib/Widgets/Froms/product_type.dart`, `docs/engineering/teams/merchant.md` (Providers rows for `getStore` and `getStoreProductCategories`; stamp not moved, no commit yet), `docs/engineering/reports/merchant.md`. Deleted: none.
+- **Verified:**
+  - `bash tool/team_verify.sh --team merchant lib/Widgets/Froms/product.dart lib/Widgets/Froms/edit_product_fileds.dart lib/Widgets/Froms/product_type.dart`:
+    - `ok    every file is merchant's`
+    - `ok    3 Dart file(s) parse`
+    - `ok    invisible characters: 3/3 files add none`
+    - `ok    strings: 144 uses checked against 1605 AppLocalizations members, 0 missing`
+    - `WARN  l10n: keys en 1625 -> 1625, ar 1669 -> 1669; Arabic characters 32020 -> 32015 (-5); parity en-only 11 -> 11, ar-only 55 -> 55.` This comes from the lead's uncommitted `app_localizations.dart` edit already in the tree. This task did not touch that file.
+    - `ok    469  total` (owners)
+    - `PASS`
+  - **Grep:** across all 32 merchant-owned `.dart` files (`check_team_ownership.sh merchant`), the lines naming `getStore(` or `getStoreProductCategories` are `watch`/`read`/`listen`/`invalidate`, `.when`, `.valueOrNull` or `.hasError`. None calls `.value`. The only other line is dead `profile_radio.dart`, which uses `maybeWhen` and has no `.value` on the store. Assign-then-read was closed by a `\.value\b` grep of the three edited files, where the only hits are `authStateStraem`, and by a grep for `AsyncValue<List<StoreModel>>` / `AsyncValue<QuerySnapshot` parameters across the 32 files, which found none.
+  - **Constructors checked by hand:** `MerchantNote({key, required text, color})` and `MerchantPanelAction({key, required label, required onPressed, icon, isPrimary})` in `merchant_form_parts.dart`.
+- **Not verified:**
+  - `flutter analyze` has not run.
+  - Nothing was checked visually: the note plus Retry layout in the groups section, and on the manager's chip row.
+  - Nothing was tested against a failing provider, since the providers still swallow errors until platform flips them.
+  - Three `authStateStraem` `.value` reads remain in `product.dart` (`_buildFulfilmentNote`, `_onSave`, `_handleSubmit`). They are reachable only after the auth `data:` branch has drawn the form, so they cannot see an `AsyncError` there. Left as is.
