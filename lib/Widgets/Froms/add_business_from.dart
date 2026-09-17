@@ -3324,7 +3324,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           : null,
       footer: steps
           ? _buildOnboardingStepFooter(fromShopperAccount)
-          : _buildOnboardingFooter(),
+          : _buildOnboardingFooter(fromShopperAccount),
       // The frame caps the form column itself above the breakpoint; below it
       // 2i's treatment is full-width at 22 pad, which at 899 would hand this
       // 855 and draw a single-line input across all of it. The cap is correct
@@ -3385,6 +3385,12 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           const SizedBox(height: 6),
           _buildSwitchBackLink(),
         ],
+        // A shopper resuming "Open a store" can leave from any step and stay
+        // a shopper (fix pass D). Their step-0 Back is the switch-back dialog.
+        if (!_isProcessing && fromShopperAccount) ...<Widget>[
+          const SizedBox(height: 6),
+          _buildFinishLaterLink(),
+        ],
         if (!_isProcessing && last) ...<Widget>[
           const SizedBox(height: _controlGap),
           _buildSetupFootnote(),
@@ -3403,7 +3409,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   /// here for the same reason: the frame's 460 column has no room beside it
   /// for a side index (a 180 index would leave the fields 256 at 1024), and
   /// this is the one place the frame pins.
-  Widget _buildOnboardingFooter() {
+  Widget _buildOnboardingFooter(bool fromShopperAccount) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3454,7 +3460,19 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
           const SizedBox(height: _controlGap),
           _buildSetupFootnote(),
           const SizedBox(height: 2),
-          _buildSwitchBackLink(),
+          if (fromShopperAccount)
+            // Wrap, not Row: two links with the Arabic labels can outgrow the
+            // 460 column, and a Wrap follows the reading direction.
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                _buildSwitchBackLink(centered: false),
+                _buildFinishLaterLink(centered: false),
+              ],
+            )
+          else
+            _buildSwitchBackLink(),
         ],
       ],
     );
@@ -3471,30 +3489,76 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   }
 
   /// "Not a business owner?": the switch-back dialog.
-  Widget _buildSwitchBackLink() {
-    return Align(
-      alignment: Alignment.center,
-      child: TextButton(
-        onPressed: () => _handleSwitchRole(context),
-        style: TextButton.styleFrom(
-          foregroundColor: AgoraTokens.inkMuted,
-          minimumSize: const Size(0, AgoraTokens.minTarget),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AgoraTokens.s10,
-          ),
+  ///
+  /// [centered] false returns the bare button, for a [Wrap] that places it
+  /// (an [Align] there would take the whole line).
+  Widget _buildSwitchBackLink({bool centered = true}) {
+    final Widget link = TextButton(
+      onPressed: () => _handleSwitchRole(context),
+      style: _footerLinkStyle,
+      child: Text(
+        ref.l((l) => l.notBusinessOwner),
+        maxLines: 2,
+        textAlign: TextAlign.center,
+        style: ref.localizedStyle(AgoraTokens.label12).copyWith(
+              color: AgoraTokens.inkMuted,
+              decoration: TextDecoration.underline,
+              decorationColor: AgoraTokens.hairlineStrong,
+            ),
+      ),
+    );
+    return centered ? Align(alignment: Alignment.center, child: link) : link;
+  }
+
+  /// The quiet footer links' button style ("Not a business owner?",
+  /// "Finish later").
+  ButtonStyle get _footerLinkStyle => TextButton.styleFrom(
+        foregroundColor: AgoraTokens.inkMuted,
+        minimumSize: const Size(0, AgoraTokens.minTarget),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AgoraTokens.s10,
         ),
-        child: Text(
-          ref.l((l) => l.notBusinessOwner),
-          maxLines: 2,
-          textAlign: TextAlign.center,
-          style: ref.localizedStyle(AgoraTokens.label12).copyWith(
-                color: AgoraTokens.inkMuted,
+      );
+
+  /// "Finish later": a shopper part-way through "Open a store" (feature 15)
+  /// goes back to the app as they are. No role write and no dialog: the
+  /// account stays a shopper and their account shows "Continue store setup"
+  /// (the router lets `completedCustomer` stay on `/`). Nothing typed is kept
+  /// (the form writes only on Create), so the note says so beside the
+  /// action. Never shown on first-run owner onboarding, which has no shopper
+  /// app to return to. Not `_navigateAfterSuccessfulSetup`: that is the
+  /// success path and calls `onComplete`.
+  ///
+  /// [centered] as in [_buildSwitchBackLink].
+  Widget _buildFinishLaterLink({bool centered = true}) {
+    final TextStyle base = ref
+        .localizedStyle(AgoraTokens.label12)
+        .copyWith(color: AgoraTokens.inkMuted);
+    final Widget link = TextButton(
+      onPressed: _isProcessing ? null : () => context.go('/'),
+      style: _footerLinkStyle,
+      child: Text.rich(
+        TextSpan(
+          children: <InlineSpan>[
+            TextSpan(
+              text: ref.l((l) => l.storeSetupFinishLater),
+              style: base.copyWith(
                 decoration: TextDecoration.underline,
                 decorationColor: AgoraTokens.hairlineStrong,
               ),
+            ),
+            TextSpan(text: ' · ', style: base),
+            TextSpan(
+              text: ref.l((l) => l.storeSetupFinishLaterNote),
+              style: base,
+            ),
+          ],
         ),
+        maxLines: 2,
+        textAlign: TextAlign.center,
       ),
     );
+    return centered ? Align(alignment: Alignment.center, child: link) : link;
   }
 
   Widget _buildOnboardingProgress() {

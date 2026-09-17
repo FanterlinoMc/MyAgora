@@ -523,3 +523,41 @@ Append-only. Newest entry at the bottom.
   - The button and dialog have not been checked visually in either palette or width; the three strings are not yet in `app_localizations.dart`, so the field's `errorText` and the button's own label render as `''` until the lead adds them (silent-blank behaviour, not a crash, per `CLAUDE.md`'s l10n section).
   - **What `DateFormat.E` actually prints, in either language, is unverified.** The standalone assertions pass `enShort`/`arShort` as literal lists — correct for testing a pure function that only ever receives day names, but nothing in this session called `DateFormat.E('en')`/`('ar')` itself. The brief's own example ("Sat–Thu") assumes intl's English abbreviation; only the running app closes that link.
   - **The field is single-line.** `_storeTextField`/`_buildHoursField` still default to `maxLines: 1`, unchanged by this task, so a long summary (Arabic, with two or more overnight groups, can run past what one line shows) scrolls horizontally inside the field rather than wrapping. Not a length-cap problem (see Built: nothing currently limits the value written) — a display one, and out of scope here since changing `maxLines` would also rewrap typed input, which the brief did not ask for.
+
+## 2026-09-17 — Fix pass D: "Finish later" on store setup for a shopper resuming "Open a store"
+- **Built:**
+  - A quiet **"Finish later · Nothing you've typed here is saved."** link in the store setup form's onboarding composition (`lib/Widgets/Froms/add_business_from.dart`), shown only when `fromShopperAccount` (`profile.hasCustomerProfile`, already computed in `_buildOnboarding`). It does `context.go('/')`: no role write, no dialog, not `_navigateAfterSuccessfulSetup`/`onComplete` (that is the success path). The account stays a shopper with "Continue store setup". The router's `completedCustomer` case (hunk 3, already at router.dart:710) redirects only from `/onboarding/*` and `/Dashboard`, so `/` holds.
+  - New `_buildFinishLaterLink({centered})`: the action (underlined) and the note (plain) in one `Text.rich`, `maxLines: 2`, centred, so the "not saved" context sits in the action itself and the pinned footer grows by one line at most. Disabled while `_isProcessing` and hidden then.
+  - **Phone (three steps):** "Not a business owner?" is not shown to a shopper there (step-0 Back is their switch-back dialog), so there is nothing to sit next to. "Finish later" sits in that slot under Back/Next on **all three steps** (a shopper on step 2 or 3 wants out too), above the step-3 footnote. Step-0 Back is unchanged.
+  - **Desktop (one page):** after the footnote, a shopper gets a centred `Wrap` of "Not a business owner?" and "Finish later" (Wrap, not Row: it follows the reading direction and falls to two lines with the Arabic labels at the 460 column). A first-run owner gets the link alone, as before.
+  - `_buildSwitchBackLink` gained `{bool centered = true}` (an `Align` inside the Wrap would take the whole line), and the two links share a new `_footerLinkStyle` getter, the old link's `TextButton.styleFrom` verbatim. `_buildOnboardingFooter` now takes `fromShopperAccount`.
+  - Not wired into the dashboard composition (`_buildDashboardForm`): `/AddBusiness` and `/EditStoreProfilePage` sit inside the owner shell and have no role affordance.
+- **Fixed:** none (accounts' fix pass C follow-up, a new affordance).
+- **Planned:**
+  - The gate does not see strings used as `ref.l((l) => l.x)` (see Verified). Worth a `platform`/lead fix in `tool/team_verify.sh`, since this form uses that form for most of its strings.
+- **Needs from the lead:**
+  - **Strings (2):**
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `storeSetupFinishLater` | get | Finish later | أكمل لاحقًا | add_business_from.dart `_buildFinishLaterLink` |
+    | `storeSetupFinishLaterNote` | get | Nothing you've typed here is saved. | لا يُحفظ ما كتبته هنا. | add_business_from.dart `_buildFinishLaterLink` (after the label, in the same line) |
+
+  - OWNERS: none (no file added or removed).
+- **Needs from other teams:**
+  - platform (or lead) -> `tool/team_verify.sh`: the missing-getter check reports `0 missing` for this file although both getters above are absent, so it does not match `ref.l((l) => l.<getter>)` uses.
+- **Needs from the CTO:** none.
+- **Files touched:**
+  - `lib/Widgets/Froms/add_business_from.dart`
+  - `docs/engineering/teams/merchant.md`
+  - `docs/engineering/reports/merchant.md`
+- **Verified:** `bash tool/team_verify.sh --team merchant lib/Widgets/Froms/add_business_from.dart`:
+  - `ok    every file is merchant's`
+  - `ok    1 Dart file(s) parse`
+  - `ok    invisible characters: 1/1 files add none`
+  - `ok    strings: 134 uses checked against 1620 AppLocalizations members, 0 missing` (**a false ok**: grep shows neither `storeSetupFinishLater` nor `storeSetupFinishLaterNote` in `app_localizations.dart`; the check misses the `ref.l((l) => l.x)` form)
+  - `ok    l10n: app_localizations.dart unchanged from HEAD`
+  - `ok    394  total`
+  - `PASS`
+  - The gate excludes first-run owners: accounts (fix pass C, Verified) established that `hasCustomerProfile` cannot be true for a first-run owner, because only shopper setup writes `customers` and `handle_new_user` writes only `users`. Router hunk 3 (`storeSetupPendingProvider` at router.dart:710) has landed, so a shopper can reach the form.
+- **Not verified:** rendering, in both languages, of the phone footer at 320 px and the desktop Wrap at 460 px, including where the Arabic label and note break across the two lines. Until the lead adds the strings, the link renders as a bare " · ". Not checked either: type errors (no analyze) and the `go('/')` path at runtime.
