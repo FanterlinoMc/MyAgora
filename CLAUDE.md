@@ -34,8 +34,10 @@ checklist). `AgoraTokens` wins where the two disagree.
 **Product scope for other departments:** `docs/PRODUCT_SCOPE.md` — what the app
 does today, what is deliberately not built, and what may be claimed publicly.
 
-**Deploy state:** the live build is from `185dd6f9` (2026-09-17, pushed to
-`origin/building`): Wave A (the Agora brand, sign-in copy, the Arabic glossary,
+**Deploy state:** the live build is from `7c71cdc8` (2026-09-17, pushed to
+`origin/building`): Wave B (whole-pound fee, delivery needs a location, Open now
+in Search, till status via `pos_set_order_status`, Top ranked paging, Hotels &
+Travel; its migrations 20260918_* are not applied), on top of `185dd6f9`: Wave A (the Agora brand, sign-in copy, the Arabic glossary,
 owners' /Profile to their Business tab, Cancelled filter, fill from weekly hours,
 the Arabic lexicon, dead-code removal), on top of `db64da33`: the fix pass (STATUS §3 — closed-store Buy now,
 status ladder, searches and shared providers surfacing failures, inactive

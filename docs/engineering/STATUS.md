@@ -3,7 +3,12 @@
 > One page, rewritten by the team lead after every batch. The detail behind
 > every line is in `reports/<team>.md`.
 >
-> **As of 2026-09-17** · **live: `185dd6f9`** (Wave A: the app is called
+> **As of 2026-09-17** · **live: `7c71cdc8`** (Wave B: whole-pound delivery
+> fee, a location required for delivery, a typed street re-locates, Open now in
+> Search (hidden until migration 17), till status through the server (with a
+> fallback until 19), Top ranked feed paging, "Hotels & Travel"; live
+> `main.dart.js` 6,848,694 bytes, SHA-256 matches on both domains. **Migrations
+> 16–18 may now be applied; 19 last.** Previous release `185dd6f9`, Wave A: the app is called
 > Agora, approved sign-in copy, the Arabic glossary, owners' /Profile opens
 > their Business tab, a separate Cancelled filter, "Fill from weekly hours",
 > the rebuilt Arabic review-wording lexicon (weight still 0), 76 dead files and
