@@ -466,3 +466,60 @@ Append-only. Newest entry at the bottom.
   - Nothing was checked visually: the note plus Retry layout in the groups section, and on the manager's chip row.
   - Nothing was tested against a failing provider, since the providers still swallow errors until platform flips them.
   - Three `authStateStraem` `.value` reads remain in `product.dart` (`_buildFulfilmentNote`, `_onSave`, `_handleSubmit`). They are reachable only after the auth `data:` branch has drawn the form, so they cannot see an `AsyncError` there. Left as is.
+
+## 2026-09-17 — "Fill from weekly hours" (approved 2026-09-17, proposed 2026-09-16, STATUS §1.7)
+- **Built:** a "Fill from weekly hours" action for the store form's free-text hours field, in `lib/Widgets/Froms/add_business_from.dart`, both compositions (steps and one-page):
+  - **Placement.** In `_buildHoursField`, right under the text field, only when `_canFillHoursFromWeekly` is true: weekly hours are on, `_openingHoursValue!.validate()` is null, and the value is not `closedAllWeek`. A week with nothing open is valid to the server but never a thing to summarise into text every shopper reads (same reasoning as `_openingHoursBlocker`'s own "none open" case). Drawn with a new shared `_hoursAction(onboarding, label, icon, onPressed, {isDanger})`, factored out of `_buildWeeklyHoursEditor`'s local `action` closure (which now calls it), so the button matches the weekly editor's own "Set weekly hours"/"Remove weekly hours" actions in either palette.
+  - **The summary.** A new top-level, pure function `buildOpeningHoursSummary({days, dayNames, closedLabel, untilNextDay})`, placed above `enum _LocationUiState` at the top of the file: no Flutter, no `intl`, and no `AppLocalizations` — only `Models/opening_hours.dart` (`OpeningDay`, `OpeningRange`, `formatOpeningMinute`). It groups consecutive days (week order, Saturday first — `OpeningDay.values`'s own order) whose ranges are exactly equal into "Start–End times"; a lone day is just its name. A closed day prints `closedLabel`. Two or more ranges in a day join with ", ". Times are Western digits, 24h, via `formatOpeningMinute`, so an all-day range reads "00:00–24:00" with no special "24 hours" wording needed. An overnight range's close goes through the `untilNextDay(time)` callback instead of a second time after a dash, so the sentence reuses the exact words the weekly editor already shows under that range (`storeHoursUntilNextDay`), not a new phrase.
+  - **The caller**, `_fillHoursFromWeekly` (new): reads `_openingHoursValue`, builds `dayNames` from a new `_openingDayShortName(day, locale)` (`DateFormat.E`, the current form language via `ref.read(currentLanguageProvider)`) — sibling to the existing `_openingDayName` (`DateFormat.EEEE`, the day rows' full names), both now built from a shared `_openingDayReference(day)` (the fixed-date-advance logic, unchanged, only lifted out so it's not duplicated). If the field already holds text, confirms first with an `AlertDialog` in the same shape as `_handleSwitchRole`'s (title, body, `TextButton`/`ElevatedButton`), reusing `l10n.cancel`/`l10n.confirm` rather than new button labels. On confirmation (or if the field was empty), writes `_hoursController.text` inside `setState`, then calls `changeWorkingHours` and `validateWorkingHours` — the same two calls `_buildHoursField`'s own `onChanged` makes — so the result is validated exactly as if the owner had typed it. No cap was added: `_hoursController` has no `LengthLimitingTextInputFormatter` or `maxLength` today (only the description field does, at 300), and `ValidatorProvider.validateWorkingHours` has a minimum, not a maximum, so nothing currently limits the field to enforce.
+  - This never runs on its own: `_canFillHoursFromWeekly` only gates whether the button *shows*; the write happens only inside `_fillHoursFromWeekly`, which only a press calls.
+- **Fixed:** none.
+- **Planned:** none beyond this feature. If the CTO later wants the summary's grouping rule (e.g. a different separator, or wrapping across the Fri→Sat week boundary) to change, `buildOpeningHoursSummary` is the one place.
+- **Needs from the lead:**
+  - **Strings** (three new getters; no edits made to `app_localizations.dart` by this team):
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | storeHoursFillFromWeekly | get | Fill from weekly hours | تعبئة من مواعيد الأسبوع | add_business_from.dart `_buildHoursField` (the action's label) |
+    | storeHoursFillOverwriteTitle | get | Replace the hours text? | استبدال نص المواعيد؟ | add_business_from.dart `_fillHoursFromWeekly` (confirm dialog title) |
+    | storeHoursFillOverwriteBody | get | This replaces the text above with a summary of your weekly hours. | سيستبدل هذا النص أعلاه بملخص لمواعيد الأسبوع. | add_business_from.dart `_fillHoursFromWeekly` (confirm dialog body) |
+  - No other shared file touched.
+- **Needs from other teams:** none. `pos`'s use of `merchant_form_parts.dart` (`MerchantPanelAction`) and `feed`'s (`merchant_form_parts.dart`, `productPro`) are unaffected — nothing in that file changed.
+- **Needs from the CTO:** none; this entry is the requested report on the already-approved proposal.
+- **Files touched:** `lib/Widgets/Froms/add_business_from.dart`, `docs/engineering/teams/merchant.md` (Weekly hours (feature 11) bullets, and the "Opening hours" line under "Where to start for common changes"; stamp not moved, no commit yet), `docs/engineering/reports/merchant.md`. Deleted: none.
+- **Verified:**
+  - `bash tool/team_verify.sh --team merchant lib/Widgets/Froms/add_business_from.dart`:
+    ```
+    == 1 file(s) for merchant
+    == lane
+      ok    every file is merchant's
+    == parse
+      ok    1 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 1/1 files add none
+      FAIL  missing string getter `storeHoursFillFromWeekly`, used at lib/Widgets/Froms/add_business_from.dart:953
+      FAIL  missing string getter `storeHoursFillOverwriteBody`, used at lib/Widgets/Froms/add_business_from.dart:996
+      FAIL  missing string getter `storeHoursFillOverwriteTitle`, used at lib/Widgets/Froms/add_business_from.dart:995
+      ok    strings: 134 uses checked against 1605 AppLocalizations members, 3 missing
+      ok    l10n: keys en 1625 -> 1625, ar 1669 -> 1669; Arabic characters 32015 -> 32138 (+123); parity en-only 11 -> 11, ar-only 55 -> 55
+    == owners
+      ok    395  total
+    FAIL
+    ```
+    The three FAILs are exactly the three requested strings above, and no others. The Arabic-character delta (`+123`, run to run as other teams' own batches land in the shared tree) is `app_localizations.dart` already uncommitted and dirty from other teams' in-progress work (its key counts, en 1625/ar 1669, did not move across either run) — this task made zero edits to that file; noted per the lead's instruction rather than chased.
+  - **The summary builder, standalone.** `buildOpeningHoursSummary` copied verbatim into a temp script beside a copy of `Models/opening_hours.dart` (which has no imports of its own) and run with `dart run` (`flutter test` cannot load tests in this checkout). Seven assertions, all passing:
+    ```
+    PASS  grouped days + closed day (en) -> Sat–Thu 09:00–23:00 · Fri Closed
+    PASS  grouped days + closed day (ar) -> السبت–الخميس 09:00–23:00 · الجمعة مغلق
+    PASS  overnight (en) -> Sat–Thu Closed · Fri 20:00 until 02:00 the next day
+    PASS  overnight (ar) -> السبت–الخميس مغلق · الجمعة 20:00 حتى 02:00 من اليوم التالي
+    PASS  24 hours, every day (en) -> Sat–Fri 00:00–24:00
+    PASS  several ranges in a day (en) -> Sat 09:00–13:00, 17:00–23:00 · Sun–Fri Closed
+    PASS  a closed day breaks the group (en) -> Sat–Sun 09:00–23:00 · Mon Closed · Tue–Fri 09:00–23:00
+    ALL PASS
+    ```
+    Covers: grouped days (case 1), a closed day (cases 1, 5), overnight (case 2), 24 hours (case 3), several ranges in a day (case 4), and both English and Arabic weekday-name lists passed in (cases 1/1b, 2/2b) — all as the brief asked. Case 5 additionally checks that a closed day in the middle of an otherwise-identical week breaks the grouping into three, not one.
+  - **Read, not run:** `flutter analyze`, `flutter build`, `flutter test`, `git` writes, SQL — none run, per the team's rules.
+- **Not verified:**
+  - The button and dialog have not been checked visually in either palette or width; the three strings are not yet in `app_localizations.dart`, so the field's `errorText` and the button's own label render as `''` until the lead adds them (silent-blank behaviour, not a crash, per `CLAUDE.md`'s l10n section).
+  - **What `DateFormat.E` actually prints, in either language, is unverified.** The standalone assertions pass `enShort`/`arShort` as literal lists — correct for testing a pure function that only ever receives day names, but nothing in this session called `DateFormat.E('en')`/`('ar')` itself. The brief's own example ("Sat–Thu") assumes intl's English abbreviation; only the running app closes that link.
+  - **The field is single-line.** `_storeTextField`/`_buildHoursField` still default to `maxLines: 1`, unchanged by this task, so a long summary (Arabic, with two or more overnight groups, can run past what one line shows) scrolls horizontally inside the field rather than wrapping. Not a length-cap problem (see Built: nothing currently limits the value written) — a display one, and out of scope here since changing `maxLines` would also rewrap typed input, which the brief did not ask for.

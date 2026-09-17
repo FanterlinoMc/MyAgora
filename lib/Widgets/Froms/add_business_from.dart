@@ -36,7 +36,11 @@
 //     understands the hours it is given. The weekly hours editor under it
 //     (feature 11) is the structured value, `stores.opening_hours`, which is
 //     what "open now" is computed from. It is optional, the text stays
-//     required, and neither is generated from the other (`_buildHoursField`).
+//     required, and neither is generated from the other on its own
+//     (`_buildHoursField`) — the one exception is the owner pressing "Fill
+//     from weekly hours" (approved 2026-09-17, proposed 2026-09-16, STATUS
+//     §1.7), which writes the text once, on request
+//     (`_fillHoursFromWeekly`).
 //   · The photo is the store's cover on its own page and its frontage on the
 //     board. It is required because `_handleProcess` refuses without it, not
 //     because a form ought to have an upload in it.
@@ -121,6 +125,68 @@ import '../../systems/providers.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/auth_user_state.dart';
 import '../../ui/pages/explore/category_theme.dart';
+
+/// A compact, one-line summary of a week's structured hours, in the language
+/// [dayNames], [closedLabel] and [untilNextDay] are already in. "Fill from
+/// weekly hours" (approved 2026-09-17, proposed 2026-09-16, STATUS §1.7) is
+/// the only caller:
+/// pressing it writes this into the free-text `working_hours` field, which
+/// stays independent and is never generated on its own (`_buildHoursField`'s
+/// doc comment says why).
+///
+/// Consecutive days (week order, Saturday first — [OpeningDay.values]'s own
+/// order) whose ranges are exactly equal join as one group, "Start–End
+/// times"; a day on its own is just its name. A closed day prints
+/// [closedLabel] where the times would go. Two or more ranges in one day join
+/// with ", ". Times are Western digits, 24h, through [formatOpeningMinute]
+/// (so an all-day range reads "00:00–24:00": the "24 hours" case needs no
+/// wording of its own). An overnight range's close goes through
+/// [untilNextDay] instead of a second time after a dash, so the sentence
+/// carries the same words the weekly editor shows under that range
+/// (`storeHoursUntilNextDay`) rather than a new one.
+///
+/// Pure Dart: no Flutter, no `intl`. [dayNames] is exactly seven strings,
+/// aligned to [OpeningDay.values] — the caller reads them from
+/// `DateFormat.E`/`EEEE` in the form's own language, as the weekly editor's
+/// day rows already do (`_openingDayName`/`_openingDayShortName`). Verified
+/// standalone: copied beside `Models/opening_hours.dart` into a temp
+/// `dart run` script (merchant report, 2026-09-17).
+String buildOpeningHoursSummary({
+  required Map<OpeningDay, List<OpeningRange>> days,
+  required List<String> dayNames,
+  required String closedLabel,
+  required String Function(String time) untilNextDay,
+}) {
+  assert(dayNames.length == OpeningDay.values.length);
+
+  String rangeText(OpeningRange range) {
+    final open = formatOpeningMinute(range.open);
+    if (range.overnight) {
+      return '$open ${untilNextDay(formatOpeningMinute(range.close))}';
+    }
+    return '$open–${formatOpeningMinute(range.close)}';
+  }
+
+  String valueText(OpeningDay day) {
+    final ranges = days[day] ?? const <OpeningRange>[];
+    return ranges.isEmpty ? closedLabel : ranges.map(rangeText).join(', ');
+  }
+
+  final values = <String>[for (final day in OpeningDay.values) valueText(day)];
+
+  final groups = <String>[];
+  var start = 0;
+  for (var i = 1; i <= values.length; i++) {
+    if (i == values.length || values[i] != values[start]) {
+      final label = i - 1 == start
+          ? dayNames[start]
+          : '${dayNames[start]}–${dayNames[i - 1]}';
+      groups.add('$label ${values[start]}');
+      start = i;
+    }
+  }
+  return groups.join(' · ');
+}
 
 enum _LocationUiState {
   idle,
@@ -819,12 +885,16 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   /// is optional.
   ///
   /// The two are kept independent, and the text is never generated from the
-  /// weekly hours:
+  /// weekly hours on its own — the one exception is the owner pressing "Fill
+  /// from weekly hours" below (approved 2026-09-17, proposed 2026-09-16,
+  /// STATUS §1.7; `_fillHoursFromWeekly`), which writes it once, on request:
   ///   · `working_hours` is shown verbatim to every shopper, in whichever
   ///     language they read. Generated text would be in the owner's language
   ///     only, while storefront renders `opening_hours` in each reader's own.
   ///   · The text carries what a weekly table cannot ("closed on Eid"), and
-  ///     regenerating it would overwrite those words.
+  ///     regenerating it would overwrite those words. (The fill action can
+  ///     still overwrite them; it is confirmed first, and only ever runs from
+  ///     a press.)
   ///   · It is the fallback wherever the structure is not read: a database
   ///     without the column, a Cairo offset outside the model's known window,
   ///     and any screen not yet moved to `opening_hours`.
@@ -838,7 +908,7 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
     // The last text field of its section unless "More details" is open,
     // which puts the phone and e-mail after it.
     final bool contactOpen = _moreDetailsOpen(_StoreSection.reach);
-    return _storeTextField(
+    final field = _storeTextField(
       onboarding: pass.onboarding,
       controller: _hoursController,
       focusNode: _hoursFocus,
@@ -865,6 +935,82 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
         pass.validators.validateWorkingHours(v);
       },
     );
+    // "Fill from weekly hours" (approved 2026-09-17, proposed 2026-09-16,
+    // STATUS §1.7): only shown
+    // over a weekly set that would actually save (`_canFillHoursFromWeekly`),
+    // and only ever runs from a press (`_fillHoursFromWeekly`).
+    if (!_canFillHoursFromWeekly) return field;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        field,
+        const SizedBox(height: kMerchantControlGap),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: _hoursAction(
+            pass.onboarding,
+            l10n.storeHoursFillFromWeekly,
+            Icons.auto_awesome_rounded,
+            _fillHoursFromWeekly,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Whether "Fill from weekly hours" shows: the weekly editor holds a value
+  /// that would actually save (`_openingHoursBlocker` gives no message) and
+  /// is not a week with nothing open. A closed week is valid to the server,
+  /// but from this editor it only means "Set weekly hours" was pressed and
+  /// nothing was set yet — never something to summarise into the text every
+  /// shopper reads.
+  bool get _canFillHoursFromWeekly {
+    final value = _openingHoursValue;
+    return value != null && value.validate() == null && !value.closedAllWeek;
+  }
+
+  /// Writes [buildOpeningHoursSummary] into the free-text field, confirming
+  /// first when it already holds text (the store-setup role-switch dialog's
+  /// pattern, `_handleSwitchRole`), then validating the result exactly as
+  /// typing would (`_buildHoursField`'s own `onChanged`).
+  Future<void> _fillHoursFromWeekly() async {
+    final value = _openingHoursValue;
+    if (value == null) return;
+    final l10n = _callbackL10n;
+    final locale = ref.read(currentLanguageProvider);
+    final summary = buildOpeningHoursSummary(
+      days: value.days,
+      dayNames: <String>[
+        for (final day in OpeningDay.values)
+          _openingDayShortName(day, locale),
+      ],
+      closedLabel: l10n.storeHoursClosed,
+      untilNextDay: l10n.storeHoursUntilNextDay,
+    );
+    if (_hoursController.text.trim().isNotEmpty) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(l10n.storeHoursFillOverwriteTitle),
+          content: Text(l10n.storeHoursFillOverwriteBody),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(l10n.cancel),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(l10n.confirm),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    setState(() => _hoursController.text = summary);
+    ref.read(storeNotifer).changeWorkingHours(summary);
+    ref.read(validatorProvider).validateWorkingHours(summary);
   }
 
   // --- Weekly hours: state ---
@@ -1089,18 +1235,54 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
   bool get _openingHoursNoneOpen =>
       (_openingHoursValue?.closedAllWeek ?? false) && _openingHoursChanged;
 
-  /// The full weekday name in the app's language, from intl rather than seven
-  /// keys. Found by stepping from a fixed UTC date, so no device zone or
-  /// daylight-saving hour can move the day.
-  static String _openingDayName(OpeningDay day, String locale) {
+  /// A fixed 2024-01-01 UTC date advanced to [day]'s weekday, so no device
+  /// zone or daylight-saving hour can move the day printed.
+  static DateTime _openingDayReference(OpeningDay day) {
     var date = DateTime.utc(2024, 1, 1);
     while (date.weekday != day.dateTimeWeekday) {
       date = date.add(const Duration(days: 1));
     }
-    return DateFormat.EEEE(locale).format(date);
+    return date;
   }
 
+  /// The full weekday name in the app's language, from intl rather than seven
+  /// keys. Used by each day's own row.
+  static String _openingDayName(OpeningDay day, String locale) =>
+      DateFormat.EEEE(locale).format(_openingDayReference(day));
+
+  /// The short weekday name ("Sat"), for the "Fill from weekly hours" summary
+  /// only (`buildOpeningHoursSummary`).
+  static String _openingDayShortName(OpeningDay day, String locale) =>
+      DateFormat.E(locale).format(_openingDayReference(day));
+
   // --- Weekly hours: the editor ---
+
+  /// A small text-and-icon action in either palette: `_PanelAction` on the
+  /// dark onboarding canvas, `MerchantPanelAction` on the dashboard
+  /// composition. Shared by the weekly editor's own actions ("Set weekly
+  /// hours", "Remove weekly hours") and "Fill from weekly hours" under the
+  /// free-text field.
+  Widget _hoursAction(
+    bool onboarding,
+    String label,
+    IconData icon,
+    VoidCallback onPressed, {
+    bool isDanger = false,
+  }) {
+    return onboarding
+        ? _PanelAction(
+            label: label,
+            icon: icon,
+            isPrimary: false,
+            onPressed: onPressed,
+          )
+        : MerchantPanelAction(
+            label: label,
+            icon: icon,
+            isDanger: isDanger,
+            onPressed: onPressed,
+          );
+  }
 
   /// Both palettes' colours, for every part drawn in either composition.
   _FormInk _formInk(bool onboarding) {
@@ -1148,21 +1330,8 @@ class _AddBusinessState extends ConsumerState<AddBusiness> {
       IconData icon,
       VoidCallback onPressed, {
       bool isDanger = false,
-    }) {
-      return onboarding
-          ? _PanelAction(
-              label: label,
-              icon: icon,
-              isPrimary: false,
-              onPressed: onPressed,
-            )
-          : MerchantPanelAction(
-              label: label,
-              icon: icon,
-              isDanger: isDanger,
-              onPressed: onPressed,
-            );
-    }
+    }) =>
+        _hoursAction(onboarding, label, icon, onPressed, isDanger: isDanger);
 
     final header = Row(
       children: <Widget>[
