@@ -114,24 +114,3 @@ String storeMetaLine(
   ];
   return parts.join(' · ');
 }
-
-/// The city the board is ranking, or null when no ranked store names one.
-///
-/// Taken as the most common city across the ranked stores rather than from a
-/// location permission: the board's title describes the *board*, and it stays
-/// truthful for a shopper browsing from elsewhere.
-String? boardCity(List<RankedStoreWithMovement> stores) {
-  final counts = <String, int>{};
-  for (final store in stores) {
-    final city = (store.city ?? '').trim();
-    if (city.isEmpty) continue;
-    counts[city] = (counts[city] ?? 0) + 1;
-  }
-  if (counts.isEmpty) return null;
-
-  var best = counts.entries.first;
-  for (final entry in counts.entries) {
-    if (entry.value > best.value) best = entry;
-  }
-  return best.key;
-}

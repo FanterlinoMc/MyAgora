@@ -9,12 +9,6 @@ import '../../../../l10n/app_localizations.dart';
 /// Search is an icon here rather than a tab or a field. The ranking is the
 /// page; a search field at the top would say the opposite.
 class RankedMasthead extends StatelessWidget {
-  /// The city the board is ranking, derived from the ranked stores. Null until
-  /// store details have streamed in, or when no ranked store names a city — in
-  /// which case the title stays "Ranked live", which reads as the same
-  /// heading rather than as a different one.
-  final String? city;
-
   final VoidCallback onSearch;
   final VoidCallback onFilters;
 
@@ -22,7 +16,6 @@ class RankedMasthead extends StatelessWidget {
     super.key,
     required this.onSearch,
     required this.onFilters,
-    this.city,
   });
 
   @override
@@ -30,7 +23,6 @@ class RankedMasthead extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final isArabic = AgoraTokens.isArabic(context);
-    final place = (city ?? '').trim();
 
     // The spec sets the title at 27/900 with −1px tracking. Negative tracking
     // is a Latin device: Arabic is a connected script and pulling the letters
@@ -83,9 +75,7 @@ class RankedMasthead extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  place.isEmpty
-                      ? l10n.rankedLiveTitle
-                      : l10n.rankedInCity(place),
+                  l10n.rankedLiveTitle,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: titleStyle.copyWith(color: colorScheme.onSurface),

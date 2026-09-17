@@ -66,7 +66,6 @@ class RankedDesktopPage extends ConsumerWidget {
     final rankingAsync = ref.watch(rankingStreamProvider(category));
     final delivery = ref.watch(deliveryFeeNotifierProvider);
 
-    final city = rankingAsync.maybeWhen(data: boardCity, orElse: () => null);
 
     return Scaffold(
       backgroundColor: Theme.of(context).colorScheme.surface,
@@ -96,7 +95,7 @@ class RankedDesktopPage extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: <Widget>[
-                      _DesktopMasthead(city: city),
+                      const _DesktopMasthead(),
                       const SizedBox(height: AgoraTokens.s18),
                       const _DesktopCategoryPills(),
                       const SizedBox(height: AgoraTokens.s26),
@@ -217,16 +216,14 @@ class _BoardColumn extends StatelessWidget {
 /// for them. Desktop has the room, so they are on the page — which is what the
 /// spec means by putting them in the masthead rather than behind an icon.
 class _DesktopMasthead extends ConsumerWidget {
-  final String? city;
 
-  const _DesktopMasthead({required this.city});
+  const _DesktopMasthead();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
     final isArabic = AgoraTokens.isArabic(context);
-    final place = (city ?? '').trim();
 
     // Negative tracking is a Latin device: Arabic is a connected script and
     // pulling the letters together damages the joins, so Arabic takes the
@@ -278,9 +275,7 @@ class _DesktopMasthead extends ConsumerWidget {
               ),
               const SizedBox(height: AgoraTokens.s10),
               Text(
-                place.isEmpty
-                    ? l10n.rankedLiveTitle
-                    : l10n.rankedInCity(place),
+                l10n.rankedLiveTitle,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: titleStyle.copyWith(color: colorScheme.onSurface),

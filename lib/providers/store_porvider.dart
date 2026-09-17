@@ -430,7 +430,9 @@ class StoreManager extends ChangeNotifier {
       id: storeId,
       ownerId: userId,
       businessName: _businessName,
-      categories: _category.isNotEmpty ? _category : 'General',
+      // No invented category: the form requires one, and a blank store is
+      // simply unranked (M-49 removed 'General').
+      categories: _category,
       // The owner's own words or nothing: no description is invented, and a
       // blank one is the column's default ''.
       description: description ?? '',

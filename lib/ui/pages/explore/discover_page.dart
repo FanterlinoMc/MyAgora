@@ -59,15 +59,6 @@ class DiscoverPage extends ConsumerWidget {
     final hasLocationSignal =
         delivery.customerLat != 0 && delivery.customerLng != 0;
 
-    // The board's title names the place the board is ranking, taken from the
-    // ranked stores themselves rather than from a location permission. It
-    // arrives on the emission that carries store details, so until then the
-    // masthead reads "Ranked live" — the same heading, one word shorter.
-    final city = rankingsAsync.maybeWhen(
-      data: boardCity,
-      orElse: () => null,
-    );
-
     // The sticky strip and the pills inside it have to agree on one height, and
     // that height moves with the user's text scale.
     final pillsBandHeight = categoryPillsBandHeight(context);
@@ -93,7 +84,6 @@ class DiscoverPage extends ConsumerWidget {
             // itself is chrome for its own sake.
             SliverToBoxAdapter(
               child: RankedMasthead(
-                city: city,
                 onSearch: () => context.push('/SearchScreen'),
                 onFilters: openControls,
               ),
