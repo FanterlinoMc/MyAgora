@@ -58,11 +58,11 @@ END $$;
 
 DELETE FROM public.stores WHERE id = '14d5a865-230b-43da-8da7-68b08ed60534';
 
--- Optional, decide before running. The owner account owns no other store, so
--- after the delete it is still a store owner with no store and the app will
--- send it to store setup at its next sign-in. To make it a shopper again,
--- remove the two dashes from the next statement:
--- UPDATE public.user_roles SET role = 'customer' WHERE user_id = 'fc691586-e8dc-4796-ad22-7d0ee1251402' AND role = 'store_owner';
+-- CTO decision 2026-09-17: the owner account owns no other store, so
+-- after the delete it would still be a store owner with no store and the app
+-- would send it to store setup at its next sign-in. It becomes a shopper:
+
+UPDATE public.user_roles SET role = 'customer' WHERE user_id = 'fc691586-e8dc-4796-ad22-7d0ee1251402' AND role = 'store_owner';
 
 COMMIT;
 
