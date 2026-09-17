@@ -546,3 +546,30 @@ Append-only. The newest entry is at the bottom.
   - The call was not made against the database. Unverified: that the pre-apply code is really PGRST202 (backend's reading of PostgREST's docs), and that `product_count` arrives as a JSON number.
   - The RPC path assumes fewer than 1000 distinct categories (PostgREST max-rows). Beyond that the list would be silently incomplete while `truncated` is false. The sampled note is not reused for this case, because its "first 200 matching products" wording would be false there.
   - Visual rendering.
+
+## 2026-09-17 — Fix pass D: Search facets call `ProductRepository.searchProductCategoryCounts`
+- **Built:** none
+- **Fixed:** discovery made its one direct Supabase call (`_fetchSearchProductCategoryCounts` in `search_providers.dart`, fix pass C follow-up) instead of going through storefront. `searchCategoryFacetsProvider` now calls `productRepository.searchProductCategoryCounts(query: query, location: location, minPrice: …, maxPrice: …)` on the repository instance it already reads before the first await. Price bounds are still null at the slider's ends. The private function is deleted. The imports lose `Supabase` from the `supabase_flutter` show list (`PostgrestException` stays for `_isCategoryCountsUnsupported`) and the `search_pattern.dart` import (`foldedMatchPattern` had no other reader). `foldedEqualsPattern` comes from `Models/search_page.dart`, which is imported with no `show` clause and is still used elsewhere in the file, so there was no show name to remove. `foldForSearch` still has a reader (the fallback's city fold), and the three helpers after the deleted function (`searchCategoryCountsUnsupportedProvider`, `_isCategoryCountsUnsupported`, `_sortedFacets`) are still in place. Nothing else changed: the PGRST202/PGRST203/42883 session flag, the log-and-fall-back for other errors, the 200-row sample fallback and the sampled note all work as before. The doc comment now names the repository method.
+- **Planned:** none
+- **Needs from the lead:** none
+- **Needs from other teams:** none (storefront's request is done). The platform doc note from fix pass C is still open: the doc comment on `enrichDiscoveryProducts` in `lib/helpers/streams_providers.dart` is out of date about the facets.
+- **Needs from the CTO:** still apply `supabase/migrations/20260918_search_product_category_counts.sql` (unchanged from the fix pass C follow-up).
+- **Files touched:**
+  - `D:\Fanterlin's Projects\MyAgora\lib\ui\pages\product discovery\search_providers.dart`
+  - `D:\Fanterlin's Projects\MyAgora\docs\engineering\teams\discovery.md`: stamp, the `search_providers.dart` row, the providers, storefront-dependency and data-sources tables, and Known issue 16.
+  - `D:\Fanterlin's Projects\MyAgora\docs\engineering\reports\discovery.md`: this entry.
+- **Verified:**
+  - `bash tool/team_verify.sh --team discovery "lib/ui/pages/product discovery/search_providers.dart" docs/engineering/teams/discovery.md docs/engineering/reports/discovery.md`:
+    ```
+    == 3 file(s) for discovery
+    ok    every file is discovery's
+    ok    1 Dart file(s) parse
+    ok    invisible characters: 3/3 files add none
+    ok    strings: 0 uses checked against 1622 AppLocalizations members, 0 missing
+    ok    l10n: keys en 1640 -> 1642, ar 1684 -> 1686; Arabic characters 32633 -> 32660 (+27); parity en-only 11 -> 11, ar-only 55 -> 55
+    ok    394  total
+    PASS
+    ```
+    The l10n line comes from the lead's uncommitted strings, not from this change.
+  - Same behaviour, checked by reading: the repository method builds `foldedMatchPattern(query)` and `location == 'All' ? null : foldedEqualsPattern(location)`, the same arguments the deleted function received. It sends the same four params, uses the same row mapping, and rethrows with no try/catch. A grep finds no `Supabase`, `foldedMatchPattern` call or `_fetchSearchProductCategoryCounts` left in the file, only doc-comment mentions.
+- **Not verified:** `flutter analyze` was not run, so an unused-import or type problem would only show there. The RPC has not been called, because the migration is not applied. Nothing was rendered on screen.

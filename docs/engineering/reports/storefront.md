@@ -720,3 +720,40 @@ Append-only. The newest entry goes at the bottom.
     - **SQL assertions:** rows 1–31 of the set in `20260918_store_open_now.sql`, run through `OpeningHours.tryParse(...)?.statusAt(...)?.isOpen`, all match. That covers the DST rows 20–28 and the null results for null hours, `tz: UTC` and misordered ranges. The same switch nights in 2031 give the expected open and closed answers, where the old code returned null.
     - **The run can fail:** with the October rule changed to Friday in the temp copy, it reports 2301 failures.
 - **Not verified:** SQL rows 32–33 (a NULL or infinite instant) have no Dart `DateTime` equivalent. `flutter analyze` was not run. Nothing was rendered on screen. If Egypt changes its rule again, this code will be wrong until it is updated, while the server follows whatever tzdata Postgres has.
+
+## 2026-09-17 — Fix pass D: `ProductRepository.searchProductCategoryCounts` for Search's facets
+- **Built:** `searchProductCategoryCounts` in `lib/services/supabase/database/repositories/product_repository.dart`, placed after `countMatchingProductsByStore`:
+    ```dart
+    Future<List<Map<String, dynamic>>> searchProductCategoryCounts({
+      String query = '',
+      String location = 'All',
+      double? minPrice,
+      double? maxPrice,
+    })
+    ```
+  - It calls RPC `search_product_category_counts` (`20260918_search_product_category_counts.sql`, not applied). The params are `p_name_pattern: foldedMatchPattern(query)`, `p_city_pattern: location == 'All' ? null : foldedEqualsPattern(location)`, and `p_min_price` / `p_max_price` as given.
+  - **Matches discovery's current code byte for byte:** it is `_fetchSearchProductCategoryCounts` in `search_providers.dart` (~:751). Same `<String, dynamic>` params map, same four keys, prices passed through unchanged (null = no bound; the caller keeps its rule that a bound at the slider's end is null), and the same result handling: `result as List? ?? const []`, keeping only `Map` rows copied to `Map<String, dynamic>`.
+  - The patterns match `_searchFilters`: `foldedMatchOrFilter` is built on `foldedMatchPattern`, and the city uses `foldedEqualsPattern` with the same `'All'` test. So the facets and `searchProductsPage` cannot drift.
+  - **Rethrows every error:** no try/catch, no logging, and no PGRST205 case. The caller tells PGRST202/PGRST203/42883 apart and logs the rest itself.
+- **Fixed:** none
+- **Planned:** none
+- **Needs from the lead:** none
+- **Needs from other teams:** **discovery** → `lib/ui/pages/product discovery/search_providers.dart`: in `searchCategoryFacetsProvider`, call `productRepository.searchProductCategoryCounts(query: query, location: location, minPrice: …, maxPrice: …)` with the prices null at the slider's ends, as now. Then delete `_fetchSearchProductCategoryCounts`. Keep the `supabase_flutter` import, because `_isCategoryCountsUnsupported` still reads `PostgrestException`, but drop `Supabase` from its `show` list (`:19-20`) if nothing else uses it. Also drop `show foldedMatchPattern` (`:27`) and the `foldedEqualsPattern` use if they now have no other reader. `productRepository` is already read before the first await. This is a new method, so no existing signature changed.
+- **Needs from the CTO:** none
+- **Files touched:** `lib/services/supabase/database/repositories/product_repository.dart`, `docs/engineering/teams/storefront.md` (new Repository API row, stamp note), `docs/engineering/reports/storefront.md`
+- **Verified:**
+    ```
+    == 3 file(s) for storefront
+    == lane
+      ok    every file is storefront's
+    == parse
+      ok    1 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 3/3 files add none
+      ok    strings: 0 uses checked against 1620 AppLocalizations members, 0 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+    == owners
+      ok    394  total
+    PASS
+    ```
+- **Not verified:** `flutter analyze` was not run. The RPC has not been called, because the migration is not applied.

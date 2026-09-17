@@ -16,15 +16,13 @@
 
 import 'package:flutter/material.dart' show RangeValues;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart'
-    show PostgrestException, Supabase;
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../../Models/product.dart';
 import '../../../Models/search_page.dart';
 import '../../../Models/store.dart';
 import '../../../helpers/app_logger.dart';
 import '../../../helpers/change_notifiiers.dart';
-import '../../../helpers/search_pattern.dart' show foldedMatchPattern;
 import '../../../helpers/search_text.dart' show foldForSearch;
 import '../../../helpers/streams_providers.dart';
 import '../../../providers/delivery_fee.dart' show calculateDistanceKm;
@@ -741,34 +739,6 @@ class SearchCategoryFacets {
 final searchCategoryCountsUnsupportedProvider =
     StateProvider<bool>((ref) => false);
 
-/// The one RPC this team calls. It belongs in storefront's
-/// `ProductRepository` (requested in discovery's report, fix pass C
-/// follow-up); until it moves there it stays this small, with no fallback or
-/// logging of its own.
-///
-/// Returns the server's rows as sent: the raw `category` and its exact
-/// `product_count`. Throws what the client throws.
-Future<List<Map<String, dynamic>>> _fetchSearchProductCategoryCounts({
-  required String? namePattern,
-  required String? cityPattern,
-  required double? minPrice,
-  required double? maxPrice,
-}) async {
-  final result = await Supabase.instance.client.rpc(
-    'search_product_category_counts',
-    params: <String, dynamic>{
-      'p_name_pattern': namePattern,
-      'p_city_pattern': cityPattern,
-      'p_min_price': minPrice,
-      'p_max_price': maxPrice,
-    },
-  );
-  return <Map<String, dynamic>>[
-    for (final row in (result as List? ?? const <dynamic>[]))
-      if (row is Map) Map<String, dynamic>.from(row),
-  ];
-}
-
 /// True for the errors that mean the facet function is not deployed.
 ///
 /// PGRST203 is included beside PGRST202 / 42883, following the codebase-wide
@@ -798,10 +768,11 @@ List<SearchCategoryFacet> _sortedFacets(Map<String, int> counts) =>
 ///
 /// **Exact path (fix pass C follow-up).** `search_product_category_counts`
 /// (`20260918_search_product_category_counts.sql`) counts every match per raw
-/// `products.category` on the server, from exactly the patterns and bounds the
-/// grid sends (`searchProductsPage`): `foldedMatchPattern(query)`, the city
-/// through `foldedEqualsPattern`, and a price bound only where the slider is
-/// narrowed. The category is kept exactly as returned, untrimmed, because a
+/// `products.category` on the server, called through storefront's
+/// `ProductRepository.searchProductCategoryCounts` (fix pass D), which builds
+/// the same patterns the grid sends (`searchProductsPage`):
+/// `foldedMatchPattern(query)`, the city through `foldedEqualsPattern`. This
+/// provider sends a price bound only where the slider is narrowed. The category is kept exactly as returned, untrimmed, because a
 /// tap writes it to [discoveryCategoryProvider] and the grid compares it with
 /// `.eq('category', …)`.
 ///
@@ -845,9 +816,9 @@ final searchCategoryFacetsProvider =
 
   if (!countsUnsupported) {
     try {
-      final rows = await _fetchSearchProductCategoryCounts(
-        namePattern: foldedMatchPattern(query),
-        cityPattern: location == 'All' ? null : foldedEqualsPattern(location),
+      final rows = await productRepository.searchProductCategoryCounts(
+        query: query,
+        location: location,
         // The grid's own rule (`searchProductPagesProvider`): a bound at the
         // slider's end is no bound. On the Stores half [priceRange] is the
         // full range, so both are null there.

@@ -378,6 +378,43 @@ class ProductRepository {
     }
   }
 
+  /// Exact per-category counts for Search's facets, from the RPC
+  /// `search_product_category_counts`
+  /// (`supabase/migrations/20260918_search_product_category_counts.sql`).
+  ///
+  /// The patterns are built here, next to [_searchFilters], so the facets and
+  /// the grid ([searchProductsPage]) cannot drift: `p_name_pattern` is
+  /// `foldedMatchPattern(query)` (null = any) and `p_city_pattern` is
+  /// `foldedEqualsPattern(location)`, or null for `'All'`. [minPrice] /
+  /// [maxPrice] are sent as given; null is no bound, so the caller passes null
+  /// for a bound at the slider's end, as it does for the grid.
+  ///
+  /// Returns the server's rows as sent (raw `category`, exact
+  /// `product_count`), keeping only Map rows. **Rethrows every error** with no
+  /// logging or fallback: the caller tells PGRST202 / PGRST203 / 42883 (the
+  /// function is not deployed) apart from other failures.
+  Future<List<Map<String, dynamic>>> searchProductCategoryCounts({
+    String query = '',
+    String location = 'All',
+    double? minPrice,
+    double? maxPrice,
+  }) async {
+    final result = await Supabase.instance.client.rpc(
+      'search_product_category_counts',
+      params: <String, dynamic>{
+        'p_name_pattern': foldedMatchPattern(query),
+        'p_city_pattern':
+            location == 'All' ? null : foldedEqualsPattern(location),
+        'p_min_price': minPrice,
+        'p_max_price': maxPrice,
+      },
+    );
+    return <Map<String, dynamic>>[
+      for (final row in (result as List? ?? const <dynamic>[]))
+        if (row is Map) Map<String, dynamic>.from(row),
+    ];
+  }
+
   /// Get products by category
   Future<List<ProductModel>> getProductsByCategory(String category) async {
     try {
