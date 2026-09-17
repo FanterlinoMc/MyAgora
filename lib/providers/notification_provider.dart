@@ -27,6 +27,7 @@ class NotificationFilters {
   final bool showNewOrders;
   final bool showNewMessages;
   final bool showOrderStatusUpdates;
+  final bool showOrderCancelled;
   final bool showDailySummaries;
   final bool showGeneralNotifications;
   final bool showReadNotifications;
@@ -35,6 +36,7 @@ class NotificationFilters {
     this.showNewOrders = true,
     this.showNewMessages = true,
     this.showOrderStatusUpdates = true,
+    this.showOrderCancelled = true,
     this.showDailySummaries = true,
     this.showGeneralNotifications = true,
     this.showReadNotifications = true,
@@ -44,6 +46,7 @@ class NotificationFilters {
     bool? showNewOrders,
     bool? showNewMessages,
     bool? showOrderStatusUpdates,
+    bool? showOrderCancelled,
     bool? showDailySummaries,
     bool? showGeneralNotifications,
     bool? showReadNotifications,
@@ -53,6 +56,7 @@ class NotificationFilters {
       showNewMessages: showNewMessages ?? this.showNewMessages,
       showOrderStatusUpdates:
           showOrderStatusUpdates ?? this.showOrderStatusUpdates,
+      showOrderCancelled: showOrderCancelled ?? this.showOrderCancelled,
       showDailySummaries: showDailySummaries ?? this.showDailySummaries,
       showGeneralNotifications:
           showGeneralNotifications ?? this.showGeneralNotifications,
@@ -71,6 +75,8 @@ class NotificationFiltersNotifier extends StateNotifier<NotificationFilters> {
       state = state.copyWith(showNewMessages: value);
   void toggleOrderStatusUpdates(bool value) =>
       state = state.copyWith(showOrderStatusUpdates: value);
+  void toggleOrderCancelled(bool value) =>
+      state = state.copyWith(showOrderCancelled: value);
   void toggleDailySummaries(bool value) =>
       state = state.copyWith(showDailySummaries: value);
   void toggleGeneralNotifications(bool value) =>
@@ -721,10 +727,10 @@ final filteredNotificationsProvider =
           return filters.showNewOrders;
         case NotificationType.newMessage:
           return filters.showNewMessages;
-        // A cancel is a status change, so it shares that filter.
         case NotificationType.orderStatusUpdate:
-        case NotificationType.orderCancelled:
           return filters.showOrderStatusUpdates;
+        case NotificationType.orderCancelled:
+          return filters.showOrderCancelled;
         case NotificationType.dailySummary:
           return filters.showDailySummaries;
         case NotificationType.general:

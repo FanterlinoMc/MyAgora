@@ -20,12 +20,23 @@
 //   colour on a light page as well as a dark one.
 //
 // HONESTY — WHAT THIS APP ACTUALLY SENDS
-//   Four types reach a real sender, and those are the four this screen draws
+//   Five types reach a real sender, and those are the five this screen draws
 //   as first-class things:
 //     · newOrder           — `sendNewOrderNotification`, from checkout, to the
 //                            store owner.
 //     · orderStatusUpdate  — `sendOrderStatusUpdateNotification`, from the
 //                            store's fulfilment ladder, to the shopper.
+//     · orderCancelled     — `sendOrderCancelledByShopperNotification`
+//                            (2026-09-15), from the shopper's cancel action,
+//                            to the store owner. Unlike `dailySummary` below,
+//                            this one DOES have a sender in `lib/`; it only
+//                            lands once backend's
+//                            `20260916_notify_store_on_shopper_cancel.sql` is
+//                            applied (CTO, STATUS §1.7), so its filter is its
+//                            own row rather than merged into
+//                            `orderStatusUpdate`, unconditionally like every
+//                            other row here — nothing in this screen is
+//                            gated by role or by whether one has arrived yet.
 //     · newMessage         — `MessagesPro.sendMessage`, to the other side of a
 //                            conversation.
 //     · test               — `testNotification`, a developer affordance that
@@ -100,7 +111,14 @@ import 'chat_sections.dart';
 /// The filter categories this app can actually produce.
 ///
 /// `dailySummary` is deliberately absent — see the contract above.
-enum _NotificationFilter { newOrders, newMessages, orderStatus, general, read }
+enum _NotificationFilter {
+  newOrders,
+  newMessages,
+  orderStatus,
+  cancelled,
+  general,
+  read,
+}
 
 /// Screen: Notifications — reached from the feed's bell, `/NotificationsPage`.
 class NotificationsPage extends ConsumerWidget {
@@ -799,6 +817,7 @@ List<Widget> _filterRows() => const <Widget>[
       _FilterRow(filter: _NotificationFilter.newOrders),
       _FilterRow(filter: _NotificationFilter.newMessages),
       _FilterRow(filter: _NotificationFilter.orderStatus),
+      _FilterRow(filter: _NotificationFilter.cancelled),
       _FilterRow(filter: _NotificationFilter.general),
       _FilterRow(filter: _NotificationFilter.read),
     ];
@@ -867,6 +886,14 @@ class _FilterRow extends ConsumerWidget {
         value = filters.showOrderStatusUpdates;
         label = l10n.orderStatusUpdates;
         onChanged = notifier.toggleOrderStatusUpdates;
+        break;
+      case _NotificationFilter.cancelled:
+        value = filters.showOrderCancelled;
+        // Reuses the existing status-word getter (also used for the order
+        // status label in orders_sections.dart, wall_display.dart and
+        // table_management_grid.dart): no new string needed.
+        label = l10n.cancelled;
+        onChanged = notifier.toggleOrderCancelled;
         break;
       case _NotificationFilter.general:
         value = filters.showGeneralNotifications;

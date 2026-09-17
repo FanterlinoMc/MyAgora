@@ -241,3 +241,48 @@ Append-only. Newest entry at the bottom.
   - Signed in, on a device: a chat opened from the list clears its badge; a chat opened from the notification sends no second UPDATE (network tab); a message arriving while the chat is open leaves no unread row.
   - Older rows that carry the chat id only in `route_params` or under `room_id` are not matched on either side (the current writer always sets `data.conversation_id`).
   - Several open tabs of one account: another tab's badge updates only through realtime.
+
+## 2026-09-17 - A separate Cancelled filter in the notifications page (STATUS §1.7)
+- **Built:** `orderCancelled` now has its own filter, on phone and desktop:
+  - `NotificationFilters` gained `showOrderCancelled` (default `true`) and `NotificationFiltersNotifier.toggleOrderCancelled` (`lib/providers/notification_provider.dart`).
+  - `filteredNotificationsProvider` routes `NotificationType.orderCancelled` to `filters.showOrderCancelled` instead of `filters.showOrderStatusUpdates`; removed the now-wrong "a cancel is a status change" comment. Unread count and badge logic (`notificationUnreadCountProvider`, `unreadNotificationsCountProvider`) are untouched — neither reads the filters.
+  - `_NotificationFilter.cancelled` added to the enum, `_filterRows()` (both the desktop `_FilterRail` and the phone `NotificationFiltersSheet` build from the same list, so one row addition reaches both), and the `_FilterRow` switch, in `lib/ui/pages/notifications_page.dart`. Placed after "Order status updates" and before "Notifications" (general) — `read` stays last, a different axis.
+  - Label reuses the existing `l10n.cancelled` getter ("Cancelled" en / "تم الإلغاء" ar, `app_localizations.dart:862`/`:2434`), the same one already used for the order-status word in `orders_sections.dart`, `wall_display.dart` and `table_management_grid.dart`. No new string.
+  - Updated the file's DIRECTION CONTRACT header (`notifications_page.dart:22-45`) from "four types" to "five", with `orderCancelled`'s own entry and why it gets a row of its own rather than being merged (it has a real sender, unlike `dailySummary`).
+- **Fixed:** none — this is new capability, not a bug fix.
+- **Visibility decision (brief asked for a pick): unconditional, matching every existing filter, not "owners only" and not "only when one exists".** Every filter row today — `newOrders`, `newMessages`, `orderStatus`, `general`, `read` — is shown to every reader regardless of role or of whether any matching notification exists; `newOrders` is the exact precedent (a store-owner-only type whose checkbox a shopper sees too, and unchecking it or having none just yields the empty state). The only filter this app has ever hidden outright is `dailySummary`, and that was removed as a *row*, not gated, because nothing anywhere in `lib/` can ever produce one (a structural fact, not a per-user one) — `orderCancelled` does have a real sender (commerce's cancel action), it just needs backend's migration to land, so it follows `newOrders`'s pattern instead. A shopper who checks "Cancelled" sees nothing, via the existing `notificationsFilteredEmptyTitle`/`hasAnyAtAll` empty state — already correct, unchanged.
+- **Planned:** none new. Existing backlog is STATUS/report history above (issues 1–16 in the map).
+- **Needs from the lead:** strings: none — reused `l10n.cancelled`, present in both maps (`app_localizations.dart:862` en, `:2434` ar). Table below is empty for that reason but included per format:
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | *(none — reused `l10n.cancelled`)* | | | | |
+- **Needs from other teams:** none.
+- **Needs from the CTO:** none new — the existing ask stands: `20260916_notify_store_on_shopper_cancel.sql` must be applied for any `orderCancelled` row (including ones this filter now surfaces) to be written at all (STATUS §1.7/§1.8).
+- **Files touched:**
+  - `lib/providers/notification_provider.dart`
+  - `lib/ui/pages/notifications_page.dart`
+  - `docs/engineering/teams/messaging.md`
+  - `docs/engineering/reports/messaging.md`
+
+  Deleted: none.
+- **Verified:**
+  - `bash tool/team_verify.sh --team messaging lib/providers/notification_provider.dart lib/ui/pages/notifications_page.dart`:
+    ```
+    == 2 file(s) for messaging
+    == lane
+      ok    every file is messaging's
+    == parse
+      ok    2 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 2/2 files add none
+      ok    strings: 22 uses checked against 1605 AppLocalizations members, 0 missing
+    ```
+    The gate's `l10n` and `owners` lines are noise from a concurrent, uncommitted batch already in this shared working tree (the lead's dead-file deletion pass, STATUS-adjacent): `git status` shows `docs/engineering/OWNERS` and `lib/l10n/app_localizations.dart` modified by that batch, neither touched by us. Confirmed by re-running the same gate against a clean `git stash` (our two files reverted along with everything else): `l10n: app_localizations.dart unchanged from HEAD` and `owners: ok 469 total, PASS`. So both our files are clean on their own; the FAILs are pre-existing state in the shared tree, not ours to fix (`app_localizations.dart` and `OWNERS` are files we don't own).
+  - `notificationUnreadCountProvider` and `unreadNotificationsCountProvider` are unchanged (grepped both files: no edits near either), so the badge and unread-count contract other teams depend on is untouched.
+  - The new filter row renders no count of its own — it is a checkbox with a label, like every other row — so the brief's "Western digits for any counts" is vacuous here; the screen's one count (`notificationsUnreadCount` in the header) already goes through `orderLocaleInt`, unchanged.
+  - RTL/Arabic: the new `_FilterRow(filter: _NotificationFilter.cancelled)` reuses the existing `_FilterRow` widget verbatim (no new layout code), which already uses `EdgeInsetsDirectional`, `AlignmentDirectional`-free `Row` ordered logically (icon-then-label, mirrored by the framework under RTL the same as the four existing rows), and `ref.localizedStyle`. No direction-specific code was added.
+  - Grepped `NotificationFilters(` and the two changed field names across `lib/`: both the constructor and every read/write are confined to the two files above (all-named-with-defaults, so the new field is safe by construction); no other reader or a stale `copyWith` call missing the field.
+- **Not verified:**
+  - Visual rendering (standing caveat, README/map): nothing here was checked on a device or a build.
+  - Whether "Cancelled" (reused, general-purpose word) reads well as a filter label versus a more specific "Cancellations" — a judgement call, not a defect; flagging in case the CTO or a later design pass wants a dedicated string.
+  - Any device/behavioural test of `orderCancelled` notifications actually arriving, which still depends on backend's migration (unrelated to this change).
