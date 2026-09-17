@@ -89,6 +89,15 @@ class SearchFilterRail extends ConsumerWidget {
                 const _PriceSection(),
                 const SizedBox(height: _sectionGap),
               ],
+              // Stores half only, and only once the database has
+              // `is_open_now` (hidden while the probe is out, and on no).
+              if (searchOpenNowFilterApplies(
+                    ref.watch(searchSegmentProvider),
+                  ) &&
+                  ref.watch(searchOpenNowAvailableProvider)) ...<Widget>[
+                const _OpenNowSection(),
+                const SizedBox(height: _sectionGap),
+              ],
               const _CategorySection(),
               const SizedBox(height: _sectionGap),
               const _ServiceSection(),
@@ -270,6 +279,36 @@ class _PriceBound extends StatelessWidget {
       style: AgoraTokens.numerals(AgoraTokens.label125).copyWith(
         color: Theme.of(context).colorScheme.onSurface,
       ),
+    );
+  }
+}
+
+// ── Open now (Wave B) ───────────────────────────────────────────────────────
+
+/// One toggle on the Stores half: only stores whose listed hours say they are
+/// open at this moment (Cairo time, on the server). The note says what the
+/// filter leaves out, so a shorter list is not read as "the rest are closed".
+class _OpenNowSection extends ConsumerWidget {
+  const _OpenNowSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final on = ref.watch(searchOpenNowOnlyProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        _Eyebrow(label: l10n.searchFilterOpeningHours),
+        _CheckRow(
+          label: l10n.nearMeOpenNowChip,
+          checked: on,
+          onTap: () =>
+              ref.read(searchOpenNowOnlyProvider.notifier).state = !on,
+        ),
+        const SizedBox(height: 4),
+        _RailNote(text: l10n.searchOpenNowNote),
+      ],
     );
   }
 }

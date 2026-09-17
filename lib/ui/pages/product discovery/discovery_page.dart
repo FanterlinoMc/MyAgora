@@ -30,6 +30,8 @@ import '../../../Widgets/design_tokens.dart';
 import '../../../helpers/localization_helper.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../services/supabase/database/repositories/store_repository.dart'
+    show OpenNowUnsupportedException;
 import 'components/product_grid.dart' show searchGridColumns;
 import 'components/search_filter_bar.dart';
 import 'components/search_filter_rail.dart';
@@ -78,6 +80,9 @@ class _SearchView {
   final bool filtersSet;
   final String query;
 
+  /// The Stores half is filtered to stores open now (Wave B).
+  final bool openNowActive;
+
   const _SearchView({
     required this.segment,
     required this.products,
@@ -86,6 +91,7 @@ class _SearchView {
     required this.storePages,
     required this.filtersSet,
     required this.query,
+    required this.openNowActive,
   });
 
   /// The paging state of the half on screen.
@@ -94,7 +100,13 @@ class _SearchView {
 
   /// Page 1 of the half on screen failed. The halves load independently, so
   /// a failure in the hidden half does not blank the one being read.
-  bool get failed => pages.firstError != null;
+  ///
+  /// A refusal for a missing `is_open_now` column is not a failure: the page
+  /// turns the filter off and the half reloads without it, so it reads as
+  /// loading for the frame in between.
+  bool get failed =>
+      pages.firstError != null &&
+      pages.firstError is! OpenNowUnsupportedException;
 
   bool get loading =>
       !failed &&
@@ -193,6 +205,19 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
       }
     });
 
+    // Open now was sent but the database has no `is_open_now` column (the
+    // probe said yes, or a deploy rolled back): turn the filter off, hide it,
+    // and let the Stores half reload without it. Either page can report it.
+    ref.listen<SearchResultsState<SearchStoreResult>>(
+      searchStorePagesProvider,
+      (previous, next) {
+        if (next.firstError is OpenNowUnsupportedException ||
+            next.moreError is OpenNowUnsupportedException) {
+          refuseSearchOpenNow(ref);
+        }
+      },
+    );
+
     final productPages = ref.watch(searchProductPagesProvider);
     final storePages = ref.watch(searchStorePagesProvider);
 
@@ -204,6 +229,7 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
       storePages: storePages,
       filtersSet: ref.watch(searchFiltersSetProvider),
       query: ref.watch(discoverySearchQueryProvider).trim(),
+      openNowActive: ref.watch(searchOpenNowActiveProvider),
     );
 
     if (AgoraTokens.isWeb(context)) return _desktop(view);
@@ -420,6 +446,29 @@ class _DiscoveryPageState extends ConsumerState<DiscoveryPage> {
 
     if (view.segment == SearchSegment.stores) {
       final storeList = view.stores!;
+      if (storeList.isEmpty && view.openNowActive) {
+        // Wave B: Open now emptied the list. Only stores that list their
+        // hours can be "open now", and the rest were left out rather than
+        // judged closed, so the copy names the filter and never says the
+        // other stores are closed. Turning the filter off is the way on.
+        return <Widget>[
+          _message(
+            context,
+            title: l10n.searchOpenNowEmptyTitle,
+            // The filter's own note: stores without listed hours were left
+            // out. (`nearMeOpenNowEmpty` is not reused: it claims no shop at
+            // all is open, which is false once a query or city narrows this.)
+            body: l10n.searchOpenNowNote,
+            actions: <Widget>[
+              _TextAction(
+                label: l10n.searchOpenNowTurnOff,
+                onTap: () =>
+                    ref.read(searchOpenNowOnlyProvider.notifier).state = false,
+              ),
+            ],
+          ),
+        ];
+      }
       if (storeList.isEmpty) {
         final productsMatch =
             otherProducts != null && otherProducts.isNotEmpty;

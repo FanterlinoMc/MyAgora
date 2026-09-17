@@ -20,6 +20,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../Models/product.dart';
 import '../../../Models/search_page.dart';
 import '../../../Models/store.dart';
+import '../../../helpers/app_logger.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/streams_providers.dart';
 import '../../../providers/delivery_fee.dart' show calculateDistanceKm;
@@ -121,29 +122,96 @@ const RangeValues kSearchPriceFullRange = RangeValues(0, 5000);
 bool searchPriceFilterApplies(SearchSegment segment) =>
     segment != SearchSegment.stores;
 
+// ── Open now (Wave B) ───────────────────────────────────────────────────────
+//
+// A Stores-half filter on the computed column `stores.is_open_now`
+// (20260918_store_open_now.sql): true, false, or null when the store lists no
+// structured hours. While it is on, only `true` rows come back, so a store
+// with unknown hours is *excluded*, never called closed. The control exists
+// only once the database has the column.
+
+/// True while the Open now filter is offered: on the Stores half only. A
+/// product has no opening hours of its own, and Search does not filter
+/// products by their store.
+bool searchOpenNowFilterApplies(SearchSegment segment) =>
+    segment == SearchSegment.stores;
+
+/// The shopper's Open now choice. Read [searchOpenNowActiveProvider] to apply
+/// it: the choice counts only while the database supports it.
+final searchOpenNowOnlyProvider =
+    StateProvider.autoDispose<bool>((ref) => false);
+
+/// Set once a search came back with `OpenNowUnsupportedException`: the column
+/// is not deployed after all, so the control stays hidden for this screen.
+final searchOpenNowRefusedProvider =
+    StateProvider.autoDispose<bool>((ref) => false);
+
+/// Whether this database has `stores.is_open_now` (the repository probes once
+/// per session). [searchOpenNowAvailableProvider] treats loading as "not
+/// yet", so the control never appears before the answer. A probe that
+/// fails for any other reason hides the control and is logged, not shown.
+final searchOpenNowSupportedProvider =
+    FutureProvider.autoDispose<bool>((ref) async {
+  try {
+    return await ref.watch(storeRepositoryProvider).supportsOpenNow();
+  } catch (error, stack) {
+    AppLogger.warning(
+        'Search: Open now probe failed; filter hidden', error, stack);
+    return false;
+  }
+});
+
+/// The Open now control is shown: the probe answered true and no search has
+/// since been refused for lack of the column. Hidden while the probe loads.
+final searchOpenNowAvailableProvider = Provider.autoDispose<bool>((ref) {
+  if (ref.watch(searchOpenNowRefusedProvider)) return false;
+  return ref.watch(searchOpenNowSupportedProvider).valueOrNull == true;
+});
+
+/// The filter actually sent with the Stores half.
+final searchOpenNowActiveProvider = Provider.autoDispose<bool>((ref) =>
+    ref.watch(searchOpenNowAvailableProvider) &&
+    ref.watch(searchOpenNowOnlyProvider));
+
+/// Turns the filter off and hides it for this screen, after a search was
+/// refused because `is_open_now` is missing. The Stores half rebuilds without
+/// the filter (it watches [searchOpenNowActiveProvider]).
+void refuseSearchOpenNow(WidgetRef ref) {
+  ref.read(searchOpenNowRefusedProvider.notifier).state = true;
+  ref.read(searchOpenNowOnlyProvider.notifier).state = false;
+}
+
 /// True when any filter is applied — drives the filter button's dot, the
 /// rail's "Clear all", and the "no results because of filters" state.
 ///
 /// On the Stores half the price is not counted: its control is hidden there,
 /// and a dot or a "Clear filters" for a filter the shopper cannot see would
-/// point at nothing.
+/// point at nothing. Open now, by the same rule, counts on the Stores half
+/// only.
 final searchFiltersSetProvider = Provider.autoDispose<bool>((ref) {
-  final priceApplies =
-      searchPriceFilterApplies(ref.watch(searchSegmentProvider));
+  final segment = ref.watch(searchSegmentProvider);
+  final priceApplies = searchPriceFilterApplies(segment);
   return (priceApplies &&
           ref.watch(discoveryPriceRangeProvider) != kSearchPriceFullRange) ||
+      (searchOpenNowFilterApplies(segment) &&
+          ref.watch(searchOpenNowActiveProvider)) ||
       ref.watch(discoveryCategoryProvider) != 'All' ||
       ref.watch(discoveryLocationProvider) != 'All';
 });
 
 /// Resets every filter the current half shows. The order is deliberately
 /// untouched: how results are sorted is not a claim about which results there
-/// are. On the Stores half the hidden price is left as it is, so "Clear all"
-/// never changes a filter the shopper cannot see.
+/// are. On the Stores half the hidden price is left as it is, and on the
+/// Products half the hidden Open now, so "Clear all" never changes a filter
+/// the shopper cannot see.
 void clearSearchFilters(WidgetRef ref) {
-  if (searchPriceFilterApplies(ref.read(searchSegmentProvider))) {
+  final segment = ref.read(searchSegmentProvider);
+  if (searchPriceFilterApplies(segment)) {
     ref.read(discoveryPriceRangeProvider.notifier).state =
         kSearchPriceFullRange;
+  }
+  if (searchOpenNowFilterApplies(segment)) {
+    ref.read(searchOpenNowOnlyProvider.notifier).state = false;
   }
   ref.read(discoveryCategoryProvider.notifier).state = 'All';
   ref.read(discoveryLocationProvider.notifier).state = 'All';
@@ -550,6 +618,11 @@ class SearchStorePager extends _SearchPager<SearchStoreResult> {
   final String category;
   final String location;
 
+  /// Only stores whose `is_open_now` is true (Wave B). Fixed for the pager's
+  /// life, so every page of one list carries the same filter; a change
+  /// rebuilds the pager at page 1.
+  final bool openNowOnly;
+
   StoreProductMatchCounts? _counts;
 
   SearchStorePager({
@@ -558,6 +631,7 @@ class SearchStorePager extends _SearchPager<SearchStoreResult> {
     required this.query,
     required this.category,
     required this.location,
+    this.openNowOnly = false,
   })  : _products = products,
         _stores = stores;
 
@@ -579,6 +653,10 @@ class SearchStorePager extends _SearchPager<SearchStoreResult> {
       location: location,
       alsoIncludeStoreIds: counts.storeIdsByCount,
       offset: offset,
+      // Throws `OpenNowUnsupportedException` when the column is missing. It
+      // lands as this page's error; `DiscoveryPage` turns the filter off and
+      // hides it, which rebuilds this half without it.
+      openNowOnly: openNowOnly,
     );
 
     return _Fetched<SearchStoreResult>(
@@ -601,7 +679,7 @@ class SearchStorePager extends _SearchPager<SearchStoreResult> {
 
 /// The Stores half, a page at a time.
 ///
-/// Watches the query, category and city — **not** the price range
+/// Watches the query, category, city and Open now — **not** the price range
 /// (feature 12).
 final searchStorePagesProvider = StateNotifierProvider.autoDispose<
     SearchStorePager, SearchResultsState<SearchStoreResult>>((ref) {
@@ -611,6 +689,7 @@ final searchStorePagesProvider = StateNotifierProvider.autoDispose<
     query: ref.watch(discoverySearchQueryProvider),
     category: ref.watch(discoveryCategoryProvider),
     location: ref.watch(discoveryLocationProvider),
+    openNowOnly: ref.watch(searchOpenNowActiveProvider),
   )..start();
 });
 

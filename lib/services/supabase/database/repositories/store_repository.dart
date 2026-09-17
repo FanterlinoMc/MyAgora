@@ -7,6 +7,19 @@ import '../../../../Models/search_page.dart';
 import '../../../../Models/store.dart';
 import '../db_service.dart';
 
+/// Thrown by [StoreRepository.searchStores] and
+/// [StoreRepository.searchStoresPage] when `openNowOnly` is true and the
+/// database has no `is_open_now` computed column yet
+/// (20260918_store_open_now.sql not applied). The caller hides or disables
+/// its "Open now" filter; it is not an empty result.
+class OpenNowUnsupportedException implements Exception {
+  const OpenNowUnsupportedException();
+
+  @override
+  String toString() =>
+      'OpenNowUnsupportedException: stores.is_open_now is not available';
+}
+
 /// Repository for store operations
 class StoreRepository {
   final SupabaseDBService _dbService = SupabaseDBService();
@@ -22,6 +35,45 @@ class StoreRepository {
       e is PostgrestException &&
       e.code == 'PGRST204' &&
       e.message.contains(_openingHoursColumn);
+
+  /// The computed column `is_open_now(stores)` (20260918_store_open_now.sql).
+  /// Not part of `*`: it must be named in the select.
+  static const String _openNowColumn = 'is_open_now';
+
+  /// Whether this database has [_openNowColumn], learned once per session
+  /// (static: callers construct repositories freely). Null until a probe or
+  /// an `openNowOnly` search has answered.
+  static bool? _openNowSupported;
+
+  /// The cached answer, or null when nothing has asked yet.
+  static bool? get openNowSupported => _openNowSupported;
+
+  /// True when [e] means the column is missing: Postgres 42703 (undefined
+  /// column), or PostgREST PGRST200 / PGRST204. Every query that checks this
+  /// names no other column that could be missing.
+  static bool _isMissingOpenNowColumn(Object e) =>
+      e is PostgrestException &&
+      (e.code == '42703' || e.code == 'PGRST200' || e.code == 'PGRST204');
+
+  /// One cheap probe (`select('id, is_open_now').limit(1)`), cached for the
+  /// session. False only when the column is missing (see
+  /// [_isMissingOpenNowColumn]); any other error is rethrown and nothing is
+  /// cached, so a later call probes again.
+  Future<bool> supportsOpenNow() async {
+    final cached = _openNowSupported;
+    if (cached != null) return cached;
+    try {
+      await _dbService.client
+          .from(_storesTable)
+          .select('id, $_openNowColumn')
+          .limit(1);
+      return _openNowSupported = true;
+    } catch (e) {
+      if (_isMissingOpenNowColumn(e)) return _openNowSupported = false;
+      AppLogger.error('Failed to probe stores.$_openNowColumn: $e');
+      rethrow;
+    }
+  }
 
   /// Throws [InvalidOpeningHoursException] for hours the server's CHECK
   /// (`stores_opening_hours_valid`, SQLSTATE 23514) would refuse.
@@ -326,12 +378,30 @@ class StoreRepository {
   /// grid and its store count with no error and no log. Found by the
   /// design/search-split child while building screen 1c, which had to route
   /// around the same cap for its own Stores count.
-  Future<List<StoreModel>> searchStores(String query, {int limit = 200}) async {
+  ///
+  /// [openNowOnly] (Wave B) keeps only stores whose `is_open_now` is true
+  /// (unknown is excluded) and reads that column into [StoreModel.isOpenNow].
+  /// When the database lacks the column it throws
+  /// [OpenNowUnsupportedException] and remembers that for the session. False
+  /// (the default) sends exactly the query it always has.
+  Future<List<StoreModel>> searchStores(
+    String query, {
+    int limit = 200,
+    bool openNowOnly = false,
+  }) async {
+    if (openNowOnly && _openNowSupported == false) {
+      throw const OpenNowUnsupportedException();
+    }
     try {
       AppLogger.debug('Searching stores for: $query');
 
       final client = Supabase.instance.client;
-      var request = client.from(_storesTable).select();
+      var request = openNowOnly
+          ? client
+              .from(_storesTable)
+              .select('*, $_openNowColumn')
+              .eq(_openNowColumn, true)
+          : client.from(_storesTable).select();
 
       // Folds Arabic spelling variants server-side and quotes the value; see
       // search_pattern.dart.
@@ -342,8 +412,13 @@ class StoreRepository {
       }
 
       final results = await request.limit(limit);
+      if (openNowOnly) _openNowSupported = true;
       return (results as List).map((m) => StoreModel.fromMap(m)).toList();
     } catch (e) {
+      if (openNowOnly && _isMissingOpenNowColumn(e)) {
+        _openNowSupported = false;
+        throw const OpenNowUnsupportedException();
+      }
       // Rethrown (2026-09-15), as `searchStoresPage` does: returning [] made a
       // failed request read as "no stores". A database without the `stores`
       // table (PGRST205) is unmigrated, not failing, and stays empty.
@@ -385,6 +460,11 @@ class StoreRepository {
   /// [SearchPage.partial] is true. Pass `StoreProductMatchCounts.storeIdsByCount`
   /// (most matches first) so the cut drops the stores with the fewest matches.
   ///
+  /// [openNowOnly] (Wave B) adds `is_open_now = true` (unknown is excluded)
+  /// and reads the column into [StoreModel.isOpenNow]. When the database lacks
+  /// the column it throws [OpenNowUnsupportedException] and remembers that
+  /// for the session. False (the default) sends exactly the old query.
+  ///
   /// Errors are rethrown (as in [searchStores]); a database without the
   /// `stores` table (PGRST205) returns an empty page.
   Future<SearchPage<StoreModel>> searchStoresPage({
@@ -395,13 +475,22 @@ class StoreRepository {
     bool activeOnly = true,
     int offset = 0,
     int pageSize = kSearchPageSize,
+    bool openNowOnly = false,
   }) async {
     final size = clampSearchPageSize(pageSize);
     final from = offset < 0 ? 0 : offset;
+    if (openNowOnly && _openNowSupported == false) {
+      throw const OpenNowUnsupportedException();
+    }
     try {
       AppLogger.debug('Search stores page: query=$query, offset=$from');
 
-      dynamic request = _dbService.client.from(_storesTable).select();
+      dynamic request = openNowOnly
+          ? _dbService.client
+              .from(_storesTable)
+              .select('*, $_openNowColumn')
+              .eq(_openNowColumn, true)
+          : _dbService.client.from(_storesTable).select();
       if (activeOnly) {
         request = request.eq('is_active', true);
       }
@@ -464,6 +553,7 @@ class StoreRepository {
           .order('business_name', ascending: true)
           .order('id', ascending: true)
           .range(from, from + size);
+      if (openNowOnly) _openNowSupported = true;
       final list = (rows as List)
           .map((m) => StoreModel.fromMap(Map<String, dynamic>.from(m as Map)))
           .toList();
@@ -475,6 +565,10 @@ class StoreRepository {
         partial: partial,
       );
     } catch (e) {
+      if (openNowOnly && _isMissingOpenNowColumn(e)) {
+        _openNowSupported = false;
+        throw const OpenNowUnsupportedException();
+      }
       if (e is PostgrestException && e.code == 'PGRST205') {
         return SearchPage.empty<StoreModel>(offset: from);
       }

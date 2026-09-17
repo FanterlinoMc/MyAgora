@@ -41,6 +41,14 @@ class StoreModel {
   /// `marketplace_add_to_cart` and both checkout functions refuse.
   final bool isActive;
 
+  /// `is_open_now(stores)`, the computed column of
+  /// 20260918_store_open_now.sql: true or false by the store's structured
+  /// hours in Cairo time, null when unknown (no hours, the column was not
+  /// selected, or the database is unmigrated). Present only on rows read with
+  /// `select('*, is_open_now')`. **Read-only: [toMap] never sends it**, since
+  /// PostgREST refuses a write to a computed column.
+  final bool? isOpenNow;
+
   StoreModel({
     required this.id,
     required this.ownerId,
@@ -66,6 +74,7 @@ class StoreModel {
     this.productType3 = '',
     this.openingHours,
     this.isActive = true,
+    this.isOpenNow,
   });
 
   /// `opening_hours` is written only when [openingHours] is set, for two
@@ -129,6 +138,7 @@ class StoreModel {
       // Never throws: a missing key, null or malformed value reads as null.
       openingHours: OpeningHours.tryParse(map['opening_hours']),
       isActive: map['is_active'] != false,
+      isOpenNow: map['is_open_now'] is bool ? map['is_open_now'] as bool : null,
       createdAt: map['created_at'] != null ? DateTime.parse(map['created_at']) : null,
       updatedAt: map['updated_at'] != null ? DateTime.parse(map['updated_at']) : null,
     );
@@ -162,6 +172,7 @@ class StoreModel {
     OpeningHours? openingHours,
     bool clearOpeningHours = false,
     bool? isActive,
+    bool? isOpenNow,
   }) {
     return StoreModel(
       id: id ?? this.id,
@@ -189,6 +200,7 @@ class StoreModel {
       openingHours:
           clearOpeningHours ? null : (openingHours ?? this.openingHours),
       isActive: isActive ?? this.isActive,
+      isOpenNow: isOpenNow ?? this.isOpenNow,
     );
   }
 

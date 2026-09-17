@@ -374,3 +374,43 @@ Append-only. The newest entry is at the bottom.
   - The helper import was re-gated after the path correction (`near_me_store_list.dart`: PASS, 0 missing strings), but not compiled.
   - No query was run live.
   - Not checked on a device: the auto-load footer (built only within the cache extent), the chip row at large text scale, the minute tick pausing on a hidden tab, and the Closest re-order as pages arrive.
+
+## 2026-09-17 — Wave B: "Open now" filter on Search's Stores half (phone and desktop)
+- **Built:**
+  - `lib/ui/pages/product discovery/search_providers.dart`: the Open now block. `searchOpenNowFilterApplies(segment)` (Stores half only), `searchOpenNowOnlyProvider` (the choice), `searchOpenNowSupportedProvider` (`StoreRepository.supportsOpenNow()`; a probe error is logged through `AppLogger.warning` and read as false), `searchOpenNowRefusedProvider`, `searchOpenNowAvailableProvider` (shown only once the probe says true and no search was refused; hidden while loading), `searchOpenNowActiveProvider` (what is sent), `refuseSearchOpenNow(ref)`. `SearchStorePager` gains `openNowOnly`, fixed for the pager's life and passed to `searchStoresPage` on every page, so paging keeps the filter. `searchStorePagesProvider` watches `searchOpenNowActiveProvider` (a change reloads page 1). `searchFiltersSetProvider` and `clearSearchFilters` count and clear Open now on the Stores half only, the mirror of the price rule.
+  - `lib/ui/pages/product discovery/discovery_page.dart`: a `ref.listen` on `searchStorePagesProvider` calls `refuseSearchOpenNow` when page 1 or a later page fails with `OpenNowUnsupportedException`: the filter goes off, the control hides, and the Stores half reloads without it. `_SearchView.failed` ignores that exception, so it shows as loading, not offline. An empty Stores half with Open now on shows its own state: title `searchOpenNowEmptyTitle`, body `searchOpenNowNote` (stores without listed hours are left out, so it does not say other stores are closed), and a `searchOpenNowTurnOff` action.
+  - `lib/ui/pages/product discovery/components/search_filter_rail.dart`: `_OpenNowSection` at the top of the rail on the Stores half (where Price sits on Products). It has an eyebrow, a `_CheckRow` toggle and a `_RailNote`.
+  - `lib/ui/pages/product discovery/components/discovery_filters.dart`: `_buildOpenNowFilter` at the top of the phone sheet on the Stores half. It has a label, a `FilterChip` and a note, with text through `AgoraTokens.localized`. Reset also turns Open now off.
+  - Behaviour that is intended, not a leak: the choice stays on while the shopper is on Products, as the stored price does on Stores. The Stores pager keeps filtering in the background, and the filter dot and "Clear all" ignore it on Products. Product results are untouched.
+- **Fixed:** none
+- **Planned:** none
+- **Needs from the lead:** 4 strings. The control label reuses the existing `nearMeOpenNowChip` ("Open now" / "مفتوح الآن"). `nearMeOpenNowEmpty` is deliberately **not** reused: it says no shop at all is open, which is false once a query, category or city narrows the list.
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | `searchFilterOpeningHours` | get | Opening hours | مواعيد العمل | `search_filter_rail.dart` `_OpenNowSection`; `discovery_filters.dart` `_buildOpenNowFilter` |
+  | `searchOpenNowNote` | get | Only stores that list their opening hours are included. | تظهر فقط المتاجر التي حددت مواعيد عملها. | rail `_OpenNowSection`; sheet `_buildOpenNowFilter`; `discovery_page.dart` Open now empty state (body) |
+  | `searchOpenNowEmptyTitle` | get | No matching store with listed hours is open now | لا يوجد متجر مطابق مفتوح الآن من المتاجر التي حددت مواعيد عملها | `discovery_page.dart` `_results`, Stores half |
+  | `searchOpenNowTurnOff` | get | Show all stores | عرض كل المتاجر | `discovery_page.dart` `_results`, Stores half |
+- **Needs from other teams:** storefront: `lib/services/supabase/database/repositories/store_repository.dart` and `lib/Models/store.dart`. The contract is present and matches in the **working tree** (`searchStoresPage(openNowOnly:)`, `supportsOpenNow()`, `OpenNowUnsupportedException`, `StoreModel.isOpenNow`) but is uncommitted. Discovery's four files do not compile without it, so both must land in the same batch or storefront's first.
+- **Needs from the CTO:** apply `supabase/migrations/20260918_store_open_now.sql` (backend's). Until it is applied the control stays hidden, as designed.
+- **Files touched:** `lib/ui/pages/product discovery/search_providers.dart`, `lib/ui/pages/product discovery/discovery_page.dart`, `lib/ui/pages/product discovery/components/search_filter_rail.dart`, `lib/ui/pages/product discovery/components/discovery_filters.dart`, `docs/engineering/teams/discovery.md`, `docs/engineering/reports/discovery.md`
+- **Verified:** `bash tool/team_verify.sh --team discovery <4 dart files>`:
+  ```
+  ok    every file is discovery's
+  ok    4 Dart file(s) parse
+  ok    invisible characters: 4/4 files add none
+  FAIL  missing string getter `searchFilterOpeningHours` (requested above)
+  FAIL  missing string getter `searchOpenNowEmptyTitle` (requested above)
+  FAIL  missing string getter `searchOpenNowNote` (requested above)
+  FAIL  missing string getter `searchOpenNowTurnOff` (requested above)
+  ok    strings: 50 uses checked against 1608 AppLocalizations members, 4 missing
+  ok    l10n: app_localizations.dart unchanged from HEAD
+  ok    399  total
+  ```
+  The four FAILs are exactly the four strings requested. The repository members were read from storefront's working-tree diff.
+- **Not verified:**
+  - No analyze, build or render. Type errors against storefront's uncommitted members are not caught by the gate.
+  - Not run against a live database, whether migrated or unmigrated.
+  - When nothing matches the query at all and Open now is on, the Open now empty state shows instead of "Nothing matched". The brief asked for this, and the turn-off action leads back to the generic states.
+  - If a later page is refused, the footer's "couldn't load more / Try again" shows for the frame before the listener rebuilds the pager. It corrects itself.
+  - The chip and the rail row have not been checked at large text scale or in RTL on a device.

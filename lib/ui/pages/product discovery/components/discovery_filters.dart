@@ -40,11 +40,17 @@ class DiscoveryFilters extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context)!;
     // Hidden on the Stores half, where a store has no price to filter.
-    final showPrice =
-        searchPriceFilterApplies(ref.watch(searchSegmentProvider));
+    final segment = ref.watch(searchSegmentProvider);
+    final showPrice = searchPriceFilterApplies(segment);
+    // Stores half only, and only once the database has `is_open_now`:
+    // hidden while the probe is out and when it says no (Wave B).
+    final showOpenNow = searchOpenNowFilterApplies(segment) &&
+        ref.watch(searchOpenNowAvailableProvider);
+    final openNowOn = ref.watch(searchOpenNowOnlyProvider);
     final hasActiveFilters = selectedCategory != 'All' ||
         selectedLocation != 'All' ||
-        (showPrice && priceRange != kSearchPriceFullRange);
+        (showPrice && priceRange != kSearchPriceFullRange) ||
+        (showOpenNow && openNowOn);
 
     return Container(
       constraints: BoxConstraints(
@@ -75,6 +81,11 @@ class DiscoveryFilters extends ConsumerWidget {
                         if (showPrice) {
                           onPriceRangeChanged(kSearchPriceFullRange);
                         }
+                        // And the hidden Open now on the Products half.
+                        if (showOpenNow) {
+                          ref.read(searchOpenNowOnlyProvider.notifier).state =
+                              false;
+                        }
                       },
                       icon: const Icon(Icons.restart_alt_rounded, size: 18),
                       label: Text(l.reset),
@@ -82,6 +93,11 @@ class DiscoveryFilters extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 12),
+              // Open now (Stores half, supported databases only)
+              if (showOpenNow) ...[
+                _buildOpenNowFilter(context, ref, openNowOn),
+                const SizedBox(height: 16),
+              ],
               // Category Filter
               _buildCategoryFilter(context, ref),
               const SizedBox(height: 16),
@@ -209,6 +225,70 @@ class DiscoveryFilters extends ConsumerWidget {
               }).toList(),
             );
           },
+        ),
+      ],
+    );
+  }
+
+  /// One toggle chip: only stores whose listed hours say they are open now.
+  /// The note under it says what is left out, so a shorter list is not read
+  /// as "the other stores are closed".
+  Widget _buildOpenNowFilter(BuildContext context, WidgetRef ref, bool on) {
+    final l = AppLocalizations.of(context)!;
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          l.searchFilterOpeningHours,
+          style: AgoraTokens.localized(
+            context,
+            labelStyle.copyWith(
+              color: cs.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        FilterChip(
+          showCheckmark: false,
+          label: Text(
+            l.nearMeOpenNowChip,
+            style: AgoraTokens.localized(
+              context,
+              bodySmall.copyWith(
+                color: on ? cs.onPrimary : cs.onSurface,
+                fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ),
+          avatar: Icon(
+            on ? Icons.check : Icons.schedule_rounded,
+            size: 16,
+            color: on ? cs.onPrimary : cs.onSurfaceVariant,
+          ),
+          selected: on,
+          onSelected: (selected) =>
+              ref.read(searchOpenNowOnlyProvider.notifier).state = selected,
+          backgroundColor: cs.surface,
+          selectedColor: cs.primary,
+          side: BorderSide(
+            color: on ? Colors.transparent : cs.outline.withOpacity(0.3),
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+          elevation: on ? 2 : 0,
+          pressElevation: 2,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          l.searchOpenNowNote,
+          style: AgoraTokens.localized(
+            context,
+            bodySmall.copyWith(color: cs.onSurfaceVariant),
+          ),
         ),
       ],
     );

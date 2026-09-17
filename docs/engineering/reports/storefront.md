@@ -643,3 +643,42 @@ Append-only. The newest entry goes at the bottom.
   - `flutter analyze` was not run. `PostgrestException` is assumed to come through `supabase_flutter`, which `store_repository.dart` already imports. (`ShoppingFeedModel.id` was checked: `final String id`, so `ValueKey<String>` is sound.)
   - Nothing was rendered. Unchecked: the dock's height with the note at a large Arabic text scale, and the failed rail at 900 px.
   - An inactive store was not tested against the live database.
+
+## 2026-09-17 — Wave B: "Open now" contract for Search (StoreRepository, StoreModel)
+- **Built:**
+  - `lib/services/supabase/database/repositories/store_repository.dart`:
+    - `class OpenNowUnsupportedException implements Exception { const OpenNowUnsupportedException(); }`, top-level in the repository file.
+    - `Future<List<StoreModel>> searchStores(String query, {int limit = 200, bool openNowOnly = false})`
+    - `Future<SearchPage<StoreModel>> searchStoresPage({String query = '', String category = 'All', String location = 'All', Iterable<String> alsoIncludeStoreIds = const <String>[], bool activeOnly = true, int offset = 0, int pageSize = kSearchPageSize, bool openNowOnly = false})`. Search 9a (`search_providers.dart`) calls this one.
+    - `Future<bool> supportsOpenNow()`, an instance method.
+    - `static bool? get openNowSupported`: the session cache, null until something has asked.
+  - With `openNowOnly: true`, both searches read `select('*, is_open_now')` plus `.eq('is_open_now', true)`, so stores whose status is unknown are left out. On `searchStoresPage` the filter is ANDed with every other filter, including the `id.in` product-match branch. A success caches supported = true. A `PostgrestException` with code 42703, PGRST200 or PGRST204 caches supported = false and throws `OpenNowUnsupportedException`. Once false is cached, both methods throw it before sending any request. Any other error takes the old path (PGRST205 still gives an empty result, and everything else rethrows).
+  - `supportsOpenNow()` sends `select('id, is_open_now').limit(1)` once. It caches and returns false only on those three codes, caches true on success, and rethrows any other error without caching it.
+  - The cache is a static field, because callers construct `StoreRepository()` directly. It lasts for the app session, so the migration takes effect after a reload.
+  - With `openNowOnly: false` the query is the same as before.
+  - `lib/Models/store.dart`: `final bool? isOpenNow`, parsed from `is_open_now` only when the value is a bool (otherwise null). It is also a constructor parameter and in `copyWith(isOpenNow:)`. `toMap` never sends it. Nothing renders it.
+- **Fixed:** none
+- **Planned:** none
+- **Needs from the lead:** none
+- **Needs from other teams:** discovery → `search_providers.dart` / the Search UI: call `searchStoresPage(openNowOnly: ...)` and catch `OpenNowUnsupportedException` (import it from `store_repository.dart`), or check `supportsOpenNow()` before showing the chip. Both are additive: no existing caller has to change.
+- **Needs from the CTO:** apply `supabase/migrations/20260918_store_open_now.sql` (backend's), or the filter reports unsupported.
+- **Files touched:** `lib/services/supabase/database/repositories/store_repository.dart`, `lib/Models/store.dart`, `docs/engineering/teams/storefront.md`, `docs/engineering/reports/storefront.md`
+- **Verified:**
+    ```
+    == 2 file(s) for storefront
+    == lane
+      ok    every file is storefront's
+    == parse
+      ok    2 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 2/2 files add none
+      ok    strings: 0 uses checked against 1608 AppLocalizations members, 0 missing
+      ok    l10n: keys en 1628 -> 1628, ar 1672 -> 1672; Arabic characters 32214 -> 32214 (+0); parity en-only 11 -> 11, ar-only 55 -> 55
+    == owners
+      ok    399  total
+    PASS
+    ```
+  - Types: `postgrest-2.6.0` (the only version in the pub cache) declares `PostgrestFilterBuilder<T> eq(String column, Object value)` and `PostgrestFilterBuilder<T> or(...)`, so the two arms of the `searchStores` ternary have the same type and `.or` still applies. `searchStoresPage` already holds `request` as `dynamic`.
+  - Names: a grep over `lib/` finds `OpenNowUnsupportedException` / `openNowSupported` declared only in `store_repository.dart`. Discovery already imports it `show OpenNowUnsupportedException` (`discovery_page.dart`) and refers to it in `search_providers.dart`.
+  - The map stamp was reset to the README shape, and `check_team_ownership.sh --stale` reads it: `storefront  ff9c3857  0 commits  0 files  2 uncommitted`.
+- **Not verified:** `flutter analyze` was not run. No request was sent to the live database, so the exact error code PostgREST returns for an unknown computed column on this server (42703 expected per the migration header) is unconfirmed.
