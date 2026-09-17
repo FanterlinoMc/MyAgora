@@ -707,3 +707,158 @@ Append-only. Newest entry at the bottom.
   - Diffs A–H were not applied or parsed.
   - Whether diffs C and F matter today: `profile_radio.dart` and `profile_feed.dart` sit under `profile_page.dart`, which nothing reachable imports. They guard the watchers only in case `/Profile` comes back.
   - Nothing is visually verified, including the new error states.
+
+## 2026-09-17 — One-off storage tools: sweep orphaned post media, resize existing photos
+- **Built:**
+  - **`tool/sweep_orphaned_post_media.mjs`**
+    - **What it compares.** It lists every `post-media` object through the Storage list API, walking folder by folder and paging. It reads every `posts` row with `select=*`, paged on `id` and checked against `Prefer: count=exact`.
+    - **What counts as a reference.** An orphan is an object whose key appears in no post row. The tool checks every string in a row, including JSON columns and JSON stored as text. It recognises every stored form:
+      - public, signed and render URLs
+      - `storage/v1/object/public/<bucket>/<key>`
+      - `<bucket>/<key>`
+      - a bare key
+
+      It drops query strings, decodes percent-encoding and ignores the bucket a URL names, so any doubt keeps the file. As a final check, it keeps any object whose raw or URL-encoded key appears anywhere in the rows' text.
+    - **Dry run (the default).** It prints counts, bytes and sample public URLs, and writes `build/maintenance/orphaned_post_media.json`.
+    - **`--delete`.** It deletes only the objects in that JSON, after listing the bucket again and re-reading every post. It skips an object that is gone, is now referenced, or was created or updated in the last 24 h. It deletes in batches of 100, checks Storage's returned count against the count sent, and writes the summary to `orphaned_post_media.deleted.json`.
+    - **Safety checks.** It refuses to delete when:
+      - the posts read returns no rows
+      - no post references any file
+      - over half the bucket looks orphaned (`--force-ratio` overrides this one only)
+
+      It stops if it reads fewer rows than the exact count. Objects younger than 24 h (by the later of `created_at` and `updated_at`) are never listed as orphans, and `.emptyFolderPlaceholder` files are left alone.
+  - **`tool/resize_existing_photos.mjs`**
+    - **Dry run.** It lists `store-images`, `product-images` and `post-media`, ignoring videos. It reads each image's size from a 64 KB range read, or from the whole file when the size sits further in. It writes `build/maintenance/resize_plan.json`: each candidate with its size, orientation, target and bytes, plus every skip with its reason.
+    - **`--apply`.** Options: `--limit n` to try a few first, `--bucket` for one bucket. For each candidate it:
+      1. downloads the file and decodes it with `sharp`
+      2. works out the target size again from the decoded image, and resizes
+      3. checks the result's format, size and transparency
+      4. backs up the original to `build/maintenance/originals/<bucket>/<path>` (an existing backup is never overwritten)
+      5. uploads to the **same path** with `x-upsert: true`, the content type of the real format, and the object's existing `cache-control`
+
+      It prints bytes saved and writes the summary to `resize_applied.json`.
+    - **Sizing.** `uploadResizeTarget` is ported line for line from `image_resize_rules.dart`, including its integer round-half-up. Orientation is baked in with `sharp().rotate()` and no `withMetadata()`, so it is applied only once. JPEG is written at quality 82, and PNG keeps its alpha channel.
+    - **Deliberate difference from the app.** JPEG stays JPEG and PNG stays PNG, always. The app saves an opaque PNG as `.jpg`, but here the key cannot change, and Storage's content type follows the extension.
+    - **Skipped and logged:**
+      - GIF, WebP, HEIC/HEIF/AVIF
+      - anything that fails to decode, when the size is read or at `--apply`
+      - files whose bytes don't match their extension (e.g. JPEG bytes under `.png`, which the old native cropper wrote)
+  - **Both tools.**
+    - They read `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` from the environment, and refuse to run without them, with a non-https URL, or with an unknown flag.
+    - The key is sent only in request headers, and is never printed or written to a file.
+    - Run steps and flags are in each file's header, and `--help` prints it.
+    - The resize tool imports `listAllObjects`, `formatBytes` and `encodeKey` from the sweep tool, so keep the sweep file for as long as the resize tool is in use.
+  - **`sharp` install:** `mkdir -p build/maintenance/node && cd build/maintenance/node && npm init -y && npm install sharp@0.34.5`.
+    - Installed here, 0.34.5 loads from its prebuilt win32-x64 binary. npm warns that its install script was not run, and it works anyway.
+    - The tool loads it only when resizing, from that folder (`MAINTENANCE_NODE_DIR` overrides the folder), so `--help` and the dry run work without it.
+    - It is not in `pubspec.yaml`, and there is no `node_modules` at the repo root. That matters because `.gitignore` covers `build/` but not `node_modules`.
+- **Fixed:** none
+- **Planned:**
+  - After the CTO's runs:
+    - Read `resize_applied.json` and `orphaned_post_media.deleted.json`.
+    - Spot-check a few resized store covers and product photos in the app, rotated phone shots above all.
+    - Then propose deleting both tools. Keep `build/maintenance/originals/` until the photos are confirmed.
+  - `risk` The sweep assumes only `posts` references post-media (`post_from.dart` is the only writer today). If a future feature stores post-media URLs elsewhere, that table must be added to the sweep before it runs again.
+  - **Not covered:**
+    - the legacy `posts` bucket (`postMediaBuckets` still lists it)
+    - `profile-images` (avatars are already 512 px from `image_picker`)
+    - orphans in `store-images` and `product-images`
+- **Needs from the lead:** no strings, tokens or routes, but two things:
+  - **Stage the two tools by hand.** `bash tool/team_verify.sh --team platform --list` prints nothing for this task (checked), because it only scans `lib/`, `test/` and `supabase/` for `.dart`/`.sql`. Staging `--list` plus the map and report would leave out:
+    - `tool/sweep_orphaned_post_media.mjs`
+    - `tool/resize_existing_photos.mjs`
+  - **Not platform's:** `docs/engineering/reports/feed.md` and `docs/engineering/teams/feed.md` show as modified in the shared tree, from another batch.
+  - **No OWNERS rows.** `check_team_ownership.sh` only checks `git ls-files -co -- lib test supabase | grep -E '^(lib/.*\.dart|test/.*\.dart|supabase/.*\.sql)$'`, so `tool/*.mjs` falls outside ownership. The gate's owners total did not change.
+- **Needs from other teams:** none
+- **Needs from the CTO:** run both tools with the service-role key set in the environment, **sweep first**:
+  1. **Sweep:**
+     1. Dry run.
+     2. Open a few sample URLs and confirm no live post shows them.
+     3. `--delete`.
+  2. **Resize:**
+     1. Dry run.
+     2. `--apply --limit 3`, then check those photos in the app.
+     3. `--apply`.
+
+  **The order matters.** A resize replaces the file, which moves its `updated_at`, so the sweep's 24-hour grace period would hide every resized orphan for a day. It would also spend work resizing files that are about to be deleted.
+
+  **Two warnings:**
+  - Deleting cannot be undone. Storage has no trash.
+  - After a resize, the CDN or a phone's image cache may show the old file until its cache expires (`max-age`, normally 3600 s).
+- **Files touched:**
+  - `tool/sweep_orphaned_post_media.mjs` (new)
+  - `tool/resize_existing_photos.mjs` (new)
+  - `docs/engineering/teams/platform.md`: Rule 5's "existing objects" line, and a Storage maintenance entry under Where to start
+  - `docs/engineering/reports/platform.md`
+  - Not tracked by git: `build/maintenance/node/` (the sharp install, gitignored)
+  - No Dart edits.
+- **Verified:**
+  - **Gate:** `bash tool/team_verify.sh --team platform tool/sweep_orphaned_post_media.mjs tool/resize_existing_photos.mjs`
+    ```
+    == 2 file(s) for platform
+    == lane
+      ok    every file is platform's
+    == parse
+      ok    no Dart files
+    == strings and invisible characters
+      ok    invisible characters: 2/2 files add none
+      ok    strings: 0 uses checked against 1608 AppLocalizations members, 0 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+    == owners
+      ok    399  total
+    PASS
+    ```
+    The gate accepts `.mjs` files. The lane check skips anything that isn't Dart or SQL, and the invisible-character scan still covers them.
+  - **`node tool/sweep_orphaned_post_media.mjs --self-check`: 13 passed, 0 failed.**
+    - **Test data.** A fake Storage and database: 12 objects across store and post folders, and 7 post rows. The rows hold references as:
+      - a public URL with `%20`
+      - a video URL
+      - a URL in `metadata`
+      - a URL in the caption
+      - `post-media/<key>`
+      - a bare key
+      - `photos` stored as JSON text
+
+      A page size of 2 forces folder walking and paging.
+    - **Dry run:** 12 objects, 7 rows, 7 referenced, 2 young (one new upload, one re-uploaded today), 2 orphans (1.3 KB).
+    - **Paging:** a server row cap below the page size still reads every row, and reading fewer rows than the exact count stops the run.
+    - **Delete.** Between the dry run and the delete, one orphan became referenced, one plan entry disappeared, a referenced file was added to the plan, and one file was re-uploaded. Only the one file still orphaned and old was deleted: in plan 5, deleted 1, gone 1, now referenced 2, within 24 h 1.
+    - **Refusal:** delete refuses when the posts read returns no rows.
+  - **`node tool/resize_existing_photos.mjs --self-check`: 13 passed, 0 failed.** The test images are real JPEG, PNG, GIF and WebP files generated with sharp, plus a fake HEIC header.
+    - **Sizing:** every sizing assertion from the Dart report holds on the port.
+
+      | input | result |
+      |---|---|
+      | 4608x3456 | 1600x1200 |
+      | 3456x4608 | 1200x1600 |
+      | 4000x3000 at max 512 | 512x384 |
+      | 3000x3000 | 1600x1600 |
+      | 4032x1816 | 1600x721 |
+      | 10000x3 | 1600x1 |
+      | 800x600, 1600x1200 | unchanged |
+      | 1601x1 | 1600x1 |
+      | 0x100 | unchanged |
+      | 4608x3456, EXIF 6 or 8 | 1200x1600 |
+      | 4608x3456, EXIF 3 | 1600x1200 |
+    - **Size reading:** the reader matches sharp on size and orientation for six files. A JPEG with 130 KB of metadata before its size falls back to a full download.
+    - **EXIF 6:** stored 3000x2000 (left red, right blue) becomes 1067x1600 with red on top and blue at the bottom, and no orientation tag is left. The rotation was applied exactly once.
+    - **PNG transparency:** a 2400x1800 PNG with a transparent left half becomes a 1600x1200 PNG with 4 channels. The left half has alpha 0; the right half has alpha 255 and is green.
+    - **Skips**, with the reasons as printed:
+      - `jpeg header could not be read (failed to decode)`
+      - `format .gif is not resized`
+      - `bytes are jpeg under a .png name`
+      - a readable size over a broken body is skipped at apply (`VipsJpeg: premature end of JPEG image`) and not backed up
+
+      1200x800 and 1600x1200 are left alone.
+    - **Apply against fake storage.** 4 photos resized, 305.6 KB down to 41.7 KB. They were uploaded to the same four paths with `x-upsert: true`, keeping `image/jpeg` or `image/png` and `max-age=3600`. Each backup is byte-identical to its original. A second apply resizes nothing and keeps the first backups.
+  - Both tools refuse to run without the environment variables (exit 2), with an `http://` URL, or with an unknown flag. `--help` prints the header.
+- **Not verified:**
+  - **Nothing has run against the real project** (there is no key here). On the first dry run, confirm that:
+    - the list API marks folders with `id: null` and returns `metadata.size` and `cacheControl`
+    - `DELETE /storage/v1/object/post-media` with `{prefixes}` returns the deleted objects
+    - range reads work on `/storage/v1/object/<bucket>/<path>` (a 200 instead of a 206 still works, only slower)
+    - upload with `x-upsert` replaces the file
+  - The visual quality of sharp's lanczos3 resize and quality-82 JPEG, compared with the browser canvas path the app uses.
+  - Real phone photos: CMYK JPEGs and 16-bit PNGs.
+  - How long the CDN keeps serving the old bytes after a replace.
+  - Whether a service-role upsert clears the object's `owner` in `storage.objects`. Watch for it on the first apply. Read against backend's policies, no app path breaks: post-media deletion has a store-folder leg, store-images is folder-scoped, and product-images is never overwritten or deleted by the app.

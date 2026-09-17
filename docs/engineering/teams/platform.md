@@ -193,7 +193,7 @@ Packages (pubspec.lock): firebase_core 4.5.0 (web 3.5.0), firebase_auth 6.2.0, c
    - **Failure is safe:** a throw or a 20 s stall is logged (`AppLogger.warning`) and the original bytes are cached. On native the resize is part of the crop call, so a crop failure is still the old "couldn't prepare this image".
    - The 20 MB web pick limit is checked on the original, before resizing.
    - Sizing math is the pure `image_resize_rules.dart`; copy it out and `dart run` it to check (31 assertions in `reports/platform.md`, 2026-09-15).
-   - Existing objects are not resized (new uploads only).
+   - Existing objects are not resized by the app. The one-off `tool/resize_existing_photos.mjs` (2026-09-17, not yet run) shrinks them in place: same path, upsert, JPEG stays JPEG and PNG stays PNG (unlike the app, which renames an opaque PNG to `.jpg`).
 6. **Class-name clashes; resolve by path:**
    - `EmptyState` at `empty_states.dart:698` and `state_builders.dart:281`. Four live files import both (`user_profile.dart`, `product_row.dart`, `profile_feed.dart`, `profile_page.dart`), so writing `EmptyState(` there is an ambiguous-import error. Use `EmptyStates.*` or `hide`.
    - `AppLogger` at `helpers/app_logger.dart:4` (`info/warning/...`) and dead `services/logger_service.dart:3` (`d/i/w/e`).
@@ -262,6 +262,7 @@ Packages (pubspec.lock): firebase_core 4.5.0 (web 3.5.0), firebase_auth 6.2.0, c
 | 17 | `LocalNotificationService().initialize()` is called twice on web; whether the second call is a no-op is up to messaging's class, not read here | `main.dart:116,138` (shared) | risk | report to lead |
 
 ## Where to start for common changes
+- **Storage maintenance (one-off Node tools, outside OWNERS scope):** `tool/sweep_orphaned_post_media.mjs` (post-media files no `posts` row references; dry run, then `--delete`) and `tool/resize_existing_photos.mjs` (photos over 1600 px in store-images, product-images and post-media; dry run, then `--apply`). Run steps are in each header; both take `--self-check`. Outputs, the `sharp` install and originals live under the gitignored `build/maintenance/`. The sweep assumes only `posts` references post-media: if another table ever stores those URLs, add it to the sweep first.
 - **Deploy web:** follow Release. Verify the byte count and hash live, and probe any new static asset for `content-type`.
 - **A new generic widget:** check the fan-in table first (`EmptyStates`, `AsyncValueBuilder`, `SnackBarHelper` probably exist). New visual work belongs in `AgoraTokens` (lead), not `text_styles.dart`.
 - **Localised text in a widget:** `ref.l((l) => l.key)` plus `ref.localizedStyle(...)`. The key itself is a Needs-from-the-lead entry.
