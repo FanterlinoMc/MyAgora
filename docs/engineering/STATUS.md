@@ -66,6 +66,7 @@ against the database.
    18. `20260918_hotels_travel_and_descriptions.sql` (**Wave B, not applied**): renames "Hoteles & Travel" to "Hotels & Travel" in every table and re-ranks that board; clears only the invented "Store located in <city>" descriptions. Independent; apply with the Wave B release (the app accepts both spellings).
    19. `20260918_order_status_server_only.sql` (**Wave B, not applied — LAST**): only a store owner, through the server, can change a café order's status; a shopper can no longer mark their own order delivered to get a verified review. **Apply only after the Wave B release (pos) is live.** Applied earlier, every till status tap silently does nothing.
    20. `20260918_order_insert_pending.sql` (**not applied**; CTO decision 2026-09-17): an order a shopper creates directly always starts as pending, closing the insert half of the verified-review hole (19 closes the update half). Independent, no release needed, safe any time. Afterwards run its read-only check 4: it lists past non-pending orders that look client-made. Decide what to do with those before applying 13, because reviews verified by a forged order stay verified.
+   21. `20260918_search_product_category_counts.sql` (**not applied**): exact category counts in Search. Independent, no release needed. Afterwards run its six read-only checks, and check a broad search shows counts with no "first 200" note.
    After 13–14, signed-in tests: editing `likes_count` / `is_verified` / `stores.rating` directly does nothing; a like and a Helpful vote from another account still move the counts and the ranking; store, post, product and profile photos still upload; uploading into another store's folder is refused.
 2b. **Wave B storage maintenance (run with the service-role key in your shell, never in the repo; sweep first):**
    `export SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=…`, then `node tool/sweep_orphaned_post_media.mjs` (dry run; open a few sample URLs), then `--delete`.
@@ -79,6 +80,7 @@ against the database.
 4. **Read-only checks in the SQL editor:** `select jobname, schedule from cron.job;`
    (both ranking jobs present?); `select count(*) from top_ranks;` against
    Settings → API → Max rows; `select relrowsecurity from pg_class where relname = 'marketplace_idempotency_keys';`
+5. **Fix pass C tests (2026-09-17):** (a) signed out, open `/CartPage`, sign up with a new Google account as a shopper: you should end on the cart; (b) a new store owner ends on `/` after store setup; (c) tap "Open a store", leave mid-setup: the app works as a shopper and shows "Continue store setup", which resumes it; (d) scroll slowly past 4+ feed videos: each preloaded one plays; (e) open Reels, swipe 3, close, 5 times: the feed stays smooth; (f) fling the feed and stop: no audio from off-screen video; (g) share a myagoraz.com link: the card shows the Agora image (Facebook Sharing Debugger clears old previews). Also: does the `@AgoraEgypt` X account exist? The share tags name it.
 5. **Tests only a signed-in person or a device can do** (none of this pass has been seen on screen):
    - web sign-in from a protected page returns there; other people's names on reviews; a new review's time; "Saved by N" after 6; Android video posting; following a store; a helpful vote reaching the score
    - ~~cancel a pending order~~ **passed** (CTO, 2026-09-15); still to confirm: the store's in-app notification of it (migration 9)
@@ -176,22 +178,22 @@ as 31180; the true count after it was 31222.
 
 | Issue | Team |
 |---|---|
-| The video preload path hands out an already-disposed controller (needs a device check first) | feed |
-| Two video services leak a listener on every reels visit | feed |
+| ~~The video preload path hands out an already-disposed controller~~ fixed 2026-09-17 (fix pass C, not deployed): proven from the code, it happened every time (feed cards too); device test in §1 item 5 | feed |
+| ~~Two video services leak a listener on every reels visit~~ fixed 2026-09-17 (fix pass C, not deployed), plus a connectivity subscription and timer added on every visit | feed |
 | ~~Storefront post rows are not keyed by post id, so a delete there restarts videos below it~~ fixed 2026-09-15 (fix pass, not deployed) | storefront |
 | ~~"Buy now" does not block a closed store on the client~~ fixed 2026-09-15 (fix pass, not deployed) | commerce |
 | ~~The status ladder offers Delivered on a `shipped` order~~ fixed 2026-09-15 (fix pass, not deployed) | commerce |
 | ~~Café notification chips print the table's id instead of its number~~ fixed 2026-09-15 (owner panel, and the guest menu, cart and order pages, which built "Table 3fa85f64…" from the uuid; now looked up once per table from `public_tables`; fix pass, not deployed) | pos |
-| A brand-new guest signing in with a return path lands on `/` after onboarding | accounts + lead (router) |
-| Share-card images (`og:image`) point at files that do not exist | platform |
+| ~~A brand-new guest signing in with a return path lands on `/` after onboarding~~ fixed 2026-09-17 (fix pass C, not deployed): the page rides through onboarding as `?from=`; a new store owner still lands on `/` after store setup | accounts + lead (router) |
+| ~~Share-card images (`og:image`) point at files that do not exist~~ fixed 2026-09-17 (fix pass C, not deployed): `web/og-image.png`; share copy no longer claims best price, trusted stores or exclusive offers. Still open: PWA icons are Flutter placeholders | platform |
 | ~~`searchProducts`, `searchStores`, `getStoresInBounds` still turn errors into empty results~~ fixed 2026-09-15 (fix pass, not deployed; every screen reader already had an error state) | storefront |
 | ~~Product images upload without a store folder~~ fixed 2026-09-15 (fix pass, not deployed): new photos go to `product-images/<storeId>/<uuid>_<name>`. Migration 14 still allows root uploads so the live app keeps working; drop that leg in a later migration once this release is live | merchant, then backend |
 | ~~A post author can set `likes_count`; a signed-in user can create files in another store's folder~~ fix written 2026-09-15 (migrations 13–14, not applied); also guards review Helpful counts, the verified badge and store ratings | backend |
 | ~~A chat notification stays unread after its chat is read~~ fixed 2026-09-15 (fix pass, not deployed; device-check the `data->>conversation_id` filter) | messaging |
-| Search's category facets still read 200 priced rows | discovery |
-| A ranked store outside the 200-row browsing list shows no structured hours on Near me | ranking + discovery |
-| The app's Cairo summer-time rule covers 2023–2027 only (then it claims nothing) | storefront |
-| An account that abandons "Open a store" mid-setup is held on store setup until it finishes or backs out | accounts |
+| ~~Search's category facets still read 200 priced rows~~ fixed 2026-09-17 (fix pass C, not deployed): exact once migration 21 is applied; until then the list says it is a sample of the first 200 | discovery + backend |
+| ~~A ranked store outside the 200-row browsing list shows no structured hours on Near me~~ fixed 2026-09-17 (fix pass C, not deployed) | ranking + discovery |
+| ~~The app's Cairo summer-time rule covers 2023–2027 only~~ fixed 2026-09-17 (fix pass C, not deployed): the rule was already computed; the 2028 cut-off is removed (checked hourly 2022–2035 against ICU) | storefront |
+| ~~An account that abandons "Open a store" mid-setup is held on store setup until it finishes or backs out~~ fixed 2026-09-17 (fix pass C, not deployed): it is a shopper with "Continue store setup" | accounts + lead (router) |
 | iPhone: no Podfile, deployment target 11.0 vs Firebase's iOS 15, no dSYM upload | platform |
 | The cart's unfiltered DELETE channel is untested on a device | commerce (device test) |
 | ~~Other providers in `streams_providers.dart` still turn failures into empty~~ fixed 2026-09-15 (fix pass, not deployed): `orderDetailProvider`, `getStoreOrders`, `productRow` now surface errors; 23 unread providers deleted. `getStore` and `getStoreProductCategories` followed on 2026-09-17 once the router gates and merchant's product forms got error states; only `getUserPost` still swallows, until the retired `/Profile` files that read it are deleted — diffs in reports/platform.md 2026-09-15 | platform, merchant, lead |

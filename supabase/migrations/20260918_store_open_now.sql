@@ -29,7 +29,7 @@
 --
 -- Cairo local time is `p_at AT TIME ZONE 'Africa/Cairo'`, so Postgres's tz
 -- database decides summer time for any year. The Dart model hardcodes the
--- 2023+ rule and answers "unknown" outside 2023-2027; this function has no
+-- 2023+ rule and answers "unknown" before 2023; this function has no
 -- such window. It is only as right as the server's tzdata: Egypt's summer
 -- time returned in 2023 (tzdata 2023c). The first rows of the test query at
 -- the bottom (the April and October switches, and July) fail on older tzdata.
