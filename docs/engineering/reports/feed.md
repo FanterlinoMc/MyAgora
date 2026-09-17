@@ -228,3 +228,63 @@ Append-only. One entry per task, newest entry at the bottom.
   - Not seen at all: the menu's rendering and position in RTL, the header below 340, the dialogs on a phone keyboard, and whether a playing video survives an in-place caption replace on a device.
   - Known limit, not a defect: a legacy post whose `posts.store_id` holds something other than its store's id (for example the owner id that `getStorePostsFamily`'s `(storeId, ownerId)` key and `_postStoreTarget` tolerate) does not match `ownedStoreIdProvider` and shows no menu. Its files would also fail the store-folder check, so they would be kept and logged.
   - Realtime payload facts from `realtime_client-2.7.0` `types.dart`: `PostgresChangeEvent` is `all, insert, update, delete`, so `eventType.name` is exactly `'delete'` / `'update'`. `oldRecord` is `payload['old']`. That a DELETE's old record carries the primary key under the default replica identity is Supabase's documented behaviour and was not observed here. If `id` were missing, the event would fall back to the page-1 refresh, and a post deleted in another session would then stay below page 1 until pull to refresh. The owner's own delete is unaffected, because it is local.
+
+## 2026-09-17 — Wave B: server-side paging for the Top ranked feed tab
+- **Built:** Top ranked now pages like the other tabs, with no migration.
+  - `shopping_feed_repository.dart`: `TopRankedPlan`, `TopRankedPosition`, `TopRankedPage`, `getTopRankedPlan`, `getTopRankedPage`.
+    - The plan is the order the tab walks. It has one step per store on the `All` board (`top_ranks` `category = 'All'`, ordered `ranking_score desc nulls last, store_id`). That is the exact `ROW_NUMBER()` that `ranking_rerank` writes into `rank`, so the order is right even where `rank` is still 0. After the board come the other stores the client can read (sorted ids, 100 per step), newest first, the way unranked stores sat last before. The tail has no `is_active` filter, so posts from inactive stores can appear at the end. The old `getFeedPosts()` did not filter them either.
+    - Each page reads the steps in order, newest first inside each store, through the existing `getPostsForStoresPage` keyset. Stores not started yet are fetched 32 at a time. The group doubles after a short result, up to 64, and halves after a full one, down to 8. A result shorter than the limit holds all of that group's posts, so it is kept whole and stable-sorted by plan position, with the server's order kept inside each store. A full result keeps only the first store's rows, and that store then continues alone from the group's cursor. A page stops at the limit, or after 8 requests once it holds a post. An empty page never stops early, so the "no posts" state cannot show while posts exist further down.
+  - `feed_providers.dart`:
+    - The Top ranked build freezes the plan in `_rankedPlan`, then loads `firstRankedPage`. `loadMore` appends with `appendRankedPage`, and `hasMore` comes from the walk position, not the row count.
+    - `FeedPostsState` gained `rankedAt`, carried through every copy.
+    - The footer (loading, retry, end), de-duplication by id, keyed rows and `removePost` / `replacePost` are unchanged and work on this tab.
+    - If the board can't be read or is empty, the tab pages newest first like For you instead of showing nothing.
+- **Fixed:**
+  - An appended page can no longer reorder loaded rows. The old tab sorted 50 posts by rank on the client, so it could not page. Now pages arrive already in the frozen order and are never re-sorted.
+  - The Top ranked build no longer watches `storeRankIndexProvider`. It used to reload the tab on every `top_ranks` write (known issue 16), which with paging would also have reset the pages and restarted the playing video. A rank change now applies on pull to refresh or retry.
+  - Post events on this tab never go through `mergeFirstPage`, which re-sorts newest first:
+    - With one page loaded, an insert reloads that page in the same plan order (`_keepRankedPlanOnce`). `StoreCreatedEvent` takes a fresh plan.
+    - With more pages loaded, the change is logged and appears on refresh.
+    - Deletes and edits still apply in place.
+  - Deleted the unused `sortPostsByStoreRank`, which had no callers in `lib/` or `test/`.
+- **Planned:**
+  - Run the tab on a device: scroll past page 1 while a video plays, then pull to refresh.
+  - Optional later, **proposed — needs CTO approval**: a `feed_top_ranked_page` RPC would do the walk in one request per page. It is not needed for correctness (see below).
+- **Needs from the lead:** none. No strings: the list's footer strings (`feedLoadMoreFailed`, `retry`, `feedEndOfFeed`) are reused, and `feed_post_list.dart` changed only in a comment.
+- **Needs from other teams:**
+  - ranking → `docs/engineering/teams/ranking.md` line 5 (and the OWNERS suggestion in `reports/ranking.md`): drop `sortPostsByStoreRank` from the code deferred to move. It was deleted today, and only `storeRankIndexProvider` and `StoreRankChipData` are left to move.
+  - ranking → `feed_providers.dart` `storeRankIndexProvider` (still ours until it moves). The chip works out rank from score with no `store_id` tie-break, so between stores with equal scores a chip number can differ from the tab order and from `top_ranks.rank`. Worth reading `rank`, or adding the tie-break, when it moves.
+- **Needs from the CTO:** none. No migration.
+- **Files touched:**
+  - `lib/services/supabase/database/repositories/shopping_feed_repository.dart`
+  - `lib/providers/feed_providers.dart`
+  - `lib/ui/pages/feed/feed_post_list.dart` (comment only)
+  - `docs/engineering/teams/feed.md`, `docs/engineering/reports/feed.md`
+  - Deleted files: none
+- **Verified:**
+  - `bash tool/team_verify.sh --team feed lib/providers/feed_providers.dart lib/services/supabase/database/repositories/shopping_feed_repository.dart lib/ui/pages/feed/feed_post_list.dart`:
+    ```
+    == lane
+      ok    every file is feed's
+    == parse
+      ok    3 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 3/3 files add none
+      ok    strings: 0 uses checked against 1608 AppLocalizations members, 0 missing
+      ok    l10n: app_localizations.dart unchanged from HEAD
+    == owners
+      ok    399  total
+    PASS
+    ```
+  - `postgrest-2.6.0` `order` defaults to `ascending: false`, so both orders pass it explicitly.
+  - The plan order was checked against `ranking_rerank` in `20260916_live_ranking_trigger.sql`. `ranking_upsert_stores` gives every active store an `All` row, so the tail after the board is inactive stores and stores not scored yet.
+- **Not verified:**
+  - No analyze, so types are unchecked. Nothing was run on a device or against the live database.
+  - Known limits:
+    - Posts with a null `store_id` are not on Top ranked.
+    - A store created after the plan was frozen shows only after refresh, unless a `StoreCreatedEvent` arrives while one page is loaded.
+    - The plan reads at most 1000 board rows and 1000 stores (PostgREST max rows).
+    - A tail step's `in` list is at most 100 ids.
+  - Request cost, not measured:
+    - The first page has no request cap while it is still empty. It has to be uncapped, because `feed_post_list.dart` shows the empty state and builds no footer when there are no posts. On a board of N stores that mostly have no posts, it costs about N/64 round trips, after ramping up from 32 (~300 ms each from Egypt), where the tab used to cost one request.
+    - Once a page holds a post it stops after 8 requests. Stores with many posts each can force full-group fallbacks, which throw away rows.

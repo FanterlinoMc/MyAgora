@@ -50,9 +50,9 @@ class FeedPostList extends ConsumerWidget {
     final notifier = ref.read(feedPostsProvider(tab).notifier);
 
     return postsState.when(
-      // The Following tab's future depends on the follow set and Top ranked's
-      // on the rank stream, so both re-run whenever those change — every follow
-      // tap, every ranking tick. Without this the whole list would blink back
+      // The Following tab's future depends on the follow set, and Top ranked
+      // reloads its only page when a post changes, so both re-run while
+      // posts are on screen. Without this the whole list would blink back
       // to a spinner each time. The first load still shows one, because there
       // is no previous data to keep.
       skipLoadingOnReload: true,

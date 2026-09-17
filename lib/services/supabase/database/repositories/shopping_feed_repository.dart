@@ -36,12 +36,218 @@ class FeedPage {
   );
 }
 
+/// The order the Top ranked tab walks, frozen when its first page loads.
+///
+/// [steps] is read front to back, each step newest first: one step per store
+/// on the 'All' board, best first, then the stores with no board row
+/// ([TopRankedPlan.tailChunkSize] to a step, so an `in` list stays short).
+/// Freezing it is what keeps paging stable: a rank that moves mid-session
+/// cannot reorder rows already shown or make a later page skip or repeat a
+/// store. The next build (pull to refresh) takes a new plan.
+class TopRankedPlan {
+  final List<List<String>> steps;
+
+  /// How many store ids of the board this plan was built from.
+  final int rankedCount;
+
+  const TopRankedPlan({required this.steps, required this.rankedCount});
+
+  static const int tailChunkSize = 100;
+
+  factory TopRankedPlan.from(List<String> rankedIds, List<String> tailIds) {
+    return TopRankedPlan(
+      rankedCount: rankedIds.length,
+      steps: <List<String>>[
+        for (final id in rankedIds) <String>[id],
+        for (var i = 0; i < tailIds.length; i += tailChunkSize)
+          tailIds.sublist(
+            i,
+            i + tailChunkSize < tailIds.length
+                ? i + tailChunkSize
+                : tailIds.length,
+          ),
+      ],
+    );
+  }
+}
+
+/// Where the next Top ranked page starts: the step being read and, when that
+/// step was left part-way, the keyset inside it.
+class TopRankedPosition {
+  final int step;
+  final FeedCursor? inside;
+
+  const TopRankedPosition({required this.step, this.inside});
+}
+
+/// One page of the Top ranked walk. [next] is null once every step is read.
+class TopRankedPage {
+  final List<ShoppingFeedModel> posts;
+  final TopRankedPosition? next;
+
+  const TopRankedPage({required this.posts, required this.next});
+}
+
 /// Repository for shopping feed/posts operations
 class ShoppingFeedRepository {
   final SupabaseDBService _dbService = SupabaseDBService();
 
   static const String _postsTable = 'posts';
   static const String _storesTable = 'stores';
+
+  /// Stores fetched together while walking single-store steps that have not
+  /// been started: from [_startRankedGroup], doubled after a short result up
+  /// to [_maxRankedGroup], halved after a full one down to [_minRankedGroup].
+  /// Most board stores have no posts, and a group costs one request whatever
+  /// its size, so it starts wide.
+  static const int _maxRankedGroup = 64;
+  static const int _startRankedGroup = 32;
+  static const int _minRankedGroup = 8;
+
+  /// Requests one Top ranked page may make once it holds at least one post.
+  /// A page that is still empty keeps going, uncapped: an empty first page
+  /// would show the "no posts" state (the list builds no footer to load
+  /// more) while posts exist further down the board.
+  static const int _maxRankedRequests = 8;
+
+  /// The Top ranked walk: the 'All' board's stores in rank order, then every
+  /// other store the client can read.
+  ///
+  /// Ordered `ranking_score desc nulls last, store_id`, which is exactly the
+  /// `ROW_NUMBER()` that `ranking_rerank` (20260916_live_ranking_trigger.sql)
+  /// writes into `top_ranks.rank`. Ordering by the score rather than the
+  /// column keeps it right where `rank` is still its default 0.
+  ///
+  /// Returns null when the board cannot be read or is empty; the tab then
+  /// falls back to newest first. A failure to read `stores` only drops the
+  /// tail (logged). Both reads are capped by PostgREST's max rows (1000).
+  Future<TopRankedPlan?> getTopRankedPlan() async {
+    final List<String> rankedIds;
+    try {
+      final rows = await _dbService.client
+          .from('top_ranks')
+          .select('store_id')
+          .eq('category', 'All')
+          .order('ranking_score', ascending: false, nullsFirst: false)
+          .order('store_id', ascending: true);
+      final seen = <String>{};
+      rankedIds = <String>[
+        for (final row in List<Map<String, dynamic>>.from(rows))
+          if ((row['store_id']?.toString() ?? '').isNotEmpty &&
+              seen.add(row['store_id'].toString()))
+            row['store_id'].toString(),
+      ];
+    } catch (e) {
+      AppLogger.error('Top ranked: the board could not be read: $e');
+      return null;
+    }
+    if (rankedIds.isEmpty) return null;
+
+    var tailIds = const <String>[];
+    try {
+      final rows = await _dbService.client.from(_storesTable).select('id');
+      final ranked = rankedIds.toSet();
+      tailIds = <String>[
+        for (final row in List<Map<String, dynamic>>.from(rows))
+          if ((row['id']?.toString() ?? '').isNotEmpty &&
+              !ranked.contains(row['id'].toString()))
+            row['id'].toString(),
+      ]..sort();
+    } catch (e) {
+      AppLogger.error(
+          'Top ranked: stores could not be read, unranked stores left out: $e');
+    }
+
+    return TopRankedPlan.from(rankedIds, tailIds);
+  }
+
+  /// One page of Top ranked: posts in [plan] order, newest first inside each
+  /// step, starting at [after].
+  ///
+  /// Steps not yet started are fetched several stores at a time. A group
+  /// that comes back shorter than [limit] holds every post of its stores, so
+  /// it is ordered by the plan (the server's newest-first order kept inside
+  /// each store) and taken whole. A full group proves only that the first
+  /// store's posts down to the group's last row are all there: those are
+  /// kept, and that store continues on its own from the group's cursor. The
+  /// other stores' rows are dropped and fetched again when their turn comes.
+  ///
+  /// A page may hold more than [limit] posts (a store's extras are kept
+  /// rather than fetched again), and fewer when it stopped on the request
+  /// cap; [TopRankedPage.next] alone says whether more exist.
+  Future<TopRankedPage> getTopRankedPage(
+    TopRankedPlan plan, {
+    TopRankedPosition? after,
+    int limit = 50,
+  }) async {
+    final steps = plan.steps;
+    var step = after?.step ?? 0;
+    FeedCursor? inside = after?.inside;
+    var group = _startRankedGroup;
+    var requests = 0;
+    final posts = <ShoppingFeedModel>[];
+
+    while (step < steps.length) {
+      if (posts.length >= limit) break;
+      if (posts.isNotEmpty && requests >= _maxRankedRequests) break;
+
+      final current = steps[step];
+      if (inside != null || current.length != 1) {
+        // A step left part-way, or a tail chunk: plain keyset inside it.
+        final page =
+            await getPostsForStoresPage(current, after: inside, limit: limit);
+        requests++;
+        posts.addAll(page.posts);
+        if (page.isLastPage) {
+          step++;
+          inside = null;
+        } else {
+          inside = page.nextCursor;
+        }
+        continue;
+      }
+
+      final ids = <String>[];
+      var end = step;
+      while (end < steps.length &&
+          steps[end].length == 1 &&
+          ids.length < group) {
+        ids.add(steps[end].first);
+        end++;
+      }
+
+      final page = await getPostsForStoresPage(ids, limit: limit);
+      requests++;
+
+      if (page.isLastPage) {
+        final order = <String, int>{
+          for (var i = 0; i < ids.length; i++) ids[i]: i,
+        };
+        final indexed = <(int, ShoppingFeedModel)>[
+          for (var i = 0; i < page.posts.length; i++) (i, page.posts[i]),
+        ]..sort((a, b) {
+            final byStore = (order[a.$2.storeId] ?? ids.length)
+                .compareTo(order[b.$2.storeId] ?? ids.length);
+            return byStore != 0 ? byStore : a.$1.compareTo(b.$1);
+          });
+        posts.addAll(indexed.map((entry) => entry.$2));
+        step = end;
+        group = group * 2 > _maxRankedGroup ? _maxRankedGroup : group * 2;
+      } else {
+        final first = ids.first;
+        posts.addAll(page.posts.where((post) => post.storeId == first));
+        inside = page.nextCursor;
+        group = group ~/ 2 < _minRankedGroup ? _minRankedGroup : group ~/ 2;
+      }
+    }
+
+    return TopRankedPage(
+      posts: posts,
+      next: step < steps.length
+          ? TopRankedPosition(step: step, inside: inside)
+          : null,
+    );
+  }
 
   /// Create a new post
   Future<ShoppingFeedModel> createPost(ShoppingFeedModel post) async {

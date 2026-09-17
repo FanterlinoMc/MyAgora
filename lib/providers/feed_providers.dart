@@ -131,12 +131,16 @@ class FeedPostsState {
   /// The last row fetched so far; the next page starts after it.
   final FeedCursor? cursor;
 
-  /// False once a page came back short. Always false for Top ranked, which
-  /// does not page.
+  /// False once the feed has ended: a short page, or the end of the Top
+  /// ranked walk.
   final bool hasMore;
 
   /// Pages appended so far, the first one included.
   final int pagesLoaded;
+
+  /// Where the next Top ranked page starts, when that tab walks the board.
+  /// Null for the other tabs, and for Top ranked once the walk is done.
+  final TopRankedPosition? rankedAt;
 
   /// A next page is in flight.
   final bool isLoadingMore;
@@ -151,6 +155,7 @@ class FeedPostsState {
     this.cursor,
     this.hasMore = false,
     this.pagesLoaded = 1,
+    this.rankedAt,
     this.isLoadingMore = false,
     this.loadMoreError,
   });
@@ -159,6 +164,13 @@ class FeedPostsState {
         posts: _uniqueById(page.posts),
         cursor: page.nextCursor,
         hasMore: !page.isLastPage,
+      );
+
+  /// The first page of the Top ranked walk.
+  factory FeedPostsState.firstRankedPage(TopRankedPage page) => FeedPostsState(
+        posts: _uniqueById(page.posts),
+        rankedAt: page.next,
+        hasMore: page.next != null,
       );
 
   /// The end-of-feed row. Not shown when the first page was already the
@@ -175,6 +187,7 @@ class FeedPostsState {
       cursor: cursor,
       hasMore: hasMore,
       pagesLoaded: pagesLoaded,
+      rankedAt: rankedAt,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       loadMoreError:
           clearLoadMoreError ? null : (loadMoreError ?? this.loadMoreError),
@@ -193,6 +206,23 @@ class FeedPostsState {
       ],
       cursor: page.nextCursor ?? cursor,
       hasMore: !page.isLastPage,
+      pagesLoaded: pagesLoaded + 1,
+    );
+  }
+
+  /// [page] of the Top ranked walk appended after the posts already loaded.
+  /// Nothing loaded moves: the walk is in a frozen order, and a post already
+  /// in the list keeps its place.
+  FeedPostsState appendRankedPage(TopRankedPage page) {
+    final seen = <String>{for (final post in posts) post.id};
+    return FeedPostsState(
+      posts: <ShoppingFeedModel>[
+        ...posts,
+        for (final post in page.posts)
+          if (seen.add(post.id)) post,
+      ],
+      rankedAt: page.next,
+      hasMore: page.next != null,
       pagesLoaded: pagesLoaded + 1,
     );
   }
@@ -227,6 +257,7 @@ class FeedPostsState {
       cursor: cursor,
       hasMore: hasMore,
       pagesLoaded: pagesLoaded,
+      rankedAt: rankedAt,
       isLoadingMore: isLoadingMore,
       loadMoreError: loadMoreError,
     );
@@ -247,6 +278,7 @@ class FeedPostsState {
       cursor: cursor,
       hasMore: hasMore,
       pagesLoaded: pagesLoaded,
+      rankedAt: rankedAt,
       isLoadingMore: isLoadingMore,
       loadMoreError: loadMoreError,
     );
@@ -262,6 +294,7 @@ class FeedPostsState {
       cursor: cursor,
       hasMore: hasMore,
       pagesLoaded: pagesLoaded,
+      rankedAt: rankedAt,
       isLoadingMore: isLoadingMore,
       loadMoreError: loadMoreError,
     );
@@ -285,7 +318,8 @@ int compareFeedOrder(ShoppingFeedModel a, ShoppingFeedModel b) {
   return b.id.compareTo(a.id);
 }
 
-/// Posts for [FeedTab], paged for For you and Following.
+/// Posts for [FeedTab], paged on every tab: For you and Following by keyset,
+/// Top ranked by walking the board in a frozen rank order.
 ///
 /// Unlike `getPosts`, this does not swallow errors into an empty list. The
 /// page distinguishes "no posts" from "could not load", and it can only do
@@ -318,6 +352,19 @@ class FeedPostsNotifier
   /// would otherwise put it back.
   final Set<String> _deletedIds = <String>{};
 
+  /// The order Top ranked walks, frozen by the build that loaded page 1.
+  /// Null on other tabs, and on Top ranked when the board could not be read
+  /// (that tab then pages newest first).
+  TopRankedPlan? _rankedPlan;
+
+  /// Set just before a post change reloads Top ranked's only page, so the
+  /// reload keeps the order the shopper is looking at. Any other rebuild
+  /// (pull to refresh, retry) takes a fresh plan.
+  bool _keepRankedPlanOnce = false;
+
+  bool get _walksRankedPlan =>
+      arg == FeedTab.topRanked && _rankedPlan != null;
+
   @override
   Future<FeedPostsState> build(FeedTab tab) async {
     final generation = ++_generation;
@@ -340,7 +387,7 @@ class FeedPostsNotifier
       if (event is GenericTableChangeEvent) {
         if (event.tableName == 'posts') _onPostRowEvent(event);
       } else if (event is StoreCreatedEvent) {
-        _onPostsChanged();
+        _onPostsChanged(storeCreated: true);
       }
     });
     ref.onDispose(sub.cancel);
@@ -376,15 +423,31 @@ class FeedPostsNotifier
         ).withoutPosts(_deletedIds);
 
       case FeedTab.topRanked:
-        // Not paged. This tab re-sorts what it fetched by store rank, so an
-        // appended page would reorder the whole list under the shopper and
-        // restart whatever video was playing.
-        final posts = await repository.getFeedPosts();
-        final ranks = ref.watch(storeRankIndexProvider).value;
-        return FeedPostsState(
-          posts: (ranks == null || ranks.isEmpty)
-              ? posts
-              : sortPostsByStoreRank(posts, ranks),
+        // Paged by walking the board in a frozen order (`TopRankedPlan`):
+        // every page is fetched already in rank order, so nothing is
+        // re-sorted after it lands and an appended page moves no row.
+        //
+        // The rank stream is deliberately not watched. Watching it re-ran
+        // this build on every `top_ranks` write, resetting the pages and
+        // restarting the playing video; a new order now applies on refresh.
+        final keepPlan = _keepRankedPlanOnce && _rankedPlan != null;
+        _keepRankedPlanOnce = false;
+        final plan =
+            keepPlan ? _rankedPlan : await repository.getTopRankedPlan();
+        if (generation != _generation) {
+          // A newer build owns the plan; this result is thrown away.
+          return const FeedPostsState(posts: <ShoppingFeedModel>[]);
+        }
+        _rankedPlan = plan;
+        if (plan == null) {
+          // No readable board: newest first, paged like For you, rather than
+          // an empty tab.
+          return FeedPostsState.firstPage(
+            await repository.getFeedPage(limit: feedFirstPageSize),
+          ).withoutPosts(_deletedIds);
+        }
+        return FeedPostsState.firstRankedPage(
+          await repository.getTopRankedPage(plan, limit: feedFirstPageSize),
         ).withoutPosts(_deletedIds);
 
       case FeedTab.forYou:
@@ -400,10 +463,11 @@ class FeedPostsNotifier
   Future<void> loadMore() async {
     if (!_alive || state.isLoading) return;
     final current = state.valueOrNull;
+    final plan = _walksRankedPlan ? _rankedPlan : null;
     if (current == null ||
         !current.hasMore ||
         current.isLoadingMore ||
-        current.cursor == null) {
+        (plan != null ? current.rankedAt == null : current.cursor == null)) {
       return;
     }
 
@@ -413,6 +477,17 @@ class FeedPostsNotifier
     );
 
     try {
+      if (plan != null) {
+        final page = await ref
+            .read(shoppingFeedRepositoryProvider)
+            .getTopRankedPage(plan,
+                after: current.rankedAt, limit: feedNextPageSize);
+        if (!_alive || generation != _generation) return;
+        final latest = state.valueOrNull ?? current;
+        state =
+            AsyncData(latest.appendRankedPage(page).withoutPosts(_deletedIds));
+        return;
+      }
       final page = await _fetch(after: current.cursor, limit: feedNextPageSize);
       if (!_alive || generation != _generation) return;
       final latest = state.valueOrNull ?? current;
@@ -442,13 +517,31 @@ class FeedPostsNotifier
   /// A post was created or changed somewhere.
   ///
   /// Before paging the whole provider was invalidated, and that is still what
-  /// happens for Top ranked and before the first page has arrived. Once pages
+  /// happens before the first page has arrived. Once pages
   /// are loaded the first page is re-fetched and folded in instead, so new
   /// posts still appear on top without throwing away the pages below.
-  void _onPostsChanged() {
+  ///
+  /// Top ranked, while it walks the board, never merges: `mergeFirstPage`
+  /// re-sorts newest first, which would reorder every loaded row. With one
+  /// page loaded it reloads that page in the same frozen order ([storeCreated]
+  /// takes a fresh plan, since a new store is not in the old one). Deeper in,
+  /// the change is left for pull to refresh, so nothing moves under the
+  /// shopper. Deletes and in-place edits do not come here (`removePost`,
+  /// `replacePost`).
+  void _onPostsChanged({bool storeCreated = false}) {
     if (!_alive) return;
-    if (arg == FeedTab.topRanked || !state.hasValue || state.isLoading) {
+    if (!state.hasValue || state.isLoading) {
       ref.invalidateSelf();
+      return;
+    }
+    if (_walksRankedPlan) {
+      if (state.requireValue.pagesLoaded <= 1) {
+        _keepRankedPlanOnce = !storeCreated;
+        ref.invalidateSelf();
+      } else {
+        AppLogger.debug(
+            'Top ranked: a post changed below loaded pages; shown on refresh');
+      }
       return;
     }
     _refreshFirstPage();
@@ -568,36 +661,4 @@ String? _followSetKey(StoreFollowsState state) {
   if (!state.isSignedIn || !state.isHydrated) return null;
   final ids = state.storeIds.toList()..sort();
   return ids.join(',');
-}
-
-/// Orders posts by their store's rank, best first.
-///
-/// Posts from unranked stores keep their newest-first order and sit after
-/// every ranked post — they are not dropped, because "this store has no
-/// ranking row yet" is not a reason to hide its posts from the feed.
-///
-/// Top-level and pure so it can be exercised without a Flutter binding.
-List<ShoppingFeedModel> sortPostsByStoreRank(
-  List<ShoppingFeedModel> posts,
-  Map<String, StoreRankChipData> ranks,
-) {
-  final ordered = List<ShoppingFeedModel>.from(posts);
-  // Stable sort: `List.sort` is not stable, so ties are broken on the original
-  // index to preserve the newest-first order the query returned.
-  final originalIndex = <String, int>{
-    for (var i = 0; i < ordered.length; i++) ordered[i].id: i,
-  };
-
-  ordered.sort((a, b) {
-    final rankA = ranks[a.storeId]?.rank;
-    final rankB = ranks[b.storeId]?.rank;
-    if (rankA != rankB) {
-      if (rankA == null) return 1;
-      if (rankB == null) return -1;
-      return rankA.compareTo(rankB);
-    }
-    return (originalIndex[a.id] ?? 0).compareTo(originalIndex[b.id] ?? 0);
-  });
-
-  return ordered;
 }
