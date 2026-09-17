@@ -412,3 +412,32 @@ Append-only. Newest entry at the bottom.
   - These rest on Postgres and Supabase semantics, not a probe: that `current_user` inside SECURITY INVOKER triggers fired under a SECURITY DEFINER function is the definer; that PostgREST and the Storage API run requests as `authenticated`; that a Storage upsert needs both INSERT and UPDATE policies; that `storage.foldername` of a root object yields NULL at `[1]`. The root leg uses `strpos(name, '/') = 0` so it does not depend on the last one.
   - That the live `update_store_stats` is still owned by postgres. The opening check aborts if it is owned by a client role or is not SECURITY DEFINER.
   - No signed-in upload or PATCH was made.
+
+## 2026-09-17 — Wave B SQL (A): checkout fee rounded to whole pounds, delivery refused without a location, server-side "open now"
+
+Filed by the team lead (the agent was briefed not to touch the map or report).
+
+- **Built:**
+  - `supabase/migrations/20260918_checkout_rounding_location.sql`: both checkouts keep 0916's signatures (CREATE OR REPLACE, no new overload). `marketplace_delivery_fee_egp` rounds to the nearest 1 EGP (halves up; distance unrounded). New refusal `delivery_location_required` before any write, when the order is a delivery, the store is locatable (COALESCE(store, product) lat/lng non-null, non-zero, in range) and the shopper point is missing or 0. New `orders.delivery_lat/delivery_lng` with range and pair constraints; response data adds both. Helper `marketplace_delivery_point_is_locatable` (EXECUTE closed). Opening checks stop the file unchanged; read-only checks 1-7 at the bottom.
+  - `supabase/migrations/20260918_store_open_now.sql`: `store_is_open_now(jsonb, timestamptz = now())` and computed column `is_open_now(stores)`, STABLE, invoker, granted to anon and authenticated. Cairo time, the three 0916 rules. Ends with a runnable 33-assertion SELECT (overnight, 24:00, closed days, April/October 2026 DST, NULL/invalid input).
+- **Fixed:** known issue 20 (fee-0 delivery orders without a shopper point), once applied.
+- **Client contracts:**
+  - Checkout: Dart fee `(distanceKm * 5.0).roundToDouble()`; handle `delivery_location_required`; show `data.delivery_fee` / `data.amount_due` from the response. Before applying nothing breaks.
+  - Open now: `select('*, is_open_now')`, filter `.eq('is_open_now', true)`; NULL = unknown hours, never "closed". Before applying, naming the column fails with **42703** (plus PGRST200/PGRST204 defensively), which is not in the app's existing fallback codes.
+- **Needs from the CTO:** apply 16 (checkout) after the commerce release handling the new code or after enabling the web Geocoding API (otherwise web shoppers with a typed address are refused); 17 (open now) any time, then check all 33 rows pass.
+- **Verified:** libpg-query parse (22 and 13 statements, PL/pgSQL bodies too); diff against 0916 shows only the intended additions; test expectations computed separately in Node; gate PASS.
+- **Not verified:** nothing ran in Postgres; the 42703 code is from PostgREST knowledge, not a probe.
+
+## 2026-09-17 — Wave B SQL (B): Hotels & Travel rename, invented descriptions cleared, order status set only by the server
+
+Filed by the team lead.
+
+- **Built:**
+  - `supabase/migrations/20260918_hotels_travel_and_descriptions.sql`: renames whole entries 'Hoteles & Travel' -> 'Hotels & Travel' (trimmed, case-insensitive) in comma lists (`stores.category`, `top_ranks.store_category`, other entries byte for byte) and single-value columns (products and both mirrors, posts, top_ranks.category, ranking_snapshots, leaderboards). On the two unique keys (top_ranks, ranking_snapshots) an existing correct row wins and the old one is deleted. Runs under `pg_advisory_xact_lock(hashtext('public.top_ranks'))` and re-ranks only `hotels & travel`. Clears `stores.description` only where it equals 'Store located in ' || city, or exactly 'Store located in'; near-misses are counted in a NOTICE. Closing check aborts if the old spelling survives.
+  - `supabase/migrations/20260918_order_status_server_only.sql`: `pos_set_order_status(uuid, text) -> jsonb` (SECURITY DEFINER, owner postgres, authenticated only; store owner of a café/table order; also writes table_orders.status) and trigger `orders_guard_status` (invoker) that keeps OLD.status for anon/authenticated writers instead of raising. Opening check requires the four existing status writers to be SECURITY DEFINER owned by postgres.
+- **Fixed (once applied):** shoppers PATCHing their own order to `delivered` to get a verified review (issue 6, update path); misspelled category data; invented descriptions.
+- **Planned / proposed, needs CTO:** also force `pending` on client INSERTs into orders (the verified-review hole stays open through inserts); money columns still open to PATCH; `marketplace_set_order_status` search_path lacks pg_temp.
+- **Client contract (pos):** `rpc('pos_set_order_status', {p_order_id, p_status})` -> {success, status, data{id, order_number, store_id, table_id, status, previous_status, updated_at}, warnings[], error{code, message, action}}. Fall back to the direct write only on PGRST202/PGRST203/42883; never on success:false.
+- **Needs from the CTO:** apply the rename with the app release that spells 'Hotels & Travel' (independent of other files). Apply the status guard LAST, only after the pos release is live: applied early, every till status tap silently does nothing (204, old status kept, tables freed while orders stay open, café revenue missing from analytics).
+- **Verified:** libpg-query parse (20 and 16 statements, DO blocks and bodies as PL/pgSQL); gate PASS.
+- **Not verified:** nothing executed; live owners of the status writers (the opening check stops the file if wrong); the pg_temp helper in the dashboard session; live row counts.
