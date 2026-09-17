@@ -6,9 +6,11 @@
 // same pass instead of each re-deriving them. Pure: no widgets, no providers.
 //
 // HONESTY: the mentions are real extraction, not a list. Each is a lexicon
-//   token `SentimentService.analyzeSync` actually matched in a review's text,
+//   word `SentimentService.analyzeSync` actually matched in a review's text,
 //   in English or Arabic, with the same normalisation the ranking's sentiment
-//   term uses, and each count is the number of *reviews* that used it. The
+//   term uses (an Arabic match is keyed by its stem, so "محترمين" and
+//   "محترمة" both count as "محترم"; idioms emit nothing), and each count is
+//   the number of *reviews* that used it. The
 //   spec's two-word phrases ("fast delivery 9") are not sourceable — the
 //   analyser matches single tokens — so single words with true counts ship.
 

@@ -199,3 +199,175 @@ Append-only. One entry per task, newest entry at the bottom.
   - The SQL has never executed: trigger firing with transition tables, the advisory lock, SECURITY DEFINER ownership, the first-run rebuild, and whether a helpful vote reaches the trigger in production. Covered by the footer checks and signed-in test after the CTO applies it.
   - The provider's movement and coalescing logic was not run (it lives inside a Riverpod closure; `flutter test` cannot load here). No `flutter analyze`; type errors would only show in the lead's batch analyze.
   - Accuracy figures are from 44 self-written reviews, not live data. Visual rendering of the board, 2c, 2d and 4g not checked.
+
+## 2026-09-17 — Arabic sentiment lexicon fixed (weight stays 0); stored-score re-score tool
+- **Built:**
+  - **`lib/ui/reviews/sentiment_service.dart` rewritten.** The public API is unchanged: `analyze`, `analyzeSync`, `overallSentiment`, `displayPhrase`. `analyzeSync` works in this order:
+    1. **Normalise:** curly apostrophe to straight, then discovery's `foldForSearch`, then collapse elongation. The apostrophe step is kept on purpose: `foldForSearch` does not do it, and every contraction negator depends on it.
+    2. **Phrases first**, longest first:
+       - Idioms with a built-in negator are not negated again: "مش ولا بد", "قليل الذوق", "على الفاضي", "can't complain".
+       - Negatable phrases ("زي الصورة", "آخر مرة") flip after مش.
+       - "عمري ما" acts as a negator.
+       - Oaths ("والله العظيم", "إن شاء الله"), "مش بس" and "not only" are consumed without a score.
+    3. **Comparative idiom:** a negator, at most one filler word, a comparative, then a word starting with من reads as praise ("ولا أروع من كده", "مفيش أحسن من كده"). The English form is can't/couldn't + comparative ("couldn't be happier").
+    4. **Words:** a direct hit wins. Only then does `_arabicStem` strip a leading و/ف/ب/ل/ال, an ending ين/ون/ات/ها/هم/ة, or both, and only onto a lexicon word, so stripping never invents a match. `ما…ش` inside one token ("ماعجبنيش") counts as the word negated. English `-ly` falls back to the adjective.
+    5. **Negators added:**
+       - English: wouldn't, shouldn't, couldn't, aren't, weren't, doesn't, haven't, hasn't, hadn't, ain't, cannot, none, nobody.
+       - Arabic: لم, لن, ليست, محدش, مكنش, مبقاش.
+       - **`ما` stays out as a general negator:** it also means "what", and "ما شاء الله" is praise. Egyptian ما…ش and "عمري ما" cover its negating uses.
+    6. **Negation exceptions:** "waste" and "bother" stay negative when negated ("don't waste your money"). Buy/come/هشتري/هتعامل verbs count only with "again/back/تاني" within 3 tokens, so "مش هتعامل معاهم تاني" and "won't be coming back" read negative.
+    7. **Mixed rule:** in "X بس/لكن/but/however Y", hits before the last contrast marker count ×0.5 and hits after it ×1.25, only when both clauses have a hit.
+       - The clause before the marker is the concession; the clause after is the verdict.
+       - A 1:1 positive-then-negative review scores −0.21, and negative-then-positive scores +0.125.
+       - Two hits against one still follow the majority.
+    8. **Sarcasm:** a marker counts only with negative evidence (a negative hit, or a waiting time such as أسبوعين or hours). The markers are "يا سلام", "oh great", "just great", "thanks a lot", "yeah right", "great job" and "well done". When one counts, the positives are dropped and the marker scores one negative hit. "برافو" and "wow" are too often sincere to be markers.
+    9. **Vocabulary:** about 90 Arabic and 30 English entries added (بطال, مظبوط, أحسن, أروع, نصاب, اتأخر, تحفة, فريش, بايت, مضروب, اتلغى, استنيت, …).
+    10. **Key phrases:** Arabic matches emit the stem ("محترمين" → "محترم"), and idioms emit nothing. Mention chips stay single lexicon words with real spellings.
+  - **`lib/ui/reviews/sentiment_result.dart`** (new): `SentimentResult`, moved out of `lib/Models/review.dart`, which imports and re-exports it (no importer changes). The analyser now has no Flutter or Firebase import, so the harness and the tool run the shipped file itself.
+  - **`tool/rescore_review_sentiment.dart`** (new): the re-score path, described below.
+  - `test/sentiment_service_test.dart`: five new groups (affixes, idioms and negation, contractions, mixed, sarcasm). They cannot load here; every case was replayed with `dart run`.
+- **Fixed:**
+  - **What was wrong:** Arabic read as neutral far more often than English, and "I wouldn't recommend" read positive.
+  - **Cause:** no affix handling, missing Egyptian vocabulary and idioms, and an incomplete negator list.
+  - **Fix:** the analyser above. The mention comments in `review_aggregates.dart` and `store_reviews_overview.dart` now describe stems, and that idioms emit nothing.
+- **Accuracy:**
+  - **How it was run:** `dart run` in `%TEMP%\sentiment_eval2`. `after/run.dart` imports the repo file by path. `before/` is the pre-change file, identical to HEAD's apart from its import line (`diff --strip-trailing-cr`).
+  - **Sets:** the held-out set is 65 new reviews (45 Arabic, 20 English), frozen in `heldout.dart` before any code changed. The old 44 keep their 2026-09-16 golds.
+
+  | Set | Before | After | Remaining misses (after) |
+  |---|---|---|---|
+  | Old 44, English (22) | 18 (81.8%), 1 flip, 3 polar→neutral | **21 (95.5%)**, 0 flips | "Food was delicious but delivery was slow" (gold neutral → negative, mixed rule) |
+  | Old 44, Arabic (22) | 12 (54.5%), 8 polar→neutral, 2 neutral→polar | **18 (81.8%)**, 0 flips | "الطلب وصل في معاده" (→ neutral). Three neutral-gold mixed reviews now read negative: "مش وحش بس الأسعار غالية شوية", "كويس بس مش أحسن حاجة", "ممتاز بس التوصيل متأخر يومين" |
+  | Held-out, English (20) | 11 (55.0%), 2 flips, 7 polar→neutral | **18 (90.0%)**, 0 flips | "Packaging was damaged but the product itself is fine" (→ negative); "I ordered a blue dress and received a green one" (no evaluative word) |
+  | Held-out, Arabic (45) | 9 (20.0%), 2 flips, 32 polar→neutral | **42 (93.3%)**, 0 flips | "مش وحش، يعني عادي" (→ positive); "برافو عليكم بجد، ثلاث أسابيع ومفيش أوردر" (sarcasm with no marker); "المنتج جيد لكن السعر مرتفع" (gold neutral → negative) |
+  | **All English (42)** | 29 (69.0%) | **39 (92.9%)** | |
+  | **All Arabic (67)** | 21 (31.3%) | **60 (89.6%)** | Gap to English is 3.3 points (was 37.7). English did not drop on either set |
+
+  - **Against the target** (Arabic within 10 points of English):
+    - **Combined and held-out:** met. The combined gap is 3.3 points; on the held-out set Arabic is 3.3 points *ahead*.
+    - **Old 44 alone:** not met. The gap is **13.7 points** (EN 95.5 vs AR 81.8).
+    - **Why:** three of the four Arabic misses there are the neutral-gold mixed reviews, which the verdict-clause rule now reads as polar. The weights were not re-tuned to hide this: (1,1) closes that gap only by making the contrast rule do nothing.
+
+  - **Mixed-weight grid** (before/after clause weights → all English / all Arabic):
+
+    | Weights (before, after) | All English | All Arabic |
+    |---|---|---|
+    | (1, 1), (1, 1.2), (0.75, 1) | 90.5% | 91.0% |
+    | (0.5, 1) | 92.9% | 86.6% |
+    | (0.5, 1.25), (0.5, 1.5) | 92.9% | 89.6% |
+
+    Weighting the verdict clause wins the held-out mixed reviews and loses the old set's neutral-gold ones. The brief asked for the verdict clause, so 0.5/1.25 ships.
+  - **Store level:** the mean of per-review scores against the ±0.1 threshold, which is what the modifier reads. A 2:1 store is every positive-gold review twice plus every negative-gold review once.
+
+  | Store | Before EN | Before AR | After EN | After AR |
+  |---|---|---|---|---|
+  | Old 44, all positive | 0.375 pos | 0.120 pos | 0.375 pos | 0.320 pos |
+  | Old 44, all negative | −0.165 neg | −0.194 neg | −0.371 neg | −0.417 neg |
+  | **Old 44, 2:1 happy** | **0.167 pos** | **0.022 neutral** | **0.088 neutral** | **0.091 neutral** |
+  | Held-out, all positive | 0.144 pos | 0.028 neutral | 0.347 pos | 0.273 pos |
+  | Held-out, all negative | −0.044 neutral | −0.015 neutral | −0.251 neg | −0.311 neg |
+  | **Held-out, 2:1 happy** | 0.076 neutral | 0.013 neutral | **0.132 pos** | **0.078 neutral** |
+
+  - **What the store table shows:**
+    - **One-sided stores:** the language gap is closed.
+    - **2:1 stores:** these now sit **on the 0.1 threshold in both languages**. A negative hit weighs 0.25 against 0.2 for a positive, and negative reviews now get more hits.
+    - **Equal hit weights (measured, not shipped):** 0.2/0.2 leaves every review-level figure unchanged and makes all four 2:1 stores positive (EN 0.117 and 0.154, AR 0.117 and 0.101).
+  - **Honesty caveat:** the held-out set was written before the code, but by the lexicon's author, with the brief's failure list and general Egyptian vocabulary in mind. Several words later added as general vocabulary appear in it (تحفة, بايت, مضروب, اتلغى, قليل الذوق). Held-out figures are therefore optimistic. The independent check is live reviews labelled by someone else.
+- **Re-score plan (built): anon read plus generated SQL, no secret.**
+  - **(a), owner re-analysis on the dashboard, is not viable.** `reviews_update_own` (`20260314_init_schema.sql`) lets only a review's author update it. Making it work needs a SECURITY DEFINER RPC that accepts client-computed scores for other people's reviews, which would let an owner write sentiment onto their own store's reviews. Coverage would also depend on owners visiting the dashboard.
+  - **(b), a service-key PATCH script, works but costs more:** a secret on the lead's machine, and one ranking trigger run per review.
+  - **Chosen: (b) without the secret.**
+    - **Read:** reviews are world-readable (`reviews_select_all USING (true)`), so the script reads with the app's public anon key. It writes nothing itself.
+    - **Analyse:** each review goes through the shipped analyser.
+    - **Emit:** SQL files, one `UPDATE … FROM (VALUES …)` per file, so the statement-level trigger runs once per file.
+    - **Guard:** `r.comment = v.comment` per row, so a review edited since the read keeps its own fresh score.
+    - **Scope:** only `metadata->'sentiment'` is replaced (`jsonb_set`); the rest of `metadata` is kept.
+    - **Idempotent:** rows already current are left out, so a second run emits nothing.
+    - **Escaping:** the SQL sets `standard_conforming_strings = on`.
+  - **Cost:** the CTO pastes the files, and the review text appears in them. That text is public anyway, and the files sit in gitignored `build/`.
+  - **Run steps (lead, after this batch is committed):**
+    1. Generate the files. In Git Bash at the repo root: `SUPABASE_URL=https://asafsxkxrogbzjkmajxq.supabase.co SUPABASE_ANON_KEY=<anonKey from lib/config/supabase_config.dart> /c/src/flutter/bin/dart.bat run tool/rescore_review_sentiment.dart`.
+       - **Output:** a summary (read, blank, unscored left, already current, to update, label transitions, **stores whose wording label changes**), and `build/rescore_sentiment/rescore_sentiment_NNN_of_MMM.sql`.
+    2. **Fallbacks for step 1:**
+       - **If `dart run` fails resolving packages** (pub get needs symlinks here): copy `tool/rescore_review_sentiment.dart`, `lib/ui/reviews/sentiment_service.dart`, `lib/ui/reviews/sentiment_result.dart` and `lib/helpers/search_text.dart` into a temp dir with the same relative paths, and run it there. That is how it was verified.
+       - **If the anon read is refused:** run `SELECT json_agg(json_build_object('id',id,'store_id',store_id,'comment',comment,'metadata',metadata)) FROM public.reviews;` in the SQL editor, save it as `rows.json`, and pass `--input rows.json`.
+    3. Put the summary in STATUS. The CTO decides `--include-unscored` (reviews from before 2026-09-07 have no stored score and count 0 today); if yes, re-run with the flag.
+    4. The CTO runs each `.sql` in the SQL editor, in order. Each returns `expected | updated`, and the two should match; fewer means reviews were edited in between, so re-run step 1.
+    5. **Verify:**
+       - Step 1 now prints "Nothing to write".
+       - Footer check 9 of migration 20260916 shows the stored-score count.
+       - The touched stores' `top_ranks.updated_at` is seconds old, and their `ranking_score` is **unchanged** (w = 0).
+- **Recommendation on the weight: keep 0 for now.** Switch it on only after all of these:
+  1. The re-score is applied and step 5 passes.
+  2. **Independent live check:** about 50 live reviews with text (the check 10 sample), labelled by an Arabic reader who has not seen the lexicon. Arabic must be within 10 points of English, with no positive↔negative flips.
+  3. The CTO decides Known issue 18: a reviewer can PATCH any `metadata.sentiment.score` onto their own review (noted by backend in `20260917_guard_derived_counts.sql`). The effect is bounded at ±w per store, but one review decides a store with few text reviews.
+  4. The CTO decides whether a 2:1 store should earn +w. Today that is a coin toss at the threshold in both languages; equal hit weights would make it positive.
+
+  Then ship the weight, copy variant B and `MARKETING_BRIEF.md` in one batch (report 2026-09-16). Errors are still almost never sign flips: 0 of 109 after, 5 before.
+- **Planned:**
+  - **proposed — needs CTO approval:** equal hit weights of 0.2/0.2 (lexicon-internal, no SQL; measured above).
+  - After the live sample, fold its misses into the lexicon, then re-run the three sets and the tool.
+  - Dead review files: left untouched, per the brief.
+- **Needs from the lead:**
+  - No strings, tokens or routes.
+  - **OWNERS:** `lib/ui/reviews/sentiment_result.dart` is covered by `lib/ui/reviews/ ranking` (the checker passes). `tool/rescore_review_sentiment.dart` is outside OWNERS scope; record it if `tool/` gets owners.
+  - **Re-score:** run the steps above and put the summary in STATUS.
+  - **Batch analyze:** `flutter analyze` should cover `lib/Models/review.dart`. Its new import and `export '../ui/reviews/sentiment_result.dart'` could not be compiled with `dart run`, because the file imports `cloud_firestore`.
+  - **CLAUDE.md**, "The ranking — what is actually true": proposed addition after the wording-term paragraph: "A lexicon change leaves stored scores stale: re-score with `tool/rescore_review_sentiment.dart` (it emits SQL for the SQL editor; no service key)."
+- **Needs from other teams:**
+  - discovery → `lib/helpers/search_text.dart`: `foldForSearch` now also decides sentiment matching. Tell ranking before changing what it folds, because stored scores would then need a re-score.
+  - backend → Known issue 18, for a proposal if the CTO wants the stored scores checked server-side. Nothing is needed while w = 0.
+- **Needs from the CTO:**
+  - Apply the re-score SQL once it is generated (run steps 3–5), and decide `--include-unscored`.
+  - Arrange the independent live-sample labelling.
+  - Decide issue 18 and the 2:1 / equal-weights question before any weight change.
+  - The weight stays 0: `ranking_sentiment_weight()` and `RealtimeRankingService.sentimentWeight` are untouched.
+- **Files touched:**
+  - `lib/ui/reviews/sentiment_service.dart`
+  - `lib/ui/reviews/sentiment_result.dart` (new)
+  - `lib/Models/review.dart`
+  - `lib/ui/reviews/review_aggregates.dart` (comment)
+  - `lib/ui/reviews/store_reviews_overview.dart` (comment)
+  - `test/sentiment_service_test.dart`
+  - `tool/rescore_review_sentiment.dart` (new)
+  - `docs/engineering/teams/ranking.md`
+  - `docs/engineering/reports/ranking.md`
+- **Verified:**
+  - Gate `bash tool/team_verify.sh --team ranking lib/ui/reviews/sentiment_service.dart lib/ui/reviews/sentiment_result.dart lib/Models/review.dart lib/ui/reviews/review_aggregates.dart lib/ui/reviews/store_reviews_overview.dart test/sentiment_service_test.dart tool/rescore_review_sentiment.dart`:
+    ```
+    == 7 file(s) for ranking
+    == lane
+      ok    every file is ranking's
+    == parse
+      ok    7 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 7/7 files add none
+      ok    strings: 9 uses checked against 1608 AppLocalizations members, 0 missing
+      ok    l10n: keys en 1625 -> 1628, ar 1669 -> 1672; Arabic characters 32015 -> 32214 (+199); parity en-only 11 -> 11, ar-only 55 -> 55
+    == owners
+      ok    395  total
+    PASS
+    ```
+    The l10n line is another session's uncommitted `app_localizations.dart` edit; this batch did not touch that file.
+  - **The shipped analyser under `dart run`**, imported by path:
+    - All 20 existing unit-test expectations pass, including the curly-apostrophe contractions.
+    - 4 new contraction cases and 24 new-group cases pass.
+    - `overallSentiment` null/pos/neg/neutral cases pass.
+    - `displayPhrase` prints "محترم", "مش عجبني" and "وحشة".
+  - **The tool, in a temp mirror, on fixture rows:**
+    - It skips blank comments and invalid ids.
+    - It leaves unscored rows alone unless `--include-unscored` is passed, and leaves out rows already current.
+    - `--chunk 2` splits the output into two files.
+    - Bad arguments exit 64; missing env exits 1.
+  - **Generated SQL, parsed with `@libpg-query/parser` 17:**
+    - All four files parse.
+    - The comment `x'); DROP TABLE reviews; --` stays one string constant; the unescaped controls were rejected.
+    - A comment with backslashes, a backslash-quote and a newline round-trips exactly into the parsed constant, so the `r.comment = v.comment` guard matches.
+  - Gate on the docs (`bash tool/team_verify.sh --team ranking docs/engineering/teams/ranking.md docs/engineering/reports/ranking.md`): `lane ok`, `parse ok (no Dart files)`, `invisible characters: 2/2 files add none`, `owners ok 395 total`, `PASS`.
+  - Shipped constants confirmed by grep: `_positiveWeight = 0.2`, `_negativeWeight = 0.25`, `_beforeContrastWeight = 0.5`, `_afterContrastWeight = 1.25`, `sentimentWeight = 0.0`.
+- **Not verified:**
+  - The tool against the live database: no read was made, and the SQL has never executed.
+  - The `lib/Models/review.dart` re-export: not compiled; left to the batch analyze.
+  - Accuracy is from 109 self-written reviews, not live data.
+  - No analyze, build or test was run.
+  - **Visible until the re-score lands:** `computeReviewAggregates` prefers a row's stored `keyPhrases`. The mention chips on 2c/4g (and on storefront's 4b) keep showing old-lexicon words for rows scored before this change, next to stems from rows analysed fresh. This is harmless and clears when the re-score SQL is applied; no code change.

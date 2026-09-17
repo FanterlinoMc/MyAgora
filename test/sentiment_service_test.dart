@@ -80,5 +80,48 @@ void main() {
         'neutral',
       );
     });
+
+    // 2026-09-17 lexicon pass (ranking report). Every case below was checked
+    // with `dart run` against this file's analyser; `flutter test` cannot load
+    // in the repo checkout.
+    String label(String text) => SentimentService.analyzeSync(text).label;
+
+    test('Arabic affixes reduce to a lexicon word, never invent one', () {
+      expect(label('تجربة جميلة والناس محترمين'), 'positive');
+      expect(label('الأسعار معقولة والجودة كويسة'), 'positive');
+      expect(label('نصابين'), 'negative');
+      expect(
+          SentimentService.analyzeSync('محترمين').keyPhrases, ['محترم']);
+      expect(label('المتجر في الشارع'), 'neutral');
+    });
+
+    test('Egyptian idioms and negation', () {
+      expect(label('ولا أروع من كده'), 'positive');
+      expect(label('مفيش أحسن من كده'), 'positive');
+      expect(label('مش بطال'), 'positive');
+      expect(label('مش ولا بد'), 'negative');
+      expect(label('ماعجبنيش الطعم خالص'), 'negative');
+      expect(label('ما شاء الله على الجودة'), 'positive');
+    });
+
+    test('contraction negators and advice words', () {
+      expect(label("I wouldn't recommend this place"), 'negative');
+      expect(label('wouldn’t recommend'), 'negative');
+      expect(label("Couldn't be happier with my order"), 'positive');
+      expect(label("You shouldn't waste your money here"), 'negative');
+    });
+
+    test('mixed reviews lean to the clause after the contrast word', () {
+      expect(label('التوصيل اتأخر شوية بس المنتج يستاهل'), 'positive');
+      expect(label('الشنطة شكلها حلو بس الخامة ضعيفة'), 'negative');
+      expect(label('Terrible at first, but they fixed everything quickly'),
+          'positive');
+    });
+
+    test('sarcasm needs a marker and negative evidence', () {
+      expect(label('يا سلام على السرعة، طلبي وصل بعد أسبوعين'), 'negative');
+      expect(label('Oh great, another order that showed up three days late'),
+          'negative');
+    });
   });
 }

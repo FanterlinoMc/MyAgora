@@ -9,8 +9,9 @@
 //   `RealtimeRankingService.calculateRankingScore` — so "freshness bonus
 //   earned" appears exactly when that term is above zero, and not otherwise.
 // HONESTY: the spec draws two-word mention chips ("fast delivery 9").
-//   `SentimentService.analyzeSync` emits single lexicon tokens, never bigrams,
-//   so two-word phrases are not sourceable and single-word mentions with real
+//   `SentimentService.analyzeSync` emits single lexicon words, never bigrams
+//   (idioms such as "ولا أروع من كده" score but emit nothing), so two-word
+//   phrases are not sourceable and single-word mentions with real
 //   counts are what ships. A phrase counts once per review, not once per
 //   occurrence: "fast 9" means nine people said it, which is the only reading
 //   that makes the number worth printing.

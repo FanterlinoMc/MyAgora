@@ -1,6 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../helpers/media_url_resolver.dart';
+import '../ui/reviews/sentiment_result.dart';
+
+// `SentimentResult` lives in a pure-Dart file so the analyser runs standalone;
+// re-exported here so every importer of this model still sees it.
+export '../ui/reviews/sentiment_result.dart';
 
 enum ReviewStatus { visible, hidden, flagged }
 
@@ -267,29 +272,4 @@ String _stringValue(Object? a, [Object? b, Object? c, Object? d, Object? e]) {
     }
   }
   return '';
-}
-
-class SentimentResult {
-  final double score; // -1 -> +1
-  final String label; // positive/neutral/negative
-  final List<String> keyPhrases;
-
-  SentimentResult({
-    required this.score,
-    required this.label,
-    required this.keyPhrases,
-  });
-
-  Map<String, dynamic> toMap() => {
-        'score': score,
-        'label': label,
-        'keyPhrases': keyPhrases,
-      };
-
-  static SentimentResult fromMap(Map<String, dynamic> m) => SentimentResult(
-        score: (m['score'] as num).toDouble(),
-        label: m['label'] as String,
-        keyPhrases:
-            (m['keyPhrases'] as List?)?.map((e) => e.toString()).toList() ?? [],
-      );
 }
