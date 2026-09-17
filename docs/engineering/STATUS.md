@@ -3,12 +3,13 @@
 > One page, rewritten by the team lead after every batch. The detail behind
 > every line is in `reports/<team>.md`.
 >
-> **As of 2026-09-16** · **live: `db64da33`** (deployed ~06:40: the fix pass —
-> Buy now blocked on a closed store, store status ladder, store searches and
-> shared loaders showing failures, inactive stores, café table numbers, product
-> photos under the store folder, chat notifications read with the chat; live
-> `main.dart.js` 6,816,320 bytes, SHA-256 matches on myagoraz.web.app and
-> myagoraz.com. Previous releases `8d9db025`, `6ca6d2dd`) · includes the
+> **As of 2026-09-17** · **live: `185dd6f9`** (Wave A: the app is called
+> Agora, approved sign-in copy, the Arabic glossary, owners' /Profile opens
+> their Business tab, a separate Cancelled filter, "Fill from weekly hours",
+> the rebuilt Arabic review-wording lexicon (weight still 0), 76 dead files and
+> 8 packages removed; live `main.dart.js` 6,832,889 bytes, SHA-256 matches on
+> myagoraz.web.app and myagoraz.com. Previous releases `db64da33` (fix pass),
+> `8d9db025`, `6ca6d2dd`) · includes the
 > café QR fix and every approved feature that could be built without your keys
 > (§2) · **all twelve migrations applied** (CTO, 2026-09-15; outside checks in
 > §1.2) · next: the signed-in tests (§1.5), the Crashlytics console, and the
