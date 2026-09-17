@@ -72,7 +72,24 @@ against the database.
    - enable the Geocoding API on the web Maps key; set the Android `MAPS_API_KEY`
    - **Firebase console → Crashlytics:** enable it for the Android app `com.believers.myagoraz`. The release APK build uploads its mapping file, so it needs network.
    - an Android release signing key (`android/key.properties`); today release is debug-signed
-7. **Decisions waiting on you** (each with the team's recommendation in its report):
+7. **Decided by the CTO, 2026-09-17** (everything below is now a build instruction, not a question):
+   - **Review wording weight:** ranking fixes the Arabic lexicon (prefixes, endings, Egyptian words), re-scores stored sentiment, re-tests on real Arabic reviews, then switches the term on at ±0.05 with copy variant B. Stays at 0 until then.
+   - **Sign-in and role copy (14 rows):** proposed wording for `roleSwitchLaterBody`, `signInWhyBody`, `roleNextForShopper`, `roleNextForStore`, `customerSetupSwitchBody`, `switchToShopper`, `continueWithGoogle` (Arabic "Google"), `authError`; `signInCanFollow` hidden until following passes its signed-in test; **kept as is:** `signInCanOrder` (CTO override of the no-tracking-copy rule, M-16), `roleShopBody`, `notBusinessOwner`, `switchToShopperDesc`; `welcomeTitle` becomes "Welcome to Agora".
+   - **Brand:** "Agora" inside the app (tab bar, headers, welcome, value panel); MyAgoraz for the company, domain and store listings.
+   - **Arabic glossary:** propose fixes for Rank/Ranked (both الترتيب), Score vs Reviews (التقييم / التقييمات) and Feed (التغذية); the CTO approves a table before anything changes.
+   - **`Hoteles & Travel`:** renamed to "Hotels & Travel" everywhere, with a migration for stored values.
+   - **Restaurants:** sign up under **Local & Flavor** (Merchant Success rule).
+   - **Bookings:** not for launch. Service categories are listings; no copy says "book".
+   - **Great day's owner account:** becomes a shopper (uncomment the last line of migration 15).
+   - **`/Profile`:** owners land on their Business tab (shells gain a starting tab), shoppers on home.
+   - **Search refresh:** left as is. **Store form steps:** all three merchant choices accepted. **Hours rules:** both kept.
+   - **Store descriptions:** 300-character limit kept; a migration blanks invented "Store located in …" descriptions after a count.
+   - **Dead files:** delete all ~75 (admin dashboard included), with their OWNERS rows and the freed packages.
+   - **Approved proposals:** refuse a delivery order with no shopper location; save the shopper's coordinates on the order; round the delivery fee to the nearest 1 EGP (app and server together); a typed street re-prices the fee; shoppers can no longer set order status directly (café till moves to a server function first); resize photos already in storage to 1600 px; sweep orphaned post files; server paging for Top ranked; web crash reporting (**service not chosen yet**); a separate café cart (scope first: migration and pos work); a separate "cancelled" notification filter for owners; server-side "Open now" in Search; "Fill from weekly hours" button.
+   - **Not approved:** shopper cancel while preparing; locking order money columns; café line price fixed at add time; a "new results" prompt in Search.
+
+   **Earlier decisions still open:**
+   (older list, kept for reference) Decisions that were waiting before 2026-09-17:
    - **Review wording weight** (ranking, 2026-09-16): shipped at **0**. On 44 test reviews the lexicon read English 82% right and Arabic 55%, so at 0.05 Arabic-reviewed stores would miss a bonus English ones get. Recommended: keep 0, approve the Arabic lexicon fix and a re-analysis, then switch on with copy variant B. Copy stays as is while the weight is 0.
    - **Sign-in and role-selection copy** (feature 16, accounts report 2026-09-15): 13 rows with a problem and proposed English/Arabic; nothing changed until you approve. Includes one claim that is untrue now ("You can switch later").
    - **Public brand spelling** ("MyAgoraz" vs "myagoraz"), and **MARKETING_BRIEF.md** is out of date against the code (sentiment, helpful votes, live scores).
