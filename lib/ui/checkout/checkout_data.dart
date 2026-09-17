@@ -390,7 +390,8 @@ class CheckoutMoney {
 ///
 /// The fee comes from `deliveryFeeProvider`, which is the fee this app already
 /// charges (`calculateDeliveryFee`: 5 EGP per straight-line kilometre, no base
-/// fee) — not a rate invented for this screen. It is admitted only when both
+/// fee, rounded to the nearest pound as the server does) — not a rate
+/// invented for this screen. It is admitted only when both
 /// ends of the line are real; see the header note on the (0,0) trap.
 final checkoutMoneyProvider = Provider.autoDispose<CheckoutMoney>((ref) {
   final lines =
@@ -481,11 +482,14 @@ String cartBlockedLabel(AppLocalizations l10n, CheckoutLine line) {
 /// 20260916_checkout_server_fee_and_address.sql). Only the conditions a
 /// shopper can act on get their own sentence. Every other code, known or not,
 /// gets the generic failure, never the English `message`, which the caller
-/// logs instead. The two 20260916 codes land there on purpose:
-/// `delivery_address_too_long` cannot be reached from this screen (both
-/// fields enforce the server's 200 / 100 limits), and
-/// `invalid_delivery_location` cannot either (the point comes from the device
-/// or the geocoder, and the repository drops a non-finite one).
+/// logs instead. Two 20260916 codes land there on purpose:
+/// `delivery_address_too_long` should not be reachable from this screen (both
+/// fields enforce the server's 200 / 100 limits), nor
+/// `invalid_delivery_location` (the point comes from the device or the
+/// geocoder, and the repository drops a non-finite one).
+/// `delivery_location_required` (20260918_checkout_rounding_location.sql: a
+/// delivery to a located store sent with no shopper point) gets the same
+/// sentence `_placeOrder` shows when it blocks that case before calling.
 String checkoutFailureLabel(AppLocalizations l10n, String? code) {
   switch (code) {
     case 'checkout_queued':
@@ -504,6 +508,8 @@ String checkoutFailureLabel(AppLocalizations l10n, String? code) {
       return l10n.checkoutFailedPriceChanged;
     case 'delivery_address_required':
       return l10n.pleaseEnterYourDeliveryAddress;
+    case 'delivery_location_required':
+      return l10n.checkoutDeliveryLocationRequired;
     case 'unauthorized':
       return l10n.userNotAuthenticated;
     default:

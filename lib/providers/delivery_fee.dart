@@ -10,11 +10,11 @@ import '../services/geocoding/address_geocoder.dart';
 
 /// Where the customer's end of the delivery distance came from.
 ///
-/// The checkout treats the two differently once the shopper edits the address
-/// text. A device fix is where they actually are, and typing "building 5,
-/// floor 3" after it is annotating that spot — it must not throw the fix away.
-/// A searched address is only as good as the text it came from, so editing
-/// that text invalidates it.
+/// Since the CTO's "typed street re-locates" decision (2026-09-17) the checkout
+/// treats both alike once the shopper edits the address text: the point is
+/// dropped and the typed address looked up again, so a fee is never priced
+/// against a spot the text no longer describes. The source still decides the
+/// fee row's footnote ("from your current location").
 enum CustomerLocationSource { none, device, search }
 
 /// Why the customer's location is unknown, as a code the screen words in the
@@ -268,8 +268,8 @@ class DeliveryFeeNotifier extends ChangeNotifier {
   // Calculate delivery fee based on distance
   double get deliveryFee => calculateDeliveryFee(distanceKm);
 
-  // Format the delivery fee as a string with currency
-  String get formattedDeliveryFee => '${deliveryFee.toStringAsFixed(2)} EGP';
+  // The fee is whole pounds (see [calculateDeliveryFee]). No caller today.
+  String get formattedDeliveryFee => '${deliveryFee.toStringAsFixed(0)} EGP';
 
   void setCustomerLocation(double latitude, double longitude) {
     _customerLat = latitude;
@@ -320,10 +320,18 @@ double calculateDistanceKm(double lat1, double lon1, double lat2, double lon2) {
 
 double _deg2rad(double deg) => deg * (pi / 180);
 
+/// The delivery fee in whole pounds: 5 EGP per straight-line km, no base,
+/// rounded to the nearest 1 EGP with halves up (12.5 -> 13, 12.49 -> 12).
+///
+/// Must match the server's `public.marketplace_delivery_fee_egp`,
+/// `round((km * 5.0)::numeric)` (20260918_checkout_rounding_location.sql).
+/// Dart's `roundToDouble` breaks ties away from zero, as Postgres'
+/// `round(numeric)` does, and a fee is never negative. Change both together.
+/// The distance itself stays unrounded.
 double calculateDeliveryFee(double distanceKm) {
   const baseFee = 0.0;
   const perKmFee = 5.0;
-  return baseFee + (distanceKm * perKmFee);
+  return (baseFee + distanceKm * perKmFee).roundToDouble();
 }
 
 // Add a Riverpod provider

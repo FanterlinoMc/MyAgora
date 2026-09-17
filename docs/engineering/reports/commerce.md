@@ -508,3 +508,65 @@ Append-only. Newest entry at the bottom.
   - Rendering of the blocked Buy now line was not checked. It reuses the cart's existing blocked row on both compositions.
   - Unmigrated database: `_setOrderStatusDirectly` (a plain UPDATE) would have accepted `shipped → delivered` and `'' → confirmed`. Removing those offers loses a path that only works without the ladder migration, which CLAUDE.md records as applied (all `20260912_*`).
   - A store row could come back from the database without a `status` key. `StoreOrderTarget.fromRow` would read that as `''`, and it now gets no ladder where it used to get Confirm. Rows come from `orders` selects, which include `status`, so this was not probed.
+
+## 2026-09-17 — Wave B: whole-pound fee, delivery location required, typed street re-locates, verified direct status fallback
+- **Built:**
+  - Delivery fee rounded to the nearest 1 EGP, halves up: `calculateDeliveryFee` returns `(baseFee + distanceKm * 5.0).roundToDouble()` (base 0), matching `round((km * 5.0)::numeric)` in 20260918_checkout_rounding_location.sql (`lib/providers/delivery_fee.dart`). Its only caller is `DeliveryFeeNotifier.deliveryFee`, which feeds `checkoutMoneyProvider`. The address step's fee row, the totals bar and the confirmation all print through `MoneyText` -> `latinPrice`, which drops `.00`, so they show whole pounds with no formatting edit. The total can still carry the goods' decimals. The distance stays unrounded. On a 0912 database the recorded client fee is now whole too. `formattedDeliveryFee` (no caller) now prints 0 decimals.
+  - Client-side block for `delivery_location_required`: `_placeOrder` (`lib/ui/checkout/checkout.dart`) stops before the RPC when the order is a delivery, the store is located (`checkoutStoreLatLngProvider` non-null: store row first, product per field, non-zero) and there is no shopper point. It shows `checkoutDeliveryLocationRequired` under the address fields (where "Use my location" is) and as a snackbar. A store still being read, or one with no location, is not blocked, because the server places that order unpriced.
+  - Server refusal mapped: `checkoutFailureLabel` maps `delivery_location_required` to the same string (`lib/ui/checkout/checkout_data.dart`), and `_placeOrder` also puts it in `_addressError`. The shopper stays on checkout and nothing is cleared.
+  - Typed street re-locates (CTO decision): `_onAddressChanged` now clears the shopper's point on any typed edit when the point came from the device, as well as when the text differs from the last lookup. It then re-geocodes after the 800 ms debounce. If the lookup fails, the point stays cleared: the fee row shows the existing reason (`checkoutAddressLookupUnavailable` on web) and Place order asks for a location. "Use my location" still sets the point directly. Its programmatic street fill does not fire `onChanged`, so it keeps the fix it came from.
+- **Fixed:**
+  - `OrderRepository._setOrderStatusDirectly` counted any returned row as success. Once 20260918_order_status_server_only.sql is applied, its trigger silently keeps the old status and still returns the row, so a refused change would have been reported as done. It now succeeds only when the returned row's `status` (trimmed, lowercased) equals the requested status. Otherwise it returns `order_not_updated` ("The order status was not changed."). Both callers (`applyStoreOrderStatus`, `OrderCancelAction`) already word unknown codes with their generic failure, so no new string was needed.
+  - Item 3 (confirmation prefers the server's `delivery_fee` / `amount_due`) was already in place. `_PlacedFigures.from` now takes each server figure on its own when present, instead of requiring both `total_price` and `amount_due`. A response that carries `total_price` but no `delivery_fee` key (a server older than 20260912) now shows the fee as not recorded (`checkoutFeePending` plus `checkoutTotalNotFinal`). The old code showed the screen's fee there, which that server never stored. When the response carries no money at all, the screen's figures are used, as before. A priced fee of 0 (a few metres, rounded down) keeps its distance and reads as 0, not as unpriced.
+  - Stale comments updated: the checkout header's formula note, `checkoutFailureLabel`'s doc, and the `CustomerLocationSource` doc.
+- **Planned:** none new. Delete the dead status writers `cancelOrder` and `createOrder` together with the rest of the map's dead-code list once the lead can do the deletion (the permission classifier refused it before).
+- **Needs from the lead:**
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | `checkoutDeliveryLocationRequired` | get | Set your delivery location to place this order: tap Use Current Location, or type a street and area we can find. | حدّد موقع التوصيل علشان تكمّل الطلب: اضغط «استخدم الموقع الحالي»، أو اكتب شارع ومنطقة نقدر نلاقيهم. | checkout.dart `_placeOrder`; checkout_data.dart `checkoutFailureLabel` |
+- **Needs from other teams:**
+  - **pos** (`lib/systems/servicescoffee_shop_service.dart` `updateOrderStatus`, used by `wall_display.dart`, `table_management_grid.dart` and `clearTable`): these still go through commerce's `OrderRepository.updateOrderStatus`, a direct `orders.status` UPDATE with `returnData: false`. They must move to `pos_set_order_status` before 20260918_order_status_server_only.sql is applied, or every till status tap silently does nothing. If pos wants a repository method for that RPC, commerce can add it on request.
+- **Needs from the CTO:**
+  - Apply 20260918_checkout_rounding_location.sql only after the release carrying this pass is live. The live build (db64da33) does not know `delivery_location_required` by name and shows the generic failure.
+  - Apply 20260918_order_status_server_only.sql only after the pos release that calls `pos_set_order_status`.
+  - Enable the Geocoding API on the web Maps key. Until then, on web, any typed address edit made after "Use my location" clears the point, and the shopper must tap "Use my location" again after typing. That works, because the text is kept and the point is restored.
+- **Item 5, direct writers of `orders.status` (report):** there is no shopper-side writer. Shopper cancel goes through `setOrderStatus` -> `marketplace_set_order_status`. The direct writers in commerce's files are all in `order_repository.dart`:
+  - `updateOrderStatus`: live for the pos till, plus the dead `updateOrderStatusProvider` in `order_cart_provider.dart`.
+  - `cancelOrder`: no caller.
+  - `createOrder`: an INSERT with `status`, no caller.
+  - `_setOrderStatusDirectly`: the RPC-missing fallback, now verified.
+- **Files touched:**
+  - `lib/providers/delivery_fee.dart`
+  - `lib/ui/checkout/checkout.dart`
+  - `lib/ui/checkout/checkout_data.dart`
+  - `lib/services/supabase/database/repositories/order_repository.dart`
+  - `docs/engineering/teams/commerce.md`
+  - `docs/engineering/reports/commerce.md`
+- **Verified:**
+  - `bash tool/team_verify.sh --team commerce lib/providers/delivery_fee.dart lib/ui/checkout/checkout.dart lib/ui/checkout/checkout_data.dart lib/services/supabase/database/repositories/order_repository.dart`:
+    ```
+    == 4 file(s) for commerce
+    == lane
+      ok    every file is commerce's
+    == parse
+      ok    4 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 4/4 files add none
+      FAIL  missing string getter `checkoutDeliveryLocationRequired`, used at lib/ui/checkout/checkout.dart:385, lib/ui/checkout/checkout_data.dart:512
+      ok    strings: 46 uses checked against 1612 AppLocalizations members, 1 missing
+      ok    l10n: keys en 1628 -> 1632, ar 1672 -> 1676; Arabic characters 32214 -> 32322 (+108); parity en-only 11 -> 11, ar-only 55 -> 55
+    == owners
+      ok    399  total
+    FAIL
+    ```
+    The one FAIL is the string requested above. The l10n line (+4 keys) is not commerce's edit: `app_localizations.dart` was changed in the shared tree by another batch or the lead while this ran. An earlier run of the gate, before that change, printed `l10n: app_localizations.dart unchanged from HEAD` with the same single FAIL.
+  - Invisible-character scan of `docs/engineering/teams/commerce.md` and `docs/engineering/reports/commerce.md` (Node, built from integer code points: below U+0020 except tab/CR/LF, U+200B-U+200F, U+202A-U+202E, U+2066-U+2069): 0 in each.
+  - `delivery_location_required` arrives as `success: false` inside a normal RPC answer (`MarketplaceOperationResult.fromMap`). `_isMissingFunctionSignature` only sees a thrown `PostgrestException`, so it can never trigger the older-signature walk.
+  - `setManualAddress` and `setCustomerLocation` have no callers in `lib`, so no other path keeps a stale point.
+  - Nothing else in `lib` calls `calculateDeliveryFee`. External teams use `calculateDistanceKm` and the notifier, which are unchanged.
+- **Not verified:**
+  - Nothing beyond the gate was run: no analyze, no device, no signed-in checkout.
+  - Queued replays: a delivery checkout queued offline by the live build (db64da33) for a located store may hold no `delivery_lat`/`delivery_lng`. If it replays after 20260918 is applied, the background retry handler gets `delivery_location_required`, and there is no screen to ask for a location. Applying the migration only after this release is live covers it.
+  - Rendering of the new note under the address fields was not checked. It is the existing `_StepNote` slot.
+  - Rounding parity between Dart and SQL was checked by reading only (both break ties away from zero), not by running both.
+  - Stricter than the server on an unmigrated or 0916 database: a delivery to a located store without a shopper point used to be placed unpriced. The client now holds it on checkout until a location is set. This matches the 0918 server and the CTO decision.

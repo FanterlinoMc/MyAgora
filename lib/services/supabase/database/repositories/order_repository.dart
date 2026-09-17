@@ -480,9 +480,26 @@ class OrderRepository {
         );
       }
 
-      return MarketplaceOperationResult<Map<String, dynamic>>.success(
-        Map<String, dynamic>.from(rows.first),
-      );
+      // A row back is not proof the status moved. Once
+      // 20260918_order_status_server_only.sql is applied, its BEFORE UPDATE
+      // trigger quietly keeps the stored status for every client write and
+      // the row still comes back, unchanged. Success only when the row that
+      // came back holds the status that was asked for.
+      final row = Map<String, dynamic>.from(rows.first);
+      final stored = (row['status'] ?? '').toString().trim().toLowerCase();
+      if (stored != status.trim().toLowerCase()) {
+        AppLogger.warning(
+          'Direct order status update to "$status" left order $orderId at '
+          '"$stored"; the database refused the change.',
+        );
+        return MarketplaceOperationResult.failure(
+          code: 'order_not_updated',
+          message: 'The order status was not changed.',
+          action: 'Reopen the order and try again.',
+        );
+      }
+
+      return MarketplaceOperationResult<Map<String, dynamic>>.success(row);
     } catch (error, stackTrace) {
       AppLogger.error(
         'Direct order status update failed: $error',

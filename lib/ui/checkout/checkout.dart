@@ -35,7 +35,8 @@
 //   keeps disclosing the goods-only row. The CONFIRMATION prints what the
 //   server answered: the `delivery_fee` and `amount_due` in the RPC's `data`,
 //   and the screen's figures only when the response carries none. The two
-//   formulas are the same (5 EGP per straight-line km) over the same
+//   formulas are the same (5 EGP per straight-line km, rounded to the
+//   nearest pound, halves up; 20260918 on the server) over the same
 //   coordinates, store row first on both entry paths, so they agree whenever
 //   both ends are located. `ShopperOrder.deliveryFee` is still null unless a
 //   fee was genuinely stored, and the order surfaces print a fee line only
@@ -257,19 +258,25 @@ class _CheckOutState extends ConsumerState<CheckOut> {
       return;
     }
 
-    // After "Use my location", typing is annotating where the shopper is —
-    // the street and building a courier needs, which the device cannot know.
-    // That fix is the most accurate position this screen will get, so edits
-    // keep it. Clearing it here used to swap a GPS position for a lookup of
-    // "building 5, floor 3", which on the web build always failed and took
-    // the fee with it. The fee's footnote says it was measured from the
-    // current location, so it cannot pass for a price to a different street.
-    if (delivery.locationSource == CustomerLocationSource.device) return;
-
-    // A typed address that has changed no longer matches the point it was
-    // located at: a fee must not outlive the address it was computed for.
+    // TYPED STREET RE-LOCATES (CTO decision, 2026-09-17). An edit to the
+    // address the shopper types drops the point it was priced from and looks
+    // the new text up, whether that point came from an earlier lookup or from
+    // "Use my location". Until 2026-09-17 a device fix survived every edit,
+    // so a shopper who located themselves and then typed a different street
+    // was priced (and, on a 20260916 server, charged) for the old spot.
+    //
+    // `onChanged` fires only for the shopper's own keystrokes: the street
+    // `_useMyLocation` writes in programmatically does not come through here,
+    // so the fix it came from stays. When the lookup fails (on the web build
+    // every time, until the Geocoding API is enabled) the point stays
+    // cleared, the fee row says why (`_unpricedReason`), and Place order asks
+    // for a location (`checkoutDeliveryLocationRequired`). Tapping "Use my
+    // location" after typing sets the point again without touching the text.
     // `clearLocation` drops the customer end only — the store's stays.
-    if (text != delivery.customerAddressInput) delivery.clearLocation();
+    if (delivery.locationSource == CustomerLocationSource.device ||
+        text != delivery.customerAddressInput) {
+      delivery.clearLocation();
+    }
 
     if (text.length <= 3) return;
     _debounce = Timer(_addressDebounce, () {
@@ -360,6 +367,22 @@ class _CheckOutState extends ConsumerState<CheckOut> {
             ? l10n.pleaseEnterYourDeliveryAddress
             : l10n.checkoutAreaRequired,
       );
+      SnackBarHelper.error(context, _addressError!);
+      return;
+    }
+
+    // A delivery to a store with a location needs the shopper's point: the
+    // server refuses it otherwise (`delivery_location_required`,
+    // 20260918_checkout_rounding_location.sql), so it is asked for here,
+    // before any call. Same test as the server: the store's coordinates
+    // (store row first, product per field, non-zero) against a missing
+    // shopper point. A store still being read, or one with no location, is
+    // not blocked: the server places the latter unpriced, as it always has.
+    // The sentence goes under the address fields, where "Use my location" is.
+    if (money.needsDelivery &&
+        ref.read(checkoutStoreLatLngProvider) != null &&
+        (money.customerLat == null || money.customerLng == null)) {
+      setState(() => _addressError = l10n.checkoutDeliveryLocationRequired);
       SnackBarHelper.error(context, _addressError!);
       return;
     }
@@ -466,6 +489,16 @@ class _CheckOutState extends ConsumerState<CheckOut> {
             duration: const Duration(seconds: 6),
           );
         } else {
+          // The server's own "no shopper location" refusal, from a delivery
+          // that got past the check above (a store row the screen could not
+          // read, or a point dropped in flight). Shown under the address
+          // fields as well, beside "Use my location"; nothing is cleared and
+          // the shopper stays on checkout. It is an envelope with
+          // `success: false`, never a thrown signature error, so the
+          // repository does not walk down to an older signature on it.
+          if (code == 'delivery_location_required') {
+            setState(() => _addressError = message);
+          }
           SnackBarHelper.error(context, message);
         }
         return;
@@ -932,31 +965,39 @@ class _PlacedFigures {
     Map<String, dynamic> order,
     CheckoutMoney money,
   ) {
-    final subtotal = _number(order['total_price']);
-    final amountDue = _number(order['amount_due']);
-    if (subtotal == null || amountDue == null) {
-      // An answer without the server's money (a server older than 20260912):
-      // the figures the shopper read before placing.
-      return _PlacedFigures(
-        subtotal: money.subtotal,
-        deliveryFee: money.deliveryFee,
-        amountDue: money.total,
-        needsDelivery: money.needsDelivery,
-      );
+    // Each figure the response carries wins over the screen's, one by one.
+    // A 20260918 server rounds the fee to whole pounds and can differ from
+    // the screen's by up to half a pound; its `delivery_fee` and `amount_due`
+    // are what the store has, so they are what is printed. An answer without
+    // the server's money (a server older than 20260912) falls back to the
+    // figures the shopper read before placing, as a whole.
+    final serverSubtotal = _number(order['total_price']);
+    final serverAmountDue = _number(order['amount_due']);
+    final hasServerFee = order['delivery_fee'] != null;
+
+    final double? deliveryFee;
+    if (hasServerFee) {
+      // `orders.delivery_fee` is NOT NULL DEFAULT 0, so an unpriced order
+      // comes back as fee 0 with no distance. The distance is what says a fee
+      // was priced (every server writes it only then); a positive fee counts
+      // too. A 0 with no distance is "not priced", never "free". A priced 0
+      // (a few metres, rounded down) keeps its distance and reads as 0.
+      final fee = _number(order['delivery_fee']);
+      final distance = _number(order['delivery_distance_km']);
+      final recorded = distance != null || (fee != null && fee > 0);
+      deliveryFee = recorded ? (fee ?? 0) : null;
+    } else {
+      // An answer that carries money but no fee key recorded no fee (a server
+      // older than 20260912): the screen's fee is never grafted onto the
+      // server's goods. Only an answer with no money at all falls back.
+      deliveryFee = serverSubtotal == null ? money.deliveryFee : null;
     }
 
-    // `orders.delivery_fee` is NOT NULL DEFAULT 0, so an unpriced order comes
-    // back as fee 0 with no distance. The distance is what says a fee was
-    // priced (both servers write it only then); a positive fee counts too.
-    // A 0 with no distance is "not priced", never "free".
-    final fee = _number(order['delivery_fee']);
-    final distance = _number(order['delivery_distance_km']);
-    final recorded = distance != null || (fee != null && fee > 0);
-
+    final subtotal = serverSubtotal ?? money.subtotal;
     return _PlacedFigures(
       subtotal: subtotal,
-      deliveryFee: recorded ? (fee ?? 0) : null,
-      amountDue: amountDue,
+      deliveryFee: deliveryFee,
+      amountDue: serverAmountDue ?? (subtotal + (deliveryFee ?? 0)),
       needsDelivery: money.needsDelivery,
     );
   }
