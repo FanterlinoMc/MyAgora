@@ -19,5 +19,5 @@ const List<String> inStoreCategories = [
   'Beauty & Spa',
   'Local & Flavor',
   'Active Life',
-  'Hoteles & Travel',
+  'Hotels & Travel',
 ];

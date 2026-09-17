@@ -47,7 +47,7 @@ const List<String> discoverCategoryOrder = <String>[
   'Health & Medical',
   'Active Life',
   'Home Services',
-  'Hoteles & Travel',
+  'Hotels & Travel',
   'Pets',
 ];
 
@@ -99,8 +99,9 @@ String _normalizeCategoryKey(String? category) {
     'all': 'All',
     'beauty & spas': 'Beauty & Spa',
     'beauty & spa': 'Beauty & Spa',
-    'hotel & travel': 'Hoteles & Travel',
-    'hotels & travel': 'Hoteles & Travel',
+    'hotel & travel': 'Hotels & Travel',
+    // Stored spelling before 20260918_hotels_travel_and_descriptions.sql.
+    'hoteles & travel': 'Hotels & Travel',
     'home repair & services': 'Home Services',
     'restaurant': 'Local & Flavor',
     'restaurants': 'Local & Flavor',
@@ -308,10 +309,10 @@ const Map<String, CategoryTheme> _categoryThemes = <String, CategoryTheme>{
     titleStyle: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
     iconColor: Color(0xFFFFC857),
   ),
-  'Hoteles & Travel': CategoryTheme(
+  'Hotels & Travel': CategoryTheme(
     id: 'travel',
-    key: 'Hoteles & Travel',
-    title: 'Hoteles & Travel',
+    key: 'Hotels & Travel',
+    title: 'Hotels & Travel',
     headline: 'Travel businesses with stronger local pull',
     description:
         'Use rankings and business context to compare hospitality and travel options much faster.',

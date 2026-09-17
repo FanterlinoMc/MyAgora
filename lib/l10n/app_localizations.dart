@@ -303,9 +303,8 @@ class AppLocalizations {
       // without silently changing English rendering. Its Arabic is good and is
       // reused below; the keys themselves are left alone.
       //
-      // 'Hoteles & Travel' is misspelled in the data and in CategoryTheme.
-      // It is left misspelled here on purpose: this label must match what the
-      // rest of the app shows today. Fixing the token is a data migration.
+      // 'Hotels & Travel' was stored as 'Hoteles & Travel' until
+      // 20260918_hotels_travel_and_descriptions.sql; both spellings map here.
       'categoryNameAll': 'All Categories',
       'categoryNameShopping': 'Shopping',
       'categoryNameFashion': 'Fashion',
@@ -319,7 +318,7 @@ class AppLocalizations {
       'categoryNameHealthMedical': 'Health & Medical',
       'categoryNameActiveLife': 'Active Life',
       'categoryNameHomeServices': 'Home Services',
-      'categoryNameHotelsTravel': 'Hoteles & Travel',
+      'categoryNameHotelsTravel': 'Hotels & Travel',
       'categoryNamePets': 'Pets',
       // These four are in store_categories.dart but not in
       // `discoverCategoryOrder`, so they have no CategoryTheme to copy from.
@@ -4451,8 +4450,8 @@ class AppLocalizations {
   /// Keys are the exact strings stored on `stores.categories` and offered by
   /// the store-owner dropdown (lib/core/constants/store_categories.dart), plus
   /// the pseudo-category 'All' that the discover rail uses. They are the
-  /// values every query filters on, so nothing here may be "corrected" — the
-  /// misspelled 'Hoteles & Travel' included.
+  /// values every query filters on, so nothing here may be "corrected". The
+  /// old stored spelling 'Hoteles & Travel' is kept as an alias.
   static const Map<String, String> _categoryLabelKeys = <String, String>{
     'All': 'categoryNameAll',
     'shopping': 'categoryNameShopping',
@@ -4467,6 +4466,7 @@ class AppLocalizations {
     'Health & Medical': 'categoryNameHealthMedical',
     'Active Life': 'categoryNameActiveLife',
     'Home Services': 'categoryNameHomeServices',
+    'Hotels & Travel': 'categoryNameHotelsTravel',
     'Hoteles & Travel': 'categoryNameHotelsTravel',
     'Pets': 'categoryNamePets',
     'General': 'categoryNameGeneral',
