@@ -60,6 +60,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers/auth_user_state.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/supabase_auth_providers.dart';
+import '../../services/supabase/auth/auth_redirect_config.dart';
 import '../../ui/reviews/realtime_ranking_service.dart';
 import 'role_provider.dart';
 
@@ -156,6 +157,10 @@ final int? _reviewsToFullStrength = () {
 
 class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
   bool _isLoading = false;
+
+  /// The page a guest was on before sign-in (`?from=`), handed on to the
+  /// setup step Continue opens so shopper setup can end there (fix pass C).
+  String? _returnPath;
   String? _selectedRole;
 
   void _onCardTap(String role) {
@@ -168,6 +173,8 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
     if (role == null || _isLoading) return;
 
     setState(() => _isLoading = true);
+
+    final returnPath = _returnPath;
 
     try {
       final isStoreOwner = role == _kStoreOwner;
@@ -184,9 +191,12 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
       if (onRoleSelected != null) {
         onRoleSelected(isStoreOwner);
       } else if (mounted) {
-        context.go(isStoreOwner
-            ? '/onboarding/business-setup'
-            : '/onboarding/customer-setup');
+        context.go(AuthRedirectConfig.withReturnPath(
+          isStoreOwner
+              ? '/onboarding/business-setup'
+              : '/onboarding/customer-setup',
+          returnPath,
+        ));
       }
     } catch (error, stackTrace) {
       AppLogger.error('Role selection failed: $error', error, stackTrace);
@@ -217,6 +227,10 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Read here, not in `_handleContinue`: an inherited lookup belongs in
+    // build. The page is keyed by its URI, so this is always the current one.
+    _returnPath =
+        AuthRedirectConfig.returnPathOf(GoRouterState.of(context).uri);
     final authUserState = ref.watch(authUserStateProvider);
 
     return authUserState.when(

@@ -104,7 +104,8 @@ class AuthRedirectConfig {
   /// The value travels out to Google and Supabase and comes back in a URL
   /// anyone can craft, so it is checked in both directions. Accepted: a single
   /// leading `/`, no scheme, no authority, no backslash, no control
-  /// characters, and not a sign-in route (which would loop).
+  /// characters, not a sign-in route and not an onboarding step (either would
+  /// loop: onboarding hands the return path on to its next step).
   static String? safeInAppPath(String? candidate) {
     if (candidate == null) return null;
     final value = candidate.trim();
@@ -125,8 +126,46 @@ class AuthRedirectConfig {
 
     final path = parsed.path;
     if (path == webCallbackPath || path == '/SignInPage') return null;
+    if (path.startsWith(onboardingPathPrefix)) return null;
 
     return value;
+  }
+
+  /// Every first-run step lives under this prefix (role selection, shopper
+  /// setup, store setup).
+  static const String onboardingPathPrefix = '/onboarding/';
+
+  /// [path] with `?from=<returnPath>` when [returnPath] is a safe in-app path
+  /// other than `/`, else [path] unchanged.
+  ///
+  /// How the page a guest was on survives first run (fix pass C): sign-in or
+  /// the OAuth callback carries `from`, and each onboarding step hands it to
+  /// the next (the router's redirects, role selection's Continue, shopper
+  /// setup's finish), until a completed shopper lands on it.
+  static String withReturnPath(String path, String? returnPath) {
+    final safe = safeInAppPath(returnPath);
+    if (safe == null || safe == '/') return path;
+    return Uri(
+      path: path,
+      queryParameters: <String, String>{fromQueryParameter: safe},
+    ).toString();
+  }
+
+  /// The return path a route's URL carries, filtered by [safeInAppPath].
+  ///
+  /// On sign-in, the callback and an onboarding step that is the `from`
+  /// parameter. On any other route it is the route itself: the page a
+  /// half-onboarded account was trying to open when it was sent to a step.
+  static String? returnPathOf(Uri location) {
+    final path = location.path;
+    final carriesFrom = path == webCallbackPath ||
+        path == '/SignInPage' ||
+        path.startsWith(onboardingPathPrefix);
+    return safeInAppPath(
+      carriesFrom
+          ? location.queryParameters[fromQueryParameter]
+          : location.toString(),
+    );
   }
 
   static bool isAuthCallbackUri(Uri uri) {

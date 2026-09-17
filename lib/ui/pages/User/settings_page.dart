@@ -178,7 +178,9 @@ class _SettingsBody extends ConsumerWidget {
         if (canOpenStore) ...<Widget>[
           YouSettingsRow(
             icon: Icons.add_business_outlined,
-            label: l10n.youOpenStoreAction,
+            label: ref.watch(storeSetupPendingProvider)
+                ? l10n.youResumeStoreAction
+                : l10n.youOpenStoreAction,
             onTap: () => confirmAndOpenStore(context),
           ),
           const YouSettingsRule(),

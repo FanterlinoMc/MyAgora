@@ -92,15 +92,15 @@ class SeoNavigatorObserver extends NavigatorObserver {
     final path = uri.path;
     final isHome = path == '/' || path.isEmpty;
     final title = isHome
-        ? 'myagoraz – قارن أسعار الأزياء المحلية في مصر'
-        : 'myagoraz – ${path.replaceAll('/', ' ').trim()}';
+        ? 'Agora – براندات مصرية محلية في مكان واحد'
+        : 'Agora';
 
     // Batch SEO updates to reduce DOM manipulation
     SeoMetaHelper.setTitle(title);
     SeoMetaHelper.setMeta(
       name: 'description',
       content:
-          'اكتشف أفضل العروض من العلامات والمتاجر المصرية. قارن الأسعار بسهولت.',
+          'اكتشف براندات ومتاجر مصرية محلية، شوف منتجاتها وأسعارها ومنشوراتها، واطلب منها من التطبيق.',
     );
     SeoMetaHelper.setProperty(property: 'og:title', content: title);
     SeoMetaHelper.setProperty(property: 'og:url', content: uri.toString());
@@ -279,17 +279,23 @@ String _resolvedAuthenticatedLocation(
       normalizedFrom != '/auth/callback';
 
   switch (onboarding) {
+    // Onboarding hands `from` on to its next step, so a new account ends
+    // on the page it signed in from (fix pass C).
     case AppOnboardingStep.needsRoleSelection:
-      return '/onboarding/role-selection';
+      return AuthRedirectConfig.withReturnPath(
+          '/onboarding/role-selection', normalizedFrom);
     case AppOnboardingStep.needsCustomerProfileSetup:
-      return '/onboarding/customer-setup';
+      return AuthRedirectConfig.withReturnPath(
+          '/onboarding/customer-setup', normalizedFrom);
     case AppOnboardingStep.needsStoreProfileSetup:
-      return '/onboarding/business-setup';
+      return AuthRedirectConfig.withReturnPath(
+          '/onboarding/business-setup', normalizedFrom);
     case AppOnboardingStep.completedStoreOwner:
     case AppOnboardingStep.completedCustomer:
       return isSafeDestination ? normalizedFrom : '/';
     case AppOnboardingStep.loading:
-      return '/auth/callback';
+      return AuthRedirectConfig.withReturnPath(
+          '/auth/callback', normalizedFrom);
     case AppOnboardingStep.error:
       return '/SignInPage';
     case AppOnboardingStep.notAuthenticated:
@@ -617,11 +623,23 @@ final routerProvider = Provider<GoRouter>((ref) {
         }
       } else if (onboarding == AppOnboardingStep.loading) {
         if (hasSession && !isAuthCallback) {
-          scheduleRedirect('/auth/callback', 'awaiting_onboarding_resolution');
+          scheduleRedirect(
+            AuthRedirectConfig.withReturnPath(
+              '/auth/callback',
+              AuthRedirectConfig.returnPathOf(state.uri),
+            ),
+            'awaiting_onboarding_resolution',
+          );
         }
       } else if (onboarding == AppOnboardingStep.error) {
         if (hasSession && !isAuthCallback && !isLoggingIn) {
-          scheduleRedirect('/auth/callback', 'onboarding_resolution_error');
+          scheduleRedirect(
+            AuthRedirectConfig.withReturnPath(
+              '/auth/callback',
+              AuthRedirectConfig.returnPathOf(state.uri),
+            ),
+            'onboarding_resolution_error',
+          );
         }
       } else if (isLoggingIn) {
         final redirectTarget = _resolvedAuthenticatedLocation(
@@ -650,7 +668,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           case AppOnboardingStep.needsRoleSelection:
             if (currentPath != '/onboarding/role-selection') {
               scheduleRedirect(
-                '/onboarding/role-selection',
+                AuthRedirectConfig.withReturnPath(
+                  '/onboarding/role-selection',
+                  AuthRedirectConfig.returnPathOf(state.uri),
+                ),
                 'role_selection_required',
               );
             }
@@ -658,7 +679,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           case AppOnboardingStep.needsCustomerProfileSetup:
             if (currentPath != '/onboarding/customer-setup') {
               scheduleRedirect(
-                '/onboarding/customer-setup',
+                AuthRedirectConfig.withReturnPath(
+                  '/onboarding/customer-setup',
+                  AuthRedirectConfig.returnPathOf(state.uri),
+                ),
                 'customer_setup_required',
               );
             }
@@ -666,7 +690,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           case AppOnboardingStep.needsStoreProfileSetup:
             if (currentPath != '/onboarding/business-setup') {
               scheduleRedirect(
-                '/onboarding/business-setup',
+                AuthRedirectConfig.withReturnPath(
+                  '/onboarding/business-setup',
+                  AuthRedirectConfig.returnPathOf(state.uri),
+                ),
                 'store_setup_required',
               );
             }
@@ -677,8 +704,19 @@ final routerProvider = Provider<GoRouter>((ref) {
             }
             break;
           case AppOnboardingStep.completedCustomer:
-            if (currentPath == '/Dashboard' ||
-                currentPath.startsWith('/onboarding/')) {
+            // A shopper part-way through "Open a store" may be on store
+            // setup; they are no longer held there (fix pass C).
+            if (currentPath == '/onboarding/business-setup' &&
+                ref.read(storeSetupPendingProvider)) {
+              break;
+            }
+            if (currentPath.startsWith('/onboarding/')) {
+              // Shopper setup just finished: the page they signed in from.
+              scheduleRedirect(
+                AuthRedirectConfig.returnPathOf(state.uri) ?? '/',
+                'completed_customer_blocked_from_setup',
+              );
+            } else if (currentPath == '/Dashboard') {
               scheduleRedirect('/', 'completed_customer_blocked_from_setup');
             }
             break;

@@ -51,14 +51,43 @@ final onboardingStateProvider = Provider<AppOnboardingStep>((ref) {
       }
 
       if (role == 'store_owner') {
-        return profile.hasStoreProfile
-            ? AppOnboardingStep.completedStoreOwner
+        if (profile.hasStoreProfile) {
+          return AppOnboardingStep.completedStoreOwner;
+        }
+        // A shopper who chose "Open a store" and has not created it yet
+        // (fix pass C). They already have a `customers` row, so they stay a
+        // shopper everywhere (shell, You tab, router) instead of being held on
+        // store setup, and resume it from "Open a store"
+        // ([storeSetupPendingProvider]). First run has no `customers` row
+        // and is still held on setup.
+        return profile.hasCustomerProfile
+            ? AppOnboardingStep.completedCustomer
             : AppOnboardingStep.needsStoreProfileSetup;
       }
 
       return AppOnboardingStep.needsRoleSelection;
     },
   );
+});
+
+/// True for a shopper part-way through "Open a store": role `store_owner`, a
+/// `customers` row and no `stores` row. [onboardingStateProvider] reads such
+/// an account as `completedCustomer`; this flag is what lets it back onto
+/// `/onboarding/business-setup` (the router) and relabels the entry as
+/// "Continue store setup" (You tab, `/Settings`, the 4f rail).
+///
+/// Deliberately not `autoDispose`: the router's redirect `ref.read`s it, and
+/// an autoDispose provider read that way is rebuilt and dropped on every call.
+final storeSetupPendingProvider = Provider<bool>((ref) {
+  if (ref.watch(onboardingStateProvider) !=
+      AppOnboardingStep.completedCustomer) {
+    return false;
+  }
+  final profile = ref.watch(authUserStateProvider).valueOrNull?.profile;
+  return profile != null &&
+      profile.role == 'store_owner' &&
+      profile.hasCustomerProfile &&
+      !profile.hasStoreProfile;
 });
 
 /// Provider for customer profile from the 'customers' table

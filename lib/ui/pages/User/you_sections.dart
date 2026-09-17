@@ -22,6 +22,7 @@ import '../../../helpers/snackbar_helper.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/auth_user_state.dart';
+import '../../../providers/onboarding_providers.dart';
 import 'you_data.dart';
 
 /// Spec 2g: "Tile grid 2-col gap 11 pad 14 r15 · icon 21".
@@ -453,10 +454,15 @@ class YouSettingsRule extends StatelessWidget {
 ///      makes, upserting `user_roles` and `users.role`), then the onboarding
 ///      profile is refreshed. The setup form's "Not a business owner?" link
 ///      makes the same call with `false`.
-///   2. The account now reads `needsStoreProfileSetup`, so the router's
-///      existing redirect holds it on `/onboarding/business-setup`, where
-///      merchant's `AddBusiness` creates the store and asserts `store_owner`
-///      plus a store row, exactly as at first run.
+///   2. The account now reads `completedCustomer` with
+///      [storeSetupPendingProvider] true, which the router lets onto
+///      `/onboarding/business-setup`, where merchant's `AddBusiness` creates
+///      the store and asserts `store_owner` plus a store row, exactly as at
+///      first run.
+///   3. Leaving setup before the store exists is not a trap (fix pass C): the
+///      account is still a shopper everywhere, the entry reads "Continue
+///      store setup", and tapping it again goes straight back to setup with
+///      no dialog and no second role write.
 /// Orders, favourites, cart, the `customers` row and `users.metadata` are keyed
 /// on the user id, and nothing here writes them.
 ///
@@ -470,6 +476,13 @@ class YouSettingsRule extends StatelessWidget {
 /// (20260314_init_schema.sql). No policy, trigger or function checks the role.
 Future<void> confirmAndOpenStore(BuildContext context) async {
   final l10n = AppLocalizations.of(context)!;
+
+  final container = ProviderScope.containerOf(context, listen: false);
+  if (container.read(storeSetupPendingProvider)) {
+    // Resuming: the role is already `store_owner`, only the store is missing.
+    GoRouter.of(context).go('/onboarding/business-setup');
+    return;
+  }
 
   final confirmed = await showDialog<bool>(
     context: context,
@@ -497,7 +510,6 @@ Future<void> confirmAndOpenStore(BuildContext context) async {
   // Taken before the await: the router moves this page away as soon as the new
   // role resolves, and a disposed widget's context cannot be used after that.
   final router = GoRouter.of(context);
-  final container = ProviderScope.containerOf(context, listen: false);
   final failedMessage = l10n.storeSetupSwitchFailed;
 
   final switched =

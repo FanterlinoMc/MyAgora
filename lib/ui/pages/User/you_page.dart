@@ -536,9 +536,12 @@ class _YouSettings extends ConsumerWidget {
           const YouSettingsRule(),
         ] else if (canOpenStore) ...<Widget>[
           // The Business row's place, for a completed shopper with no store.
+          // Once setup has been started and left, the same row resumes it.
           YouSettingsRow(
             icon: Icons.add_business_outlined,
-            label: l10n.youOpenStoreAction,
+            label: ref.watch(storeSetupPendingProvider)
+                ? l10n.youResumeStoreAction
+                : l10n.youOpenStoreAction,
             onTap: () => confirmAndOpenStore(context),
           ),
           const YouSettingsRule(),

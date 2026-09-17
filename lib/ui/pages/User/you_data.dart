@@ -32,6 +32,11 @@ import 'orders_data.dart';
 /// `customer` role stand beside a `stores` row (role_repository.dart), and
 /// such an account owns a store already. Unresolved reads as false, so the row
 /// never appears and then vanishes.
+///
+/// It also covers a shopper who started "Open a store" and left before the
+/// store existed (role `store_owner`, still `completedCustomer`; see
+/// `storeSetupPendingProvider`), for whom the entry reads "Continue store
+/// setup".
 final youCanOpenStoreProvider = Provider.autoDispose<bool>((ref) {
   if (ref.watch(onboardingStateProvider) !=
       AppOnboardingStep.completedCustomer) {

@@ -11,6 +11,12 @@ import '../../../providers/onboarding_providers.dart';
 /// `ui/pages/User/you_sections.dart`). Both arrive with the role already set
 /// to `store_owner`; merchant's [AddBusiness] creates the store and confirms
 /// ownership, and its "Not a business owner?" link is the way back.
+///
+/// First run (no `customers` row) is held here by the router. A shopper from
+/// "Open a store" is not (fix pass C): their step stays `completedCustomer`
+/// while `storeSetupPendingProvider` is true, so they can leave and come back
+/// through "Continue store setup". A store owner does not return to a
+/// pre-sign-in `from` page: finishing lands on `/`, as before.
 class StoreSetupScreen extends ConsumerWidget {
   const StoreSetupScreen({super.key});
 

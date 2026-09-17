@@ -171,3 +171,221 @@ Append-only. The newest entry is at the bottom.
   - `FAIL  UNOWNED: lib/Models/comment_model.dart`, `FAIL  UNOWNED: lib/Models/like_model.dart`, `FAIL  UNOWNED: lib/Models/top_rank.dart`. Not accounts files. The gate was re-run after the dialog `scrollable` fix with the same result.
   - **Also verified:** the RLS and trigger reads cited above; the router redirect branches for `needsStoreProfileSetup`/`completedCustomer`/`completedStoreOwner`; `AddBusiness._handleProcess`'s role assertion; the importer greps for the dead files.
 - **Not verified:** anything at runtime. That covers the role switch and setup round trip, the tab switch without re-login, the cancel and abandon paths, and the partial role-write failure. Also not verified: rendering of the owner chips at 320 and in Arabic, the rail links and the dialog, and type errors or imports (no analyze).
+
+## 2026-09-17 — Fix pass C: the return path survives onboarding, an abandoned "Open a store" can be resumed
+- **Built:**
+  - **The return path is carried through every onboarding step** as `?from=`, in the URL. The web OAuth round trip reloads the page, and the callback page may never mount when the profile resolves quickly, so in-memory state would be lost. Each step is a redirect or a `go`, and all of them now pass `from` on. The path: `/SignInPage?from=` (mobile) or `/auth/callback?from=` (web) -> `/onboarding/role-selection?from=` -> `/onboarding/customer-setup?from=` -> the page itself. Only the sanitiser that already exists decides what is safe: `AuthRedirectConfig.safeInAppPath`, which now also rejects `/onboarding/*`, so a step can never be a return target (no loops).
+  - `AuthRedirectConfig.withReturnPath(path, returnPath)` adds `?from=` when the path is safe and not `/`. `AuthRedirectConfig.returnPathOf(uri)` gives the `from` of a sign-in, callback or onboarding URL, and for any other route the route itself. The router hunks below and the two screens share both.
+  - Role selection's `_handleContinue` passes the `from` it arrived with to the setup route it opens. `CustomerSetupScreen.onComplete` goes to `from ?? '/'`. The router's bounce off `/onboarding/*` for a completed shopper (hunk 3) goes to the same place, whichever runs first.
+  - **Store owners (decision + recommendation):** a new owner still goes to store setup first. `from` is carried to `/onboarding/business-setup`, so tapping "Not a business owner?" there still returns the guest to their page. But **finishing store setup lands on `/`**: `StoreSetupScreen.onComplete` and the router's `completedStoreOwner` bounce are unchanged. Recommendation: keep it that way. A pre-sign-in page is a shopper's page (cart, checkout, a store action). An account that has just created a store needs its Business tab, and the owner's `/` shows that tab.
+  - **Resumable "Open a store".** `onboardingStateProvider` returns `completedCustomer` when the role is `store_owner` with no store *and* a `customers` row, which can only be a shopper part-way through feature 15. First run has no `customers` row and still reads `needsStoreProfileSetup`, so it is held as before. Existing owners have a store row and are unaffected. The enum is unchanged, so no exhaustive switch in the shells, router or `you_page.dart` breaks.
+  - New `storeSetupPendingProvider` (onboarding_providers.dart) flags that case. The router lets it onto `/onboarding/business-setup` (hunk 3). "Open a store" in 2g `_YouSettings`, `/Settings` and the 4f `_OpenStoreSwitch` reads "Continue store setup" for it, and the rail caption changes too. `confirmAndOpenStore` then goes straight to setup with no dialog and no second role write. Cancel ("Not a business owner?" -> `switchRole(false)` -> `go('/onboarding/customer-setup')`) is bounced to `/` by the `completedCustomer` case.
+  - `youCanOpenStoreProvider` is unchanged and already covers the pending account (`completedCustomer`, no store).
+- **Fixed:**
+  - STATUS §3 "A brand-new guest signing in with a return path lands on `/` after onboarding": **fixed pending router hunks 1-3; keep it open in STATUS until they land.** **Cause:** every redirect into or between onboarding steps dropped the query. That covers the loading redirect to a bare `/auth/callback`, `_resolvedAuthenticatedLocation`'s `needs*` cases, the else-branch `needs*` redirects, role selection's hard-coded `go`, and shopper setup's `go('/')` and the router's bounce to `/`. **Fix:** as above. This needs the router hunks.
+  - STATUS §3 "An account that abandons 'Open a store' mid-setup is held on store setup": **fixed pending router hunk 3; keep it open in STATUS until it lands.** **Cause:** the step derivation read `store_owner` with no store as `needsStoreProfileSetup`, the first-run hold. **Fix:** as above. The router hunk is needed so the shopper can reach setup at all (see the warning under Needs from the lead).
+  - Side effect of hunk 2, worth knowing: a signed-in cold open of a protected URL (e.g. `/UserOrders`) used to go loading -> `/auth/callback` -> `/`. It now returns to that URL. The same holds after the error page's retry.
+- **Planned:**
+  - Signed-in tests, all at once. (a) Web, a guest on `/CartPage` -> Google as a new account -> Shop -> shopper setup -> should land on `/CartPage`. (b) The same on Android. (c) A new account choosing Run a store -> store setup -> `/`. (d) A shopper taps Open a store, leaves via browser back or closes the app, and should get the shopper shell with "Continue store setup" -> resume -> create -> owner tabs. (e) Resume -> "Not a business owner?" -> `/` with "Continue store setup" gone.
+  - Carry `from` through shopper setup's own "switch to business" link (`user_profile_form.dart` `_handleSwitchRole`, which goes to `business-setup?refresh=`). Low value, because owners do not return; not done.
+- **Needs from the lead:**
+  - **Strings (2):**
+
+    | getter | kind | en | ar | used at |
+    |---|---|---|---|---|
+    | `youResumeStoreAction` | get | Continue store setup | أكمل إعداد متجرك | you_page.dart `_YouSettings`; settings_page.dart `_SettingsBody`; web/account_desktop_rail.dart `_OpenStoreSwitch` |
+    | `youResumeStoreCaption` | get | Your store isn't created yet. Your orders and favourites stay. | لم يُنشأ متجرك بعد. تبقى طلباتك ومفضلتك كما هي. | web/account_desktop_rail.dart `_OpenStoreSwitch` (the 202 px rail, max 3 lines, about as long as `youOpenStoreCaption`) |
+
+  - **`lib/helpers/router.dart`, three hunks.**
+    - ⚠️ **`onboarding_providers.dart` and hunk 3 are one atomic unit: ship both or neither.** Without hunk 3, a shopper who taps "Open a store" now reads `completedCustomer`, and the router's existing bounce sends `/onboarding/business-setup` to `/`, so feature 15 breaks. Without `onboarding_providers.dart`, hunk 3 does not compile, because it references `storeSetupPendingProvider`.
+    - **The return path needs all three hunks, not just one.** Hunk 1 carries `from` through the sign-in and callback resolutions. Hunk 2 carries it across the loading hop to `/auth/callback`: on mobile the OAuth redirect has no `from` (`googleOAuthRedirectTo` returns the bare `mobileCallbackUri`), so this hop is the only carrier from `/SignInPage?from=`. Hunk 3 carries it between steps and lands the finished shopper on it. `AuthRedirectConfig` and `onboarding_providers.dart` are already imported. The `isLoggingIn` and `isAuthCallback` branches need no edit: they already go through `_resolvedAuthenticatedLocation` (hunk 1).
+
+    Hunk 1, `_resolvedAuthenticatedLocation`:
+    ```dart
+    // old
+        case AppOnboardingStep.needsRoleSelection:
+          return '/onboarding/role-selection';
+        case AppOnboardingStep.needsCustomerProfileSetup:
+          return '/onboarding/customer-setup';
+        case AppOnboardingStep.needsStoreProfileSetup:
+          return '/onboarding/business-setup';
+        case AppOnboardingStep.completedStoreOwner:
+        case AppOnboardingStep.completedCustomer:
+          return isSafeDestination ? normalizedFrom : '/';
+        case AppOnboardingStep.loading:
+          return '/auth/callback';
+    // new
+        // Onboarding hands `from` on to its next step, so a new account ends
+        // on the page it signed in from (fix pass C).
+        case AppOnboardingStep.needsRoleSelection:
+          return AuthRedirectConfig.withReturnPath(
+              '/onboarding/role-selection', normalizedFrom);
+        case AppOnboardingStep.needsCustomerProfileSetup:
+          return AuthRedirectConfig.withReturnPath(
+              '/onboarding/customer-setup', normalizedFrom);
+        case AppOnboardingStep.needsStoreProfileSetup:
+          return AuthRedirectConfig.withReturnPath(
+              '/onboarding/business-setup', normalizedFrom);
+        case AppOnboardingStep.completedStoreOwner:
+        case AppOnboardingStep.completedCustomer:
+          return isSafeDestination ? normalizedFrom : '/';
+        case AppOnboardingStep.loading:
+          return AuthRedirectConfig.withReturnPath(
+              '/auth/callback', normalizedFrom);
+    ```
+
+    Hunk 2, the loading and error branches in `redirect`:
+    ```dart
+    // old
+          } else if (onboarding == AppOnboardingStep.loading) {
+            if (hasSession && !isAuthCallback) {
+              scheduleRedirect('/auth/callback', 'awaiting_onboarding_resolution');
+            }
+          } else if (onboarding == AppOnboardingStep.error) {
+            if (hasSession && !isAuthCallback && !isLoggingIn) {
+              scheduleRedirect('/auth/callback', 'onboarding_resolution_error');
+            }
+    // new
+          } else if (onboarding == AppOnboardingStep.loading) {
+            if (hasSession && !isAuthCallback) {
+              scheduleRedirect(
+                AuthRedirectConfig.withReturnPath(
+                  '/auth/callback',
+                  AuthRedirectConfig.returnPathOf(state.uri),
+                ),
+                'awaiting_onboarding_resolution',
+              );
+            }
+          } else if (onboarding == AppOnboardingStep.error) {
+            if (hasSession && !isAuthCallback && !isLoggingIn) {
+              scheduleRedirect(
+                AuthRedirectConfig.withReturnPath(
+                  '/auth/callback',
+                  AuthRedirectConfig.returnPathOf(state.uri),
+                ),
+                'onboarding_resolution_error',
+              );
+            }
+    ```
+
+    Hunk 3, the else-branch `switch (onboarding)`: the three `needs*` cases and `completedCustomer`. `completedStoreOwner` is unchanged.
+    ```dart
+    // old
+              case AppOnboardingStep.needsRoleSelection:
+                if (currentPath != '/onboarding/role-selection') {
+                  scheduleRedirect(
+                    '/onboarding/role-selection',
+                    'role_selection_required',
+                  );
+                }
+                break;
+              case AppOnboardingStep.needsCustomerProfileSetup:
+                if (currentPath != '/onboarding/customer-setup') {
+                  scheduleRedirect(
+                    '/onboarding/customer-setup',
+                    'customer_setup_required',
+                  );
+                }
+                break;
+              case AppOnboardingStep.needsStoreProfileSetup:
+                if (currentPath != '/onboarding/business-setup') {
+                  scheduleRedirect(
+                    '/onboarding/business-setup',
+                    'store_setup_required',
+                  );
+                }
+                break;
+    // new
+              case AppOnboardingStep.needsRoleSelection:
+                if (currentPath != '/onboarding/role-selection') {
+                  scheduleRedirect(
+                    AuthRedirectConfig.withReturnPath(
+                      '/onboarding/role-selection',
+                      AuthRedirectConfig.returnPathOf(state.uri),
+                    ),
+                    'role_selection_required',
+                  );
+                }
+                break;
+              case AppOnboardingStep.needsCustomerProfileSetup:
+                if (currentPath != '/onboarding/customer-setup') {
+                  scheduleRedirect(
+                    AuthRedirectConfig.withReturnPath(
+                      '/onboarding/customer-setup',
+                      AuthRedirectConfig.returnPathOf(state.uri),
+                    ),
+                    'customer_setup_required',
+                  );
+                }
+                break;
+              case AppOnboardingStep.needsStoreProfileSetup:
+                if (currentPath != '/onboarding/business-setup') {
+                  scheduleRedirect(
+                    AuthRedirectConfig.withReturnPath(
+                      '/onboarding/business-setup',
+                      AuthRedirectConfig.returnPathOf(state.uri),
+                    ),
+                    'store_setup_required',
+                  );
+                }
+                break;
+    ```
+    ```dart
+    // old
+              case AppOnboardingStep.completedCustomer:
+                if (currentPath == '/Dashboard' ||
+                    currentPath.startsWith('/onboarding/')) {
+                  scheduleRedirect('/', 'completed_customer_blocked_from_setup');
+                }
+                break;
+    // new
+              case AppOnboardingStep.completedCustomer:
+                // A shopper part-way through "Open a store" may be on store
+                // setup; they are no longer held there (fix pass C).
+                if (currentPath == '/onboarding/business-setup' &&
+                    ref.read(storeSetupPendingProvider)) {
+                  break;
+                }
+                if (currentPath.startsWith('/onboarding/')) {
+                  // Shopper setup just finished: the page they signed in from.
+                  scheduleRedirect(
+                    AuthRedirectConfig.returnPathOf(state.uri) ?? '/',
+                    'completed_customer_blocked_from_setup',
+                  );
+                } else if (currentPath == '/Dashboard') {
+                  scheduleRedirect('/', 'completed_customer_blocked_from_setup');
+                }
+                break;
+    ```
+  - OWNERS: none (no file added or removed).
+- **Needs from other teams:**
+  - merchant -> `lib/Widgets/Froms/add_business_from.dart`, optional. A shopper resuming setup can now leave by browser or system back and lose nothing, but the setup screen offers only "Not a business owner?" (which switches the role back). A "Finish later" action beside it, when `fromShopperAccount`, doing `context.go('/')`, would make that visible. No role write is needed: the account stays a shopper with "Continue store setup". The strings would come from merchant's own request.
+- **Needs from the CTO:** none new. The Supabase Auth redirect URLs from 2026-09-14 still gate the web leg of test (a).
+- **Files touched:**
+  - `lib/services/supabase/auth/auth_redirect_config.dart`
+  - `lib/features/roles/role_selection_screen.dart`
+  - `lib/features/customers/customer_setup/customer_setup_screen.dart`
+  - `lib/providers/onboarding_providers.dart`
+  - `lib/ui/pages/User/you_sections.dart`
+  - `lib/ui/pages/User/you_page.dart`
+  - `lib/ui/pages/User/settings_page.dart`
+  - `lib/ui/pages/User/web/account_desktop_rail.dart`
+  - `lib/features/stores/store_setup/store_setup_screen.dart` (doc comment only)
+  - `lib/ui/pages/User/you_data.dart` (doc comment only)
+  - `docs/engineering/teams/accounts.md`
+  - `docs/engineering/reports/accounts.md`
+  - Not touched: `router.dart` (hunks above), `app_localizations.dart`.
+- **Verified:** `bash tool/team_verify.sh --team accounts` on the 10 Dart files:
+  - `ok    every file is accounts's`
+  - `ok    10 Dart file(s) parse`
+  - `ok    invisible characters: 10/10 files add none`
+  - `FAIL  missing string getter youResumeStoreAction` (you_page.dart:543, settings_page.dart:182, web/account_desktop_rail.dart:532)
+  - `FAIL  missing string getter youResumeStoreCaption` (web/account_desktop_rail.dart:543)
+  - `ok    strings: 85 uses checked against 1618 AppLocalizations members, 2 missing`
+  - `ok    l10n: keys en 1637 -> 1638, ar 1681 -> 1682; Arabic characters 32554 -> 32582 (+28); parity en-only 11 -> 11, ar-only 55 -> 55`. On the first run this line read "unchanged from HEAD"; the change is another session's concurrent edit, and accounts did not touch `app_localizations.dart`.
+  - `ok    393  total` (owners)
+  - The two FAILs are exactly the two strings requested above. The gate was re-run after moving role selection's `from` read into `build`: same lines.
+  - `StoreSetupScreen`'s `ref.listen` (invalidate `appStoreStreamProvider` when `next == completedStoreOwner && previous != completedStoreOwner`) still fires for a pending shopper, whose transition is now `completedCustomer -> completedStoreOwner`. Nothing to re-home.
+  - `hasCustomerProfile` cannot be true for a first-run owner: only shopper setup writes `customers`, and `handle_new_user` writes only `users`.
+  - Traced by reading: every redirect in `router.dart` that targets `/auth/callback` or `/onboarding/*`, for the web path (callback with `from`) and the mobile path (`/SignInPage?from=`, loading, callback). Also the consumers of `AppOnboardingStep` (`you_page.dart`, `notification_provider.dart` `_isStore/CustomerOnboardingStep`, and `auth_callback_page.dart`, which only logs it), and merchant's `_handleSwitchRole` (goes to customer setup, which the bounce sends home).
+- **Not verified:** anything at runtime. That covers both OAuth round trips, the ordering between the router's refresh and `confirmAndOpenStore`'s `go` after `switchRole(true)` (the router allows setup once `storeSetupPendingProvider` is true, and `switchRole` awaits the profile refresh first), and `GoRouterState.of(context)` in role selection's `build` (the idiom `In_store_cart.dart` uses). Also not verified: type errors and imports (no analyze), and rendering of the longer Arabic label at 320 and in the 202 px rail.

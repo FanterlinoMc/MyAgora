@@ -42,6 +42,7 @@ import '../../../../helpers/localization_helper.dart';
 import '../../../../helpers/media_url_resolver.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../../providers/auth_provider.dart';
+import '../../../../providers/onboarding_providers.dart';
 import '../you_data.dart';
 import '../you_sections.dart' show YouReviewsCallout, confirmAndOpenStore;
 import 'account_desktop_data.dart';
@@ -513,6 +514,8 @@ class _OpenStoreSwitch extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context)!;
+    // Setup started and left (fix pass C): the same slot resumes it.
+    final resuming = ref.watch(storeSetupPendingProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -526,7 +529,7 @@ class _OpenStoreSwitch extends ConsumerWidget {
         const SizedBox(height: AgoraTokens.s10),
         _RailRow(
           icon: Icons.add_business_outlined,
-          label: l10n.youOpenStoreAction,
+          label: resuming ? l10n.youResumeStoreAction : l10n.youOpenStoreAction,
           onTap: () => confirmAndOpenStore(context),
         ),
         Padding(
@@ -537,7 +540,7 @@ class _OpenStoreSwitch extends ConsumerWidget {
             0,
           ),
           child: Text(
-            l10n.youOpenStoreCaption,
+            resuming ? l10n.youResumeStoreCaption : l10n.youOpenStoreCaption,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: ref
