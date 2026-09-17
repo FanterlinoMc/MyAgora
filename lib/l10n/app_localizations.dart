@@ -1097,6 +1097,10 @@ class AppLocalizations {
           'Continue store setup',
       'youResumeStoreCaption':
           'Your store isn\'t created yet. Your orders and favourites stay.',
+      'storeSetupFinishLater':
+          'Finish later',
+      'storeSetupFinishLaterNote':
+          'Nothing you\'ve typed here is saved.',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -2699,6 +2703,10 @@ class AppLocalizations {
           'أكمل إعداد متجرك',
       'youResumeStoreCaption':
           'لم يُنشأ متجرك بعد. تبقى طلباتك ومفضلتك كما هي.',
+      'storeSetupFinishLater':
+          'أكمل لاحقًا',
+      'storeSetupFinishLaterNote':
+          'لا يُحفظ ما كتبته هنا.',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -5275,6 +5283,8 @@ class AppLocalizations {
       _translate('searchCategoriesSampledNote').replaceAll('{count}', count);
   String get youResumeStoreAction => _translate('youResumeStoreAction');
   String get youResumeStoreCaption => _translate('youResumeStoreCaption');
+  String get storeSetupFinishLater => _translate('storeSetupFinishLater');
+  String get storeSetupFinishLaterNote => _translate('storeSetupFinishLaterNote');
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');
