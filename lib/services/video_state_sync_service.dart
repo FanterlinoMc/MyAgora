@@ -23,6 +23,13 @@ class VideoStateSyncService {
   final Map<String, VideoPlayerController> _activeControllers = {};
   final Map<String, StreamSubscription> _positionSubscriptions = {};
 
+  // The listener this service attached for each id, kept with the controller
+  // it was attached to. The reels screen reuses an id (`video_<index>`) with a
+  // different controller on every visit, and the manager hands the same cached
+  // controller to the feed, so a listener that is never removed stays on it
+  // for good (the leak fixed 2026-09-17).
+  final Map<String, _AttachedListener> _attachedListeners = {};
+
   // Listeners for state changes
   final List<VoidCallback> _stateListeners = [];
   final List<VoidCallback> _playbackListeners = [];
@@ -42,16 +49,29 @@ class VideoStateSyncService {
   /// Register a video controller for tracking
   void registerController(
       String controllerId, VideoPlayerController controller) {
+    final existing = _attachedListeners[controllerId];
+    if (existing != null && identical(existing.controller, controller)) {
+      // Already registered: adding again would put a second listener on it.
+      _activeControllers[controllerId] = controller;
+      return;
+    }
+    // A different controller under a reused id: detach from the old one first.
+    _detachListener(controllerId);
+    _positionSubscriptions.remove(controllerId)?.cancel();
+
     _activeControllers[controllerId] = controller;
 
     // Listen to position changes
-    controller.addListener(() {
+    void listener() {
       if (controller.value.isInitialized) {
         _currentPosition = controller.value.position;
         _isPlaying = controller.value.isPlaying;
         _notifyStateListeners();
       }
-    });
+    }
+
+    controller.addListener(listener);
+    _attachedListeners[controllerId] = _AttachedListener(controller, listener);
 
     // Create a dummy subscription placeholder for tracking.
     // Use Stream.empty().listen(...) instead of creating a StreamController
@@ -64,11 +84,25 @@ class VideoStateSyncService {
 
   /// Unregister a video controller
   void unregisterController(String controllerId) {
+    _detachListener(controllerId);
     _activeControllers.remove(controllerId);
     _positionSubscriptions[controllerId]?.cancel();
     _positionSubscriptions.remove(controllerId);
 
     AppLogger.debug('Unregistered controller: $controllerId');
+  }
+
+  /// Removes the listener this service attached under [controllerId], from the
+  /// controller it was attached to. `removeListener` is a no-op on a disposed
+  /// controller (video_player 2.10.1), so no guard is needed.
+  void _detachListener(String controllerId) {
+    final attached = _attachedListeners.remove(controllerId);
+    if (attached == null) return;
+    try {
+      attached.controller.removeListener(attached.listener);
+    } catch (e) {
+      AppLogger.debug('Error removing sync listener for $controllerId: $e');
+    }
   }
 
   /// Set current video index
@@ -281,6 +315,9 @@ class VideoStateSyncService {
 
   /// Clear all state
   void clearAllState() {
+    for (final id in _attachedListeners.keys.toList()) {
+      _detachListener(id);
+    }
     _activeControllers.clear();
     _positionSubscriptions.forEach((_, subscription) => subscription.cancel());
     _positionSubscriptions.clear();
@@ -303,6 +340,14 @@ class VideoStateSyncService {
   void dispose() {
     clearAllState();
   }
+}
+
+/// A listener and the controller it was added to.
+class _AttachedListener {
+  final VideoPlayerController controller;
+  final VoidCallback listener;
+
+  const _AttachedListener(this.controller, this.listener);
 }
 
 /// Video playback state data class

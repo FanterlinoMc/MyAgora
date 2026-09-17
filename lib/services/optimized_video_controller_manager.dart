@@ -92,26 +92,55 @@ class OptimizedVideoControllerManager {
   }) async {
     if (!_isInitialized) await initialize();
 
-    // Check if we have a preloaded controller
-    final preloadedController = _preloader.getPreloadedController(videoUrl);
+    // Check if we already have an active controller
+    final cached = _activeControllers[videoUrl];
+    if (cached != null && cached.disposed) {
+      // Never hand out a controller this manager has disposed or scheduled
+      // for disposal; drop the entry and create a fresh one below.
+      _activeControllers.remove(videoUrl);
+      _lastAccess.remove(videoUrl);
+    }
+
+    // Check if we have a preloaded controller. Taken, not removed: the
+    // preloader's `removePreloadedController` disposes, and until 2026-09-17
+    // this branch called it and then returned the disposed instance.
+    // An idle cached controller for the URL is reused first (below), so the
+    // preload is only taken when there is none, or when the cached one is on
+    // screen, in which case the preloaded copy serves as the concurrent
+    // instance and is not tracked (its release disposes it, like a transient).
+    // A cached entry is never overwritten, so none is orphaned.
+    final existing = _activeControllers[videoUrl];
+    final reuseCached = existing != null && existing.usageCount <= 0;
+    if (reuseCached) {
+      // A redundant preload of the same URL would otherwise hold one of the
+      // preloader's three slots for good (its cleanup only drops errors), and
+      // three of those stop preloading altogether. Disposing is right here:
+      // this instance is not used.
+      _preloader.removePreloadedController(videoUrl);
+    }
+    final preloadedController =
+        reuseCached ? null : _preloader.takePreloadedController(videoUrl);
     if (preloadedController != null) {
       AppLogger.debug('Using preloaded controller for: $videoUrl');
-      _preloader.removePreloadedController(videoUrl);
 
-      // Configure for active use
+      if (existing == null) {
+        // Track before any await, so a concurrent request for the same URL
+        // sees it in use and takes a transient copy instead.
+        _activeControllers[videoUrl] = VideoControllerWrapper(
+          controller: preloadedController,
+          videoUrl: videoUrl,
+          createdAt: DateTime.now(),
+          usageCount: 1,
+        );
+        _lastAccess[videoUrl] = DateTime.now();
+      }
+
+      // Configure for active use (the preloader always loops).
+      await preloadedController.setLooping(looping);
       await preloadedController.setVolume(initialAutoplayVolume(autoPlay));
       if (autoPlay) {
         await startPlaybackSafely(preloadedController);
       }
-
-      // Track as active controller
-      _activeControllers[videoUrl] = VideoControllerWrapper(
-        controller: preloadedController,
-        videoUrl: videoUrl,
-        createdAt: DateTime.now(),
-        usageCount: 1,
-      );
-      _lastAccess[videoUrl] = DateTime.now();
 
       return preloadedController;
     }
@@ -233,7 +262,9 @@ class OptimizedVideoControllerManager {
     if (_activeControllers.containsKey(videoUrl)) {
       final wrapper = _activeControllers[videoUrl]!;
       if (wrapper.controller == controller) {
-        wrapper.usageCount--;
+        // Clamped: a double release must not leave a negative count, which
+        // would let an on-screen controller be handed out twice or evicted.
+        if (wrapper.usageCount > 0) wrapper.usageCount--;
         AppLogger.debug(
             'Released cached controller for $videoUrl (usageCount: ${wrapper.usageCount})');
         if (wrapper.usageCount <= 0) {
@@ -312,23 +343,20 @@ class OptimizedVideoControllerManager {
         return;
       }
 
-      try {
-        // Check if controller is still valid
-        if (!wrapper.controller.value.isInitialized) {
-          AppLogger.debug(
-              'Controller not initialized, skipping disposal: $videoUrl');
-          return;
-        }
+      // Marked before the (possibly delayed) dispose, so the wrapper reads as
+      // gone from this point on.
+      wrapper.disposed = true;
 
-        // Web-specific disposal handling
+      try {
+        // Web-specific disposal handling. An uninitialised controller is
+        // disposed too: it used to be dropped from the maps undisposed, a
+        // leak. `dispose()` waits for a pending create (video_player 2.10.1).
         if (kIsWeb) {
           // For web, add a small delay to prevent null reference errors
           Future.delayed(const Duration(milliseconds: 100), () {
             try {
-              if (wrapper.controller.value.isInitialized) {
-                wrapper.controller.dispose();
-                AppLogger.debug('Disposed controller for: $videoUrl');
-              }
+              wrapper.controller.dispose();
+              AppLogger.debug('Disposed controller for: $videoUrl');
             } catch (e) {
               AppLogger.debug('Error disposing controller on web: $e');
             }
@@ -380,7 +408,14 @@ class OptimizedVideoControllerManager {
   }
 
   /// Clear all controllers with web-safe handling
+  ///
+  /// No caller today. It disposes controllers that may still be on screen
+  /// (the reason screens must never call it or [dispose]); every wrapper is
+  /// marked [VideoControllerWrapper.disposed] so none is handed out again.
   void clearAll() {
+    for (final wrapper in _activeControllers.values) {
+      wrapper.disposed = true;
+    }
     if (kIsWeb) {
       // For web, dispose controllers with staggered delays
       final controllersToDispose =
@@ -431,6 +466,11 @@ class VideoControllerWrapper {
   final String videoUrl;
   final DateTime createdAt;
   int usageCount;
+
+  /// True once the manager has disposed this controller or scheduled it for
+  /// disposal. `value.isInitialized` cannot tell: video_player 2.10.1 leaves
+  /// `value` untouched on `dispose()`.
+  bool disposed = false;
 
   VideoControllerWrapper({
     required this.controller,

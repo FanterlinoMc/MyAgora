@@ -115,6 +115,15 @@ class EnhancedVideoPreloader {
       await controller.setVolume(0.0);
       await controller.setLooping(true);
 
+      // `clearAll` ran while this was initialising (it empties
+      // `_preloadingVideos`), or another preload already stored this URL:
+      // don't cache a controller nobody will release.
+      if (!_preloadingVideos.contains(videoUrl) ||
+          _preloadedControllers.containsKey(videoUrl)) {
+        controller.dispose();
+        return;
+      }
+
       // Store the preloaded controller
       _preloadedControllers[videoUrl] = controller;
 
@@ -129,6 +138,18 @@ class EnhancedVideoPreloader {
   /// Get preloaded controller for a video
   VideoPlayerController? getPreloadedController(String videoUrl) {
     return _preloadedControllers[videoUrl];
+  }
+
+  /// Hands the preloaded controller for [videoUrl] over to the caller, who
+  /// owns it from then on. It is removed from this cache and **not** disposed.
+  ///
+  /// Use this, not [removePreloadedController], when the controller is going
+  /// to be played: until 2026-09-17 the manager called the disposing method
+  /// and then returned the same instance, so every preloaded video reached
+  /// its player already disposed (`value.isInitialized` stays true after
+  /// `dispose()` in video_player 2.10.1, so nothing noticed).
+  VideoPlayerController? takePreloadedController(String videoUrl) {
+    return _preloadedControllers.remove(videoUrl);
   }
 
   /// Check if video is preloaded

@@ -18,6 +18,9 @@ class NetworkHandlingService extends ChangeNotifier {
 
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
   final Map<String, VideoPlayerController> _activeControllers = {};
+  final Map<String,
+          ({VideoPlayerController controller, VoidCallback listener})>
+      _attachedListeners = {};
   final Map<String, Duration> _lastPlaybackPositions = {};
   final Map<String, bool> _wasPlayingBeforeDisconnect = {};
   Timer? _networkCheckTimer;
@@ -39,7 +42,10 @@ class NetworkHandlingService extends ChangeNotifier {
 
   /// Start monitoring connectivity changes
   void _startConnectivityMonitoring() {
-    _connectivitySubscription = Connectivity().onConnectivityChanged.listen(
+    // `initialize` runs at app start and again on every reels visit; without
+    // this each visit added one more connectivity listener.
+    _connectivitySubscription?.cancel();
+    _connectivitySubscription =Connectivity().onConnectivityChanged.listen(
       (List<ConnectivityResult> results) {
         final result =
             results.isNotEmpty ? results.first : ConnectivityResult.none;
@@ -101,6 +107,8 @@ class NetworkHandlingService extends ChangeNotifier {
       return;
     }
 
+    // Replace, never stack: `initialize` runs again on every reels visit.
+    _networkCheckTimer?.cancel();
     _networkCheckTimer = Timer.periodic(
       const Duration(seconds: 15),
       (_) => _checkNetworkQuality(),
@@ -201,19 +209,48 @@ class NetworkHandlingService extends ChangeNotifier {
 
   /// Register a video controller for network monitoring
   void registerController(String videoId, VideoPlayerController controller) {
+    final existing = _attachedListeners[videoId];
+    if (existing != null && identical(existing.controller, controller)) {
+      // Already registered: adding again would put a second listener on it.
+      _activeControllers[videoId] = controller;
+      return;
+    }
+    // A different controller under a reused id (reels reuse `video_<index>`
+    // on every visit): detach from the old controller first.
+    _detachListener(videoId);
+
     _activeControllers[videoId] = controller;
 
     // Add listener to track playback position
-    controller.addListener(() {
+    void listener() {
       if (controller.value.isInitialized && controller.value.isPlaying) {
         _lastPlaybackPositions[videoId] = controller.value.position;
         _wasPlayingBeforeDisconnect[videoId] = true;
       }
-    });
+    }
+
+    controller.addListener(listener);
+    _attachedListeners[videoId] = (controller: controller, listener: listener);
+  }
+
+  /// Removes the listener this service attached under [videoId], from the
+  /// controller it was attached to. The manager hands cached controllers on to
+  /// the feed, so a listener left behind outlives the reels screen (the leak
+  /// fixed 2026-09-17). `removeListener` is a no-op on a disposed controller
+  /// (video_player 2.10.1).
+  void _detachListener(String videoId) {
+    final attached = _attachedListeners.remove(videoId);
+    if (attached == null) return;
+    try {
+      attached.controller.removeListener(attached.listener);
+    } catch (e) {
+      AppLogger.debug('Error removing network listener for $videoId: $e');
+    }
   }
 
   /// Unregister a video controller
   void unregisterController(String videoId) {
+    _detachListener(videoId);
     _activeControllers.remove(videoId);
     _lastPlaybackPositions.remove(videoId);
     _wasPlayingBeforeDisconnect.remove(videoId);
@@ -393,6 +430,9 @@ class NetworkHandlingService extends ChangeNotifier {
   void dispose() {
     _connectivitySubscription?.cancel();
     _networkCheckTimer?.cancel();
+    for (final id in _attachedListeners.keys.toList()) {
+      _detachListener(id);
+    }
     _activeControllers.clear();
     _lastPlaybackPositions.clear();
     _wasPlayingBeforeDisconnect.clear();

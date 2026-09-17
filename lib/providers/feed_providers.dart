@@ -29,17 +29,20 @@ class StoreRankChipData {
   const StoreRankChipData({required this.rank, this.category});
 }
 
-/// Rank per store, derived from `top_ranks`.
+/// Rank per store, from `top_ranks`.
 ///
-/// Rank is computed here rather than read from `top_ranks.rank`. That column is
-/// only ever written by `SupabaseTopRanksWriter._assignRanks`, which is
-/// dev-only and skipped on web, so in production it is stale or zero — the
-/// same reason `capture_monthly_ranking_snapshot()` derives rank with
-/// ROW_NUMBER() instead of trusting the column.
+/// The chip must show the number the board and the Top ranked tab show. The
+/// server writes `top_ranks.rank` as `ROW_NUMBER() OVER (PARTITION BY
+/// lower(category) ORDER BY ranking_score DESC NULLS LAST, store_id)`
+/// (`ranking_rerank`, `20260916_live_ranking_trigger.sql`), on every review
+/// change and from the `refresh_top_ranks` cron job, and the tab's plan walks
+/// the `All` board in that same order. See [buildStoreRankIndex] for how the
+/// stored column and that order are combined.
 ///
 /// One top-level provider, deliberately not a family: the feed asks about a
 /// different store on every card, and a family would open one realtime
-/// subscription on `top_ranks` per store scrolled past.
+/// subscription on `top_ranks` per store scrolled past. The Top ranked tab
+/// does not watch it, so a `top_ranks` write never reloads the tab.
 ///
 /// A store with no ranking row is absent from the map, and its post renders
 /// with no chip at all.
@@ -47,55 +50,93 @@ final storeRankIndexProvider =
     StreamProvider.autoDispose<Map<String, StoreRankChipData>>((ref) {
   final repository = ref.watch(rankingRepositoryProvider);
 
-  return repository.getRankingStream(table: 'top_ranks').map((rows) {
-    // Group by category, then rank within each group by score. Categories are
-    // compared case-insensitively because the writer stores whatever casing
-    // the store's own category field carries.
-    final byCategory = <String, List<Map<String, dynamic>>>{};
-    for (final row in rows) {
-      final storeId = row['store_id']?.toString() ?? '';
-      if (storeId.isEmpty) continue;
-      final category = (row['category'] ?? 'All').toString().trim();
-      byCategory.putIfAbsent(category.toLowerCase(), () => []).add(row);
-    }
-
-    double scoreOf(Map<String, dynamic> row) =>
-        (row['ranking_score'] as num?)?.toDouble() ?? 0.0;
-
-    final index = <String, StoreRankChipData>{};
-
-    for (final entry in byCategory.entries) {
-      final isGlobal = entry.key == 'all';
-      final ranked = List<Map<String, dynamic>>.from(entry.value)
-        ..sort((a, b) => scoreOf(b).compareTo(scoreOf(a)));
-
-      for (var i = 0; i < ranked.length; i++) {
-        final row = ranked[i];
-        final storeId = row['store_id'].toString();
-        final rank = i + 1;
-        final label =
-            isGlobal ? null : (row['category'] ?? '').toString().trim();
-
-        final existing = index[storeId];
-        // A category rank always wins over the global one: "#3 FASHION" is
-        // what the design shows, and it is the more useful claim. Between two
-        // category ranks the better (lower) one wins.
-        if (existing == null ||
-            (existing.category == null && label != null) ||
-            (existing.category != null && label != null && rank < existing.rank)) {
-          index[storeId] = StoreRankChipData(
-            rank: rank,
-            category: (label == null || label.isEmpty) ? null : label,
-          );
-        }
-      }
-    }
-
-    return index;
-  }).handleError((Object error) {
+  return repository
+      .getRankingStream(table: 'top_ranks')
+      .map(buildStoreRankIndex)
+      .handleError((Object error) {
     AppLogger.error('Rank index stream failed: $error');
   });
 });
+
+/// Maps `top_ranks` rows to one chip per store.
+///
+/// Rows are grouped by `lower(category)`, as the server partitions them. A
+/// group uses the stored `rank` only when the ranks are exactly 1 to the
+/// group's size, each once: then they are what the board shows. Otherwise
+/// (rows not ranked yet, or a realtime update caught half way through a
+/// re-rank) the whole group is ranked here in the server's order, score
+/// descending with nulls last, then `store_id`. Stored and derived ranks are
+/// never mixed within a group, which would give duplicate or missing numbers.
+///
+/// A category rank beats the global `All` rank ("#3 FASHION" is what the
+/// design shows); between two category ranks the lower wins. `All` rows carry
+/// no category, so that chip shows the number alone.
+Map<String, StoreRankChipData> buildStoreRankIndex(
+    List<Map<String, dynamic>> rows) {
+  final byCategory = <String, List<Map<String, dynamic>>>{};
+  for (final row in rows) {
+    final storeId = row['store_id']?.toString() ?? '';
+    if (storeId.isEmpty) continue;
+    final category = (row['category'] ?? 'All').toString().trim();
+    byCategory.putIfAbsent(category.toLowerCase(), () => []).add(row);
+  }
+
+  final index = <String, StoreRankChipData>{};
+
+  for (final entry in byCategory.entries) {
+    final isGlobal = entry.key == 'all';
+    final group = entry.value;
+
+    final stored = <int>{};
+    for (final row in group) {
+      final rank = (row['rank'] as num?)?.toInt() ?? 0;
+      // 1..n, each once: a gap (a store deleted since the last re-rank) would
+      // show a number the board, which numbers by position, does not.
+      if (rank <= 0 || rank > group.length || !stored.add(rank)) break;
+    }
+    final useStored = stored.length == group.length;
+
+    final ranked = List<Map<String, dynamic>>.from(group);
+    if (!useStored) ranked.sort(_compareBoardOrder);
+
+    for (var i = 0; i < ranked.length; i++) {
+      final row = ranked[i];
+      final storeId = row['store_id'].toString();
+      final rank = useStored ? (row['rank'] as num).toInt() : i + 1;
+      final label = isGlobal ? null : (row['category'] ?? '').toString().trim();
+
+      final existing = index[storeId];
+      if (existing == null ||
+          (existing.category == null && label != null) ||
+          (existing.category != null && label != null && rank < existing.rank)) {
+        index[storeId] = StoreRankChipData(
+          rank: rank,
+          category: (label == null || label.isEmpty) ? null : label,
+        );
+      }
+    }
+  }
+
+  return index;
+}
+
+/// `ranking_score DESC NULLS LAST, store_id`: the order `ranking_rerank`
+/// numbers a category in. `store_id` is a uuid, which Postgres orders byte by
+/// byte, the same as comparing its lower-case text.
+int _compareBoardOrder(Map<String, dynamic> a, Map<String, dynamic> b) {
+  final scoreA = (a['ranking_score'] as num?)?.toDouble();
+  final scoreB = (b['ranking_score'] as num?)?.toDouble();
+  if (scoreA == null || scoreB == null) {
+    if (scoreA != scoreB) return scoreA == null ? 1 : -1;
+  } else {
+    final byScore = scoreB.compareTo(scoreA);
+    if (byScore != 0) return byScore;
+  }
+  return a['store_id']
+      .toString()
+      .toLowerCase()
+      .compareTo(b['store_id'].toString().toLowerCase());
+}
 
 /// How many posts the first page of a tab holds: the newest 50, what the
 /// feed showed before it paged.

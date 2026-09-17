@@ -1557,9 +1557,24 @@ class _EnhancedReelsFeedScreenState
       _initializingControllers.remove(index);
     } catch (error) {
       // Error initializing optimized video controller: $error
+      // Detach the shared services first: registration may have happened
+      // before the failure, and their listeners would stay on a controller
+      // the manager hands on. Both calls are no-ops for an unknown id.
+      try {
+        networkService.unregisterController('video_$index');
+      } catch (_) {}
+      try {
+        stateSyncService.unregisterController('video_$index');
+      } catch (_) {}
+      final listener = controllerListeners[index];
       // Release failed controller
       final optimizedUrl = controllerUrls[index];
       final controller = controllers[index];
+      if (listener != null && controller != null) {
+        try {
+          controller.removeListener(listener);
+        } catch (_) {}
+      }
       if (optimizedUrl != null && controller != null) {
         controllerManager.releaseController(optimizedUrl, controller);
       }

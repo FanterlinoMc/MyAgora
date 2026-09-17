@@ -288,3 +288,86 @@ Append-only. One entry per task, newest entry at the bottom.
   - Request cost, not measured:
     - The first page has no request cap while it is still empty. It has to be uncapped, because `feed_post_list.dart` shows the empty state and builds no footer when there are no posts. On a board of N stores that mostly have no posts, it costs about N/64 round trips, after ramping up from 32 (~300 ms each from Egypt), where the tab used to cost one request.
     - Once a page holds a post it stops after 8 requests. Stores with many posts each can force full-group fallbacks, which throw away rows.
+
+## 2026-09-17 — Fix pass C: video listener leaks, the disposed preloaded controller, rank chip order
+- **Built:** none (fixes only).
+- **Fixed:**
+  - **Listener leak on every reels visit (STATUS §3).** It had three causes:
+    - `VideoStateSyncService.registerController` and `NetworkHandlingService.registerController` each added an anonymous closure to the controller, and `unregisterController` never removed it. The manager hands those cached controllers on to the feed, so one listener per video stayed on them for good, and piled up with each visit.
+      - Each service now keeps the listener together with the controller it was added to (`_attachedListeners`).
+      - Registering the same controller under the same id again adds nothing.
+      - A reused id (`video_<index>`) with a new controller first detaches from the old one.
+      - `unregisterController`, `clearAllState` and `NetworkHandlingService.dispose` remove the listener.
+    - `NetworkHandlingService.initialize` runs at app start (`main.dart`) and again on every reels visit. Each run added one more `onConnectivityChanged` subscription and, off web, one more 15-second quality timer. It now cancels the old ones before starting.
+    - The reels `initOptimizedController` `catch` released the controller but did not unregister it from either service or remove the screen's own listener. It now does all three.
+  - **The preload path handed out a disposed controller (STATUS §3).** This is proven from the code: it happens every time, not only in a race, so no device check was needed before fixing it.
+    - `OptimizedVideoControllerManager.getController` called `_preloader.removePreloadedController(url)`, which **disposes** the controller, and then set the volume on that same instance, started it and returned it.
+    - In `video_player` 2.10.1, `dispose()` leaves `value` alone, so `value.isInitialized` stays true. `setVolume` and `play` return quietly on a disposed controller, and `RobustVideoPlayer` skips `initialize()` because the controller reads as initialised. The result: a preloaded video reached its `VideoPlayer` dead, with no error.
+    - The preloader runs from feed cards (`EnhancedFeedPost._onVisibilityChanged` preloads the next 3), so feed cards were hit as well as reels.
+    - The fix:
+      - The new `EnhancedVideoPreloader.takePreloadedController` removes the controller from the preloader without disposing it, and the manager uses it.
+      - `setLooping(looping)` is now applied on that path. The preloader always looped, and the caller's `looping` was ignored.
+      - An idle cached controller for the URL is reused first, and a redundant preload of that URL is then disposed, so it cannot hold one of the preloader's 3 slots for good. A preloaded controller becomes the cached entry only when none exists; when the cached one is on screen, it is used as the concurrent copy and not tracked, so its release disposes it. A cached entry is never overwritten, which used to orphan it.
+      - The wrapper is registered before any await.
+    - Defensive guards:
+      - `VideoControllerWrapper.disposed` is set by `_disposeController` and `clearAll`, and `getController` drops a wrapper marked disposed instead of returning it. Today a disposed wrapper is always removed from the map first, so this is a backstop.
+      - `releaseController` never lets the usage count go below 0. A negative count would let an on-screen controller be handed out twice, or evicted.
+      - `_disposeController` now also disposes a controller that never initialised. It used to drop it from the maps without disposing it, which leaked it.
+      - A preload that finishes after `clearAll`, or for a URL that is already cached, is disposed rather than cached.
+    - Adjacent leak on the same path, also proven from the code: `RobustVideoPlayer._initializePlayer` stored the manager's controller after the await without checking `mounted`. A card that scrolled away, or got a new URL, while the controller loaded kept it: its usage count stayed at 1, so it could never be evicted, and with autoPlay it could play with nothing on screen. It now pauses and releases the controller and returns.
+  - **Rank chip vs board order (Wave B follow-up).** `storeRankIndexProvider` now maps its rows through the pure top-level `buildStoreRankIndex`:
+    - A category group uses the stored `top_ranks.rank` when its ranks are exactly 1..n, each once.
+    - Otherwise the whole group is ranked by `ranking_score` desc nulls last, then lower-cased `store_id`. That is the `ROW_NUMBER()` order in `ranking_rerank` (`20260916_live_ranking_trigger.sql`) and the Top ranked plan's order. Otherwise means rows still at 0, a gap left by a deleted store, or a realtime update caught half way through a re-rank.
+    - Stored and derived ranks are never mixed within a group.
+    - It is the same single subscription and the same `.select` watcher in `store_rank_chip.dart`, with no new query. The Top ranked tab still does not watch it, so a `top_ranks` write never reloads the tab.
+    - The provider comment that said `rank` is "dev-only … stale or zero" is rewritten (known issue 20).
+- **Planned:**
+  - Device test for the CTO, on Android and in a phone browser:
+    1. Scroll the feed slowly past 4+ video posts. Each preloaded video (the 2nd–4th after the one playing) should play when it scrolls into view, not stay black or frozen.
+    2. Open reels from a video, swipe 3 videos, close, and repeat 5 times. Playback on the feed behind should stay smooth. In a debug build, `NetworkHandlingService`'s connectivity logs should print once per change, not once per visit.
+    3. Fling the feed quickly past many videos, then stop. No audio from an off-screen video.
+  - Still open, not touched: `RobustVideoPlayer` can reuse a cached controller that errored (`hasError`). The manager does not check it.
+- **Needs from the lead:** none. No strings.
+- **Needs from other teams:** ranking → when `storeRankIndexProvider` / `StoreRankChipData` move to ranking, take `buildStoreRankIndex` and `_compareBoardOrder` with them. `ranking_rerank`'s ORDER BY and `_compareBoardOrder` must change together.
+- **Needs from the CTO:** the device test above. No migration.
+- **Files touched:**
+  - `lib/services/video_state_sync_service.dart`
+  - `lib/services/network_handling_service.dart`
+  - `lib/services/optimized_video_controller_manager.dart`
+  - `lib/services/enhanced_video_preloader.dart`
+  - `lib/services/robust_video_player.dart`
+  - `lib/ui/categroise/views/enhanced_feed.dart` (the reels `initOptimizedController` catch only)
+  - `lib/providers/feed_providers.dart` (`storeRankIndexProvider`, `buildStoreRankIndex`, `_compareBoardOrder`)
+  - `docs/engineering/teams/feed.md`, `docs/engineering/reports/feed.md`
+  - Deleted files: none. The map lists no whole dead file in this area.
+- **Verified:**
+  - `bash tool/team_verify.sh --team feed lib/providers/feed_providers.dart lib/services/enhanced_video_preloader.dart lib/services/network_handling_service.dart lib/services/optimized_video_controller_manager.dart lib/services/video_state_sync_service.dart lib/services/robust_video_player.dart lib/ui/categroise/views/enhanced_feed.dart`:
+    ```
+    == lane
+      ok    every file is feed's
+    == parse
+      ok    7 Dart file(s) parse
+    == strings and invisible characters
+      ok    invisible characters: 7/7 files add none
+      ok    strings: 12 uses checked against 1620 AppLocalizations members, 0 missing
+      ok    l10n: keys en 1637 -> 1640, ar 1681 -> 1684; Arabic characters 32554 -> 32633 (+79); parity en-only 11 -> 11, ar-only 55 -> 55
+    == owners
+      ok    394  total
+    PASS
+    ```
+    The l10n line comes from other batches' uncommitted strings in `app_localizations.dart`: it moved between two runs of this gate while this task was working. This task did not touch that file.
+  - `buildStoreRankIndex` and `_compareBoardOrder` were copied out of the edited file and run with `dart run` in a temp dir. 12 of 12 cases passed:
+    - equal scores ordered by `store_id`, with an upper-case id lower-cased
+    - a score of 0 before a null score
+    - a stored 1..n permutation used as stored
+    - stored and 0 ranks mixed in one group, derived for the whole group
+    - duplicate stored ranks, derived
+    - a gap, derived
+    - a category rank beating the `All` rank
+    - an empty `store_id` skipped
+  - Package source, `video_player-2.10.1/lib/video_player.dart`: `dispose()` (:563-578) does not reset `value`; `setVolume`, `play` and `pause` return early on `_isDisposedOrNotInitialized`; `removeListener` (:815-818) is a no-op once disposed. The Dart SDK constraint is `>=3.0.0`, so the record type in `NetworkHandlingService` is allowed.
+  - Grep: `registerController` / `unregisterController` are called only from `enhanced_feed.dart`. `storeRankIndexProvider`'s only watcher is `Widgets/store_rank_chip.dart:45`. Nothing calls `OptimizedVideoControllerManager.dispose` / `clearAll`.
+- **Not verified:**
+  - No analyze, so types and imports are unchecked.
+  - Nothing was run on a device or in a browser: preloaded playback, reels open and close, fast flings.
+  - The listener fix was checked by reading the code only. Listener counts were not measured.

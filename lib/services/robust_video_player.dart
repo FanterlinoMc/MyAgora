@@ -150,11 +150,27 @@ class _RobustVideoPlayerState extends ConsumerState<RobustVideoPlayer>
 
       // Use OptimizedVideoControllerManager for superior play time performance
       final controllerManager = OptimizedVideoControllerManager();
-      _controller = await controllerManager.getController(
-        widget.videoUrl,
+      final requestedUrl = widget.videoUrl;
+      final obtained = await controllerManager.getController(
+        requestedUrl,
         autoPlay: widget.autoPlay,
         looping: widget.looping,
       );
+
+      // The card was disposed, or given another URL, while the manager was
+      // loading: hand this controller straight back. Kept, it would never be
+      // released (its usage count stuck at 1) and, with autoPlay, would keep
+      // playing with nothing on screen.
+      if (!mounted || widget.videoUrl != requestedUrl) {
+        if (obtained != null) {
+          try {
+            obtained.pause();
+          } catch (_) {}
+          controllerManager.releaseController(requestedUrl, obtained);
+        }
+        return;
+      }
+      _controller = obtained;
 
       if (_controller == null) {
         throw Exception('Failed to get controller from manager');
