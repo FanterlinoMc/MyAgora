@@ -210,7 +210,3 @@ lib/systems/                                               pos
 lib/services/supabase/database/repositories/analytics_repository.dart pos
 lib/services/supabase/database/repositories/menu_repository.dart pos
 lib/services/supabase/database/repositories/table_repository.dart pos
-lib/Models/cart_item_model.dart                            pos
-lib/Models/menu_item_model.dart                            pos
-lib/Models/table_model.dart                                pos
-lib/Models/table_order_model.dart                          pos

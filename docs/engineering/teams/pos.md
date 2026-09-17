@@ -1,6 +1,6 @@
 # Team `pos` - In-store POS
 > Agent `eng-pos` - report `docs/engineering/reports/pos.md` - files: `bash tool/check_team_ownership.sh pos` (28 files)
-> Last verified against the code: 2026-09-14 at commit b77120a8. Re-verified 2026-09-15 on top of 42c3ce9b for the money path, the table QR code, guest table reads, Data, Contracts and Known issues 3 and 6. The uncommitted work covers the `pos_submit_order` switch, QR token threading, `public_tables` and the owner QR actions in `servicescoffee_shop_service.dart`, `In_store_cart.dart`, `menue_screens.dart`, `providers.dart`, `in_store_order_page.dart`, `servicestable_service.dart`, `providerstable_providers.dart`, `table_page_v2.dart` and `edit_table_v2.dart`. Line numbers in those files have shifted, so grep the symbols. Re-verified 2026-09-17 on top of ff9c3857 for the status write (Flow 3, Data, Contracts, Rules, Known issue 16), after the Wave B `pos_set_order_status` switch in `servicescoffee_shop_service.dart`, `pos/wall_display.dart` and `table_management_grid.dart` (uncommitted).
+> Last verified against the code: 2026-09-14 at commit b77120a8. Re-verified 2026-09-15 on top of 42c3ce9b for the money path, the table QR code, guest table reads, Data, Contracts and Known issues 3 and 6. The uncommitted work covers the `pos_submit_order` switch, QR token threading, `public_tables` and the owner QR actions in `servicescoffee_shop_service.dart`, `In_store_cart.dart`, `menue_screens.dart`, `providers.dart`, `in_store_order_page.dart`, `servicestable_service.dart`, `providerstable_providers.dart`, `table_page_v2.dart` and `edit_table_v2.dart`. Line numbers in those files have shifted, so grep the symbols. Re-verified 2026-09-17 on top of ff9c3857 for the status write (Flow 3, Data, Contracts, Rules, Known issue 16), after the Wave B `pos_set_order_status` switch in `servicescoffee_shop_service.dart`, `pos/wall_display.dart` and `table_management_grid.dart` (uncommitted). Re-verified 2026-09-17 on top of 8fed738a for the Dead code section (files re-proven dead by path).
 
 > **Ownership changes 2026-09-14** (lead's OWNERS review; this map was written while that review changed OWNERS, and the 28-file count above is the final one):
 > - **Gained:** `lib/Models/cart_item_model.dart`, from commerce. It is dead, and imported only by our dead `table_order_model.dart`.
@@ -211,12 +211,14 @@ Two RPCs, each falling back to direct writes only while undeployed (PGRST202/PGR
 - **Dates.** `DateFormat` with an explicit locale is safe (wall_display.dart:242); prefer `MaterialLocalizations` (analytics_dashboard.dart:831).
 
 ## Dead code
-Files (checked by path; nothing imports them):
+Files (re-proven 2026-09-17 by resolving every `import`/`export`/`part`, including relative, `package:myagoraz/` and conditional URIs, case-insensitively, across the 352 Dart files in lib/, test/, tool/, tools/ and web/ (plus a text grep of supabase/); no class name, router string or non-Dart reference outside the set). Handed to the lead for deletion in one commit:
 - `lib/systems/pos/pos_dashboard.dart` - `POSAnalyticsDashboard`, hard-coded English.
 - `lib/systems/pos/kitchen_order_slip.dart` - `KitchenOrderSlip`.
 - `lib/systems/table_card.dart` - `TableCard`, `TableStatsCard`, `TableInfoCard`.
 - `lib/Models/menu_item_model.dart`, `lib/Models/table_model.dart`, `lib/Models/table_order_model.dart` - Firestore models.
-- `lib/Models/cart_item_model.dart` - imported only by the dead `table_order_model.dart:3`.
+- `lib/Models/cart_item_model.dart` - imported only by the dead `table_order_model.dart`.
+
+The three `lib/systems/` files are covered by the `lib/systems/` directory row in OWNERS; only the four `lib/Models/` files have their own rows. Deleting the set orphans no l10n getter, provider or package (`TimerBadge`, `tableStatsProvider`, `tablePrioritiesProvider`, `PriorityLevel` and every getter `table_card.dart` uses keep live users; `cloud_firestore` is still imported by `models.dart` and seven other files). Stale comment afterwards: the `table_card.dart` note in `table_management_grid.dart`'s header.
 
 Dead symbols in live files:
 - providers.dart: `tablesProvider` `:149`, `tableStatusFilterProvider` `:159`, `tableViewModeProvider` `:166`, `filteredTablePrioritiesProvider` `:171`.

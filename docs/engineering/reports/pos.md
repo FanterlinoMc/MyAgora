@@ -440,3 +440,43 @@ Append-only. The newest entry is at the bottom.
   - No run against a database, with or without the migration: the RPC path, the PGRST202 fallback, the refusal snackbars and the partial messages have not been seen.
   - No visual or RTL check of the longer partial snackbars on the dark board or the floor.
   - With the RPC, `table_orders` is written twice per change (server mirror plus the unchanged client `_upsertTableOrder`). This is the same values and harmless, but not observed.
+
+## 2026-09-17 — Dead-file proof for the lead's clean-up (no deletions)
+- **Built:** none
+- **Fixed:** none. This was an audit: seven candidates were checked, all seven are dead, and nothing was deleted.
+- **Planned:** none. The lead deletes them in one commit.
+- **Findings:**
+  - (a) How the check was done: a Node script read every `import`/`export`/`part` directive in the 352 Dart files under lib/, test/, tool/, tools/ and web/ (and a text grep of supabase/). It covered relative URIs, `package:myagoraz/` URIs and conditional `if (...)` URIs, with comments stripped. It resolved each URI to a path and compared paths case-insensitively. As a control, the live `lib/systems/models.dart` resolved to 13 importers and `table_models.dart` to 11. I also grepped class names, basenames and non-Dart files (web/, android/app/src, pubspec, firebase.json, tool/): the only hits outside the set are comments in the header of `table_management_grid.dart` (about lines 89-94, 798 and 1471). `router.dart` has no reference to any of them.
+
+    | Candidate | Importers (resolved path) | Verdict | OWNERS owner |
+    |---|---|---|---|
+    | `lib/systems/pos/pos_dashboard.dart` | none | dead | pos (directory row `lib/systems/`) |
+    | `lib/systems/pos/kitchen_order_slip.dart` | none | dead | pos (directory row `lib/systems/`) |
+    | `lib/systems/table_card.dart` | none | dead | pos (directory row `lib/systems/`) |
+    | `lib/Models/menu_item_model.dart` | none | dead | pos (own row) |
+    | `lib/Models/table_model.dart` | none | dead | pos (own row) |
+    | `lib/Models/table_order_model.dart` | none | dead | pos (own row) |
+    | `lib/Models/cart_item_model.dart` | `lib/Models/table_order_model.dart` (`import 'cart_item_model.dart'`), which is itself dead | dead once deleted together with `table_order_model.dart` | pos (own row) |
+  - (b) OWNERS rows to remove: exactly these four lines. The three `lib/systems/` files have no rows of their own, because the `lib/systems/` pos directory row covers them, so that row stays.
+    - `lib/Models/cart_item_model.dart                            pos`
+    - `lib/Models/menu_item_model.dart                            pos`
+    - `lib/Models/table_model.dart                                pos`
+    - `lib/Models/table_order_model.dart                          pos`
+  - (c) No getter or other symbol is used only by these files.
+    - `table_card.dart` uses 12 getters: `available`, `capacity`, `location`, `moreOptions`, `notes`, `occupied`, `orderStatus`, `outOfOrder`, `reserved`, `seatsLabel`, `tableNumberLabel` and `tableWithNumber`. Each one is still used outside the set. The one with the fewest other uses is `seatsLabel`, whose only remaining use is in `table_page_v2.dart`.
+    - `pos_dashboard.dart` and `kitchen_order_slip.dart` use no `AppLocalizations`.
+    - Other symbols they use (`TimerBadge`, `tableStatsProvider`, `tablePrioritiesProvider`, `PriorityLevel`/`TablePriority`, `Order`) all stay live (wall display and floor).
+    - Their own classes have no users outside the set. Some names are shared with live code but not linked to it: `CustomizationOption` is also declared in the live `lib/systems/models.dart`, and `OrderItem`/`OrderStatus` are declared in `table_order_model.dart`.
+  - (d) No package becomes unused. The four models are the only dead files that import `cloud_firestore`, and it is still imported by `lib/systems/models.dart`, `lib/helpers/router.dart`, `lib/core/providers/firebase_providers.dart`, `lib/helpers/error_mapper.dart`, `lib/helpers/firestore_utils.dart`, `lib/Models/review.dart`, `lib/services/video_prefetch_service.dart`, `lib/ui/store/products/product_view.dart` and `test/models/notification_model_test.dart`. The other imports are `flutter` and `flutter_riverpod`.
+- **Needs from the lead:**
+  - Delete the seven files and the four OWNERS rows above in one commit, then run `bash tool/check_team_ownership.sh`.
+  - Optional: the lead could also trim the comment in the header of `table_management_grid.dart` that mentions `table_card.dart`. That file is pos's, so we can do it in our next pass instead.
+- **Needs from other teams:** commerce -> `docs/engineering/teams/commerce.md`: once the files are gone, drop the contract row that says pos depends on `ItemCustomization` (`table_order_model.dart:3`), and the "Lost to pos: `cart_item_model.dart`" note.
+- **Needs from the CTO:** none
+- **Files touched:**
+  - `docs/engineering/teams/pos.md` (Dead code section: the proof, the OWNERS note and the orphan check; line-3 stamp)
+  - `docs/engineering/reports/pos.md`
+- **Verified:**
+  - The path-resolution script and grep described in (a); `tools/verify_orders_data.dart` included after a second pass.
+  - `bash tool/team_verify.sh --team pos docs/engineering/teams/pos.md docs/engineering/reports/pos.md`: `ok    every file is pos's` / `ok    no Dart files` / `ok    invisible characters: 2/2 files add none` / `ok    strings: 0 uses checked against 1617 AppLocalizations members, 0 missing` / `ok    l10n: app_localizations.dart unchanged from HEAD` / `ok    400  total` / `PASS`
+- **Not verified:** reflection or `dart:mirrors` lookups (none are used in a Flutter web app). Anything outside the repo that imports these files (there is no other package in the workspace).
