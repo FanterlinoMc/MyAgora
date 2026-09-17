@@ -347,7 +347,9 @@ class _AddProductRouteGate extends ConsumerWidget {
       loading: () => const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       ),
-      error: (_, __) => const AddProduct(),
+      error: (_, __) => _OwnerStoreLoadFailed(
+        onRetry: () => ref.invalidate(authStateStraem),
+      ),
       data: (user) {
         if (user == null) {
           return const SignInPage();
@@ -358,7 +360,9 @@ class _AddProductRouteGate extends ConsumerWidget {
           loading: () => const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           ),
-          error: (_, __) => const AddProduct(),
+          error: (_, __) => _OwnerStoreLoadFailed(
+            onRetry: () => ref.invalidate(getStore(user.uid)),
+          ),
           data: (stores) {
             if (stores.isEmpty) {
               return const AddBusiness();
@@ -395,7 +399,9 @@ class _EditStoreProfileRoute extends ConsumerWidget {
       loading: () => const Scaffold(
         body: Center(child: CircularProgressIndicator()),
       ),
-      error: (_, __) => const AddBusiness(),
+      error: (_, __) => _OwnerStoreLoadFailed(
+        onRetry: () => ref.invalidate(authStateStraem),
+      ),
       data: (user) {
         if (user == null) {
           return const SignInPage();
@@ -406,7 +412,9 @@ class _EditStoreProfileRoute extends ConsumerWidget {
           loading: () => const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           ),
-          error: (_, __) => const AddBusiness(),
+          error: (_, __) => _OwnerStoreLoadFailed(
+            onRetry: () => ref.invalidate(getStore(user.uid)),
+          ),
           data: (stores) {
             final existingStore = stores.isNotEmpty ? stores.first : null;
             return AddBusiness(
@@ -426,6 +434,45 @@ class _EditStoreProfileRoute extends ConsumerWidget {
           },
         );
       },
+    );
+  }
+}
+
+/// Shown when the signed-in owner's account or store can't be read.
+///
+/// Both owner routes used to fall back to a form here: the add-product gate
+/// opened AddProduct with no store, and edit store opened AddBusiness, which
+/// on an existing owner reads as "create a store" and could make a second
+/// one. A failed read is not "no store"; it says so and offers Retry.
+class _OwnerStoreLoadFailed extends StatelessWidget {
+  const _OwnerStoreLoadFailed({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Scaffold(
+      appBar: AppBar(),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AgoraTokens.s22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                l10n.somethingWentWrong,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: AgoraTokens.s14),
+              FilledButton(
+                onPressed: onRetry,
+                child: Text(l10n.retry),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
