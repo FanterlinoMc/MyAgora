@@ -862,3 +862,61 @@ Append-only. Newest entry at the bottom.
   - Real phone photos: CMYK JPEGs and 16-bit PNGs.
   - How long the CDN keeps serving the old bytes after a replace.
   - Whether a service-role upsert clears the object's `owner` in `storage.objects`. Watch for it on the first apply. Read against backend's policies, no app path breaks: post-media deletion has a store-folder leg, store-images is folder-scoped, and product-images is never overwritten or deleted by the app.
+
+## 2026-09-17 — Fix pass C: share-card image exists, share copy follows the marketing brief
+- **Built:** `web/og-image.png`, a 1200x630 share card (76,115 B): the Agora mark from `web/icons/web-app-manifest-512x512.png`, scaled to 440 px and centred on the mark's own corner colour (rgb 1,21,33), no rendered text (sharp has no Arabic shaping). Made by `build/maintenance/node/make_share_card.js`, which is gitignored (`**/build/`), so its text is here:
+  ```js
+  const sharp = require('sharp'); const path = require('path');
+  const root = path.resolve(__dirname, '..', '..', '..');
+  const src = path.join(root, 'web', 'icons', 'web-app-manifest-512x512.png');
+  const out = path.join(root, 'web', 'og-image.png');
+  (async () => {
+    const { data } = await sharp(src).extract({ left: 2, top: 2, width: 1, height: 1 })
+      .removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const background = { r: data[0], g: data[1], b: data[2], alpha: 1 };
+    const logo = await sharp(src).resize(440, 440).png().toBuffer();
+    await sharp({ create: { width: 1200, height: 630, channels: 3, background } })
+      .composite([{ input: logo, left: 380, top: 95 }]).png({ compressionLevel: 9 }).toFile(out);
+  })().catch((e) => { console.error(e); process.exit(1); });
+  ```
+- **Fixed:**
+  - **Share image.** `web/index.html` pointed `og:image` at `/assets/agora-og-image.png` and `twitter:image` at `/assets/agora-twitter-image.png`. Neither file existed anywhere, and on Hosting the SPA rewrite answers a missing path with `index.html` (200 text/html), so every share card had no picture. Both now point at the absolute `https://myagoraz.com/og-image.png` (crawlers need absolute URLs), with `og:image:type`, `og:image:alt` and `twitter:image:alt` added. The file sits at the `web/` root, not `web/assets/`: `build/web/assets/` is Flutter's asset bundle (a pubspec asset is served at `/assets/assets/...`). Flutter copies `web/` into `build/web/`, so it ships as `build/web/og-image.png`.
+  - **Other image references checked, no change needed:** the router's JSON-LD (`SeoNavigatorObserver` in `lib/helpers/router.dart`) has no image and never sets `og:image`, so the static tag survives navigation. Storefront's `detail_page.dart` `_setSeoMeta` sets `og:image` and JSON-LD `image` to the product's own photo URL, which is correct. `web/manifest.json` references only icons that exist.
+  - **Share copy against `MARKETING_BRIEF.md` §8.** The description, `og:description`, `twitter:description`, the titles and the manifest's `name`/`description` claimed "best price" (بأفضل سعر), "trusted stores" (متاجر موثوقة), a "personalised feed" (فيد مخصص), "exclusive offers" (عروض حصرية), instant price comparison, and "all local fashion in one place" (كل الموضة المحلية, a coverage claim with three stores). Rewritten to what is true: local Egyptian brands and stores in one place, see their products, prices and posts (photos and video), and order from them in the app. No ranking, score or tracking wording. `og:site_name` "Agora Egypt" -> "Agora", and `author` "Agora Egypt" -> "MyAgoraz" (CLAUDE.md: the app is Agora, the company is MyAgoraz).
+- **Planned:**
+  - `web/icons/Icon-192.png` and `Icon-512.png` (the manifest's PWA icons, and the apple-touch icon) are **Flutter's placeholder logo**, not the Agora mark. Point the manifest and apple-touch icon at the Agora PNGs (or regenerate those files from `web-app-manifest-512x512.png`) in a later pass.
+  - `meta keywords` still lists "مقارنة أسعار", "compare prices Egypt", "Alexandria stores", "عروض وخصومات", "AgoraHub". Search engines ignore the tag, so left alone; trim it with the icon pass.
+- **Needs from the lead:**
+  - `lib/helpers/router.dart`, `SeoNavigatorObserver._updateForUri`: the title says `myagoraz` (the app is Agora), a non-home page's title and `og:title` are the raw path (`myagoraz – SearchScreen`), and the description has a typo (بسهولت) and a price-comparison/best-offers claim. Anchored diff:
+    ```diff
+         final title = isHome
+    -        ? 'myagoraz – قارن أسعار الأزياء المحلية في مصر'
+    -        : 'myagoraz – ${path.replaceAll('/', ' ').trim()}';
+    +        ? 'Agora – براندات مصرية محلية في مكان واحد'
+    +        : 'Agora';
+    ```
+    ```diff
+           content:
+    -          'اكتشف أفضل العروض من العلامات والمتاجر المصرية. قارن الأسعار بسهولت.',
+    +          'اكتشف براندات ومتاجر مصرية محلية، شوف منتجاتها وأسعارها ومنشوراتها، واطلب منها من التطبيق.',
+    ```
+    (`path` then has no other use on the non-home branch; `isHome` still needs it.)
+  - `tool/team_verify.sh`: the invisible-character check reads binaries as text, so any new PNG FAILs (see Verified). Suggest skipping files git treats as binary.
+  - **Stage these by hand:** `web/og-image.png` (new, untracked), `web/index.html` and `web/manifest.json`. `bash tool/team_verify.sh --team platform --list` prints nothing for this change, so staging from `--list` would drop all three, and the tags would ship without the image. No OWNERS entry is needed: `web/` is platform's and is not scanned (`OWNERS:14`).
+- **Needs from other teams:** none
+- **Needs from the CTO:** confirm that the `@AgoraEgypt` X handle (`twitter:creator`) exists, or tell us to remove the tag.
+- **Files touched:**
+  - `D:\Fanterlin's Projects\MyAgora\web\og-image.png` (new, binary, 1200x630 PNG)
+  - `D:\Fanterlin's Projects\MyAgora\web\index.html`
+  - `D:\Fanterlin's Projects\MyAgora\web\manifest.json`
+  - `D:\Fanterlin's Projects\MyAgora\docs\engineering\teams\platform.md` (stamp on line 3; fix-pass note; Web config facts: share tags and manifest icons; Known issue 5 corrected, since canonical/og:url/twitter:url already read `myagoraz.com`; `index.html` line pointers in Web page, Web config facts and Known issues 1, 3 and 4 replaced by anchors)
+  - `D:\Fanterlin's Projects\MyAgora\docs\engineering\reports\platform.md`
+  - `D:\Fanterlin's Projects\MyAgora\build\maintenance\node\make_share_card.js` (new, gitignored)
+- **Verified:**
+  - `bash tool/team_verify.sh --team platform web/index.html web/manifest.json` -> `ok every file is platform's` · `ok no Dart files` · `ok invisible characters: 2/2 files add none` · `ok strings: 0 uses checked against 1617 AppLocalizations members, 0 missing` · `ok l10n: app_localizations.dart unchanged from HEAD` · `ok 393 total` (400 on the first run; other teams' files moved in between) · **PASS**
+  - With `web/og-image.png` added to the call: lane, parse, strings, owners ok, but 19 lines `FAIL web/og-image.png: <n> new U+00xx` (control bytes). This is the gate reading PNG bytes as text, not a real finding; overall **FAIL** for that reason only.
+  - `file web/og-image.png` -> `PNG image data, 1200 x 630, 8-bit/color RGBA`; viewed it: mark centred, no seam against the background.
+  - `web/manifest.json` parses as JSON; `web/index.html` keeps `<html lang="ar" dir="ltr">`; no CR lines introduced (both files LF in the working copy, as before).
+  - `build/web/assets/` holds the Flutter bundle (`AssetManifest.bin`, `assets/agora.png`, ...), which is why the card sits at the web root.
+  - Flutter copies `web/` into `build/web/`: `web/favicon.svg` and `web/robots.txt` exist only in `web/`, and both are in the last `build/web/`. This is not yet confirmed for `og-image.png` itself, which needs the next build.
+- **Not verified:** the live URL answering `image/png` rather than `index.html` (probe `content-type` after the next deploy); how Facebook, X and WhatsApp render the card (check with the Facebook Sharing Debugger after deploy, which also clears their cached preview).
