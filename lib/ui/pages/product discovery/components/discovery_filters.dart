@@ -9,6 +9,7 @@ import '../../../../helpers/streams_providers.dart';
 import '../../../../helpers/text_normalizer.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../explore/category_theme.dart';
+import '../../explore/components/ranked_formatting.dart' show localeInt;
 import '../search_providers.dart';
 
 // This widget was migrated away from Firestore types. It accepts either
@@ -180,7 +181,7 @@ class DiscoveryFilters extends ConsumerWidget {
             final theme = Theme.of(context);
             final cs = theme.colorScheme;
 
-            return Wrap(
+            final chips = Wrap(
               spacing: 8,
               runSpacing: 8,
               children: categoryList.map((category) {
@@ -223,6 +224,25 @@ class DiscoveryFilters extends ConsumerWidget {
                   pressElevation: 2,
                 );
               }).toList(),
+            );
+            if (!data.truncated) return chips;
+            // Past the facet ceiling the chips come from the first matches
+            // only, so a category can be missing. Said, as the rail says it.
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                chips,
+                const SizedBox(height: 6),
+                Text(
+                  l.searchCategoriesSampledNote(
+                    localeInt(context, kDiscoveryProductLimit),
+                  ),
+                  style: AgoraTokens.localized(
+                    context,
+                    bodySmall.copyWith(color: cs.onSurfaceVariant),
+                  ),
+                ),
+              ],
             );
           },
         ),

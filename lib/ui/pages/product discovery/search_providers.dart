@@ -16,12 +16,16 @@
 
 import 'package:flutter/material.dart' show RangeValues;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show PostgrestException, Supabase;
 
 import '../../../Models/product.dart';
 import '../../../Models/search_page.dart';
 import '../../../Models/store.dart';
 import '../../../helpers/app_logger.dart';
 import '../../../helpers/change_notifiiers.dart';
+import '../../../helpers/search_pattern.dart' show foldedMatchPattern;
+import '../../../helpers/search_text.dart' show foldForSearch;
 import '../../../helpers/streams_providers.dart';
 import '../../../providers/delivery_fee.dart' show calculateDistanceKm;
 import '../../../providers/repository_providers.dart';
@@ -709,8 +713,12 @@ class SearchCategoryFacet {
 
 /// The rail's category counts — spec 3b: "Fashion 98 · Shopping 21 · Tech 9".
 ///
-/// [truncated] means the facet query hit [kDiscoveryProductLimit], so every
-/// count is a floor rather than a total and the rail shows none.
+/// [truncated] is true only on the fallback path, when the 200-row sample hit
+/// [kDiscoveryProductLimit]: every count is then a floor rather than a total,
+/// so the rail shows none, and the list itself may be missing categories, so
+/// both the rail and the phone sheet say the categories come from the first
+/// [kDiscoveryProductLimit] matches (`searchCategoriesSampledNote`). Exact
+/// counts from `search_product_category_counts` are never truncated.
 class SearchCategoryFacets {
   final List<SearchCategoryFacet> categories;
   final bool truncated;
@@ -721,31 +729,167 @@ class SearchCategoryFacets {
   });
 }
 
+/// Set once `search_product_category_counts` answered PGRST202, PGRST203 or
+/// 42883 (the migration is not applied), so the facets stop asking and use
+/// the sample for the rest of the session.
+///
+/// Deliberately **not** autoDispose, unlike [searchOpenNowRefusedProvider]
+/// ("for this screen"): the function will not appear mid-session, and
+/// re-probing on every visit to Search would cost a failed round trip each
+/// time. Written only by [searchCategoryFacetsProvider], after the failed
+/// call returns.
+final searchCategoryCountsUnsupportedProvider =
+    StateProvider<bool>((ref) => false);
+
+/// The one RPC this team calls. It belongs in storefront's
+/// `ProductRepository` (requested in discovery's report, fix pass C
+/// follow-up); until it moves there it stays this small, with no fallback or
+/// logging of its own.
+///
+/// Returns the server's rows as sent: the raw `category` and its exact
+/// `product_count`. Throws what the client throws.
+Future<List<Map<String, dynamic>>> _fetchSearchProductCategoryCounts({
+  required String? namePattern,
+  required String? cityPattern,
+  required double? minPrice,
+  required double? maxPrice,
+}) async {
+  final result = await Supabase.instance.client.rpc(
+    'search_product_category_counts',
+    params: <String, dynamic>{
+      'p_name_pattern': namePattern,
+      'p_city_pattern': cityPattern,
+      'p_min_price': minPrice,
+      'p_max_price': maxPrice,
+    },
+  );
+  return <Map<String, dynamic>>[
+    for (final row in (result as List? ?? const <dynamic>[]))
+      if (row is Map) Map<String, dynamic>.from(row),
+  ];
+}
+
+/// True for the errors that mean the facet function is not deployed.
+///
+/// PGRST203 is included beside PGRST202 / 42883, following the codebase-wide
+/// fallback rule: backend drops every overload before creating the function,
+/// so it should never occur, but treating it as a passing failure would retry
+/// the RPC on every keystroke.
+bool _isCategoryCountsUnsupported(Object error) =>
+    error is PostgrestException &&
+    const <String>{'PGRST202', 'PGRST203', '42883'}.contains(error.code);
+
+/// Count desc, then category, on both paths, so the order never depends on
+/// which path answered (the server breaks ties in byte order).
+List<SearchCategoryFacet> _sortedFacets(Map<String, int> counts) =>
+    counts.entries
+        .map((e) => SearchCategoryFacet(category: e.key, count: e.value))
+        .toList()
+      ..sort((a, b) {
+        final byCount = b.count.compareTo(a.count);
+        return byCount != 0 ? byCount : a.category.compareTo(b.category);
+      });
+
 /// The current search with the category filter lifted.
 ///
 /// A facet count answers "how many results if I pick this", so it has to be
-/// computed over the search *minus* the term it offers. It goes through
-/// [enrichDiscoveryProducts], the same post-processing the grid's own query
-/// gets. Sort is not watched: ordering cannot change a count.
+/// computed over the search *minus* the term it offers. Sort is not watched:
+/// ordering cannot change a count.
 ///
-/// Out of scope for feature 8 and unchanged: still one 200-row
-/// `getDiscoveryProducts` page over the uncapped `getStores` stream, priced,
-/// with the city compared in Dart. The grid it sits beside is now paged on
-/// the server, so past 200 matches the rail shows no counts (as before).
+/// **Exact path (fix pass C follow-up).** `search_product_category_counts`
+/// (`20260918_search_product_category_counts.sql`) counts every match per raw
+/// `products.category` on the server, from exactly the patterns and bounds the
+/// grid sends (`searchProductsPage`): `foldedMatchPattern(query)`, the city
+/// through `foldedEqualsPattern`, and a price bound only where the slider is
+/// narrowed. The category is kept exactly as returned, untrimmed, because a
+/// tap writes it to [discoveryCategoryProvider] and the grid compares it with
+/// `.eq('category', …)`.
+///
+/// **Fallback path.** Before the migration is applied the call fails with
+/// PGRST202 / 42883: that is remembered for the session
+/// ([searchCategoryCountsUnsupportedProvider]) and the facets come from one
+/// 200-row `getDiscoveryProducts` sample over the `getStores` stream, with
+/// `searchCategoriesSampledNote` once the sample is full. Any other RPC error
+/// is logged and falls back for this request only. A failure of the sample
+/// itself is not caught: it surfaces as an AsyncError, which the rail and the
+/// sheet render as `searchResultsUnavailable`. The sample's city is compared
+/// folded, as the grid's server `imatch` compares it.
+///
+/// Price counts only where the price control is shown (the Products half),
+/// the rule the Stores pager follows. Neither path holds up results: this is
+/// its own provider, and both consumers keep the last answer while it
+/// reloads (`valueOrNull`).
 final searchCategoryFacetsProvider =
     FutureProvider.autoDispose<SearchCategoryFacets>((ref) async {
   final query = ref.watch(discoverySearchQueryProvider);
-  final priceRange = ref.watch(discoveryPriceRangeProvider);
+  final priceApplies = ref.watch(
+    searchSegmentProvider.select(searchPriceFilterApplies),
+  );
+  final priceRange = priceApplies
+      ? ref.watch(discoveryPriceRangeProvider)
+      : kSearchPriceFullRange;
   final location = ref.watch(discoveryLocationProvider);
 
+  // Every `ref` use comes before the first await: a debounced keystroke
+  // rebuilds this provider mid-flight, and `ref` is unusable once its element
+  // is disposed. The flag's controller is safe to hold across the awaits
+  // because its provider is not autoDispose.
+  final countsUnsupported = ref.read(searchCategoryCountsUnsupportedProvider);
+  final countsUnsupportedFlag =
+      ref.read(searchCategoryCountsUnsupportedProvider.notifier);
+  final productRepository = ref.watch(productRepositoryProvider);
+
+  // Watched although only the fallback reads it. The rail already watches
+  // `getStores`, so after its first emission this costs nothing.
   final stores = await ref.watch(getStores.future);
+
+  if (!countsUnsupported) {
+    try {
+      final rows = await _fetchSearchProductCategoryCounts(
+        namePattern: foldedMatchPattern(query),
+        cityPattern: location == 'All' ? null : foldedEqualsPattern(location),
+        // The grid's own rule (`searchProductPagesProvider`): a bound at the
+        // slider's end is no bound. On the Stores half [priceRange] is the
+        // full range, so both are null there.
+        minPrice: priceRange.start <= kSearchPriceFullRange.start
+            ? null
+            : priceRange.start,
+        maxPrice: priceRange.end >= kSearchPriceFullRange.end
+            ? null
+            : priceRange.end,
+      );
+      final counts = <String, int>{};
+      for (final row in rows) {
+        final category = row['category']?.toString() ?? '';
+        // The server already leaves out blank categories.
+        if (category.trim().isEmpty) continue;
+        counts[category] = (counts[category] ?? 0) +
+            ((row['product_count'] as num?)?.toInt() ?? 0);
+      }
+      return SearchCategoryFacets(
+        categories: _sortedFacets(counts),
+        truncated: false,
+      );
+    } catch (error, stack) {
+      if (_isCategoryCountsUnsupported(error)) {
+        countsUnsupportedFlag.state = true;
+      } else {
+        AppLogger.warning(
+          'Search: category counts RPC failed; using the 200-row sample',
+          error,
+          stack,
+        );
+      }
+    }
+  }
+
   final storesById = <String, StoreModel>{
     for (final store in stores)
       if (store.id.isNotEmpty) store.id: store,
   };
 
   final List<ProductModel> products =
-      await ref.watch(productRepositoryProvider).getDiscoveryProducts(
+      await productRepository.getDiscoveryProducts(
             query: query,
             category: 'All',
             // Applied below, over the enriched row.
@@ -758,11 +902,20 @@ final searchCategoryFacetsProvider =
             limit: kDiscoveryProductLimit,
           );
 
+  // `location: 'All'`, then the city folded here: `enrichDiscoveryProducts`
+  // compares exact lower case, while the grid's `searchProductsPage` matches
+  // the store's city folded on the server (`foldedEqualsPattern`), so an alef
+  // or ta marbuta variant made the rail disagree with the grid beside it.
+  final wantedCity = foldForSearch(location);
   final rows = enrichDiscoveryProducts(
     products: products,
     storesById: storesById,
-    location: location,
-  );
+    location: 'All',
+  ).where((data) {
+    if (location == 'All' || wantedCity.isEmpty) return true;
+    final city = (data['city'] ?? data['storeCity'])?.toString() ?? '';
+    return foldForSearch(city) == wantedCity;
+  }).toList();
 
   final counts = <String, int>{};
   for (final data in rows) {
@@ -771,16 +924,8 @@ final searchCategoryFacetsProvider =
     counts[category] = (counts[category] ?? 0) + 1;
   }
 
-  final categories = counts.entries
-      .map((e) => SearchCategoryFacet(category: e.key, count: e.value))
-      .toList()
-    ..sort((a, b) {
-      final byCount = b.count.compareTo(a.count);
-      return byCount != 0 ? byCount : a.category.compareTo(b.category);
-    });
-
   return SearchCategoryFacets(
-    categories: categories,
+    categories: _sortedFacets(counts),
     truncated: products.length >= kDiscoveryProductLimit,
   );
 });

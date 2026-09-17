@@ -414,3 +414,135 @@ Append-only. The newest entry is at the bottom.
   - When nothing matches the query at all and Open now is on, the Open now empty state shows instead of "Nothing matched". The brief asked for this, and the turn-off action leads back to the generic states.
   - If a later page is refused, the footer's "couldn't load more / Try again" shows for the frame before the listener rebuilds the pager. It corrects itself.
   - The chip and the rail row have not been checked at large text scale or in RTL on a device.
+
+## 2026-09-17 — Fix pass C: Search's category facets say when they are a sample; Near me fetches hours for ranked stores missing from the browsing list
+- **Built:**
+  - `lib/ui/pages/near_me/near_me_data.dart`: `nearMeMissingStoreRowsProvider` (`FutureProvider.autoDispose.family<Map<String, StoreModel>, String>`). `nearMeStoresProvider` works out which ranked stores `browsingStoresProvider` (200 rows) left out, keys the fetch on their ids sorted and joined (`_missingRowsKey`), and calls `StoreRepository.getStoresByIds` in chunks of 100, in parallel. A ranked store takes its `stores` row, and so its structured `opening_hours`, from the browsing list or else from this fetch. It runs only once the browsing list has settled (data or error), so the missing set does not shrink after the fetch and cause a second one. A ranking emission that only re-scores or re-orders the same stores gives the same key and fetches nothing, and a rebuild never fetches. A failure is logged (`AppLogger.warning`) and treated as no rows: those stores show no structured hours, which claims nothing and never says closed. No ranking file changed: `RankedStoreWithMovement` already carries every other field Near me draws.
+- **Fixed:**
+  - **Search facets (STATUS §3, partial and honest; the exact fix needs another team).** Brief option (a), counting only the ~14 `discoverCategoryOrder` categories, would be wrong: `products.category` is **free text**, the owner's own product group. `lib/Widgets/Froms/product.dart` writes `finalCategory` = the chosen group, else the store category, else 'General'. A fixed list would silently drop every group the owner named. Exact counts over every match need a grouped count, so I did not build client count queries this pass (see Needs). What changed in `searchCategoryFacetsProvider` (`search_providers.dart`):
+    - When the 200-row sample is full (`truncated`), the rail (`search_filter_rail.dart` `_CategorySection`) and the phone sheet (`discovery_filters.dart` `_buildCategoryFilter`) now say under the list that the categories come from the first 200 matching products (`searchCategoriesSampledNote`). Before, the counts were hidden but the list still looked complete.
+    - Price no longer narrows the facets on the Stores half. The price control is hidden there and the Stores pager ignores price, and the facets now follow the same `searchPriceFilterApplies` rule.
+    - The city is compared folded (`foldForSearch`). `enrichDiscoveryProducts` compared exact lower case, while the grid matches the store's city folded on the server (`foldedEqualsPattern`), so a city spelled with a different alef or ta marbuta made the rail disagree with the grid.
+  - **Near me hours (STATUS §3):** fixed as described under Built.
+- **Planned:** Once backend's RPC below is applied, replace the facet sample with it (keeping the sample as the fallback on PGRST202/42883), and remove the sampled note and `truncated`.
+- **Needs from the lead:** 1 string.
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | `searchCategoriesSampledNote` | `(count)` | Categories found in the first {count} matching products. | الفئات الموجودة في أول {count} منتج مطابق. | `search_filter_rail.dart` `_CategorySection._categories`; `discovery_filters.dart` `_buildCategoryFilter` (called with `localeInt(context, kDiscoveryProductLimit)`) |
+- **Needs from other teams:**
+  - **backend** (the real facet fix, SQL proposal, not a file). One round trip gives the full list with exact counts. The client passes the patterns it already builds (`foldedMatchPattern(query)`, `foldedEqualsPattern(city)`), so folding stays identical to `searchProductsPage`. It groups by the raw `category`, because the filter compares `.eq('category', raw)`:
+    ```sql
+    create or replace function public.search_product_category_counts(
+      p_name_pattern text default null,  -- foldedMatchPattern(query); null = any
+      p_city_pattern text default null,  -- foldedEqualsPattern(city); null = any
+      p_min_price numeric default null,
+      p_max_price numeric default null
+    ) returns table (category text, product_count bigint)
+    language sql stable security invoker set search_path = public as $$
+      select p.category, count(*)
+      from public.products p
+      left join public.stores s on s.id = p.store_id
+      where p.product_type = 'DELIVERY' and p.is_active
+        and (p_name_pattern is null or p.name ~* p_name_pattern
+             or p.description ~* p_name_pattern)
+        and (p_city_pattern is null or s.city ~* p_city_pattern)
+        and (p_min_price is null or p.price >= p_min_price)
+        and (p_max_price is null or p.price <= p_max_price)
+        and coalesce(btrim(p.category), '') <> ''
+      group by p.category
+      order by 2 desc, 1;
+    $$;
+    grant execute on function public.search_product_category_counts(text, text, numeric, numeric) to anon, authenticated;
+    ```
+    `security invoker` keeps RLS on `products`. The regex comes from the client, just as `imatch` already does today, so this opens nothing new.
+  - **storefront** (only if backend's RPC is not wanted): `lib/services/supabase/database/repositories/product_repository.dart`, add `Future<Map<String, int>> countSearchProductsByCategory({query, location, double? minPrice, double? maxPrice, required List<String> categories})`. For each category, in parallel: `from('products').select(_searchSelect('id', location))`, then `_searchFilters(category: c, ...)`, then the price bounds, then `.range(0, 0).count(CountOption.exact)`, reading `response.count`. The caller must supply the categories, because the column is free text. That still leaves the list itself sampled, and it costs one request per category (about 300 ms each from Egypt, in parallel), so the RPC is the better fix.
+  - **ranking:** none.
+  - **platform** (doc only): `lib/helpers/streams_providers.dart`, doc comment on `enrichDiscoveryProducts`. It says the facet query differs from the grid only in `category: 'All'` and applies the same city pass. That is now stale: the facets pass `location: 'All'` and fold the city themselves, to match the grid's server `imatch`.
+- **Needs from the CTO:** approve and apply backend's `search_product_category_counts` when it lands (the app keeps working without it).
+- **Files touched:** `lib/ui/pages/product discovery/search_providers.dart`, `lib/ui/pages/product discovery/components/search_filter_rail.dart`, `lib/ui/pages/product discovery/components/discovery_filters.dart`, `lib/ui/pages/near_me/near_me_data.dart`, `docs/engineering/teams/discovery.md`, `docs/engineering/reports/discovery.md`
+- **Verified:** `bash tool/team_verify.sh --team discovery <4 dart files>`:
+  ```
+  ok    every file is discovery's
+  ok    4 Dart file(s) parse
+  ok    invisible characters: 4/4 files add none
+  FAIL  missing string getter `searchCategoriesSampledNote`, used at lib/ui/pages/product discovery/components/search_filter_rail.dart:400, lib/ui/pages/product discovery/components/discovery_filters.dart:237
+  ok    strings: 36 uses checked against 1617 AppLocalizations members, 1 missing
+  ok    l10n: app_localizations.dart unchanged from HEAD
+  ok    393  total
+  ```
+  The one FAIL is the string requested above.
+  - Facets never hold up results. They come from their own provider, separate from both pagers, and both consumers keep the last answer through `valueOrNull`, so nothing flashes.
+  - Cost accepted: the facets now watch the segment (through `searchPriceFilterApplies`), so each Products/Stores toggle re-runs one 200-row facet query (about 300 ms, all columns). That is the price of not letting a hidden price narrow the Stores facets.
+- **Not verified:**
+  - Residual, not changed: the category section (the rail's `_CategorySection` and the sheet's `_buildCategoryFilter`) shows on the Stores half too. There the list and the new note count products ("first 200 matching products") next to a list of stores. That is true, but it is a product facet beside store results.
+  - No analyze, build or render. Types were checked by reading only (`searchSegmentProvider.select(searchPriceFilterApplies)`, `AppLogger.warning(msg, error, stack)`, `storeRepositoryProvider` from `repository_providers.dart`).
+  - Not run against the live database: neither the count of ranked stores outside the browsing list nor the `id=in.(...)` request with 100 UUIDs.
+  - Visible behaviour: while the by-id fetch is in flight with Open now on, a ranked store outside the browsing list is left out and then appears once its hours arrive. That fits "unknown is never called closed", but the list does change. A failed fetch is not retried until the set of missing stores changes or Near me is rebuilt.
+  - The facet city fold compares whole folded strings. For a city name longer than 32 folded characters the server matches by prefix, so the two can still differ there.
+  - The note's wrapping in the 264 px rail and at large text scale.
+
+## 2026-09-17 — Fix pass C follow-up: exact Search category facets from `search_product_category_counts`
+- **Built:** `searchCategoryFacetsProvider` (`lib/ui/pages/product discovery/search_providers.dart`) now tries backend's RPC `search_product_category_counts` (`supabase/migrations/20260918_search_product_category_counts.sql`, not applied) before the sample.
+  - **Params:** exactly what the grid sends. `p_name_pattern: foldedMatchPattern(query)` and `p_city_pattern: location == 'All' ? null : foldedEqualsPattern(location)`. Prices follow the grid's own rule from `searchProductPagesProvider`: a bound at the slider's end is null, not `discoveryMaxPriceFor`'s 1e12 stand-in. On the Stores half `priceRange` is already the full range, so both prices are null there.
+  - **On success:** the counts are exact and the categories stay raw. Nothing is trimmed, because a tap writes the value to `discoveryCategoryProvider` and the grid compares it with `.eq`. Blank rows are skipped. `truncated: false`, so the rail shows counts and neither the rail nor the sheet shows `searchCategoriesSampledNote`. Neither consumer needed a change. The new `_sortedFacets` sorts both paths the same way: count desc, then category.
+  - **On PGRST202, PGRST203 or 42883:** sets `searchCategoryCountsUnsupportedProvider`, a plain `StateProvider<bool>` that is deliberately not autoDispose, so it lasts the session. The provider then uses the 200-row sample and its note, as before.
+  - **`ref` is used only before the first await.** The flag's value, its controller and `productRepositoryProvider` are read up front, because a debounced keystroke disposes the provider mid-flight, and a `ref.read` inside the `catch` would have thrown past it. Holding the controller is safe because its provider is not autoDispose. The post-await `ref.watch(productRepositoryProvider)` on the sample path was pre-existing and is now hoisted too.
+  - **On any other RPC error:** `AppLogger.warning` and the sample for that request only. Nothing is cached.
+  - **Sample failures:** the try/catch covers only the RPC. A failure of the sample itself still surfaces as an AsyncError (`searchResultsUnavailable`), as before.
+  - **Results are not blocked:** the facets are their own provider, and both consumers keep the last answer through `valueOrNull` while it reloads.
+  - **Deviation from the brief:** PGRST203 is in the "unsupported" set too, per CLAUDE.md's PGRST202/PGRST203/42883 rule. Backend drops every overload, so it should not occur. If it did, classing it as a passing error would retry a failing RPC on every keystroke.
+- **Fixed:** the rail and the phone sheet showed a sampled category list, with counts hidden past 200 matches (STATUS §3, map Known issue 16). This takes effect once the migration is applied. Until then behaviour is unchanged.
+- **Planned:**
+  - Once storefront adds the repository method below, switch the call to it and delete `_fetchSearchProductCategoryCounts` and the `supabase_flutter` import.
+  - After the migration is applied and confirmed live, the sample fallback, `truncated` and `searchCategoriesSampledNote` could be removed. They stay for now as the unmigrated-database fallback, which replaces the previous entry's Planned line about removing them. The string is not abandoned: it is present and resolves.
+  - Also then: move `await ref.watch(getStores.future)` off the RPC path (proposed, no CTO approval needed; small cost today because the rail already watches `getStores`).
+- **Needs from the lead:** none. `searchCategoriesSampledNote`, requested in fix pass C, now resolves (gate: 0 missing).
+- **Needs from other teams:**
+  - **storefront** → `lib/services/supabase/database/repositories/product_repository.dart`. No discovery file called an RPC before (`discover_providers.dart` only streams `top_ranks` through `Supabase.instance.client`), so the call is kept minimal in `search_providers.dart` as the file-private `_fetchSearchProductCategoryCounts`, and it should move to the repository. Proposed method:
+    ```dart
+    /// Exact per-category counts for Search's facets. Rethrows every error
+    /// (the caller tells PGRST202/PGRST203/42883 apart and falls back).
+    Future<List<Map<String, dynamic>>> searchProductCategoryCounts({
+      String query = '',
+      String location = 'All',
+      double? minPrice,
+      double? maxPrice,
+    }) async {
+      final result = await Supabase.instance.client.rpc(
+        'search_product_category_counts',
+        params: {
+          'p_name_pattern': foldedMatchPattern(query),
+          'p_city_pattern': location == 'All' ? null : foldedEqualsPattern(location),
+          'p_min_price': minPrice,
+          'p_max_price': maxPrice,
+        },
+      );
+      return [for (final r in (result as List? ?? const [])) if (r is Map) Map<String, dynamic>.from(r)];
+    }
+    ```
+    Building the patterns inside the repository keeps them next to `_searchFilters`, so the grid and the facets cannot drift. Discovery then passes `query`, `location` and the null-at-end prices.
+  - **platform** (doc only, still open from fix pass C): the doc comment on `enrichDiscoveryProducts` in `lib/helpers/streams_providers.dart` is stale about the facets.
+- **Needs from the CTO:** apply `supabase/migrations/20260918_search_product_category_counts.sql` (independent of every other file, and needs no app release). Afterwards, check that the desktop rail shows counts and no "first 200" note for a broad search.
+- **Files touched:**
+  - `D:\Fanterlin's Projects\MyAgora\lib\ui\pages\product discovery\search_providers.dart`
+  - `D:\Fanterlin's Projects\MyAgora\docs\engineering\teams\discovery.md`: header, the `search_providers.dart` row, the providers table, the data-sources table, the storefront dependency and Known issue 16.
+  - `D:\Fanterlin's Projects\MyAgora\docs\engineering\reports\discovery.md`: this entry.
+- **Verified:**
+  - `bash tool/team_verify.sh --team discovery "lib/ui/pages/product discovery/search_providers.dart"`:
+    ```
+    ok    every file is discovery's
+    ok    1 Dart file(s) parse
+    ok    invisible characters: 1/1 files add none
+    ok    strings: 0 uses checked against 1620 AppLocalizations members, 0 missing
+    ok    l10n: keys en 1637 -> 1640, ar 1681 -> 1684; Arabic characters 32554 -> 32633 (+79); parity en-only 11 -> 11, ar-only 55 -> 55
+    ok    394  total
+    PASS
+    ```
+    The l10n line shows the lead's uncommitted strings, not this change.
+  - The same gate on the unchanged consumers `search_filter_rail.dart` and `discovery_filters.dart`: `strings: 29 uses checked ... 0 missing`, PASS.
+  - `kDiscoveryPriceFullRange` and `kSearchPriceFullRange` are both `RangeValues(0, 5000)`, so the RPC's null bounds and the sample's bounds agree on where "no bound" starts.
+- **Not verified:**
+  - No analyze, build or run. The types were checked by reading only: `supabase_flutter` imported with `show PostgrestException, Supabase` to avoid name clashes with riverpod, `rpc(...)` awaited as a dynamic `List`, and `AppLogger.warning(msg, error, stack)`.
+  - The call was not made against the database. Unverified: that the pre-apply code is really PGRST202 (backend's reading of PostgREST's docs), and that `product_count` arrives as a JSON number.
+  - The RPC path assumes fewer than 1000 distinct categories (PostgREST max-rows). Beyond that the list would be silently incomplete while `truncated` is false. The sampled note is not reused for this case, because its "first 200 matching products" wording would be false there.
+  - Visual rendering.

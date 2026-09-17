@@ -335,12 +335,13 @@ class _CategorySection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         _Eyebrow(label: l10n.searchFilterCategory),
-        _categories(ref, l10n, facets, selected),
+        _categories(context, ref, l10n, facets, selected),
       ],
     );
   }
 
   Widget _categories(
+    BuildContext context,
     WidgetRef ref,
     AppLocalizations l10n,
     AsyncValue<SearchCategoryFacets> facets,
@@ -390,6 +391,15 @@ class _CategorySection extends ConsumerWidget {
             checked: selected == facet.category,
             onTap: () => ref.read(discoveryCategoryProvider.notifier).state =
                 selected == facet.category ? 'All' : facet.category,
+          ),
+        // Past the ceiling the list, not only the counts, comes from the
+        // first matches: a category whose products all fall past row 200 is
+        // missing. Said, rather than presented as the full set.
+        if (data.truncated)
+          _RailNote(
+            text: l10n.searchCategoriesSampledNote(
+              localeInt(context, kDiscoveryProductLimit),
+            ),
           ),
       ],
     );

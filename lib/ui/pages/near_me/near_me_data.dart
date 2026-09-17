@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../Models/opening_hours.dart';
 import '../../../Models/store.dart';
+import '../../../helpers/app_logger.dart';
 import '../../../helpers/change_notifiiers.dart';
 import '../../../helpers/search_text.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/delivery_fee.dart';
 import '../../../providers/realtime_ranking_providers.dart';
+import '../../../providers/repository_providers.dart';
 import '../explore/category_theme.dart'
     show localizedCategoryTitle, normalizeDiscoverCategory;
 import '../explore/components/ranked_formatting.dart';
@@ -44,10 +46,11 @@ class NearMeStore {
   /// the distance rather than printing a placeholder.
   final double? distanceKm;
 
-  /// The store's own `stores` row, from `browsingStoresProvider`, or null
-  /// when that list did not include it (it is capped at 200 rows). The
-  /// ranking rows carry no `opening_hours`, so a ranked store borrows its
-  /// hours from here, matched by id.
+  /// The store's own `stores` row, from `browsingStoresProvider`, or for a
+  /// ranked store that list left out (it is capped at 200 rows) from
+  /// `nearMeMissingStoreRowsProvider`, fetched by id. Null while that fetch is
+  /// in flight or after it failed. The ranking rows carry no `opening_hours`,
+  /// so a ranked store borrows its hours from here, matched by id.
   final StoreModel? source;
 
   const NearMeStore({
@@ -209,6 +212,18 @@ final nearMeStoresProvider =
   final ranked = rankedAsync.value;
   final browsing = storesAsync.value;
 
+  // Ranked stores the 200-row browsing list did not include carry no
+  // `opening_hours` of their own, so their rows are fetched by id. Only once
+  // the browsing list has settled (data or error): computed earlier, the
+  // missing set would shrink when it lands and fetch a second time.
+  final extraRows = ranked != null && !storesAsync.isLoading
+      ? ref
+          .watch(nearMeMissingStoreRowsProvider(
+            _missingRowsKey(ranked, browsing),
+          ))
+          .valueOrNull
+      : null;
+
   if (ranked == null && browsing == null) {
     final error = rankedAsync.error ?? storesAsync.error;
     if (error != null) {
@@ -233,7 +248,11 @@ final nearMeStoresProvider =
   final byId = <String, NearMeStore>{};
   for (final store in ranked ?? const <RankedStoreWithMovement>[]) {
     if (store.id.isEmpty) continue;
-    byId[store.id] = _fromRanked(store, delivery, models[store.id]);
+    byId[store.id] = _fromRanked(
+      store,
+      delivery,
+      models[store.id] ?? extraRows?[store.id],
+    );
   }
   for (final store in models.values) {
     if (byId.containsKey(store.id)) continue;
@@ -243,6 +262,67 @@ final nearMeStoresProvider =
   return AsyncValue<List<NearMeStore>>.data(
     sortNearMeByDistance(byId.values.toList()),
   );
+});
+
+/// The ids of the ranked stores [browsing] does not include, sorted and
+/// joined with commas: the key of [nearMeMissingStoreRowsProvider]. Sorted, so
+/// a ranking emission that only re-orders or re-scores the same stores gives
+/// the same key and fetches nothing. Empty when nothing is missing.
+String _missingRowsKey(
+  List<RankedStoreWithMovement> ranked,
+  List<Map<String, dynamic>>? browsing,
+) {
+  final have = <String>{
+    for (final map in browsing ?? const <Map<String, dynamic>>[])
+      if ((map['id']?.toString() ?? '').isNotEmpty) map['id'].toString(),
+  };
+  final missing = <String>{
+    for (final store in ranked)
+      if (store.id.isNotEmpty && !have.contains(store.id)) store.id,
+  }.toList()
+    ..sort();
+  return missing.join(',');
+}
+
+/// Ids per request in [nearMeMissingStoreRowsProvider], which keeps the
+/// `id=in.(...)` URL short (100 UUIDs is about 3.7 KB).
+const int _missingRowsChunk = 100;
+
+/// The `stores` rows of ranked stores that `browsingStoresProvider` (capped
+/// at 200 rows) left out, by id, so their structured opening hours reach Near
+/// me. [idsKey] is [_missingRowsKey]: one fetch per set of missing stores,
+/// not one per ranking emission or rebuild. Chunks of 100 ids, in parallel.
+///
+/// A failure is logged and read as "no rows": those stores then show no
+/// structured hours, which claims nothing (never "closed"), and the rest of
+/// the screen is untouched.
+final nearMeMissingStoreRowsProvider = FutureProvider.autoDispose
+    .family<Map<String, StoreModel>, String>((ref, idsKey) async {
+  if (idsKey.isEmpty) return const <String, StoreModel>{};
+  final ids = idsKey.split(',');
+  final repository = ref.watch(storeRepositoryProvider);
+  try {
+    final chunks = await Future.wait(<Future<List<StoreModel>>>[
+      for (var i = 0; i < ids.length; i += _missingRowsChunk)
+        repository.getStoresByIds(
+          ids.sublist(
+            i,
+            i + _missingRowsChunk > ids.length
+                ? ids.length
+                : i + _missingRowsChunk,
+          ),
+        ),
+    ]);
+    return <String, StoreModel>{
+      for (final chunk in chunks)
+        for (final store in chunk)
+          if (store.id.isNotEmpty) store.id: store,
+    };
+  } catch (error, stack) {
+    AppLogger.warning(
+        'Near me: ranked store rows by id failed; hours unknown', error, stack);
+    return const <String, StoreModel>{};
+  }
 });
 
 // ── Open now (feature 11) ───────────────────────────────────────────────────
