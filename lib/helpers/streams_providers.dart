@@ -149,13 +149,14 @@ final getStore = FutureProvider.autoDispose
     final storeRepo = ref.watch(storeRepositoryProvider);
     // Many UIs call this with the owner's UID expecting their specific store
     return await storeRepo.getOwnerStores(ownerId);
-  } catch (e) {
-    // STILL SWALLOWED, on purpose until two readers change (platform report,
-    // 2026-09-15): the lead's `router.dart` gates route an error to the
-    // create-a-store form, and merchant's `product.dart` reads `.value`, which
-    // throws on an `AsyncError` in Riverpod 2. Rethrow once both have landed.
-    AppLogger.error('Error fetching store by owner: $e');
-    return [];
+  } catch (e, stackTrace) {
+    // Rethrown, not turned into []: [] means "this owner has no store", and
+    // during an outage that sent owners to the create-a-store form. Readers
+    // handle the error since 2026-09-17: the router's owner gates show
+    // `_OwnerStoreLoadFailed` with Retry, and merchant's `product.dart` reads
+    // `valueOrNull` and refuses to save on a failed read.
+    AppLogger.error('Error fetching store by owner: $e', e, stackTrace);
+    rethrow;
   }
 });
 
@@ -640,14 +641,14 @@ final getStoreProductCategories =
     final storeRepo = ref.watch(storeRepositoryProvider);
     final stores = await storeRepo.getOwnerStores(userId);
     return toQuerySnapshotAdapter(stores.map((e) => e.toMap()).toList());
-  } catch (e) {
-    // STILL SWALLOWED until merchant's forms handle the error
-    // (platform report, 2026-09-15): `edit_product_fileds.dart` hides its
-    // group chips on error, and `product_type.dart` acts only on `hasValue`,
-    // so an owner would see an empty form over groups they already named.
-    // Signed out stays an honest empty snapshot (above).
-    AppLogger.error('Error in getStoreProductCategories: $e');
-    return QuerySnapshot([]);
+  } catch (e, stackTrace) {
+    // Rethrown, not turned into an empty snapshot: an empty snapshot let
+    // `product_type.dart` save over groups the owner had already named.
+    // Readers handle the error since 2026-09-17 (merchant): a note and Retry
+    // in `product.dart`, `edit_product_fileds.dart` and `product_type.dart`,
+    // which also refuses to save. Signed out stays an empty snapshot (above).
+    AppLogger.error('Error in getStoreProductCategories: $e', e, stackTrace);
+    rethrow;
   }
 });
 
