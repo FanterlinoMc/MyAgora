@@ -20,6 +20,12 @@ plus the non-spec screens and the café POS suite. Search is spec `9a` and Near
 me is `9b`/`8f` (vault `01-Departments/Design/`). Work now runs as fix and
 feature passes through the engineering teams.
 
+**Brand and Arabic terms (CTO, 2026-09-17):** the app calls itself **Agora**
+(`AppConfig.appName`); MyAgoraz is the company, domain and store-listing name.
+In Arabic a store's position is المرتبة, the score النتيجة, reviews المراجعات,
+star ratings التقييم, the board الترتيب and the Feed المنشورات
+(`docs/design/ARABIC_GLOSSARY_PROPOSAL.md`).
+
 **Design rules:** designers and all screen work follow
 `docs/design/DESIGN_GUIDELINES.md` (principles, the tokens in use, states, RTL,
 voice and wording, what may be claimed, the bilingual glossary, and the handoff
@@ -277,7 +283,11 @@ Keep them identical.
 store's mean stored `reviews.metadata.sentiment.score` is beyond ±0.1;
 w = `public.ranking_sentiment_weight()` = `RealtimeRankingService.sentimentWeight`
 = 0.0, because the lexicon under-reads Arabic (ranking report 2026-09-16). No
-copy may say wording counts while w is 0.
+copy may say wording counts while w is 0. The Arabic lexicon was rebuilt on
+2026-09-17 (`sentiment_service.dart`, 90% Arabic / 93% English on test reviews).
+**A lexicon change leaves stored scores stale:** re-score with
+`tool/rescore_review_sentiment.dart`, which reads with the anon key and writes
+SQL for the CTO to apply.
 
 - **Scores are written server-side.** Since migration 12 (applied 2026-09-15), statement-level
   triggers on `reviews` rescore the touched store and re-rank its categories in
@@ -410,9 +420,10 @@ against the source stream's cached value. Invalidate the *stream* provider
   exempt. Guests read `public_tables`; `tables` is owner-only once the
   migration is applied.
 
-**Dead code exists and is marked in its headers**, e.g.
-`lib/admin/`, `profile/post.dart`, `notification_settings_screen.dart` (all
-awaiting deletion, STATUS §1.8). Don't wire it.
+**76 proven-dead files were deleted on 2026-09-17** (the admin dashboard, the
+retired `/Profile` chain, old notification widgets and models), with the eight
+packages only they used. Dead code that remains is marked in its headers
+(e.g. ranking's old review files). Don't wire it.
 When checking referrers, resolve imports by path, not basename: dead and live
 files have shared names (role selection did).
 

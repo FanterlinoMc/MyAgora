@@ -88,6 +88,9 @@ against the database.
    - **Approved proposals:** refuse a delivery order with no shopper location; save the shopper's coordinates on the order; round the delivery fee to the nearest 1 EGP (app and server together); a typed street re-prices the fee; shoppers can no longer set order status directly (café till moves to a server function first); resize photos already in storage to 1600 px; sweep orphaned post files; server paging for Top ranked; web crash reporting (**service not chosen yet**); a separate café cart (scope first: migration and pos work); a separate "cancelled" notification filter for owners; server-side "Open now" in Search; "Fill from weekly hours" button.
    - **Not approved:** shopper cancel while preparing; locking order money columns; café line price fixed at add time; a "new results" prompt in Search.
 
+   **New asks from Wave A (2026-09-17):**
+   - **Review wording, next steps before switching it on** (ranking report 2026-09-17): the Arabic lexicon now scores 90% on 67 Arabic test reviews against 93% English (was 31%), with no sign flips; the weight is still 0. Before switching on: (1) run the re-score tool and apply its SQL files (lead runs `tool/rescore_review_sentiment.dart`, you apply the output in the SQL editor; decide whether to include reviews written before 2026-09-07); (2) have ~50 live Arabic reviews labelled by someone who has not seen the lexicon; (3) decide whether reviewers may keep writing their own sentiment score (nothing on the server checks it today); (4) decide whether a store with 2 happy reviews for every unhappy one should earn the bonus (equal word weights would make it so).
+
    **Earlier decisions still open:**
    (older list, kept for reference) Decisions that were waiting before 2026-09-17:
    - **Review wording weight** (ranking, 2026-09-16): shipped at **0**. On 44 test reviews the lexicon read English 82% right and Arabic 55%, so at 0.05 Arabic-reviewed stores would miss a bonus English ones get. Recommended: keep 0, approve the Arabic lexicon fix and a re-analysis, then switch on with copy variant B. Copy stays as is while the weight is 0.
@@ -99,8 +102,7 @@ against the database.
    - **`/Profile`** now goes to home for everyone; sending owners to their Business tab needs the shells to accept a starting tab (small lead change).
    - Search no longer refreshes itself when products change mid-scroll (it would jump to page 1); say if you want a "new results" prompt.
    - Still open from before: the café cart design; price drift between add and send on café orders.
-8. **Deletes the permission system refused.** Each file is proven unimported
-   by path. Approve and the lead deletes them with their OWNERS rows:
+8. ~~Deletes the permission system refused~~ **Done 2026-09-17 (CTO approved):** 76 files deleted after a script re-checked that no surviving file imports any of them; 29 OWNERS rows and 8 packages (`fl_chart`, `csv`, `pdf`, `printing`, `rxdart`, `google_sign_in`, `badges`, `flutter_speed_dial`) removed; `getUserPost` removed with its last reader. The list, for reference:
    - `lib/admin/` (12 files), then drop `fl_chart`, `csv`, `pdf`, `printing`, `rxdart`
    - commerce (7): `Models/checkout_form_state.dart`, `Models/delivery_model.dart`, `Models/order.dart`, `Widgets/Froms/check_from.dart`, `Widgets/order_status_button.dart`, `providers/checkout_state.dart`, `providers/delivery_provider.dart`
    - messaging (13): the dead `ui/Notification/` widgets (badge ×2, list, overlay, settings screen, snackbar, test button, tile), `Data/notification_triggers.dart`, `Data/notification_service.dart`, `helpers/notification_permissions.dart`, `Models/fcm.dart`, `Models/messages_model.dart`

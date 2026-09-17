@@ -237,6 +237,12 @@ wrong code and scans for the right one.
     because dead and live files share names. Remove its `OWNERS` entry if one
     names it, and list every deleted path under **Files touched**. Never
     delete a file another team owns; report it instead.
+12. **Never change git state in the shared tree** (2026-09-17). Teams work in
+    one working copy at the same time as other teams and the lead. Do not run
+    `git stash`, `checkout`, `restore`, `reset`, `add` or `commit`: a stash
+    used to isolate one team's files un-staged the lead's 76 deletions. If the
+    gate shows l10n or owners noise from another batch, say so in the report
+    instead. Read-only git (`status`, `diff`, `log`, `show`) is fine.
 
 ## Docs a team may trust
 

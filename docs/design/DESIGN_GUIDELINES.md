@@ -337,11 +337,12 @@ on a decision (§11).
 
 | English | Arabic | Notes |
 |---|---|---|
-| Ranked (tab) | الترتيب | ⚠️ Same word as "Rank" |
-| Rank | الترتيب | ⚠️ |
-| Score | التقييم | ⚠️ Near-identical to "Reviews" (التقييمات); a score is not a rating |
-| Reviews | التقييمات | |
-| Feed | التغذية | ⚠️ Literal; review the term |
+| Ranked (tab), and generic "sort" | الترتيب | The board and the ordering |
+| Rank (a store's position, "#3") | المرتبة | Decided 2026-09-17 |
+| Score (0–5) | النتيجة | Decided 2026-09-17; never التقييم |
+| Rating (stars) | التقييم | |
+| Reviews (written) | المراجعات / المراجعة | Decided 2026-09-17 |
+| Feed | المنشورات | Decided 2026-09-17 (not الموجز) |
 | For you / Following / Top ranked | لك / أتابعها / الأعلى ترتيبًا | |
 | Near me | بالقرب مني | |
 | Open now | مفتوح الآن | |
@@ -367,8 +368,8 @@ on a decision (§11).
 1. **Public brand name.** MyAgoraz, myagoraz, Agora and "Agora Market" all
    appear today. Until the founder decides, use **MyAgoraz** in new designs and
    flag every occurrence.
-2. **Glossary fixes:** separate *rank* and *score* from *reviews* in Arabic;
-   review التغذية for Feed.
+2. ~~Glossary fixes~~ **Decided 2026-09-17:** المرتبة for a position, النتيجة
+   for the score, المراجعات for reviews, المنشورات for the Feed.
 3. **Light-theme values** for the control, raised, placeholder and ink roles
    (only dark is specified).
 4. **Motion.** No motion system is defined. Keep motion functional (a state
