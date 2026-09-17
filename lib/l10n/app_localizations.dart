@@ -1091,6 +1091,12 @@ class AppLocalizations {
           '{done} of {total} orders marked {status}. {reason}',
       'posFloorClearPartial':
           '{done} of {total} orders completed; the table is still open. {reason}',
+      'searchCategoriesSampledNote':
+          'Categories found in the first {count} matching products.',
+      'youResumeStoreAction':
+          'Continue store setup',
+      'youResumeStoreCaption':
+          'Your store isn\'t created yet. Your orders and favourites stay.',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -2687,6 +2693,12 @@ class AppLocalizations {
           'تم تعليم {done} من {total} من الطلبات {status}. {reason}',
       'posFloorClearPartial':
           'اكتمل {done} من {total} من الطلبات، والطاولة ما زالت مشغولة. {reason}',
+      'searchCategoriesSampledNote':
+          'الفئات الموجودة في أول {count} منتج مطابق.',
+      'youResumeStoreAction':
+          'أكمل إعداد متجرك',
+      'youResumeStoreCaption':
+          'لم يُنشأ متجرك بعد. تبقى طلباتك ومفضلتك كما هي.',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -5259,6 +5271,10 @@ class AppLocalizations {
       _translate('posWallMarkedPartial').replaceAll('{done}', done).replaceAll('{total}', total).replaceAll('{status}', status).replaceAll('{reason}', reason);
   String posFloorClearPartial(String done, String total, String reason) =>
       _translate('posFloorClearPartial').replaceAll('{done}', done).replaceAll('{total}', total).replaceAll('{reason}', reason);
+  String searchCategoriesSampledNote(String count) =>
+      _translate('searchCategoriesSampledNote').replaceAll('{count}', count);
+  String get youResumeStoreAction => _translate('youResumeStoreAction');
+  String get youResumeStoreCaption => _translate('youResumeStoreCaption');
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');
