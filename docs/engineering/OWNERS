@@ -36,7 +36,6 @@ lib/providers/repository_providers.dart                    shared
 # ── platform — foundation, legacy Firebase, internal admin ─────────────────
 lib/firebase_options.dart                                  platform
 lib/scroll_behavior.dart                                   platform
-lib/admin/                                                 platform
 lib/compat/                                                platform
 lib/config/                                                platform
 lib/core/                                                  platform
@@ -64,7 +63,6 @@ lib/ui/pages/product discovery/                            discovery
 lib/ui/pages/near_me/                                      discovery
 lib/ui/pages/near_me_page.dart                             discovery
 lib/ui/pages/search_page.dart                              discovery
-lib/helpers/near_me_service.dart                           discovery
 lib/helpers/search_pattern.dart                            discovery
 lib/helpers/search_text.dart                               discovery
 
@@ -121,19 +119,12 @@ test/post_likes_state_test.dart                            feed
 
 # ── storefront — what a shopper sees of a store and a product ──────────────
 lib/ui/pages/StoerViews/                                   storefront
-lib/ui/WebUI/                                              storefront
 lib/ui/store/products/                                     storefront
-lib/ui/Notification/store_layouts.dart                     storefront
-lib/ui/Notification/store_widgets.dart                     storefront
-lib/features/product/                                      storefront
 lib/helpers/seo_meta.dart                                  storefront
 lib/helpers/seo_meta_mobile.dart                           storefront
-lib/helpers/seo_meta_web.dart                              storefront
 lib/helpers/seo_meta_web_browser.dart                      storefront
-lib/providers/stores_providers.dart                        storefront
 lib/services/supabase/database/repositories/product_repository.dart storefront
 lib/services/supabase/database/repositories/store_repository.dart storefront
-lib/Models/business_model.dart                             storefront
 lib/Models/product.dart                                    storefront
 lib/Models/store.dart                                      storefront
 lib/Models/opening_hours.dart                              storefront
@@ -142,7 +133,6 @@ lib/Models/search_page.dart                                storefront
 # ── merchant — the owner's tools: dashboard, catalogue, store forms ────────
 lib/ui/store/                                              merchant
 lib/ui/store/products/product_view.dart                    merchant
-lib/ui/pages/profile/                                      merchant
 lib/ui/pages/User/owner_storefront_page.dart               merchant
 lib/core/constants/store_categories.dart                   merchant
 lib/core/utils/store_type_resolver.dart                    merchant
@@ -166,28 +156,20 @@ lib/ui/pages/User/orders_data.dart                         commerce
 lib/ui/pages/User/orders_sections.dart                     commerce
 lib/ui/pages/User/web/account_desktop_data.dart            commerce
 lib/ui/pages/User/web/account_desktop_orders.dart          commerce
-lib/Widgets/order_status_button.dart                       commerce
-lib/Widgets/Froms/check_from.dart                          commerce
 lib/providers/cart_checkout_provider.dart                  commerce
-lib/providers/checkout_state.dart                          commerce
 lib/providers/delivery_fee.dart                            commerce
-lib/providers/delivery_provider.dart                       commerce
 lib/providers/direct_checkout_provider.dart                commerce
 lib/providers/order.dart                                   commerce
 lib/providers/order_cart_provider.dart                     commerce
 lib/services/geocoding/                                    commerce
 lib/services/supabase/database/repositories/cart_repository.dart commerce
 lib/services/supabase/database/repositories/order_repository.dart commerce
-lib/Models/checkout_form_state.dart                        commerce
-lib/Models/delivery_model.dart                             commerce
-lib/Models/order.dart                                      commerce
 
 # ── accounts — sign-in, onboarding, roles, You, settings, favourites ───────
 lib/ui/auth/                                               accounts
 lib/ui/pages/User/                                         accounts
 lib/ui/pages/more.dart                                     accounts
 lib/ui/Notification/favorite_heart_button.dart             accounts
-lib/ui/Notification/more_screen_state.dart                 accounts
 lib/features/customers/                                    accounts
 lib/features/onboarding/                                   accounts
 lib/features/roles/                                        accounts
@@ -195,23 +177,17 @@ lib/features/stores/                                       accounts
 lib/Data/firestore_service.dart                            accounts
 lib/Widgets/Froms/sign_in_page.dart                        accounts
 lib/Widgets/Froms/user_profile_form.dart                   accounts
-lib/helpers/auth_guards.dart                               accounts
-lib/helpers/web_google_signin.dart                         accounts
 lib/providers/auth_provider.dart                           accounts
 lib/providers/auth_user_state.dart                         accounts
 lib/providers/onboarding_providers.dart                    accounts
 lib/providers/supabase_auth_providers.dart                 accounts
 lib/providers/unified_favorites_provider.dart              accounts
-lib/providers/user_data_provider.dart                      accounts
-lib/providers/user_provider.dart                           accounts
 lib/services/supabase/auth/                                accounts
 lib/services/supabase/database/repositories/customer_repository.dart accounts
 lib/services/supabase/database/repositories/favorite_repository.dart accounts
 lib/services/supabase/database/repositories/user_repository.dart accounts
 lib/Models/auth_user.dart                                  accounts
 lib/Models/customer.dart                                   accounts
-lib/Models/favorite_model.dart                             accounts
-lib/Models/favorite_store_model.dart                       accounts
 lib/Models/user.dart                                       accounts
 
 # ── messaging — chat and notifications ─────────────────────────────────────
@@ -222,15 +198,10 @@ lib/ui/pages/chat_sections.dart                            messaging
 lib/ui/pages/notifications_page.dart                       messaging
 lib/ui/pages/notification_test_page.dart                   messaging
 lib/Data/local_notification_service.dart                   messaging
-lib/Data/notification_service.dart                         messaging
-lib/Data/notification_triggers.dart                        messaging
-lib/helpers/notification_permissions.dart                  messaging
 lib/providers/messages_pro.dart                            messaging
 lib/providers/notification_provider.dart                   messaging
 lib/services/supabase/database/repositories/message_repository.dart messaging
 lib/services/supabase/database/repositories/notification_repository.dart messaging
-lib/Models/fcm.dart                                        messaging
-lib/Models/messages_model.dart                             messaging
 lib/Models/notification_model.dart                         messaging
 test/models/notification_model_test.dart                   messaging
 

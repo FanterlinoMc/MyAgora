@@ -126,8 +126,7 @@ final resolvedProfileStoreProvider =
     // profile said so during an outage. The repositories already answer an
     // empty or non-UUID id, and a missing row, with []/null, so only a real
     // failure reaches here. `profile_view.dart` renders the AsyncError with
-    // Retry. `getStoreOrders` passes it on as its own error (2026-09-15);
-    // `getUserPost` still catches it and returns empty (see there).
+    // Retry. `getStoreOrders` passes it on as its own error (2026-09-15).
     AppLogger.error('Error resolving profile store: $e', e, stackTrace);
     rethrow;
   }
@@ -427,8 +426,8 @@ final getCart =
 
 /// A named store's posts, keyed rather than resolved.
 ///
-/// [getUserPost] below answers "the posts of whichever store the profile
-/// provider resolves to", and that provider prefers `cacheState.randomString`
+/// The removed `getUserPost` answered "the posts of whichever store the
+/// profile provider resolves to", and that provider prefers `cacheState.randomString`
 /// — the id of the last store the reader *looked at*. That is correct when the
 /// profile itself was resolved the same way, and wrong the moment a caller
 /// renders a store it already holds: an owner landing on their own storefront
@@ -501,44 +500,6 @@ bool _postsEventConcerns(
   }
   return false;
 }
-
-final getUserPost =
-    FutureProvider.autoDispose<List<ShoppingFeedModel>>((ref) async {
-  final eventBus = ref.watch(eventBusProvider);
-
-  try {
-    final store = await ref.watch(resolvedProfileStoreProvider.future);
-    if (store == null) return [];
-
-    // Listen for updates related to this specific owner
-    final sub = eventBus.stream.listen((event) {
-      if (event is ProductCreatedEvent ||
-          event is ProductDeletedEvent ||
-          (event is StoreUpdatedEvent &&
-              (event.storeId == store.id || event.storeId == store.ownerId)) ||
-          (event is PostCreatedEvent &&
-              (event.storeId == store.id || event.storeId == store.ownerId)) ||
-          event is PostUpdatedEvent ||
-          (event is GenericTableChangeEvent &&
-              (event.tableName == 'posts' ||
-                  event.tableName == 'products' ||
-                  event.tableName == 'stores'))) {
-        ref.invalidateSelf();
-      }
-    });
-    ref.onDispose(() => sub.cancel());
-
-    final feedRepo = ref.watch(shoppingFeedRepositoryProvider);
-    return await feedRepo.getFeedPosts(storeId: store.id);
-  } catch (e) {
-    // STILL SWALLOWED until merchant's `profile/profile_feed.dart` stops
-    // drawing its error branch as "no posts" (platform report, 2026-09-15).
-    // Its only other reader is the dead `profile/post.dart`; feed's
-    // `shoppingfeed_pro.dart` only invalidates it.
-    AppLogger.error('Error in getUserPost: $e');
-    return [];
-  }
-});
 
 class ProductDetailParams {
   final String productId;

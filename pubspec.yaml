@@ -69,8 +69,6 @@ dependencies:
 
     #''''''''''''''''''''''''''''''''''''''''
     #google signIn dependencies
-  google_sign_in:
-    ^6.3.0
 
     #''''''''''''''''''''''''''''''''''''''''''
     #Qcustom_navigation_bar: ^0.8.1
@@ -103,7 +101,6 @@ dependencies:
   #state mangement dependencies
 
   flutter_riverpod: ^2.6.1
-  rxdart: ^0.28.0
 
   # deep linking helpers
   # app_links: ^3.4.1  # Removed due to dependency conflicts with rxdart
@@ -143,7 +140,6 @@ dependencies:
 
   uuid: ^4.5.1
 
-  badges: ^3.1.2
   flutter_staggered_animations: ^1.1.1
 
   responsive_framework: ^1.4.0
@@ -157,13 +153,8 @@ dependencies:
   dartz: ^0.10.1
   share_plus: ^10.1.4
   logger: ^2.4.0 # For proper logging in production
-  fl_chart: ^0.68.0
-  csv: ^6.0.0
-  pdf: ^3.11.0
-  printing: ^5.13.4
 
   lottie: ^2.2.0
-  flutter_speed_dial: ^7.0.0
   flutter_keyboard_visibility: ^6.0.0
 
 dev_dependencies:

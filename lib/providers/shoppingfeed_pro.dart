@@ -229,7 +229,6 @@ class PostOwnerActions {
   /// re-fetched. They keep showing their posts while that runs.
   void _refreshStorefrontPosts() {
     _ref.invalidate(getStorePostsFamily);
-    _ref.invalidate(getUserPost);
   }
 }
 
