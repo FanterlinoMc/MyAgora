@@ -71,6 +71,10 @@
 //   its jump to the History tab. This is a till: a lost write is a lost sale,
 //   so not one data path was rewritten. What changed is presentation only —
 //   plus roughly 360 lines of DEAD code removed (see below).
+//   CHANGED 2026-09-17 (Wave B): `updateOrderStatus` and `clearTable` now
+//   throw when the server (`pos_set_order_status`) refuses a change, and
+//   `clearTable` no longer frees the table unless every order closed. The two
+//   catches show the refusal's words, and a partial clear refreshes the feeds.
 //
 // DEAD CODE REMOVED (proved by grep: declaration present, call sites zero):
 //   · `_TableOrdersDialogState._buildPriorityAlertBanner` and
@@ -159,6 +163,7 @@ import 'pos/timer_badge.dart';
 import 'pos/wall_display.dart';
 import 'providers.dart' hide tablesProvider;
 import 'providerstable_providers.dart';
+import 'servicescoffee_shop_service.dart' show PosOrderStatusBatchFailed;
 import 'table_models.dart';
 
 // ── Measurements ────────────────────────────────────────────────────────────
@@ -1842,9 +1847,12 @@ class _TableOrdersDialogState extends ConsumerState<_TableOrdersDialog>
     }
   }
 
-  /// PRESERVED VERBATIM — the whole status write, including the rule that the
-  /// last completed order frees the table, and the pop that closes this dialog
-  /// once nothing is left on it.
+  /// The whole status write, including the rule that the last completed order
+  /// frees the table, and the pop that closes this dialog once nothing is left
+  /// on it. Since 2026-09-17 the service throws when `pos_set_order_status`
+  /// refuses the change, so a refusal skips the invalidations, the "marked"
+  /// message, the table release and the pop, and shows why instead
+  /// (`posOrderStatusErrorMessage`, `pos/wall_display.dart`).
   Future<void> _updateOrderStatus(
     BuildContext context,
     WidgetRef ref,
@@ -1891,13 +1899,25 @@ class _TableOrdersDialogState extends ConsumerState<_TableOrdersDialog>
       }
     } catch (e) {
       if (context.mounted) {
-        _say(context, ref, l10n.posFloorStatusFailed, bad: true);
+        _say(
+          context,
+          ref,
+          posOrderStatusErrorMessage(
+            l10n,
+            e,
+            fallback: l10n.posFloorStatusFailed,
+          ),
+          bad: true,
+        );
       }
     }
   }
 
-  /// PRESERVED VERBATIM — confirm, clear, invalidate three feeds, then jump to
-  /// the History tab so the barista sees where the orders went.
+  /// Confirm, clear, invalidate three feeds, then jump to the History tab so
+  /// the barista sees where the orders went. When any order was refused or
+  /// failed, `clearTable` throws [PosOrderStatusBatchFailed] without freeing
+  /// the table: the feeds are still refreshed (some orders may have closed)
+  /// and the message says how many closed and why the rest did not.
   void _clearTable(
     BuildContext context,
     WidgetRef ref,
@@ -1967,7 +1987,30 @@ class _TableOrdersDialogState extends ConsumerState<_TableOrdersDialog>
         }
       } catch (e) {
         if (context.mounted) {
-          _say(context, ref, l10n.posFloorClearFailed, bad: true);
+          if (e is PosOrderStatusBatchFailed && e.succeeded > 0) {
+            ref.invalidate(tablesProvider);
+            ref.invalidate(
+                tableOrdersProvider((storeId: storeId, tableId: tableId)));
+            ref.invalidate(
+                orderHistoryProvider((storeId: storeId, tableId: tableId)));
+          }
+          final reason = posOrderStatusErrorMessage(
+            l10n,
+            e,
+            fallback: l10n.posFloorClearFailed,
+          );
+          _say(
+            context,
+            ref,
+            e is PosOrderStatusBatchFailed && e.succeeded > 0
+                ? l10n.posFloorClearPartial(
+                    latinInt(e.succeeded),
+                    latinInt(e.total),
+                    reason,
+                  )
+                : reason,
+            bad: true,
+          );
         }
       }
     }

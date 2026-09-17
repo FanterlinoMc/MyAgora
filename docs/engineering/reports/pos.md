@@ -389,3 +389,54 @@ Append-only. The newest entry is at the bottom.
   - Confirmed by reading `servicestable_service.dart` that `_publicTableColumns` (used by both `public_tables` and the pre-migration `tables` fallback) includes `table_number`, and that `getPublicTable`'s only swallowed error is a missing relation (`_isMissingRelation`), so any other failure surfaces as `AsyncError` and `posTableNumber` correctly falls through to the neutral label rather than throwing.
   - Reasoned through the cache's build-safety by hand against this file's own rule ("`ref.listen` only in `build`") and `notification_panel.dart`'s existing use of the identical pattern (a dynamically-keyed family provider, listened every build, whose callback mutates a sibling `StateProvider`); no new provider-mutation-during-build risk was introduced.
 - **Not verified:** no `flutter analyze` (three edited files plus one new file with new imports — the lead's batch-end analyze should cover all four), no app run on any of the three guest screens, no device check of the loading-to-resolved transition (neutral "Table" pill briefly, then the real number) or of the cache actually skipping a second read when navigating menu -> cart -> order page, no visual/RTL check, and the `public_tables` SELECT policy for anon/authenticated was confirmed by reading the migration and `servicestable_service.dart`'s comments, not by an anonymous request against a live database.
+
+## 2026-09-17 — Till status writes go through `pos_set_order_status` (Wave B)
+- **Built:** every café status change now calls backend's `pos_set_order_status` (`supabase/migrations/20260918_order_status_server_only.sql`, not applied).
+  - `CoffeeShopService.updateOrderStatus` calls `rpc('pos_set_order_status', {p_order_id, p_status})`. It falls back to commerce's direct `OrderRepository.updateOrderStatus` only when the `rpc` call itself throws PGRST202/PGRST203/42883 (`_isMissingFunctionSignature`). The envelope is parsed outside that catch by the new pure `posSetOrderStatusFromResponse`, so a `success: false` throws `PosOrderStatusRejected(code, message)` and can never reach the fallback. A non-envelope is a `StateError`, and warnings (the same-status replay) are only logged.
+  - On success the table logic runs as before, keyed on the stored `data.status` (the requested status on the fallback). A refusal throws before `_upsertTableOrder` and `_updateTable`.
+  - `CoffeeShopService.clearTable` tries every open order on its own. It frees the table (`_updateTable available`) only when all of them closed; otherwise it throws `PosOrderStatusBatchFailed(succeeded, total, firstError)`.
+  - `posOrderStatusErrorMessage(l10n, error, {fallback})` (public, `lib/systems/pos/wall_display.dart`, also used by the grid): `order_finalized` -> `posStatusErrorClosed`; `store_only` and `unauthorized` -> `posStatusErrorStoreOnly`; `invalid_status`, `order_missing`, `not_cafe_order`, the internal failure, transport errors and unknown codes -> the screen's existing failure string. The first three cannot come from these buttons, so they get no copy of their own.
+  - Wall display: `_updateAllOrdersStatus` (mark all ready/preparing, and Clear via `_clearAllOrders`) tries each order and always invalidates `allActiveOrdersProvider` and `tablePrioritiesProvider` while mounted. It then shows `posWallMarked` when all moved, `posWallMarkedPartial` (red) when some did, or the mapped reason when none did. `_updateOrderStatus` (long-press sheet) shows the mapped reason and no "marked" snackbar.
+  - Floor grid: `_updateOrderStatus` shows the mapped reason. A throw skips the invalidations, the "marked"/"completed" snackbar, the last-order table release and the dialog pop. `_clearTable` shows the mapped reason, or `posFloorClearPartial` when some orders closed (and then refreshes the three feeds). It does not jump to History.
+  - The file headers of both screens that claimed "preserved verbatim" for these paths now say what changed.
+- **Fixed:** once the migration is applied, a refused or guarded status change used to look like a success. The direct PATCH returns 204 while the trigger keeps the old status, so the till showed "marked", closed `table_orders` and freed the table while the order stayed open. The cause was a direct UPDATE with no row check and no server verdict (Known issue 16). The till now asks the server and acts only on its answer.
+- **Planned:**
+  - The café-cart `table_cart_items` design is with the CTO (**proposed — needs CTO approval**, not built).
+  - Rule 11: the dead files this map lists (`pos/pos_dashboard.dart`, `pos/kitchen_order_slip.dart`, `table_card.dart`, and the four Firestore models under `lib/Models/`) were not deleted in this batch. The brief was scoped to the status write, and the deletion needs OWNERS edits. Proposed as a separate pos task.
+- **Needs from the lead:**
+  | getter | kind | en | ar | used at |
+  |---|---|---|---|---|
+  | `posStatusErrorClosed` | get | This order is already closed, so its status can't change. | هذا الطلب مغلق بالفعل، فلا يمكن تغيير حالته. | lib/systems/pos/wall_display.dart `posOrderStatusErrorMessage` |
+  | `posStatusErrorStoreOnly` | get | Only the store's account can change this order's status. Sign in with it and try again. | لا يغيّر حالة هذا الطلب إلا حساب المتجر. سجّل الدخول به وحاول مرة أخرى. | lib/systems/pos/wall_display.dart `posOrderStatusErrorMessage` |
+  | `posWallMarkedPartial` | (done, total, status, reason) | {done} of {total} orders marked {status}. {reason} | تم تعليم {done} من {total} طلبات {status}. {reason} | lib/systems/pos/wall_display.dart `_updateAllOrdersStatus` |
+  | `posFloorClearPartial` | (done, total, reason) | {done} of {total} orders completed; the table is still open. {reason} | اكتمل {done} من {total} طلبات، والطاولة ما زالت مشغولة. {reason} | lib/systems/table_management_grid.dart `_clearTable` |
+- **Needs from other teams:**
+  - commerce -> `order_repository.dart`: nothing is required. Its direct `updateOrderStatus` stays as pos's fallback, and it still reports success on 0 rows. After the migration, `_setOrderStatusDirectly` (the fallback of `setOrderStatus`) would report success with the status unchanged (backend's header §4), so commerce may want to treat that as a failure.
+  - backend -> none (the contract was implemented as written).
+- **Needs from the CTO:** apply `supabase/migrations/20260918_order_status_server_only.sql` only after the release carrying this change is deployed. Then run its signed-in tests b–e at the till.
+- **Files touched:**
+  - `lib/systems/servicescoffee_shop_service.dart` (`updateOrderStatus`, `clearTable`, new `PosOrderStatusRejected`, `PosOrderStatusBatchFailed`, `posSetOrderStatusFromResponse`)
+  - `lib/systems/pos/wall_display.dart` (new `posOrderStatusErrorMessage`, `_updateAllOrdersStatus`, `_updateOrderStatus`, header)
+  - `lib/systems/table_management_grid.dart` (`_updateOrderStatus`, `_clearTable`, import, header)
+  - `docs/engineering/teams/pos.md`
+  - `docs/engineering/reports/pos.md`
+  - `createOrder`, `_mergeOrderLines`, the this-table guard and the wall display's store fallback are untouched.
+- **Verified:**
+  - `bash tool/team_verify.sh --team pos lib/systems/servicescoffee_shop_service.dart lib/systems/pos/wall_display.dart lib/systems/table_management_grid.dart`:
+    - `ok    every file is pos's`
+    - `ok    3 Dart file(s) parse`
+    - `ok    invisible characters: 3/3 files add none`
+    - FAIL  missing string getter posFloorClearPartial, used at lib/systems/table_management_grid.dart:2006
+    - FAIL  missing string getter posStatusErrorClosed, used at lib/systems/pos/wall_display.dart:155
+    - FAIL  missing string getter posStatusErrorStoreOnly, used at lib/systems/pos/wall_display.dart:158
+    - FAIL  missing string getter posWallMarkedPartial, used at lib/systems/pos/wall_display.dart:489
+    - `ok    strings: 142 uses checked against 1608 AppLocalizations members, 4 missing`
+    - `ok    l10n: app_localizations.dart unchanged from HEAD`
+    - `ok    399  total`
+    - The four FAILs are exactly the strings requested above. (`not_cafe_order` is unreachable from the board: `allActiveOrdersProvider` reads `getActiveOrdersStream`, which keeps only `_isInStoreRow` orders. The grid reads per table. The `else` branch of `_clearTable` for `success == false` was already unreachable and is left in place.)
+  - `posSetOrderStatusFromResponse`, `PosOrderStatusRejected` and `PosOrderStatusBatchFailed` were copied to a temp directory and run with `dart run`. All 7 assertions passed: a success returns the lower-cased `data.status`; a replay with a warning succeeds; a success without data returns null; a refusal throws with its code; a refusal with no error object throws `unknown_error`; a non-envelope throws `StateError`; the batch exception carries its counts.
+- **Not verified:**
+  - No `flutter analyze` (new `show` imports and a new public top-level function; the lead's batch analyze covers it).
+  - No run against a database, with or without the migration: the RPC path, the PGRST202 fallback, the refusal snackbars and the partial messages have not been seen.
+  - No visual or RTL check of the longer partial snackbars on the dark board or the floor.
+  - With the RPC, `table_orders` is written twice per change (server mirror plus the unchanged client `_upsertTableOrder`). This is the same values and harmless, but not observed.

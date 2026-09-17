@@ -723,9 +723,48 @@ class CoffeeShopService {
     });
   }
 
+  /// Moves one café order to [status], as the store's till.
+  ///
+  /// 1. `pos_set_order_status` (backend, `20260918_order_status_server_only.sql`):
+  ///    store owner only, café orders only, open -> pending | preparing |
+  ///    ready | completed | cancelled, a closed order is final, and the same
+  ///    status is a success with a warning. It also writes the `table_orders`
+  ///    mirror. A refusal (`success: false`) is thrown as
+  ///    [PosOrderStatusRejected] and NEVER falls back: once that migration is
+  ///    applied, its trigger silently keeps the old status on a direct
+  ///    UPDATE, so a fallback would report a change that did not happen.
+  /// 2. Not deployed (PGRST202 / PGRST203 / 42883, from the `rpc` call only):
+  ///    today's direct UPDATE through commerce's `OrderRepository`.
+  ///
+  /// The table side effects below run only after one of those succeeded, so a
+  /// refused change never closes the mirror row or frees the table.
   Future<void> updateOrderStatus(String orderId, String status) async {
     if (_blank(orderId) || _blank(status)) return;
-    await _orders.updateOrderStatus(orderId: orderId, newStatus: status);
+    var resolved = status.trim().toLowerCase();
+    dynamic response;
+    var viaRpc = true;
+    try {
+      response = await _db.rpc(
+        functionName: 'pos_set_order_status',
+        params: <String, dynamic>{
+          'p_order_id': orderId.trim(),
+          'p_status': resolved,
+        },
+      );
+    } catch (error) {
+      if (!_isMissingFunctionSignature(error)) rethrow;
+      debugPrint(
+        'pos_set_order_status is not deployed (${(error as PostgrestException).code}); '
+        'writing the order status directly.',
+      );
+      viaRpc = false;
+    }
+    if (viaRpc) {
+      // Throws on a refusal; outside the catch above, so it cannot fall back.
+      resolved = posSetOrderStatusFromResponse(response) ?? resolved;
+    } else {
+      await _orders.updateOrderStatus(orderId: orderId, newStatus: status);
+    }
     final row = await _orders.getOrderById(orderId);
     final tableId = _tableIdFromOrderRow(row);
     if (_blank(tableId)) return;
@@ -743,16 +782,16 @@ class CoffeeShopService {
       tableId,
       _listOfMaps(row?['items']),
       _double(row?['total_price']),
-      _activeStatus(status)
+      _activeStatus(resolved)
           ? 'open'
-          : status.toLowerCase() == 'cancelled'
+          : resolved == 'cancelled'
           ? 'cancelled'
           : 'closed',
       // The ORDER's owner, read off the row — never the till's uid, which is
       // who is signed in here.
       orderUserId: row?['user_id']?.toString(),
     );
-    if (!_activeStatus(status)) {
+    if (!_activeStatus(resolved)) {
       // When other orders are still open, the table's active order becomes one
       // of THEM (the oldest, so the choice is stable). It used to be set to the
       // order that had just closed.
@@ -831,10 +870,31 @@ class CoffeeShopService {
     });
   }
 
+  /// Completes every open order on the table, then frees it.
+  ///
+  /// Each order is tried on its own. If any of them was refused or failed,
+  /// the table is NOT freed (each successful `updateOrderStatus` has already
+  /// left it occupied or available from the orders still open) and
+  /// [PosOrderStatusBatchFailed] is thrown with the counts and the first error.
   Future<bool> clearTable({required String storeId, required String tableId}) async {
     final activeOrders = await getActiveOrdersForTable(storeId, tableId);
+    var completed = 0;
+    Object? firstError;
     for (final order in activeOrders) {
-      await updateOrderStatus(order.id, 'completed');
+      try {
+        await updateOrderStatus(order.id, 'completed');
+        completed++;
+      } catch (error) {
+        debugPrint('clearTable: order ${order.id} not completed: $error');
+        firstError ??= error;
+      }
+    }
+    if (firstError != null) {
+      throw PosOrderStatusBatchFailed(
+        succeeded: completed,
+        total: activeOrders.length,
+        firstError: firstError,
+      );
     }
     await _updateTable(tableId, status: 'available', clearActiveOrderId: true);
     return true;
@@ -1502,6 +1562,72 @@ class PosOrderRejected implements Exception {
 
   @override
   String toString() => 'PosOrderRejected($code): $message';
+}
+
+/// A `pos_set_order_status` envelope with `success: false`. Nothing was
+/// written, and the caller must not fall back to a direct UPDATE. [code] is
+/// the contract's error code; the server's `message` is English only, so
+/// screens map [code] to their own strings (`posOrderStatusErrorMessage` in
+/// `pos/wall_display.dart`).
+class PosOrderStatusRejected implements Exception {
+  const PosOrderStatusRejected({required this.code, this.message = ''});
+
+  /// `unauthorized`, `invalid_status`, `order_missing`, `store_only`,
+  /// `not_cafe_order`, `order_finalized`, `pos_order_status_internal_failure`.
+  final String code;
+  final String message;
+
+  @override
+  String toString() => 'PosOrderStatusRejected($code): $message';
+}
+
+/// Some orders of a batch (`clearTable`) did not change. [firstError] is the
+/// first failure, a [PosOrderStatusRejected] or a transport error.
+class PosOrderStatusBatchFailed implements Exception {
+  const PosOrderStatusBatchFailed({
+    required this.succeeded,
+    required this.total,
+    required this.firstError,
+  });
+
+  final int succeeded;
+  final int total;
+  final Object firstError;
+
+  @override
+  String toString() =>
+      'PosOrderStatusBatchFailed($succeeded of $total): $firstError';
+}
+
+/// The stored status from a `pos_set_order_status` response (`data.status`,
+/// lower-cased; null when the envelope carries none), or
+/// [PosOrderStatusRejected] for a refusal. A response that is not an envelope
+/// is a [StateError]. Warnings (a same-status replay) are logged only.
+String? posSetOrderStatusFromResponse(dynamic response) {
+  if (response is! Map) {
+    throw StateError('pos_set_order_status returned ${response.runtimeType}');
+  }
+  final envelope = Map<String, dynamic>.from(response);
+  final warnings = envelope['warnings'];
+  if (warnings is List && warnings.isNotEmpty) {
+    debugPrint('pos_set_order_status warnings: ${warnings.join(' | ')}');
+  }
+
+  if (envelope['success'] != true) {
+    final error = envelope['error'] is Map
+        ? Map<String, dynamic>.from(envelope['error'] as Map)
+        : const <String, dynamic>{};
+    final code = error['code']?.toString().trim() ?? '';
+    throw PosOrderStatusRejected(
+      code: code.isEmpty ? 'unknown_error' : code,
+      message: error['message']?.toString() ?? '',
+    );
+  }
+
+  final data = envelope['data'];
+  final stored =
+      data is Map ? data['status']?.toString().trim().toLowerCase() ?? '' : '';
+  return stored.isEmpty ? null : stored;
 }
 
 /// `p_items` for `pos_submit_order`: this round's lines in cart order, one

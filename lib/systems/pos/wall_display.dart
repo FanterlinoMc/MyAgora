@@ -73,10 +73,13 @@
 // BEHAVIOUR PRESERVED VERBATIM. The one-second clock timer; the back-button
 //   interception that leaves wall mode rather than popping the route; the
 //   refresh and close actions; the orders-by-table grouping; the fall-through
-//   to occupied tables when there are no active orders; `_updateAllOrdersStatus`
-//   (its loop, its snackbar, its two invalidations); `_clearAllOrders`'
-//   confirm-then-complete; the long-press item sheet and its four options; and
-//   `_updateOrderStatus`. Not one service call, argument or invalidation moved.
+//   to occupied tables when there are no active orders; `_clearAllOrders`'
+//   confirm-then-complete; the long-press item sheet and its four options.
+//   CHANGED 2026-09-17 (Wave B, `pos_set_order_status`): the service now
+//   throws when the server refuses a status change. `_updateAllOrdersStatus`
+//   tries each order on its own, always invalidates the two feeds, and says
+//   how many moved and why the rest did not; `_updateOrderStatus` shows the
+//   refusal's words (`posOrderStatusErrorMessage`) instead of a flat failure.
 //
 // RTL. This is not a floor plan — `CoffeeShopTable` has a free-text `location`
 //   from `metadata` and no coordinates, and the board groups by table with no
@@ -127,7 +130,36 @@ import '../../ui/checkout/widgets/money_text.dart';
 import '../models.dart';
 import '../providers.dart';
 import '../providerstable_providers.dart';
+import '../servicescoffee_shop_service.dart'
+    show PosOrderStatusBatchFailed, PosOrderStatusRejected;
 import 'timer_badge.dart';
+
+/// The words for a café status change that did not happen, shared by this
+/// board and the floor grid (`table_management_grid.dart`).
+///
+/// A `pos_set_order_status` refusal is mapped by its code (the server's own
+/// message is English only). A batch failure is read through its first error.
+/// Anything else (a transport error, or a code a barista cannot reach from
+/// these buttons: `invalid_status`, `order_missing`, `not_cafe_order`, the
+/// internal failure) gets [fallback], the screen's own "could not update".
+String posOrderStatusErrorMessage(
+  AppLocalizations l10n,
+  Object error, {
+  required String fallback,
+}) {
+  final cause =
+      error is PosOrderStatusBatchFailed ? error.firstError : error;
+  if (cause is PosOrderStatusRejected) {
+    switch (cause.code) {
+      case 'order_finalized':
+        return l10n.posStatusErrorClosed;
+      case 'store_only':
+      case 'unauthorized':
+        return l10n.posStatusErrorStoreOnly;
+    }
+  }
+  return fallback;
+}
 
 // ── Measurements ────────────────────────────────────────────────────────────
 // Screen-specific, so private consts with their reasoning rather than entries
@@ -415,24 +447,53 @@ class _WallDisplayModeState extends ConsumerState<WallDisplayMode> {
     final l10n = AppLocalizations.of(context)!;
     final service = ref.read(coffeeShopServiceProvider);
 
-    try {
-      for (final order in orders) {
+    // Each order on its own: one refused order (say, closed at the till a
+    // moment ago) does not stop the others, and the barista is told how many
+    // moved. The service throws on a refusal, so a refused order never counts
+    // and never frees its table.
+    var done = 0;
+    Object? firstError;
+    for (final order in orders) {
+      try {
         await service.updateOrderStatus(order.id, status);
+        done++;
+      } catch (e) {
+        firstError ??= e;
       }
+    }
 
-      if (mounted) {
-        _say(
-          l10n.posWallMarked(
-            latinInt(orders.length),
-            _statusWord(l10n, status),
-          ),
-        );
-      }
+    // Outside any try: the orders that did move must leave the board even
+    // when others were refused. (`ref` is unusable once the board is gone.)
+    if (!mounted) return;
+    ref.invalidate(allActiveOrdersProvider);
+    ref.invalidate(tablePrioritiesProvider);
 
-      ref.invalidate(allActiveOrdersProvider);
-      ref.invalidate(tablePrioritiesProvider);
-    } catch (e) {
-      if (mounted) _say(l10n.posWallUpdateFailed, bad: true);
+    if (firstError == null) {
+      _say(
+        l10n.posWallMarked(
+          latinInt(orders.length),
+          _statusWord(l10n, status),
+        ),
+      );
+      return;
+    }
+    final reason = posOrderStatusErrorMessage(
+      l10n,
+      firstError,
+      fallback: l10n.posWallUpdateFailed,
+    );
+    if (done == 0) {
+      _say(reason, bad: true);
+    } else {
+      _say(
+        l10n.posWallMarkedPartial(
+          latinInt(done),
+          latinInt(orders.length),
+          _statusWord(l10n, status),
+          reason,
+        ),
+        bad: true,
+      );
     }
   }
 
@@ -568,7 +629,17 @@ class _WallDisplayModeState extends ConsumerState<WallDisplayMode> {
             short: true);
       }
     } catch (e) {
-      if (mounted) _say(l10n.posFloorStatusFailed, bad: true);
+      // A refusal skips the invalidations and the "marked" message above.
+      if (mounted) {
+        _say(
+          posOrderStatusErrorMessage(
+            l10n,
+            e,
+            fallback: l10n.posFloorStatusFailed,
+          ),
+          bad: true,
+        );
+      }
     }
   }
 
