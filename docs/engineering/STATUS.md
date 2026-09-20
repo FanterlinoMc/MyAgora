@@ -3,7 +3,7 @@
 > One page, rewritten by the team lead after every batch. The detail behind
 > every line is in `reports/<team>.md`.
 >
-> **As of 2026-09-17** · **live: `7c71cdc8`** (Wave B: whole-pound delivery
+> **As of 2026-09-20** · **live: `860e2e06`** (fix passes C and D: feed videos that failed or preloaded now play, reels stop leaking listeners, a new account returns to the page it signed up from, an abandoned "Open a store" is resumable with "Finish later", Open now and exact category counts in Search, Near me hours for ranked stores, Cairo summer time past 2027, Agora share card and install icons, truthful share copy, dead code removed; live `main.dart.js` 6,858,469 bytes, SHA-256 matches on both domains, /og-image.png answers image/png) · previous: `7c71cdc8` (Wave B: whole-pound delivery
 > fee, a location required for delivery, a typed street re-locates, Open now in
 > Search (hidden until migration 17), till status through the server (with a
 > fallback until 19), Top ranked feed paging, "Hotels & Travel"; live

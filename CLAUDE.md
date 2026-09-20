@@ -34,7 +34,13 @@ checklist). `AgoraTokens` wins where the two disagree.
 **Product scope for other departments:** `docs/PRODUCT_SCOPE.md` — what the app
 does today, what is deliberately not built, and what may be claimed publicly.
 
-**Deploy state:** the live build is from `7c71cdc8` (2026-09-17, pushed to
+**Deploy state:** the live build is from `860e2e06` (2026-09-20, pushed to
+`origin/building`): fix passes C and D (video playback and leaks, onboarding
+return path, resumable store setup, Open now and exact category counts in Search,
+Near me hours, Cairo DST past 2027, share card and Agora icons, dead code), plus
+/release-gate and the release-sweep workflow. Migrations 13, 15, 17-21 were
+applied 2026-09-20; 14 stopped itself and 16 still needs approval. Previous:
+`7c71cdc8` (2026-09-17, pushed to
 `origin/building`): Wave B (whole-pound fee, delivery needs a location, Open now
 in Search, till status via `pos_set_order_status`, Top ranked paging, Hotels &
 Travel; its migrations 20260918_* are not applied), on top of `185dd6f9`: Wave A (the Agora brand, sign-in copy, the Arabic glossary,
