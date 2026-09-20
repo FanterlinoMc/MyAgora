@@ -34,7 +34,15 @@ checklist). `AgoraTokens` wins where the two disagree.
 **Product scope for other departments:** `docs/PRODUCT_SCOPE.md` — what the app
 does today, what is deliberately not built, and what may be claimed publicly.
 
-**Deploy state:** the live build is from `860e2e06` (2026-09-20, pushed to
+**Deploy state:** the live build is from `3e831953` (2026-09-21, pushed to
+`origin/building`): the café suite, all thirteen surfaces of
+`docs/design/CAFE_SUITE_SPEC.pdf` (plan and rulings in
+`docs/engineering/CAFE_BUILD_PLAN.md`), on the warm café palette
+(`lib/Widgets/cafe_palette.dart`, never the shopper navy), with the Arabic pass
+done. **Its five migrations (20260920_*, 20260921_cafe_trade_read) are not
+applied**, so rounds, options, zones, zone money, the median and the late rule
+all degrade to silence rather than to a wrong figure. Nothing in the suite has
+been rendered. Previous: `860e2e06` (2026-09-20, pushed to
 `origin/building`): fix passes C and D (video playback and leaks, onboarding
 return path, resumable store setup, Open now and exact category counts in Search,
 Near me hours, Cairo DST past 2027, share card and Agora icons, dead code), plus
