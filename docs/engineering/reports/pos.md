@@ -480,3 +480,37 @@ Append-only. The newest entry is at the bottom.
   - The path-resolution script and grep described in (a); `tools/verify_orders_data.dart` included after a second pass.
   - `bash tool/team_verify.sh --team pos docs/engineering/teams/pos.md docs/engineering/reports/pos.md`: `ok    every file is pos's` / `ok    no Dart files` / `ok    invisible characters: 2/2 files add none` / `ok    strings: 0 uses checked against 1617 AppLocalizations members, 0 missing` / `ok    l10n: app_localizations.dart unchanged from HEAD` / `ok    400  total` / `PASS`
 - **Not verified:** reflection or `dart:mirrors` lookups (none are used in a Flutter web app). Anything outside the repo that imports these files (there is no other package in the workspace).
+
+## 2026-09-20 — Café suite Phase 1a: the floor plan and the table detail panel
+
+Filed by the team lead: the pos agent stalled mid-task, after the code was written but
+before it verified or reported anything. Everything below was checked by the lead.
+
+- **Built:** seven files under `lib/systems/cafe/` (~4,900 lines) plus a new shell.
+  - `cafe_reads.dart`, `cafe_floor_core.dart`, `cafe_floor_providers.dart`: the floor read
+    model, the five table states, zone bands, and the error-code tests that decide whether
+    rounds, zones or `late_minutes` are available at all.
+  - `cafe_floor_parts.dart`: the shared parts — tile, status stripe, badges, state words,
+    the metrics strip, the late banner.
+  - `cafe_floor_tablet.dart` (#floor-tablet) and `cafe_floor_phone.dart` (#floor-phone).
+  - `cafe_table_detail.dart` (#table-detail): the 460-wide panel, rounds with a timestamp
+    each, the Earlier today strip, Total due, and the table's QR card.
+  - `table_management_grid.dart` went from 2,869 lines to a 139-line shell that picks wall /
+    tablet / phone and owns no composition of its own.
+- **Strings:** 58 keys added by the lead in both languages, including the plural
+  `cafeWaitingMinutes` with the Arabic dual and few/many forms. Late is always a count of
+  minutes that passed, never an estimate (spec §8).
+- **Unmigrated database:** no Phase 0 migration is applied, so each surface falls back — a
+  tab shows as one round while `cafe_rounds` is missing, one unzoned band while
+  `tables.zone` is missing, and **no late state at all** while `stores.late_minutes` cannot
+  be read, because §4 forbids a hard-coded threshold.
+- **Verified (lead):** `bash tool/team_verify.sh --team pos` on all nine files — 9 parse,
+  142 string uses with 0 missing, l10n parity unchanged, owners 399, PASS. One full
+  `flutter analyze lib/`: 52 unique infos, 0 errors, 0 warnings, nothing new against the
+  previous clean run.
+- **Not verified:** nothing was rendered or run — no device, no tablet, no signed-in till.
+  The agent stalled before saying what it knew to be incomplete, so treat every surface as
+  unproven until someone opens it. Watch in particular: the zone bands at a raised system
+  text size, the Arabic mirroring of the 5 px stripe and the badge dot, and the actions
+  with no server path yet (Move tab, Split, Slip are disabled with a reason, as briefed).
+- **Next:** the till (1b) and the bar slip finish Phase 1.
