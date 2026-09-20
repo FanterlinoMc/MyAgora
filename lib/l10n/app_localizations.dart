@@ -1298,6 +1298,52 @@ class AppLocalizations {
           'On the bar',
       'posWallReadyRunItOut':
           'Ready — run it out',
+      'cafeItemPanelEyebrow':
+          'Item',
+      'cafeItemGroup':
+          'Group',
+      'cafeItemGroupsOnStoreForm':
+          'The four group names are set on the store form.',
+      'cafeItemGuestDescription':
+          'What the guest sees',
+      'cafeItemStockIsTheSwitch':
+          'Stock 0 is sold out: it leaves the till and the QR menu, exactly as Off does.',
+      'cafeItemBackOnWithStock':
+          'Saving a stock above 0 puts it back on the menu.',
+      'cafeItemStockUp':
+          'One more',
+      'cafeItemStockDown':
+          'One less',
+      'cafeItemOptionsTitle':
+          'Options',
+      'cafeItemOptionsNotOn':
+          'Options are not switched on yet.',
+      'cafeItemKindSize':
+          'Size',
+      'cafeItemKindMilk':
+          'Milk',
+      'cafeItemKindAddon':
+          'Extras',
+      'cafeItemDefault':
+          'Default',
+      'cafeItemMakeDefault':
+          'Make it the default',
+      'cafeItemOnlyDefault':
+          'The one default cannot be un-set. Choose another to move it.',
+      'cafeItemAddOption':
+          'Add an option',
+      'cafeItemOptionNeedsName':
+          'Give the option a name first.',
+      'cafeItemOptionNameHint':
+          'e.g. Large',
+      'cafeItemPriceOnTop':
+          'Price on top',
+      'cafeItemOptionExists':
+          'This item already has an option with that name.',
+      'cafeItemNoChanges':
+          'Nothing has changed yet.',
+      'cafeItemSaved':
+          'Saved.',
       'tableQrRegenerateAction':
           'New code',
       'tableQrRegenerateTitle':
@@ -3101,6 +3147,52 @@ class AppLocalizations {
           'على البار',
       'posWallReadyRunItOut':
           'جاهز — قدِّمه إلى الطاولة',
+      'cafeItemPanelEyebrow':
+          'الصنف',
+      'cafeItemGroup':
+          'المجموعة',
+      'cafeItemGroupsOnStoreForm':
+          'أسماء المجموعات الأربع تُضبط في نموذج المتجر.',
+      'cafeItemGuestDescription':
+          'ما يراه الضيف',
+      'cafeItemStockIsTheSwitch':
+          'رصيد صفر يعني نفاد الصنف: يختفي من الكاشير ومن قائمة الكود تمامًا مثل «موقوف».',
+      'cafeItemBackOnWithStock':
+          'حفظ رصيد أكبر من صفر يعيده إلى القائمة.',
+      'cafeItemStockUp':
+          'واحد أكثر',
+      'cafeItemStockDown':
+          'واحد أقل',
+      'cafeItemOptionsTitle':
+          'الخيارات',
+      'cafeItemOptionsNotOn':
+          'الخيارات غير مفعّلة بعد.',
+      'cafeItemKindSize':
+          'الحجم',
+      'cafeItemKindMilk':
+          'الحليب',
+      'cafeItemKindAddon':
+          'الإضافات',
+      'cafeItemDefault':
+          'الافتراضي',
+      'cafeItemMakeDefault':
+          'اجعله الافتراضي',
+      'cafeItemOnlyDefault':
+          'لا يمكن إلغاء الافتراضي الوحيد. اختر خيارًا آخر لنقله إليه.',
+      'cafeItemAddOption':
+          'أضف خيارًا',
+      'cafeItemOptionNeedsName':
+          'اكتب اسم الخيار أولاً.',
+      'cafeItemOptionNameHint':
+          'مثال: كبير',
+      'cafeItemPriceOnTop':
+          'سعر إضافي',
+      'cafeItemOptionExists':
+          'يوجد بالفعل خيار بهذا الاسم لهذا الصنف.',
+      'cafeItemNoChanges':
+          'لا يوجد تغيير بعد.',
+      'cafeItemSaved':
+          'تم الحفظ.',
       'tableQrRegenerateAction':
           'رمز جديد',
       'tableQrRegenerateTitle':
@@ -5793,6 +5885,29 @@ class AppLocalizations {
   String get cafeMenuGroupsFull => _translate('cafeMenuGroupsFull');
   String get posWallOnTheBar => _translate('posWallOnTheBar');
   String get posWallReadyRunItOut => _translate('posWallReadyRunItOut');
+  String get cafeItemPanelEyebrow => _translate('cafeItemPanelEyebrow');
+  String get cafeItemGroup => _translate('cafeItemGroup');
+  String get cafeItemGroupsOnStoreForm => _translate('cafeItemGroupsOnStoreForm');
+  String get cafeItemGuestDescription => _translate('cafeItemGuestDescription');
+  String get cafeItemStockIsTheSwitch => _translate('cafeItemStockIsTheSwitch');
+  String get cafeItemBackOnWithStock => _translate('cafeItemBackOnWithStock');
+  String get cafeItemStockUp => _translate('cafeItemStockUp');
+  String get cafeItemStockDown => _translate('cafeItemStockDown');
+  String get cafeItemOptionsTitle => _translate('cafeItemOptionsTitle');
+  String get cafeItemOptionsNotOn => _translate('cafeItemOptionsNotOn');
+  String get cafeItemKindSize => _translate('cafeItemKindSize');
+  String get cafeItemKindMilk => _translate('cafeItemKindMilk');
+  String get cafeItemKindAddon => _translate('cafeItemKindAddon');
+  String get cafeItemDefault => _translate('cafeItemDefault');
+  String get cafeItemMakeDefault => _translate('cafeItemMakeDefault');
+  String get cafeItemOnlyDefault => _translate('cafeItemOnlyDefault');
+  String get cafeItemAddOption => _translate('cafeItemAddOption');
+  String get cafeItemOptionNeedsName => _translate('cafeItemOptionNeedsName');
+  String get cafeItemOptionNameHint => _translate('cafeItemOptionNameHint');
+  String get cafeItemPriceOnTop => _translate('cafeItemPriceOnTop');
+  String get cafeItemOptionExists => _translate('cafeItemOptionExists');
+  String get cafeItemNoChanges => _translate('cafeItemNoChanges');
+  String get cafeItemSaved => _translate('cafeItemSaved');
   String get tableQrRegenerateAction => _translate('tableQrRegenerateAction');
   String get tableQrRegenerateTitle => _translate('tableQrRegenerateTitle');
   String get tableQrRegenerateBody => _translate('tableQrRegenerateBody');
